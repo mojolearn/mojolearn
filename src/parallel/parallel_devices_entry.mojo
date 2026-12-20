@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE ESTIMATOR'S `devices`: THE MULTI-DEVICE DRIVERS' ENTRY (lane w520-d2, 2026-12-20; Andrew: "I DO NOT WANT
-DUPLICATES." "things that can should be parameters should be parameters."; docs/plans/NO_DUPLICATES_2026-12-20.md
-section 2.1, P1).
+"""THE ESTIMATOR'S `devices`: THE MULTI-DEVICE DRIVERS' ENTRY (lane w520-d2, 2026-12-20; audited and fixed by lane
+w520-d2a; Andrew: "I DO NOT WANT DUPLICATES." "things that can should be parameters should be parameters.";
+docs/plans/NO_DUPLICATES_2026-12-20.md section 2.1, P1).
 
 WHAT THIS REPLACES. The 35 public functions of `parallel_classical` (19 that took an estimator), `parallel_ensemble`,
 `parallel_forecasting`, `parallel_gaussian_process`, `parallel_graph` and `parallel_preprocessing`, served by the
 deleted entries `mojolearn.parallel.classical.v1` (parallel/parallel_classical_fn_entry.mojo) and
-`mojolearn.parallel.functions.v1` (parallel/parallel_fn_entry.mojo), recoverable at the lane's base commit. Each was
-the estimator's own fit or method run another way. Now the estimator takes `devices` (and its shard width) as
-constructor parameters, and its own fit and methods reach THIS entry, `mojolearn.parallel.devices.v1`, from the C
-library's named call when `devices` is given (core/member_devices.mojo: the request carries the call the front
-prepared). `parallel_classical.device_plan_log` stays as the top-level `device_plan_log` (`mojolearn.parallel.plan_log.v1`
-below): it reports on the library, not on an estimator.
+`mojolearn.parallel.functions.v1` (parallel/parallel_fn_entry.mojo), recoverable at 064887f131. Each was the estimator's
+own fit or method run another way. Now the estimator takes `devices` (and its shard width) as constructor parameters,
+resolved once into its record (core/member_devices.mojo), and every fit form and method of a state with devices reaches
+THIS entry, `mojolearn.parallel.devices.v1`, with the call the front prepared: a fit or partial step and a fit output
+from core/member_state_ops.mojo `member_state_fit`, a RESULT fit from `member_state_fit_result`, a method from the C
+front (capi/mojolearn_core_capi.mojo) and core/member_host_door.mojo `member_host_call_result`.
+`parallel_classical.device_plan_log` stays as the top-level `device_plan_log` (`mojolearn.parallel.plan_log.v1` below).
 
 THE DRIVERS (chosen by the estimator's class and the call's method; every other method of such an estimator runs as
 its ordinary call, on one device):
@@ -24,39 +25,53 @@ its ordinary call, on one device):
     AgglomerativeClustering, SpectralClustering, UMAP (and ARIMA / ExponentialSmoothing of one series). Methods: SVC /
     SVR predict and decision_function, the regressor's predict (and its std), the mixture's predict, predict_proba and
     score_samples, Cholesky's solve, KernelRidge's predict, Nystroem's transform, IsolationForest's score_samples,
-    decision_function and predict, UMAP's transform.
-  shard (parallel/parallel_devices_shard.mojo): the forests' fit (tree-ID ranges), the scalers' fit (column blocks),
-    the Gaussian process classifier's fit (class ranges), RBFSampler's transform, the scalers' transform and
-    inverse_transform and the classifier's predict / predict_proba (row blocks), the forecasters' fits over several
-    series and their predict / forecast (series ranges).
-Every refusal is the deleted drivers' own, in its words and order (the mode rule, the per-driver checks), except the
-class check, which the estimator's own call makes unnecessary. A sample_weight the deleted driver did not pass on is
-refused in words rather than dropped.
+    decision_function and predict, UMAP's transform. The estimator's own fit runs with ITS OWN call, sample_weight
+    included (lane w520-d2a, item 4: the deleted functions dropped it, and w520-d2 refused it; the families weight
+    their rows before the planned reduction, so the weighted fit is the one-device weighted fit).
+  shard (parallel/parallel_devices_shard.mojo): the forests' fit (tree-ID ranges), the scalers' fit (column blocks,
+    StandardScaler's sample_weight carried to every block), the Gaussian process classifier's fit (class ranges),
+    RBFSampler's transform, the scalers' transform and inverse_transform and the classifier's predict / predict_proba
+    (row blocks), the forecasters' fits over several series and their predict / forecast (series ranges).
 
-THE CPU LIBRARY never reaches this entry (core/member_devices.mojo `member_devices_words`: `devices` does not apply
-there; the estimator's ordinary fit and methods run). `fast`: the mode rule of a `fast` library is the marked module
+ONE DEVICE (lane w520-d2a, item 8): a list of one device runs the estimator's own fit or call with that one device's
+plan bound (core/device_plan.mojo: the owner loops read one rank, on that device), with no shard driver, no copy and
+no mode refusal: the ordinary path, on the device named. THE NESTED PLAN (item 2): a meta-estimator whose nested
+estimators named devices (core/member_devices.mojo `devices_nested`) runs its own fit and calls with their plan bound,
+so every nested fit and call it makes on its thread reads it.
+
+NEVER SILENTLY ON ONE DEVICE (item 4). Where a list of several devices meets a call the drivers cannot spread (a
+multi-output forest fit, an ARIMA fit or forecast with regressors, a row-block call whose X or output is not a dense
+host matrix, a scaler's partial_fit, a RESULT fit of a shard-split class), the call is refused in words that name the
+reason and `devices=None`; it never runs on one device behind the caller's back.
+
+Every other refusal is the deleted drivers' own, in its words and order (the mode rule, the per-driver checks), except
+the class check, which the estimator's own call makes unnecessary.
+
+THE CPU LIBRARY never reaches this entry (core/member_devices.mojo: `devices` is resolved to nothing there; the
+estimator's ordinary fit and methods run). `fast`: the mode rule of a `fast` library is the marked module
 parallel/parallel_devices_fast.mojo, imported only inside `comptime if MEMBER_ROUTE_MODE != 1` branches.
 
-CARE: once per call: the state lookup, the device words (k), one plan bind and release, ONE member fit or call (the
-cooperative route) or the shard driver's own units. Nothing per row or element here. State: none of its own (the twin
-cache is core/par_twin_cache.mojo's): a CPU and a GPU library may both compile this file.
+CARE: once per call: the device words (k), one plan bind and release, ONE member fit or call (the cooperative route) or
+the shard driver's own units. Nothing per row or element here. State: none of its own (the twin cache is
+core/par_twin_cache.mojo's): a CPU and a GPU library may both compile this file.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES,
-    MEMBER_FAMILY_QUERY, MEMBER_I64,
+    MemberCall, MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
+    MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD,
+    MEMBER_OP_SCORE_SAMPLES, MEMBER_FAMILY_QUERY, MEMBER_I64,
 )
-from core.member_state_entry import MemberStatePtr, member_state_find
-from core.member_state_ops import member_state_fit
+from core.member_state_entry import MemberStatePtr
+from core.member_state_ops import member_state_fit_here, member_state_fit_result_here
 from core.member_host_door import member_host_call
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_schema_cache import schema_estimator_ref
 from core.result_store import ResultArray
 from core.fn_entry_kit import fields_mint, field_bytes, field_i64, field_vector
 from core.member_devices import (
-    MemberDevicesRequest, MEMBER_DEVICES_FIT, MEMBER_DEVICES_ADDRESSES, MEMBER_DEVICES_INTS,
+    MemberDevicesRequest, MEMBER_DEVICES_FIT, MEMBER_DEVICES_CALL, MEMBER_DEVICES_FIT_RESULT, MEMBER_DEVICES_ADDRESSES,
+    MEMBER_DEVICES_INTS,
 )
 from core.device_plan import (
     device_plan_enter, device_plan_exit, device_plan_ranks_take, device_plan_log_take, DEVICE_PLAN_WORKER,
@@ -102,10 +117,10 @@ comptime _DIRECT = DEVICE_PLAN_WORKER | DEVICE_PLAN_CHOLESKY
 
 
 def _devices(words: List[Float64]) raises -> List[Int]:
-    """The state's `devices` as typed indices: each an integral value, at least one, none negative, none repeated, in
-    the old pool's words (parallel/parallel_classical_plan.mojo `pc_devices_admit`); then the installed vendor's rule
-    (an Apple GPU has one device, 0; device 0 once per rank on the thread of the verify's multi-driver check:
-    parallel/parallel_plan_run.mojo `plan_one_gpu_admits`). Once per call, k words."""
+    """The state's resolved `devices` as typed indices: each an integral value, at least one, none negative, none
+    repeated, in the old pool's words (parallel/parallel_classical_plan.mojo `pc_devices_admit`); then the installed
+    vendor's rule (an Apple GPU has one device, 0; device 0 once per rank on the thread of the verify's multi-driver
+    check: parallel/parallel_plan_run.mojo `plan_one_gpu_admits`). Once per call, k words."""
     var found = pc_devices_admit(words)
     comptime if MEMBER_ROUTE_VENDOR == VENDOR_METAL:
         if not plan_one_gpu_admits(found):
@@ -128,13 +143,9 @@ def _plan_exit(bound: Bool) raises:
         device_plan_exit()
 
 
-def _is(entry: MemberStatePtr, name: StaticString) -> Bool:
-    return entry[].record.name == name
-
-
 def _param(entry: MemberStatePtr, key: String) -> SchemaValue:
     """The state's value of parameter `key` (given, else its schema default; NONE when the state was not made by name
-    or has no such parameter). Model-sized scans, once per read."""
+    or has no such parameter). Model-sized scans, once per read; read only by a call with several devices."""
     ref record = entry[].record
     for k in range(len(record.keys)):  # small-loop(the state's named values)
         if record.keys[k] == key:
@@ -179,25 +190,52 @@ def _answered_word(entry: MemberStatePtr, refusal: String, family: Int) raises:
         raise Error("ValueError: " + refusal)
 
 
-def _no_weights(call: MemberCall, name: String) raises:
-    """A fit whose deleted driver passed no sample_weight on (LogisticRegression, Lasso, ElasticNet,
-    GaussianProcessRegressor, GaussianMixture, HDBSCAN, Cholesky, the kernel methods, ARIMA): refused in words, never
-    dropped."""
-    if call.weights.given():
-        raise Error("NotImplementedError: " + name + ".fit over several devices takes no sample_weight; pass "
-            + "devices=None to fit the weighted rows on one device")
+def _direct_class(name: String) -> Bool:
+    """The classes whose plan also drives the multi-device Cholesky (the kernel methods and Cholesky: `_DIRECT`)."""
+    return name == "Cholesky" or name == "KernelRidge" or name == "Nystroem"
+
+
+def _member_reads_devices(name: String) -> Bool:
+    """The members that read the device list from their call too (core/member_abi.mojo `MemberCall.devices`):
+    IsolationForest keeps it; the boosting and graph families as the deleted `_coop_fit` handed it."""
+    return (name == "GradientBoosting" or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"
+            or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq" or name == "IsolationForest"
+            or name == "AgglomerativeClustering" or name == "SpectralClustering" or name == "UMAP")
+
+
+def _one_device_families(name: String) -> Int:
+    return _DIRECT if _direct_class(name) else _COOPERATIVE
+
+
+def _nested_families(entry: MemberStatePtr) -> Int:
+    """THE NESTED PLAN's families: `_DIRECT` when a nested estimator is a kernel method or Cholesky, else
+    `_COOPERATIVE`. A scan of the nested estimators' classes, once per call of such a meta-estimator."""
+    ref record = entry[].record
+    for u in range(len(record.nested_index)):  # small-loop(the nested estimators)
+        try:
+            if _direct_class(schema_estimator_ref(record.nested_index[u])[].name):
+                return _DIRECT
+        except:
+            pass  # an index outside the table: not a kernel method
+    return _COOPERATIVE
+
+
+def _several(name: String, what: String) -> Error:
+    """THE REFUSAL of a call several devices cannot spread (module note NEVER SILENTLY ON ONE DEVICE)."""
+    return Error("NotImplementedError: " + name + " " + what + " over several devices; pass devices=None to run it "
+        + "on one device")
 
 
 # ---- the request's call, as the front prepared it
 
 
 def _plain_fit(entry: MemberStatePtr, r: _ReqP) raises:
-    """The state's own fit with the prepared call (core/member_state_ops.mojo `member_state_fit`, as the named call
-    runs it)."""
+    """The state's own fit (or partial step) with the prepared call (core/member_state_ops.mojo
+    `member_state_fit_here`, as the named call runs it; never `member_state_fit`, which would route it back here)."""
     ref call = _CallP(unsafe_from_address=r[].call)[]
     ref keys = _KeysP(unsafe_from_address=r[].keys)[]
     ref values = _ValuesP(unsafe_from_address=r[].values)[]
-    member_state_fit(entry, call, MEMBER_OP_FIT, r[].rows, r[].cols, keys, values)
+    member_state_fit_here(entry, call, r[].operation, r[].rows, r[].cols, keys, values)
 
 
 def _plain_call(entry: MemberStatePtr, r: _ReqP) raises:
@@ -211,40 +249,46 @@ def _plain_call(entry: MemberStatePtr, r: _ReqP) raises:
                      r[].decided)
 
 
-def _coop_fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int], families: Int, member_devices: Bool) raises:
-    """THE COOPERATIVE FIT: the plan bound around the state's own fit, released in every case. `member_devices`: the
-    member reads the list from its call too (core/member_abi.mojo `MemberCall.devices`: IsolationForest keeps it; the
-    boosting and graph families as the deleted `_coop_fit` handed it)."""
+def _plain_fit_result(entry: MemberStatePtr, r: _ReqP) raises:
+    """The state's own RESULT fit (core/member_state_ops.mojo `member_state_fit_result_here`), its answer in the
+    request."""
+    ref call = _CallP(unsafe_from_address=r[].call)[]
+    ref keys = _KeysP(unsafe_from_address=r[].keys)[]
+    ref values = _ValuesP(unsafe_from_address=r[].values)[]
+    ref kept = _KeptP(unsafe_from_address=r[].kept)[]
+    r[].noticed = member_state_fit_result_here(entry, call, r[].query, r[].sparse, keys, values, kept)
+
+
+def _coop(entry: MemberStatePtr, r: _ReqP, form: Int, devices: List[Int], families: Int,
+          member_devices: Bool) raises:
+    """THE COOPERATIVE ROUTE: the plan bound around the state's own fit, call or RESULT fit (`form`), released in every
+    case. `member_devices`: the member reads the list from its call too (`_member_reads_devices`)."""
     ref call = _CallP(unsafe_from_address=r[].call)[]
     var bound = _plan_enter(devices, families)
     try:
         if member_devices:
             call.devices = Int(devices.unsafe_ptr())
             call.device_count = len(devices)
-        _plain_fit(entry, r)
+        if form == MEMBER_DEVICES_FIT:
+            _plain_fit(entry, r)
+        elif form == MEMBER_DEVICES_FIT_RESULT:
+            _plain_fit_result(entry, r)
+        else:
+            _plain_call(entry, r)
     finally:
         if member_devices:
             call.devices = 0
             call.device_count = 0
         _plan_exit(bound)
-    _ = len(devices)  # read through call.devices by the member's fit
+    _ = len(devices)  # read through call.devices by the member
+
+
+def _coop_fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int], families: Int, member_devices: Bool) raises:
+    _coop(entry, r, MEMBER_DEVICES_FIT, devices, families, member_devices)
 
 
 def _coop_call(entry: MemberStatePtr, r: _ReqP, devices: List[Int], families: Int, member_devices: Bool) raises:
-    """THE COOPERATIVE METHOD: the plan bound around the state's own call, released in every case."""
-    ref call = _CallP(unsafe_from_address=r[].call)[]
-    var bound = _plan_enter(devices, families)
-    try:
-        if member_devices:
-            call.devices = Int(devices.unsafe_ptr())
-            call.device_count = len(devices)
-        _plain_call(entry, r)
-    finally:
-        if member_devices:
-            call.devices = 0
-            call.device_count = 0
-        _plan_exit(bound)
-    _ = len(devices)
+    _coop(entry, r, MEMBER_DEVICES_CALL, devices, families, member_devices)
 
 
 # ---- the fits
@@ -261,13 +305,73 @@ def _km_admit(entry: MemberStatePtr) raises:
                     + "single-device estimator")
 
 
-def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
-    """The state's fit over `devices` (module note), by its class."""
+def _split_fit_class(name: String) -> Bool:
+    """The classes whose fit over several devices is a SPLIT of their own fit into fresh copies (the shard drivers):
+    no bound plan reaches it, so a partial step or a RESULT fit of theirs cannot be spread."""
+    return (name == "StandardScaler" or name == "MinMaxScaler" or name == "RandomForestClassifier"
+            or name == "RandomForestRegressor" or name == "ExtraTreesClassifier" or name == "ExtraTreesRegressor"
+            or name == "GaussianProcessClassifier")
+
+
+def _fit_output_split(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises -> Bool:
+    """A fit OUTPUT (fit_transform) of a class whose transform is split by row blocks (StandardScaler, MinMaxScaler,
+    RBFSampler): the fit over the devices with no output (the scalers' column blocks; RBFSampler's own fit, which draws
+    its weights), then the transform by row blocks into the fit output's dst (`devices_rows_call`), as the one-device
+    fit output is its fit then its transform. False for any other fit."""
     ref call = _CallP(unsafe_from_address=r[].call)[]
     ref name = entry[].record.name
+    if call.fit_output == 0 or not (name == "StandardScaler" or name == "MinMaxScaler" or name == "RBFSampler"):
+        return False
+    if call.dsts != 0 or not call.dst.given():
+        raise _several(name, "fit_transform without one output buffer")
+    var dst = call.dst
+    var x_view = call.x  # the X the C front admitted (the fit door replaces call.x by casts in its own frame)
+    var fit_output = call.fit_output
+    var keyword_output = call.keyword_output
+    call.fit_output = 0
+    call.dst = MemberMatrix()
+    try:
+        if name == "RBFSampler":
+            _plain_fit(entry, r)
+        else:
+            devices_fit_scaler(entry, call, devices)
+    finally:
+        call.fit_output = fit_output
+        call.dst = dst
+    var transform = MemberCall(entry[].plan.route, entry[].state)
+    transform.x = x_view
+    transform.dst = dst
+    transform.keyword_output = keyword_output
+    # the transform takes no keyword (the fit's keywords are the fit's: the one-device fit output runs the operation
+    # with none)
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var width = 0
+    if name == "RBFSampler":
+        _identical_word(entry, "parallel RBFSampler requires IDENTICAL numeric mode")
+        width = devices_int_value(entry, "rows_per_shard", 4096)
+        if width < 1:
+            raise Error("ValueError: rows_per_shard must be a positive int")
+    _ = devices_rows_call(entry, entry[].handle, MEMBER_OP_TRANSFORM, transform, keys, values, MemberMatrix(), devices,
+                          width)
+    return True
+
+
+def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
+    """The state's fit over several `devices` (module note), by its class."""
+    ref call = _CallP(unsafe_from_address=r[].call)[]
+    ref name = entry[].record.name
+    if r[].operation == MEMBER_OP_PARTIAL_FIT:
+        # a partial step continues the state's own fit: the plan bound around it; a split fit cannot continue in
+        # copies (the column blocks were fitted whole), so it is refused rather than run on one device
+        if _split_fit_class(name):
+            raise _several(name, "partial_fit")
+        _coop_fit(entry, r, devices, _one_device_families(name), _member_reads_devices(name))
+        return
+    if _fit_output_split(entry, r, devices):
+        return
     if name == "LogisticRegression":
         _identical_word(entry, "parallel fit_logistic requires IDENTICAL numeric mode")
-        _no_weights(call, name)
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "LinearRegression" or name == "Ridge" or name == "PCA" or name == "TruncatedSVD":
         _identical_word(entry, "parallel fit_gram_estimator requires IDENTICAL numeric mode")
@@ -279,8 +383,6 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
             var solver = _param(entry, "svd_solver")
             if solver.kind == SCHEMA_VALUE_TEXT and solver.text == "full" and call.x.rows < call.x.cols:
                 raise Error("ValueError: parallel full PCA currently requires the tall TSQR route")
-        if (name == "PCA" or name == "TruncatedSVD") and call.weights.given():
-            raise Error("TypeError: fit() got an unexpected keyword argument 'sample_weight'")
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "KMeans":
         _identical_word(entry, "parallel fit_kmeans requires IDENTICAL numeric mode")
@@ -300,25 +402,21 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
                 raise Error("NotImplementedError: " + name + " over several devices: this fast library has no "
                             + "multi-device kernel; pass one device, or load the identical library to shard the fit "
                             + "over several")
-        _no_weights(call, name)
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "SVC" or name == "SVR":
         _identical_word(entry, "parallel fit_svm requires IDENTICAL numeric mode")
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "GaussianProcessRegressor":
         _identical_word(entry, "parallel fit_gaussian_process requires IDENTICAL numeric mode")
-        _no_weights(call, name)
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "DBSCAN":
         _identical_word(entry, "parallel fit_dbscan requires IDENTICAL numeric mode")
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "GaussianMixture":
         _identical_word(entry, "parallel fit_gaussian_mixture requires IDENTICAL numeric mode")
-        _no_weights(call, name)
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "HDBSCAN":
         _identical_word(entry, "parallel fit_hdbscan requires IDENTICAL numeric mode")
-        _no_weights(call, name)
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "Cholesky":
         _answered_word(entry, "parallel Cholesky requires IDENTICAL numeric mode", MODE_FAMILY_LINALG)
@@ -327,19 +425,17 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
         _km_admit(entry)
         if name == "KernelRidge" and not call.y.supplied():
             raise Error("ValueError: KernelRidge fit requires y")
-        _no_weights(call, name)
         _coop_fit(entry, r, devices, _DIRECT, False)
     elif name == "ARIMA":
         # the mode rule (`_answered_word` of the TSA door: fast-refusals 2026-12-07, a `fast` library admits its own
         # word; every series is fitted by its own owner, so the split runs in `fast` too); then THE SERIES SPLIT over
-        # several devices, else the fit under the plan
+        # the devices; one series is one unit, fitted under the plan as one call
         _answered_word(entry, "parallel ARIMA requires IDENTICAL numeric mode", MODE_FAMILY_TSA)
-        _no_weights(call, name)
-        if len(devices) > 1 and devices_fit_arima_split(entry, call, devices):
+        if devices_fit_arima_split(entry, call, devices):
             return
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "ExponentialSmoothing":
-        if len(devices) > 1 and devices_fit_es_split(entry, devices):
+        if devices_fit_es_split(entry, devices):
             return
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif (name == "GradientBoosting" or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"
@@ -347,37 +443,46 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
         # the boosting families' cooperative fit (gbdt_fit / ordered_rmse_fit): the fit's keyword arrays (eval_set) and
         # keywords (permutation) are the call's own; the member reads the device list from its call too
         _coop_fit(entry, r, devices, _COOPERATIVE, True)
-    elif name == "IsolationForest":
-        if call.weights.given():
-            raise Error("NotImplementedError: IsolationForest does not support sample_weight")
-        _coop_fit(entry, r, devices, _COOPERATIVE, True)
-    elif name == "AgglomerativeClustering" or name == "SpectralClustering" or name == "UMAP":
+    elif name == "IsolationForest" or name == "AgglomerativeClustering" or name == "SpectralClustering" or name == "UMAP":
         _coop_fit(entry, r, devices, _COOPERATIVE, True)
     elif (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "ExtraTreesClassifier"
           or name == "ExtraTreesRegressor"):
+        # the tree-ID ranges split a one-target fit; a forest's fit reads no device plan, so a multi-output fit is
+        # refused rather than fitted on one device (lane w520-d2a: w520-d2 ran it under a plan nothing read)
         if not devices_fit_forest(entry, call, devices):
-            _coop_fit(entry, r, devices, _COOPERATIVE, False)
+            raise _several(name, "fit of several targets")
     elif name == "StandardScaler" or name == "MinMaxScaler":
         devices_fit_scaler(entry, call, devices)
     elif name == "GaussianProcessClassifier":
         if not devices_fit_gpc(entry, call, devices):
-            _coop_fit(entry, r, devices, _COOPERATIVE, False)
+            _coop_fit(entry, r, devices, _COOPERATIVE, False)  # (a y of several columns: the member's own refusal)
     else:
         # an estimator whose fit has no multi-device driver (RBFSampler: its transform is split, its fit draws the
         # random weights): its ordinary fit
         _plain_fit(entry, r)
 
 
+def _fit_result(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
+    """A RESULT fit over several `devices` (core/member_state_ops.mojo `member_state_fit_result`: a fit whose output is a
+    RESULT, a sparse X's fit output): the plan bound around the state's own RESULT fit; refused for a class whose fit
+    over several devices is a split into copies, which no plan reaches."""
+    ref name = entry[].record.name
+    if _split_fit_class(name):
+        raise _several(name, "fit with a RESULT output")
+    _coop(entry, r, MEMBER_DEVICES_FIT_RESULT, devices, _one_device_families(name), _member_reads_devices(name))
+
+
 # ---- the methods
 
 
 def _call(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
-    """The state's method over `devices` (module note), by its class and method; every other method its ordinary
-    call."""
+    """The state's method over several `devices` (module note), by its class and method; every other method its
+    ordinary call."""
     ref call = _CallP(unsafe_from_address=r[].call)[]
     ref keys = _KeysP(unsafe_from_address=r[].keys)[]
     ref values = _ValuesP(unsafe_from_address=r[].values)[]
     ref name = entry[].record.name
+    var handle = entry[].handle
     var op = r[].operation
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
     if query < 0:
@@ -419,22 +524,25 @@ def _call(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
             var rows = devices_int_value(entry, "rows_per_shard", 4096)
             if rows < 1:
                 raise Error("ValueError: rows_per_shard must be a positive int")
-            if devices_rows_call(entry, r[].handle, op, call, keys, values, r[].second, devices, rows):
+            if devices_rows_call(entry, handle, op, call, keys, values, r[].second, devices, rows):
                 return
         if (name == "StandardScaler" or name == "MinMaxScaler") and (op == MEMBER_OP_TRANSFORM
                                                                      or op == MEMBER_OP_INVERSE_TRANSFORM):
             # every element's answer is its own column's statistics over its own value: one row block per device
-            if devices_rows_call(entry, r[].handle, op, call, keys, values, r[].second, devices, 0):
+            if devices_rows_call(entry, handle, op, call, keys, values, r[].second, devices, 0):
                 return
         if name == "GaussianProcessClassifier" and (op == MEMBER_OP_PREDICT or op == MEMBER_OP_PREDICT_PROBA):
-            if devices_rows_call(entry, r[].handle, op, call, keys, values, r[].second, devices, 0):
+            if devices_rows_call(entry, handle, op, call, keys, values, r[].second, devices, 0):
                 return
     var arima = name == "ARIMA"
     if (arima or name == "ExponentialSmoothing") and op == MEMBER_OP_PREDICT and (
             query < 0 or query == (_ARIMA_QUERY_FORECAST if arima else _HW_QUERY_FORECAST)):
-        # predict, and the forecast query: THE SERIES SPLIT over the series twins (the deleted functions' two methods)
-        if devices_series_call(entry, r[].handle, call, keys, values, devices, arima):
+        # predict, and the forecast query: THE SERIES SPLIT over the series twins (the deleted functions' two methods);
+        # one series is one unit: the forecaster's own call under the plan
+        if devices_series_call(entry, handle, call, keys, values, devices, arima):
             return
+        _coop_call(entry, r, devices, _COOPERATIVE, False)
+        return
     _plain_call(entry, r)
 
 
@@ -444,7 +552,7 @@ def _call(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
 def parallel_devices_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                               result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """`mojolearn.parallel.devices.v1` (module note): address 0 the request (core/member_devices.mojo
-    `MemberDevicesRequest`), int 0 its form (MEMBER_DEVICES_FIT / MEMBER_DEVICES_CALL). The state is fitted in place,
+    `MemberDevicesRequest`), int 0 its form (MEMBER_DEVICES_FIT / _CALL / _FIT_RESULT). The state is fitted in place,
     or the method writes the call's own outputs; the result word is 0."""
     _ = ff
     _ = nf
@@ -453,10 +561,18 @@ def parallel_devices_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             raise Error("RuntimeError: parallel devices entry: the request layout differs")
         var r = _ReqP(unsafe_from_address=_IP(unsafe_from_address=aa)[0])
         var form = _IP(unsafe_from_address=pp)[0]
-        var entry = member_state_find(r[].handle)
-        var devices = _devices(r[].devices)
-        if form == MEMBER_DEVICES_FIT:
+        var entry = MemberStatePtr(unsafe_from_address=r[].state)
+        var devices = _devices(entry[].record.devices)
+        ref name = entry[].record.name
+        if len(devices) == 1 or entry[].record.devices_nested:
+            # ONE DEVICE: the ordinary path with that device's plan bound; THE NESTED PLAN: the meta-estimator's own
+            # path with its nested estimators' plan bound (module note)
+            var families = _nested_families(entry) if entry[].record.devices_nested else _one_device_families(name)
+            _coop(entry, r, form, devices, families, not entry[].record.devices_nested and _member_reads_devices(name))
+        elif form == MEMBER_DEVICES_FIT:
             _fit(entry, r, devices)
+        elif form == MEMBER_DEVICES_FIT_RESULT:
+            _fit_result(entry, r, devices)
         else:
             _call(entry, r, devices)
         if result != 0:
