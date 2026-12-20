@@ -9729,8 +9729,9 @@ def _verify_refs(target, refs, n_made, where):
         if not makes or not all(_is_int(k) and 0 <= k < n_made for k in makes):
             problem(where, "%s names makes %r; this construction may name makes 0 .. %d" % (name, makes, n_made - 1))
             continue
-        if names and (not isinstance(names, list) or len(names) != len(makes)
-                      or not all(isinstance(s, str) and s for s in names)):
+        if not isinstance(names, list) or (names and (len(names) != len(makes)
+                                                      or not all(isinstance(s, str) and s for s in names))):
+            # (audit w509a: a names that is no list, None or a text, was read by list(names) below and crashed)
             problem(where, "%s's names are one nonempty text per make" % name)
             continue
         if is_list != (p.get("type") == "estimator_list"):
