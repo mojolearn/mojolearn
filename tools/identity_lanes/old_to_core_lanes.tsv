@@ -1254,7 +1254,7 @@ _verify_api_estimators.py	mojolearn.DecisionTreeRegressor	score, __getstate__ (p
 _verify_api_estimators.py	mojolearn.DecisionTreeRegressor.apply	leaf index per row	identity.api.DecisionTreeRegressor.apply	NEW	call lane
 _verify_api_estimators.py	mojolearn.DecisionTreeRegressor.predict_with_leaves	predictions + leaf indices	identity.m-dt-reg-methods.with_leaves	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.DecisionTreeRegressor.staged_predict	staged predictions	identity.m-dt-reg-methods.staged	EXISTING	call lane
-_verify_api_estimators.py	mojolearn.DecisionTreeRegressor.get_depth	fitted depth	identity.api.DecisionTreeRegressor.get_depth	NEW	call lane, no input
+_verify_api_estimators.py	mojolearn.DecisionTreeRegressor.get_depth	fitted depth	identity.m-dt-reg-methods.depth	EXISTING	call lane, no input
 _verify_api_estimators.py	mojolearn.DictionaryLearning	inverse_transform (protocol row below)	DictionaryLearning	EXISTING	the fitted dictionary in the state
 _verify_api_estimators.py	mojolearn.ElasticNet	score	ElasticNet	EXISTING	fitted state; also the estimator-regularization fault arm's endpoint (faults rows)
 _verify_api_estimators.py	mojolearn.ElasticNetCV	score	ElasticNetCV	EXISTING	fitted state
