@@ -9374,8 +9374,9 @@ PACKAGED_MODELS_DIR = REPO / "python_capi" / "mojolearn_capi" / "models"
 
 def catalog_package(name):
     """lane w526: the "package" object {"file", "sha256", ...} of catalog model `name` (MODEL_CATALOG), or None when
-    the catalog has no such model or it ships no file. The ONE reader of the pins: the verify file form "catalog"
-    (`_verify_file_ok`, tools/ops/gen_verify_table.py `files_lines`) and tools/ops/prepare_verify_models.py read it."""
+    the catalog has no such model or it ships no file. The one reader of the pins for the verify table: the verify
+    file form "catalog" (`_verify_file_ok`, tools/ops/gen_verify_table.py `files_lines`); the pins are written by
+    tools/ops/prepare_verify_models.py."""
     try:
         doc = json.loads(MODEL_CATALOG.read_text())
     except (OSError, ValueError):
