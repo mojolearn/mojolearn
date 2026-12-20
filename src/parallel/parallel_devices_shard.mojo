@@ -64,7 +64,7 @@ from parallel.parallel_drive import (
 )
 from parallel.parallel_shard_common_run import shard_bounds, shard_read_shift
 from parallel.parallel_shard_native_run import (
-    shard_positive_admit, scaler_weight_admit, forest_count_admit, SHARD_INT32_LIMIT,
+    shard_positive_admit, forest_count_admit, SHARD_INT32_LIMIT,
 )
 
 comptime _IntP = ParIntP
@@ -413,12 +413,14 @@ def _join_node_counts(entry: MemberStatePtr, parts: List[DevicesBlocks], nodes: 
 
 
 def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: List[Int]) raises:
-    """StandardScaler / MinMaxScaler fit over the devices (was parallel_preprocessing.fit_scaler): no sample_weight,
-    X's rules, then column blocks of columns_per_shard columns, block r on device r mod D fitted by a fresh scaler of
-    the estimator's parameters (its columns gathered), every per-column statistic placed at its block's column
-    offset, the scalars of the first block with n_features_in_ = d, imported into the caller's state. Each statistic
-    is per column, so the joined state is the one-device fit."""
-    scaler_weight_admit(call.weights.given())
+    """StandardScaler / MinMaxScaler fit over the devices (was parallel_preprocessing.fit_scaler): X's rules, then
+    column blocks of columns_per_shard columns, block r on device r mod D fitted by a fresh scaler of the estimator's
+    parameters (its columns gathered, and StandardScaler's sample_weight, the same weight per row for every block),
+    every per-column statistic placed at its block's column offset, the scalars of the first block with
+    n_features_in_ = d, imported into the caller's state. Each statistic is per column (a weighted one too: the
+    weights are per row), so the joined state is the one-device fit. (Lane w520-d2a, item 4: the deleted function
+    refused sample_weight, which StandardScaler's own fit takes; MinMaxScaler's fit takes none and its member refuses
+    a weight in its own words.)"""
     var held = List[Float32]()
     var x = _host_f32(call.x, held)
     var n = x.rows
@@ -443,9 +445,10 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     var devices_at = Int(devices.unsafe_ptr())
     var entry_at = Int(entry)
     var x_at = x.data
+    var w = call.weights  # StandardScaler's sample_weight (rows 0: none), the caller's words for the whole call
 
     def _unit(dev: Int) {imm parts_at, imm kept_at, imm errors_at, imm bounds_at, imm devices_at, imm entry_at,
-                         imm n_dev, imm n_shards, imm x_at, imm n, imm d}:
+                         imm n_dev, imm n_shards, imm x_at, imm n, imm d, imm w}:
         try:
             if dev >= n_shards:
                 return
@@ -462,6 +465,7 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
                     try:
                         var unit = MemberCall(twin.plan.route, twin.state)
                         unit.x = MemberMatrix(Int(block.unsafe_ptr()), n, hi - lo, MEMBER_F32)
+                        unit.weights = w  # the same rows: each column block's weighted statistics
                         unit.flags = 0
                         var mine = MemberFitKept()
                         member_host_fit(twin.plan, twin.record, unit, List[String](), List[SchemaValue](), mine)
@@ -660,20 +664,26 @@ def devices_rows_call(entry: MemberStatePtr, handle: Int, operation: Int, mut ca
     each device's FITTED TWIN (core/parallel_drive.mojo `par_rows_call`: placed once per fit and reused) answering its
     blocks with the call's keywords into rows [lo, hi) of the caller's sized dst (a column-major dst of several
     columns: a row-major buffer of its dtype, written into it once after). Every row's answer is the estimator's own:
-    the one-device answer. False (nothing done) for a call the blocks do not address: an unfitted state (the
-    estimator's own call refuses it in its words), a state not made by name, an X that is not a dense host matrix, a
-    strided dst; the estimator's own call then runs on one device."""
+    the one-device answer. False (nothing done) for an unfitted state or one not made by name: the estimator's own
+    call refuses it in its words. An X or an output the blocks cannot address is refused in words (below)."""
     if not entry[].record.fitted or not entry[].record.named():
         return False
     var xg = List[UInt8]()
     var x = member_host_as_given(call.x, xg)  # a column-major X reordered once, in its own dtype
     var dst = call.dst
-    if not _dense_host(x) or not dst.given() or dst.home != MEMBER_HOME_HOST or dst.offset != 0:
-        return False
+    # lane w520-d2a (item 4): an X or an output the row blocks cannot address is REFUSED in words; it ran on one device
+    # while the caller named several (the estimator's own call refuses an unfitted state above, in its words)
+    if not _dense_host(x):
+        raise Error("NotImplementedError: " + entry[].record.name + " over several devices answers row blocks of a "
+            + "dense host X; this X is sparse, strided or on a device: give a dense host array, or pass devices=None")
+    if not dst.given() or dst.home != MEMBER_HOME_HOST or dst.offset != 0:
+        raise Error("NotImplementedError: " + entry[].record.name + " over several devices writes row blocks into a "
+            + "host output buffer; this output is on a device or offset: pass devices=None")
     var column_major = (dst.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and dst.rows > 1 and dst.cols > 1
     var dtype = dst.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
     if not column_major and dst.rows > 1 and dst.stride != dst.cols:
-        return False
+        raise Error("NotImplementedError: " + entry[].record.name + " over several devices writes row blocks into a "
+            + "dense output buffer; this output is strided: give a dense one, or pass devices=None")
     var held = List[UInt8]()
     var out = MemberMatrix(dst.data, dst.rows, dst.cols, dtype)
     if column_major:
@@ -732,12 +742,19 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
     series_per_shard ranges, range r on device r mod D, each fitted ON ITS DEVICE by a fresh copy of the estimator
     (the old worker's plain fit of its shard), the devices together; every fitted array joined at its series offset,
     imported into the caller's state with MEMBER_SERIES_MAJOR and then owned. Every series is fitted alone: the
-    batch fit's bits. False (nothing done) for a y the ranges do not address (one series, regressors given, not a
-    dense host matrix): the fit then runs under the plan as one call."""
+    batch fit's bits. False (nothing done) for one series: one unit, fitted under the plan as one call. Several series
+    with regressors, or a y that is not a dense host matrix, are refused in words (lane w520-d2a, item 4: they were
+    fitted as one call under a plan the TSA fit does not read, so on one device while the caller named several)."""
     var y = call.y
     _ = member_present_take_y_matrix(y)
-    if y.rows < 2 or call.x.given() or not _dense_host(y):
+    if y.rows < 2:
         return False
+    if call.x.given():
+        raise Error("NotImplementedError: ARIMA fit with regressors over several devices: the series split fits each "
+            + "series range alone and carries no regressors; pass devices=None to fit them on one device")
+    if not _dense_host(y):
+        raise Error("NotImplementedError: ARIMA fit over several devices splits a dense host y by series; this y is "
+            + "strided or on a device: give a dense host array, or pass devices=None")
     par_named_admit(entry, "fit")
     var width = par_width(devices_int_value(entry, "series_per_shard", 1), "series_per_shard")
     var batch = y.rows
@@ -1081,17 +1098,26 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
     keywords, the devices together; each range's answer placed at its series in the caller's sized dst: ARIMA series x
     steps (rows, a view), ExponentialSmoothing time-major steps x series (the range's columns). An `index` keyword
     (ExponentialSmoothing's one series): the one range [index, index + 1) on the first device, steps x 1. Every series
-    is its own: the one-device answer. False (nothing done) for a call the ranges do not address (not fitted, one
-    series, regressors, X given, a dst that is not a dense host matrix of the batch's layout): the forecaster's own
-    call then runs."""
-    if not entry[].record.fitted or not entry[].record.named() or call.x.given():
-        return False
-    var dst = call.dst
-    if not _dense_host(dst):
+    is its own: the one-device answer. False (nothing done) for a state not fitted or not made by name, one series
+    (one unit: the forecaster's own call under the plan), an index past the batch or a dst of another layout (the
+    forecaster's own call refuses them in its words). Several series with regressors (X given, or a model fitted with
+    them) or a dst that is not a dense host buffer are REFUSED in words (lane w520-d2a, item 4: they ran on one
+    device while the caller named several)."""
+    if not entry[].record.fitted or not entry[].record.named():
         return False
     var batch = Int(_attr_f64(entry, "batch_size_", 1.0)) if arima else devices_int_value(entry, "ts_num", 1)
-    if batch < 2 or (arima and Int(_attr_f64(entry, "n_exog_", 0.0)) > 0):
+    if batch < 2:
         return False
+    var who = String("ARIMA") if arima else String("ExponentialSmoothing")
+    if not arima and call.x.given():
+        return False  # ExponentialSmoothing's predict takes no X: its own call refuses it in its words
+    if arima and (call.x.given() or Int(_attr_f64(entry, "n_exog_", 0.0)) > 0):
+        raise Error("NotImplementedError: ARIMA predict with regressors over several devices: the series split "
+            + "answers each series range alone and carries no regressors; pass devices=None to predict on one device")
+    var dst = call.dst
+    if not _dense_host(dst):
+        raise Error("NotImplementedError: " + who + " predict over several devices writes series ranges into a dense "
+            + "host output buffer; this output is strided or on a device: pass devices=None")
     var index = -1 if arima else _keyword_int(keys, values, "index")
     if index >= batch:
         return False  # an index past the batch: the forecaster's own call refuses it in its words
