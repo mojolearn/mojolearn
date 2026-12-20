@@ -10,7 +10,7 @@
       "kind": 0,
       "role": "regressor",
       "doc": "Kernel ridge regression.",
-      "signature": ["alpha", "kernel", "gamma", "degree", "coef0", "*", "numeric_mode", "device"],
+      "signature": ["alpha", "*", "kernel", "gamma", "degree", "coef0", "kernel_params", "numeric_mode", "device"],
       "added_at_import": ["numeric_mode", "device"],
       "words": 6,
       "fixed": {},
@@ -30,6 +30,14 @@
           "note": "lane gaps-core (2026-12-09): restored. The deleted package gave every class that declares `_mojolearn_device` the keyword device= at import (e8b04101e1^ bindings/mojolearn/_mode.py `install_device`; kernel_methods.py:104 `_KernelMethodBase._mojolearn_device = True`, 'device=\"cpu\" runs beside a GPU set'); the C schema had dropped it.",
           "stage": "construct", "value": "str|None",
           "doc": "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library."
+        },
+        {
+          "name": "kernel_params", "type": "refuse_unless_default", "refuse_if": "truthy", "default": null,
+          "refuse_text": "NotImplementedError: mojolearn KernelRidge: kernel_params is read only for a callable kernel, which is not offered; give a named kernel and its settings as gamma, degree and coef0",
+          "kind_texts": ["", "", "", "", ""],
+          "note": "lane w520-s1: scikit-learn's kernel_params (the keyword arguments of a callable kernel); no callable crosses the C interface",
+          "stage": "fit_xy", "value": "dict|None",
+          "doc": "Only None (or an empty dict) is supported: scikit-learn reads it for a callable kernel, which is not offered; the named kernels take gamma, degree and coef0."
         },
         {
           "name": "kernel", "type": "enum", "default": "linear", "pack": {"word": 0}, "int_code": true,
