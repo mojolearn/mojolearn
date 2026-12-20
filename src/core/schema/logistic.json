@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "LogisticRegression",
+      "conformance_verify": {"construct": {"warm_start": true, "max_iter": 5}, "fixture": "class_y", "fit": false, "calls": [{"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "predict_proba", "arrays": [{"key": "X", "from": "x"}], "digest": true}], "note": "lane w520-s1: warm_start: a five-iteration fit, then a second fit started from its weight block (QnFitRequest.warm), predict_proba digested; the defaults (penalty from l1_ratio, solver lbfgs, max_iter 100) run in the predict_log_proba lane (verify_lanes.d/G8.json)"},
       "kind": 0,
       "role": "classifier",
       "doc": "Logistic regression classifier, solved by a quasi-Newton method.",

@@ -453,6 +453,7 @@
     },
     {
       "name": "LogisticRegressionCV", "kind": 13, "role": "classifier",
+      "conformance_verify": {"construct": {"Cs": 4, "cv": 3}, "fixture": "class_y", "call": {"method": "predict_log_proba", "input": "x"}, "note": "lane w520-s1: the estimator's lane digests predict_log_proba (the member's PREDICT_PROBA query 1) after its default fit (penalty, l1_ratios, scoring at scikit-learn 1.9's defaults)"},
       "conformance_construct": {"Cs": 4, "cv": 3},
       "doc": "Logistic regression with the regularization chosen by cross-validation.",
       "signature": ["*", "Cs", "l1_ratios", "fit_intercept", "cv", "dual", "penalty", "scoring", "solver", "tol", "max_iter", "class_weight", "n_jobs", "verbose", "refit", "intercept_scaling", "random_state", "use_legacy_attributes", "numeric_mode", "device"],
