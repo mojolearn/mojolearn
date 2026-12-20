@@ -5,7 +5,7 @@ diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
                  g = _rnd[S, A](_fma[A](buf, mom, g))  # d_p.add(buf, alpha=momentum)
              else:
                  g = buf
--        _sts[S, A](a.p0, t, _fma[A](g, _neg[A](_fw[A](a.f0)), p))  # param.add_(d_p, alpha=-lr)
+-        _sts[S, A](a.p0, t, _fma[A](g, _neg_w[A](_fw[A](a.f0)), p))  # param.add_(d_p, alpha=-lr)
 +        _sts[S, A](a.p0, t, _fma[A](g, _fw[A](a.f0), p))  # SABOTAGE faults-seq-wide-sgd-ascent (lane seq-dtypes, 2026-12-07): sgd climbs the gradient, both columns (Sequential float64 / float16 fit)
          return
      if kind == 3:
