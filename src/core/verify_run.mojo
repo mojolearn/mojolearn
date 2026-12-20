@@ -5053,9 +5053,11 @@ def _multi_driver_lane(lane: VerifyLane) -> Bool:
     return multi_driver_fact(lane, _MULTI_DRIVER_RANKS, MEMBER_ROUTE_COLUMN_HOST).byte_length() == 0
 
 
-def _multi_driver_check(lane: VerifyLane, digest: String) raises:
+def _multi_driver_check(lane: VerifyLane, digest: String, riders: VerifyRiders) raises:
     """THE MULTI-DRIVER CHECK of `lane` (the section's note), whose one-device digest is `digest`; raises the words of a
-    difference or of a run that did not spread."""
+    difference or of a run that did not spread. Lane w520-v1 (B3/B5): an owner's riders ride the two-rank run too, and
+    each rider's digest there must be the one the one-device run gave it (`riders.digests`), so a difference that leaves
+    the owner's own digest equal still fails (a forest that differs where 32 scores do not)."""
     var variant = lane.copy()
     var device = verify_lane_device(lane)
     var ranks = List[Int](length=_MULTI_DRIVER_RANKS, fill=max(device, 0))
@@ -5069,7 +5071,15 @@ def _multi_driver_check(lane: VerifyLane, digest: String) raises:
     try:
         _ = device_plan_log_take()
         _ = device_plan_ranks_take()
-        got = _lane_digest(variant, False, 0)
+        var twin = riders.twin()
+        var none = 0
+        var judged = VerifyJudged()  # (the multi-driver run compares digests only)
+        got = _lane_digest_kept(variant, False, 0, _ROUNDTRIP_NOW, none, judged, twin)
+        for r in range(len(twin.lanes)):  # small-loop(the owner's riders: a few)
+            if (r < len(riders.digests) and riders.digests[r].byte_length() > 0
+                    and twin.digests[r] != riders.digests[r]):
+                raise Error("rider " + twin.lanes[r].name + " gave " + twin.digests[r] + " there, " + riders.digests[r]
+                    + " in the one-device run")
         var logged = device_plan_log_take()
         plans = len(logged)
         for p in range(len(logged)):  # small-loop(the plans the run bound: a few)
@@ -5242,7 +5252,7 @@ def _outcome_lane(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kep
                                        judged, riders)
         kept = fitted
         if not tamper and _multi_driver_lane(lane):
-            _multi_driver_check(lane, digest)   # THE MULTI-DRIVER CHECK (lane w507): two ranks on this one device
+            _multi_driver_check(lane, digest, riders)   # THE MULTI-DRIVER CHECK (lane w507): two ranks on this one device
         if not tamper and _cpu_rerun_here(lane):
             _cpu_rerun_check(lane, digest)   # THE CPU ROUTE RERUN (lane w520-v1, B2): device='cpu', the same digest
         if not tamper and judged.answer == VERIFY_ANSWER_UNJUDGED and lane.states_answer():
