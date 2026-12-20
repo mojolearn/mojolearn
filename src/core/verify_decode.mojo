@@ -188,5 +188,16 @@ def verify_ref_decode(mut r: PackedReader, owner: String) raises -> VerifyRef:
     var is_list = r.next_flag()
     var makes = r.next_ints()
     var names = r.next_texts()
-    var columns = r.next_ints()
+    # (audit w509a) the columns cell read by hand: PackedReader.next_ints sizes its list for at least one element, and
+    # every reference but a columns one holds the empty list, so it is read here with no allocation for it (the
+    # reference's decode allocates what it did before the cell). The count is bounded as `next_ints` bounds it
+    var count = r.next_int()
+    if count < 0 or count > r.size - r.at:
+        raise Error("RuntimeError: " + _WORDS + owner + ": a reference's columns count " + String(count)
+            + " runs past the end of its row at byte " + String(r.at) + " of " + String(r.size))
+    var columns = List[Int]()
+    if count > 0:
+        columns = List[Int](capacity=count)
+        for _ in range(count):  # small-loop(one reference's columns words: a few)
+            columns.append(r.next_int())
     return VerifyRef(param^, is_list, makes^, names^, columns^)
