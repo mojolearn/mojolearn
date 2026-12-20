@@ -113,7 +113,7 @@ Every name below is exported from `mojolearn` or one of its submodules.
 | Gradient boosting | `GradientBoosting`, `GradientBoostingClassifier`, `GradientBoostingRegressor`, `OrderedRMSE`, `ExperimentalTwoLevelFeatureFreq` |
 | Random forests and Extra Trees | `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor`, `IsolationForest` |
 | Saved-model tree inference | `load_model(path, device="cpu")`, `GradientBoosting.from_text`, the forests' `from_arrays` |
-| Neighbors | `NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighbors` |
+| Neighbors | `NearestNeighbors` (with `radius_neighbors` and `kneighbors_graph`), `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighborsClassifier`, `RadiusNeighborsRegressor` |
 | Clustering | `KMeans` (including `metric=` and `oversampling_factor=`), `DBSCAN`, `AgglomerativeClustering`, `SpectralClustering`, `HDBSCAN`, `hdbscan.approximate_predict`, `hdbscan.membership_vector`, `hdbscan.all_points_membership_vectors` |
 | Mixture models | `GaussianMixture` |
 | Linear models | `LinearRegression`, `Ridge`, `Lasso`, `ElasticNet`, `LogisticRegression`, `QNRegressor` |
