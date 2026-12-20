@@ -168,8 +168,8 @@ NOT_MEASURED = (
                                                   "implements it"),
     # getters, factories and metadata: no compute of their own
     ("mojolearn.model_selection.check_cv", "returns a splitter object; no compute"),
-    ("mojolearn.model_selection.get_scorer", "returns a scorer object; its compute is the metric lanes'"),
-    ("mojolearn.model_selection.get_scorer_names", "returns names; no compute"),
+    ("mojolearn.metrics.get_scorer", "returns a scorer object; its compute is the metric lanes'"),
+    ("mojolearn.metrics.get_scorer_names", "returns names; no compute"),
     ("mojolearn.make_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),

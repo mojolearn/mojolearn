@@ -72,7 +72,7 @@ def test_metrics_cluster_geometry() raises:
 
 
 def test_model_selection_scorer_names() raises:
-    _matched(String("model_selection.get_scorer_names"))
+    _matched(String("metrics.get_scorer_names"))
 
 
 def test_parallel_classical_fits() raises:

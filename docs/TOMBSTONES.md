@@ -27228,3 +27228,34 @@ each marker now live. Nothing here was deleted or rewritten.
   `.from-ranks-file`), carries its reference. The restore patch's bytes and sha256 are the row of
   experiments/tombstones/removed_patches.tsv; until the store `~/mojolearn-evidence/experiments-removed/` is restored
   on the laptop the file is kept at `~/mojolearn-evidence/w520-d1/W520_D1_WAVE1_SECOND_PATHS.patch`.
+## PUBLIC PATHS moved to their scikit-learn module (2026-12-20, lane w520-s5)
+
+- What they were: second or misplaced import paths of names scikit-learn keeps in one module.
+  `mojolearn.f_classif`, `chi2`, `f_regression`, `r_regression`, `mutual_info_classif`, `mutual_info_regression`
+  (top level, also laid out in `feature_selection`) now live only in `mojolearn.feature_selection`;
+  `mojolearn.cross_val_score` (top level, also `model_selection`) only in `mojolearn.model_selection`;
+  `model_selection.make_scorer`, `model_selection.get_scorer`, `model_selection.get_scorer_names` only in
+  `mojolearn.metrics` (scikit-learn's `sklearn.metrics`); `metrics.trustworthiness` only in `mojolearn.manifold`
+  (scikit-learn's `sklearn.manifold.trustworthiness`; make_scorer still takes it by name). Every language package follows (the C path strings become
+  `feature_selection.f_classif`, `model_selection.cross_val_score`, `metrics.get_scorer`, ...).
+- Why (Andrew, 2026-12-20, "I DO NOT WANT DUPLICATES"; docs/plans/NO_DUPLICATES_2026-12-20.md T12,
+  docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md item 2): one public name per operation, where a scikit-learn user
+  imports it. No alias is kept.
+- Same entries and operations (mojolearn.preprocessing.functions.v1 0 to 5, mojolearn.msel.cv.v1 0,
+  mojolearn.msel.functions.v1 3 and 4); the schema rows moved to core/schema/functions/feature_selection.json,
+  model_selection_cv.json and metrics.json; core/schema/functions/model_selection_cv_top.json was deleted.
+- Bits: none move. The verify lanes are renamed with the paths (function:feature_selection.f_classif, ...): RECORD
+  OWED for those names at the next record.
+- Recoverable at: `064887f131` (the branch base). No patch: not an experiment.
+
+## PUBLIC PARAMETERS scikit-learn 1.9.1 no longer has (2026-12-20, lanes w520-s5 and w520-s5a)
+
+- What they were: `force_int_remainder_cols` of `ColumnTransformer` and `make_column_transformer` (accepted and
+  ignored), `sparse` of `metrics.fowlkes_mallows_score` (refused unless its default), `fit_params` of
+  `model_selection.permutation_test_score` (accepted and ignored). scikit-learn 1.9.1 has none of them
+  (sklearn/compose/_column_transformer.py, sklearn/metrics/cluster/_supervised.py `fowlkes_mallows_score(labels_true,
+  labels_pred)`, sklearn/model_selection/_validation.py `permutation_test_score(..., scoring=None, params=None)`), so a
+  caller passing one now gets the unknown-keyword refusal, as scikit-learn's caller does.
+- Why: "Parameters are what people expect" (AGENTS.md part 2): the reference's names, no extra spelling.
+- Bits: none move (each was ignored or refused).
+- Recoverable at: `064887f131` (the branch base of lane/w520-s5). No patch: not an experiment.

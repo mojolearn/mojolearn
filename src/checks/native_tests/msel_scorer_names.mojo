@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-# oracle-invariant: mojolearn.model_selection.get_scorer_names
+# oracle-invariant: mojolearn.metrics.get_scorer_names
 """`get_scorer_names()` (core/msel_scorer_spec.mojo `msel_scorer_names`, the body core/msel_fn_entry.mojo answers it
 with) against scikit-learn 1.9.1's sorted `sklearn.metrics.get_scorer_names()`, pinned offline, less its four
 multilabel 'samples' averages (f1_samples, jaccard_samples, precision_samples, recall_samples), which the docstring

@@ -25,7 +25,7 @@
     {"function": "model_selection.check_cv", "fixture": "bindings/msel_split_door.mojo:291-295 (msel_new_kfold: msel_check_splits' words, as KFold's schema min text, core/schema/split.json KFold n_splits)",
      "values": [{"key": "cv", "kind": "int", "integer": 1}],
      "refusal": "ValueError: k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1."},
-    {"function": "model_selection.get_scorer", "fixture": "bindings/msel_common_door.mojo:896-900 (msel_get_scorer: an unknown name)",
+    {"function": "metrics.get_scorer", "fixture": "bindings/msel_common_door.mojo:896-900 (msel_get_scorer: an unknown name)",
      "values": [{"key": "scoring", "kind": "str", "text": "nope"}],
      "refusal": "'nope' is not a valid scoring value. Use sklearn.metrics.get_scorer_names() to get valid options."},
     {"function": "model_selection.split_descriptor", "fixture": "bindings/msel_cv_door.mojo:1032-1035 (no estimator with cv None)",

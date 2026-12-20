@@ -828,29 +828,17 @@
     "Worker": [
       "cross_vendor"
     ],
-    "chi2": [
-      "feature_selection"
-    ],
     "clip_grad_norm_": [
       "training"
     ],
     "cross_entropy": [
       "training"
     ],
-    "cross_val_score": [
-      "model_selection"
-    ],
-    "f_classif": [
-      "feature_selection"
-    ],
-    "f_regression": [
-      "feature_selection"
-    ],
     "import_model": [
       "importers"
     ],
     "make_scorer": [
-      "model_selection"
+      "metrics"
     ],
     "models.FAMILIES": [
       "models.config"
@@ -860,15 +848,6 @@
     ],
     "models.plan_for": [
       "models.config"
-    ],
-    "mutual_info_classif": [
-      "feature_selection"
-    ],
-    "mutual_info_regression": [
-      "feature_selection"
-    ],
-    "r_regression": [
-      "feature_selection"
     ],
     "standard_bins": [
       "geostat"

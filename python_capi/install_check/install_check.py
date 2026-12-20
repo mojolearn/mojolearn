@@ -58,7 +58,7 @@ def _cls():
 
 def _search_ridge_r2(_):
     x, y = _reg()  # fresh arrays every call
-    scorer = ml.model_selection.make_scorer(ml.metrics.r2_score)
+    scorer = ml.metrics.make_scorer(ml.metrics.r2_score)
     search = ml.model_selection.GridSearchCV(ml.Ridge(), {"alpha": [1.0]}, cv=_folds(len(x)), scoring=scorer,
                                              error_score="raise", refit=False).fit(x, y)
     return np.array([search.cv_results_["split%d_test_score" % f][0] for f in range(3)])
@@ -66,7 +66,7 @@ def _search_ridge_r2(_):
 
 def _search_logistic_accuracy(_):
     x, y = _cls()
-    scorer = ml.model_selection.make_scorer(ml.metrics.accuracy_score, normalize=False)
+    scorer = ml.metrics.make_scorer(ml.metrics.accuracy_score, normalize=False)
     search = ml.model_selection.GridSearchCV(ml.LogisticRegression(max_iter=50), {"C": [1.0]}, cv=_folds(len(x)),
                                              scoring=scorer, error_score="raise", refit=False).fit(x, y)
     return np.array([search.cv_results_["split%d_test_score" % f][0] for f in range(3)])
@@ -74,13 +74,13 @@ def _search_logistic_accuracy(_):
 
 def _cvs_linear_svc(_):
     x, y = _cls()
-    return np.asarray(ml.cross_val_score(ml.LinearSVC(), x, y, cv=3))
+    return np.asarray(ml.model_selection.cross_val_score(ml.LinearSVC(), x, y, cv=3))
 
 
 def _cvs_ridge_r2(_):
     x = np.array([[((7 * i + 2 * j) % 11) / 5.5 - 1.0 for j in range(2)] for i in range(30)], dtype="f4")
     y = (x[:, 0] + x[:, 1]).astype("f4")
-    return np.asarray(ml.cross_val_score(ml.Ridge(), x, y, cv=3, scoring="r2"))
+    return np.asarray(ml.model_selection.cross_val_score(ml.Ridge(), x, y, cv=3, scoring="r2"))
 
 
 CALLS = [_search_ridge_r2, _search_logistic_accuracy, _cvs_linear_svc, _cvs_ridge_r2]

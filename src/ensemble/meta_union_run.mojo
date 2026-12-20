@@ -655,6 +655,32 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
     call.classes = 0
 
 
+def union_output_bounds(plans: List[MemberPlan], states: List[Int], words: List[Float64], features: Int) raises -> List[Int]:
+    """ColumnTransformer.output_indices_ (lane w520-s5; scikit-learn's): for every entry in entry order (the remainder
+    last, 'drop' and an empty selection included with no column), the [start, stop) of its columns in transform's
+    output, as start then stop: the widths `union_outputs_fitted` sums, over the `features` columns of the fit. Once per
+    attribute read; a few entries."""
+    var u = union_parse(words)
+    var d = max(features, 0)
+    var bounds = List[Int](capacity=2 * u.count())
+    var at = 0
+    for e in range(u.count()):  # small-loop(the entries)
+        var code = u.codes[e]
+        var width = 0
+        if code != UNION_DROP:
+            var cols = union_columns(u, e, d)
+            if not _entry_empty(u, e, cols, states):
+                if code == UNION_PASSTHROUGH:
+                    width = len(cols)
+                else:
+                    var asked = member_call_of(plans[code], states[code])
+                    width = member_outputs_of(plans[code], asked, MEMBER_OP_TRANSFORM)
+        bounds.append(at)
+        bounds.append(at + width)
+        at += width
+    return bounds^
+
+
 def union_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: MemberCall) raises:
     """OUTPUTS of TRANSFORM of a union before its fit (a fit_transform's sizing): each entry's plan asked its width over
     the entry's columns (a kind that cannot say it before a fit refuses in its own words)."""

@@ -8220,8 +8220,9 @@ def manifest_verify():
 def functions_manifest(functions):
     """The function schemas' manifest entries (tools/ops/gen_function_schema.py builds each: `_manifest`).
 
-    lane parity: a TOP-LEVEL function the old package also lays out in a public submodule (model_selection's
-    cross_val_score, importers' import_model, training's clip_grad_norm_ / cross_entropy) carries "also_modules": those
+    lane parity: a TOP-LEVEL function the old package also lays out in a public submodule (importers' import_model,
+    training's clip_grad_norm_ / cross_entropy; cross_val_score lives only in model_selection since lane w520-s5)
+    carries "also_modules": those
     submodules, from the public layout (`public_layout`, as an estimator's "modules"), less any where the manifest has a
     function of that dotted path (parallel_model_selection.cross_val_score is another object). Adapters lay the
     function out there too (Python: the same def under each module)."""
