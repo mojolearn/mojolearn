@@ -2,3 +2,4 @@
 # a same-bits reference recorded from Mojolearn's own CPU column: it shows the same bits on every column, it is not evidence that the answer is correct
 # recorded on the CPU column by MOJOLEARN_RELEASE_RECORD=1 (tests/native/release_common.mojo)
 mnist_12.output0	e5863e45fc43ee12a42d76e1d166debbee2d496706f865f35844918895c934dc
+mnist_12.sidecar_output	f2ce6880ba25c7aa
