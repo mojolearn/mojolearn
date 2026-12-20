@@ -2,6 +2,28 @@
 
 All notable changes to mojolearn are recorded here, newest first, in the style of Keep a Changelog.
 
+## 0.9.2
+
+### Packages
+
+- **macOS 15.** The Mac package (CPU and Metal) runs on macOS 15 and newer on Apple silicon.
+- **R installs the newest library by itself.** `install_mojolearn()` reads the releases' own list of archives and
+  installs the newest library the R package works with, checking each download against that list; `version =`
+  names a release and `sha256 =` pins one archive. The R package changes only when its own interface does.
+- **Package descriptions** read the same in every language's index.
+
+### Verify
+
+- **The multi-device drivers are part of verify.** Every driver that trains or predicts across devices is run with
+  two ranks on one GPU and must give the one-device bits, on each vendor.
+- **Release checks** use one real pretrained network and one real tokenizer file beside tree-model import and the
+  byte language model.
+
+### Numerics
+
+- **`identical` Monte Carlo risk:** the Frank copula's sampling and its conditional keep their value over the whole
+  float32 range of their argument. Their bits change, on every device together.
+
 ## 0.9.1
 
 ### Every language, one library
