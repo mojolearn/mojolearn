@@ -177,7 +177,7 @@ static int lm1_same_ids(const int64_t *got, int64_t n, const int64_t *want, int6
 }
 
 /* (lane conv-a: the BpeTokenizer checks over the committed vocabulary (vocabulary_source, the special token read as
-   text, encode_batch per document, BpeTokenizer(ranks_file)), the trainer's states, the corpus's batches and the adopted
+   text, encode_batch per document, the ranks_file constructor), the trainer's states, the corpus's batches and the adopted
    parameters are member cases p3lm1_* / p3lm1b_* of member_cases_conv_a.json; C recoverable at 5962180d95) */
 
 /* ---- BpeVocabularyTrainer -> TrainedBpeVocabulary -> BpeTokenizer: FORM NEEDED (conv-a RESULT): the trained
