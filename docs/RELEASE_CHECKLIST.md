@@ -9,7 +9,9 @@ The old release graph this page used to walk (the old Python package's binding l
 ledger, runtime qualifier and gates: `tools/release.py`'s Release class and `tools/release_*.py` but
 `release_capi.py`, `release_core_columns.py` and `release_evidence_set.py`) was deleted with the old package (lane
 leftovers-tools, 2026-12-09); this page's old text is recoverable at 6911e48025 (`git show
-6911e48025:docs/RELEASE_CHECKLIST.md`).
+6911e48025:docs/RELEASE_CHECKLIST.md`). Lane w520-c1 (2026-12-20) then deleted the `tools/release.py` shim (the
+command is `pixi run release`, `tools/release_capi.py`) and folded `release_evidence_set.py` into
+`tools/ops/verdict_table.py` (THE RELEASE RECORD, at `docs/tests/latest/release/`).
 
 ## The one command
 

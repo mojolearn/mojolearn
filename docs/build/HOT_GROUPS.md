@@ -1,5 +1,8 @@
 # Hot compile groups: what each merged group costs, the guard split and the host split
 
+(A dated study. `tools/record_identity_column.sh`, which it names, is gone: a column by hand is
+`tools/release_core_columns.py record`.)
+
 Lane split-hot-groups, 2026-11-04, on integ/tooling-20261104 at 9ee5208756. Everything here is static: the
 retained release receipts under `~/mojolearn-evidence/release/*/` (fields only), the closure-v2 import walk
 (`tools/compile_closures.py`) and `git log`. Nothing was compiled. Follows docs/build/COMPILE_CLOSURES.md

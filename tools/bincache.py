@@ -140,7 +140,7 @@ NON_BUILD_ENV = ("MOJOLEARN_COMMIT", "MOJOLEARN_CPU_THREADS", "MOJOLEARN_SKIP_BU
                  # interpreter path and the AMD leg's core-host witness.
                  "MOJOLEARN_BUILD_JOBS", "MOJOLEARN_QUALIFY_PYTHON", "MOJOLEARN_EXPECT_CORE_HOST_SHA256",
                  # THE RELEASE RUNNER'S OWN PROVISIONING SWITCHES (2026-11-05,
-                 # lane/orchestrator-flag-not-a-build-input). tools/release.py
+                 # lane/orchestrator-flag-not-a-build-input). The old graph's tools/release.py (gone)
                  # reads these from its own environment to choose boxes,
                  # providers, workflow refs, state dirs, an index URL and a
                  # runtime budget; MOJOLEARN_ORCHESTRATOR=1 is REQUIRED by its
@@ -1436,7 +1436,7 @@ LOCAL_KEEP = 400
 # is one compile per freeze. So the development build on macOS compiles the
 # release layout through this cache with this environment
 # (tools/development_build.py --layout release, the macOS default), writing
-# every group into ONE Mac cache, and tools/release.py step_macos_build seeds
+# every group into ONE Mac cache, and the old graph's tools/release.py step_macos_build (gone) seeded
 # its release-scoped cache from that same directory and copies what it built
 # back into it. A group the development build compiled in the release's source
 # checkout then carries the release's closure-v2 key and is placed, not
@@ -1608,7 +1608,7 @@ def key_error(rec, rel_script, exc, t0):
 
 def seed_dirs(environ):
     """MOJOLEARN_BINCACHE_SEED_DIRS: earlier caches (os.pathsep-separated, newest
-    first) a LOCAL cache may copy a verified archive from. tools/release.py
+    first) a LOCAL cache may copy a verified archive from. The old graph's tools/release.py (gone)
     names the earlier releases' macos-bincache directories, so a release-scoped
     cache (kept whole as that release's provenance) still hits every group
     whose key did not change since an earlier release."""
