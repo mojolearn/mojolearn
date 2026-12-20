@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LINEAR ALGEBRA'S TYPED FUNCTION ENTRY (lane P3-F3a FN-LINALG, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md
-4.4 "a RUN the door sequences" and row F3a of 7.1): the work the Python doors of `mojolearn.linalg`, `mojolearn.matmul`,
+4.4 "a RUN the door sequences" and row F3a of 7.1): the work the Python doors of `mojolearn.linalg`,
 `mojolearn.linalg_fast` (has_bf16) and `mojolearn.lowbit` do between their UNPACK and the
 kernels, moved into core, Python-free. The generic C function call (core/function_call.mojo) reaches it through the
 route row of core/function_rows_f3a.mojo. ONE BODY: the kernels are the column's own tables, called through the
@@ -38,8 +38,9 @@ The same kernels on the same words in the same order: bits unchanged against the
   14  linalg.eigh                           `_lin_eigh` (:355)
   15  linalg.svdvals                        `_lin_svdvals` (:252), `lin_svdvals_of` (:228)
   16  linalg.svd                            `_lin_svd` (:621), `_lin_svd_kit` (:584)
-  17  linalg.expm (pharmacometrics.expm)    bindings/pkpd_native_door.mojo `_pk_expm` (:109)
-  18  linalg.expm_multiply (and pmx's)      `_pk_expm_multiply` (:155)
+  17  linalg.expm                           bindings/pkpd_native_door.mojo `_pk_expm` (:109)
+  18  linalg.expm_multiply                  `_pk_expm_multiply` (:155) (pharmacometrics.expm / _multiply, second names
+                                            of 17 and 18, deleted by lane w520-d1)
   19  retired (linalg_fast.matmul_fused, deleted 2026-12-16)
   20  retired (linalg_fast.has_fused, deleted 2026-12-16)
   21  linalg_fast.has_bf16                  bindings/apple_fast_bf16_public_door.mojo `fast_bf16_available_binding`
@@ -49,7 +50,7 @@ The same kernels on the same words in the same order: bits unchanged against the
   25  lowbit.is_packed                      (:290)
   26  lowbit.format_of                      `low_formats` (:234)
   27  lowbit.pack                           (:356)
-  28  lowbit.unpack, lowbit.materialize     (:344)
+  28  lowbit.unpack                         (:344) (lowbit.materialize, its second name, deleted by lane w520-d1)
   29  lowbit.BF16Weight                     (:302, kind 1), `low_admit` (:91)
   30  lowbit.Int8Weight                     (:302, kind 2), `low_exponents` (:110)
   31  models.safetensors.widen_f16          bindings/causal_checkpoint_door.mojo `checkpoint_widen_f16` (:690-760 at
@@ -1834,7 +1835,8 @@ def _pack(a: _IntP, q: _IntP) raises:
 
 
 def _unpack(a: _IntP, q: _IntP) raises:
-    """Op 28 `lowbit.unpack(weights, what, *, device)` and `lowbit.materialize` (:344-355): the format of the dict
+    """Op 28 `lowbit.unpack(weights, what, *, device)` (:344-355; `lowbit.materialize`, its second name, was deleted
+    by lane w520-d1): the format of the dict
     (the field `format`), every tensor materialized to float32 (a float32 dict comes back as it is: copies), one
     field per key (an Int8Weight's exponents item is part of its weight, not a field). A list of unnamed items is not
     a dict: Python returns it unchanged with 'float32' (fields `weights_<i>`, copies). Python reads no `what` here."""
