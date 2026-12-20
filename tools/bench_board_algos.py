@@ -2067,8 +2067,6 @@ NOT_RACED = {
     "LinearSVC / LinearSVR": "already public and raced as classical2/linearsvc and "
                              "classical2/linearsvr",
     "SpectralEmbedding": "already public and raced as classical2/spectral-embedding",
-    "DampedETS": "ETS(model='AAN', damped=True) by construction (error='A'), the model the "
-                 "damped-ets lane races",
     "sparse_encode": "the encoder SparseCoder.transform calls, raced as algos/sparse-coder",
     "monte_carlo_integrate": "no pinned library has a plain seeded Monte Carlo integrator "
                              "(numpy and torch have none; scipy.integrate.qmc_quad is "
