@@ -190,7 +190,8 @@ from x_linear.door_run import (
     xl_bayes_sigma_run,
 )
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8, MEMBER_SPLITS_GIVEN, MEMBER_I64
-from core.member_abi import MEMBER_CODES_ADMITTED
+from core.member_abi import MEMBER_CODES_ADMITTED, MEMBER_FAMILY_QUERY
+from std.math import log
 from core.member_abi import MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
 from core.admitted_refusals import door_rows_refuse
 from x_linear.door_run import (
@@ -218,6 +219,9 @@ comptime XL_MEMBER_RIDGE_CV = 10
 comptime XL_MEMBER_LASSO_CV = 11
 comptime XL_MEMBER_ELASTIC_NET_CV = 12
 comptime XL_MEMBER_LOGISTIC_CV = 13
+#: LogisticRegressionCV.predict_log_proba: PREDICT_PROBA with MEMBER_FAMILY_QUERY and call.block 1 (core/schema/xlinear.json
+#: "query": 1; lane w520-s1), log of the probabilities
+comptime XL_QUERY_LOG = 1
 comptime XL_MEMBER_ISOTONIC = 14
 comptime XL_MEMBER_BLOCK_CV_RESULTS = MEMBER_BLOCK_FAMILY + 3
 comptime XL_MEMBER_BLOCK_ALPHAS = MEMBER_BLOCK_FAMILY + 4
@@ -2198,6 +2202,25 @@ def _cls_proba(slot: _SlotP, call: _CallP) raises:
     _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
+    if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == XL_QUERY_LOG:
+        # predict_log_proba (lane w520-s1; core/schema/xlinear.json "query": 1): scikit-learn's
+        # np.log(predict_proba), -inf where a probability is exactly 0; one parallel pass over the rows
+        _log_words(call[].dst.data, call[].x.rows * width)
+
+
+def _log_words(address: Int, count: Int):
+    """log of `count` float32 words in place, split over the host's workers."""
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+    var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
+
+    def task(worker: Int) {imm chunk, imm words, imm count}:
+        var begin = worker * chunk
+        var end = min(begin + chunk, count)
+        for r in range(begin, end):
+            words[r] = log(words[r])
+
+    host_parallelize(task, tasks)
 
 
 def _cls_score(slot: _SlotP, call: _CallP) raises:
