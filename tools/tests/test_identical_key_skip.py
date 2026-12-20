@@ -57,7 +57,10 @@ def keys(tree, mode="identical", flags=IDENTICAL):
     skip = cs.identical_key_skip(tree, mode, flags)
     facts, closures, seams = core_reach.tree_facts(tree, ROOTS, b"column", 1, skip=skip)
     assert "pkg/mod_fast.mojo" in closures["u"]     # the closures THE SEAM REACH reads hold every file
-    return {n: v["key"] for n, v in facts.items()}, seams, cs._closure_digest(tree, "capi/unit.mojo", skip)
+    # the verify key's digest as the tool forms it: over the walk that does not follow a skipped file's imports
+    order, _missing = cs.closure(tree, "capi/unit.mojo", skip=skip)
+    rels = sorted(p.relative_to(tree).as_posix() for p in order)
+    return {n: v["key"] for n, v in facts.items()}, seams, cs._closure_digest(tree, "capi/unit.mojo", skip, rels)
 
 
 def test_a_fast_only_edit_moves_no_identical_key_and_moves_every_fast_key(tmp_path):

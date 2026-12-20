@@ -2528,7 +2528,7 @@ def test_a_gate_whose_carried_parts_ran_on_two_drivers_runs_every_part(tmp_path,
     r.state["commit"] = "e" * 40
     _freeze_files(r)
     r.state["carry"]["column:ptx"]["gpu"] = "NVIDIA L40S, 560.10"
-    with pytest.raises(RC.Owed, match=r"runs: cuda, ptx, smoke, linked, fast; carried: nothing: the carried parts ran "
+    with pytest.raises(RC.Owed, match=r"runs: cuda, ptx, smoke, linked, fast, devices; carried: nothing: the carried parts ran "
                                       r"on 2 GPUs or drivers"):
         r.gate("nvidia")
     envs = box["submitted"][-1][0]
