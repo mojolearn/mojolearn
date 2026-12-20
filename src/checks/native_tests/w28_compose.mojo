@@ -61,7 +61,7 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
               'minmaxscaler' (scikit-learn's `_name_estimators` by hand), each keeping its column run; transform equals
               each scaler fitted alone on its column then column 3 as it is; get_feature_names_out
               standardscaler-1__x0 standardscaler-2__x1 minmaxscaler__x2 remainder__x3; the same ColumnTransformer
-              named explicitly transforms to the same words.
+              named explicitly transforms to the same words; output_indices_ [0, 1] [1, 2] [2, 3] and remainder [3, 4].
     (Already in src/checks/native_tests/w25_pipeline.mojo: a Pipeline inside GridSearchCV with a `step__param` grid.)
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
@@ -1186,6 +1186,16 @@ def _case_make_column_transformer() raises -> Bool:
         var want_names: List[String] = [String("standardscaler-1__x0"), String("standardscaler-2__x1"),
                                         String("minmaxscaler__x2"), String("remainder__x3")]
         ok = ok and _same_texts(_names(made), want_names)
+        # output_indices_ (lane w520-s5): each entry's [start, stop) in the output, the remainder last, by hand
+        var bounds = pb_result(made, String("output_indices_"))
+        var b0: List[Float64] = [0.0, 1.0]
+        var b1: List[Float64] = [1.0, 2.0]
+        var b2: List[Float64] = [2.0, 3.0]
+        var b3: List[Float64] = [3.0, 4.0]
+        ok = ok and _same(pb_field(bounds, String("standardscaler-1")), b0)
+        ok = ok and _same(pb_field(bounds, String("standardscaler-2")), b1)
+        ok = ok and _same(pb_field(bounds, String("minmaxscaler")), b2)
+        ok = ok and _same(pb_field(bounds, String("remainder")), b3)
         var ckw = Kw()
         ckw.keys.append(String("transformers"))
         ckw.values.append(_entries(handles, want))
