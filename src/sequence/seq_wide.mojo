@@ -715,7 +715,8 @@ def _raw[A: DType](bits: UInt64, kind: Int, size: Int) -> Scalar[A]:
                 return rebind[Scalar[A]](bits)
             if size == 4:
                 return rebind[Scalar[A]](sf64_from_f32(bitcast[DType.float32](UInt32(bits & 0xFFFFFFFF))))
-            return rebind[Scalar[A]](sf64_from_f32(bitcast[DType.float16](UInt16(bits & 0xFFFF)).cast[DType.float32]()))
+            var h = bitcast[DType.float16](UInt16(bits & 0xFFFF))
+            return rebind[Scalar[A]](sf64_from_f32(h.cast[DType.float32]()))
         if kind == CAST_KIND_BFLOAT:
             return rebind[Scalar[A]](sf64_from_f32(bitcast[DType.float32](UInt32(bits & 0xFFFF) << 16)))
         if kind == CAST_KIND_BOOL:
@@ -2378,7 +2379,8 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var v = _raw[A](bits, a.i0, a.i1)
         var num = a.i6
         var id = -1
-        if not _isnan[A](v) and _gt[A](v, _k[A](_K_NEG_2P31, -2147483648.0)) and _lt[A](v, _k[A](_K_2P31, 2147483648.0)):
+        if (not _isnan[A](v) and _gt[A](v, _k[A](_K_NEG_2P31, -2147483648.0))
+                and _lt[A](v, _k[A](_K_2P31, 2147483648.0))):
             var iv = _toi[A](v)
             if _eq[A](_fi[A](iv), v):
                 if iv < 0:
