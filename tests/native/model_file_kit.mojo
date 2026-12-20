@@ -71,12 +71,12 @@ def drop_file(path: String):
 
 
 def check_model_report(path: String, sha256: String) raises -> String:
-    """verify_check_model(path, sha256=sha256)'s JSON report (its output "value"), or its refusal raised."""
+    """verification.check_model(path, sha256=sha256)'s JSON report (its output "value"), or its refusal raised."""
     var keys: List[String] = [String("path"), String("sha256")]
     var values = List[SchemaValue]()
     values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path.copy()))
     values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, sha256.copy()))
-    var out = function_call(function_id(String("verify_check_model")), keys, values, List[String](),
+    var out = function_call(function_id(String("verification.check_model")), keys, values, List[String](),
                             List[FunctionArray]())
     var k = out.index(String("value"))
     if k < 0 or not out.present[k]:

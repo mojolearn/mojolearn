@@ -1748,10 +1748,10 @@ def _cpu_column_result(path: String, recipe_arg: String) -> RecipeResult:
         if mode != 1:
             raise _refused(path + " is a fast library, which makes no promise about bits; a recipe is verified in "
                 + "identical mode only")
-        var name = _c_text(String("verify_recipe"))
+        var name = _c_text(String("verification.recipe"))
         var fid = List[Int](length=1, fill=0)
         if library.get_function[Int]("mojolearn_function_find")(Int(name.unsafe_ptr()), Int(fid.unsafe_ptr())) != 0:
-            raise _cannot(path + " has no verify_recipe: " + library_last_error(library))
+            raise _cannot(path + " has no verification.recipe: " + library_last_error(library))
         var k_recipe = _c_text(String("recipe"))
         var k_only = _c_text(String("result_only"))
         var t_recipe = _c_text(recipe_arg)

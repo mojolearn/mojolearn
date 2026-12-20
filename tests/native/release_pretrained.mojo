@@ -156,8 +156,8 @@ def _saved_and_verified(program: Int, id: String, mut got: Digests) raises:
         var path = directory + "/" + id + ".program"
         prog_save(program, path, True)
         require_file(path + ".verify.json")  # the sidecar the save writes beside the file
-        var fields = fn_fields(String("verify_model"), kw_text(String("path"), path))
-        require(len(fields) > 0, id + ": verify_model answered nothing")
+        var fields = fn_fields(String("verification.model"), kw_text(String("path"), path))
+        require(len(fields) > 0, id + ": verification.model answered nothing")
         # its one output is U8 data holding the JSON text (src/core/schema/functions/model_verify.json "outputs": no
         # NUL ends it), so it is read by `text_of` (TEXT or UTF-8 bytes); `texts_of` reads NUL-ended TEXT only and would
         # have answered no text
