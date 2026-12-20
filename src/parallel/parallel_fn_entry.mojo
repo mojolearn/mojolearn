@@ -111,6 +111,7 @@ from model_selection.msel_cv_entry import (
 from gaussian_process.gp_class_range_words import GP_FIT_CLASS_RANGE, GP_CLASS_RANGE_SPAN  # lane untangle3: the words leaf
 from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER, device_plan_logical
+from parallel.parallel_plan_run import plan_one_gpu_admits
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from parallel.parallel_shard_common_run import shard_bounds, shard_read_shift
 from parallel.parallel_shard_native_run import (
@@ -1353,7 +1354,9 @@ def _cv_devices(a: _IntP, q: _IntP) raises -> List[Int]:
                 raise Error("ValueError: devices must not repeat a worker index")
         devices.append(index)
     var vendor = par_vendor_name()
-    if vendor == "metal" and (len(devices) != 1 or devices[0] != 0):
+    # (0,), or device 0 once per rank on the thread of the verify's multi-driver check: the one rule of the one-GPU
+    # doors (parallel/parallel_plan_run.mojo plan_one_gpu_admits)
+    if vendor == "metal" and not plan_one_gpu_admits(devices):
         raise Error("NotImplementedError: Metal cross-validation supports devices=(0,) only")
     return devices^
 

@@ -16,6 +16,7 @@ from training.byte_lm import (
     _require_finite_params, _require_device_finite, _BYTE_VALIDATE_CTX,
 )
 from core.driver_device_ctx import driver_caller_device, driver_keyed_ctx
+from core.device_plan import device_plan_logical
 from training.byte_lm_config import ByteConfig
 # TOMBSTONE: MOJOLEARN_IDN_TRAIN_NO_DECODE_CACHE (opt-in arm, no A/B recorded; owner elsewhere) folded to False
 # 2026-11-15 by lane/expdel2-31-neural (retain_kv_cache=True); code recoverable at f105b7dcfb.
@@ -123,10 +124,13 @@ struct ByteLayerPool(Movable):
         _require_finite_params(p, "parameters")
         if len(devices) < 1 or len(devices) > min(64,shape.n_layers+Int(reserve_head_device)):
             raise Error("byte layer pool: too many devices for the layer/head owners")
+        # a repeat is admitted on the thread of the verify's multi-driver check (core/device_plan.mojo THE MULTI-DRIVER
+        # CHECK'S LOGICAL RANKS): two layer owners on the one device, each with its own rope table, cache and layers
+        var logical = len(devices) > 1 and device_plan_logical() > 0
         for i in range(len(devices)):  # small-loop(devices: device ids, at most 64): duplicate-id refusal on the device list
             if devices[i] < 0:
                 raise Error("byte layer pool: negative device index")
-            for j in range(i):  # small-loop(i: earlier device ids, at most 64): duplicate-id refusal on the device list
+            for j in range(0 if logical else i):  # small-loop(i: earlier device ids, at most 64): duplicate-id refusal on the device list
                 if devices[i] == devices[j]:
                     raise Error("byte layer pool: duplicate device index")
         self.config = shape.copy()

@@ -7,7 +7,7 @@ one-time cross-vendor test's roles (core/multi_gpu_evidence.mojo: a worker on it
 started and judged through the exported C functions (`mojolearn_verify_run`); this file only rewrites a lane before it
 runs. Small loops over a lane's few values, once per lane run: nothing to split across cores."""
 from core.verify_types import VerifyLane
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
 
 
 def _device_value(ids: List[Int]) -> SchemaValue:
@@ -55,6 +55,172 @@ def verify_devices_rewrite(mut lane: VerifyLane, before: List[Int], after: List[
             restored = True
         n += _set_devices(lane.calls[c].keys.copy(), lane.calls[c].values, after if restored else before)
     return n
+
+
+# ---------------------------------------------------------------- THE TABLE OF THE MULTI-DRIVER CHECK (2026-12-20)
+# Which lanes the core verify's multi-driver check reruns with N ranks on the lane's one device (core/verify_run.mojo
+# THE MULTI-DRIVER CHECK), decided BEFORE the rerun by a stated fact about the driver and the column, never by the
+# words of a refusal afterwards. A lane that no row names is rerun, and a refusal of that rerun fails the lane on
+# every column. The first Mac run of the check (2026-12-20, 73 lanes refused) and the first CPU run (job cpc1-0002)
+# are where the rows come from; each row says why the driver has no N-rank form.
+#
+#   row  where                         the fact
+#   1    every column                  AN OFFLOADED REPLAY IS ONE DEVICE BY DEFINITION. The byte LM trainer's `offload`
+#                                      schedule replays the shards on one device and offloads to the host between
+#                                      them (parallel/parallel_byte_native_run.mojo byte_devices_admit: "exactly one
+#                                      device"). There is no second owner to give a rank to.
+#   2    every column                  A SHARD-MAPPED DRIVER TAKES AT MOST ONE RANK PER LOGICAL SHARD OR STAGE.
+#                                      DistributedProgram and Sequential's devices (ranks <= logical_shards),
+#                                      PartitionedProgram (ranks <= stages) and the byte LM trainer's `replica`
+#                                      schedule (ranks <= logical_shards) refuse more ranks than the lane's own
+#                                      shard or stage count, and that count is part of the arithmetic (the reduction
+#                                      order), so the check cannot raise it without changing the lane's bits. A lane
+#                                      whose count is under N (the count its `devices` value sits beside; where the
+#                                      door's default applies, 1 for the programs and the trainer, the device count
+#                                      for Sequential) has no N-rank form. Lanes with a count of N or more are rerun.
+#                                      (The byte LM `model_pool` schedule places layers, not shards, on its devices:
+#                                      it is rerun.)
+#   3    the CPU column                THE CPU LIBRARY HAS ONE DEVICE, THE HOST. DistributedProgram and
+#                                      PartitionedProgram (opened or restored) and a fit plan's devices (Sequential)
+#                                      run there as ONE replay over their logical shards, which is the lane's own
+#                                      run; their doors admit devices=(0,) only (autograd/owned_program_member.mojo
+#                                      `_devices`, autograd/model_descriptor.mojo). The drivers whose host form does
+#                                      take ranks (the optimizer's all-reduce: host workers) are rerun there.
+#
+# NOT IN THE TABLE, because they do run N ranks on one device: every plan-door driver (the parallel_* functions, the
+# estimators' cooperative fits and predictions, cross-validation, ParallelQueries, ReferenceShardedNeighbors, the
+# distributed IVF index), on CUDA, HIP and Metal. Metal has one GPU, so its doors admit only device 0; on the check's
+# thread they admit device 0 repeated (parallel/parallel_plan_run.mojo plan_vendor_admit and its two siblings), and
+# each rank opens its own context on that device (core/driver_device_ctx.mojo).
+
+comptime _SHARD_KEYS_SHARDS = "logical_shards"
+comptime _SHARD_KEYS_STAGES = "stages"
+
+
+def _named_int(keys: List[String], values: List[SchemaValue], name: String) -> Int:
+    """The integer value named `name` among `keys` / `values`, -1 when there is none."""
+    for k in range(min(len(keys), len(values))):  # small-loop(one call's values: a handful)
+        if keys[k] == name:
+            if values[k].kind == SCHEMA_VALUE_INT:
+                return Int(values[k].integer)
+            if values[k].kind == SCHEMA_VALUE_FLOAT:
+                return Int(values[k].number)
+    return -1
+
+
+def _named_text(keys: List[String], values: List[SchemaValue], name: String) -> String:
+    """The text value named `name` among `keys` / `values`, "" when there is none."""
+    for k in range(min(len(keys), len(values))):  # small-loop(one call's values: a handful)
+        if keys[k] == name and values[k].kind == SCHEMA_VALUE_TEXT:
+            return values[k].text.copy()
+    return String("")
+
+
+def _names_devices(keys: List[String]) -> Bool:
+    for k in range(len(keys)):  # small-loop(one call's values: a handful)
+        if keys[k] == "devices":
+            return True
+    return False
+
+
+def _shard_mapped(owner: String, method: String) -> Int:
+    """The shard-mapped doors (row 2): 0 not one of them; 1 the door's default count is 1 (DistributedProgram,
+    PartitionedProgram, the byte LM trainers); 2 the default is the device count (Sequential). A restoring call takes
+    its count from the checkpoint, not from its own values: 0."""
+    if method == "load_distributed" or method == "load_partitioned" or method == "from_checkpoint":
+        return 0
+    if method == "distribute" or method == "partition":
+        return 1
+    if (owner == "DistributedProgram" or owner == "PartitionedProgram" or owner == "ParallelByteLanguageModelTrainer"
+            or owner == "SmallByteLanguageModelTrainer"):
+        return 1
+    if owner == "Sequential":
+        return 2
+    return 0
+
+
+def _list_fact(owner: String, method: String, keys: List[String], values: List[SchemaValue], ranks: Int,
+               schedule: String) -> String:
+    """Rows 1 and 2 for one list of values that names `devices` ("" when neither applies). `schedule`: the lane's
+    byte LM schedule word ("" none), wherever the lane names it."""
+    if not _names_devices(keys):
+        return String("")
+    if schedule == "offload":
+        return String("row 1: an offloaded replay is one device by definition")
+    if schedule == "model_pool":
+        return String("")
+    var shards = _named_int(keys, values, String(_SHARD_KEYS_SHARDS))
+    var stages = _named_int(keys, values, String(_SHARD_KEYS_STAGES))
+    var count = shards if shards >= 0 else stages
+    var word = String(_SHARD_KEYS_SHARDS) if shards >= 0 else String(_SHARD_KEYS_STAGES)
+    if count < 0:
+        var door = _shard_mapped(owner, method)
+        if door == 0:
+            return String("")
+        count = 1
+        word = String("default count (the door's)")
+    if count < ranks:
+        return ("row 2: the lane's " + word + " is " + String(count) + ", and a shard-mapped driver takes at most "
+                + "one rank per logical shard or stage")
+    return String("")
+
+
+def _host_fact(lane: VerifyLane) -> String:
+    """Row 3 (the CPU column): "" unless the lane's `devices` value is at one of the CPU library's one-device doors."""
+    var owner = lane.estimator.copy() if lane.estimator.byte_length() > 0 else lane.name.copy()
+    if (owner == "DistributedProgram" or owner == "PartitionedProgram" or owner == "Sequential") and (
+            _names_devices(lane.keys) or _names_devices(lane.fit_keys) or _names_devices(lane.call_keys)):
+        return String("row 3: the CPU library runs ") + owner + " as one replay over its logical shards"
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls: a dozen)
+        var method = lane.calls[c].method.copy()
+        if not _names_devices(lane.calls[c].keys):
+            continue
+        if method == "distribute" or method == "partition" or _restores(method) or owner == "Sequential":
+            return (String("row 3: the CPU library runs this driver as one replay over its logical shards (")
+                    + method + ")")
+    for k in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
+        var made = lane.makes[k].estimator.copy()
+        if (made == "DistributedProgram" or made == "PartitionedProgram" or made == "Sequential") and _names_devices(
+                lane.makes[k].keys):
+            return String("row 3: the CPU library runs ") + made + " as one replay over its logical shards"
+    return String("")
+
+
+def multi_driver_fact(lane: VerifyLane, ranks: Int, host: Bool) -> String:
+    """THE TABLE (the section's note): "" when `lane` is rerun with `ranks` ranks on its one device on this column
+    (`host`: the CPU column), else the row and the fact by which the driver has no such form. Reads the lane's few
+    names and values, once per lane run."""
+    var owner = lane.estimator.copy() if lane.estimator.byte_length() > 0 else lane.name.copy()
+    # the byte LM schedule word, wherever the lane names it (its own construction or a make's)
+    var schedule = _named_text(lane.keys, lane.values, String("schedule"))
+    for k in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
+        if schedule.byte_length() == 0:
+            schedule = _named_text(lane.makes[k].keys, lane.makes[k].values, String("schedule"))
+    if schedule == "model_pool":
+        # row 2 for the layer pool: its ranks are LAYER owners (training/byte_lm_layer_pool.mojo: at most one device
+        # per layer, plus the head's when it has its own), so a model with fewer layers than ranks has no such form
+        var layers = _named_int(lane.keys, lane.values, String("n_layers"))
+        for k in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
+            if layers < 0:
+                layers = _named_int(lane.makes[k].keys, lane.makes[k].values, String("n_layers"))
+        if layers >= 0 and layers < ranks:
+            return ("row 2: the lane's model has " + String(layers) + " layer(s), and the layer pool takes at most one "
+                    + "rank per layer")
+    var fact = _list_fact(owner, String(""), lane.keys, lane.values, ranks, schedule)
+    if fact.byte_length() == 0:
+        fact = _list_fact(owner, lane.fit_method, lane.fit_keys, lane.fit_values, ranks, schedule)
+    if fact.byte_length() == 0:
+        fact = _list_fact(owner, lane.call_method, lane.call_keys, lane.call_values, ranks, schedule)
+    for k in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
+        if fact.byte_length() == 0:
+            fact = _list_fact(lane.makes[k].estimator, String(""), lane.makes[k].keys, lane.makes[k].values, ranks,
+                              schedule)
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls: a dozen)
+        if fact.byte_length() == 0:
+            fact = _list_fact(owner, lane.calls[c].method, lane.calls[c].keys, lane.calls[c].values, ranks, schedule)
+    if fact.byte_length() == 0 and host:
+        fact = _host_fact(lane)
+    return fact^
 
 
 def _first_device(keys: List[String], values: List[SchemaValue]) -> Int:

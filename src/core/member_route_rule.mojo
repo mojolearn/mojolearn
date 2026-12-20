@@ -86,14 +86,6 @@ comptime MEMBER_ROUTE_CPU_FORWARD_MARK: StaticString = "device='cpu' runs in the
 comptime MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT: StaticString = "ValueError: numeric_mode='identical' runs in this column's identical library (libmojolearn_core_<target>_identical): a fast library's C entries forward it there, and this call reached the fast library's route without that forwarding; call it through the C library, or leave numeric_mode=None"
 #: The part of MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT the C root looks for in a refusal.
 comptime MEMBER_ROUTE_IDENTICAL_FORWARD_MARK: StaticString = "numeric_mode='identical' runs in this column's identical library (libmojolearn_core_<target>_identical): a fast library's C entries forward it there"
-#: THE CPU LIBRARY'S ONE-DEVICE DOORS. The words by which the CPU column's library refuses a device list other than
-#: (0,) at the doors of the multi-device drivers whose host form is one replay over the logical shards
-#: (autograd/owned_program_member.mojo `_devices`: DistributedProgram and PartitionedProgram, opened and restored;
-#: autograd/model_descriptor.mojo: a fit plan's devices, Sequential's included). The CPU library has one device, the
-#: host, and those drivers keep the distributed reduction order through their logical shards there. The core
-#: verify's multi-driver check reads this mark (core/verify_run.mojo `_multi_driver_check`): on the CPU column a
-#: driver behind such a door has no two-rank form to run.
-comptime MEMBER_ROUTE_HOST_ONE_DEVICE_MARK: StaticString = "CPU replay uses devices=(0,)"
 #: A GPU library built with no accelerator target.
 comptime MEMBER_ROUTE_NO_TARGET_TEXT: StaticString = "RuntimeError: this core library was built for the GPU column with no accelerator target; rebuild it with tools/ops/capi_build.sh --target <metal | sm_80 | sm_89 | gfx942>"
 

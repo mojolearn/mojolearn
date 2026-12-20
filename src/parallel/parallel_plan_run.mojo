@@ -29,6 +29,24 @@ def plan_indices_admit(devices: List[Int]) raises:
                 raise Error(PLAN_DEVICES_REFUSAL)
 
 
+def plan_one_gpu_admits(devices: List[Int]) -> Bool:
+    """The device list a ONE-GPU vendor (Metal: an Apple machine has one GPU, device 0) admits: (0,), or, on the
+    thread of the verify's multi-driver check (core/device_plan.mojo THE MULTI-DRIVER CHECK'S LOGICAL RANKS), device 0
+    once per rank: each rank then opens its own context on that one GPU (core/driver_device_ctx.mojo) and the driver
+    splits, moves and folds as on two GPUs. One rule for the three Metal doors (`plan_vendor_admit` here,
+    parallel/parallel_classical_fn_entry.mojo, cross-validation in parallel/parallel_fn_entry.mojo). Before
+    2026-12-20 each tested `len != 1 or devices[0] != 0` alone, so the check's two-rank request was refused on Metal
+    at 52 lanes."""
+    if len(devices) == 1:
+        return devices[0] == 0
+    if len(devices) < 1 or len(devices) != device_plan_logical():
+        return False
+    for i in range(len(devices)):  # small-loop(the ranks: two)
+        if devices[i] != 0:
+            return False
+    return True
+
+
 def plan_vendor_is_gpu(vendor: String) -> Bool:
     """True on a CUDA, HIP or Metal install (a plan is bound); False on a
     CPU-only install (no plan: the host binding runs the owner)."""
@@ -46,7 +64,7 @@ def plan_vendor_admit(devices: List[Int], vendor: String, operation: String, coo
                         + operation + " yet: its shards are device row tiles, chunks or ranges inside "
                         + "the GPU binding, which no host binding restates")
         return
-    if vendor == "metal" and (len(devices) != 1 or devices[0] != 0):
+    if vendor == "metal" and not plan_one_gpu_admits(devices):
         raise Error(PLAN_VENDOR_REFUSAL)
     if not plan_vendor_is_gpu(vendor):
         raise Error(PLAN_VENDOR_REFUSAL)

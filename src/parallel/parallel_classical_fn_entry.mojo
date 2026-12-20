@@ -102,7 +102,7 @@ from core.device_plan import (
     device_plan_enter, device_plan_exit, device_plan_ranks_take, device_plan_log_take, DEVICE_PLAN_WORKER,
     DEVICE_PLAN_CHOLESKY,
 )
-from parallel.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_mode_admitted
+from parallel.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_mode_admitted, plan_one_gpu_admits
 from parallel.parallel_classical_plan import pc_devices_admit
 from core.mode_answer import MODE_FAMILY_LINALG, MODE_FAMILY_KERNEL, MODE_FAMILY_TSA
 from core.member_route_rule import (
@@ -206,7 +206,9 @@ def _devices(address: Int, count: Int) raises -> List[Int]:
             words.append(src[k])
     var found = pc_devices_admit(words)
     comptime if MEMBER_ROUTE_VENDOR == VENDOR_METAL:
-        if len(found) != 1 or found[0] != 0:
+        # (0,), or device 0 once per rank on the thread of the verify's multi-driver check: the one rule of the
+        # one-GPU doors (parallel/parallel_plan_run.mojo plan_one_gpu_admits)
+        if not plan_one_gpu_admits(found):
             raise Error(PLAN_VENDOR_REFUSAL)
     return found^
 

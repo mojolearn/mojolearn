@@ -49,8 +49,12 @@ def optimizer_device_plan() raises -> DevicePlan:
     # plan is that many ranks on device 0, so the fold and the accumulate take their multi-device paths on one GPU
     var logical = device_plan_logical()
     if logical > 1:
+        # BOUND, with every rank on device 0 (2026-12-20; the Mac's first run of the check): an unbound plan answers
+        # `device(rank)` with the rank itself, so rank 1 opened device id 1, which a one-GPU machine does not have
+        # ("Device(api: metal, id: 1) is not available"). Bound, `device(rank)` reads this list, and
+        # core/driver_device_ctx.mojo gives a repeated device its own second context.
         var ranks = List[Int](length=logical, fill=0)
-        return DevicePlan(String(logical), logical, 0, ranks^, False)
+        return DevicePlan(String(logical), logical, 0, ranks^, True)
     var slot = _OPTIMIZER_DEVICE_SETTING.get_or_create_ptr()
     var count = slot[].count
     var devices = List[Int]()
