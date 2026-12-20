@@ -5,12 +5,12 @@ seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_vdf_scope_pls_fold.mojo 
-    PASS [ 4.419 ] test_host_fixtures
+    PASS [ 6.312 ] test_host_fixtures
     PASS [ 0.001 ] test_device_fixtures
 --------
-Summary [ 4.420 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 6.312 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

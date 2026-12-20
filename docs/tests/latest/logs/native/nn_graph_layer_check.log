@@ -1,7 +1,7 @@
 
 Running 2 tests for bin/tsgen/ts_nn_graph_layer_check.mojo 
-    PASS [ 0.203 ] test_nn_graph_layers
-    PASS [ 2.014 ] test_moe_model_file_keeps_numeric_mode_none
+    PASS [ 0.413 ] test_nn_graph_layers
+    PASS [ 8.418 ] test_moe_model_file_keeps_numeric_mode_none
 --------
-Summary [ 2.217 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 8.832 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

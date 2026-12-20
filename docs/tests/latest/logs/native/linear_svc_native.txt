@@ -1,7 +1,7 @@
 check: linear_svc_native
 own_sha256: 378b08573f142c6d973f00d17fc5efc0230a6dec44ce757ba14f586de33bb9f5
 rc: 0
-seconds: 0
+seconds: 1
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -9,8 +9,8 @@ maxrss_kb: 31744
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_linear_svc_native.mojo 
-    PASS [ 6.735 ] test_fixtures
-    PASS [ 3.198 ] test_class_and_sample_weight_product
+    PASS [ 1.595 ] test_fixtures
+    PASS [ 4.855 ] test_class_and_sample_weight_product
 --------
-Summary [ 9.933 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 6.450 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

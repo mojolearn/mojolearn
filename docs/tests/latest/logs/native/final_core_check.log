@@ -1,10 +1,10 @@
 
 Running 5 tests for bin/tsgen/ts_final_core_check.mojo 
-    PASS [ 0.025 ] test_one_out_rule
+    PASS [ 0.049 ] test_one_out_rule
     PASS [ 0.001 ] test_one_column_column_major_is_flat
-    PASS [ 0.008 ] test_named_device
-    PASS [ 0.006 ] test_last_error_in_core
-    PASS [ 3.429 ] test_root0_work_address
+    PASS [ 0.011 ] test_named_device
+    PASS [ 0.007 ] test_last_error_in_core
+    PASS [ 0.006 ] test_root0_work_address
 --------
-Summary [ 3.470 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 0.076 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

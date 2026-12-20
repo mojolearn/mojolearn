@@ -5,18 +5,18 @@ seconds: 0
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 26624
 --- first error ---
 
 Running 8 tests for bin/tsgen/ts_mf_clu6_routes.mojo 
-    PASS [ 0.011 ] test_words_round_trip
-    PASS [ 0.071 ] test_kde_name_words
-    PASS [ 0.012 ] test_dbscan_no_prediction_data
-    PASS [ 0.054 ] test_hierarchy_connectivity_refusal
-    PASS [ 0.013 ] test_hierarchy_predict_rule
-    PASS [ 0.052 ] test_spectral_precomputed_square
-    PASS [ 0.039 ] test_mixture_init_name_words
-    PASS [ 0.083 ] test_gmm_plain_weights_shape
+    PASS [ 0.014 ] test_words_round_trip
+    PASS [ 0.088 ] test_kde_name_words
+    PASS [ 0.016 ] test_dbscan_no_prediction_data
+    PASS [ 0.071 ] test_hierarchy_connectivity_refusal
+    PASS [ 0.021 ] test_hierarchy_predict_rule
+    PASS [ 0.068 ] test_spectral_precomputed_square
+    PASS [ 0.052 ] test_mixture_init_name_words
+    PASS [ 0.100 ] test_gmm_plain_weights_shape
 --------
-Summary [ 0.338 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 0.435 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

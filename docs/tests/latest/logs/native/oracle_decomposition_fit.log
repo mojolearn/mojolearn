@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_decomposition_fit.mojo 
-    PASS [ 5.474 ] test_decomposition_fit_oracle
+    PASS [ 1.902 ] test_decomposition_fit_oracle
 --------
-Summary [ 5.474 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.902 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

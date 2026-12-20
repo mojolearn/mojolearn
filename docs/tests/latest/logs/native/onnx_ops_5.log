@@ -1,13 +1,13 @@
-ONNX_OPS_5 scatter_grad digest 2802399735519616787
-ONNX_OPS_5 unit 1 seconds 0.000174308
-ONNX_OPS_5 bernoulli digest 5145735781052134275
-ONNX_OPS_5 unit 2 seconds 0.00026016600000000004
 ONNX_OPS_5 nms digest 15073991016364028176
-ONNX_OPS_5 unit 0 seconds 0.004588089
+ONNX_OPS_5 unit 0 seconds 0.002511394
+ONNX_OPS_5 scatter_grad digest 2802399735519616787
+ONNX_OPS_5 unit 1 seconds 0.000138128
+ONNX_OPS_5 bernoulli digest 5145735781052134275
+ONNX_OPS_5 unit 2 seconds 0.00020465700000000002
 PASS ONNX_OPS_5 units 3
 
 Running 1 tests for bin/tsgen/ts_onnx_ops_5.mojo 
-    PASS [ 4.911 ] test_onnx_ops_5
+    PASS [ 3.663 ] test_onnx_ops_5
 --------
-Summary [ 4.911 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 3.663 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

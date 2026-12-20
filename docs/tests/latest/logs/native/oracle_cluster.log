@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_oracle_cluster.mojo 
-    PASS [ 10.331 ] test_cluster_oracle
+    PASS [ 10.000 ] test_cluster_oracle
 --------
-Summary [ 10.331 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 10.000 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

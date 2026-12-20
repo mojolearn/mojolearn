@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_onnx_reader.mojo 
-    PASS [ 2.902 ] test_onnx_reader_against_the_old_reader
+    PASS [ 4.979 ] test_onnx_reader_against_the_old_reader
 --------
-Summary [ 2.902 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.979 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

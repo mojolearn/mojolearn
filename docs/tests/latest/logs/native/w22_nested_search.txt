@@ -9,7 +9,7 @@ maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/w22_nested_search.mojo 
-    PASS [ 6.220 ] test_search_nested_in_carriers
+    PASS [ 13.360 ] test_search_nested_in_carriers
 --------
-Summary [ 6.220 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 13.360 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

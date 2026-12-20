@@ -5,19 +5,19 @@ seconds: 0
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 32768
+maxrss_kb: 29696
 --- first error ---
 
 Running 9 tests for bin/tsgen/ts_archive_minmax.mojo 
-    PASS [ 5.297 ] test_valid_direct
-    PASS [ 1.683 ] test_refusal
-    PASS [ 1.498 ] test_direct_statistic_refusal
-    PASS [ 0.019 ] test_saved_members
-    PASS [ 0.627 ] test_save_refusal
-    PASS [ 3.137 ] test_view
-    PASS [ 1.052 ] test_valid_generic
-    PASS [ 1.705 ] test_generic_refusal
-    PASS [ 3.464 ] test_generic_statistic_refusal
+    PASS [ 3.365 ] test_valid_direct
+    PASS [ 2.970 ] test_refusal
+    PASS [ 1.190 ] test_direct_statistic_refusal
+    PASS [ 0.032 ] test_saved_members
+    PASS [ 0.775 ] test_save_refusal
+    PASS [ 0.598 ] test_view
+    PASS [ 0.699 ] test_valid_generic
+    PASS [ 2.528 ] test_generic_refusal
+    PASS [ 2.586 ] test_generic_statistic_refusal
 --------
-Summary [ 18.485 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 14.747 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

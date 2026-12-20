@@ -1,7 +1,7 @@
 check: autograd_pass1_cpu
 own_sha256: 35e4080ab6f01f71ce51bb07dd59ff2896f2ba2bdc9f82b53b1d471153689a2d
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -18,7 +18,7 @@ PASS pass1/core/accumulate/reshape_operand elements 12 digest 399904006550703507
 PASS pass1_cases 5
 
 Running 1 tests for bin/tsgen/ts_autograd_pass1_cpu.mojo 
-    PASS [ 0.453 ] test_pass1_cpu
+    PASS [ 0.550 ] test_pass1_cpu
 --------
-Summary [ 0.453 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.550 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

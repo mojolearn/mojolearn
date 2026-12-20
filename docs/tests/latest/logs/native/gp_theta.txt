@@ -9,7 +9,7 @@ maxrss_kb: 30720
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_gp_theta.mojo 
-    PASS [ 0.740 ] test_gp_theta
+    PASS [ 1.395 ] test_gp_theta
 --------
-Summary [ 0.740 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.395 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_core_ne3_fused_entries.mojo 
-    PASS [ 5.163 ] test_fixtures
+    PASS [ 6.234 ] test_fixtures
 --------
-Summary [ 5.163 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 6.234 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

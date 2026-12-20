@@ -5,15 +5,15 @@ seconds: 0
 cases: 5
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 31744
 --- first error ---
 
 Running 5 tests for bin/tsgen/ts_core_state_check.mojo 
-    PASS [ 3.381 ] test_fitted_blob_round_trips_bit_for_bit
-    PASS [ 0.192 ] test_settings_blob_round_trips_unfitted
-    PASS [ 0.765 ] test_meta_clone_is_made_from_settings
-    PASS [ 5.998 ] test_damaged_blobs_answer_or_refuse
-    PASS [ 0.608 ] test_hostile_saved_values_are_refused
+    PASS [ 2.502 ] test_fitted_blob_round_trips_bit_for_bit
+    PASS [ 0.445 ] test_settings_blob_round_trips_unfitted
+    PASS [ 1.757 ] test_meta_clone_is_made_from_settings
+    PASS [ 4.376 ] test_damaged_blobs_answer_or_refuse
+    PASS [ 1.163 ] test_hostile_saved_values_are_refused
 --------
-Summary [ 10.946 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
+Summary [ 10.245 ] 5 tests run: 5 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/lock_device_kernel_svm_check.mojo 
-    PASS [ 18.392 ] test_svr_threads
+    PASS [ 12.893 ] test_svr_threads
 --------
-Summary [ 18.392 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 12.893 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

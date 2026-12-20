@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_generator_threads_check.mojo 
-    PASS [ 411.275 ] test_twelve_outside_threads
+    PASS [ 1989.135 ] test_twelve_outside_threads
 --------
-Summary [ 411.275 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1989.135 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

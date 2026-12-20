@@ -5,12 +5,12 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 28672
 --- first error ---
 STREAM_FITS2 ALIAS denormal seed: dL/du words differing only by a flushed denormal: 0 of 6 (leaves and parameters equal)
 
 Running 1 tests for bin/tsgen/ts_nn_ckpt.mojo 
-    PASS [ 4.800 ] test_nn_ckpt
+    PASS [ 4.954 ] test_nn_ckpt
 --------
-Summary [ 4.800 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.954 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

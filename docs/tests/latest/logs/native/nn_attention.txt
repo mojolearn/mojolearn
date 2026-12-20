@@ -5,7 +5,7 @@ seconds: 2
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 26624
 --- first error ---
 NN_ATTENTION encoder_post_relu re-probe 432 grad 0.0042626304 fd h 0.010594785213470459 h/4 0.009563446044921875 right h/16 0.00426483154296875 left h/16 0.00690460205078125
 NN_ATTENTION encoder_post_relu re-probe 488 grad 0.037312906 fd h 0.032011985778808594 h/4 0.03731179237365723 right h/16 0.03732490539550781 left h/16 0.03731822967529297
@@ -17,8 +17,8 @@ NN_ATTENTION copy host loss 1.6571403 -> 0.00040081586 held-out token accuracy 1
 PASS NN_ATTENTION copy
 
 Running 2 tests for bin/tsgen/ts_nn_attention.mojo 
-    PASS [ 24.470 ] test_nn_attention_layers
-    PASS [ 1598.896 ] test_nn_attention_copy
+    PASS [ 27.597 ] test_nn_attention_layers
+    PASS [ 2007.106 ] test_nn_attention_copy
 --------
-Summary [ 1623.367 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 2034.703 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

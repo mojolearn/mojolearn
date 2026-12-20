@@ -1,7 +1,7 @@
 check: mf_meta5_rfe_kind
 own_sha256: 87328b2862432f820afa28bc9f88ad33d826f08564414f3a29ecaf0494980e71
 rc: 0
-seconds: 1
+seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
@@ -9,8 +9,8 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 2 tests for bin/tsgen/ts_mf_meta5_rfe_kind.mojo 
-    PASS [ 378.524 ] test_rfe_kind_equals_run
-    PASS [ 418.867 ] test_rfe_kind_over_meta_base
+    PASS [ 215.261 ] test_rfe_kind_equals_run
+    PASS [ 72.211 ] test_rfe_kind_over_meta_base
 --------
-Summary [ 797.392 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 287.472 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -1,7 +1,7 @@
 check: kernel_methods_poly_degree
 own_sha256: bf0066dba674f06e0101826e71ec91f63396daed666c6adb0cf1819db3559037
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
@@ -9,7 +9,7 @@ maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_kernel_methods_poly_degree.mojo 
-    PASS [ 1.118 ] test_host_fixtures
+    PASS [ 0.550 ] test_host_fixtures
 --------
-Summary [ 1.118 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.550 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_archive_text_cells.mojo 
-    PASS [ 16.004 ] test_fixture
+    PASS [ 19.608 ] test_fixture
 --------
-Summary [ 16.004 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 19.608 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

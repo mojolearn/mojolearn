@@ -1,21 +1,21 @@
 
 Running 16 tests for bin/tslink-inc/native/parity_b_models2_check.mojo 
-    PASS [ 1.176 ] test_nmf_refused_fit_publishes_nothing
-    PASS [ 0.440 ] test_nmf_transform_keeps_fit
-    PASS [ 2.177 ] test_nmf_method_shapes
-    PASS [ 0.171 ] test_nmf_ignored_w_h
-    PASS [ 0.151 ] test_pca_full_wide_fast
-    PASS [ 0.838 ] test_ann_search_stable
-    PASS [ 0.295 ] test_ivf_extend_appends
-    PASS [ 0.055 ] test_ivf_extend_refused_unchanged
-    PASS [ 0.253 ] test_kernel_ridge_column_target
-    PASS [ 2.964 ] test_phenograph_graph
-    PASS [ 0.937 ] test_phenograph_labels_and_cut
-    PASS [ 2.428 ] test_phenograph_leiden_forms
-    PASS [ 0.172 ] test_phenograph_refusals
-    PASS [ 0.016 ] test_phenograph_non_finite
-    PASS [ 0.308 ] test_rp_inverse_gaussian
-    PASS [ 0.129 ] test_rp_inverse_sparse
+    PASS [ 1.713 ] test_nmf_refused_fit_publishes_nothing
+    PASS [ 15.646 ] test_nmf_transform_keeps_fit
+    PASS [ 143.289 ] test_nmf_method_shapes
+    PASS [ 11.687 ] test_nmf_ignored_w_h
+    PASS [ 0.649 ] test_pca_full_wide_fast
+    PASS [ 2.133 ] test_ann_search_stable
+    PASS [ 0.223 ] test_ivf_extend_appends
+    PASS [ 0.093 ] test_ivf_extend_refused_unchanged
+    PASS [ 0.503 ] test_kernel_ridge_column_target
+    PASS [ 4.762 ] test_phenograph_graph
+    PASS [ 1.831 ] test_phenograph_labels_and_cut
+    PASS [ 4.798 ] test_phenograph_leiden_forms
+    PASS [ 0.263 ] test_phenograph_refusals
+    PASS [ 0.026 ] test_phenograph_non_finite
+    PASS [ 1.632 ] test_rp_inverse_gaussian
+    PASS [ 0.309 ] test_rp_inverse_sparse
 --------
-Summary [ 12.519 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
+Summary [ 189.563 ] 16 tests run: 16 passed , 0 failed , 0 skipped 
 

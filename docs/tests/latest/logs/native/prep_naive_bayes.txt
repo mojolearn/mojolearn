@@ -1,23 +1,23 @@
 check: prep_naive_bayes
 own_sha256: 91a8ea44a902248e995f5cf410a67153a36df21a7c31ec95231bed521b74da1f
 rc: 0
-seconds: 0
+seconds: 1
 cases: 9
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 32768
 --- first error ---
 
 Running 9 tests for bin/tsgen/ts_prep_naive_bayes.mojo 
-    PASS [ 38.590 ] test_gaussian
-    PASS [ 10.074 ] test_multinomial
-    PASS [ 10.226 ] test_bernoulli
-    PASS [ 10.145 ] test_complement
-    PASS [ 11.027 ] test_sample_weight
-    PASS [ 24.376 ] test_categorical
-    PASS [ 1.651 ] test_categorical_sample_weight
-    PASS [ 10.030 ] test_nb_partial_fit
-    PASS [ 2.505 ] test_categorical_member
+    PASS [ 26.395 ] test_gaussian
+    PASS [ 6.641 ] test_multinomial
+    PASS [ 6.633 ] test_bernoulli
+    PASS [ 4.827 ] test_complement
+    PASS [ 6.977 ] test_sample_weight
+    PASS [ 16.902 ] test_categorical
+    PASS [ 1.038 ] test_categorical_sample_weight
+    PASS [ 8.231 ] test_nb_partial_fit
+    PASS [ 1.620 ] test_categorical_member
 --------
-Summary [ 118.629 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
+Summary [ 79.267 ] 9 tests run: 9 passed , 0 failed , 0 skipped 
 

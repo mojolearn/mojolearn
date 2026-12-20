@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tslink-inc/native/parity_a_tail2_check_suite.mojo 
-    PASS [ 48.837 ] test_long_tail_two
+    PASS [ 114.191 ] test_long_tail_two
 --------
-Summary [ 48.837 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 114.191 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

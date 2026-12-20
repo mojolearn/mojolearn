@@ -1,15 +1,15 @@
 check: nn_gradcheck
 own_sha256: d836b815b4181b10c21bd0016ad5b8c3ec950801382ec2dc690d0cd0aaa94db7
 rc: 0
-seconds: 1
+seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 30720
+maxrss_kb: 29696
 --- first error ---
 
 Running 1 tests for bin/tsgen/ts_nn_gradcheck.mojo 
-    PASS [ 0.860 ] test_nn_gradcheck
+    PASS [ 1.970 ] test_nn_gradcheck
 --------
-Summary [ 0.860 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.970 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

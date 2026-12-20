@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_msel_scorer_names.mojo 
-    PASS [ 0.139 ] test_scorer_names_are_scikit_learns_without_the_samples_averages
+    PASS [ 4.542 ] test_scorer_names_are_scikit_learns_without_the_samples_averages
 --------
-Summary [ 0.139 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 4.542 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

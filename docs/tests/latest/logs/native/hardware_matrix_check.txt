@@ -5,7 +5,7 @@ seconds: 0
 cases: 2
 failed_cases: 0
 skipped: 0
-maxrss_kb: 31744
+maxrss_kb: 30720
 --- first error ---
 check_hardware_matrix OK: apple column = the old constants bit-for-bit (10 cores, 3072 threads/core, 32 KB wall, occupancy 12); nvidia resolves 108/2048/48KB wall/164K partition -> 8 blocks; amd resolves 110/2048/64K partition -> 3 blocks (LDS term binding); readers (TARGET_GPU_CORES, max_active_blocks_per_core, gram chunk count = 128, gram dispatch, fused_l2_knn_grid) all agree with the table; build column cpu; identity floor frozen at profile 1 (32 KB / 32 lanes / block 512): 7 vendor columns meet it (qualcomm and intel name every contract primitive through OpenCL), the portable baseline is REFUSED on memory and on arithmetic (Vulkan guarantees no fused multiply-add), tpu and trainium are REFUSED on arithmetic (no documented fused multiply-add; trainium also no division), apple/nvidia/amd smem modes unchanged by the budget rewrite
 sub_byte_layout_gate: column cpu, hardware lanes 32, logical replica lanes 32
@@ -16,8 +16,8 @@ sub_byte_layout_gate: column cpu, hardware lanes 32, logical replica lanes 32
 sub_byte_layout_gate OK: four arms live, three sabotage arms failed as required
 
 Running 2 tests for bin/tsgen/ts_hardware_matrix_check.mojo 
-    PASS [ 0.116 ] test_hardware_matrix
-    PASS [ 0.124 ] test_sub_byte_layout
+    PASS [ 0.203 ] test_hardware_matrix
+    PASS [ 0.135 ] test_sub_byte_layout
 --------
-Summary [ 0.241 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
+Summary [ 0.338 ] 2 tests run: 2 passed , 0 failed , 0 skipped 
 

@@ -5,12 +5,12 @@ seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 34816
+maxrss_kb: 29696
 --- first error ---
 PASS host rand_score: exact pair numerator, negative labels, 0..257 rows
 
 Running 1 tests for bin/tsgen/ts_metrics_host_rand_score_check.mojo 
-    PASS [ 6.761 ] test_run_checks
+    PASS [ 9.941 ] test_run_checks
 --------
-Summary [ 6.761 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 9.941 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

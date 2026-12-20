@@ -1,9 +1,9 @@
 
 Running 4 tests for bin/tsgen/ts_nn_gaps_check.mojo 
-    PASS [ 0.125 ] test_add_name_takes_the_defaults
-    PASS [ 0.032 ] test_add_refusals_in_the_old_words
-    PASS [ 0.009 ] test_add_threshold_refused_when_built
-    PASS [ 1.159 ] test_sequential_has_check
+    PASS [ 0.217 ] test_add_name_takes_the_defaults
+    PASS [ 0.165 ] test_add_refusals_in_the_old_words
+    PASS [ 0.014 ] test_add_threshold_refused_when_built
+    PASS [ 3.292 ] test_sequential_has_check
 --------
-Summary [ 1.327 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
+Summary [ 3.690 ] 4 tests run: 4 passed , 0 failed , 0 skipped 
 

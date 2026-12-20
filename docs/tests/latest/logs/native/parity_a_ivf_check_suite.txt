@@ -5,11 +5,11 @@ seconds: 0
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 28672
 --- first error ---
 
 Running 1 tests for bin/tslink-inc/native/parity_a_ivf_check_suite.mojo 
-    PASS [ 9.887 ] test_ivf_index
+    PASS [ 18.892 ] test_ivf_index
 --------
-Summary [ 9.887 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 18.892 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

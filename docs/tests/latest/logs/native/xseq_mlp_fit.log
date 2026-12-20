@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_xseq_mlp_fit.mojo 
-    PASS [ 6.282 ] test_host_against_sklearn
+    PASS [ 2.402 ] test_host_against_sklearn
 --------
-Summary [ 6.282 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 2.402 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

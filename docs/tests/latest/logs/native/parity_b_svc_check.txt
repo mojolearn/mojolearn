@@ -5,20 +5,20 @@ seconds: 1
 cases: 12
 failed_cases: 0
 skipped: 0
-maxrss_kb: 29696
+maxrss_kb: 28672
 --- first error ---
-    PASS [ 11.489 ] test_ovo_pairs
-    PASS [ 0.787 ] test_gamma_scale
-    PASS [ 7.215 ] test_layout
-    PASS [ 0.987 ] test_linear_coef_shape
-    PASS [ 10.609 ] test_labels_and_weights
-    PASS [ 19.220 ] test_repeat_and_save_load
-    PASS [ 25.617 ] test_precomputed_save_load
-    PASS [ 5.017 ] test_poly_repeat
-    PASS [ 15.117 ] test_poly_save_load
-    PASS [ 0.164 ] test_random_state_rule
-    PASS [ 27.700 ] test_probability_save_load
-    PASS [ 12.068 ] test_ovo_save_load
+    PASS [ 6.722 ] test_ovo_pairs
+    PASS [ 0.257 ] test_gamma_scale
+    PASS [ 6.031 ] test_layout
+    PASS [ 0.930 ] test_linear_coef_shape
+    PASS [ 8.545 ] test_labels_and_weights
+    PASS [ 15.573 ] test_repeat_and_save_load
+    PASS [ 24.084 ] test_precomputed_save_load
+    PASS [ 8.539 ] test_poly_repeat
+    PASS [ 21.712 ] test_poly_save_load
+    PASS [ 0.174 ] test_random_state_rule
+    PASS [ 32.797 ] test_probability_save_load
+    PASS [ 15.446 ] test_ovo_save_load
 --------
-Summary [ 135.994 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
+Summary [ 140.816 ] 12 tests run: 12 passed , 0 failed , 0 skipped 
 

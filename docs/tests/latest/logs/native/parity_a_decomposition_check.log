@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_parity_a_decomposition_check.mojo 
-    PASS [ 0.597 ] test_pca_host_component_bound
+    PASS [ 0.295 ] test_pca_host_component_bound
 --------
-Summary [ 0.597 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.295 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

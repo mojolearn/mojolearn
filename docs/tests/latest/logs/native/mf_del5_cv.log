@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_mf_del5_cv.mojo 
-    PASS [ 4.104 ] test_mf_del5_cv
+    PASS [ 1.009 ] test_mf_del5_cv
 --------
-Summary [ 4.104 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 1.009 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

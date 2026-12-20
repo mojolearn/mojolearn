@@ -1,22 +1,22 @@
 check: lock_device_cluster2_check
 own_sha256: 320f0412a2837006cce1b0cc6d55b41e20772321e0a4dd6e7106336b702b61e9
 rc: 0
-seconds: 0
+seconds: 1
 cases: 8
 failed_cases: 0
 skipped: 0
-maxrss_kb: 27648
+maxrss_kb: 30720
 --- first error ---
 
 Running 8 tests for bin/tslink-inc/native/lock_device_cluster2_check.mojo 
-    PASS [ 13.499 ] test_gaussian_mixture_threads
-    PASS [ 14.800 ] test_kernel_pca_threads
-    PASS [ 90.547 ] test_dbscan_threads
-    PASS [ 11.089 ] test_kernel_density_threads
-    PASS [ 4.147 ] test_agglomerative_threads
-    PASS [ 10.845 ] test_hdbscan_threads
-    PASS [ 20.276 ] test_spectral_clustering_threads
-    PASS [ 95.775 ] test_tsne_threads
+    PASS [ 26.528 ] test_gaussian_mixture_threads
+    PASS [ 15.164 ] test_kernel_pca_threads
+    PASS [ 88.755 ] test_dbscan_threads
+    PASS [ 5.992 ] test_kernel_density_threads
+    PASS [ 2.426 ] test_agglomerative_threads
+    PASS [ 24.913 ] test_hdbscan_threads
+    PASS [ 10.140 ] test_spectral_clustering_threads
+    PASS [ 86.426 ] test_tsne_threads
 --------
-Summary [ 260.980 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
+Summary [ 260.347 ] 8 tests run: 8 passed , 0 failed , 0 skipped 
 

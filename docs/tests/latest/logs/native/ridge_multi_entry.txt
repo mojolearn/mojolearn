@@ -1,16 +1,16 @@
 check: ridge_multi_entry
 own_sha256: 299b6dd30c3ebbe4eda46b60d9e7bb066867e76d3540b9183152e4628feb3774
 rc: 0
-seconds: 0
+seconds: 1
 cases: 1
 failed_cases: 0
 skipped: 0
-maxrss_kb: 33792
+maxrss_kb: 29696
 --- first error ---
 PASS ridge multi entry (not carried by this build: unpublished)
 
 Running 1 tests for bin/tsgen/ts_ridge_multi_entry.mojo 
-    PASS [ 0.060 ] test_unpublished_then_published_cases
+    PASS [ 0.175 ] test_unpublished_then_published_cases
 --------
-Summary [ 0.060 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 0.175 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 

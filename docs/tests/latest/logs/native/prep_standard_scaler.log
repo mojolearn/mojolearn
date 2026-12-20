@@ -1,6 +1,6 @@
 
 Running 1 tests for bin/tsgen/ts_prep_standard_scaler.mojo 
-    PASS [ 27.740 ] test_standard_scaler_smoke
+    PASS [ 15.961 ] test_standard_scaler_smoke
 --------
-Summary [ 27.740 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
+Summary [ 15.961 ] 1 tests run: 1 passed , 0 failed , 0 skipped 
 
