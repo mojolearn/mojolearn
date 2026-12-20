@@ -38,7 +38,7 @@
 #              (The `frames` step, the Python frames census tools/ops/python_frames_census.py over the old harness's
 #              lanes, is deleted with the old verify; at 838ad63a2e.)
 #   tests     (d) the pytest files of SOURCE_ROOT/python_capi/tests against the installed runtime
-#              (tools/run_python_tests.py INSTALLED_BOOTSTRAP; MOJOLEARN_LIB_DIR and MOJOLEARN_LIB_NAME unset, so
+#              (tools/python_test_inventory.py INSTALLED_BOOTSTRAP; MOJOLEARN_LIB_DIR and MOJOLEARN_LIB_NAME unset, so
 #              python_capi/tests/conftest.py serves `mojolearn_capi` from the installed `mojolearn` and the wheel's
 #              own library is loaded; audit parity-tests: the old package's bindings/mojolearn/tests went with it),
 #              one process per file (one per test for a file longer than an even share of the pool); GPU and

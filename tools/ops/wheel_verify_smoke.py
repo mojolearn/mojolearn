@@ -998,13 +998,13 @@ def cmd_fast(args):
 
 
 def cmd_tests(args):
-    """(d) the pytest files of the tests root against the INSTALLED runtime (run_python_tests.INSTALLED_BOOTSTRAP),
+    """(d) the pytest files of the tests root against the INSTALLED runtime (python_test_inventory.INSTALLED_BOOTSTRAP),
     one process per file. Tests that need a GPU or an optional dependency skip themselves on this CPU-only
     install, with the reason (-rs); a file of skips only is listed as `env`, never as passed. Under
     SMOKE_NUMERIC_MODE=fast only the files that ask the fast tier (they name the `needs_fast_tier` marker) run: every
     other file is an identical-mode unit the identical smoke runs (module docstring FAST SMOKE)."""
     from python_test_inventory import inventory
-    from run_python_tests import INSTALLED_BOOTSTRAP, serial_files
+    from python_test_inventory import INSTALLED_BOOTSTRAP, serial_files
     root = Path(args.tests_root).resolve()
     files = inventory(root)["pytest"]
     if NUMERIC_MODE == "fast":
@@ -1283,7 +1283,7 @@ def cmd_adapters(args):
     line `adapters rc=...`; an extra that did not install is a failure, never environment."""
     import adapter_gate as AG
     import verdict_table as VT
-    from run_python_tests import INSTALLED_BOOTSTRAP, serial_files
+    from python_test_inventory import INSTALLED_BOOTSTRAP, serial_files
     vendor = adapter_vendor(args.plugin_wheel)
     extras = [e for e in args.extras.split(",") if e]
     unknown = [e for e in extras if e not in ADAPTER_EXTRAS]

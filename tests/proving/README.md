@@ -2,8 +2,8 @@
 
 This suite exercises each item below on a built wheel at the Python boundary. Results of the lanes: `~/mojolearn-evidence/briefs-20261121/<lane>-RESULT.md`. Small data, seconds per test.
 Run it from a repo checkout with the wheel installed in the interpreter (the source `python/` tree is never imported
-as the runtime; `mojolearn.tests` modules are mounted over the installed runtime as `tools/run_python_tests.py
---installed` does).
+as the runtime; tests run over the installed runtime the way the verify smoke's `tests` step runs the shipped tests,
+tools/python_test_inventory.py INSTALLED_BOOTSTRAP).
 
     python -m pytest tests/proving -x -q -n auto           # CPU (device="cpu"); every gpu test skips cleanly
     python -m pytest tests/proving -x -q -m gpu -n auto    # GPU-marked tests only (needs a GPU install)
