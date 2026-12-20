@@ -289,7 +289,7 @@
     },
     {
       "name": "OneVsRestClassifier",
-      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "call": {"method": "predict_proba"}},
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "call": {"method": "decision_function"}},
       "kind": 4,
       "role": "classifier",
       "doc": "Multiclass classification with one binary classifier per class.",
