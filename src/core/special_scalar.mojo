@@ -26,19 +26,26 @@
 #
 # Two forms of each. The `_pos` bodies take a finite x > 0 already flushed (the families' callers guard their
 # own domain exactly as before: the decomposition family's x <= 0 gives 0, its no-NaN-out contract), so they add
-# no test to a caller. The checked forms (`special_lgamma`, `special_digamma`, `special_trigamma`) are the tape's:
-# x = 0, +inf, NaN and x < 0 give the reference's +inf / -inf / NaN words.
+# no test to a caller. The checked forms (`special_lgamma`, `special_digamma`, `special_trigamma`) are the tape's
+# and the float32 bodies of the public `special.gammaln`, `special.digamma` / `special.psi` (lane w530-t1,
+# core/special_values.mojo): x = 0, +-inf and NaN give the reference's words, and lgamma / digamma of x < 0 are
+# SciPy's (the reflection formulas, +inf / NaN at the poles); trigamma keeps NaN below 0 (only the tape reads it).
 #
 # The arithmetic is the flushed one every family uses (checks/numerics.mojo ftz around identical_mul,
-# identical_div, identical_log; a sum is ftz(a + b)): no raw std.math call, no fused multiply-add, one fixed order,
-# so the host column and every GPU write the same words. This module imports only checks/numerics.mojo.
+# identical_div, identical_log, identical_sin, identical_cos; a sum is ftz(a + b)): no raw std.math call but floor
+# (exact), no fused multiply-add, one fixed order, so the host column and every GPU write the same words. This
+# module imports only checks/numerics.mojo.
+from std.math import floor
 from std.memory import bitcast
-from checks.numerics import ftz, identical_mul, identical_div, identical_log
+from checks.numerics import ftz, identical_mul, identical_div, identical_log, identical_sin, identical_cos
 
 #: the shift threshold of the three series (z >= 6 before the asymptotic series)
 comptime SPECIAL_SHIFT = Float32(6.0)
 #: log(2 pi) / 2, rounded once to float32
 comptime SPECIAL_HALF_LOG_2PI = Float32(0.9189385332046727)
+#: pi and log(pi), rounded once to float32 (the reflection formulas of the negative axis)
+comptime SPECIAL_PI = Float32(3.141592653589793)
+comptime SPECIAL_LOG_PI = Float32(1.1447298858494002)
 
 
 @always_inline
@@ -160,27 +167,62 @@ def special_trigamma_pos(x: Float32) -> Float32:
 
 
 @always_inline
+def _frac_half(x: Float32) -> Tuple[Float32, Bool]:
+    """(t, flipped) for a finite non-integer x: f = x - floor(x) in (0, 1) (exact: floor is exact and the
+    difference is representable), t = f when f <= 1/2 and 1 - f (exact, Sterbenz) otherwise; `flipped` says which.
+    sin(pi x) has the magnitude of sin(pi t), and cot(pi x) = cot(pi f) = -cot(pi t) when flipped."""
+    var f = _sub(x, floor(x))
+    if f <= Float32(0.5):
+        return (f, False)
+    return (_sub(Float32(1), f), True)
+
+
+@always_inline
 def special_lgamma(x_in: Float32) -> Float32:
-    """log Gamma(x) for x >= 0: +inf at 0 and +inf; NaN for x < 0 and NaN (torch.lgamma's words on that domain)."""
+    """log|Gamma(x)| (SciPy's `gammaln`, torch.lgamma): `special_lgamma_pos` for x > 0; below 0 the reflection
+    log(pi) - log|sin(pi x)| - lgamma(1 - x); +inf at 0, at the negative integers and at +-inf; NaN for NaN.
+    Lane w530-t1 (2026-12-20): the negative axis was NaN (the tape's count likelihoods never reach it); it now has
+    the reference's words, so `special.gammaln` and Session.lgamma share this one body on every input."""
     var x = ftz(x_in)
-    if x != x or x < Float32(0):
+    if x != x:
         return special_nan()
-    if x == Float32(0) or not special_finite(x):
+    if not special_finite(x):
         return special_inf()
-    return special_lgamma_pos(x)
+    if x > Float32(0):
+        return special_lgamma_pos(x)
+    if floor(x) == x:
+        return special_inf()
+    var tf = _frac_half(x)
+    var s = abs(ftz(identical_sin(_mul(SPECIAL_PI, tf[0]))))
+    var r = _sub(SPECIAL_LOG_PI, ftz(identical_log(s)))
+    return _sub(r, special_lgamma_pos(_sub(Float32(1), x)))
 
 
 @always_inline
 def special_digamma[SAB: Bool = False](x_in: Float32) -> Float32:
-    """psi(x) for x >= 0: -inf at 0, +inf at +inf, NaN for x < 0 and NaN."""
+    """psi(x) (SciPy's `psi` / `digamma`, torch.digamma): `special_digamma_pos` for x > 0; below 0 the reflection
+    psi(1 - x) - pi cot(pi x); -inf at +0 and +inf at -0, +inf at +inf, NaN at the negative integers, at -inf and for
+    NaN. Lane w530-t1 (2026-12-20): the negative axis was NaN; it now has the reference's words (one body for
+    `special.digamma` / `special.psi` and Session.digamma)."""
     var x = ftz(x_in)
-    if x != x or x < Float32(0):
+    if x != x:
         return special_nan()
     if x == Float32(0):
+        if (bitcast[DType.uint32](x) >> 31) != 0:
+            return special_inf()
         return -special_inf()
     if not special_finite(x):
-        return special_inf()
-    return special_digamma_pos[SAB](x)
+        return special_inf() if x > Float32(0) else special_nan()
+    if x > Float32(0):
+        return special_digamma_pos[SAB](x)
+    if floor(x) == x:
+        return special_nan()
+    var tf = _frac_half(x)
+    var arg = _mul(SPECIAL_PI, tf[0])
+    var cot = _div(ftz(identical_cos(arg)), ftz(identical_sin(arg)))
+    if tf[1]:
+        cot = -cot
+    return _sub(special_digamma_pos[SAB](_sub(Float32(1), x)), _mul(SPECIAL_PI, cot))
 
 
 @always_inline

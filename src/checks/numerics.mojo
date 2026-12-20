@@ -1564,16 +1564,34 @@ def _nd_inf() -> Float32:
     return bitcast[DType.float32](UInt32(0x7F800000))
 
 
+def identical_erfc(x_in: Float32) -> Float32:
+    """The complementary error function in float32, Cephes `erfcf` (cephes/single/ndtrf.c): `1 - erf(x)` below
+    |x| = 1, where erfc is at least 0.157 and the subtraction loses nothing, and `_cephes_erfcf_ge1` (the same file's
+    continued-fraction arm, the body `portable_erff` takes there) at and above, so the upper tail keeps its own
+    digits (erfc(10) = 2.1e-45 is not 1 - 1 = 0). 0 at +inf, 2 at -inf, NaN canonical. ONE body (lane w530-t1,
+    2026-12-20): `special.erfc` on float32, `identical_ndtr`, and the copies it replaced (x_prep/transform.mojo
+    `norm_cdf`, mcrisk/arith.mojo `mc_ncdf_lower`). There is no faster spelling to hand FAST."""
+    var x = ftz(x_in)
+    if x != x:
+        return _nd_nan()
+    if abs(x) < Float32(1):
+        return _nd_sub(Float32(1), ftz(portable_erff(x)))
+    return ftz(_cephes_erfcf_ge1(x))
+
+
 def identical_ndtr(x: Float32) -> Float32:
-    """DEVIATION 5410: the standard normal CDF, `0.5 * (1 + erf(x / sqrt 2))`;
-    +-inf exact, NaN canonical."""
+    """DEVIATION 5410: the standard normal CDF, `0.5 * erfc(-x / sqrt 2)` (Cephes `ndtrf`'s construction, through
+    `identical_erfc`), so the lower tail keeps its own digits (ndtr(-10) = 7.6e-24, not 0.5 * (1 - 1)); +-inf exact,
+    NaN canonical. Lane w530-t1 (2026-12-20, BITS CHANGE for every caller where |x| >= sqrt 2, every column
+    together): was `0.5 * (1 + erf(x / sqrt 2))`, which cancelled in the lower tail; below |x| = sqrt 2 the words are
+    the old ones (erf is odd: 1 - erf(-v) is 1 + erf(v))."""
     if x != x:
         return _nd_nan()
     if x == _nd_inf():
         return Float32(1)
     if x == -_nd_inf():
         return Float32(0)
-    return _nd_mul(Float32(0.5), _nd_add(Float32(1), portable_erff(_nd_mul(x, Float32(0.70710677)))))
+    return _nd_mul(Float32(0.5), identical_erfc(_nd_mul(-ftz(x), Float32(0.70710677))))
 
 
 def identical_ndtri(p_in: Float32) -> Float32:

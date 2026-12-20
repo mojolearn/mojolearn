@@ -7,7 +7,7 @@ of autograd/special_api.mojo and their rules (SpecialRules, reached from ImportR
 
 One test, test_special_fn, runs five independent units across host cores (each on its own HostExec):
   - unit 0, lgamma and digamma at known values (0.001, 0.5, 1, 2, 3, 7.5, 10, 100) against their closed forms or
-    tabulated float64 values; lgamma(0) = inf, digamma(0) = -inf, lgamma(-1) and digamma(NaN) NaN. This unit
+    tabulated float64 values; lgamma(0) = inf, digamma(0) = -inf, lgamma(-1) = inf, digamma(-1) and NaN NaN. This unit
     states the FP32 accuracy: lgamma within 4e-6 absolute plus 4e-7 relative, digamma within 2e-6 absolute plus
     1e-6 relative.
   - unit 1, the gradients: d lgamma = digamma and d digamma = trigamma at the same points (trigamma against
@@ -167,7 +167,8 @@ def run_values[E: Exec](mut ex: E) raises -> List[Float32]:
     var inf = bitcast[DType.float32](UInt32(0x7F800000))
     _require(le[0] == inf, "lgamma(0) is " + String(le[0]) + ", want inf")
     _require(de[0] == -inf, "digamma(0) is " + String(de[0]) + ", want -inf")
-    _require(le[1] != le[1] and de[1] != de[1], "lgamma(-1) and digamma(-1) must be NaN")
+    # lane w530-t1: the negative axis has SciPy's and torch's words (a pole: lgamma +inf, digamma NaN)
+    _require(le[1] == inf and de[1] != de[1], "lgamma(-1) must be inf and digamma(-1) NaN")
     _require(le[2] != le[2] and de[2] != de[2], "lgamma(NaN) and digamma(NaN) must be NaN")
     tape.release(ex)
     var words = lg^
