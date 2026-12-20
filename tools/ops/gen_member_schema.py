@@ -8428,8 +8428,8 @@ def manifest_estimators(estimators, internal=False):
         if e["role"] == "spec" and operators.get(e["_family_name"]):
             entry["python_operators"] = dict(sorted(operators[e["_family_name"]].items()))
         if e.get("python_value_object") is True:
-            # lane deleted-api-audit: Python compares and hashes it by its parameters, as one value (LanguageModelConfig):
-            # "python_value_object" names the class (an alias row, which named its parent here, is refused since w520-d1)
+            # lane deleted-api-audit: Python compares and hashes it by its parameters, one value:
+            # "python_value_object" names the class (an alias row naming a parent is refused since w520-d1)
             entry["python_value_object"] = e["name"]
         served, tag = formats.get(e["name"], (False, None))
         if not served and isinstance(e.get("model_file"), str):
