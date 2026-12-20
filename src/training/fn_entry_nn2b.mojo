@@ -7,7 +7,7 @@ public training functions of `mojolearn` and `mojolearn.training`:
   0 linear_forward  1 linear_backward  2 rms_norm_forward  3 rms_norm_backward  4 embedding_forward
   5 embedding_backward  6 cross_entropy  7 accumulation_is_aligned  8 accumulate_grads  9 clip_grad_norm_
   10 chunked_lm_head_loss  11 mlp_inference_sessions  12 residual_dropout  13 residual_dropout_backward
-  14 numeric_mode_used  15 vendor_used  16 layer_norm_forward  17 layer_norm_backward  18 supported_ops (importers)
+  16 layer_norm_forward  17 layer_norm_backward  18 supported_ops (importers)
 
 ONE BODY. Every operation runs the SAME table operation its Python door runs, on the same column, with the same words:
   the neural primitive table (core/native_descriptor_abi.mojo PRIMITIVE_ABI_NAME; training/host/
@@ -23,8 +23,8 @@ ONE BODY. Every operation runs the SAME table operation its Python door runs, on
   the sequence table (sequence/model_host_dispatch.mojo / model_device_dispatch.mojo `model_native_v1`,
     SEQ_LAYER_NORM 30; bindings/sequence_layers_native_door.mojo `_run`'s host route): layer_norm.
   accumulation_is_aligned is training/checks/optimizer_contract.mojo `microbatch_split_is_identical` (the router's
-  own call); numeric_mode_used / vendor_used answer this library's column (core/member_used.mojo, the words the
-  runtime functions answer: a C library is one column and one mode).
+  own call). (14 numeric_mode_used and 15 vendor_used were deleted: the library's numeric_mode() and vendor() answer
+  them; a C library is one column and one mode.)
 The route row (core/function_rows_nn2b.mojo) lends the three tables of THIS library's column by address.
 
 THE REQUEST (descriptor; borrowed until return):
@@ -61,9 +61,8 @@ from core.fn_entry_kit import (
     fn_given, FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, field_text, field_i64, fields_mint,
 )
 from core.result_store import ResultArray
-from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_COLUMN_HOST
+from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_COLUMN_HOST
 from training.optimizer_config import optimizer_keyword_refusal
-from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_text import schema_float_repr
 from training.samba_entry_table import (
     SAMBA_PRIM_EMBEDDING_FORWARD, SAMBA_PRIM_EMBEDDING_BACKWARD, SAMBA_PRIM_RMS_NORM_FORWARD,
@@ -99,8 +98,8 @@ comptime _OP_LM_HEAD = 10
 comptime _OP_MLP_SESSIONS = 11
 comptime _OP_RESIDUAL = 12
 comptime _OP_RESIDUAL_BACKWARD = 13
-comptime _OP_MODE_USED = 14
-comptime _OP_VENDOR_USED = 15
+# (14 numeric_mode_used and 15 vendor_used were deleted by lane w520-d1, plan NO_DUPLICATES T7: numeric_mode()
+# and vendor() of the library answer them)
 comptime _OP_LAYER_NORM = 16
 comptime _OP_LAYER_NORM_BACKWARD = 17
 comptime _OP_SUPPORTED_OPS = 18
@@ -903,15 +902,6 @@ def nn2b_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         if (na != NN2B_FN_ADDRESSES or np != NN2B_FN_INTS or nf != NN2B_FN_FLOATS or not aa or not pp or not ff
                 or not result):
             raise Error("RuntimeError: training function entry: the request layout differs")
-        if operation == _OP_MODE_USED or operation == _OP_VENDOR_USED:
-            # Python's str: the library's own column (core/member_used.mojo, the runtime functions' words)
-            var text = member_used_mode_name(MEMBER_ROUTE_MODE) if operation == _OP_MODE_USED else (
-                member_used_vendor_name(MEMBER_ROUTE_VENDOR))
-            var values: List[String] = [text^]
-            var text_fields = List[ResultArray]()
-            text_fields.append(field_text("value", values))
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields_mint(text_fields^)
-            return 0
         if operation == _OP_SUPPORTED_OPS:
             # importers.supported_ops(): the (op, subset) pairs of the generated import table (core/
             # import_formats_table.mojo, the table bindings/mojolearn/importers/_table.py reads), as two TEXT fields

@@ -21,8 +21,8 @@ it replaces (each op names its door); the Python pass switches those doors to th
 The same kernels on the same words in the same order: bits unchanged against the Python path on the same column.
 
   op  public function(s)                    the door sequence it holds
-   0  matmul, linalg.matmul                 bindings/linalg_ops_lowbit_door.mojo `_lin_matmul` (:418)
-   1  linalg.numeric_mode                   `lin_mode` (:217)
+   0  linalg.matmul                         bindings/linalg_ops_lowbit_door.mojo `_lin_matmul` (:418)
+   1  (linalg.numeric_mode, deleted by lane w520-d1: numeric_mode() of the library answers it)
    2  linalg.profile                        `_lin_profile` (:1460)
    3  linalg.require_identical              `lin_require_identical` (:262)
    4  linalg.to_bf16                        `_lin_to_bf16` (:585)
@@ -127,7 +127,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;1 numeric_mode -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -138,7 +138,7 @@ comptime LINALG_FN_F64_OPEN = MEMBER_ROUTE_F64_OPEN
 #: float64 route runs only then, so a float32 dst is never written with float64 words.
 comptime LINALG_FN_OUT_DTYPE = 15
 comptime LINALG_FN_MATMUL = 0
-comptime LINALG_FN_NUMERIC_MODE = 1
+# (code 1, linalg.numeric_mode, deleted by lane w520-d1, plan NO_DUPLICATES T7: the library's numeric_mode() answers it)
 comptime LINALG_FN_PROFILE_OP = 2
 comptime LINALG_FN_REQUIRE_IDENTICAL = 3
 comptime LINALG_FN_TO_BF16 = 4
@@ -1971,8 +1971,6 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var f = _F64P(unsafe_from_address=ff)
         if operation == LINALG_FN_MATMUL:
             _matmul(a, q)
-        elif operation == LINALG_FN_NUMERIC_MODE:
-            linalg_fn_text(a, String("numeric_mode"), linalg_fn_mode(linalg_fn_entry_ref(a, LINALG_FN_LIN)))
         elif operation == LINALG_FN_PROFILE_OP:
             _profile(a, linalg_fn_entry_ref(a, LINALG_FN_LIN))
         elif operation == LINALG_FN_REQUIRE_IDENTICAL:
