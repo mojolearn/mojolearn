@@ -116,7 +116,7 @@
     {"function": "lowbit.unpack", "fixture": "bindings/lowbit_weight_pyapi_door.mojo:344-355 with contract L-6 (audit P3-F3a): {'w': Int8Weight(codes [[64, -32]], exponents [-6])} is int8: w = [64, -32] * 2^-6 = [1.0, -0.5]",
      "arrays": [{"key": "weights.w", "dtype": "I8", "rows": 1, "cols": 2, "data": [64, -32]}, {"key": "weights.w.exponents", "dtype": "I32", "rows": 1, "cols": 0, "data": [-6]}],
      "expect": [{"name": "w", "values": [1.0, -0.5], "tolerance": 0}, {"name": "format", "text": "int8"}]},
-    {"function": "lowbit.materialize", "fixture": "lowbit.unpack's other name (bindings/mojolearn/lowbit.py:205) with contract L-1 (audit P3-F3a): {'w': BF16Weight([[0x3F80, 0x4000]])} is bfloat16: w = [1.0, 2.0]",
+    {"function": "lowbit.unpack", "fixture": "the bfloat16 form (was the case of lowbit.materialize, unpack under a second name, deleted by lane w520-d1, plan NO_DUPLICATES T3; bindings/mojolearn/lowbit.py:205) with contract L-1 (audit P3-F3a): {'w': BF16Weight([[0x3F80, 0x4000]])} is bfloat16: w = [1.0, 2.0]",
      "arrays": [{"key": "weights.w", "dtype": "BF16", "rows": 1, "cols": 2, "data": [16256, 16384]}],
      "expect": [{"name": "w", "values": [1.0, 2.0], "tolerance": 0}, {"name": "format", "text": "bfloat16"}]},
     {"function": "lowbit.format_of", "fixture": "bindings/lowbit_weight_pyapi_door.mojo:234-243 low_formats (audit P3-F3a): a BF16Weight beside a float32 tensor: 'bfloat16'",
