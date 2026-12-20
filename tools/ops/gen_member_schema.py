@@ -9085,8 +9085,10 @@ def fit_form_of(e, fit):
 #
 #   "make":      [{"estimator": Name (default: this one), "construct": {param: value} (default: its
 #                conformance_construct), "refs": {param: REF}}]: states made first, in order (a nested estimator, a
-#                specification); a REF names earlier makes: k (one handle), [k, ...] (an unnamed list) or
-#                {"names": [...], "makes": [k, ...]} (a list of (name, estimator) pairs)
+#                specification); a REF names earlier makes: k (one handle), [k, ...] (an unnamed list),
+#                {"names": [...], "makes": [k, ...]} (a list of (name, estimator) pairs) or (lane w509)
+#                {"names": [...] (optional), "makes": [k, ...], "columns": [[i, ...], ...]}: ColumnTransformer's
+#                (name, transformer, columns) entries ((transformer, columns) without names), handed over as ONE TREE
 #   "estimator": the estimator the lane makes, fits and digests (default: this one; another: the estimator that reads
 #                this specification, given it through "refs")
 #   "construct": its values, over its own conformance_construct; "refs": its references to the makes
@@ -9666,8 +9668,22 @@ def _takes_estimator(p):
             or p.get("name") in SEED_PARAMS)
 
 
+def _verify_columns(columns, makes):
+    """lane w509 (2026-12-20): the "columns" of a REF, one list of column indices (ints >= 0) per make, or None when
+    they are not that."""
+    if not isinstance(columns, list) or len(columns) != len(makes):
+        return None
+    for c in columns:
+        if not isinstance(c, list) or not all(_is_int(j) and j >= 0 for j in c):
+            return None
+    return [list(c) for c in columns]
+
+
 def _verify_refs(target, refs, n_made, where):
-    """The REFs of one construction (module note above): [{"param", "list", "makes", "names"}]."""
+    """The REFs of one construction (module note above): [{"param", "list", "makes", "names"}], and "columns" for a REF
+    that gives each make its column indices (lane w509: ColumnTransformer's (name, transformer, columns) entries and
+    make_column_transformer's (transformer, columns) entries, handed over as ONE TREE the way a caller's language holds
+    them; core/verify_run.mojo `_ref_value`)."""
     out = []
     if not isinstance(refs, dict):
         problem(where, "is {param: REF}")
@@ -9679,14 +9695,25 @@ def _verify_refs(target, refs, n_made, where):
             problem(where, "%r is not a parameter of %s that takes an estimator" % (name, target.get("name")))
             continue
         names = []
+        columns = None
         if _is_int(ref):
             makes, is_list = [ref], False
         elif isinstance(ref, list):
             makes, is_list = ref, True
         elif isinstance(ref, dict) and set(ref) == {"names", "makes"} and isinstance(ref["makes"], list):
             makes, names, is_list = ref["makes"], ref["names"], True
+        elif (isinstance(ref, dict) and "columns" in ref and set(ref) - {"names"} == {"makes", "columns"}
+              and isinstance(ref["makes"], list)):
+            # lane w509: {"names": [...] (optional), "makes": [k, ...], "columns": [[i, ...], ...]}: the
+            # (name, transformer, columns) entries (2-tuples without names), one column list per make
+            makes, names, is_list = ref["makes"], ref.get("names", []), True
+            columns = _verify_columns(ref["columns"], makes)
+            if columns is None:
+                problem(where, "%s's columns are one list of column indices (ints >= 0) per make" % name)
+                continue
         else:
-            problem(where, "%s is k, [k, ...] or {\"names\": [...], \"makes\": [k, ...]}" % name)
+            problem(where, "%s is k, [k, ...], {\"names\": [...], \"makes\": [k, ...]} or {\"names\": [...] (optional), "
+                           "\"makes\": [k, ...], \"columns\": [[i, ...], ...]}" % name)
             continue
         if not makes or not all(_is_int(k) and 0 <= k < n_made for k in makes):
             problem(where, "%s names makes %r; this construction may name makes 0 .. %d" % (name, makes, n_made - 1))
@@ -9699,7 +9726,10 @@ def _verify_refs(target, refs, n_made, where):
             problem(where, "%s takes %s" % (name, "a list of handles" if p.get("type") == "estimator_list"
                                             else "one handle"))
             continue
-        out.append({"param": name, "list": is_list, "makes": list(makes), "names": list(names)})
+        item = {"param": name, "list": is_list, "makes": list(makes), "names": list(names)}
+        if columns is not None:
+            item["columns"] = columns  # (only on such a REF: every other REF's record is as before)
+        out.append(item)
     return out
 
 
