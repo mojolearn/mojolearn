@@ -78,6 +78,8 @@ from kde.impl.neighbors.kernel_density import (
     kde_chunk_rows_for,
     log_kernel_norm,
 )
+# lane w530-t5 (2026-12-20): the term and the finish of every row are core/lse_line.mojo's (the same statements)
+from core.lse_line import lse_exp, lse_finish
 from checks.numerics import (
     ftz,
     identical_cos,
@@ -303,11 +305,11 @@ def oracle_logsumexp_row(
         s = Float32(1.0)
         for jj in range(n_train):
             var j = n_train - 1 - jj
-            s = ftz(s + ftz(identical_exp(ftz(logk[base + j] - max_exp))))
+            s = ftz(s + lse_exp(logk[base + j], max_exp))
     else:
         for j in range(n_train):
-            s = ftz(s + ftz(identical_exp(ftz(logk[base + j] - max_exp))))
-    return (max_exp, ftz(identical_log(s) + max_exp))
+            s = ftz(s + lse_exp(logk[base + j], max_exp))
+    return (max_exp, lse_finish(max_exp, s))
 
 
 def oracle_naive_log_sum_row(
@@ -561,7 +563,7 @@ def _kde_lse_row(row: HostF32Ptr, n_train: Int) -> Tuple[Float32, Float32]:
             var cnt = min(KDE_W, n_train - b * KDE_W)
             for l in range(cnt):
                 s = ftz(s + e[l])
-    return (max_exp, ftz(identical_log(s) + max_exp))
+    return (max_exp, lse_finish(max_exp, s))
 
 
 def _kde_lse_row_chunked(row: HostF32Ptr, n_train: Int) -> Tuple[Float32, Float32]:
@@ -586,10 +588,10 @@ def _kde_lse_row_chunked(row: HostF32Ptr, n_train: Int) -> Tuple[Float32, Float3
                 if m == neg_inf:
                     s = Float32(1.0)
                 else:
-                    s = ftz(identical_mul_add(s, ftz(identical_exp(ftz(m - v))), Float32(1.0)))
+                    s = ftz(identical_mul_add(s, lse_exp(m, v), Float32(1.0)))
                 m = v
             elif v != neg_inf:
-                s = ftz(s + ftz(identical_exp(ftz(v - m))))
+                s = ftz(s + lse_exp(v, m))
         pm[c] = m
         ps[c] = s
     var mx = pm[0]
@@ -604,8 +606,8 @@ def _kde_lse_row_chunked(row: HostF32Ptr, n_train: Int) -> Tuple[Float32, Float3
         tot = Float32(1.0)
     for c in range(n_chunks):
         if pm[c] != neg_inf:
-            tot = ftz(identical_mul_add(ps[c], ftz(identical_exp(ftz(pm[c] - mx))), tot))
-    return (mx, ftz(identical_log(tot) + mx))
+            tot = ftz(identical_mul_add(ps[c], lse_exp(pm[c], mx), tot))
+    return (mx, lse_finish(mx, tot))
 
 
 def oracle_score_samples_into(
