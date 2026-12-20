@@ -27180,3 +27180,43 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move (no kernel or ordinary class changed). The two schema lanes became
   identity.cover2.{standard,minmax}-scaler.save-load and their `.cpu` twins.
 - Recoverable at: `3bbc008275` (the branch base). No patch: not an experiment.
+
+## PARALLEL FUNCTIONS deleted: the parallel_* function modules become `devices` (2026-12-20, lane w520-d2)
+
+- What they were: 39 public functions that ran an existing estimator's or function's own operation another way (on
+  explicit devices): `parallel_classical` (fit_logistic, fit_gram_estimator, fit_coordinate_descent, fit_kmeans,
+  fit_svm, predict_svm, fit_gaussian_process, predict_gaussian_process, fit_dbscan, fit_hdbscan,
+  fit_gaussian_mixture, predict_gaussian_mixture, fit_cholesky, solve_cholesky, fit_kernel_method,
+  apply_kernel_method, transform_rbf_sampler, fit_arima, fit_exponential_smoothing, bootstrap, permutation_test,
+  monte_carlo_integrate), `parallel_ensemble` (fit_boosting, fit_forest, fit_isolation_forest,
+  score_isolation_forest, fit_ordered_rmse, fit_feature_freq), `parallel_forecasting` (predict_arima, forecast_arima,
+  predict_exponential_smoothing, forecast_exponential_smoothing), `parallel_gaussian_process`
+  (fit_gaussian_process_classifier, predict_gaussian_process_classifier), `parallel_graph` (fit_graph,
+  transform_umap), `parallel_preprocessing` (fit_scaler, transform_scaler) and `parallel_model_selection`
+  (cross_val_score). Their entries: `mojolearn.parallel.classical.v1`, `mojolearn.parallel.resample.v1`
+  (src/parallel/parallel_classical_fn_entry.mojo) and `mojolearn.parallel.functions.v1`
+  (src/parallel/parallel_fn_entry.mojo), routed by src/parallel/function_rows_p1a.mojo and function_rows_p1b.mojo;
+  their schema rows src/core/schema/functions/parallel_{classical,ensemble,forecasting,gaussian_process,graph,
+  model_selection,preprocessing}.json; their conformance cases src/capi/tests/function_conformance_p1{a,b}.json,
+  function_estimator_cases_p1{a,b}.json, function_gpu_cases_p1a.json, function_estimator_cases_csmoke_a.json; the
+  generated MATLAB packages `+parallel_*` and R pages of the seven modules.
+- Why deleted (Andrew, 2026-12-20: "I DO NOT WANT DUPLICATES." "things that can should be parameters should be
+  parameters."; docs/plans/NO_DUPLICATES_2026-12-20.md P1 to P3): each function's own docs said it equals the
+  estimator's method. `devices` (with `trees_per_shard`, `columns_per_shard`, `rows_per_shard`, `series_per_shard`)
+  is now a constructor parameter of the 36 estimators the functions drove, and `devices=` a parameter of
+  `resample.bootstrap`, `permutation_test`, `monte_carlo_integrate` and of `cross_val_score`. The estimator's own fit
+  and methods reach the same drivers, moved body for body into src/parallel/parallel_devices_entry.mojo and
+  parallel_devices_shard.mojo (table `mojolearn.parallel.devices.v1`, reached from the named call through
+  core/member_devices.mojo), the resample entry and the cross-validation tool's entry. `parallel_classical.device_plan_log`
+  stays as the top-level `device_plan_log` (core/schema/functions/runtime.json). No alias of a deleted name is kept.
+- Changes of behaviour: a CPU library does not read `devices` (the estimator's ordinary fit and methods run: the
+  functions' CPU forms were that ordinary step, the cooperative ones had none); a sample_weight the deleted driver did
+  not pass on is refused in words; ARIMA's predict with regressors runs on one device (the function refused it).
+- Verify: the 23 driver lanes of src/core/schema/verify_lanes.d/multi_gpu_drivers.json became the estimators' own
+  calls with `devices` set, and a lane was added for every function that had only its own function lane (the
+  predictions, the shard drivers, cross-validation): 46 lanes, each rerun by the multi-driver check with two ranks.
+  identity.psd-boosting-reg (a duplicate) was deleted and identity.psd-gram-pca became distributed.driver_gram_pca.
+  The three fault arms of the deleted entries were re-aimed at the new drivers.
+- Bits: the same drivers, partitions and join orders; a merged name gives the bits the deleted name gave on the same
+  inputs (references re-recorded under the new lane names at the release).
+- Recoverable at: `064887f131` (the lane's base, before the first deletion commit). No patch: not an experiment.
