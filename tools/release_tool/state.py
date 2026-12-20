@@ -274,8 +274,8 @@ class State:
     def evidence_on(tree, want, head):
         """(audit w505a) True when HEAD of TREE is the record step's evidence on the frozen commit WANT: WANT is its
         ancestor and every file that differs between them is under the evidence table (docs/tests/latest/) or the
-        release evidence set (tools/release_evidence_set.py EVIDENCE_DIR)."""
-        import release_evidence_set as ES
+        release record (tools/ops/verdict_table.py EVIDENCE_DIR, inside it)."""
+        import verdict_table as ES   # THE RELEASE RECORD (tools/ops is on sys.path: base)
         if subprocess.run(["git", "-C", str(tree), "merge-base", "--is-ancestor", want, head],
                           capture_output=True).returncode != 0:
             return False

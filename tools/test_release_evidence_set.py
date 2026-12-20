@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""tools/release_evidence_set.py over the CORE RECORDS (sub-lane R3, 2026-12-08): every column's core verify evidence
+"""THE RELEASE RECORD of tools/ops/verdict_table.py (was tools/release_evidence_set.py; lane w520-c1, 2026-12-20) over the
+CORE RECORDS (sub-lane R3, 2026-12-08): every column's core verify evidence
 document, the admission of tools/ops/core_verify_admit.py and the ledger of tools/release_core_columns.py, and nothing
 of the old gates. No network, no box, no library: the documents are written here in the core's formats and admitted
 by the real admission code."""
@@ -16,7 +17,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "ops"))
 import release_core_columns as CC  # noqa: E402
-import release_evidence_set as E  # noqa: E402
+import verdict_table as E  # noqa: E402  (THE RELEASE RECORD)
 import core_verify_admit as A  # noqa: E402
 
 COMMIT = "a" * 40
@@ -210,7 +211,8 @@ def test_the_set_is_written_once_and_replaces_the_previous_one_completely(tmp_pa
     assert "planted-stale.json" not in files_of(root)
     assert manifest["release"]["version"] == "0.9.2"
     assert json.loads((root / E.EVIDENCE_DIR / "manifest.json").read_text())["release"]["source_commit"] == "b" * 40
-    assert not list((root / "bench" / "results").glob(".release_evidence.new-*"))
+    assert not list((root / E.EVIDENCE_DIR).parent.glob(".release_evidence.new-*"))
+    assert E.EVIDENCE_DIR == "docs/tests/latest/release"   # the one home (lane w520-c1)
 
 
 def test_optional_items_are_listed_as_absent(tmp_path):

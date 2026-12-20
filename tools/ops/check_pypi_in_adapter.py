@@ -81,8 +81,9 @@ REASONED = (
     # release gate, lane verify-in-core round 3: the published check is .github/workflows/published-check.yml)
     ("tools/pypi_wheel_install.py", "installs a published or candidate wheel for the boards and gates"),
     # the record step's shared table that names the steps and their evidence
-    ("tools/release_evidence_set.py", "the record step: the evidence of every step, the adapter's included, by step "
-                                      "name"),
+    ("tools/ops/verdict_table.py", "THE RELEASE RECORD (the record step): the evidence of every step, the adapter's "
+                                   "included, by step "
+                                   "name"),
     ("tools/release_rehearsal.py", "the release rehearsal: it names the publication to refuse it (no upload, no "
                                    "publishing dispatch) and to read the Trusted Publishers' environments"),
     ("tools/docs_facts.py", "the README facts generator (a published-on-PyPI sentence)"),

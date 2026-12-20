@@ -46,8 +46,8 @@
 # carried, the estimated wall time, the tree-hash fallbacks) and, after the units, updates the box's table with the
 # rows it really ran (verdict_table.py update). The tiers' box state: $CPU_CHECKS_HOME/tiers (last-release.json and
 # table/: verdicts.tsv and the logs of each row's last real run; a new box seeds it from the commit's committed
-# docs/tests/latest/); a copy goes into the results (verdict-table/: keys.tsv, the plan, table/; not evidence/, which
-# is the staged verification evidence's, tools/verification_evidence.py), which tools/box_persist_run.sh takes to R2.
+# docs/tests/latest/); a copy goes into the results (verdict-table/: keys.tsv, the plan, table/), which
+# tools/box_persist_run.sh takes to R2.
 # THE SECOND PLAN, BY THE BUILT LIBRARY'S BYTES (2026-12-16; tools/ops/verdict_table.py CARRIED BY BUILT BYTES; job
 # cpc1-0020 ran 451 of 946 rows again after a `fast`-only edit of two files the `identical` units import, the
 # libraries' code unchanged). The first plan is by the rows' keys, which are over sources and known before any build.
