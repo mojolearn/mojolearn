@@ -1352,7 +1352,7 @@ _verify_api_estimators.py	mojolearn.Normalizer	fit_transform	Normalizer	EXISTING
 _verify_api_estimators.py	mojolearn.Nystroem	fit_transform	Nystroem	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.OPTICS	fit_predict	OPTICS	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.OneClassSVM	fit_predict	OneClassSVM	EXISTING	fitted state
-_verify_api_estimators.py	mojolearn.OneClassSVM.score_samples	raw scores	identity.api.OneClassSVM.score_samples	NEW	call lane
+_verify_api_estimators.py	mojolearn.OneClassSVM.score_samples	raw scores	identity.x-neighbors-ocsvm-score-samples	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.OneHotEncoder	fit_transform	OneHotEncoder	EXISTING	fitted categories
 _verify_api_estimators.py	mojolearn.OneVsRestClassifier	score (fit_transform/transform ABSENT)	OneVsRestClassifier	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.OrderedRMSE	__getstate__ with fit(permutation=arange)	OrderedRMSE	EXISTING	conformance_fit permutation keyword; apply/predict_with_leaves/score/staged_predict ABSENT; classification refusal PROPERTY row
