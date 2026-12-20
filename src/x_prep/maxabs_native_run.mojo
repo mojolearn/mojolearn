@@ -84,7 +84,7 @@ def maxabs_fit_plan(n: Int, d: Int, work: Bool, project: Bool, route_scratch: Bo
 
 def maxabs_fit_program(mut program: List[Int32], plan: MaxAbsFitPlan, clip: Bool = False):
     """The column maxima of |X| in MAXABS_BLOCK_ROWS-row blocks, the scale and, with `plan.fused` (fit_transform),
-    the affine stage into `plan.dest` (held to [-1, 1] with `clip`, MaxAbsScaler(clip=True), lane w520-s5)."""
+    the affine stage into `plan.dest` (op 92, held to [-1, 1], with `clip`: MaxAbsScaler(clip=True), lane w520-s5)."""
     # TOMBSTONE: the unblocked order (one thread per column, stages 1 + 4; kept only for the native checks after
     # MOJOLEARN_XPREP_BLOCKED went) deleted 2026-12-02 by lane/dead-ops; recoverable at 784e476c5c.
     var n = plan.n

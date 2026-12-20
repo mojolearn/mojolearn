@@ -1911,7 +1911,8 @@ def _partial_fit_maxabs(slot: _Slot, call: _Call) raises:
 
 @always_inline
 def _maxabs_clip(slot: _Slot) -> Bool:
-    """MaxAbsScaler(clip=True): parameter word 3 (lane w520-s5, scikit-learn's `clip`); read once per program build."""
+    """MaxAbsScaler(clip=True): parameter word 3 (lane w520-s5, scikit-learn's `clip`); read once per program build, it
+    picks the affine stage's op (3, or 92 with the clip), so no element reads it (lane w520-s5a)."""
     return len(slot[].words) > 3 and slot[].words[3] != 0.0
 
 

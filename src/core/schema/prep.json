@@ -114,7 +114,7 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool",
           "doc": "Hold the transformed values of held-out data to [-1, 1]; inverse_transform then cannot recover the clipped values.",
-          "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B MaxAbsScaler): parameter word 3, read by x_prep/prep_member.mojo `_maxabs_clip` into the affine stage's clip word (x_prep/prims.mojo `affine_unit`)"
+          "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B MaxAbsScaler): parameter word 3, read once per program build by x_prep/prep_member.mojo `_maxabs_clip`, which picks the affine stage's op (x_prep/prims.mojo op 3 `affine_unit` or op 92 `affine_clip_unit`, one body)"
         }
       ],
       "methods": [
