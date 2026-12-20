@@ -62,7 +62,7 @@ comptime _JOINED_LANE = "distributed.uninterrupted_replay"
 comptime _JOINED_TWO_OUTPUT_LANE = "distributed.session_two_output"
 #: the join's connect / accept / round timeout in seconds when the mode names none (`timeout=`: the two machines start
 #: at different moments, so the driver gives them longer)
-comptime _JOINED_TIMEOUT = 120.0
+comptime _JOINED_TIMEOUT = 120
 comptime _JOINED_MAX_TIMEOUT = 86400
 #: the Coordinator's listening host and the workers' address when the mode names none (`host=`, `address=`)
 comptime _JOINED_HOST = "127.0.0.1"
@@ -398,7 +398,7 @@ def _mode_host(mode: String, key: String) -> String:
 
 def _mode_timeout(mode: String) raises -> Float64:
     """The join's timeout in seconds (`timeout=`), 120 when absent."""
-    return Float64(_mode_int_or(mode, String("timeout"), 1, _JOINED_MAX_TIMEOUT, Int(_JOINED_TIMEOUT)))
+    return Float64(_mode_int_or(mode, String("timeout"), 1, _JOINED_MAX_TIMEOUT, _JOINED_TIMEOUT))
 
 
 def _put_where(mut doc: JsonDoc, root: Int, mode: String) raises:
