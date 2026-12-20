@@ -29,7 +29,7 @@ estimator with no method, a named constructor, is one row of its own), with the 
                every column (file work, a text parse)
   fault        the fault arms whose check exercises it: the rows of tools/identity_lanes/*.checks
                (`<driver>\\t<patch>`, run by tools/ops/native_fault_runner.py) and of
-               tools/identity_lanes/coverage_sabotage.tsv (run by tools/ops/core_fault_runner.py) linked to the entry by
+               tools/identity_lanes/coverage_sabotage.tsv (run by tools/ops/native_fault_runner.py) linked to the entry by
                  (1) NAME: the arm's comment block (the comment lines above its row; a coverage_sabotage.tsv row's
                      arm name, lanes and why) or its patch's added lines name
                      the entry: the class (a method row's class, or `Class.method`), the function's path, or its bare
