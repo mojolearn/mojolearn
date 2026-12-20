@@ -27180,3 +27180,29 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move (no kernel or ordinary class changed). The two schema lanes became
   identity.cover2.{standard,minmax}-scaler.save-load and their `.cpu` twins.
 - Recoverable at: `3bbc008275` (the branch base). No patch: not an experiment.
+
+## PARAMETER NAMES deleted with the scikit-learn alignment of the ensembles and trees (2026-12-20, lane w520-s4)
+
+- What they were: (1) the CatBoost / XGBoost / LightGBM parameter set of `GradientBoostingClassifier` and
+  `GradientBoostingRegressor` (`l2_leaf_reg`, `border_count`, `leaf_estimation_method`, `leaf_estimation_iterations`,
+  `bootstrap_type`, `bagging_temperature`, `od_type`, `od_pvalue`, `od_wait`, `use_best_model`, `best_model_min_trees`,
+  `score_function`, `nan_mode`, `random_strength`, `use_pointwise_searcher`, `boost_from_average`,
+  `border_build_max_samples`, `class_weights`, `grow_policy`, `max_leaves`, `min_data_in_leaf`, `min_split_gain`,
+  `min_child_hessian`, `feature_fraction`, `feature_border_type`, `boosting_type`, `fold_len_multiplier`,
+  `fold_permutation_block`, `monotone_constraints`, `interaction_constraints`, `reg_alpha`, `max_delta_step`,
+  `scale_pos_weight`, `monotone_constraints_method`, `monotone_penalty`) and the other libraries' spellings of them
+  on those two classes (core/gbdt_names.mojo); their attributes `best_iteration_`, `stopped_early_`,
+  `learning_rate_` and `loss_curve_` (the last is `train_score_` now); (2) `AdaBoostClassifier(algorithm=)`;
+  (3) the fit keyword `feature_importances=` of `RandomForestClassifier` / `RandomForestRegressor`; (4) the
+  `oob_score_`, `oob_decision_function_` and `oob_prediction_` attributes of `DecisionTreeClassifier` /
+  `DecisionTreeRegressor`, which every read refused.
+- Why deleted (docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md item 1 and B.1; AGENTS.md "Parameters are what people
+  expect", "No duplicates"): the two classes carry scikit-learn's names, so they take scikit-learn 1.9.1's parameters
+  with its defaults and meaning; the CatBoost set stays on `GradientBoosting`, the one class a CatBoost user takes,
+  with the same kernels. scikit-learn 1.9 has no `algorithm`; the random forest and the best-splitter tree compute
+  `feature_importances_` at every fit, as scikit-learn's do, so the keyword had nothing left to ask; a decision tree
+  has no out-of-bag fit.
+- Bits: GradientBoostingClassifier / Regressor change (scikit-learn's defaults: depth-3 trees grown level by level,
+  learning rate 0.1, 100 stages, no leaf regularization, 255 borders; more than two classes fit MultiClass);
+  every column together.
+- Recoverable at: `064887f131` (the branch base, before the first change). No patch: not an experiment.
