@@ -41,7 +41,7 @@ from autograd.rankn import ShapeN
 from autograd.special_api import spf_gamma_sample, spf_poisson_sample
 from autograd.special_api import SpfCsr, spf_csr_rows_into, spf_take_cols_into, spf_ln_mean_into
 from core.philox_neural import neural_normal_at
-from core.row_cells import softmax_row_from_max_f32
+from core.lse_line import lse_softmax_from_max
 from checks.numerics import ftz, identical_sqrt, identical_div, identical_mul
 from autograd.program_runtime import fit_schedule_value
 from sequence.ops import FP, Args, OP_FILL
@@ -306,7 +306,7 @@ def _ln_oracle(q_m: List[Float32], q_v: List[Float32], rows: Int, k_dim: Int, dr
                 top = z[k] if k == 0 else max(top, z[k])
             # In place (y may be x): one MutAnyOrigin pointer, since two borrows of z are an aliasing error.
             var zp = z.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            softmax_row_from_max_f32(zp, zp, 0, k_dim, top)
+            lse_softmax_from_max(zp, zp, 0, 1, k_dim, top)
             for k in range(k_dim):  # small-loop(oracle sum)
                 out[r * k_dim + k] = ftz(out[r * k_dim + k] + z[k])
     var inv = ftz(identical_div(Float32(1), Float32(draws)))

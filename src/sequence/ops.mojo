@@ -37,7 +37,7 @@ from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.math import fma as _std_fma
 from std.memory import bitcast
-from core.row_cells import softmax_row_from_max_f32
+from core.lse_line import lse_softmax_from_max
 
 # TOMBSTONE: MOJOLEARN_NN42_INPUT_BIAS_FUSED (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-29-neural; code recoverable at c906dcaf57.
 # Restore: git apply experiments/removed/MOJOLEARN_NN42_INPUT_BIAS_FUSED.patch
@@ -1217,8 +1217,8 @@ def op_softmax(t: Int, a: Args):
         var v = ld(a.p0, base + c)
         if v > m:
             m = v
-    # core/row_cells.mojo, the one body: each exp once, parked in the
+    # core/lse_line.mojo, the one body (the fold32 sum since 2026-12-20): each exp once, parked in the
     # output row (p1 may be p0: element c is read before it is written),
     # read back for the division. The same flushes as the statements that
     # stood here.
-    softmax_row_from_max_f32(a.p0, a.p1, base, C, m)
+    lse_softmax_from_max(a.p0, a.p1, base, 1, C, m)

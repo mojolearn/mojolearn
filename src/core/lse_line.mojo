@@ -364,7 +364,7 @@ def lse_softmax_from_max[xo: MutOrigin, yo: MutOrigin, //](
     the lines must not overlap."""
     var s = Array[Float32, LSE_SLOTS](fill=Float32(0.0))
     for j in range(min(LSE_SLOTS, n)):
-        s[j] = lse_slot_park_sum(x, y, base, stride, n, m, j)
+        s[j] = lse_slot_park_sum(x, y, base, stride, n, ftz(m), j)
     var total = tree32(s)
     for k in range(n):
         y.unsafe_store(base + k * stride, lse_div(lse_load(y, base, stride, k), total))
@@ -376,9 +376,10 @@ def lse_log_softmax_from_max[xo: MutOrigin, yo: MutOrigin, //](
 ):
     """y_k = (x_k - m) - log(sum_k exp(x_k - m)) along the line, m the caller's shift. y may be x (every element is
     read for the sum before any is written)."""
-    var log_total = ftz(identical_log(lse_line_expsum(x, base, stride, n, m)))
+    var mf = ftz(m)
+    var log_total = ftz(identical_log(lse_line_expsum(x, base, stride, n, mf)))
     for k in range(n):
-        y.unsafe_store(base + k * stride, ftz(ftz(lse_load(x, base, stride, k) - m) - log_total))
+        y.unsafe_store(base + k * stride, ftz(ftz(lse_load(x, base, stride, k) - mf) - log_total))
 
 
 @always_inline

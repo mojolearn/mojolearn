@@ -52,7 +52,7 @@
 # OP_AG_SOFTMAX_FWD's read-back of its own row's exponentials and
 # OP_AGF_LEVEL's in-place fold of its own group of partials.
 from sequence.ops import Args, FP, ld, st, add, sub, mul
-from core.row_cells import softmax_row_from_max_f32
+from core.lse_line import lse_softmax_from_max, lse_log_softmax_from_max
 from checks.numerics import (
     ftz, identical_div, identical_exp, identical_log, identical_sigmoid, identical_sqrt,
     identical_tanh,
@@ -795,19 +795,15 @@ def op_ag_softmax_fwd(t: Int, a: Args):
     var maximum = ld(a.p0, base)
     for k in range(1, cols):
         maximum = max(maximum, ld(a.p0, base + k))
-    var total = Float32(0)
     if a.i0 == 0:
         # each exponential once (lane ag-pass2-kernels): parked in the
         # output row, read back for the division (this thread's own words;
         # p1 never overlaps p0). The same words as computing it twice.
-        # core/row_cells.mojo, the one body of these statements.
-        softmax_row_from_max_f32(a.p0, a.p1, base, cols, maximum)
+        # core/lse_line.mojo, the one body of these statements.
+        lse_softmax_from_max(a.p0, a.p1, base, 1, cols, maximum)
     else:
-        for k in range(cols):
-            total = add(total, ftz(identical_exp(sub(ld(a.p0, base + k), maximum))))
-        var log_total = ftz(identical_log(total))
-        for k in range(cols):
-            st(a.p1, base + k, sub(sub(ld(a.p0, base + k), maximum), log_total))
+        # the log-softmax row: core/lse_line.mojo too (its serial-sum copy that stood here is gone, lane w530-t5)
+        lse_log_softmax_from_max(a.p0, a.p1, base, 1, cols, maximum)
 
 
 @always_inline
