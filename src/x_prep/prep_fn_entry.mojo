@@ -24,6 +24,11 @@ to this entry and deletes their sequences.
       't-test_overestim_var'): ONE x_prep program (x_prep/prep_markers_run.mojo `marker_stage`, moved out of
       bindings/ by this lane, Q11), the float64 p-values (`marker_pvalues`), the row selection
       (`marker_compact_rows`); the result dict is a RESULT the entry mints (SHARED NEED S10)
+  PREP_FN_SCALE (8) .. PREP_FN_QUANTILE_TRANSFORM (15) (lane w520-s5, 2026-12-20)
+      scikit-learn's function forms scale, minmax_scale, maxabs_scale, robust_scale, normalize, binarize,
+      power_transform, quantile_transform: their class (StandardScaler, MinMaxScaler, MaxAbsScaler, RobustScaler,
+      Normalizer, Binarizer, PowerTransformer, QuantileTransformer) made by name and fitted with fit_transform into the
+      caller's dst (`_form`): one body, the class's; bits are the class's fit_transform bits
 
 The Select member and the x_prep transport are this library's (core/member_route_rows_fam2f.mojo `fam2f_route`: the
 route the Python door's `prep_function_route` derives for the same column), so the same programs run on the same
@@ -130,6 +135,9 @@ from x_prep.prep_markers_run import (
 )
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 from core.fn_entry_kit import fn_given, fn_word_int  # lane AUDIT-W2-CORE: rankdata axis' none flag and union word
+from core.fn_entry_kit import fn_numbers  # lane w520-s5: the function forms' (min, max) pairs
+from core.member_abi import MEMBER_OP_TRANSFORM  # lane w520-s5: the function forms run their class's fit_transform
+from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 
 comptime PREP_FN_ABI = "mojolearn.preprocessing.functions.v1"
 comptime PREP_FN_F_CLASSIF = 0
@@ -140,12 +148,22 @@ comptime PREP_FN_MI_CLASSIF = 4
 comptime PREP_FN_MI_REGRESSION = 5
 comptime PREP_FN_RANKDATA = 6
 comptime PREP_FN_RANK_GENES_GROUPS = 7
-comptime PREP_FN_OPERATION_COUNT = 8
+# lane w520-s5 (2026-12-20): scikit-learn's preprocessing FUNCTION FORMS, each its class made by name and fitted with
+# fit_transform (`_form`): one body, the class's (core/schema/functions/preprocessing.json)
+comptime PREP_FN_SCALE = 8
+comptime PREP_FN_MINMAX_SCALE = 9
+comptime PREP_FN_MAXABS_SCALE = 10
+comptime PREP_FN_ROBUST_SCALE = 11
+comptime PREP_FN_NORMALIZE = 12
+comptime PREP_FN_BINARIZE = 13
+comptime PREP_FN_POWER_TRANSFORM = 14
+comptime PREP_FN_QUANTILE_TRANSFORM = 15
+comptime PREP_FN_OPERATION_COUNT = 16
 comptime PREP_FN_ADDRESSES = 8
 comptime PREP_FN_INTS = 20
 comptime PREP_FN_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float word's parameter).
-comptime PREP_FN_OPERATIONS = "0 f_classif -;1 chi2 -;2 f_regression -;3 r_regression -;4 mutual_info_classif discrete_features;5 mutual_info_regression discrete_features;6 rankdata -;7 rank_genes_groups reference"
+comptime PREP_FN_OPERATIONS = "0 f_classif -;1 chi2 -;2 f_regression -;3 r_regression -;4 mutual_info_classif discrete_features;5 mutual_info_regression discrete_features;6 rankdata -;7 rank_genes_groups reference;8 scale -;9 minmax_scale -;10 maxabs_scale -;11 robust_scale -;12 normalize -;13 binarize threshold;14 power_transform -;15 quantile_transform -"
 #: None of an int word (rankdata's axis)
 comptime PREP_FN_NONE = -9223372036854775808
 #: rankdata's method words (the schema's spellings; the door's SP_RD_* words)
@@ -1091,6 +1109,141 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     return result_mint(-1, fields^)
 
 
+# ---------------------------------------------------------------- 8-15 the function forms (lane w520-s5)
+
+
+@always_inline
+def _flag(word: Int) -> SchemaValue:
+    """A truthy word as the BOOL value a class's constructor reads."""
+    return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if word != 0 else 0.0, String(""))
+
+
+@always_inline
+def _int_value(word: Int) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_INT, Float64(word), String(""))
+
+
+@always_inline
+def _text_value(text: String) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text.copy())
+
+
+def _pair(address: Int, low: Float64, high: Float64) -> List[Float64]:
+    """A (min, max) pair lent by address (two float64 words); not given (address 0): the function's default."""
+    if address != 0:
+        return fn_numbers(address, 2)
+    var pair: List[Float64] = [low, high]
+    return pair^
+
+
+def _given_int(q: _IntP, slot: Int, flag_slot: Int) -> SchemaValue:
+    """An int-or-None param: its int word when its given flag is set, else None."""
+    if fn_given(q, flag_slot):
+        return _int_value(q[slot])
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises:
+    """scikit-learn's preprocessing function forms (core/schema/functions/preprocessing.json): the class the function
+    names, made BY NAME with the function's settings (`member_host_new_named`: the class's own construction and its
+    refusals), then ONE fit with fit_output TRANSFORM (`member_host_fit`: the C fit's core steps) writing X's
+    transform into the caller's n x d float32 dst (address 2), then the state freed. ONE BODY: the same member, the
+    same words as Class(...).fit_transform(X); no copy of any transformer's math here.
+
+    The request (PREP_FN_* layout): addresses 0 X (float32 n x d), 2 the dst (float32 n x d), 4 a (min, max) pair
+    (minmax_scale's feature_range, robust_scale's quantile_range: two float64 words); ints 0 n, 1 d, 5 the first flag
+    (with_mean, with_centering, standardize, ignore_implicit_zeros), 6 the second (with_std, with_scaling),
+    7 unit_variance / n_quantiles, 8 random_state (its given flag ints 9), 10 the spelling's code (normalize's norm,
+    power_transform's method, quantile_transform's output_distribution), 11 subsample (its given flag ints 13);
+    floats 0 binarize's threshold.
+
+    CARE: once per call: one construction, one fit (the class's own program, parallel inside), one free; nothing per
+    row or element here. State: none kept (made and freed in the call)."""
+    var n = q[0]
+    var d = q[1]
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var name = String("")
+    var public = String("")
+    if operation == PREP_FN_SCALE:
+        name = String("StandardScaler")
+        public = String("scale")
+        keys.append(String("with_mean"))
+        values.append(_flag(q[5]))
+        keys.append(String("with_std"))
+        values.append(_flag(q[6]))
+    elif operation == PREP_FN_MINMAX_SCALE:
+        name = String("MinMaxScaler")
+        public = String("minmax_scale")
+        keys.append(String("feature_range"))
+        values.append(SchemaValue(_pair(a[4], 0.0, 1.0)))
+    elif operation == PREP_FN_MAXABS_SCALE:
+        name = String("MaxAbsScaler")
+        public = String("maxabs_scale")
+    elif operation == PREP_FN_ROBUST_SCALE:
+        name = String("RobustScaler")
+        public = String("robust_scale")
+        keys.append(String("with_centering"))
+        values.append(_flag(q[5]))
+        keys.append(String("with_scaling"))
+        values.append(_flag(q[6]))
+        keys.append(String("quantile_range"))
+        values.append(SchemaValue(_pair(a[4], 25.0, 75.0)))
+        keys.append(String("unit_variance"))
+        values.append(_flag(q[7]))
+    elif operation == PREP_FN_NORMALIZE:
+        name = String("Normalizer")
+        public = String("normalize")
+        var code = q[10]
+        keys.append(String("norm"))
+        values.append(_text_value(String("l1") if code == 0 else (String("max") if code == 2 else String("l2"))))
+    elif operation == PREP_FN_BINARIZE:
+        name = String("Binarizer")
+        public = String("binarize")
+        keys.append(String("threshold"))
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, f[0], String("")))
+    elif operation == PREP_FN_POWER_TRANSFORM:
+        name = String("PowerTransformer")
+        public = String("power_transform")
+        keys.append(String("method"))
+        values.append(_text_value(String("box-cox") if q[10] == 1 else String("yeo-johnson")))
+        keys.append(String("standardize"))
+        values.append(_flag(q[5]))
+    else:
+        name = String("QuantileTransformer")
+        public = String("quantile_transform")
+        keys.append(String("n_quantiles"))
+        values.append(_int_value(q[7]))
+        keys.append(String("output_distribution"))
+        values.append(_text_value(String("normal") if q[10] == 1 else String("uniform")))
+        keys.append(String("ignore_implicit_zeros"))
+        values.append(_flag(q[5]))
+        keys.append(String("subsample"))
+        values.append(_given_int(q, 11, 13))
+        keys.append(String("random_state"))
+        values.append(_given_int(q, 8, 9))
+    var index = schema_find(name)
+    if index < 0:
+        raise Error("ImportError: mojolearn: " + public + " runs " + name + ", which is not in this library's schema")
+    var made = member_host_new_named(index, keys, values)
+    try:
+        var call = MemberCall(made.plan.route, made.state)
+        call.x = MemberMatrix(a[0], n, d, MEMBER_F32)
+        call.y = MemberMatrix()
+        call.weights = MemberMatrix()
+        call.flags = 0
+        call.fit_output = MEMBER_OP_TRANSFORM
+        call.dst = MemberMatrix(a[2], n, d, MEMBER_F32)
+        var kept = MemberFitKept()
+        member_host_fit(made.plan, made.record, call, List[String](), List[SchemaValue](), kept)
+    finally:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -1114,8 +1267,10 @@ def prep_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _mutual_info(operation == PREP_FN_MI_CLASSIF, a, q, f)
         elif operation == PREP_FN_RANKDATA:
             word = _rankdata(a, q)
-        else:
+        elif operation == PREP_FN_RANK_GENES_GROUPS:
             word = _rank_genes_groups(a, q, f)
+        else:
+            _form(operation, a, q, f)  # lane w520-s5: the function forms (8-15), their class's fit_transform
         _IntP(unsafe_from_address=result)[] = word
         return 0
     except problem:

@@ -1,0 +1,198 @@
+{
+  "module": "preprocessing",
+  "source": "lane w520-s5 (2026-12-20; docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md A.2 'Preprocessing function forms', the lane brief): scikit-learn 1.9.1's function forms of the preprocessing transformers (sklearn/preprocessing/_data.py scale :146, minmax_scale :631, maxabs_scale :1458, robust_scale :1831, normalize :1978, binarize :2236, quantile_transform :3120, power_transform :3666). ONE BODY: each is its class made by name with the function's settings and fitted with fit_transform on X (x_prep/prep_fn_entry.mojo `_form`, operations 8 to 15 of mojolearn.preprocessing.functions.v1), so scale(X) and StandardScaler().fit_transform(X) run the same member and give the same words. NECESSARY DUPLICATE (AGENTS.md 'No duplicates'): scikit-learn has both the class and the function under these names. Not added: label_binarize (scikit-learn's keeps the caller's class order, LabelBinarizer's body sorts the classes: a different operation, no body here) and add_dummy_feature (no class of ours has its body).",
+  "note": "float32 throughout (the preprocessing family's dtype); scikit-learn answers float64. axis is accepted at scikit-learn's default only: the bodies work along columns (normalize along rows); another axis is refused naming the transpose. copy is accepted and has no effect: a new array is always returned.",
+  "functions": [
+    {
+      "name": "scale",
+      "doc": "Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale), float32. The body of StandardScaler().fit_transform(X).",
+      "note": "necessary beside StandardScaler: scikit-learn has both names (sklearn.preprocessing.scale); one body (operation 8 makes the class and runs its fit_transform)",
+      "signature": ["X", "*", "axis", "with_mean", "with_std", "copy", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 8, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The data to center and scale, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "axis", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0, "refuse_text": "NotImplementedError: mojolearn: scale standardizes each feature (axis=0) only; to standardize each sample, scale the transpose: scale(X.T).T", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "0: standardize each feature. Another axis is refused (scale the transpose instead)."},
+        {"name": "with_mean", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Center the data before scaling."},
+        {"name": "with_std", "type": "truthy", "default": true, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Scale the data to unit variance."},
+        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility; a new array is always returned."}
+      ],
+      "outputs": [
+        {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: scale standardizes each feature (axis=0) only; to standardize each sample, scale the transpose: scale(X.T).T"},
+        "verify": {"note": "lane w520-s5: the function form's one body (StandardScaler's fit_transform) on four rows of two features", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 3.0, 2.0, 5.0, 3.0, 7.0]}]}}
+    },
+    {
+      "name": "minmax_scale",
+      "doc": "Scale each feature to the range feature_range (scikit-learn's minmax_scale), float32. The body of MinMaxScaler(feature_range).fit_transform(X).",
+      "note": "necessary beside MinMaxScaler: scikit-learn has both names; one body (operation 9)",
+      "signature": ["X", "feature_range", "*", "axis", "copy", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 9, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The data, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "feature_range", "type": "numbers", "length": 2, "length_text": "ValueError: minmax_scale: feature_range must be a pair (min, max)", "default": [0.0, 1.0], "default_python": "(0, 1)", "pack": {"address": 4}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "ValueError: minmax_scale: feature_range must be a pair (min, max)", "TypeError: object of type 'NoneType' has no len()", "", ""], "stage": "construct", "value": "tuple|list|array", "doc": "(min, max) of the transformed data; MinMaxScaler refuses min >= max."},
+        {"name": "axis", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0, "refuse_text": "NotImplementedError: mojolearn: minmax_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: minmax_scale(X.T).T", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "0: scale each feature. Another axis is refused (scale the transpose instead)."},
+        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility; a new array is always returned."}
+      ],
+      "outputs": [
+        {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: minmax_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: minmax_scale(X.T).T"},
+        "verify": {"note": "lane w520-s5: MinMaxScaler's fit_transform through the function form, feature_range (-1, 1)", "values": [{"key": "feature_range", "kind": "numbers", "tuple": [-1.0, 1.0]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 3.0, 2.0, 5.0, 4.0, 7.0]}]}}
+    },
+    {
+      "name": "maxabs_scale",
+      "doc": "Scale each feature by its maximum absolute value (scikit-learn's maxabs_scale), float32. The body of MaxAbsScaler().fit_transform(X).",
+      "note": "necessary beside MaxAbsScaler: scikit-learn has both names; one body (operation 10)",
+      "signature": ["X", "*", "axis", "copy", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 10, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The data, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "axis", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0, "refuse_text": "NotImplementedError: mojolearn: maxabs_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: maxabs_scale(X.T).T", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "0: scale each feature. Another axis is refused (scale the transpose instead)."},
+        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility; a new array is always returned."}
+      ],
+      "outputs": [
+        {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: maxabs_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: maxabs_scale(X.T).T"},
+        "verify": {"note": "lane w520-s5: MaxAbsScaler's fit_transform through the function form", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [-2.0, 1.0, 1.0, -4.0, 0.5, 2.0, 1.5, 0.0]}]}}
+    },
+    {
+      "name": "robust_scale",
+      "doc": "Scale each feature by its median and interquantile range (scikit-learn's robust_scale), float32. The body of RobustScaler(...).fit_transform(X).",
+      "note": "necessary beside RobustScaler: scikit-learn has both names; one body (operation 11)",
+      "signature": ["X", "*", "axis", "with_centering", "with_scaling", "quantile_range", "copy", "unit_variance", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 11, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The data, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "axis", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0, "refuse_text": "NotImplementedError: mojolearn: robust_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: robust_scale(X.T).T", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "0: scale each feature. Another axis is refused (scale the transpose instead)."},
+        {"name": "with_centering", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Subtract the median before scaling."},
+        {"name": "with_scaling", "type": "truthy", "default": true, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Divide by the interquantile range."},
+        {"name": "quantile_range", "type": "numbers", "length": 2, "length_text": "ValueError: robust_scale: quantile_range must contain two values", "default": [25.0, 75.0], "default_python": "(25.0, 75.0)", "pack": {"address": 4}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "ValueError: robust_scale: quantile_range must contain two values", "TypeError: object of type 'NoneType' has no len()", "", ""], "stage": "construct", "value": "tuple|list|array", "doc": "(q_min, q_max) percentiles, with 0 <= q_min <= q_max <= 100 (RobustScaler refuses others)."},
+        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility; a new array is always returned."},
+        {"name": "unit_variance", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also divide by norm.ppf(q_max) - norm.ppf(q_min), so normally distributed data ends with unit variance."}
+      ],
+      "outputs": [
+        {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn: robust_scale scales each feature (axis=0) only; to scale each sample, scale the transpose: robust_scale(X.T).T"},
+        "verify": {"note": "lane w520-s5: RobustScaler's fit_transform through the function form", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 2, "data": [0.0, 10.0, 1.0, 20.0, 2.0, 30.0, 3.0, 40.0, 100.0, 50.0]}]}}
+    },
+    {
+      "name": "normalize",
+      "doc": "Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).",
+      "note": "necessary beside Normalizer: scikit-learn has both names; one body (operation 12)",
+      "signature": ["X", "norm", "*", "axis", "copy", "return_norm", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 12, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The data, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "norm", "type": "enum", "default": "l2", "spellings": {"l1": 0, "l2": 1, "max": 2}, "pack": {"int": 10}, "kind_texts": ["ValueError: The 'norm' parameter of normalize must be a str among {'l1', 'l2', 'max'}. Got {repr} instead.", "ValueError: The 'norm' parameter of normalize must be a str among {'l1', 'l2', 'max'}. Got {repr} instead.", "ValueError: The 'norm' parameter of normalize must be a str among {'l1', 'l2', 'max'}. Got {repr} instead.", "", "ValueError: The 'norm' parameter of normalize must be a str among {'l1', 'l2', 'max'}. Got None instead."], "enum_text": "ValueError: The 'norm' parameter of normalize must be a str among {'l1', 'l2', 'max'}. Got {repr} instead.", "stage": "construct", "value": "str", "doc": "The norm each sample is divided by: 'l1', 'l2' or 'max'."},
+        {"name": "axis", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 1, "refuse_text": "NotImplementedError: mojolearn: normalize scales each sample (axis=1) only; to normalize each feature, normalize the transpose: normalize(X.T).T", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "1: normalize each sample. Another axis is refused (normalize the transpose instead)."},
+        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility; a new array is always returned."},
+        {"name": "return_norm", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "NotImplementedError: mojolearn: normalize(return_norm=True) is not supported; Normalizer's body returns the normalized rows only", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only: the norms are not returned (True is refused)."}
+      ],
+      "outputs": [
+        {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The normalized data."}
+      ],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "l3", "text": "ValueError: The 'norm' parameter of normalize must be a str among {'l1', 'l2', 'max'}. Got 'l3' instead."},
+        "verify": {"note": "lane w520-s5: Normalizer's fit_transform through the function form, norm 'l1'", "values": [{"key": "norm", "kind": "str", "text": "l1"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [3.0, 4.0, 1.0, -1.0, 0.0, 0.0]}]}}
+    },
+    {
+      "name": "binarize",
+      "doc": "Set each value to 1 above threshold and 0 otherwise (scikit-learn's binarize), float32. The body of Binarizer(threshold=threshold).fit_transform(X).",
+      "note": "necessary beside Binarizer: scikit-learn has both names; one body (operation 13)",
+      "signature": ["X", "*", "threshold", "copy", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 13, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The data, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "threshold", "type": "number", "default": 0.0, "pack": {"float": 0}, "nan_refused": true, "nan_text": "ValueError: binarize: threshold must be a real number", "kind_texts": ["", "", "", "ValueError: binarize: threshold must be a real number", "ValueError: binarize: threshold must be a real number"], "stage": "construct", "value": "float", "doc": "Values above it become 1, the others 0."},
+        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility; a new array is always returned."}
+      ],
+      "outputs": [
+        {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The binarized data."}
+      ],
+      "conformance": {"refusal": {"param": "threshold", "kind": "str", "value": "high", "text": "ValueError: binarize: threshold must be a real number"},
+        "verify": {"note": "lane w520-s5: Binarizer's fit_transform through the function form, threshold 0.5", "values": [{"key": "threshold", "kind": "float", "number": 0.5}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 1.0, 0.5, 0.6, -1.0, 2.0]}]}}
+    },
+    {
+      "name": "power_transform",
+      "doc": "Map each feature towards a normal distribution with a Yeo-Johnson or Box-Cox power transform (scikit-learn's power_transform), float32. The body of PowerTransformer(method, standardize).fit_transform(X).",
+      "note": "necessary beside PowerTransformer: scikit-learn has both names; one body (operation 14)",
+      "signature": ["X", "method", "*", "standardize", "copy", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 14, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The data, (n_samples, n_features); strictly positive for 'box-cox'."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "method", "type": "enum", "default": "yeo-johnson", "spellings": {"yeo-johnson": 0, "box-cox": 1}, "pack": {"int": 10}, "kind_texts": ["ValueError: The 'method' parameter of power_transform must be a str among {'yeo-johnson', 'box-cox'}. Got {repr} instead.", "ValueError: The 'method' parameter of power_transform must be a str among {'yeo-johnson', 'box-cox'}. Got {repr} instead.", "ValueError: The 'method' parameter of power_transform must be a str among {'yeo-johnson', 'box-cox'}. Got {repr} instead.", "", "ValueError: The 'method' parameter of power_transform must be a str among {'yeo-johnson', 'box-cox'}. Got None instead."], "enum_text": "ValueError: The 'method' parameter of power_transform must be a str among {'yeo-johnson', 'box-cox'}. Got {repr} instead.", "stage": "construct", "value": "str", "doc": "'yeo-johnson' (any values) or 'box-cox' (strictly positive values)."},
+        {"name": "standardize", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Give the transformed features zero mean and unit variance."},
+        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility; a new array is always returned."}
+      ],
+      "outputs": [
+        {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "log", "text": "ValueError: The 'method' parameter of power_transform must be a str among {'yeo-johnson', 'box-cox'}. Got 'log' instead."},
+        "verify": {"note": "lane w520-s5: PowerTransformer's fit_transform through the function form, Yeo-Johnson", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.5, 1.0, 1.5, 2.0, 4.0, 9.0]}]}}
+    },
+    {
+      "name": "quantile_transform",
+      "doc": "Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform), float32. The body of QuantileTransformer(...).fit_transform(X).",
+      "note": "necessary beside QuantileTransformer: scikit-learn has both names; one body (operation 15). random_state None is a fixed seed (AGENTS.md 'Unseeded calls': a fit with no seed gives the same result on every run); it matters only when X has more rows than subsample",
+      "signature": ["X", "*", "axis", "n_quantiles", "output_distribution", "ignore_implicit_zeros", "subsample", "random_state", "copy", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 15, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The data, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "axis", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0, "refuse_text": "NotImplementedError: mojolearn: quantile_transform maps each feature (axis=0) only; to map each sample, transform the transpose: quantile_transform(X.T).T", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "0: map each feature. Another axis is refused (transform the transpose instead)."},
+        {"name": "n_quantiles", "type": "number", "default": 1000, "pack": {"int": 7}, "truncate": true, "min": {"value": 1, "inclusive": true, "text": "ValueError: The 'n_quantiles' parameter of quantile_transform must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "ValueError: The 'n_quantiles' parameter of quantile_transform must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'n_quantiles' parameter of quantile_transform must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'n_quantiles' parameter of quantile_transform must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'n_quantiles' parameter of quantile_transform must be an int in the range [1, inf). Got None instead."], "stage": "construct", "value": "int", "doc": "Number of quantiles (capped at the number of rows, as scikit-learn caps it)."},
+        {"name": "output_distribution", "type": "enum", "default": "uniform", "spellings": {"uniform": 0, "normal": 1}, "pack": {"int": 10}, "kind_texts": ["ValueError: The 'output_distribution' parameter of quantile_transform must be a str among {'uniform', 'normal'}. Got {repr} instead.", "ValueError: The 'output_distribution' parameter of quantile_transform must be a str among {'uniform', 'normal'}. Got {repr} instead.", "ValueError: The 'output_distribution' parameter of quantile_transform must be a str among {'uniform', 'normal'}. Got {repr} instead.", "", "ValueError: The 'output_distribution' parameter of quantile_transform must be a str among {'uniform', 'normal'}. Got None instead."], "enum_text": "ValueError: The 'output_distribution' parameter of quantile_transform must be a str among {'uniform', 'normal'}. Got {repr} instead.", "stage": "construct", "value": "str", "doc": "'uniform' or 'normal'."},
+        {"name": "ignore_implicit_zeros", "type": "truthy", "default": false, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only for sparse X in scikit-learn; passed to QuantileTransformer, which reads it for dense X as scikit-learn does (no effect)."},
+        {"name": "subsample", "type": "number", "default": 100000, "pack": {"int": 11}, "truncate": true, "none": 0, "none_flag_word": 13, "min": {"value": 1, "inclusive": true, "text": "ValueError: The 'subsample' parameter of quantile_transform must be an int in the range [1, inf) or None. Got {repr} instead."}, "kind_texts": ["", "ValueError: The 'subsample' parameter of quantile_transform must be an int in the range [1, inf) or None. Got {repr} instead.", "ValueError: The 'subsample' parameter of quantile_transform must be an int in the range [1, inf) or None. Got {repr} instead.", "ValueError: The 'subsample' parameter of quantile_transform must be an int in the range [1, inf) or None. Got {repr} instead.", ""], "stage": "construct", "value": "int|None", "doc": "Rows drawn to estimate the quantiles when X has more; None uses every row."},
+        {"name": "random_state", "type": "number", "default": null, "pack": {"int": 8}, "none": 0, "none_flag_word": 9, "truncate": true, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the row draw when X has more rows than subsample; None is a fixed seed, so a call gives the same result on every run (scikit-learn draws a new one)."},
+        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility; a new array is always returned."}
+      ],
+      "outputs": [
+        {"name": "X_tr", "kind": "array", "dtype": "F32", "shape": "[n,d]", "pack": {"address": 2}, "doc": "The transformed data."}
+      ],
+      "conformance": {"refusal": {"param": "output_distribution", "kind": "str", "value": "cauchy", "text": "ValueError: The 'output_distribution' parameter of quantile_transform must be a str among {'uniform', 'normal'}. Got 'cauchy' instead."},
+        "verify": {"note": "lane w520-s5: QuantileTransformer's fit_transform through the function form, five quantiles", "values": [{"key": "n_quantiles", "kind": "int", "integer": 5}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 5.0, 1.0, 4.0, 2.0, 3.0, 3.0, 2.0, 4.0, 1.0, 10.0, 0.0]}]}}
+    }
+  ]
+}
