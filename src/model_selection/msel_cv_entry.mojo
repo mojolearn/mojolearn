@@ -641,7 +641,12 @@ def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_cross_val_score`: the carrier over the tool's cv, its one table's test scores. With `devices` given on a
     GPU library: the folds spread over the devices (`_cross_val_score_devices`, lane w520-d2)."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if a[_A_DEVICES] != 0 and q[_I_DEVICES] > 0 and max(q[25], 1) == 1:
+        if a[_A_DEVICES] != 0 and q[_I_DEVICES] > 0:
+            if max(q[25], 1) != 1:
+                # lane w520-d2a (item 4): the fold driver gathers one target column per row; a y of several columns
+                # ran on one device while the caller named several. Refused in words
+                raise Error("NotImplementedError: cross_val_score over several devices gathers a y of one column; "
+                    + "this y has " + String(q[25]) + " columns: pass devices=None to score it on one device")
             return _cross_val_score_devices(a, q, f)
     var r = _Request(a, q)
     _refuse_groups_without_splitter(r)
@@ -1444,6 +1449,13 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if handle == 0:
         raise Error("TypeError: estimator must be a Mojolearn estimator (a state handle of this library)")
     var entry = member_state_find(handle)
+    if len(entry[].record.devices) > 0:
+        # lane w520-d2a (item 2: two plans conflict, refused in words that say which to set): this call spreads the
+        # FOLDS over its devices, one fold per device, and the estimator (or an estimator nested in it) names devices
+        # that would spread each fold's fit too; one thread holds one device plan (core/device_plan.mojo)
+        raise Error("ValueError: cross_val_score(devices=...) spreads the folds over the devices, one fold per device, "
+            + "and " + entry[].record.name + " also names devices; set devices on cross_val_score to run the folds "
+            + "side by side, or on the estimator (devices=None here) to spread each fold's fit")
     par_named_admit(entry, "cross_val_score")
     _refuse_groups_without_splitter(_Request(a, q))  # the tool's own rule, as on one device
     var scored = q[7] != 0 or q[8] > 0

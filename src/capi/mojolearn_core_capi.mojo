@@ -4575,6 +4575,7 @@ def mojolearn_model_load(bytes: Int, length: Int, device: Int, family: Int, stat
             var handle = _mint(made^)
             _put(family, made_family)
             _put(state, handle)
+            _devices_publish_for(handle)  # lane w520-d2a (one length compare for a load without devices)
         return CAPI_OK
     except error:
         var text = String(error)
@@ -4679,6 +4680,7 @@ def mojolearn_state_load(bytes: Int, length: Int, device: Int, expected: Int, fa
             var handle = _mint(made^)
             _put(family, made_family)
             _put(state, handle)
+            _devices_publish_for(handle)  # lane w520-d2a (one length compare for a load without devices)
         return CAPI_OK
     except error:
         var text = String(error)
@@ -4739,6 +4741,7 @@ def mojolearn_model_load_as(bytes: Int, length: Int, device: Int, expected: Int,
             var handle = _mint(made^)
             _put(family, made_family)
             _put(state, handle)
+            _devices_publish_for(handle)  # lane w520-d2a (one length compare for a load without devices)
         return CAPI_OK
     except error:
         var text = String(error)
@@ -4995,6 +4998,19 @@ def _devices_publish() raises:
     if not route.served:
         raise Error(route.refusal)
     _devices_late_publish(MEMBER_DEVICES_LATE_KEY, route.entry.call)
+
+
+def _devices_publish_for(handle: Int):
+    """lane w520-d2a: after a construction, set_params, clone or load at the front, the drivers' entry published when
+    the state's `devices` were resolved to a list (its own, or its nested estimators'), so a FUNCTION that fits a copy of
+    it (cross_val_score's carrier, a search's candidates, resample's estimator) finds the entry before any named call of
+    the state ran. Never raises: a failed publication leaves the core's routing to refuse in its words at the call.
+    One length compare per construction otherwise."""
+    try:
+        if len(member_state_find(handle)[].record.devices) > 0:
+            _devices_publish()
+    except:
+        pass
 
 
 struct _Named(Movable):
@@ -6454,6 +6470,7 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         # old core verify read the state's own family for the same reason). One table read per construction
         _put(family, member_state_find(handle)[].family)
         _put(state, handle)
+        _devices_publish_for(handle)
         return CAPI_OK
     except error:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
@@ -7937,6 +7954,7 @@ def _estimator_clone_locked(state: Int, family: Int, clone: Int, mut lock: Proce
         var handle = member_state_clone(entry, made_family)
         _put(family, made_family)
         _put(clone, handle)
+        _devices_publish_for(handle)  # lane w520-d2a (one length compare for a clone without devices)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -8232,6 +8250,7 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
         # lane wire6: a conformal class / explainer holds the caller's estimators its new values name (two compares
         # for every other family)
         member_state_hold_callers(entry)
+        _devices_publish_for(state)  # lane w520-d2a (one length compare for a set_params without devices)
     except error:
         _free_made_all(given)  # (lane wiring-core) a refused set_params: nothing names its folds splitter
         var text = String(error)
