@@ -317,7 +317,8 @@
 
     {"lane": "identity.x-glm-poisson", "old_case": "linear.py:x-glm-poisson", "profile": "identity",
      "note": "PoissonRegressor(alpha=0.1, max_iter=20) on a positive target; coef_ and intercept_ digested.",
-     "estimator": "PoissonRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y"},
+     "estimator": "PoissonRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y",
+   "digests": [{"lane": "identity.x-glm-poisson-score", "old_case": "tools/identity_lanes/m_score.py:x-glm-poisson-score", "note": "PoissonRegressor(alpha=0.1, max_iter=20) (base x-glm-poisson) score(X, y) on a positive target (the positive_y fixture).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-glm-gamma", "old_case": "linear.py:x-glm-gamma", "profile": "identity",
      "note": "GammaRegressor(alpha=0.1, max_iter=20) on a positive target; coef_ and intercept_ digested.",
