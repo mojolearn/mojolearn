@@ -187,7 +187,10 @@ if [ -n "${INSTALL_WORK:-}" ]; then
     mkdir -p "$W" && [ -z "$(ls -A "$W")" ] || setup_fail "INSTALL_WORK $W is not a new or empty directory"
     W=$(cd "$W" && pwd)
 else
-    W=$(mktemp -d "${TMPDIR:-/tmp}/mojolearn-install-checks.XXXXXX") || setup_fail "no work directory under ${TMPDIR:-/tmp}"
+    # TMPDIR ends in "/" on macOS: without the trim the work directory is ".../T//mojolearn-...", and a program that
+    # prints the path normalized (Julia's depot) then differs from it by that one character
+    _tmp=${TMPDIR:-/tmp}; _tmp=${_tmp%/}
+    W=$(mktemp -d "$_tmp/mojolearn-install-checks.XXXXXX") || setup_fail "no work directory under $_tmp"
 fi
 case "$W/" in "$TREE"/*|"$RES"/*) setup_fail "the work directory $W is inside the checkout or the results" ;; esac
 if [ -f "$TREE/tools/ops/box_cores_lib.sh" ] && [ -r /proc/meminfo ]; then
