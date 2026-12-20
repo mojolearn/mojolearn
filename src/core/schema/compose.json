@@ -109,7 +109,7 @@
       "role": "transformer",
       "doc": "Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one).",
       "note": "lane w28-compose: scikit-learn's make_column_transformer(*transformers, remainder='drop', sparse_threshold=0.3, n_jobs=None, verbose=False, verbose_feature_names_out=True, force_int_remainder_cols=True) as a named constructor (C56) of ColumnTransformer: the entries' columns travel as ColumnTransformer's (the list value's `numbers`, one run per entry), the core names the entries (core/meta_make_names.mojo) and makes the ColumnTransformer by name.",
-      "conformance_verify": {"none": "A named constructor of ColumnTransformer; ColumnTransformer's admission and body cover the state it makes."},
+      "conformance_verify": {"none": "A named constructor of ColumnTransformer, made through it by the lane identity.make-column-transformer.std-minmax (core/schema/verify_lanes.d/pipeline.json)."},
       "signature": ["transformers", "*", "remainder", "sparse_threshold", "n_jobs", "verbose", "verbose_feature_names_out", "force_int_remainder_cols"],
       "words": 6,
       "params": [
