@@ -1262,10 +1262,10 @@ typedef struct mojolearn_device_array {
 #define MOJOLEARN_TREE_OTHER 27
 /* ABI 15 (lane adapters-thin, rows 7, 8): EXPLICIT FOLDS AS A TREE. A TREE value whose root is a non-empty LIST or
  * TUPLE of pairs, each a LIST or TUPLE whose items are LISTS or TUPLES of INT nodes (scikit-learn's cv given as
- * [(train, test), ...]), is read by the core as explicit folds: the core makes an `_IterableCV` splitter of them for a
- * `cv` parameter (a handle the caller never sees, freed exactly once by what keeps it: with the state for a
+ * [(train, test), ...]), is read by the core as explicit folds: the core makes an internal splitter of them
+ * for a `cv` parameter (a handle the caller never sees, freed exactly once by what keeps it: with the state for a
  * construction, set_params or a search's grid entry; with the RESULT for a call that keeps one, at
- * mojolearn_result_free; after the call otherwise, and at once on a refusal), or takes them as `_IterableCV`'s own cv;
+ * mojolearn_result_free; after the call otherwise, and at once on a refusal), or takes them as its own cv;
  * travels through the calls that take `handles`. A pair of other than two sides is refused in scikit-learn's words
  * ("each explicit fold must contain exactly train and test indices"). A function's "tree_structure" param (digest's
  * value) keeps its TREE: it is data there, never folds. MOJOLEARN_VALUE_BASE1 or-ed into the TREE kind: its rows count
@@ -1488,7 +1488,7 @@ typedef struct mojolearn_device_array {
 #define MOJOLEARN_FUNCTION_SIZE_WORDS 10
 /* A bit of mojolearn_function_describe's *flags beside MOJOLEARN_GIL_FREE (ABI 11 amended, lane fnfix): the function
  * reads or writes PROCESS STATE, so two equal calls may answer differently by design (set_numeric_profile returns the
- * default it replaces; activity_begin / activity_end start and read the activity record). Its schema says so. */
+ * default it replaces; diagnostics.activity_begin / _end start and read the activity record). Its schema says so. */
 #define MOJOLEARN_FUNCTION_PROCESS_STATE 536870912
 
 /* ---- info ------------------------------------------------------------------------------------- */
@@ -1889,7 +1889,7 @@ int64_t mojolearn_member_shape(int64_t family, int64_t state, int64_t *features,
  * the Python door's refusal texts, checked in the door's order (core/member_schema.mojo). The state it
  * makes is an ordinary member state: fit / call / export / free it with *family. */
 
-/* The number of estimators the library describes. */
+/* The number of estimators the library describes (its public classes: MOJOLEARN_ESTIMATOR_COUNT). */
 int64_t mojolearn_estimator_count(void);
 
 /* The name of estimator `index` (0 .. count-1) into buf (NUL-terminated, at most cap-1 bytes); *length its
@@ -2445,7 +2445,7 @@ int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index,
  *   - check(X, method=, fit=) of the existing Python package (decision (s), audit-p3-f9 design): ONE driver, written once
  *     in the adapter templates until the core loads its sibling library: refuse unless both loaded libraries answer
  *     identical (mojolearn_core_column); mojolearn_model_save on the GPU library, mojolearn_model_load on the CPU one;
- *     per side the runtime functions activity_begin, the same method call, activity_end; then the runtime function
+ *     per side diagnostics.activity_begin, the same method call, diagnostics.activity_end; then the runtime function
  *     check_verdict(gpu_output, cpu_output) (the verdict as JSON text, the core's one body). Without a GPU library: the
  *     CPU side alone, "ran" False, as Python. */
 
@@ -2798,7 +2798,7 @@ int64_t mojolearn_result_digest(int64_t result, const char *name, char *buf, int
 #define MOJOLEARN_VERIFY_OUTCOME_OWED 2
 #define MOJOLEARN_VERIFY_OUTCOME_REFUSED 3
 #define MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN 4
-/* two runs of the lane on this column gave two digests (a selected run's repeats: the verify_lanes function) */
+/* two runs of the lane on this column gave two digests (a selected run's repeats: the function verification.lanes) */
 #define MOJOLEARN_VERIFY_OUTCOME_UNSTABLE 5
 #define MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER 4
 #define MOJOLEARN_VERIFY_ANSWER_NONE 0      /* the lane states no expectation: digest only */

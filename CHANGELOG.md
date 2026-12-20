@@ -22,6 +22,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   two ranks on one GPU and must give the one-device bits, on each vendor.
 - **Release checks** use one real pretrained network and one real tokenizer file beside tree-model import and the
   byte language model.
+- **The verify functions are one module.** `verify_lanes`, `verify_compare`, `verify_model`, `verify_recipe` and the
+  other `verify_*` functions are now `verification.lanes`, `verification.compare`, `verification.model`,
+  `verification.recipe` and so on, in every language (`verification$lanes` in R, `Verification.lanes` in Julia);
+  `verify()` stays at the top level and `python -m mojolearn verify` and every `verify-...` command are unchanged.
+  `activity_begin`, `activity_end` and `mode_policy_mask` are now in the module `diagnostics`. The old names are gone.
 
 ### Numerics
 

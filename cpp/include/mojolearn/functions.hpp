@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(674415047302512821LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1066316515275757985LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -1706,28 +1706,30 @@ inline std::string recipe(const Input &X = Input(), const Input &y = Input(), co
 }
 
 
+namespace verification {
 
-/// The parameters of verify_check_model (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_check_model_params {
+/// The parameters of check_model (Python's names); a field left unset is not sent: the core's default applies.
+struct check_model_params {
     std::optional<Value> path;  ///< str, required: The model file an estimator's save wrote.
     std::optional<Value> inputs;  ///< str or None, default None: The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first.
     std::optional<Value> method;  ///< str or None, default None: The method to check. Default: predict when the model has it, else transform.
     std::optional<Value> estimator;  ///< str or None, default None: The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class.
     std::optional<Value> library;  ///< str or None, default None: The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names.
     std::optional<Value> sha256;  ///< str or None, default None: The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED.
-    detail::Pack pack() const { return detail::pack_fields<verify_check_model_params>(*this, false, {{"path", &verify_check_model_params::path}, {"inputs", &verify_check_model_params::inputs}, {"method", &verify_check_model_params::method}, {"estimator", &verify_check_model_params::estimator}, {"library", &verify_check_model_params::library}, {"sha256", &verify_check_model_params::sha256}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<check_model_params>(*this, false, {{"path", &check_model_params::path}, {"inputs", &check_model_params::inputs}, {"method", &check_model_params::method}, {"estimator", &check_model_params::estimator}, {"library", &check_model_params::library}, {"sha256", &check_model_params::sha256}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
-/// Python: verify_check_model(path, *, inputs=None, method=None, estimator=None, library=None, sha256=None). Returns the JSON text value.
-inline std::string verify_check_model(const verify_check_model_params &params = verify_check_model_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_check_model");  // found once per process
+/// Python: check_model(path, *, inputs=None, method=None, estimator=None, library=None, sha256=None). Returns the JSON text value.
+inline std::string check_model(const check_model_params &params = check_model_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.check_model");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
 namespace chem {
 
@@ -2122,6 +2124,66 @@ inline Outputs adaptive_conformal_interval(const Input &y_true, const Input &y_p
 }
 
 } // namespace conformal
+
+
+/// The parameters of conformance_export (Python's names); a field left unset is not sent: the core's default applies.
+struct conformance_export_params {
+    std::optional<Value> out;  ///< str, required: The bundle directory to create.
+    std::optional<Value> from_card;  ///< str or None, default None: Assemble from this evidence document instead of running the lanes.
+    std::optional<Value> force;  ///< bool, default False: Write into a non-empty directory.
+    detail::Pack pack() const { return detail::pack_fields<conformance_export_params>(*this, false, {{"out", &conformance_export_params::out}, {"from_card", &conformance_export_params::from_card}, {"force", &conformance_export_params::force}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
+/// Python: conformance_export(out, *, from_card=None, force=False). Returns the JSON text value.
+inline std::string conformance_export(const conformance_export_params &params = conformance_export_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("conformance_export");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take_text(0);
+}
+
+
+
+/// The parameters of conformance_validate (Python's names); a field left unset is not sent: the core's default applies.
+struct conformance_validate_params {
+    std::optional<Value> bundle;  ///< str, required: The bundle directory.
+    std::optional<Value> report;  ///< str or None, default None: An external implementation's report to grade.
+    detail::Pack pack() const { return detail::pack_fields<conformance_validate_params>(*this, false, {{"bundle", &conformance_validate_params::bundle}, {"report", &conformance_validate_params::report}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
+/// Python: conformance_validate(bundle, *, report=None). Returns the JSON text value.
+inline std::string conformance_validate(const conformance_validate_params &params = conformance_validate_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("conformance_validate");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take_text(0);
+}
+
+
+
+/// The parameters of conformance_diff (Python's names); a field left unset is not sent: the core's default applies.
+struct conformance_diff_params {
+    std::optional<Value> bundle;  ///< str, required: The bundle directory.
+    std::optional<Value> report;  ///< str or None, default None: The implementation's report.
+    std::optional<Value> self_check;  ///< bool, default False: Diff the bundle's run digests against its references (the corruption witness).
+    std::optional<Value> all_lanes;  ///< bool, default False: List every divergent lane, not only the first.
+    detail::Pack pack() const { return detail::pack_fields<conformance_diff_params>(*this, false, {{"bundle", &conformance_diff_params::bundle}, {"report", &conformance_diff_params::report}, {"self_check", &conformance_diff_params::self_check}, {"all_lanes", &conformance_diff_params::all_lanes}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+/// Python: conformance_diff(bundle, *, report=None, self_check=False, all_lanes=False). Returns the JSON text value.
+inline std::string conformance_diff(const conformance_diff_params &params = conformance_diff_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("conformance_diff");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take_text(0);
+}
+
 
 namespace covariance {
 
@@ -2518,6 +2580,48 @@ inline double johnson_lindenstrauss_min_dim(const johnson_lindenstrauss_min_dim_
     return answer.scalar(std::size_t{0});
 }
 
+
+namespace diagnostics {
+
+/// Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+/// Python: activity_begin(). Returns the JSON text value.
+inline std::string activity_begin(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("diagnostics.activity_begin");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take_text(0);
+}
+
+} // namespace diagnostics
+
+namespace diagnostics {
+
+/// Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+/// Python: activity_end(). Returns the JSON text value.
+inline std::string activity_end(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("diagnostics.activity_end");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take_text(0);
+}
+
+} // namespace diagnostics
+
+namespace diagnostics {
+
+/// The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+/// Python: mode_policy_mask(). Returns the JSON text value.
+inline std::string mode_policy_mask(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("diagnostics.mode_policy_mask");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take_text(0);
+}
+
+} // namespace diagnostics
 
 namespace ensemble {
 
@@ -7951,28 +8055,30 @@ inline AnyArray cross_val_score(const Input &X, const Input &y, const Input &gro
 }
 
 
+namespace verification {
 
-/// The parameters of verify_model (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_model_params {
+/// The parameters of model (Python's names); a field left unset is not sent: the core's default applies.
+struct model_params {
     std::optional<Value> path;  ///< str, required: The saved model file: a Program file, a Sequential checkpoint or a Sequential export.
     std::optional<Value> inputs;  ///< str or None, default None: An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0).
     std::optional<Value> expect;  ///< str or None, default None: A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present.
     std::optional<Value> numeric_mode;  ///< str or None, default None: None or this library's own mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the model runs: None on this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> no_sidecar;  ///< bool, default False: Do not compare against <path>.verify.json.
-    detail::Pack pack() const { return detail::pack_fields<verify_model_params>(*this, false, {{"path", &verify_model_params::path}, {"inputs", &verify_model_params::inputs}, {"expect", &verify_model_params::expect}, {"numeric_mode", &verify_model_params::numeric_mode}, {"device", &verify_model_params::device}, {"no_sidecar", &verify_model_params::no_sidecar}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<model_params>(*this, false, {{"path", &model_params::path}, {"inputs", &model_params::inputs}, {"expect", &model_params::expect}, {"numeric_mode", &model_params::numeric_mode}, {"device", &model_params::device}, {"no_sidecar", &model_params::no_sidecar}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
-/// Python: verify_model(path, *, inputs=None, expect=None, numeric_mode=None, device=None, no_sidecar=False). Returns the JSON text value.
-inline std::string verify_model(const verify_model_params &params = verify_model_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_model");  // found once per process
+/// Python: model(path, *, inputs=None, expect=None, numeric_mode=None, device=None, no_sidecar=False). Returns the JSON text value.
+inline std::string model(const model_params &params = model_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.model");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
 namespace neuralops {
 
@@ -10979,9 +11085,10 @@ inline Outputs rank_genes_groups(const Input &X, const Input &groupby, const ran
 }
 
 
+namespace verification {
 
-/// The parameters of verify_recipe (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_recipe_params {
+/// The parameters of recipe (Python's names); a field left unset is not sent: the core's default applies.
+struct recipe_params {
     std::optional<Value> recipe;  ///< str, required: The recipe: the path of its JSON file (its data file is read relative to it), its JSON text, or example:<name> for a shipped one (example:ridge, example:seq-transformer, ...).
     std::optional<Value> against;  ///< str or None, default None: A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version.
     std::optional<Value> record_out;  ///< str or None, default None: Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text).
@@ -10989,19 +11096,20 @@ struct verify_recipe_params {
     std::optional<Value> save;  ///< str or None, default None: Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file.
     std::optional<Value> library;  ///< str or None, default None: On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library.
     std::optional<Value> result_only;  ///< bool, default False: Answer this column's result record alone (no record written, nothing compared).
-    detail::Pack pack() const { return detail::pack_fields<verify_recipe_params>(*this, false, {{"recipe", &verify_recipe_params::recipe}, {"against", &verify_recipe_params::against}, {"record_out", &verify_recipe_params::record_out}, {"tamper_test", &verify_recipe_params::tamper_test}, {"save", &verify_recipe_params::save}, {"library", &verify_recipe_params::library}, {"result_only", &verify_recipe_params::result_only}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<recipe_params>(*this, false, {{"recipe", &recipe_params::recipe}, {"against", &recipe_params::against}, {"record_out", &recipe_params::record_out}, {"tamper_test", &recipe_params::tamper_test}, {"save", &recipe_params::save}, {"library", &recipe_params::library}, {"result_only", &recipe_params::result_only}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
-/// Python: verify_recipe(recipe, *, against=None, record_out=None, tamper_test=False, save=None, library=None, result_only=False). Returns the JSON text value.
-inline std::string verify_recipe(const verify_recipe_params &params = verify_recipe_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_recipe");  // found once per process
+/// Python: recipe(recipe, *, against=None, record_out=None, tamper_test=False, save=None, library=None, result_only=False). Returns the JSON text value.
+inline std::string recipe(const recipe_params &params = recipe_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.recipe");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
 namespace resample {
 
@@ -11351,30 +11459,6 @@ inline std::string set_numeric_mode(const set_numeric_mode_params &params = set_
 
 
 
-/// Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
-/// Python: activity_begin(). Returns the JSON text value.
-inline std::string activity_begin(const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("activity_begin");  // found once per process
-    detail::Pack values;
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take_text(0);
-}
-
-
-
-/// Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
-/// Python: activity_end(). Returns the JSON text value.
-inline std::string activity_end(const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("activity_end");  // found once per process
-    detail::Pack values;
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take_text(0);
-}
-
-
-
 /// The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
 /// Python: check_verdict(gpu=None, cpu=None). Returns the JSON text value.
 inline std::string check_verdict(const std::vector<Input> &gpu = {}, const std::vector<Input> &cpu = {}, const Keywords &keywords = Keywords()) {
@@ -11397,18 +11481,6 @@ inline std::string check_verdict(const std::vector<Input> &gpu = {}, const std::
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer.take_text(0);
-}
-
-
-
-/// The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
-/// Python: mode_policy_mask(). Returns the JSON text value.
-inline std::string mode_policy_mask(const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("mode_policy_mask");  // found once per process
-    detail::Pack values;
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
@@ -13403,9 +13475,10 @@ inline AnyArray select_d(const Input &y, const select_d_params &params = select_
 }
 
 
+namespace verification {
 
-/// The parameters of verify_lanes (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_lanes_params {
+/// The parameters of lanes (Python's names); a field left unset is not sent: the core's default applies.
+struct lanes_params {
     std::optional<Value> lanes;  ///< str or None, default None: The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's).
     std::optional<Value> profile;  ///< str or None, default None: Run the lanes whose name starts with this prefix (graph., distributed., partitioned.).
     std::optional<Value> quick;  ///< bool, default False: One lane per estimator family and per function module.
@@ -13415,63 +13488,69 @@ struct verify_lanes_params {
     std::optional<Value> out;  ///< str or None, default None: Write the evidence document there.
     std::optional<Value> as_json;  ///< bool, default False: Print the evidence document instead of the human report.
     std::optional<Value> units;  ///< str or None, default None: Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both.
-    detail::Pack pack() const { return detail::pack_fields<verify_lanes_params>(*this, false, {{"lanes", &verify_lanes_params::lanes}, {"profile", &verify_lanes_params::profile}, {"quick", &verify_lanes_params::quick}, {"repeats", &verify_lanes_params::repeats}, {"tamper", &verify_lanes_params::tamper}, {"smoke", &verify_lanes_params::smoke}, {"out", &verify_lanes_params::out}, {"as_json", &verify_lanes_params::as_json}, {"units", &verify_lanes_params::units}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<lanes_params>(*this, false, {{"lanes", &lanes_params::lanes}, {"profile", &lanes_params::profile}, {"quick", &lanes_params::quick}, {"repeats", &lanes_params::repeats}, {"tamper", &lanes_params::tamper}, {"smoke", &lanes_params::smoke}, {"out", &lanes_params::out}, {"as_json", &lanes_params::as_json}, {"units", &lanes_params::units}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-/// Python: verify_lanes(*, lanes=None, profile=None, quick=False, repeats=1, tamper=False, smoke=False, out=None, as_json=False, units=None). Returns the JSON text value.
-inline std::string verify_lanes(const verify_lanes_params &params = verify_lanes_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_lanes");  // found once per process
+/// Python: lanes(*, lanes=None, profile=None, quick=False, repeats=1, tamper=False, smoke=False, out=None, as_json=False, units=None). Returns the JSON text value.
+inline std::string lanes(const lanes_params &params = lanes_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.lanes");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_tamper_test (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_tamper_test_params {
+/// The parameters of tamper_test (Python's names); a field left unset is not sent: the core's default applies.
+struct tamper_test_params {
     std::optional<Value> lanes;  ///< str or None, default None: The lanes to test, comma-separated. Default: the first lane.
     std::optional<Value> as_json;  ///< bool, default False: Print the report as JSON.
-    detail::Pack pack() const { return detail::pack_fields<verify_tamper_test_params>(*this, false, {{"lanes", &verify_tamper_test_params::lanes}, {"as_json", &verify_tamper_test_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<tamper_test_params>(*this, false, {{"lanes", &tamper_test_params::lanes}, {"as_json", &tamper_test_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
-/// Python: verify_tamper_test(*, lanes=None, as_json=False). Returns the JSON text value.
-inline std::string verify_tamper_test(const verify_tamper_test_params &params = verify_tamper_test_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_tamper_test");  // found once per process
+/// Python: tamper_test(*, lanes=None, as_json=False). Returns the JSON text value.
+inline std::string tamper_test(const tamper_test_params &params = tamper_test_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.tamper_test");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_cross_check (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_cross_check_params {
+/// The parameters of cross_check (Python's names); a field left unset is not sent: the core's default applies.
+struct cross_check_params {
     std::optional<Value> scope;  ///< str, default 'default': quick, default or all.
     std::optional<Value> lanes;  ///< str or None, default None: The lanes to compare, comma-separated (instead of the scope).
     std::optional<Value> library;  ///< str or None, default None: The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR).
     std::optional<Value> as_json;  ///< bool, default False: Print the report as JSON.
-    detail::Pack pack() const { return detail::pack_fields<verify_cross_check_params>(*this, false, {{"scope", &verify_cross_check_params::scope}, {"lanes", &verify_cross_check_params::lanes}, {"library", &verify_cross_check_params::library}, {"as_json", &verify_cross_check_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<cross_check_params>(*this, false, {{"scope", &cross_check_params::scope}, {"lanes", &cross_check_params::lanes}, {"library", &cross_check_params::library}, {"as_json", &cross_check_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
-/// Python: verify_cross_check(scope='default', *, lanes=None, library=None, as_json=False). Returns the JSON text value.
-inline std::string verify_cross_check(const verify_cross_check_params &params = verify_cross_check_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_cross_check");  // found once per process
+/// Python: cross_check(scope='default', *, lanes=None, library=None, as_json=False). Returns the JSON text value.
+inline std::string cross_check(const cross_check_params &params = cross_check_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.cross_check");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_compare (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_compare_params {
+/// The parameters of compare (Python's names); a field left unset is not sent: the core's default applies.
+struct compare_params {
     std::optional<Value> a;  ///< str, required: The first evidence document.
     std::optional<Value> b;  ///< str, required: The second evidence document.
     std::optional<Value> commitment_a;  ///< str or None, default None: The commitment published for the first document before the exchange.
@@ -13479,336 +13558,303 @@ struct verify_compare_params {
     std::optional<Value> challenge_commitment_a;  ///< str or None, default None: The second line the first party published, over its challenge response.
     std::optional<Value> challenge_commitment_b;  ///< str or None, default None: The same, for the second party.
     std::optional<Value> as_json;  ///< bool, default False: Print the comparison as JSON.
-    detail::Pack pack() const { return detail::pack_fields<verify_compare_params>(*this, false, {{"a", &verify_compare_params::a}, {"b", &verify_compare_params::b}, {"commitment_a", &verify_compare_params::commitment_a}, {"commitment_b", &verify_compare_params::commitment_b}, {"challenge_commitment_a", &verify_compare_params::challenge_commitment_a}, {"challenge_commitment_b", &verify_compare_params::challenge_commitment_b}, {"as_json", &verify_compare_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<compare_params>(*this, false, {{"a", &compare_params::a}, {"b", &compare_params::b}, {"commitment_a", &compare_params::commitment_a}, {"commitment_b", &compare_params::commitment_b}, {"challenge_commitment_a", &compare_params::challenge_commitment_a}, {"challenge_commitment_b", &compare_params::challenge_commitment_b}, {"as_json", &compare_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
-/// Python: verify_compare(a, b, *, commitment_a=None, commitment_b=None, challenge_commitment_a=None, challenge_commitment_b=None, as_json=False). Returns the JSON text value.
-inline std::string verify_compare(const verify_compare_params &params = verify_compare_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_compare");  // found once per process
+/// Python: compare(a, b, *, commitment_a=None, commitment_b=None, challenge_commitment_a=None, challenge_commitment_b=None, as_json=False). Returns the JSON text value.
+inline std::string compare(const compare_params &params = compare_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.compare");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_commitment (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_commitment_params {
-    std::optional<Value> doc;  ///< str, required: Your evidence document (verify_lanes' out).
-    detail::Pack pack() const { return detail::pack_fields<verify_commitment_params>(*this, false, {{"doc", &verify_commitment_params::doc}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+/// The parameters of commitment (Python's names); a field left unset is not sent: the core's default applies.
+struct commitment_params {
+    std::optional<Value> doc;  ///< str, required: Your evidence document (verification.lanes' out).
+    detail::Pack pack() const { return detail::pack_fields<commitment_params>(*this, false, {{"doc", &commitment_params::doc}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
-/// Python: verify_commitment(doc). Returns the JSON text value.
-inline std::string verify_commitment(const verify_commitment_params &params = verify_commitment_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_commitment");  // found once per process
+/// Python: commitment(doc). Returns the JSON text value.
+inline std::string commitment(const commitment_params &params = commitment_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.commitment");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_challenge (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_challenge_params {
+/// The parameters of challenge (Python's names); a field left unset is not sent: the core's default applies.
+struct challenge_params {
     std::optional<Value> doc;  ///< str, required: Your evidence document, committed.
     std::optional<Value> challenge_from_a;  ///< str, required: One of the two published commitments.
     std::optional<Value> challenge_from_b;  ///< str, required: The other published commitment.
-    detail::Pack pack() const { return detail::pack_fields<verify_challenge_params>(*this, false, {{"doc", &verify_challenge_params::doc}, {"challenge_from_a", &verify_challenge_params::challenge_from_a}, {"challenge_from_b", &verify_challenge_params::challenge_from_b}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<challenge_params>(*this, false, {{"doc", &challenge_params::doc}, {"challenge_from_a", &challenge_params::challenge_from_a}, {"challenge_from_b", &challenge_params::challenge_from_b}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
-/// Python: verify_challenge(doc, challenge_from_a, challenge_from_b). Returns the JSON text value.
-inline std::string verify_challenge(const verify_challenge_params &params = verify_challenge_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_challenge");  // found once per process
+/// Python: challenge(doc, challenge_from_a, challenge_from_b). Returns the JSON text value.
+inline std::string challenge(const challenge_params &params = challenge_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.challenge");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_report (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_report_params {
+/// The parameters of report (Python's names); a field left unset is not sent: the core's default applies.
+struct report_params {
     std::optional<Value> as_json;  ///< bool, default False: Print the report as JSON.
-    detail::Pack pack() const { return detail::pack_fields<verify_report_params>(*this, false, {{"as_json", &verify_report_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<report_params>(*this, false, {{"as_json", &report_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
-/// Python: verify_report(*, as_json=False). Returns the JSON text value.
-inline std::string verify_report(const verify_report_params &params = verify_report_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_report");  // found once per process
+/// Python: report(*, as_json=False). Returns the JSON text value.
+inline std::string report(const report_params &params = report_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.report");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_env (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_env_params {
+/// The parameters of env (Python's names); a field left unset is not sent: the core's default applies.
+struct env_params {
     std::optional<Value> as_json;  ///< bool, default False: Print the block as JSON.
-    detail::Pack pack() const { return detail::pack_fields<verify_env_params>(*this, false, {{"as_json", &verify_env_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<env_params>(*this, false, {{"as_json", &env_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
-/// Python: verify_env(*, as_json=False). Returns the JSON text value.
-inline std::string verify_env(const verify_env_params &params = verify_env_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_env");  // found once per process
+/// Python: env(*, as_json=False). Returns the JSON text value.
+inline std::string env(const env_params &params = env_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.env");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_check_fixture (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_check_fixture_params {
+/// The parameters of check_fixture (Python's names); a field left unset is not sent: the core's default applies.
+struct check_fixture_params {
     std::optional<Value> expect;  ///< str or None, default None: Another installation's check-fixture answer to compare with.
     std::optional<Value> as_json;  ///< bool, default False: Print the hashes as JSON.
-    detail::Pack pack() const { return detail::pack_fields<verify_check_fixture_params>(*this, false, {{"expect", &verify_check_fixture_params::expect}, {"as_json", &verify_check_fixture_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<check_fixture_params>(*this, false, {{"expect", &check_fixture_params::expect}, {"as_json", &check_fixture_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
-/// Python: verify_check_fixture(*, expect=None, as_json=False). Returns the JSON text value.
-inline std::string verify_check_fixture(const verify_check_fixture_params &params = verify_check_fixture_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_check_fixture");  // found once per process
+/// Python: check_fixture(*, expect=None, as_json=False). Returns the JSON text value.
+inline std::string check_fixture(const check_fixture_params &params = check_fixture_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.check_fixture");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_install_reference (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_install_reference_params {
+/// The parameters of install_reference (Python's names); a field left unset is not sent: the core's default applies.
+struct install_reference_params {
     std::optional<Value> produced;  ///< str, required: The CPU column's evidence document.
     std::optional<Value> confirmed;  ///< str, required: The confirming column's evidence document.
     std::optional<Value> out;  ///< str, required: Where the record file is written.
-    detail::Pack pack() const { return detail::pack_fields<verify_install_reference_params>(*this, false, {{"produced", &verify_install_reference_params::produced}, {"confirmed", &verify_install_reference_params::confirmed}, {"out", &verify_install_reference_params::out}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<install_reference_params>(*this, false, {{"produced", &install_reference_params::produced}, {"confirmed", &install_reference_params::confirmed}, {"out", &install_reference_params::out}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
-/// Python: verify_install_reference(produced, confirmed, out). Returns the JSON text value.
-inline std::string verify_install_reference(const verify_install_reference_params &params = verify_install_reference_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_install_reference");  // found once per process
+/// Python: install_reference(produced, confirmed, out). Returns the JSON text value.
+inline std::string install_reference(const install_reference_params &params = install_reference_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.install_reference");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_identity (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_identity_params {
+/// The parameters of identity (Python's names); a field left unset is not sent: the core's default applies.
+struct identity_params {
     std::optional<Value> lanes;  ///< str or None, default None: The lanes to run, comma-separated. Default: every lane.
     std::optional<Value> keep;  ///< str or None, default None: Write the local column (the evidence document) there.
     std::optional<Value> repeats;  ///< int, default 1: Runs per lane, 1 to 8.
     std::optional<Value> check;  ///< bool, default False: Resolve the verify table and its references and run nothing.
     std::optional<Value> as_json;  ///< bool, default False: Print the verdict as JSON.
-    detail::Pack pack() const { return detail::pack_fields<verify_identity_params>(*this, false, {{"lanes", &verify_identity_params::lanes}, {"keep", &verify_identity_params::keep}, {"repeats", &verify_identity_params::repeats}, {"check", &verify_identity_params::check}, {"as_json", &verify_identity_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<identity_params>(*this, false, {{"lanes", &identity_params::lanes}, {"keep", &identity_params::keep}, {"repeats", &identity_params::repeats}, {"check", &identity_params::check}, {"as_json", &identity_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
-/// Python: verify_identity(*, lanes=None, keep=None, repeats=1, check=False, as_json=False). Returns the JSON text value.
-inline std::string verify_identity(const verify_identity_params &params = verify_identity_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_identity");  // found once per process
+/// Python: identity(*, lanes=None, keep=None, repeats=1, check=False, as_json=False). Returns the JSON text value.
+inline std::string identity(const identity_params &params = identity_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.identity");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_generation (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_generation_params {
+/// The parameters of generation (Python's names); a field left unset is not sent: the core's default applies.
+struct generation_params {
     std::optional<Value> device;  ///< str or None, default None: 'cpu' or 'gpu': this library's column (None: the column). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> out;  ///< str, required: Where the capture is written.
     std::optional<Value> expect;  ///< str or None, default None: Another capture to compare byte for byte.
-    detail::Pack pack() const { return detail::pack_fields<verify_generation_params>(*this, false, {{"device", &verify_generation_params::device}, {"out", &verify_generation_params::out}, {"expect", &verify_generation_params::expect}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<generation_params>(*this, false, {{"device", &generation_params::device}, {"out", &generation_params::out}, {"expect", &generation_params::expect}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
-/// Python: verify_generation(*, device=None, out, expect=None). Returns the JSON text value.
-inline std::string verify_generation(const verify_generation_params &params = verify_generation_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_generation");  // found once per process
+/// Python: generation(*, device=None, out, expect=None). Returns the JSON text value.
+inline std::string generation(const generation_params &params = generation_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.generation");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_causal_lm (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_causal_lm_params {
+/// The parameters of causal_lm (Python's names); a field left unset is not sent: the core's default applies.
+struct causal_lm_params {
     std::optional<Value> device;  ///< str or None, default None: 'cpu' or 'gpu': this library's column (None: the column). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> formats;  ///< str or None, default None: float32, bfloat16 and int8, comma-separated (None: all three).
     std::optional<Value> output;  ///< str or None, default None: Where a fresh capture is written (it must not exist).
     std::optional<Value> compare_left;  ///< str or None, default None: With compare_right: compare two captures instead of capturing.
     std::optional<Value> compare_right;  ///< str or None, default None: The second capture.
-    detail::Pack pack() const { return detail::pack_fields<verify_causal_lm_params>(*this, false, {{"device", &verify_causal_lm_params::device}, {"formats", &verify_causal_lm_params::formats}, {"output", &verify_causal_lm_params::output}, {"compare_left", &verify_causal_lm_params::compare_left}, {"compare_right", &verify_causal_lm_params::compare_right}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<causal_lm_params>(*this, false, {{"device", &causal_lm_params::device}, {"formats", &causal_lm_params::formats}, {"output", &causal_lm_params::output}, {"compare_left", &causal_lm_params::compare_left}, {"compare_right", &causal_lm_params::compare_right}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
-/// Python: verify_causal_lm(*, device=None, formats=None, output=None, compare_left=None, compare_right=None). Returns the JSON text value.
-inline std::string verify_causal_lm(const verify_causal_lm_params &params = verify_causal_lm_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_causal_lm");  // found once per process
+/// Python: causal_lm(*, device=None, formats=None, output=None, compare_left=None, compare_right=None). Returns the JSON text value.
+inline std::string causal_lm(const causal_lm_params &params = causal_lm_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.causal_lm");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_graph (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_graph_params {
+/// The parameters of graph (Python's names); a field left unset is not sent: the core's default applies.
+struct graph_params {
     std::optional<Value> vendor;  ///< str or None, default None: This library's vendor (checked); None: this library's.
     std::optional<Value> expect;  ///< str or None, default None: Another vendor's report to compare every output with.
     std::optional<Value> out;  ///< str or None, default None: Write the complete report there.
     std::optional<Value> as_json;  ///< bool, default False: Print the report as JSON.
-    detail::Pack pack() const { return detail::pack_fields<verify_graph_params>(*this, false, {{"vendor", &verify_graph_params::vendor}, {"expect", &verify_graph_params::expect}, {"out", &verify_graph_params::out}, {"as_json", &verify_graph_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<graph_params>(*this, false, {{"vendor", &graph_params::vendor}, {"expect", &graph_params::expect}, {"out", &graph_params::out}, {"as_json", &graph_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
-/// Python: verify_graph(*, vendor=None, expect=None, out=None, as_json=False). Returns the JSON text value.
-inline std::string verify_graph(const verify_graph_params &params = verify_graph_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_graph");  // found once per process
+/// Python: graph(*, vendor=None, expect=None, out=None, as_json=False). Returns the JSON text value.
+inline std::string graph(const graph_params &params = graph_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.graph");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_distributed_program (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_distributed_program_params {
+/// The parameters of distributed_program (Python's names); a field left unset is not sent: the core's default applies.
+struct distributed_program_params {
     std::optional<Value> compare;  ///< str or None, default None: A report from another install to compare each case's digest with.
     std::optional<Value> output;  ///< str or None, default None: Where the complete report is written (required).
-    detail::Pack pack() const { return detail::pack_fields<verify_distributed_program_params>(*this, false, {{"compare", &verify_distributed_program_params::compare}, {"output", &verify_distributed_program_params::output}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<distributed_program_params>(*this, false, {{"compare", &distributed_program_params::compare}, {"output", &distributed_program_params::output}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
-/// Python: verify_distributed_program(*, compare=None, output=None). Returns the JSON text value.
-inline std::string verify_distributed_program(const verify_distributed_program_params &params = verify_distributed_program_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_distributed_program");  // found once per process
+/// Python: distributed_program(*, compare=None, output=None). Returns the JSON text value.
+inline std::string distributed_program(const distributed_program_params &params = distributed_program_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.distributed_program");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of verify_partitioned_program (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_partitioned_program_params {
+/// The parameters of partitioned_program (Python's names); a field left unset is not sent: the core's default applies.
+struct partitioned_program_params {
     std::optional<Value> compare;  ///< str or None, default None: A report from another install to compare each case's digest with.
     std::optional<Value> output;  ///< str or None, default None: Where the complete report is written (required).
-    detail::Pack pack() const { return detail::pack_fields<verify_partitioned_program_params>(*this, false, {{"compare", &verify_partitioned_program_params::compare}, {"output", &verify_partitioned_program_params::output}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<partitioned_program_params>(*this, false, {{"compare", &partitioned_program_params::compare}, {"output", &partitioned_program_params::output}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
-/// Python: verify_partitioned_program(*, compare=None, output=None). Returns the JSON text value.
-inline std::string verify_partitioned_program(const verify_partitioned_program_params &params = verify_partitioned_program_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_partitioned_program");  // found once per process
+/// Python: partitioned_program(*, compare=None, output=None). Returns the JSON text value.
+inline std::string partitioned_program(const partitioned_program_params &params = partitioned_program_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.partitioned_program");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
+namespace verification {
 
-/// The parameters of conformance_export (Python's names); a field left unset is not sent: the core's default applies.
-struct conformance_export_params {
-    std::optional<Value> out;  ///< str, required: The bundle directory to create.
-    std::optional<Value> from_card;  ///< str or None, default None: Assemble from this evidence document instead of running the lanes.
-    std::optional<Value> force;  ///< bool, default False: Write into a non-empty directory.
-    detail::Pack pack() const { return detail::pack_fields<conformance_export_params>(*this, false, {{"out", &conformance_export_params::out}, {"from_card", &conformance_export_params::from_card}, {"force", &conformance_export_params::force}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
-/// Python: conformance_export(out, *, from_card=None, force=False). Returns the JSON text value.
-inline std::string conformance_export(const conformance_export_params &params = conformance_export_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("conformance_export");  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take_text(0);
-}
-
-
-
-/// The parameters of conformance_validate (Python's names); a field left unset is not sent: the core's default applies.
-struct conformance_validate_params {
-    std::optional<Value> bundle;  ///< str, required: The bundle directory.
-    std::optional<Value> report;  ///< str or None, default None: An external implementation's report to grade.
-    detail::Pack pack() const { return detail::pack_fields<conformance_validate_params>(*this, false, {{"bundle", &conformance_validate_params::bundle}, {"report", &conformance_validate_params::report}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
-/// Python: conformance_validate(bundle, *, report=None). Returns the JSON text value.
-inline std::string conformance_validate(const conformance_validate_params &params = conformance_validate_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("conformance_validate");  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take_text(0);
-}
-
-
-
-/// The parameters of conformance_diff (Python's names); a field left unset is not sent: the core's default applies.
-struct conformance_diff_params {
-    std::optional<Value> bundle;  ///< str, required: The bundle directory.
-    std::optional<Value> report;  ///< str or None, default None: The implementation's report.
-    std::optional<Value> self_check;  ///< bool, default False: Diff the bundle's run digests against its references (the corruption witness).
-    std::optional<Value> all_lanes;  ///< bool, default False: List every divergent lane, not only the first.
-    detail::Pack pack() const { return detail::pack_fields<conformance_diff_params>(*this, false, {{"bundle", &conformance_diff_params::bundle}, {"report", &conformance_diff_params::report}, {"self_check", &conformance_diff_params::self_check}, {"all_lanes", &conformance_diff_params::all_lanes}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
-/// Python: conformance_diff(bundle, *, report=None, self_check=False, all_lanes=False). Returns the JSON text value.
-inline std::string conformance_diff(const conformance_diff_params &params = conformance_diff_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("conformance_diff");  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take_text(0);
-}
-
-
-
-/// The parameters of verify_show_paths (Python's names); a field left unset is not sent: the core's default applies.
-struct verify_show_paths_params {
+/// The parameters of show_paths (Python's names); a field left unset is not sent: the core's default applies.
+struct show_paths_params {
     std::optional<Value> lanes;  ///< str or None, default None: The lanes, comma-separated; None runs every lane.
     std::optional<Value> out;  ///< str or None, default None: Where to write the evidence document with each lane's record.
     std::optional<Value> from_doc;  ///< str or None, default None: A saved evidence document whose records are printed instead of running the lanes.
     std::optional<Value> as_json;  ///< bool, default False: Print the evidence document as JSON.
-    detail::Pack pack() const { return detail::pack_fields<verify_show_paths_params>(*this, false, {{"lanes", &verify_show_paths_params::lanes}, {"out", &verify_show_paths_params::out}, {"from_doc", &verify_show_paths_params::from_doc}, {"as_json", &verify_show_paths_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<show_paths_params>(*this, false, {{"lanes", &show_paths_params::lanes}, {"out", &show_paths_params::out}, {"from_doc", &show_paths_params::from_doc}, {"as_json", &show_paths_params::as_json}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
-/// Python: verify_show_paths(lanes=None, *, out=None, from_doc=None, as_json=False). Returns the JSON text value.
-inline std::string verify_show_paths(const verify_show_paths_params &params = verify_show_paths_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("verify_show_paths");  // found once per process
+/// Python: show_paths(lanes=None, *, out=None, from_doc=None, as_json=False). Returns the JSON text value.
+inline std::string show_paths(const show_paths_params &params = show_paths_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verification.show_paths");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
 }
 
+} // namespace verification
 
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; mojolearn.hpp detail::verify_columns)
 

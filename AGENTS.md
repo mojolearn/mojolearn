@@ -187,6 +187,33 @@ parameters should be parameters."
 - Existing duplicates are found by audit and merged, one at a time, each with its proof; a merge that changes
   the public interface is listed for Andrew before it is done (the orchestrator's wording, 2026-12-20).
 
+### What we compute and is useful, we expose (Andrew, 2026-12-20)
+
+Andrew's words: "expose what we have that is useful even if not machine learning.... and set up verify commands for
+them... and tests and fault injections and we store evidence". The principle he passed on and took: "Every
+independently useful scientific or numerical operation implemented by Mojolearn should be considered for a public
+API, including intermediate computations and diagnostics. Public operations should share their implementation with
+the algorithms that use them." And: "expose everything we have intermediate that can maybe be useful even if not ml
+especially if results would change between cpu and gpu vendors if not for our work."
+
+- First in line are the operations whose answers differ between a CPU and the GPU vendors in other libraries (sums
+  and products in a different order, fused multiply-adds, transcendental functions, reductions): there the same
+  bits on every vendor is what a researcher cannot get elsewhere.
+- A numerical operation the library already implements for its own algorithms (a pairwise distance, a triangular
+  solve, a special function, a graph Laplacian, a linkage) gets a public function where the reference's users look
+  for it (`linalg`, `stats`, `special`, `spatial`, `signal`, `fft`, `optimize`, `sparse`, as SciPy names them), with
+  the reference's signature ("Parameters are what people expect"). It is ONE body: the public function and every
+  algorithm that uses the operation call the same code ("One body per operation"); a public function is never a
+  second copy, and never a second name for something already public ("No duplicates").
+- A quantity an algorithm computes and a researcher would use (innovations and gains of a Kalman filter, per-iteration
+  losses, a linkage matrix, a graph Laplacian, a convergence history) is available on request, as the reference
+  exposes it (a fitted attribute, a `return_*` parameter). A caller who does not ask pays nothing: nothing more is
+  stored, copied or downloaded on the default path ("No refactor adds cost on a hot path").
+- Each exposed name ships complete: the full public contract for arbitrary valid inputs (not only the shapes the
+  owning algorithm used), CPU and every GPU vendor, its test in verify with a recorded reference ("All testing is in
+  verify"), its fault arm (a sabotage the test must catch), its evidence in the repository, its row in every
+  language package and its docs. A name that cannot yet meet this is not exposed ("Omit, never caveat").
+
 ### Identity and bits
 
 - **The contract (Andrew, 2026-10-13).** In `identical` mode the same bits come out on Apple, NVIDIA and AMD GPUs
@@ -208,6 +235,11 @@ parameters should be parameters."
   CPU-only wheel, on whatever machine is free and at hand (the laptop, a GitHub runner, the CPU side of a box). It
   does not have to be first and does not have to be GitHub. The GPU columns are checked against it. The public
   contract sentence stays about the three GPU vendors.
+- **Two CPU architectures at the release (Andrew, 2026-12-21).** The release verifies the CPU library on x86-64
+  Linux and on Apple Arm (the macOS package's CPU library), both against the SAME references, in parallel, on free
+  GitHub runners. The Arm run records no references of its own: a test that differs from the x86 reference on Arm
+  is a bug to fix in code. It is a run of the sealed macOS files, never a build on the runner, and it adds nothing
+  to a GPU vendor's one verification.
 - Never accept a vendor-specific reference column to hide a disagreement, and never regenerate expected hashes from
   a failing vendor to make it pass (Andrew, 2026-10-29). A mismatch is a bug to fix in code.
 - **Evidence is stored once, in this repository, and overwritten every time (Andrew, 2026-12-13: "i only care about

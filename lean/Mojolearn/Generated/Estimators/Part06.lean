@@ -1679,7 +1679,7 @@ def saveControl (m : Program) (path : Arg := .unset) (condition : Arg := .unset)
 def saveTraining (m : Program) (path : Arg := .unset) (optimizer : Arg := .unset) (source : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1368 "save_training" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("optimizer", optimizer), ("source", source)] kwargs) (#[]) #[("bytes", 4)]
 
-/-- Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. Keywords: `path` (required): The file to write; `verify` (default true): Also write the verification report <path>.verify.json beside it, for verify_model on another machine. -/
+/-- Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. Keywords: `path` (required): The file to write; `verify` (default true): Also write the verification report <path>.verify.json beside it, for verification.model on another machine. -/
 def save (m : Program) (path : Arg := .unset) (verify : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1369 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("verify", verify)] kwargs) (#[]) #[("save", 0)]
 
@@ -1751,7 +1751,7 @@ def run (m : ImportedProgram) (arrays : Array (String × NDArray) := #[]) (kwarg
 def runTorch (m : ImportedProgram) (tensors : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1372 "run_torch" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "tensors" tensors) #[("outputs", 0)]
 
-/-- Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. Keywords: `path` (required): The file to write; `verify` (default true): Also write the verification report <path>.verify.json beside it, for verify_model on another machine. -/
+/-- Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. Keywords: `path` (required): The file to write; `verify` (default true): Also write the verification report <path>.verify.json beside it, for verification.model on another machine. -/
 def save (m : ImportedProgram) (path : Arg := .unset) (verify : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1373 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("verify", verify)] kwargs) (#[]) #[("save", 0)]
 

@@ -7,7 +7,7 @@ unpack`, which unpacks the packed GPU libraries ahead of their first use (mojole
 What an installation is and whether its core library loads. Moved from the old package's console script
 (bindings/mojolearn_diagnostics.py, last held at 78147d0095) by lane old-python-core, 2026-12-08: the old one read the
 old package's per-family extension sets and tiers; this one reads the adapter's core library and asks the CORE what it
-is (`verify_env`, core/verify_commands_entry.mojo), so nothing about the library is decided here.
+is (`verification.env`, core/verify_commands_entry.mojo), so nothing about the library is decided here.
 
 It lives OUTSIDE the package on purpose: importing the package loads the core library, and a diagnostic that cannot
 run when that load fails is not a diagnostic for the failure users most often meet. Everything that loads the library
@@ -132,7 +132,7 @@ def _gpu_facts() -> dict[str, Any]:
 
 def _import_probe() -> dict[str, Any]:
     """Load the package in a child process and ask the CORE what it is: its version, its column (device, vendor,
-    numeric mode, library name) and the core's own description (`verify_env`). The child prints one JSON line."""
+    numeric mode, library name) and the core's own description (`verification.env`). The child prints one JSON line."""
     code = textwrap.dedent(
         """
         import json, sys
@@ -143,7 +143,7 @@ def _import_probe() -> dict[str, Any]:
             raise SystemExit(1)
         out = {"ok": True, "version": getattr(m, "__version__", None)}
         for key, read in (("core_version", lambda: m.core_version()), ("column", lambda: m.column()),
-                          ("env", lambda: m.verify_env())):
+                          ("env", lambda: m.verification.env())):
             try:
                 out[key] = read()
             except BaseException as exc:
@@ -260,7 +260,7 @@ def _summary(report: dict[str, Any]) -> str:
     ]
     env = result.get("env")
     if isinstance(env, dict) and env.get("lines"):
-        lines.append("the core's description (verify_env):")
+        lines.append("the core's description (verification.env):")
         lines += ["  " + str(x) for x in env["lines"]]
     if not result.get("ok") and result.get("type"):
         lines.append(f"import error type: {result['type']}")

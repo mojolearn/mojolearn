@@ -2151,8 +2151,12 @@ def _class_units(m):
     manifest = json.loads((SRC / "capi" / "mojolearn_api.json").read_text())
     numbers = {name: int(n) for name, n in FAMILY_RE.findall((SRC / FAMILIES).read_text()) if name != "COUNT"}
     unit_of_family = {int(f): u["unit"] for u in m["units"] for f in u.get("families", [])}
+    # audit w513a: the classes the schema marks internal (`_IterableCV`) are in no manifest since lane w513, but the core
+    # makes them and their verify lanes and cases name them: capi/tests/internal_estimators.json gives their family
+    internal = SRC / "capi" / "tests" / "internal_estimators.json"
+    extra = json.loads(internal.read_text()).get("estimators", []) if internal.is_file() else []
     out = {}
-    for e in manifest.get("estimators", []):
+    for e in list(manifest.get("estimators", [])) + list(extra):
         if isinstance(e, dict) and e.get("name"):
             n = numbers.get(e.get("family") or "")
             out[e["name"]] = unit_of_family.get(n) if n is not None else None

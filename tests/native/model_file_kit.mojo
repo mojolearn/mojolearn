@@ -9,7 +9,7 @@ verify_check_model_check.mojo) and made, fitted and saved their Ridge through th
   model_digest                model_sha256 read as the reserved TEXT attribute (mojolearn_estimator_attribute:
                               core/model_sha256.mojo `model_sha256_read`, the SHA-256 of the state's model file bytes)
   Member.save                 the model file as mojolearn_model_save's two-call protocol writes it
-  check_model_report          verify_check_model(path, sha256=...) (mojolearn_function_call; recipe/check_model_entry.mojo
+  check_model_report          verification.check_model(path, sha256=...) (mojolearn_function_call; recipe/check_model_entry.mojo
                               `_check_model`): its JSON report, or its refusal raised in the core's words. Step 1 hashes
                               the file's bytes with core/sha256.mojo: a digest given and different is the TAMPERED report
                               (its "file_sha256" the file's SHA-256, "exit" 1, nothing run); a matching digest goes on to
@@ -71,16 +71,16 @@ def drop_file(path: String):
 
 
 def check_model_report(path: String, sha256: String) raises -> String:
-    """verify_check_model(path, sha256=sha256)'s JSON report (its output "value"), or its refusal raised."""
+    """verification.check_model(path, sha256=sha256)'s JSON report (its output "value"), or its refusal raised."""
     var keys: List[String] = [String("path"), String("sha256")]
     var values = List[SchemaValue]()
     values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path.copy()))
     values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, sha256.copy()))
-    var out = function_call(function_id(String("verify_check_model")), keys, values, List[String](),
+    var out = function_call(function_id(String("verification.check_model")), keys, values, List[String](),
                             List[FunctionArray]())
     var k = out.index(String("value"))
     if k < 0 or not out.present[k]:
-        raise Error("verify_check_model answered no report")
+        raise Error("verification.check_model answered no report")
     if len(out.texts[k]) > 0:
         return out.texts[k][0].copy()
     var bytes = List[UInt8](capacity=len(out.values[k]))

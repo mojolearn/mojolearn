@@ -363,7 +363,6 @@ LeavePOut	estimator	1	2	LeavePOut[call:split]; identity.doors.leavepout-split-wi
 LeaveOneGroupOut	estimator	1	1	LeaveOneGroupOut[call:split]		-
 LeavePGroupsOut	estimator	1	1	LeavePGroupsOut[call:split]		-
 PredefinedSplit	estimator	1	1	PredefinedSplit[call:split]		-
-_IterableCV	estimator	1	1	_IterableCV[call:split]		-
 ShuffleSplit	estimator	1	2	ShuffleSplit[call:split]; identity.doors.ridgecv-splitter[fit,answer]		-
 GroupShuffleSplit	estimator	1	1	GroupShuffleSplit[call:split]		-
 StratifiedShuffleSplit	estimator	1	1	StratifiedShuffleSplit[call:split]		-
@@ -513,7 +512,7 @@ uplift_auc_score	function	1	1	uplift_auc_score[answer]		-
 qini_auc_score	function	1	1	qini_auc_score[answer]		-
 check	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 recipe	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_check_model	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.check_model	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 chem.read_smiles	function	1	2	chem.read_smiles[answer]; identity.chem-read[answer]		-
 chem.morgan_fingerprint	function	1	2	chem.morgan_fingerprint[answer]; identity.chem-morgan[answer]		-
 chem.path_fingerprint	function	1	2	chem.path_fingerprint[answer]; identity.chem-paths[answer]		-
@@ -530,6 +529,9 @@ conformal.conformal_folds	function	1	1	conformal.conformal_folds[answer]		-
 conformal.cross_conformal_interval	function	1	4	conformal.cross_conformal_interval[answer]; identity.fn-conformal-cross.minmax[answer]; identity.fn-conformal-cross.base[answer]; identity.fn-conformal-cross.infinite[answer]		-
 conformal.conformalized_quantile_interval	function	1	3	conformal.conformalized_quantile_interval[answer]; identity.fn-conformal-cqr.tails[answer]; identity.fn-conformal-cqr.infinite[answer]		-
 conformal.adaptive_conformal_interval	function	1	4	conformal.adaptive_conformal_interval[answer]; identity.fn-conformal-aci.window[answer]; identity.fn-conformal-aci.fixed[answer]; identity.fn-conformal-aci.wild[answer]		-
+conformance_export	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+conformance_validate	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+conformance_diff	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 covariance.empirical_covariance	function	1	1	covariance.empirical_covariance[answer]		-
 covariance.shrunk_covariance	function	1	1	covariance.shrunk_covariance[answer]		-
 covariance.ledoit_wolf	function	1	1	covariance.ledoit_wolf[answer]		-
@@ -547,6 +549,9 @@ lstsq	function	1	2	lstsq[answer]; identity.fn-lstsq[answer]		-
 randomized_svd	function	1	4	randomized_svd[answer]; identity.x-decomp-rsvd-rank-deficient.function[answer]; identity.fn-randomized-svd[answer]; identity.x-decomp-lstsq-rsvd[answer]		-
 sparse_encode	function	1	4	sparse_encode[answer]; identity.public-sparse-encode.lasso_cd[answer]; identity.public-sparse-encode.omp[answer]; identity.fn-sparse-encode[answer]		-
 johnson_lindenstrauss_min_dim	function	1	1	johnson_lindenstrauss_min_dim[answer]		-
+diagnostics.activity_begin	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+diagnostics.activity_end	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+diagnostics.mode_policy_mask	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 ensemble.catboost_auto_learning_rate	function	1	2	ensemble.catboost_auto_learning_rate[answer]; identity.fn-catboost-auto-learning-rate[answer]		-
 fft.fft	function	1	2	fft.fft[answer]; identity.fn-fft-c2c[answer]		-
 fft.ifft	function	1	1	fft.ifft[answer]		-
@@ -766,7 +771,7 @@ model_selection.validation_curve	function	1	1	model_selection.validation_curve[a
 model_selection.learning_curve	function	1	1	model_selection.learning_curve[answer]		-
 model_selection.permutation_test_score	function	1	1	model_selection.permutation_test_score[answer]		-
 cross_val_score	function	1	2	cross_val_score[answer]; identity.cross-val[answer]		-
-verify_model	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.model	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 neuralops.gcn_conv	function	1	1	neuralops.gcn_conv[answer]		-
 neuralops.gcn_conv_backward	function	1	1	neuralops.gcn_conv_backward[answer]		-
 neuralops.sage_conv	function	1	1	neuralops.sage_conv[answer]		-
@@ -884,7 +889,7 @@ mutual_info_classif	function	1	2	mutual_info_classif[answer]; identity.x-prep-mi
 mutual_info_regression	function	1	2	mutual_info_regression[answer]; identity.fn-mutual-info-regression[answer]		-
 rankdata	function	1	2	rankdata[answer]; identity.fn-rankdata[answer]		-
 rank_genes_groups	function	1	2	rank_genes_groups[answer]; identity.fn-rank-genes-groups[answer]		-
-verify_recipe	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.recipe	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 resample.bootstrap	function	1	10	resample.bootstrap[answer]; identity.bootstrap.std_basic[answer]; identity.bootstrap.quantile_less[answer]; identity.bootstrap.trimmed_greater[answer]; identity.bootstrap.pearson[answer]; identity.bootstrap.diff_means_basic[answer]; identity.bootstrap.r_first[answer]; identity.fn-resample-bootstrap[answer]; identity.resample-bca[answer]; identity.resample-unpaired[answer]		-
 resample.permutation_test	function	1	5	resample.permutation_test[answer]; identity.permutation-test.less[answer]; identity.permutation-test.greater[answer]; identity.fn-resample-permutation-test[answer]; identity.resample-perm-samples[answer]		-
 resample.monte_carlo_integrate	function	1	2	resample.monte_carlo_integrate[answer]; identity.fn-resample-monte-carlo[answer]		-
@@ -901,10 +906,7 @@ numeric_profiles	function	0	0			describes the library (its column, mode, vendor,
 numeric_profile_measured	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 digest	function	1	1	digest[answer]		-
 set_numeric_mode	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
-activity_begin	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-activity_end	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 check_verdict	function	0	0			Its inputs are the output lists of one call on two libraries (an ARRAY LIST per column), which a function conformance case cannot state.
-mode_policy_mask	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 cite	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 resident_open	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 resident_close	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
@@ -984,23 +986,20 @@ brier_score	function	1	1	brier_score[answer]		-
 integrated_brier_score	function	1	1	integrated_brier_score[answer]		-
 kpss_test	function	1	3	kpss_test[answer]; identity.kpss.seasonal[answer]; identity.fn-kpss-test[answer]		-
 select_d	function	1	4	select_d[answer]; identity.select-d[answer]; identity.select-d.seasonal[answer]; identity.fn-select-d[answer]		-
-verify_lanes	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_tamper_test	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_cross_check	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_compare	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_commitment	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_challenge	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_report	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_env	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_check_fixture	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_install_reference	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_identity	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_generation	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_causal_lm	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_graph	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_distributed_program	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_partitioned_program	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-conformance_export	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-conformance_validate	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-conformance_diff	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
-verify_show_paths	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.lanes	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.tamper_test	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.cross_check	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.compare	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.commitment	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.challenge	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.report	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.env	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.check_fixture	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.install_reference	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.identity	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.generation	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.causal_lm	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.graph	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.distributed_program	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.partitioned_program	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+verification.show_paths	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
