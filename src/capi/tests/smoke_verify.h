@@ -583,14 +583,14 @@ static int64_t verify_answer_int(const char *text, const char *key) {
     return (int64_t)strtoll(at + strlen(pattern), NULL, 10);
 }
 
-/* THE LANES OF SOME UNITS through the core's own selection (the function verify_lanes with `units`: core/core_verify.mojo
+/* THE LANES OF SOME UNITS through the core's own selection (the function verification.lanes with `units`: core/core_verify.mojo
    verify_select from the index alone, the lanes run over the host's cores inside the core, as the whole run's are;
    never a loop of one-lane runs here). Judged as verify_every_lane judges a row: a REFUSED or UNSTABLE lane fails; a
    lane that DIFFERS fails under MOJOLEARN_VERIFY_STRICT=1, else it is RECORD OWED; OWED is said, never a pass. */
 static void verify_units_lanes(const char *units) {
     int64_t function = -1;
-    /* (mojolearn_functions.h's MOJOLEARN_FN_VERIFY_LANES; capi_smoke.c includes only mojolearn_core.h) */
-    OK(mojolearn_function_find("verify_lanes", &function));
+    /* (mojolearn_functions.h's MOJOLEARN_FN_VERIFICATION_LANES; capi_smoke.c includes only mojolearn_core.h) */
+    OK(mojolearn_function_find("verification.lanes", &function));
     if (function < 0) return;
     const char *keys[1] = {"units"};
     int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
@@ -602,7 +602,7 @@ static void verify_units_lanes(const char *units) {
     OK(mojolearn_function_call(function, 1, keys, kinds, numbers, integers, texts, NULL, NULL, 0, NULL, NULL, NULL,
                                NULL, NULL, 0, NULL, NULL, NULL, NULL, values, 8, &result));
     if (result == 0) {
-        CHECK(0, "verify_lanes(units=%s) kept no answer", units);
+        CHECK(0, "verification.lanes(units=%s) kept no answer", units);
         return;
     }
     int64_t rows = 0, cols = 0, dtype = -1;
@@ -619,8 +619,8 @@ static void verify_units_lanes(const char *units) {
            (long long)unstable);
     /* the verdict's exit codes (core/verify_documents.mojo verdict_of): 0 verified, 1 mismatch, 4 cannot run, 5 no
        reference; anything else is a refusal of the run itself (an unknown unit: its words are in the lines) */
-    CHECK(code == 0 || code == 1 || code == 4 || code == 5, "verify_lanes(units=%s) was refused: %.400s", units, text);
-    CHECK(matched >= 0 && refused >= 0 && unstable >= 0 && differs >= 0, "verify_lanes(units=%s) answered no counts: "
+    CHECK(code == 0 || code == 1 || code == 4 || code == 5, "verification.lanes(units=%s) was refused: %.400s", units, text);
+    CHECK(matched >= 0 && refused >= 0 && unstable >= 0 && differs >= 0, "verification.lanes(units=%s) answered no counts: "
           "%.400s", units, text);
     CHECK(refused == 0, "verify units %s: %lld lanes were refused", units, (long long)refused);
     CHECK(unstable == 0, "verify units %s: %lld lanes gave two digests", units, (long long)unstable);
