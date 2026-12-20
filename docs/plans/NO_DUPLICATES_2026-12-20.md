@@ -58,12 +58,13 @@ Classes used below:
 | T12 | 13 functions importable from two places in Python only: `vario_estimate`, `standard_bins` (top level and `geostat`); `models.plan_for` (also `models.config`); `cross_val_score` (top level and `model_selection`); `import_model` (top level and `importers`); `clip_grad_norm_`, `cross_entropy` (top level and `training`); `f_classif`, `chi2`, `f_regression`, `r_regression`, `mutual_info_classif`, `mutual_info_regression` (top level and `feature_selection`) | Python | schema `"also_modules"` on the 13 rows, written by `tools/ops/gen_member_schema.py:4247` and `:8220`, read by `tools/ops/adapter_templates/python_template.py:1212` and `:3400` | the reference's module: `feature_selection`, `model_selection`, `geostat`, `training`, `importers`, `models.config` |
 | T13 | 26 classes importable from two modules in Python: `KernelDensity` (`density`, `neighbors`), `DBSCAN` (`cluster`, `density`), `ExtraTreesClassifier/Regressor` (`ensemble`, `extratrees`), `RandomForestClassifier/Regressor` (`ensemble`, `randomforest`), `HDBSCAN` (`cluster`, `hdbscan`), `Nystroem`, `RBFSampler` (`kernel_approximation`, `kernel_methods`), `KernelRidge` (`kernel_ridge`, `kernel_methods`), `UMAP` (`manifold`, `umap`), `CausalLM`, `ParallelCausalLM`, `CausalLMState`, `GenerationStream`, `Checkpoint`, `SafetensorsFile`, `Tokenizer`, `HFConfig`, `ModelPlan` (`models` and one of `models.causal_lm`, `models.parallel_causal_lm`, `models.safetensors`, `models.tokenizer`, `models.config`), `Gaussian`, `Binomial`, `Poisson` (`mixedmodels`, `mixedmodels.families`), `Independence`, `Exchangeable`, `Autoregressive` (`mixedmodels`, `mixedmodels.cov_struct`) | Python | the `"modules"` list of each row in `src/capi/mojolearn_api.json` holds two names; `_generated_estimators.py:39866-39942` (`MODULES`) | scikit-learn's module (`neighbors.KernelDensity`, `cluster.DBSCAN`, `cluster.HDBSCAN`, `ensemble.*`, `kernel_approximation.*`, `kernel_ridge.KernelRidge`); `umap.UMAP` (umap-learn); `mixedmodels.families.*` and `mixedmodels.cov_struct.*` (statsmodels); `models.*` |
 | T14 | Every estimator class is also a top-level name in Python: `mojolearn.KMeans` beside `mojolearn.cluster.KMeans` (308 estimator rows name a module) | Python | `python_capi/mojolearn_capi/__init__.py:52-56` (every name of `ESTIMATORS` put in the package's globals) and `:59-62` ("every estimator is also top-level") | question 1 |
-| T15 | `mojolearn.verify(tamper=, test=)` beside `mojolearn.verify_lanes(lanes=, tamper=, ...)`: two functions that run verify | Python (`_generated_functions.py:15512`), Rust (`rust/mojolearn/src/lib.rs:18` `verify`, `verify_test`), Lean (`Mojolearn.verify...`), Mojo (`src/mojo_api/verify_generated.mojo`) | both run the library's verify tests through the exported C functions; `verify` returns one row per test, `verify_lanes` the evidence document and the printed lines | one `verify`, with `lanes=`, `tamper=`, `repeats=`, `out=` and a `rows` / `document` return choice (question 6) |
+| T15 | `verify(tamper=, test=)` beside `verify_lanes(lanes=, tamper=, ...)`: two functions that run verify; Go and Rust add a third, `VerifyTest` / `verify_test` | every package: Python (`python_capi/mojolearn_capi/_generated_functions.py:15512`), Go (`go/mojolearn/functions_generated.go:15065`, `:15586`, `:15592`), Rust (`rust/mojolearn/src/functions.rs:6549`, `:34224`, `:34230`), C++ (`cpp/include/mojolearn/functions.hpp:13423`, `:13844`), MATLAB (`+mojolearn/verify.m`, `verify_lanes.m`), Lean (`lean/Mojolearn/Generated/Verify.lean:44`), Mojo (`src/mojo_api/verify_generated.mojo:67`) | both run the library's verify tests through the exported C functions; `verify` returns one row per test, `verify_lanes` the evidence document and the printed lines | one `verify`, with `lanes=`, `tamper=`, `repeats=`, `out=` and a `rows` / `document` return choice (question 6) |
 | T16 | `python -m mojolearn verify --all`, `--classic`, `--neural`: three switches that do nothing | command line | `python_capi/mojolearn_capi/__main__.py:27` and `:133-137` ("each runs every lane") | removed |
 | T17 | `Mamba1DecodeSession(block, state)` and `block.decode_session(state)` (also `Mamba2`, `Mamba3`, `Transformer`): two ways to make the same object | every package | the class rows take `block`, `state`; the blocks' method list has `decode_session` (`src/capi/mojolearn_api.json`, `NN_BLOCK` rows) | the method; the four classes stay as what it returns, without a public constructor |
 | T18 | `BpeTokenizer(ranks_file)` and `BpeTokenizer.from_ranks_file(...)` | every package | the constructor's only data parameter is `ranks_file`; the named constructor row `BpeTokenizer.from_ranks_file` | the constructor |
 | T19 | `DampedETS` beside `ETS(damped=True)` | every package | `ETS` parameters: `season_length, model, damped, alpha, beta, phi, gamma`; `DampedETS` ("Holt's damped additive trend model, ETS(A,Ad,N)"): `season_length, error, alpha, beta, phi` | `ETS` |
 | T20 | `Session.multi_head_attention` and `Sequential.multihead_attention`: one operation, two spellings | every package | method lists of the two rows | `multihead_attention` on both (PyTorch: `MultiheadAttention`) |
+| T21 | Rust: every estimator at the crate root and under `estimators::` (`mojolearn::KMeans`, `mojolearn::estimators::KMeans`); `verify`, `verify_coverage`, `verify_test` at the root and under `functions::` | Rust | `rust/mojolearn/src/lib.rs:13-18` (`pub mod estimators; pub mod functions; pub use estimators::*; pub use functions::{verify, ...}`) | decided with question 1: one path. Recommendation: the root for estimators (the modules `estimators` and `functions` made private where the root re-exports them), as Rust crates usually do |
 
 ### 1.2 Can be a parameter
 
@@ -194,21 +195,21 @@ After this the modules `parallel_classical`, `parallel_ensemble`, `parallel_fore
 
 | Group | The one name and its signature | Where its reference's users look |
 |---|---|---|
-| T1 | `causal.compute_propensity_score(X, treatment, p_model=None, X_pred=None, treatment_pred=None, calibrate_p=True, clip_bounds=..., *, device=None)` and the eight others, unchanged | causalml's modules |
-| T2 | `linalg.matmul(a, b, transpose_a=False, transpose_b=False, out=None, identical=True, *, device=None)` | `numpy.linalg.matmul` |
-| T3 | `lowbit.unpack(weights, what="weights", *, device=None)` | ours |
-| T4, P5 | `linalg.expm`, `linalg.expm_multiply`; `linalg.to_bf16(x, *, device=None)`, `linalg.from_bf16(bits, *, device=None)`, `linalg.matmul_bf16(a, b, ..., *, device=None)`, `linalg.has_bf16()` | `scipy.linalg` |
+| T1 | `causal.compute_propensity_score(X, treatment, p_model, X_pred, treatment_pred, calibrate_p, clip_bounds, *, device)` and the eight others; names, order and defaults unchanged | causalml's modules |
+| T2 | `linalg.matmul(a, b, transpose_a, transpose_b, out, identical, *, device)`, defaults unchanged | `numpy.linalg.matmul` |
+| T3 | `lowbit.unpack(weights, what, *, device)`, unchanged | ours |
+| T4, P5 | `linalg.expm`, `linalg.expm_multiply`; `linalg.to_bf16(x, *, device)`, `linalg.from_bf16(bits, *, device)`, `linalg.matmul_bf16(a, b, transpose_a, transpose_b, out, *, device)`, `linalg.has_bf16()`, defaults unchanged | `scipy.linalg` |
 | T5, P6 | one config class and one trainer class (question 4); `Trainer.from_checkpoint(source, *, inference=False, device=None)`; `trainer.save_checkpoint(path, *, format="json")` | PyTorch's `torch.load` / `torch.save` pair |
 | T7 | `numeric_mode()`, `vendor()` | ours |
-| T8, T9 | `cross_vendor.ordered_fold(gradients, prefix=None, *, device=None)`; `cross_vendor.state_hash(state)` where `state` is a state or a trainer | ours |
+| T8, T9 | `cross_vendor.ordered_fold(gradients, prefix, *, device)`, unchanged; `cross_vendor.state_hash(state)` where `state` is a state or a trainer | ours |
 | T10, T15, P8 | `verify(lanes=None, *, units=None, profile=None, quick=False, repeats=1, tamper=False, smoke=False, expect=None, out=None, check=False, as_json=False)`; `python -m mojolearn verify [--profile graph]` | ours |
 | P9 | `verify_model(path, *, inputs=None, expect=None, sha256=None, method=None, estimator=None, numeric_mode=None, device=None)`; `python -m mojolearn verify-model` | ours |
-| T11 | `mcrisk.var_es(pnl, confidence=...)` returning both numbers | ours |
+| T11 | `mcrisk.var_es`, its signature unchanged, returning both numbers | ours |
 | T17 | `block.decode_session(state)` | ours |
 | T18, P7 | `BpeTokenizer(ranks_file)`; `Sequential.load(path)` | tiktoken; PyTorch |
-| T19 | `ETS(season_length=1, model="ZZZ", damped=False, ...)` | statsforecast's `AutoETS(damped=)` |
+| T19 | `ETS(season_length, model, damped, alpha, beta, phi, gamma, ...)`, its signature unchanged | statsforecast's `AutoETS(damped=)` |
 | T20 | `multihead_attention` | `torch.nn.MultiheadAttention` |
-| P10 | `neighbors.NearestNeighbors(n_neighbors=5, radius=1.0, ...).radius_neighbors(X)` | `sklearn.neighbors.NearestNeighbors` |
+| P10 | `neighbors.NearestNeighbors(n_neighbors, radius, metric, algorithm, p, ...).radius_neighbors(X)`, its signature unchanged | `sklearn.neighbors.NearestNeighbors` |
 | P11 | `layer.forward(x)`, `layer.backward(grad)`, `optimizer.step(...)`, `program.run(*inputs)`: the argument may be a host array, a session tensor or a device tensor | `torch.nn.Module.forward`, `Optimizer.step` |
 | P12 | `mojolearn <command>` and `python -m mojolearn <command>` answer the same table: `verify`, `verify-model`, `env`, `doctor`, `bug-report`, `unpack-fast`, `check-fixture`, `install-reference`, `conformance ...`, `cross-vendor coordinator`, `--cite` | `pip` / `python -m pip` |
 | T12, T13 | one module per name, the reference's (the "Stays" column of each row) | scikit-learn, statsmodels, umap-learn, GSTools, PyTorch |
@@ -240,7 +241,7 @@ What must hold in every wave:
   plan removes. A removed name is refused by name with the new spelling in the message only where the core already
   has such a refusal table; no new compatibility layer is written.
 
-### Wave 1: second paths to one body (T1 to T9, T11 to T13, T16, T18 to T20)
+### Wave 1: second paths to one body (T1 to T9, T11 to T13, T16, T18 to T21)
 
 No code path changes; rows are deleted or renamed.
 - **Schema sources.** Delete `src/core/schema/functions/causal_top.json` and `linalg_matmul.json`. Delete the rows
@@ -259,7 +260,7 @@ No code path changes; rows are deleted or renamed.
 - **Generators.** Remove `also_modules` (`tools/ops/gen_member_schema.py:4247-4260`, `:8220-8236`;
   `tools/ops/adapter_templates/python_template.py:1212-1214`, `:3400`; `plan.py:668`), `alias_of`, `public_alias` and
   `deprecated_text` handling, and the Python package's deprecated-name hook
-  (`python_capi/mojolearn_capi/__init__.py:48-50`, `:64-78`, `:114-118`, written by the Python template).
+  (`python_capi/mojolearn_capi/__init__.py:53-56`, `:66-79`, `:113-116`).
 - **Each language package** follows from regeneration; the hand-written runtime files that name a removed function
   are edited in the same wave (search each of `cpp/include/mojolearn/mojolearn.hpp`, `go/mojolearn/runtime*.go`,
   `julia/Mojolearn.jl/src/runtime.jl`, `r/mojolearn/R/model.R`, `rust/mojolearn/src/runtime.rs`,
@@ -359,28 +360,28 @@ the package adds of its own.
 
 | | Now | After waves 1 to 3 | Of which |
 |---|---|---|---|
-| Function rows (every package) | 559 | 490 | wave 1: 22 fewer (T1 9, T2 1, T3 1, T4 2, T5 1, T7 3, T8 2, T9 1, T11 2); wave 2: 39 fewer (P1 35, P2 3, P3 1); wave 3: 8 fewer (P5 3, T10 1, P8 3, P9 1). 495 if question 6 is answered "leave verify as it is" |
-| Estimator rows (every package; 28 are named-constructor rows) | 443 | 423 | wave 1: 6 fewer (T5 2, T6 1, T18 1, T19 1, and no class for the mode twins); wave 2: 9 fewer (6 classes and their 3 constructor rows); wave 3: 5 fewer (P6 4, P7 1) and `RadiusNeighbors` 1 fewer: 422 |
-| Function modules | 49 | 40 | the 8 `parallel_*` function modules and `linalg_fast` |
+| Function rows (every package) | 559 | 489 | wave 1: 22 fewer (T1 9, T2 1, T3 1, T4 2, T5 1, T7 3, T8 2, T9 1, T11 2); wave 2: 39 fewer (P1 35, P2 3, P3 1); wave 3: 9 fewer (P5 3, T10 1, P8 3, P9 2). 495 if question 6 is answered "leave verify as it is" |
+| Estimator rows (every package; 28 are named-constructor rows) | 443 | 423 | wave 1: 5 fewer (T5 2, T6 1, T18 1, T19 1); wave 2: 9 fewer (6 classes and their 3 constructor rows); wave 3: 6 fewer (P6 4, P7 1, P10 1) |
+| Function modules | 48 | 39 | the 8 `parallel_*` function modules and `linalg_fast` |
 
 Per package, names a user can write today and after (functions + estimator rows, then the package's own):
 
 | Package | Now | After waves 1 to 3 | The package's own duplicates, now and after |
 |---|---|---|---|
-| C (`mojolearn_functions.h`, `mojolearn_estimators.h`) | 559 + 443 | 490 + 422 | none of its own |
-| Python (`python_capi/`, PyPI `mojolearn`) | 559 + 443 | 490 + 422 | 13 second function paths (T12) to 0; 26 second class modules (T13) to 0; 2 alias bindings and 1 deprecated alias to 0; `verify` beside `verify_lanes` to 1; 3 no-op switches to 0; about 650 top-level names (15 of the runtime, 410 classes, 133 functions, 88 modules, 4 exception names) to about 150 if questions 1 and 2 are answered yes |
-| C++ (`cpp/`) | 570 function definitions, 407 classes counted in the headers | 69 and 20 fewer | none of its own beyond N11 |
-| Go (`go/mojolearn`) | 559 functions with their option helpers (3,728 exported `func` in `functions_generated.go`), 443 rows (170 exported `func`, 1,681 types in `estimators_generated.go`) | 69 functions and 20 rows fewer, with their helpers | none of its own beyond N11 |
-| Julia (`julia/Mojolearn.jl`) | 559 + 443 | 490 + 422 | none of its own beyond N11 |
-| R (`r/mojolearn`) | 1,232 exports and 606 S3 methods in `NAMESPACE` | 69 functions and 20 constructors fewer | none of its own beyond N11 |
-| Rust (`rust/mojolearn`, `rust/mojolearn-sys`) | 565 `pub fn` in 50 modules of `functions.rs` | 69 fewer, 9 modules fewer | `verify` and `verify_test` beside the generated `verify_lanes` (T15) to 1 |
-| MATLAB (`matlab/mojolearn`) | 540 files at the package top, 462 in 44 sub-packages | 69 function files and 20 class files fewer, 9 sub-packages fewer | none of its own beyond N11 |
-| Lean (`lean/`) | 559 + 443 | 490 + 422 | `Mojolearn.verify` forms (T15) to 1 |
-| Mojo (`src/mojo_api/`) | 559 + 411 structs | 490 + about 392 | `verify_generated.mojo` beside the generated `verify_lanes` (T15) to 1 |
+| C (`mojolearn_functions.h`, `mojolearn_estimators.h`) | 559 + 443 | 489 + 423 | none of its own |
+| Python (`python_capi/`, PyPI `mojolearn`) | 559 + 443 | 489 + 423 | 13 second function paths (T12) to 0; 26 second class modules (T13) to 0; 2 alias bindings and 1 deprecated alias to 0; `verify` beside `verify_lanes` to 1; 3 no-op switches to 0; about 650 top-level names (15 of the runtime, 410 classes, 133 functions, 88 modules, 4 exception names) to about 150 if questions 1 and 2 are answered yes |
+| C++ (`cpp/`) | 570 function definitions, 407 classes counted in the headers | 70 and 20 fewer | `verify` beside `verify_lanes` (T15) to 1 |
+| Go (`go/mojolearn`) | 559 functions with their option helpers (3,728 exported `func` in `functions_generated.go`), 443 rows (170 exported `func`, 1,681 types in `estimators_generated.go`) | 70 functions and 20 rows fewer, with their helpers | `Verify` and `VerifyTest` beside `VerifyLanes` (T15) to 1 |
+| Julia (`julia/Mojolearn.jl`) | 559 + 443 | 489 + 423 | none of its own beyond N11 |
+| R (`r/mojolearn`) | 1,232 exports and 606 S3 methods in `NAMESPACE` | 70 functions and 20 constructors fewer | none of its own beyond N11 |
+| Rust (`rust/mojolearn`, `rust/mojolearn-sys`) | 565 `pub fn` in 50 modules of `functions.rs` | 70 fewer, 9 modules fewer | `verify` and `verify_test` beside the generated `verify_lanes` (T15) to 1 |
+| MATLAB (`matlab/mojolearn`) | 540 files at the package top, 462 in 44 sub-packages | 70 function files and 20 class files fewer, 9 sub-packages fewer | `verify.m` beside `verify_lanes.m` (T15) to 1 |
+| Lean (`lean/`) | 559 + 443 | 489 + 423 | `Mojolearn.verify` forms (T15) to 1 |
+| Mojo (`src/mojo_api/`) | 559 + 411 structs | 489 + about 391 | `verify_generated.mojo` beside the generated `verify_lanes` (T15) to 1 |
 | Adapters (AnnData 23 functions, MuData, MAX 3 functions, Torch: a refusal module) | 23 + 3 | unchanged | none (N13, N14) |
-| Command line | 2 programs, 14 `python -m mojolearn` commands, 9 `verify` selectors, 3 no-op switches, 3 `mojolearn` commands | 1 table, 2 spellings; 4 commands fewer (question 6); 0 no-op switches | P12, T16 |
+| Command line | 2 programs; `python -m mojolearn` has `verify`, 13 other commands, `cross-vendor coordinator` and `--cite`, with 9 `verify` selectors and 3 no-op switches; `mojolearn` has 3 commands | 1 table, 2 spellings; 4 commands fewer (`identity`, `verify-graph`, `verify-distributed-program`, `verify-partitioned-program`) and 1 selector fewer (`--check`) if question 6 is yes; 0 no-op switches | P12, T16 |
 
-By class: 20 true-duplicate groups (T1 to T20), 13 parameter groups (P1 to P13), 18 necessary groups (N1 to N18),
+By class: 21 true-duplicate groups (T1 to T21), 13 parameter groups (P1 to P13), 18 necessary groups (N1 to N18),
 and one group of misplaced names (section 1.4).
 
 ## 5. Questions for Andrew
