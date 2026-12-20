@@ -857,7 +857,8 @@
 
     {"lane": "identity.x-decomp-dict-learning", "old_case": "decomp.py:x-decomp-dict-learning", "profile": "identity",
      "note": "The old lane's anchor, DictionaryLearning(n_components=3, alpha=0.5, max_iter=8, random_state=0) (n_components cut to the light fixture's width); components_ and error_ digested.",
-     "estimator": "DictionaryLearning", "construct": {"n_components": 3, "alpha": 0.5, "max_iter": 8, "random_state": 0}, "fixture": "shared"},
+     "estimator": "DictionaryLearning", "construct": {"n_components": 3, "alpha": 0.5, "max_iter": 8, "random_state": 0}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-decomp-dict-learning-inverse", "old_case": "tools/identity_lanes/m_transform.py:x-decomp-dict-learning-inverse", "note": "DictionaryLearning(n_components=3 (6 on 16 columns), alpha=0.5, max_iter=8, random_state=0) fitted on the fixture, inverse_transform of three-column codes.", "call": {"input":"x","method":"inverse_transform"}}]},
 
     {"lane": "identity.x-decomp-dict-learning.coder", "old_case": "decomp.py:x-decomp-dict-learning (SparseCoder threshold split_sign arm)", "profile": "identity",
      "note": "SparseCoder(transform_algorithm='threshold', transform_alpha=0.1, split_sign=True) over the conformance dictionary, and its transform of the fixture digested.",
