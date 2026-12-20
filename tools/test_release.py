@@ -1550,9 +1550,15 @@ def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch)
             (folder / ("mojolearn-%s.mltbx" % r.version)).write_bytes(b"toolbox")
             return 0
         assert cmd[:4] == ["gh", "release", "create", "v" + r.version] and "--latest" in cmd and "--verify-tag" in cmd
-        assert cmd[-2].endswith("mojolearn-%s.mltbx" % r.version) and cmd[-1].endswith("NATIVE-ARCHIVES.txt")
+        assert cmd[-3].endswith("mojolearn-%s.mltbx" % r.version) and cmd[-1].endswith("NATIVE-ARCHIVES.txt")
+        # the MATLAB text for the toolbox's File Exchange page (its "GitHub README" choice shows Python's README)
+        assert cmd[-2].endswith("FILE-EXCHANGE-DESCRIPTION.txt")
         calls.append("promotion")
         return next(results)
+
+    def exchange(self, folder):
+        (Path(folder) / "FILE-EXCHANGE-DESCRIPTION.txt").write_text("the MATLAB text\n")
+        return Path(folder) / "FILE-EXCHANGE-DESCRIPTION.txt"
 
     def manifest(self, folder):
         (Path(folder) / "NATIVE-ARCHIVES.txt").write_text("# release %s c_api 1 schema 1\n" % self.version)
@@ -1561,6 +1567,7 @@ def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch)
     monkeypatch.setattr(RC, "run", gh)
     monkeypatch.setattr(RC.Release, "release_assets", lambda self, tag: None)          # not there yet
     monkeypatch.setattr(RC.Release, "release_manifest", manifest)
+    monkeypatch.setattr(RC.Release, "file_exchange_text", exchange)
     monkeypatch.setattr(RC.Release, "manifest_published", lambda self, folder: "its manifest matches the files")
     with pytest.raises(RC.Failed, match="retry the record step"):
         r.step_record()
@@ -1569,8 +1576,9 @@ def test_promotion_retry_does_not_repeat_evidence_or_tags(tmp_path, monkeypatch)
     # (lane w505) main is moved last, by its own method (its own test below): never a real push from a test
     resumed.move_main = lambda: calls.append("main") or "main moved"
     line = resumed.step_record()
-    assert line == ("recorded; the release v%s is on GitHub with mojolearn-%s.mltbx, NATIVE-ARCHIVES.txt, the latest; "
-                    "its manifest matches the files; main moved" % (r.version, r.version))
+    assert line == ("recorded; the release v%s is on GitHub with mojolearn-%s.mltbx, FILE-EXCHANGE-DESCRIPTION.txt, "
+                    "NATIVE-ARCHIVES.txt, the latest; its manifest matches the files; main moved" % (
+                        r.version, r.version))
     assert calls == ["tags", "promotion", "promotion", "main"]
 
 

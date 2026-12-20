@@ -406,19 +406,33 @@ class Publication:
             raise Failed("tags pushed; the candidate %s holds no .mltbx for the release %s (the toolbox step). See "
                          "release-final-download.log and retry the record step" % (self.candidate_tag, tag),
                          kind="infrastructure")
+        files.append(self.file_exchange_text(folder))
         files.append(self.release_manifest(folder))
         rc = run(["gh", "release", "create", tag, "--repo", REPO, "--verify-tag", "--latest",
                   "--title", "Mojolearn %s" % self.version, "--notes",
-                  "Mojolearn %s. The MATLAB toolbox is attached here, and %s: the manifest of this release's native "
+                  "Mojolearn %s. The MATLAB toolbox is attached here, with %s (the text for the toolbox's File "
+                  "Exchange page), and %s: the manifest of this release's native "
                   "archives (which library it is, and the sha256 of each archive), which the R package's "
                   "install_mojolearn() reads. The Python wheels, the native archives, the Homebrew formula and the "
                   "release's evidence are the files of %s, sealed." % (
-                      self.version, NA.MANIFEST_NAME, self.candidate_tag), *files], log, check=False)
+                      self.version, FX.NAME, NA.MANIFEST_NAME, self.candidate_tag), *files], log, check=False)
         if rc:
             raise Failed("tags pushed, but GitHub promotion failed. See release-final.log and retry the record step",
                          kind="infrastructure")
         return "the release %s is on GitHub with %s, the latest; %s" % (
             tag, ", ".join(p.name for p in files), self.manifest_published(folder))
+
+    def file_exchange_text(self, folder):
+        """THE FILE EXCHANGE DESCRIPTION of this release (tools/ops/file_exchange.py), written in FOLDER from the
+        frozen tree's matlab/README.md: the MATLAB text for the "Custom" description of the toolbox's File Exchange
+        page (its "GitHub README" choice shows the repository's README, which is Python's). Returns the file."""
+        try:
+            text = FX.description((self.repo / "matlab" / "README.md").read_text(), self.version)
+        except (OSError, ValueError) as e:
+            raise Failed("the File Exchange description could not be written: %s" % e)
+        out = Path(folder) / FX.NAME
+        out.write_text(text)
+        return out
 
     # ---- THE RELEASE MANIFEST (Andrew, 2026-12-19: the R package pins no library release; docs/release/R.md)
     def release_assets(self, tag):
