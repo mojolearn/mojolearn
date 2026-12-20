@@ -2125,7 +2125,7 @@ def test_get_params_keeps_a_raw_numpy_value_as_given():
     model = ml.RandomForestClassifier(n_estimators=count, max_depth=None)
     assert model.get_params()["n_estimators"] is count and model.max_depth is None
     fraction = np.float64(.5000000000001)
-    gb = ml.GradientBoostingClassifier(feature_fraction=fraction)
+    gb = ml.GradientBoosting(feature_fraction=fraction)  # (lane w520-s4: the CatBoost-named parameter is GradientBoosting's)
     assert gb.get_params()["feature_fraction"] is fraction
     gb.set_params(feature_fraction=.25)
     assert gb.get_params()["feature_fraction"] == .25
