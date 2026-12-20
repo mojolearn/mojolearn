@@ -45,6 +45,8 @@ from gbdt.models.kernel.resident_link import (
     LINK_RAW,
     LINK_SIGMOID,
     LINK_SOFTMAX,
+    LINK_EXP,
+    exp_link_kernel,
     resident_link_kernel,
     resident_stage_kernel,
     STAGE_BLOCK,
@@ -158,6 +160,9 @@ from gbdt.methods.doc_parallel_boosting import (
     make_test_arm,
     model_approx_dim,
     predict,
+    predict_capture,
+    PREDICT_CAPTURE_STAGED,
+    PREDICT_CAPTURE_PER_TREE,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
@@ -4132,6 +4137,96 @@ def predict_multi_floats(
     return out^
 
 
+def _linked_columns(tm: TrainedModel, x_colmajor: List[Float32], n_rows: Int) raises -> List[Float32]:
+    """The model's input columns for the linked predicts: the CTR columns expanded through the model's tables, or the
+    caller's columns as they are (`predict_multi_linked_into` and `predict_capture_linked_into`, one body)."""
+    if len(tm.tensor_ctr_registry.features) != 0 and len(tm.ctr_tables) != 0:
+        raise Error(
+            "combined simple-CTR and tensor-CTR model apply needs a composed"
+            " column plan and is not wired yet"
+        )
+    if len(tm.tensor_ctr_registry.features) != 0 or len(tm.ctr_tables) != 0 or (
+        not tm.combination_ctrs.is_empty()
+    ):
+        return _expand_model_columns(tm, x_colmajor, n_rows)
+    return x_colmajor.copy()
+
+
+def predict_capture_linked_into(
+    ctx: DeviceContext,
+    tm: TrainedModel,
+    x_colmajor: List[Float32],
+    n_rows: Int,
+    link_mode: Int,
+    capture: Int,
+    n_stages: Int,
+    dst: MutPointer[Float32, MutUntrackedOrigin],
+) raises -> Int:
+    """THE CAPTURED PREDICT (lane w520-s4a; the scikit-learn classes' staged_* and apply,
+    gbdt/models/kernel/stage_capture.mojo): `predict_multi_linked_into` with the cursor captured after every tree
+    (`capture` PREDICT_CAPTURE_STAGED or PREDICT_CAPTURE_PER_TREE, `n_stages` stages), then ONE link launch over the
+    n_rows * n_stages captured rows (RAW, SOFTMAX, SIGMOID, or the exponential link), so `dst` is row-major
+    [row][stage][width]: rows x (n_stages * width) float32 words. One pass over the trees, one download. Returns the
+    width of one stage."""
+    var approx_dim = model_approx_dim(tm.model)
+    var width = approx_dim
+    if link_mode == LINK_SOFTMAX:
+        width = approx_dim + 1
+    elif link_mode != LINK_RAW and link_mode != LINK_SIGMOID and link_mode != LINK_EXP:
+        raise Error("predict_capture_linked_into: link mode " + String(link_mode) + " is not RAW, SOFTMAX, SIGMOID or EXP")
+    if n_rows <= 0 or n_stages < 1:
+        raise Error("predict_capture_linked_into: n_rows and n_stages must be positive")
+    var expanded_x = _linked_columns(tm, x_colmajor, n_rows)
+    var cindex = _build_cindex_from_floats(
+        ctx, expanded_x, n_rows, tm.borders, tm.fold_counts,
+        tm.nan_treatment,
+    )
+    var cursor = ctx.enqueue_create_buffer[DType.float32](max(1, approx_dim * n_rows))
+    var virtual_rows = n_rows * n_stages
+    var stage = ctx.enqueue_create_buffer[DType.float32](max(1, approx_dim * virtual_rows))
+    if capture == PREDICT_CAPTURE_STAGED:
+        predict_capture[PREDICT_CAPTURE_STAGED](
+            tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot,
+        )
+    elif capture == PREDICT_CAPTURE_PER_TREE:
+        predict_capture[PREDICT_CAPTURE_PER_TREE](
+            tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot,
+        )
+    else:
+        raise Error("predict_capture_linked_into: capture " + String(capture) + " is not STAGED or PER_TREE")
+    var d_out = ctx.enqueue_create_buffer[DType.float32](virtual_rows * width)
+    var link_blocks = min((virtual_rows + LINK_BLOCK - 1) // LINK_BLOCK, 65535)
+    if link_mode == LINK_EXP:
+        ctx.enqueue_function[exp_link_kernel](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    else:
+        var d_u64 = ctx.enqueue_create_buffer[DType.uint64](1)
+        var d_i64 = ctx.enqueue_create_buffer[DType.int64](1)
+        ctx.enqueue_function[resident_link_kernel](
+            stage.unsafe_ptr(),
+            d_out.unsafe_ptr(),
+            d_u64.unsafe_ptr(),
+            d_i64.unsafe_ptr(),
+            Int32(virtual_rows), Int32(approx_dim), Int32(link_mode),
+            Int32(0), Int32(0),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+        ctx.synchronize()
+        _ = d_u64^
+        _ = d_i64^
+    ctx.enqueue_copy(dst_ptr=dst, src_buf=d_out)
+    ctx.synchronize()
+    # past the drain (step-33 race class)
+    _ = cursor^
+    _ = stage^
+    _ = d_out^
+    _ = cindex^
+    _ = len(expanded_x)
+    return width
+
+
 def predict_multi_linked_into(
     ctx: DeviceContext,
     tm: TrainedModel,
@@ -4156,18 +4251,7 @@ def predict_multi_linked_into(
             "predict_multi_linked_into: link mode " + String(link_mode)
             + " is not RAW, SOFTMAX or SIGMOID"
         )
-    var expanded_x: List[Float32]
-    if len(tm.tensor_ctr_registry.features) != 0 and len(tm.ctr_tables) != 0:
-        raise Error(
-            "combined simple-CTR and tensor-CTR model apply needs a composed"
-            " column plan and is not wired yet"
-        )
-    if len(tm.tensor_ctr_registry.features) != 0 or len(tm.ctr_tables) != 0 or (
-        not tm.combination_ctrs.is_empty()
-    ):
-        expanded_x = _expand_model_columns(tm, x_colmajor, n_rows)
-    else:
-        expanded_x = x_colmajor.copy()
+    var expanded_x = _linked_columns(tm, x_colmajor, n_rows)
     var cindex = _build_cindex_from_floats(
         ctx, expanded_x, n_rows, tm.borders, tm.fold_counts,
         tm.nan_treatment,

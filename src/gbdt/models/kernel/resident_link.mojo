@@ -197,3 +197,35 @@ def resident_link_kernel(
             if m == LINK_CLASSES_OVA:
                 out_i64[r] = Int64(best)
         r += stride
+
+
+#: The exponential link (lane w520-s4a): HistGradientBoostingRegressor(loss='poisson')'s prediction, exp of the raw
+#: score (scikit-learn's HalfPoissonLoss log link). A kernel of its own, not a mode of `resident_link_kernel`, so no
+#: kernel chooses among more float formulas by a run-time code (AGENTS.md part 6). The host twin is
+#: gbdt/host/gbdt_host_entries_impl.mojo `_entry_exp` (the same soft binary64 exp, rounded to float32 with flush).
+comptime LINK_EXP = 7
+
+
+@always_inline
+def exp_link_value(raw: Float32) -> Float32:
+    """exp(raw) in soft binary64, rounded to float32 with the flush the other links take: the one body of the host
+    and the device column."""
+    return _f32_out(sf64_exp(sf64_from_f32(raw)))
+
+
+def exp_link_kernel(
+    cursor: MutPointer[Float32, MutAnyOrigin],
+    out_f32: MutPointer[Float32, MutAnyOrigin],
+    n_rows: Int32,
+    dim: Int32,
+):
+    """Row-major exp of a plane-major cursor: `out[r * dim + k] = exp(cursor[k * n_rows + r])`. One thread per row,
+    grid-stride."""
+    var n = Int(n_rows)
+    var d = Int(dim)
+    var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(block_dim.x) * Int(grid_dim.x)
+    while r < n:
+        for k in range(d):
+            out_f32[r * d + k] = exp_link_value(cursor[k * n + r])
+        r += stride

@@ -113,9 +113,10 @@ from gbdt.train import (
     model_input_features,
     predict_floats,
     predict_multi_linked_into,
+    predict_capture_linked_into,
     train,
 )
-from gbdt.models.kernel.resident_link import LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX
+from gbdt.models.kernel.resident_link import LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX, LINK_EXP
 from core.fit_loop_clock import FitLoop
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 
@@ -275,6 +276,15 @@ def gbdt_fit_two_level_feature_freq(
 comptime PREDICT_RAW = 0
 comptime PREDICT_SOFTMAX = 1
 comptime PREDICT_SIGMOID = 2
+#: (lane w520-s4a) the exponential link (HistGradientBoostingRegressor(loss='poisson')), and THE CAPTURE WORDS of the
+#: mode: bits 0-3 the link (RAW, SOFTMAX, SIGMOID, EXP), bits 4-7 the capture (gbdt/methods/doc_parallel_boosting.mojo
+#: PREDICT_CAPTURE_STAGED 1, PREDICT_CAPTURE_PER_TREE 2; 0 the ordinary predict), bits 8 and up the stage count:
+#: `predict_capture_linked_into`, rows x (stages x width) row-major. The host image decodes the same words
+#: (gbdt/mojolearn_gbdt_host_run.mojo `gbdt_predict_multi_run`).
+comptime PREDICT_EXP = 4
+comptime PREDICT_LINK_MASK = 15
+comptime PREDICT_CAPTURE_SHIFT = 4
+comptime PREDICT_STAGES_SHIFT = 8
 
 
 @fieldwise_init
@@ -767,6 +777,28 @@ def gbdt_predict_multi(
     xs.resize(n_x, Float32(0.0))
     unsafe_memcpy(dest=xs.unsafe_ptr(), src=x, count=n_x)
 
+    # lane w520-s4a: the capture words (`PREDICT_CAPTURE_SHIFT`): the captured predict with its link, one pass over
+    # the trees; a probability link needs a multi-dimensional model as below
+    var capture = (mode >> PREDICT_CAPTURE_SHIFT) & PREDICT_LINK_MASK
+    var link = mode & PREDICT_LINK_MASK
+    if capture != 0 or link == PREDICT_EXP:
+        var n_stages = mode >> PREDICT_STAGES_SHIFT
+        if capture == 0:
+            n_stages = 1
+            capture = 1  # the exponential link of the whole model: its one stage is the predict
+        if (link == PREDICT_SOFTMAX or link == PREDICT_SIGMOID) and dim < 2:
+            raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
+                + String(dim))
+        var link_code = LINK_RAW
+        if link == PREDICT_SOFTMAX:
+            link_code = LINK_SOFTMAX
+        elif link == PREDICT_SIGMOID:
+            link_code = LINK_SIGMOID
+        elif link == PREDICT_EXP:
+            link_code = LINK_EXP
+        elif link != PREDICT_RAW:
+            raise Error("gbdt_predict_multi: unknown link " + String(link))
+        return predict_capture_linked_into(ctx, tm, xs, n_rows, link_code, capture, n_stages, out_preds)
     # lane/cpu3-gbdt-b: the reshape and the link on the device, written
     # straight into the caller's buffer (`predict_multi_linked_into`); the
     # host copy loops and the host softmax / sigmoid are gone
