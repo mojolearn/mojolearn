@@ -178,7 +178,7 @@ def test_a_first_build_compiles_everything_checks_every_unit_and_a_second_commit
     assert "verify metal: 2 taken, 0 run (lanes 5 taken, 0 run)" in r.stdout
     assert git(tree, "rev-parse", "HEAD") == world["second"] and not (tree / "left-over.txt").exists()
     assert not (tree / "stale-generated.mojo").exists() and (tree / ".pixi").is_dir()
-    assert "--reuse-unchanged" in calls(world)[5]
+    assert "--reuse-unchanged" in calls(world)[6]   # host, metal, then the check
     assert "priors 1 (box 1, R2 0, tree 0)" in (out2 / "builds.txt").read_text()
 
 
@@ -188,7 +188,7 @@ def test_the_release_leaves_the_mac_check_to_smoke_macos(world):
     out = world["tmp"] / "evidence" / "release"
     r = run(world, world["first"], out, APPLE_RELEASE_CHECK="0", STUB_COLUMN_RC="1")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert [ln.split()[0:3] for ln in calls(world)] == [["build", "metal", "identical"], ["build", "host", "identical"],
+    assert [ln.split()[0:3] for ln in calls(world)] == [["build", "host", "identical"], ["build", "metal", "identical"],
                                                         ["build", "metal", "fast"]]
     assert "verify metal: not run here (APPLE_RELEASE_CHECK=0" in (out / "builds.txt").read_text()
     assert (out / "status").read_text().startswith("done ") and not (out / "pre-gate").exists()
@@ -200,7 +200,7 @@ def test_a_red_check_is_red_after_the_libraries_are_built(world):
     assert r.returncode == 1
     assert "the Mac GPU check is red (rc 1)" in r.stdout
     assert (out / "status").read_text().startswith("FAILED: the Mac GPU check")
-    assert [ln.split()[1] for ln in calls(world) if ln.startswith("build")] == ["metal", "host", "metal"]
+    assert [ln.split()[1] for ln in calls(world) if ln.startswith("build")] == ["host", "metal", "metal"]
     # (audit w504a) a red check stores no record: the next run takes nothing from it
     assert not (world["tmp"] / "records").exists() and not (out / "macos-libs.txt").exists()
 
