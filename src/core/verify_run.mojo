@@ -1081,7 +1081,7 @@ def _batch_check(handle: Int, family: Int, index: Int, m: Int, lane: VerifyLane,
 
 
 def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool,
-                        held: List[Int], mut judged: VerifyJudged) raises -> String:
+                        held: List[Int], mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """The lane's state `handle` fitted on its fixture (`_fixture_fit`; lane VERIFY-COVER: no fit when the lane has no
     FIT method), then the digest of the fitted state through mojolearn_member_digest, or (lane VERIFY-COVER) of its one
     call's RESULT (`_call_digest`), or (interface version 13) of its MULTI-CALL run (`_calls_digest`): every step
@@ -1113,14 +1113,22 @@ def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: Verif
         # (lane verify-in-core round 2: a lane whose files take the tamper, `_lane_files`, reads its moved word there)
         raise Error("ValueError: " + _WORDS + lane.name + " reads no input word to tamper with")
     if multi:
-        # (THE ANSWER: judged only when the LANE's run is not tampered, wherever its tamper landed)
+        # (THE ANSWER: judged only when the LANE's run is not tampered, wherever its tamper landed; a lane with riders
+        # has no multi-call form: tools/ops/gen_verify_table.py `check_riders`)
         return _calls_digest(lane, handle, held, tamper and not tampered, not tamper, judged)
+    var digest: String
     if not calls:
-        var fitted = verify_c_digest(_family_of(handle), handle)
+        digest = verify_c_digest(_family_of(handle), handle)
         if not tamper and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
             _attributes_judge(lane, handle, judged)  # THE ANSWER: the fitted attributes' shapes, after the digest
-        return fitted^
-    return _call_digest(handle, index, lane, fx, tamper and not tampered, held, not tamper, judged)
+    else:
+        digest = _call_digest(handle, index, lane, fx, tamper and not tampered, held, not tamper, judged)
+    if len(riders.lanes) > 0:
+        # lane w520-v1 (B3): THE RIDERS' calls on this one fit, after the owner's own digest; the tamper already
+        # reached them when the fit moved a word, or when the owner's call read the X it moved
+        var bumped = tampered or (tamper and calls and lane.call_input != VERIFY_INPUT_NONE)
+        _riders_run(handle, index, fx, tamper, bumped, held, riders)
+    return digest^
 
 
 def _set_params(handle: Int, lane: VerifyLane) raises:
@@ -4138,7 +4146,7 @@ comptime _ROUNDTRIP_SKIP = 2
 
 
 def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
-                      mut judged: VerifyJudged) raises -> String:
+                      mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """One estimator lane's digest (module note), every step through the C functions (`_estimator_state`,
     `_fixture_fit_digest`, mojolearn_member_free), its state (and its earlier makes) freed on every path. `made`: the
     lane's state already made by `_estimator_state` and not yet fitted (the pool's GIL_FREE probe hands it over: lane
@@ -4169,7 +4177,7 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int,
         family = _family_of(handle)
         # lane AUDIT-VERIFY: the fixture is read inside the try (a refused fixture left the made state in the table)
         var fx = verify_fixture(lane.fixture)
-        digest = _fixture_fit_digest(handle, index, lane, fx, tamper, held, judged)
+        digest = _fixture_fit_digest(handle, index, lane, fx, tamper, held, judged, riders)
         if lane.roundtrip:
             # lane verify-in-core: the old `model` part, on the verify's own thread (_ROUNDTRIP_*)
             if roundtrip == _ROUNDTRIP_NOW:
@@ -4332,12 +4340,19 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged) r
     else (no numeric array) the first fitted make's inputs (`_makes`). Lane w110-verify-c-interface: a lane
     makes its states, runs its calls and calls the function through the C functions, as a caller does. THE ANSWER: an
     untampered run's call is judged against the lane's expectations into `judged` (`_function_digest_with`)."""
+    var none = VerifyRiders()  # (lane w520-v1: no riders; one empty record)
+    return _function_digest_riders(lane, tamper, judged, none)
+
+
+def _function_digest_riders(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
+                            mut riders: VerifyRiders) raises -> String:
+    """`_function_digest` with the owner's riders (lane w520-v1, THE RIDERS: each reads one make after the run)."""
     var arrays = lane.arrays.copy()  # this run's own bytes (a tamper changes them)
-    return _function_digest(lane, tamper, judged, arrays)
+    return _function_digest(lane, tamper, judged, arrays, riders)
 
 
 def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
-                     mut arrays: List[VerifyArray]) raises -> String:
+                     mut arrays: List[VerifyArray], mut riders: VerifyRiders) raises -> String:
     """`_function_digest` over `arrays`, the caller's copy of the lane's arrays (index for index; a tamper changes
     them in place). A resident lane's two executions in its scope pass ONE copy (`_lane_digest_kept`): a caller of
     the scope hands the same buffers again, so the second execution can find the inputs the first kept."""
@@ -4351,18 +4366,27 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
         _bump_value(bumped_values, lane.keys, lane.tamper_value, lane.bump, lane.name)
         by_value = True
         tampered = True
+    # lane w520-v1 (B5): THE TAMPER'S CALL of a function lane (VerifyCall.tamper, as an estimator lane's multi-call
+    # form reads it; no function lane marked one before): only that call's first array word moves, so a lane whose
+    # rider digests a make that call fits sees the moved input; no array of the function's own and no make moves
+    var marked = -1
+    if not tampered:
+        for c in range(len(lane.calls)):  # small-loop(the lane's calls: a few)
+            if lane.calls[c].tamper:
+                marked = c
+                break
     for k in range(len(arrays)):  # small-loop(the lane's arrays: a few)
         if len(lane.arrays[k].bytes) == 0:
             # an empty array is GIVEN with no elements (the C smoke passes a non-NULL address): one zero word to
             # point at, never read (its extents say 0 elements); a shared copy has it from the first execution
             if len(arrays[k].bytes) == 0:
                 arrays[k].bytes = List[UInt8](length=16, fill=UInt8(0))
-        elif not tampered:
+        elif not tampered and marked < 0:
             var width = _element_width(arrays[k].dtype)
             if width > 0 and len(arrays[k].bytes) >= min(width, 8):
                 _bump_bytes(arrays[k].bytes, width, lane.bump, arrays[k].dtype)
                 tampered = True
-    if not tampered and not _makes_fit(lane) and len(lane.calls) == 0:
+    if not tampered and marked < 0 and not _makes_fit(lane) and len(lane.calls) == 0:
         raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
     if len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0 and len(lane.file_names) == 0:
         if by_value:
@@ -4374,7 +4398,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
     var written = List[String]()  # misc-a2 W-VERIFY-SAVE: the files this run wrote (removed after the call)
     try:
         written = _lane_files(lane, tamper)  # lane leftovers3: the lane's own files, before its makes read them
-        _makes(lane, held, not tampered, arrays)
+        _makes(lane, held, not tampered and marked < 0, arrays)  # (lane w520-v1: not when a call is marked)
         var keys = lane.keys.copy()
         var values: List[SchemaValue]
         if by_value:
@@ -4404,13 +4428,23 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
             var outs = List[Int]()
             var fields = List[ResultArray]()  # lane verify-in-core round 2: kept RESULT fields a ref array reads
             var call_tampered = tampered or _makes_fit(lane)  # the calls' first float32 word when nothing else took it
+            var marked_done = False  # lane w520-v1: the marked call moved its word
             for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
-                var done = _run_lane_call(lane, c, 0, held, outs, fields, call_tampered)
+                var t = call_tampered
+                if marked >= 0:
+                    t = c != marked  # lane w520-v1: only the marked call takes the tamper (True: no bump here)
+                var done = _run_lane_call(lane, c, 0, held, outs, fields, t)
+                if marked < 0:
+                    call_tampered = t
+                elif c == marked:
+                    marked_done = t
                 for k in range(len(done.made)):  # small-loop(the states one call made: one)
                     minted.append(done.made[k])
                 var call_bufs = List[List[UInt8]]()
                 swap(call_bufs, done.bufs)
                 kept_bufs.append(call_bufs^)
+            if marked >= 0:
+                call_tampered = marked_done
             if not call_tampered:
                 raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
             for s in range(len(lane.ref_keys)):  # small-loop(the function's values naming call products)
@@ -4419,6 +4453,8 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
                     raise Error("RuntimeError: " + _WORDS + lane.name + " names no product of call " + String(r))
                 _append_product(keys, values, lane.ref_keys[s], outs[r])  # lane nn1b: a state as an ESTIMATOR
         digest = _function_digest_with(lane, keys, values, arrays, held, not tamper, judged)
+        if len(riders.lanes) > 0:
+            _function_riders(held, riders)  # lane w520-v1 (B3/B5): each rider's make, after the owner's run
         _ = len(kept_bufs)
     except error:
         _free_held(minted)
@@ -4838,11 +4874,12 @@ def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     lane's unfitted state made earlier (taken over and freed on every path), 0 none."""
     var none = 0
     var judged = VerifyJudged()  # (the multi-GPU evidence compares digests only)
-    return _lane_digest_kept(lane, tamper, made, _ROUNDTRIP_NOW, none, judged)
+    var no_riders = VerifyRiders()  # (lane w520-v1: a run outside the front carries no riders)
+    return _lane_digest_kept(lane, tamper, made, _ROUNDTRIP_NOW, none, judged, no_riders)
 
 
 def _lane_digest_kept(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
-                      mut judged: VerifyJudged) raises -> String:
+                      mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """`made`: an estimator lane's unfitted state made earlier (taken over and freed on every path), 0 none. A
     resident lane (lane doors-device, P1: VerifyLane.resident) runs whole inside a caller-held resident scope opened
     on its thread with floor 0 (core/resident_scope.mojo), closed on every path: its fit and calls read their inputs
@@ -4851,7 +4888,7 @@ def _lane_digest_kept(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int,
     pool, so its two runs take the caller's word). `judged`: THE ANSWER of the run that gives the digest (a resident
     lane's: both of its runs, each judged when untampered)."""
     if not lane.resident:
-        return _lane_digest_run(lane, tamper, made, roundtrip, kept, judged)
+        return _lane_digest_run(lane, tamper, made, roundtrip, kept, judged, riders)
     var scope = resident_open(0)
     var digest = String("")
     try:
@@ -4897,18 +4934,20 @@ def _lane_digest_run_shared(lane: VerifyLane, tamper: Bool, made: Int, roundtrip
     """A resident lane's run in its scope: a function lane (not a refusal) over `arrays`, the copy both of its runs
     share; any other lane as `_lane_digest_run`."""
     if lane.kind == VERIFY_KIND_FUNCTION and lane.expect_refusal.byte_length() == 0:
-        return _function_digest(lane, tamper, judged, arrays)
-    return _lane_digest_run(lane, tamper, made, roundtrip, kept, judged)
+        var no_riders = VerifyRiders()  # (a resident lane has no riders: tools/ops/gen_verify_table.py check_riders)
+        return _function_digest(lane, tamper, judged, arrays, no_riders)
+    var none_riders = VerifyRiders()
+    return _lane_digest_run(lane, tamper, made, roundtrip, kept, judged, none_riders)
 
 
 def _lane_digest_run(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
-                     mut judged: VerifyJudged) raises -> String:
+                     mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """`_lane_digest_kept`'s body (the lane's run, a resident lane's inside its scope)."""
     if lane.expect_refusal.byte_length() > 0:
         return _refusal_digest(lane, tamper, made, roundtrip, kept, judged)
     if lane.kind == VERIFY_KIND_FUNCTION:
-        return _function_digest(lane, tamper, judged)
-    return _estimator_digest(lane, tamper, made, roundtrip, kept, judged)
+        return _function_digest_riders(lane, tamper, judged, riders)
+    return _estimator_digest(lane, tamper, made, roundtrip, kept, judged, riders)
 
 
 def _refusal_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
@@ -4929,7 +4968,8 @@ def _refusal_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, m
         if lane.kind == VERIFY_KIND_FUNCTION:
             _ = _function_digest(lane, tamper, inner)
         else:
-            _ = _estimator_digest(lane, tamper, made, roundtrip, fitted, inner)
+            var no_riders = VerifyRiders()  # (a refusal lane has no riders: tools/ops/gen_verify_table.py check_riders)
+            _ = _estimator_digest(lane, tamper, made, roundtrip, fitted, inner, no_riders)
     except error:
         words = String(error)
     _free_handle(fitted)  # (0 unless the run was not refused and kept its state: nothing to round trip)
