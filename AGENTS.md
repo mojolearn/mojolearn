@@ -235,6 +235,11 @@ especially if results would change between cpu and gpu vendors if not for our wo
   CPU-only wheel, on whatever machine is free and at hand (the laptop, a GitHub runner, the CPU side of a box). It
   does not have to be first and does not have to be GitHub. The GPU columns are checked against it. The public
   contract sentence stays about the three GPU vendors.
+- **Two CPU architectures at the release (Andrew, 2026-12-21).** The release verifies the CPU library on x86-64
+  Linux and on Apple Arm (the macOS package's CPU library), both against the SAME references, in parallel, on free
+  GitHub runners. The Arm run records no references of its own: a test that differs from the x86 reference on Arm
+  is a bug to fix in code. It is a run of the sealed macOS files, never a build on the runner, and it adds nothing
+  to a GPU vendor's one verification.
 - Never accept a vendor-specific reference column to hide a disagreement, and never regenerate expected hashes from
   a failing vendor to make it pass (Andrew, 2026-10-29). A mismatch is a bug to fix in code.
 - **Evidence is stored once, in this repository, and overwritten every time (Andrew, 2026-12-13: "i only care about
