@@ -568,8 +568,8 @@ def test_rank3_output_construct_input_by_name_and_construct_with():
 
 def test_python_names_keep_every_legal_name_and_rename_only_illegal_ones():
     assert pt.py_name("n_features_in_", "attribute") == "n_features_in_"
-    assert pt.py_name("SmallByteLanguageModelTrainer.parameter_registry", "function") == \
-        "SmallByteLanguageModelTrainer__parameter_registry"
+    assert pt.py_name("LanguageModelTrainer.parameter_registry", "function") == \
+        "LanguageModelTrainer__parameter_registry"
     assert pt.py_name("conv1.weight_", "attribute") == "conv1__weight_"
     assert pt.py_name("lambda", "keyword") == "lambda_"
     assert pt.py_name("3d", "attribute") == "n3d"

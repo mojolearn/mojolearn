@@ -1102,7 +1102,7 @@ def python_functions(plans, estimator_names):
             continue
         names[(f["module"], f["name"])] = f["path"]
         out.append(f)
-    # lane owed-py (audit fix-py-conf: SmallByteLanguageModelTrainer.parameter_registry answered in
+    # lane owed-py (audit fix-py-conf: LanguageModelTrainer.parameter_registry answered in
     # "LanguageModelTrainer.parameter_registry()"'s words): a public alias's class-level method whose target class has
     # the same method is that method in Python, where the alias IS the target class (`Alias = Target`); attaching the
     # alias's def too replaced the target's. Listed with its reason, never silently dropped
@@ -2317,7 +2317,7 @@ def _class_body(e):
         signature = signature.replace("self", "self, %s" % construct, 1)
     out.append("    def __init__(%s):" % signature)
     # lane integ2 (lm2b GEN 3, the one "delivered_by"): a value whose DICT form is that method's named array block
-    # (SmallByteLanguageModelTrainer(parameters={name: tensor})): the dict is sent as None at NEW, then handed to the
+    # (LanguageModelTrainer(parameters={name: tensor})): the dict is sent as None at NEW, then handed to the
     # method once (a refusal of the second call frees the state, `_construct_with`)
     dict_by = [(p["name"], next((m for m in e["offered_methods"] if m["name"] == p["delivered_by"]), None))
                for p in params if p.get("delivered_by") and p.get("reading") not in ("named_arrays", "held_arrays")]
@@ -2476,7 +2476,7 @@ def _class_body(e):
                 "        return %s(self, other)" % cls]
     if isinstance(e.get("python_value_object"), str):
         # lane deleted-api-audit (the manifest's "python_value_object": the parent class's name): an immutable SPEC
-        # record compared and hashed by its parameters, one value with its aliases (the old ByteLanguageModelConfig.
+        # record compared and hashed by its parameters, one value with its aliases (the old LanguageModelConfig.
         # __eq__ / __hash__, bindings/mojolearn/_byte_lm_config.py:90-94 at e8b04101e1^); read once per comparison
         out += ["", "    _VALUE_OF = %r" % e["python_value_object"], "",
                 "    def __eq__(self, other):",
@@ -2766,7 +2766,7 @@ def _estimators_lines(plans):
     for e in estimators:
         if e.get("public_alias_of"):
             # parity-nn W-NN15 (lane parity): a public alias is the target class itself under a second name
-            # (`LanguageModelTrainer = SmallByteLanguageModelTrainer`; GPT2Tokenizer warns: DEPRECATED below)
+            # (`LanguageModelTrainer = LanguageModelTrainer`; GPT2Tokenizer warns: DEPRECATED below)
             out += ["", "%s = %s" % (e["name"], e["public_alias_of"])]
             continue
         out.append("")

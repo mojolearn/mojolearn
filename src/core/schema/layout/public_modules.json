@@ -58,7 +58,7 @@
     "BisectingKMeans": [
       "cluster"
     ],
-    "ByteLanguageModelConfig": [
+    "LanguageModelConfig": [
       "language_model"
     ],
     "CCA": [
@@ -691,7 +691,7 @@
     "SkewedChi2Sampler": [
       "kernel_approximation"
     ],
-    "SmallByteLanguageModelTrainer": [
+    "LanguageModelTrainer": [
       "language_model"
     ],
     "Sobol": [

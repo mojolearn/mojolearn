@@ -118,20 +118,12 @@ INDIRECT = {
     "mojolearn.MultivariateNormalModel": ("algos/bayes-mcmc-nuts", "the target MCMC(NUTS(MultivariateNormalModel))"
                                                                    ".run() evaluates inside the lane's clock"),
     "mojolearn.NUTS": ("algos/bayes-mcmc-nuts", "the sampler MCMC(NUTS(...)).run() runs inside the lane's clock"),
-    "mojolearn.SmallByteLanguageModelTrainer": ("neural/lm-train-step", "the same class as LanguageModelTrainer "
-                                                                        "(capi doc), the class the lane trains"),
-    "mojolearn.GPT2Tokenizer": ("algos/bpe-encode", "the deprecated former name of BpeTokenizer (the same class, "
-                                                    "capi doc), the tokenizer the lane encodes with"),
-    "mojolearn.matmul": ("neural/gemm", "the top-level spelling of linalg.matmul: the same identical fp32 GEMM "
-                                        "(profile mojolearn.identical.gemm.fp32.v1) the lane times"),
     "mojolearn.lowbit.widen_bf16": ("algos/lowbit-from-bf16", "the same entry as linalg.from_bf16 "
                                                               "(gemm/linalg_fn_entry.mojo _widen), which the lane times"),
     "mojolearn.lowbit.materialize_one": ("algos/lowbit-from-bf16", "bfloat16 bits widen by LIN_OP_FROM_BF16 (this "
                                          "lane), int8 codes by LIN_OP_DEQUANTIZE_INT8 (algos/lowbit-dequantize-int8)"),
     "mojolearn.lowbit.unpack": ("algos/lowbit-from-bf16", "materialize_one over each tensor of the dict: "
                                 "LIN_OP_FROM_BF16 (this lane) or LIN_OP_DEQUANTIZE_INT8 (algos/lowbit-dequantize-int8)"),
-    "mojolearn.lowbit.materialize": ("algos/lowbit-from-bf16", "lowbit.unpack under its other name (the same "
-                                                               "entry, operation 28)"),
     "mojolearn.lowbit.pack_one": ("algos/lowbit-to-bf16", "fmt 'bfloat16' is LIN_OP_TO_BF16 (this lane), fmt "
                                   "'int8' LIN_OP_QUANTIZE_INT8 (algos/lowbit-quantize-int8)"),
     "mojolearn.lowbit.pack": ("algos/lowbit-to-bf16", "pack_one over each 2-D tensor of the dict: LIN_OP_TO_BF16 "
@@ -168,7 +160,7 @@ NOT_MEASURED = (
     # (the `mojolearn.Host*Scaler` row left 2026-12-17, lane w470: HostStandardScaler and HostMinMaxScaler were deleted)
     ("mojolearn.*.from_arrays", "makes a model from its saved arrays: loading, no fit or predict to race"),
     ("mojolearn.*.from_text", "makes a model from its text: loading, no fit or predict to race"),
-    ("mojolearn.SmallByteLanguageModelTrainer.for_inference*", "makes a model from trained parameters: loading, no fit "
+    ("mojolearn.LanguageModelTrainer.for_inference*", "makes a model from trained parameters: loading, no fit "
                                                                 "or predict to race"),
     # no peer library implements it
     ("mojolearn.resample.monte_carlo_integrate", "no pinned library has a plain seeded Monte Carlo integrator "
@@ -456,10 +448,10 @@ def api_inventory(root=REPO):
     mojolearn.<path> (its module path: signal.lfilter, adapters.h5ad.read_h5ad), each function's bare name an alias
     when no other public name ends with it. Reads only the committed JSON (standard library).
 
-    One function served under two paths (the same name, doc and signature: causal.uplift_curve and the top-level
-    uplift_curve, pharmacometrics.expm and linalg.expm) is ONE public name: the first path in the JSON is its row
+    One function served under two paths (the same name, doc and signature; there were such twins until lane w520-d1
+    deleted them, plan NO_DUPLICATES T1, T4) is ONE public name: the first path in the JSON is its row
     and the other path an alias of it, so a lane that calls either spelling covers it (lane old-python-tools
-    2026-12-08). Same-named functions whose doc or signature differ (linalg.matmul and matmul, linalg.to_bf16 and
+    2026-12-08). Same-named functions whose doc or signature differ (linalg.to_bf16 and
     linalg_fast.to_bf16, resample.bootstrap and parallel_classical.bootstrap) stay separate rows."""
     with open(Path(root, API_JSON)) as fh:
         doc = json.load(fh)

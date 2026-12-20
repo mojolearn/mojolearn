@@ -1369,7 +1369,7 @@ function _construct_any(@nospecialize(T::Type), cls::String, @nospecialize(trees
                         @nospecialize(extra);
                         entry::Union{Nothing,String} = nothing, block = nothing, x = nothing,
                         held = _UNSET, held_name::String = "", lift = nothing, fits::Bool = false)
-    # lane wire-gen (C56): a NAMED CONSTRUCTOR makes a state of N by the entry's name ("BpeTokenizer.from_ranks_file"),
+    # lane wire-gen (C56): a NAMED CONSTRUCTOR makes a state of N by the entry's name ("BpeTokenizer.from_files"),
     name = entry === nothing ? cls : entry
     v = _Named()
     params = Pair{Symbol,Any}[]
@@ -1501,7 +1501,7 @@ end
 # array) as (the value sent at NEW: not sent, the block's key => array pairs); any other value as (itself, no block).
 # ABI 15 (lane adapters-thin, K7 row 35): the arrays go AS GIVEN, the named block; the core counts and delivers them.
 # (Deleted: the Dict of element counts sent as the param's value.)
-# (wave 17, julia.log p3lm2_refusals / p1c2 trainer: "SmallByteLanguageModelTrainer.__init__() missing 1 required
+# (wave 17, julia.log p3lm2_refusals / p1c2 trainer: "LanguageModelTrainer.__init__() missing 1 required
 # positional argument: 'parameters'": the value at NEW is the DICT naming what the block holds, each name its element
 # count, as python_capi `_delivered_block` sends it (an array: {key: its length}); it was left unset, so the core saw
 # no parameters. Layout only: names and sizes.)

@@ -31,7 +31,7 @@ THE NAME RULE (one rule, collisions refused in words):
   - a parameter keeps its Python name as a keyword (a Julia reserved word is written var"name");
   - EVERY generated name goes through ONE function, names.ident("julia", name, kind) (adapter_templates/names.py;
     lane adapter-names, 2026-12-09): a dotted core name (a class-scoped function `Class.method`) joins its parts with
-    "_" (`SmallByteLanguageModelTrainer_parameter_registry`: Julia exported the dotted name as written and the package
+    "_" (`LanguageModelTrainer_parameter_registry`: Julia exported the dotted name as written and the package
     did not parse); a reserved word is written var"name" where it is a keyword argument or a NamedTuple key, and
     takes "_" after it anywhere else (Session's methods `where` and `outer`: `where_`, `outer_`); the generated docs
     of a renamed definition give its core name;
@@ -1637,7 +1637,7 @@ def function_slot(f):
 
 def function_doc(f):
     """A function's docstring paragraph, with its core name where the name rule renamed it (the seed:
-    `SmallByteLanguageModelTrainer_parameter_registry`: "Its core name is `SmallByteLanguageModelTrainer.
+    `LanguageModelTrainer_parameter_registry`: "Its core name is `LanguageModelTrainer.
     parameter_registry`.")."""
     return " ".join([doc_line(f["doc"])] + renamed_doc(f["name"], "function"))
 

@@ -13945,7 +13945,7 @@
   },
   {
    "name": "fn972_bpe_unknown_device_in_the_shared_words",
-   "fixture": "test_parity_device_words.py:509-545 (archive) test_bpe_unknown_device_is_refused_in_the_shared_words (identical libraries): BpeTokenizer(MISSING_FILE), BpeTokenizer.from_ranks_file(MISSING_FILE), BpeTokenizer.from_files(MISSING_FILE, MISSING_FILE) and BpeVocabularyTrainer(vocab_size=300) with device 'tpu' / 0 refused 'device must be ..., got ' (the from_token_bytes and trained.tokenizer arms pass a list of 256 byte strings: FORM NEEDED in the lane RESULT) (checks-fn 972)",
+   "fixture": "test_parity_device_words.py:509-545 (archive) test_bpe_unknown_device_is_refused_in_the_shared_words (identical libraries): BpeTokenizer(MISSING_FILE), BpeTokenizer.from_files(MISSING_FILE, MISSING_FILE) and BpeVocabularyTrainer(vocab_size=300) with device 'tpu' / 0 refused 'device must be ..., got ' (the from_token_bytes and trained.tokenizer arms pass a list of 256 byte strings: FORM NEEDED in the lane RESULT) (checks-fn 972)",
    "column": "identical",
    "calls": [
     {
@@ -13986,48 +13986,6 @@
       ]
      },
      "as": "$b",
-     "refusal": {
-      "contains": "device must be 'gpu', 'cpu' or None, got "
-     }
-    },
-    {
-     "make": {
-      "estimator": "BpeTokenizer.from_ranks_file",
-      "construct": [
-       {
-        "param": "path",
-        "kind": "str",
-        "value": "vdf-parallel-no-such-checkpoint.ckpt"
-       },
-       {
-        "param": "device",
-        "kind": "str",
-        "value": "tpu"
-       }
-      ]
-     },
-     "as": "$c",
-     "refusal": {
-      "contains": "device must be 'gpu', 'cpu' or None, got "
-     }
-    },
-    {
-     "make": {
-      "estimator": "BpeTokenizer.from_ranks_file",
-      "construct": [
-       {
-        "param": "path",
-        "kind": "str",
-        "value": "vdf-parallel-no-such-checkpoint.ckpt"
-       },
-       {
-        "param": "device",
-        "kind": "int",
-        "value": 0
-       }
-      ]
-     },
-     "as": "$d",
      "refusal": {
       "contains": "device must be 'gpu', 'cpu' or None, got "
      }
@@ -46668,11 +46626,11 @@
   },
   {
    "name": "py153_language_model_refusals_without_parameters",
-   "fixture": "test_parity_language_model.py:15-19, 70-79 (archive) test_refusals, the rows that need no parameter vector: LanguageModel(ByteLanguageModelConfig(batch=4, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32, n_layers=2, vocab_size=32)) with betas=0.9 ValueError; with parameters of 3 values ValueError (lane fix-convc: in C the vector travels by load_registry, the construction's second call, its DICT naming 'parameters': the schema's delivered form; the array at the make is refused by design); with no parameters, evaluate ValueError (no parameters yet). The old ids were a numpy draw: lcg ids in [0, 32) here. The dict config (TypeError) is the Python adapter's; a dict of named parameters and the next_tokens length rows need a parameter vector of config.n_total values: RUN OWED in the lane RESULT (checks-a missing-python 153)",
+   "fixture": "test_parity_language_model.py:15-19, 70-79 (archive) test_refusals, the rows that need no parameter vector: LanguageModel(LanguageModelConfig(batch=4, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32, n_layers=2, vocab_size=32)) with betas=0.9 ValueError; with parameters of 3 values ValueError (lane fix-convc: in C the vector travels by load_registry, the construction's second call, its DICT naming 'parameters': the schema's delivered form; the array at the make is refused by design); with no parameters, evaluate ValueError (no parameters yet). The old ids were a numpy draw: lcg ids in [0, 32) here. The dict config (TypeError) is the Python adapter's; a dict of named parameters and the next_tokens length rows need a parameter vector of config.n_total values: RUN OWED in the lane RESULT (checks-a missing-python 153)",
    "calls": [
     {
      "make": {
-      "estimator": "ByteLanguageModelConfig",
+      "estimator": "LanguageModelConfig",
       "construct": [
        {
         "param": "batch",

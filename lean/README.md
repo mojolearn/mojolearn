@@ -184,8 +184,8 @@ meanwhile. Byte-level models take their text as `NDArray.ofUTF8 "..."`, and a ba
 
 ## Named constructors and Python's protocols
 
-- `BpeTokenizer.fromRanksFile { ... }` is Python's `BpeTokenizer.from_ranks_file(...)`: a static constructor with its
-  own `FromRanksFileParams`.
+- `BpeTokenizer.fromFiles { ... }` is Python's `BpeTokenizer.from_files(...)`: a static constructor with its
+  own `FromFilesParams`.
 - `len(x)` is `x.size`, `x[i]` is `x.get i`, `iter(x)` is `x.items`, `k in x` is `x.contains k`, `x(...)` is
   `x.call ...`; `for item in x do` works where Python's class has both `__len__` and `__getitem__`.
 - A method's scalar argument (a forecaster's `steps`) is a named argument like any keyword.

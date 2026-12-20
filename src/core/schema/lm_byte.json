@@ -2,10 +2,11 @@
   "family": "LM_BYTE",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "lane LM2 (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.6, section 8 row 71): the byte-level decoder language model. bindings/mojolearn/_byte_lm_impl.py SmallByteLanguageModelTrainer (parameters, *, data_schedule, lr=1e-3, betas=(.9, .999), eps=1e-8, weight_decay=.01, shape=None, resident=None, step_result=None, device=None) over bindings/byte_lm_trainer_native_door.mojo; bindings/mojolearn/_byte_lm_host.py LanguageModelInference (parameters, *, shape=None, threaded=True, threads=None) over bindings/byte_lm_host_trainer_native_door.mojo; bindings/mojolearn/_byte_lm_config.py ByteLanguageModelConfig (batch=2, length=32, d_model=32, n_heads=4, n_kv=2, head_dim=8, intermediate=64, n_layers=2, vocab_size=256, chunked_lm_head_v2=False) over bindings/byte_lm_metadata_pyapi_door.mojo; bindings/mojolearn/language_model.py LanguageModelTrainer / LanguageModelConfig (the same classes). THE MEMBER: training/byte_lm_member.mojo (its module note gives every NEW word, query, option word and export block); the engine training/byte_lm_trainer_core.mojo; the state, schedule and checkpoints training/byte_lm_checkpoint_codec.mojo; the construction hooks training/byte_lm_schema.mojo. X of every method is the token ids TAKEN AS GIVEN (MEMBER_X_AS_GIVEN): int32 (batch, length + 1) for train_step / evaluate and (n_steps, batch, length + 1) for train_steps (the door refuses another dtype), any integer dtype for logits / next_bytes and the inference methods (the door's cast); \"given\" names the slot only. The C forms of Python's containers: data_schedule (a dict) is its JSON object TEXT; a dict state (export_state / state_dict) is the RESULT fields `state` (the metadata as canonical JSON text: every key but the four arrays) and the four arrays; the per-tensor gradient dict is the flat vector in parameter_registry order (its `offsets` split it); a None report is an empty text field.",
+  "source": "lane LM2 (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.6, section 8 row 71): the byte-level decoder language model. bindings/mojolearn/_byte_lm_impl.py LanguageModelTrainer (parameters, *, data_schedule, lr=1e-3, betas=(.9, .999), eps=1e-8, weight_decay=.01, shape=None, resident=None, step_result=None, device=None) over bindings/byte_lm_trainer_native_door.mojo; bindings/mojolearn/_byte_lm_host.py LanguageModelInference (parameters, *, shape=None, threaded=True, threads=None) over bindings/byte_lm_host_trainer_native_door.mojo; bindings/mojolearn/_byte_lm_config.py LanguageModelConfig (batch=2, length=32, d_model=32, n_heads=4, n_kv=2, head_dim=8, intermediate=64, n_layers=2, vocab_size=256, chunked_lm_head_v2=False) over bindings/byte_lm_metadata_pyapi_door.mojo; bindings/mojolearn/language_model.py LanguageModelTrainer / LanguageModelConfig (the same classes). THE MEMBER: training/byte_lm_member.mojo (its module note gives every NEW word, query, option word and export block); the engine training/byte_lm_trainer_core.mojo; the state, schedule and checkpoints training/byte_lm_checkpoint_codec.mojo; the construction hooks training/byte_lm_schema.mojo. X of every method is the token ids TAKEN AS GIVEN (MEMBER_X_AS_GIVEN): int32 (batch, length + 1) for train_step / evaluate and (n_steps, batch, length + 1) for train_steps (the door refuses another dtype), any integer dtype for logits / next_bytes and the inference methods (the door's cast); \"given\" names the slot only. The C forms of Python's containers: data_schedule (a dict) is its JSON object TEXT; a dict state (export_state / state_dict) is the RESULT fields `state` (the metadata as canonical JSON text: every key but the four arrays) and the four arrays; the per-tensor gradient dict is the flat vector in parameter_registry order (its `offsets` split it); a None report is an empty text field.",
   "estimators": [
     {
-      "name": "ByteLanguageModelConfig",
+      "name": "LanguageModelConfig",
+      "modules": ["language_model"],
       "kind": 2,
       "role": "spec",
       "python_value_object": true,
@@ -66,7 +67,7 @@
          "stage": "construct", "value": "bool", "doc": "Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies)."}
       ],
       "methods": [
-        {"name": "to_dict", "op": "TRANSFORM", "query": 30, "doc": "The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that ByteLanguageModelConfig(**d) builds the same configuration. Takes no input.", "inputs": [],
+        {"name": "to_dict", "op": "TRANSFORM", "query": 30, "doc": "The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that LanguageModelConfig(**d) builds the same configuration. Takes no input.", "inputs": [],
          "outputs": [
            {"name": "batch", "kind": "data", "dtype": "I64", "block": "FAMILY+30", "doc": "Sequences per training step."},
            {"name": "length", "kind": "data", "dtype": "I64", "block": "FAMILY+31", "doc": "Tokens per sequence."},
@@ -79,7 +80,7 @@
            {"name": "vocab_size", "kind": "data", "dtype": "I64", "block": "FAMILY+38", "doc": "Vocabulary size."},
            {"name": "chunked_lm_head_v2", "kind": "data", "dtype": "I64", "block": "FAMILY+39", "doc": "1 with the chunked head, else 0 (Python's bool)."}
          ],
-         "note": "The fields as a dict, suitable for ByteLanguageModelConfig(**d) (old door byte_lm_metadata_pyapi_door config_dict). X is not read."},
+         "note": "The fields as a dict, suitable for LanguageModelConfig(**d) (old door byte_lm_metadata_pyapi_door config_dict). X is not read."},
         {"name": "parameter_registry", "op": "TRANSFORM", "query": 31, "doc": "The layout of the flat parameter vector of a model of this configuration: one record per parameter tensor (2 + 9 * n_layers of them), in packing order, with its name, its start offset and element count in the vector, and its shape (all shapes end to end in shapes, cut by shape_ends). Takes no input.", "inputs": [],
          "outputs": [
            {"name": "names", "kind": "data", "dtype": "TEXT", "block": "FAMILY+22", "doc": "Every tensor's name, in packing order (NUL-ended values)."},
@@ -88,7 +89,7 @@
            {"name": "shapes", "kind": "data", "dtype": "I64", "block": "FAMILY+25", "doc": "Every tensor's dimensions, end to end."},
            {"name": "shape_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+26", "doc": "Where each tensor's dimensions end in shapes."}
          ],
-         "note": "SmallByteLanguageModelTrainer.parameter_registry(shape) (a static method of the trainer in Python: old door byte_lm_trainer_native_door `_registry`), as the method of the shape it reads: one record per tensor {name, shape, offset, size} as columns. X is not read."}
+         "note": "LanguageModelTrainer.parameter_registry(shape) (a static method of the trainer in Python: old door byte_lm_trainer_native_door `_registry`), as the method of the shape it reads: one record per tensor {name, shape, offset, size} as columns. X is not read."}
       ],
       "attributes": [
         {"name": "n_tensors", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of parameter tensors: 2 + 9 * n_layers."},
@@ -102,23 +103,15 @@
       ]
     },
     {
-      "name": "LanguageModelConfig",
-      "alias_of": "ByteLanguageModelConfig",
-      "public_alias": true,
+      "name": "LanguageModelTrainer",
       "modules": ["language_model"],
-      "doc": "Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).",
-      "fixed_params": {},
-      "note": "C9 alias (old mojolearn.language_model: LanguageModelConfig = ByteLanguageModelConfig)."
-    },
-    {
-      "name": "SmallByteLanguageModelTrainer",
       "kind": 0,
       "role": "transformer",
       "doc": "FP32 decoder language model trainer (AdamW, mean cross-entropy).",
       "signature": ["parameters", "*", "data_schedule", "lr", "betas", "eps", "weight_decay", "shape", "resident", "step_result", "device"],
       "words": 11,
       "fixed": {"0": 0.0},
-      "conformance_verify": {"make": [{"estimator": "ByteLanguageModelConfig", "construct": {"batch": 1, "length": 4, "d_model": 4, "n_heads": 2, "n_kv": 1, "head_dim": 2, "intermediate": 4, "n_layers": 1, "vocab_size": 8}}],
+      "conformance_verify": {"make": [{"estimator": "LanguageModelConfig", "construct": {"batch": 1, "length": 4, "d_model": 4, "n_heads": 2, "n_kv": 1, "head_dim": 2, "intermediate": 4, "n_layers": 1, "vocab_size": 8}}],
         "construct": {"data_schedule": "{\"corpus\": \"mojolearn-verify\", \"planned_steps\": 1}",
           "parameters": [0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125]},
         "refs": {"shape": 0}, "fit": false, "call": {"method": "export_state", "input": "none"},
@@ -148,8 +141,8 @@
          "kind_texts": ["", "", "ValueError: Byte-LM weight_decay must be a finite float32 scalar", "ValueError: Byte-LM weight_decay must be a scalar", "ValueError: Byte-LM weight_decay must be a scalar", "ValueError: Byte-LM weight_decay must be a scalar", "ValueError: Byte-LM weight_decay must be a scalar", "ValueError: Byte-LM weight_decay must be a scalar"],
          "stage": "construct", "value": "float", "doc": "AdamW decoupled weight decay (>= 0)."},
         {"name": "shape", "type": "ignored", "default": null,
-         "kind_texts": ["TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "", "TypeError: shape must be a ByteLanguageModelConfig"],
-         "stage": "construct", "value": "estimator|None", "doc": "Model dimensions (a ByteLanguageModelConfig); None uses the defaults.",
+         "kind_texts": ["TypeError: shape must be a LanguageModelConfig", "TypeError: shape must be a LanguageModelConfig", "TypeError: shape must be a LanguageModelConfig", "TypeError: shape must be a LanguageModelConfig", "", "TypeError: shape must be a LanguageModelConfig", "TypeError: shape must be a LanguageModelConfig", "TypeError: shape must be a LanguageModelConfig", "", "TypeError: shape must be a LanguageModelConfig"],
+         "stage": "construct", "value": "estimator|None", "doc": "Model dimensions (a LanguageModelConfig); None uses the defaults.",
          "note": "Read by the data_schedule hook through the handle's spec words (core/member_host_door.mojo `member_host_nested`: a specification's value is its words)."},
         {"name": "resident", "type": "number", "default": null, "none": -1.0, "pack": {"word": 6},
          "kind_texts": ["TypeError: resident must be a bool", "TypeError: resident must be a bool", "", "TypeError: resident must be a bool", "", "TypeError: resident must be a bool", "TypeError: resident must be a bool", "TypeError: resident must be a bool"],
@@ -233,7 +226,7 @@
          "arrays": [], "named": true, "c_only": true,
          "params": [],
          "outputs": [{"name": "self", "kind": "self", "doc": "The object itself, changed in place (Python's return self)."}],
-         "note": "lane lm2b: the C form of SmallByteLanguageModelTrainer(parameters={name: tensor}) (Python takes the dict at construction): the state made with parameters a DICT of the tensors' names (leftovers3; None is refused as Python refuses it) takes the dict here, once, as the named array block (each tensor under its registry name, float32, its registry shape), before any other call. The door's checks in its order and words (old door byte_lm_trainer_native_door; training/byte_lm_member.mojo `byte_lm_trainer_load_parameters`). The static parameter_registry(shape) is the function SmallByteLanguageModelTrainer.parameter_registry (core/schema/functions/lm_byte.json)."},
+         "note": "lane lm2b: the C form of LanguageModelTrainer(parameters={name: tensor}) (Python takes the dict at construction): the state made with parameters a DICT of the tensors' names (leftovers3; None is refused as Python refuses it) takes the dict here, once, as the named array block (each tensor under its registry name, float32, its registry shape), before any other call. The door's checks in its order and words (old door byte_lm_trainer_native_door; training/byte_lm_member.mojo `byte_lm_trainer_load_parameters`). The static parameter_registry(shape) is the function LanguageModelTrainer.parameter_registry (core/schema/functions/lm_byte.json)."},
         {"name": "load_state_dict", "op": "PREDICT", "query": 11, "doc": "Replace the training state with one export_state returned: its metadata text and its parameters, first and second moments and flags. The whole state is checked before anything changes, and any open device session is released without being exported. Raises ValueError for missing or unknown fields, another shape or a value that is not finite. Returns the trainer.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2", "python_state_dict": {"text": "state", "arrays": ["parameters", "m", "v", "flags"]},
          "params": [{"name": "state", "type": "ignored", "required": true, "default": null,
            "kind_texts": ["ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields"],
@@ -252,13 +245,13 @@
            "stage": "call", "value": "str", "doc": "Destination file."}],
          "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}],
          "note": "Same as export_checkpoint."},
-        {"name": "export_checkpoint", "op": "PREDICT", "query": 12, "doc": "Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
+        {"name": "export_checkpoint", "op": "PREDICT", "query": 12, "doc": "Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; LanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
          "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null,
            "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"],
            "stage": "call", "value": "str", "doc": "Destination file."}],
          "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}],
          "note": "The JSON checkpoint (2 MiB bound), written atomically (training/byte_lm_checkpoint_codec.mojo `byte_json_checkpoint_bytes`, training/byte_checkpoint_native_run.mojo `byte_file_write`); the same bytes as mojolearn_model_save."},
-        {"name": "export_checkpoint_binary", "op": "PREDICT", "query": 13, "doc": "Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
+        {"name": "export_checkpoint_binary", "op": "PREDICT", "query": 13, "doc": "Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; LanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
          "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null,
            "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"],
            "stage": "call", "value": "str", "doc": "Destination file."}],
@@ -268,24 +261,15 @@
       "attributes": [
         {"name":"profile","block":"FAMILY+19","text_block":true,"shape":"scalar","dtype":"text","doc":"The name of the arithmetic profile this library's binding computes.","note":"2026-12-17: moved from LanguageModelInference"},
         {"name":"weight_format","block":"FAMILY+20","shape":"scalar","dtype":"text","text_codes":["float32","bfloat16","int8"],"doc":"\"float32\", or the packed format of the parameters given (\"bfloat16\" or \"int8\")."},
-        {"name":"shape","block":"FAMILY+27","state":true,"shape":"scalar","dtype":"I64","doc":"The model dimensions, a ByteLanguageModelConfig (a new state the caller owns)."},
+        {"name":"shape","block":"FAMILY+27","state":true,"shape":"scalar","dtype":"I64","doc":"The model dimensions, a LanguageModelConfig (a new state the caller owns)."},
         {"name": "step_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of completed training steps."},
         {"name": "parameters_", "block": "FAMILY+28", "shape": "[p]", "dtype": "F32", "doc": "A copy of the current flat float32 parameters (an open session downloads them)."},
         {"name": "data_schedule", "block": "FAMILY+16", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "A copy of the data_schedule descriptor (a dict), as checkpoints keep it.", "note": "lane api-fix (api-parity2-a row 12): \"text\": \"json\", the old property's dict (old door byte_checkpoint_native_door at 216b2387dc: the checkpoint's data_schedule is a dict), never its JSON text."}
       ]
     },
     {
-      "name": "LanguageModelTrainer",
-      "alias_of": "SmallByteLanguageModelTrainer",
-      "public_alias": true,
-      "modules": ["language_model"],
-      "doc": "FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).",
-      "fixed_params": {},
-      "note": "C9 alias (old mojolearn.language_model: LanguageModelTrainer = SmallByteLanguageModelTrainer)."
-    },
-    {
-      "name": "SmallByteLanguageModelTrainer.from_checkpoint",
-      "constructs": "SmallByteLanguageModelTrainer",
+      "name": "LanguageModelTrainer.from_checkpoint",
+      "constructs": "LanguageModelTrainer",
       "kind": 0,
       "role": "transformer",
       "doc": "Restore a trainer from a JSON checkpoint written by export_checkpoint.",
@@ -310,8 +294,8 @@
       "attributes": []
     },
     {
-      "name": "SmallByteLanguageModelTrainer.from_checkpoint_binary",
-      "constructs": "SmallByteLanguageModelTrainer",
+      "name": "LanguageModelTrainer.from_checkpoint_binary",
+      "constructs": "LanguageModelTrainer",
       "kind": 0,
       "role": "transformer",
       "doc": "Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated).",
@@ -336,8 +320,8 @@
       "attributes": []
     },
     {
-      "name": "SmallByteLanguageModelTrainer.from_checkpoint_bytes",
-      "constructs": "SmallByteLanguageModelTrainer",
+      "name": "LanguageModelTrainer.from_checkpoint_bytes",
+      "constructs": "LanguageModelTrainer",
       "kind": 0,
       "role": "transformer",
       "doc": "Restore a trainer from the bytes of a JSON checkpoint.",
@@ -362,16 +346,16 @@
       "attributes": []
     },
     {
-      "name": "SmallByteLanguageModelTrainer.for_inference",
-      "constructs": "SmallByteLanguageModelTrainer",
+      "name": "LanguageModelTrainer.for_inference",
+      "constructs": "LanguageModelTrainer",
       "kind": 0,
       "role": "transformer",
-      "doc": "Make a SmallByteLanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits.",
+      "doc": "Make a LanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits.",
       "signature": ["parameters", "*", "shape", "threaded", "threads", "device"],
       "words": 5,
       "fixed": {"0": 1.0},
       "note": "2026-12-17 (one name per feature; Andrew: 'only difference should be device=gpu device=cpu'): replaces LanguageModelInference (the CPU library only). NEW kind word 1 (training/byte_lm_member.mojo LmInferenceCell: parameters and shape, no moments): the CPU column runs the host inference dispatch, a GPU column the column's trainer dispatch on the parameters it uploads once and keeps on the device (training/byte_lm_inference.mojo: logits, next_bytes and the loss, the loss with no moments; only the answer is downloaded). LanguageModelInference.loss is evaluate; its per-call threaded / threads overrides are construction settings now.",
-      "conformance_verify": {"none": "A named constructor (C56) whose parameters follow a ByteLanguageModelConfig; the verify lanes identity.byte-lm-infer.* (core/schema/verify_lanes.d/G10.json, G3.json) make it with a MAKE call on every column (device None and device 'cpu') and digest parameters_sha256, logits, loss_bits, evaluate and next_bytes."},
+      "conformance_verify": {"none": "A named constructor (C56) whose parameters follow a LanguageModelConfig; the verify lanes identity.byte-lm-infer.* (core/schema/verify_lanes.d/G10.json, G3.json) make it with a MAKE call on every column (device None and device 'cpu') and digest parameters_sha256, logits, loss_bits, evaluate and next_bytes."},
       "params": [
         {"name": "parameters", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_inference_tails_hook", "required": true, "default": null,
          "kind_texts": ["TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "", ""],
@@ -379,7 +363,7 @@
          "doc": "Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly.",
          "note": "old door byte_lm_host_trainer_native_door `_inference_parameters` (admit_nd_owned_f32: any float dtype cast to float32). THE DICT FORM (lane lm2b; leftovers3): the C value is a DICT of the tensors' names (each its element count; None is refused at construction, as Python refuses it) and the tensors follow as the NAMED array block of load_parameters (query 25): a tensor under its name in its own dtype, a BF16Weight one bfloat16-bits entry (MOJOLEARN_DTYPE_BF16), an Int8Weight two entries under its name (the int8 codes, then the int32 exponents); training/byte_lm_member.mojo `byte_lm_inference_load_parameters`."},
         {"name": "shape", "type": "ignored", "default": null,
-         "kind_texts": ["TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "TypeError: shape must be a ByteLanguageModelConfig", "", "TypeError: shape must be a ByteLanguageModelConfig"],
+         "kind_texts": ["TypeError: shape must be a LanguageModelConfig", "TypeError: shape must be a LanguageModelConfig", "TypeError: shape must be a LanguageModelConfig", "TypeError: shape must be a LanguageModelConfig", "", "TypeError: shape must be a LanguageModelConfig", "TypeError: shape must be a LanguageModelConfig", "TypeError: shape must be a LanguageModelConfig", "", "TypeError: shape must be a LanguageModelConfig"],
          "stage": "construct", "value": "estimator|None", "doc": "Model dimensions; None uses the defaults."},
         {"name": "threaded", "type": "number", "default": true, "pack": {"word": 1},
          "kind_texts": ["TypeError: threaded must be a bool", "TypeError: threaded must be a bool", "", "TypeError: threaded must be a bool", "TypeError: threaded must be a bool", "TypeError: threaded must be a bool", "TypeError: threaded must be a bool", "TypeError: threaded must be a bool"],
@@ -398,11 +382,11 @@
       "attributes": []
     },
     {
-      "name": "SmallByteLanguageModelTrainer.for_inference_from_checkpoint",
-      "constructs": "SmallByteLanguageModelTrainer",
+      "name": "LanguageModelTrainer.for_inference_from_checkpoint",
+      "constructs": "LanguageModelTrainer",
       "kind": 0,
       "role": "transformer",
-      "doc": "Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a SmallByteLanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it).",
+      "doc": "Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it).",
       "signature": ["path", "*", "threaded", "threads", "device"],
       "words": 5,
       "fixed": {"0": 1.0, "3": -1.0},

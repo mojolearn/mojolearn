@@ -759,7 +759,7 @@ print.mojolearn_tensor <- function(x, ...) {
             class = c(.ml_spec(name)$r_class, "mojolearn_model"))
 }
 
-# A NAMED CONSTRUCTOR (C56: the manifest's "constructs" / "constructor": BpeTokenizer.from_ranks_file): the state made by
+# A NAMED CONSTRUCTOR (C56: the manifest's "constructs" / "constructor": BpeTokenizer.from_files): the state made by
 # the ENTRY's name from its values (the core makes a state of `cls`), kept as a `cls` model.
 .ml_construct_named <- function(entry, cls, params) {
   v <- .ml_construct_values(entry, params)

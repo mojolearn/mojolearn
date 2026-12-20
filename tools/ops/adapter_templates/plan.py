@@ -401,7 +401,7 @@ def held_arrays(e):
 def dict_delivered(e):
     """[(param, method)] of a construction value whose DICT form (named arrays) is handed to `method`'s named array
     block right after NEW (lm2b GEN 3, the param's "delivered_by" on a param that is neither named_arrays nor
-    held_arrays: SmallByteLanguageModelTrainer(parameters={name: array})): the value is sent as None at NEW, then the
+    held_arrays: LanguageModelTrainer(parameters={name: array})): the value is sent as None at NEW, then the
     named arrays go to the method once (a refusal there frees the state)."""
     out = []
     for p in e.get("params") or []:

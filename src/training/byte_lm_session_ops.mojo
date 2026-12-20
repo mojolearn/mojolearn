@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The byte LM resident session's operations and the single-device trainer
-owner behind `mojolearn.SmallByteLanguageModelTrainer`.
+owner behind `mojolearn.LanguageModelTrainer`.
 
 The session operations (open, step, eval, state and gradient export,
 rollback, logits, next bytes) are the bodies of the `byte_lm_session_*`

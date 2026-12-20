@@ -456,7 +456,7 @@ VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple", 
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3): a nested estimator, a list of them (named or not)
                "estimator", "estimator_list",
                # genfix (round 3): Python's bytes (one byte string, MOJOLEARN_VALUE_BYTES: lm2b GEN 4), which the
-               # "bytes" param rule already names (SmallByteLanguageModelTrainer.from_checkpoint_bytes' encoded)
+               # "bytes" param rule already names (LanguageModelTrainer.from_checkpoint_bytes' encoded)
                "bytes"}
 DEVICE_BITS = {"gpu": 1 << 0, "cpu": 1 << 1}       # 1 << DEVICE_* (core/device_route.mojo: GPU 0, CPU 1)
 MODE_BITS = {"fast": 1 << 0, "identical": 1 << 1}  # 1 << mode (checks/numerics.mojo: FAST 0, IDENTICAL 1)
@@ -534,7 +534,7 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # signature could be read
                   "python_operator",
                   # lane deleted-api-audit: an immutable SPEC record Python compares and hashes by its parameters (the
-                  # old ByteLanguageModelConfig.__eq__ / __hash__, bindings/mojolearn/_byte_lm_config.py:90-94 at
+                  # old LanguageModelConfig.__eq__ / __hash__, bindings/mojolearn/_byte_lm_config.py:90-94 at
                   # e8b04101e1^): true
                   "python_value_object",
                   # W1C-CORE's (M-MANI SN3): the aux array a transformer's member reads lent in call.eval_x
@@ -589,7 +589,7 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "doc", "signature", "words", "params", "methods", "attributes")
 ALIAS_KEYS = {"name", "alias_of", "doc", "fixed_params", "note",
               # parity-nn W-NN15 (lane parity): a PUBLIC alias (the same class under a second public name: Python's
-              # `LanguageModelTrainer = SmallByteLanguageModelTrainer`), its public submodules, and the words of the
+              # `LanguageModelTrainer = LanguageModelTrainer`), its public submodules, and the words of the
               # DeprecationWarning a deprecated one gives (GPT2Tokenizer)
               "public_alias", "modules", "deprecated_text"}
 PARAM_KEYS = {
@@ -4057,7 +4057,7 @@ def resolve_aliases(estimators):
             problem(where, "alias_of %r is not an estimator of any file" % (e["alias_of"],))
             continue
         # genfix (2026-12-07): `fixed_params: {}` is a PURE alias, the same class under a second public name
-        # (`LanguageModelConfig = ByteLanguageModelConfig`, language_model.py:38): nothing fixed, the parent's
+        # (`LanguageModelConfig = LanguageModelConfig`, language_model.py:38): nothing fixed, the parent's
         # signature whole. `signature_problems` then requires that module-level assignment, so an empty dict is
         # still checked against the Python source (not leniency: a twin with no fixed value is a real Python form).
         if fixed != {}:
@@ -5379,7 +5379,7 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.delivered_by = %d" % (v, [m["name"] for m in e["methods"]].index(p["delivered_by"])))
     elif "delivered_by" in p:
         # lane wire6 (genfix3 G3-5): a dict param delivered by a method (LanguageModel.parameters -> the constructed
-        # Sequential's load_registry; SmallByteLanguageModelTrainer.parameters -> its own load_parameters) is a step of
+        # Sequential's load_registry; LanguageModelTrainer.parameters -> its own load_parameters) is a step of
         # the one-call construction too (core/member_construct_steps.mojo): its method's index, among the estimator's
         # own methods, else the constructed class's (`_delivered_made_index`, set by the C56 check)
         own_names = [m["name"] for m in e["methods"]]
@@ -8408,7 +8408,7 @@ def manifest_estimators(estimators):
             entry["python_operators"] = dict(sorted(operators[e["_family_name"]].items()))
         if e.get("python_value_object") is True:
             # lane deleted-api-audit: Python compares and hashes it by its parameters, as one value with its aliases
-            # (LanguageModelConfig is ByteLanguageModelConfig): "python_value_object" the parent class's name
+            # (LanguageModelConfig is LanguageModelConfig): "python_value_object" the parent class's name
             entry["python_value_object"] = e["_alias"]["of"] if "_alias" in e else e["name"]
         served, tag = formats.get(e["name"], (False, None))
         if not served and isinstance(e.get("model_file"), str):

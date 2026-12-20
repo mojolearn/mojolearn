@@ -54,8 +54,8 @@ THE NAME RULE (one rule; a collision is refused by the generator, never resolved
 class of its Python class name (KMeans); a parameter, method, attribute, function or constant keeps its Python name; a
 public module "models.config" is the namespace mojolearn::models::config (a top-level function or constant is in
 namespace mojolearn); every name passes through names.ident("cpp", ...), the one name rule of every adapter (lane
-adapter-names, `cpp_name`): a dotted name's parts joined by "_" (SmallByteLanguageModelTrainer.parameter_registry ->
-SmallByteLanguageModelTrainer_parameter_registry), any other non-identifier character "_", a digit first led by "n", a
+adapter-names, `cpp_name`): a dotted name's parts joined by "_" (LanguageModelTrainer.parameter_registry ->
+LanguageModelTrainer_parameter_registry), any other non-identifier character "_", a digit first led by "n", a
 run of underscores one (C++ reserves "__"), "_X" led by "n", and a C++ keyword, alternative token or standard macro
 with a trailing underscore (class -> class_, NULL -> NULL_); a renamed definition's docs give its core name.
 Refused in words: a macro name of the C API (MOJOLEARN_*), or two names that meet in one scope (in

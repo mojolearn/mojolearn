@@ -4280,7 +4280,7 @@ def _method_x(world, state, m, spec, fit_x, fixture, calls):
         sizes = _construct_sizes(calls)
         if all(_is_int(sizes.get(k)) and sizes[k] > 0 for k in ("batch", "length", "vocab_size")):
             # (2026-12-15: the model's own sizes, its configuration's batch, length and vocab_size (the recipe's
-            # ByteLanguageModelConfig): a step's ids are (batch, length + 1), its inputs and their next-token targets,
+            # LanguageModelConfig): a step's ids are (batch, length + 1), its inputs and their next-token targets,
             # a stack of one step for train_steps; the other methods' (batch, length); every id inside [0, vocab).
             # The fourth replay read "Byte-LM ids requires finite shape (1, 5)", "train_steps ids requires shape
             # (n_steps, 1, 5)", "token id outside [0, vocab)")

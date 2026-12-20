@@ -492,7 +492,7 @@ def _byte_lm(trainer_module, trainer_name, **options):
     def recipe(ml, np, fx, devices):
         import importlib
         cls = getattr(importlib.import_module(trainer_module), trainer_name)
-        shape = ml.ByteLanguageModelConfig()
+        shape = ml.LanguageModelConfig()
         # test control: the weights are the same in every arm; the fixture is the token stream
         rng = np.random.default_rng(31)
         named = {}
@@ -501,7 +501,7 @@ def _byte_lm(trainer_module, trainer_name, **options):
                 named[name] = np.ones(shp, dtype=np.float32)
             else:
                 named[name] = rng.uniform(-0.125, 0.125, size=shp).astype(np.float32)
-        seed = ml.SmallByteLanguageModelTrainer(
+        seed = ml.LanguageModelTrainer(
             named, data_schedule={"dataset": "multi_gpu_checks", "order": "sequential"}, shape=shape)
         ids = token_ids(np, fx["X"], 6 * shape.batch, shape.length + 1)
         losses = []

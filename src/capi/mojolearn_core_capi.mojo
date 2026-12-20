@@ -6178,7 +6178,7 @@ def _remade_in(library: Int, handle: Int, mut temps: List[Int], mut temp_familie
     var device = DEVICE_CPU if library == COLUMN_FORWARD_CPU_LIBRARY else MEMBER_ROUTE_DEVICE_DEFAULT
     if device == DEVICE_CPU and entry[].record.named():
         # lane w90-column-forward (L40S run 4: MCMC(device='cpu') holding a NUTS, LanguageModelInference /
-        # LanguageModelTrainer holding a ByteLanguageModelConfig): a nested class with no `device` parameter (a sampler,
+        # LanguageModelTrainer holding a LanguageModelConfig): a nested class with no `device` parameter (a sampler,
         # a model, a config: core/schema/bayes.json, lm_byte.json) is restored with the target library's DEFAULT
         # device, which in the CPU column's library IS the CPU; DEVICE_CPU made its load put device='cpu' into its
         # construction ("TypeError: NUTS.__init__() got an unexpected keyword argument 'device'"). A scan of the

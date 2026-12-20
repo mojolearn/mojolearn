@@ -36,8 +36,8 @@ THE NAME RULE (one rule; a name it cannot give is NOT OFFERED with its reason; a
     trailing underscores kept (`n_features_in_` -> `nFeaturesIn_`); X and y keep their names; a Lean keyword is
     written in guillemets where it is a binder or a field (`«from»`) and takes "_" where it is a definition's own
     name (`match` -> `match_`, its doc giving the core name); a dot or any other non-identifier character of a core
-    name is "_" before the case conversion (`SmallByteLanguageModelTrainer.parameter_registry` ->
-    `SmallByteLanguageModelTrainerParameterRegistry`, `conv1.weight_` -> `conv1Weight_`): lane adapter-names, the
+    name is "_" before the case conversion (`LanguageModelTrainer.parameter_registry` ->
+    `LanguageModelTrainerParameterRegistry`, `conv1.weight_` -> `conv1Weight_`): lane adapter-names, the
     one name function of every adapter (adapter_templates/names.py `ident`);
   - a module becomes a namespace in UpperCamelCase (`metrics` -> `Mojolearn.Metrics`, `models.config` ->
     `Mojolearn.Models.Config`), + "Module" where that meets an estimator or a runtime name (`runtime` ->
@@ -192,8 +192,8 @@ def camel(name):
     first letter upper-cased; leading underscores and one trailing underscore kept (`n_features_in_` ->
     `nFeaturesIn_`). A name of no parts is refused. Lane adapter-names: the name is first names.plain's (a dot of a
     scoped core name `Class.method` and any other non-identifier character "_", a lead before a digit), so a dotted
-    or dashed core name gets a Lean name instead of being refused (`SmallByteLanguageModelTrainer.parameter_registry`
-    -> `SmallByteLanguageModelTrainerParameterRegistry`)."""
+    or dashed core name gets a Lean name instead of being refused (`LanguageModelTrainer.parameter_registry`
+    -> `LanguageModelTrainerParameterRegistry`)."""
     if not isinstance(name, str):
         raise Refused("%r is not an identifier" % (name,))
     name = name_rule.plain(LANG, name)

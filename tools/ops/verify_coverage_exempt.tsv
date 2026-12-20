@@ -9,7 +9,7 @@
 #   fast-only           a fast-mode kernel with no identity claim; the verify runs identical libraries only
 #   covered-by:<lane>   executed under another name by the lane named (the same body)
 # An exemption for a name a lane now executes fails the check (stale): remove the line when a lane covers it.
-SmallByteLanguageModelTrainer.from_checkpoint_bytes	covered-by:identity.cover2.byte-lm.from-checkpoint	The JSON checkpoint's bytes through the same parse and restore (training/byte_lm_member.mojo byte_json_checkpoint_read, _trainer_from_data) as from_checkpoint without the file read; a lane cannot state a checkpoint's bytes as a value, since the library writes them at run time.
+LanguageModelTrainer.from_checkpoint_bytes	covered-by:identity.cover2.byte-lm.from-checkpoint	The JSON checkpoint's bytes through the same parse and restore (training/byte_lm_member.mojo byte_json_checkpoint_read, _trainer_from_data) as from_checkpoint without the file read; a lane cannot state a checkpoint's bytes as a value, since the library writes them at run time.
 TensorInfo	helper	A record of one tensor's dtype, shape and byte range read from a weight file's header (Checkpoint.info / SafetensorsFile.info): no arithmetic; the Checkpoint.read and SafetensorsFile.read lanes read the same header to find the bytes they digest.
 check	verification-tool	Runs one method on this library and the CPU column's library and compares the answers: the verify's own cross-column comparison.
 check_verdict	verification-tool	The verdict of check(): a byte comparison of two libraries' outputs, no arithmetic a device could change.
@@ -64,7 +64,6 @@ parallel_classical.device_plan_log	process-state	The placement record of the mul
 linalg_fast.matmul_bf16	fast-only	A fast-only BF16 GEMM, no identity claim (modes fast).
 linalg_fast.to_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
 linalg_fast.from_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
-LanguageModelTrainer.parameter_registry	covered-by:SmallByteLanguageModelTrainer.parameter_registry	The alias of SmallByteLanguageModelTrainer.parameter_registry (the same class, entry and operation), whose lane covers it.
 model_selection.get_scorer	helper	Answers a make_scorer specification handle (a number that differs by run) for a scoring argument; the scorer's computation runs in the make_scorer and cross_val_score lanes.
 ops.BatchSource.seal	host-io	Writes the content digests of a shard directory's index on the host (SHA-256 of files): no device arithmetic; the batch-source lanes read sealed shards.
 adapters.h5ad.read_h5ad	host-io	Reads an AnnData .h5ad file (HDF5) into arrays on the host: a file parse, no device arithmetic.

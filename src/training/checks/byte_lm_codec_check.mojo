@@ -146,7 +146,7 @@ def check_duplicate_keys() raises:
 
 
 def check_registry() raises:
-    """(lane lm2b) SmallByteLanguageModelTrainer.parameter_registry(shape) as the function's JSON: the door's
+    """(lane lm2b) LanguageModelTrainer.parameter_registry(shape) as the function's JSON: the door's
     `_registry` records (name, shape, offset, size) of the light shape, json.dumps' default separators."""
     var text = byte_lm_registry_json(_light())
     var got = String(StringSlice(unsafe_from_utf8=Span(text)))
