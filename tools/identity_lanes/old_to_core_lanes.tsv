@@ -1247,7 +1247,7 @@ _verify_api_estimators.py	mojolearn.DARTClassifier	score	DARTClassifier	EXISTING
 _verify_api_estimators.py	mojolearn.DARTRegressor	score	DARTRegressor	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.DBSCAN	fit_predict, __getstate__	DBSCAN	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.DecisionTreeClassifier	score, __getstate__	DecisionTreeClassifier	EXISTING	fitted state (max_depth 2 in the old factory: light knob)
-_verify_api_estimators.py	mojolearn.DecisionTreeClassifier.apply	leaf index per row	identity.api.DecisionTreeClassifier.apply	NEW	call lane
+_verify_api_estimators.py	mojolearn.DecisionTreeClassifier.apply	leaf index per row	identity.trees-dt-clf-methods	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.DecisionTreeClassifier.predict_with_leaves	predictions + leaf indices	identity.trees-dt-clf-methods.with_leaves	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.DecisionTreeClassifier.staged_predict	staged predictions	identity.trees-dt-clf-methods.staged	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.DecisionTreeRegressor	score, __getstate__ (predict_proba: ABSENT row)	DecisionTreeRegressor	EXISTING	fitted state
