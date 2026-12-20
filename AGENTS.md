@@ -108,15 +108,14 @@ retired with a reason within two weeks. Applies to hardware, firmware and softwa
 Agents get this wrong over and over. Read it before writing any brief, gate or box plan.
 
 **Every development round (every merge to main, every integration branch, every fix wave) runs ONLY:**
-1. the compile: the integration build and the GitHub build (`tools/release.py candidate`);
+1. the compile: the integration build and the GitHub build (`pixi run release candidate`);
 2. the tests: pytest, the native checks, the proving suite;
 3. the GPU smoke: the built wheels installed on the box, every lane run once on the GPU. It compares nothing and
    records nothing. Its job is to find what crashes or refuses on the GPU.
 
 **RELEASE ONLY: once, on the frozen release commit, when Andrew says it is time to release. Never in a round:**
 - `python -m mojolearn verify` comparing lanes against references, on any side, CPU column included;
-- the identity record (recording reference columns, `tools/ops/identity_record_job.sh`,
-  `tools/identity_wheel_record.py`);
+- the identity record (recording reference columns, `tools/release_core_columns.py record`);
 - `_identity_break` or any other same-bits, repeat or stability check of lanes. We do not check the same bits of every
   lane per round. That includes "the lanes the change touched" and "all lanes because the change was wide";
 - the sabotage arms, host and GPU (building and running them). Checking that the patches still apply is static and
@@ -177,6 +176,14 @@ parameters should be parameters."
 - A duplicate is kept only where it is necessary, and the reason is written beside it (a different operation, a
   different input form, a reference implementation that itself has two names). "It was easier to add" is not a
   reason.
+- **Two references, two names, one body (Andrew asked, 2026-12-21).** Where scikit-learn and SciPy (or another
+  reference this file names) each have their own well-known function for one operation
+  (`sklearn.metrics.pairwise_distances` and `scipy.spatial.distance.cdist`), each is offered in its reference's
+  module with that reference's signature, and both call one body; the reason is written beside both rows. This is
+  the only kind of second name added: never a second spelling of our own, never a top-level copy, never an old
+  name kept beside a new one. A removed or renamed name is removed outright, with its tombstone and its line in the
+  CHANGELOG; there are no deprecation shims (no users to carry). Parameter spellings that users of two references
+  expect (`reg_alpha` / `lambda_l1`) stay accepted as one mechanism ("Parameters are what people expect").
 - Two names that return different answers are not duplicates, even on one body (`precision_score` beside
   `precision_recall_fscore_support`); they share the body ("One body per operation"). The aim is a library that is
   easier to learn and harder to misuse; a smaller count of names follows from that and is not itself the aim
@@ -235,6 +242,11 @@ especially if results would change between cpu and gpu vendors if not for our wo
   CPU-only wheel, on whatever machine is free and at hand (the laptop, a GitHub runner, the CPU side of a box). It
   does not have to be first and does not have to be GitHub. The GPU columns are checked against it. The public
   contract sentence stays about the three GPU vendors.
+- **Two CPU architectures at the release (Andrew, 2026-12-21).** The release verifies the CPU library on x86-64
+  Linux and on Apple Arm (the macOS package's CPU library), both against the SAME references, in parallel, on free
+  GitHub runners. The Arm run records no references of its own: a test that differs from the x86 reference on Arm
+  is a bug to fix in code. It is a run of the sealed macOS files, never a build on the runner, and it adds nothing
+  to a GPU vendor's one verification.
 - Never accept a vendor-specific reference column to hide a disagreement, and never regenerate expected hashes from
   a failing vendor to make it pass (Andrew, 2026-10-29). A mismatch is a bug to fix in code.
 - **Evidence is stored once, in this repository, and overwritten every time (Andrew, 2026-12-13: "i only care about
@@ -924,9 +936,9 @@ nvidia and amd ONCE AND ONLY ONCE even if we support multiple devices for those 
   split is one checked-in map from every binding and every verify lane to its family. A release rebuilds a
   family's binaries, and records that family's lanes on each device, only when the family changed: its source
   closure, the shared core it compiles in, the compiler, the flags or the build scripts. An unchanged family ships
-  the previous release's bytes and keeps its recorded columns. This is the default of `tools/release.py` and of
-  `tools/record_identity_column.sh`; a full rebuild and record is the flag (`--rebuild-all`).
-- "Changed" is decided by code from the binding's identity (`tools/release_reuse.py`), never by an agent's reading
+  the previous release's bytes and keeps its recorded columns. This is the default of `pixi run release` (`tools/release_capi.py`)
+  and of `tools/release_core_columns.py record`; a full rebuild and record is the flag (`--record-all`).
+- "Changed" is decided by code from the binding's identity (`tools/release_changed.py`), never by an agent's reading
   of a diff. A change to the shared core changes every family that compiles it in, so the shared core is kept
   small: code used by one family lives in that family.
 - A family is reused only whole and only from bytes that were recorded: same binaries, same columns, on every
@@ -1129,7 +1141,7 @@ count. "The library's public functions" means the C functions the library export
   one build is cheaper to run and to back out than several. Caveats: a build already running finishes and feeds
   the same round; a red test does not name its lane, so each lane's report lists the tests that decide its work.
 - **The integration compile is the GitHub measurement build (Andrew, 2026-11-13).** An integration branch is
-  compiled once by `tools/release.py candidate` on the free GitHub runners (Linux CPU, sm_80, sm_89, gfx942: the
+  compiled once by `pixi run release candidate` on the free GitHub runners (Linux CPU, sm_80, sm_89, gfx942: the
   targets that are measured), which is also the measurement build of that sha. The Mac's optimized compile
   happens once, at the release, for the Apple wheel and the Apple column of the one verification. Per
   integration the checks are: the local `-O0` compile check, the GitHub build, the box's start-up smoke, the
@@ -1146,7 +1158,7 @@ count. "The library's public functions" means the C functions the library export
   (`x_linear/ops.mojo`, `x_decomp/host_simd.mojo`; modular/modular#7837, reproducer in
   `~/mojolearn-evidence/modular-asks/o0-strided-gather/`). Those two groups count as checked only when their log's
   first error is exactly that one; any other error is ours to fix. Delete this note when Modular fixes it.
-- A "measurement build" (`tools/release.py candidate`) is wheels built from a commit. It is NOT a release
+- A "measurement build" (`pixi run release candidate`) is wheels built from a commit. It is NOT a release
   candidate: it never touches main, tags or PyPI (Andrew, 2026-11-09).
 - Mac compiles (the release's Apple build) go through the slot semaphore: `bash tools/compile_slot.sh <command>`.
   The slot count and the laptop's one-compiler-worker rule live in that script and only there.
@@ -1174,7 +1186,7 @@ count. "The library's public functions" means the C functions the library export
 
 ### Boxes
 
-- `lq` (`~/mojolearn-ops/lq`, no arguments for usage) is the only way a lane reaches a box. `lq add nv|amd RACE
+- `lq` (`tools/ops/lq` in the checkout, no arguments for usage) is the only way a lane reaches a box. `lq add nv|amd RACE
   <branch> <lane[,lane]> <ds[,ds]>` (one build covers every lane x dataset: batch them; RACE is for the algos
   family); `lq add <box> CMD <branch> <tag> '<command>'` (scripts must be committed in the branch); `lq results` and
   `lq log` give grep-sized output. Full-size RACE lines are for speed and quality only.

@@ -138,7 +138,7 @@ def cmd_plan(_):
 def cmd_ls(args):
     import bincache
     creds = _creds()
-    for key, when, size in bincache.r2_list(creds, args.prefix or PREFIX):
+    for key, when, size in bincache.list_objects(creds, args.prefix or PREFIX):
         print(f"  {size:12d}  {when}  {key}")
     return 0
 

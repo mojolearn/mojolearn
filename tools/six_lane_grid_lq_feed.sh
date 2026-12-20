@@ -5,10 +5,10 @@
 # max-depth or more unfinished jobs (`lq status <box>`: nv/nv2 = queued+starting+running gpu-queue jobs, amd/amd2 = queue
 # lines minus done-through). Progress is kept in <lines file>.fed-<box> (lines already added), so a rerun
 # resumes after the last line lq accepted. A line lq refuses stops the loop (rc 1) without advancing.
-# LQ=<path to lq> overrides ~/mojolearn-evidence/lq/lq.
+# LQ=<path to lq> overrides the checkout's tools/ops/lq (the one copy; C13 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md).
 set -u
 box=${1:?usage: six_lane_grid_lq_feed.sh <nv|nv2|amd|amd2> <lines> [max depth] [poll s]}; lines=${2:?lines file}
-max=${3:-4}; poll=${4:-300}; LQ=${LQ:-$HOME/mojolearn-evidence/lq/lq}
+max=${3:-4}; poll=${4:-300}; LQ=${LQ:-$(cd "$(dirname "$0")" && pwd)/ops/lq}
 # nv2 (2026-10-08) is a second L40S: it takes the nvidia lines (`lq add nv ...`) and shares nv's tag ledger, so the two
 # NVIDIA feeders never queue one tag twice (the ledger is claimed under a lock right before each lq add)
 # amd2 (2026-10-10) is a Hot Aisle MI300X VM (gfx942, as the amd MI325X): it takes the amd lines (`lq add amd ...`) and

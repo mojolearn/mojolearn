@@ -12,14 +12,34 @@ old Python lanes; this runs every row of every listing on its own (the same buil
 functions below are algos_lane_check.py's native-fault part, moved).
 
     python3 tools/ops/native_fault_runner.py [--checks FILE ...] [--column cpu|gpu] [--rows TEXT] [--jobs N] [--out DIR]
-                                             [--lib-dir DIR] [--whole-core]
+                                             [--lib-dir DIR] [--whole-core] [--build-gib G]
 
-Default listings: every tools/identity_lanes/*.checks (native_faults_apple.checks on the Apple GPU column only: pass it
-with --checks there). A row's column is its driver's `# native-check:` words, or the row's `# column:` note.
-Parallel plan: one worker per core of this allocation (affinity / cgroup), each with its own scratch worktree at HEAD
-prepared once; rows sorted by driver so a worker builds a driver's clean binary once; one compiler thread per unit.
-Prints one `NATIVE-FAULT <verdict> <driver> <patch>` line per row and `RESULT: PASS|FAIL (<caught> of <rows> caught)`;
-exit 0 only when every row is CAUGHT.
+THE ONE FAULT RUNNER (lane w520-c1, 2026-12-20: C5 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md). Every
+fault arm of the repository is run here, on the column given: the `.checks` rows above (a native check driver that must
+FAIL) and the verify-lane arms of tools/identity_lanes/coverage_sabotage.tsv (arm, patch, bindings, side, lanes, why:
+the column's C library built from the patched tree, and every verify lane the arm names must MOVE: its digest differs
+from the clean build's, or the lane is refused). Both kinds take one verdict (VERDICT): the check the arm aims at failed
+(CAUGHT), passed (NOT-SEEN) or could not run (BROKEN-ARM). tools/ops/core_fault_runner.py (the verify-lane arms, with
+an explicit --target) and tools/ops/gpu_fault_gate.py (four pixi `check-*-sabotage` tasks and `verify --tamper-test`
+once per pod job) were folded in and deleted: their arms are rows here (the define tasks are define rows of the
+listings, tools/sabotage_patches_apply_check.py NOROW), the tamper self-test is the verify smoke's
+(tools/ops/wheel_verify_smoke.sh), and the column's target is tools/ops/native_testsuite.sh's (`lib <column>`; NC_TARGET
+/ NC_LIB_TARGET override there), as for the `.checks` rows. RELEASE ONLY (AGENTS.md part 1, "RELEASE-ONLY WORK"): no
+round, pod job or measurement runs this.
+
+Default listings: every tools/identity_lanes/*.checks and coverage_sabotage.tsv (native_faults_apple.checks on the
+Apple GPU column only: pass it with --checks there; a `.tsv` given to --checks is read as the verify-lane arm table).
+A row's column is its driver's `# native-check:` words, or the row's `# column:` note; an arm's is its side
+(`cpu`, `gpu`, `cpu+gpu`). An arm whose old lanes map to no verify lane (tools/identity_lanes/old_to_core_lanes.tsv
+status PROPERTY / UNSERVED / NOLANE) is NO-LANE, a failure.
+Parallel plan: the `.checks` rows first, one worker per core of this allocation (affinity / cgroup), each with its own
+scratch worktree at HEAD prepared once; rows sorted by driver so a worker builds a driver's clean binary once; one
+compiler thread per unit. Then the verify-lane arms, one worker per --build-gib of available memory (a whole C library
+build's measured peak; default 48 GiB) capped by the cores, after one clean build whose digests are the comparison;
+arms sorted by patch so a worker's consecutive builds share most compiled units.
+Prints one `FAULT <verdict> <driver or lanes> <patch>` line per row or arm and
+`RESULT: PASS|FAIL (<caught> of <rows> caught, <no-lane> without a verify lane)`; exit 0 only when every row and arm
+is CAUGHT.
 
 THE UNIT FRONT (lane w44-unit-checks, 2026-12-13; tools/ops/check_overlay.py). A driver is compiled the way the native
 checks are: against the check tree of its worker's tree (the split library's stage over src/), so it holds its own
@@ -36,6 +56,7 @@ reaches the driver wherever it runs (in the program, or in the unit that compile
 the product. --whole-core keeps the old form (every driver against src/, no library), until the front form is measured.
 """
 import argparse
+import json
 import os
 import queue
 import re
@@ -123,6 +144,91 @@ def native_rows(listing):
         cols = (tag.split(":", 1)[1].strip(),) if tag.startswith("column:") else native_columns(parts[0])
         rows.append((parts[0], parts[1], f"{Path(listing).stem}-{n}", cols))
     return rows
+
+
+# THE VERIFY-LANE ARMS (moved from tools/ops/core_fault_runner.py, lane w520-c1). coverage_sabotage.tsv: arm, patch,
+# bindings (unused here), side, lanes, why. Those lanes were the old Python harness's (deleted with it);
+# old_to_core_lanes.tsv (old_file, old_lane, checks, core_lane, status, note) names each one's verify lane; an arm may
+# also name a verify lane itself as `core:<lane>` (lane fault-arms, 2026-12-09).
+ARM_TABLE = LISTINGS / "coverage_sabotage.tsv"
+LANE_MAP = LISTINGS / "old_to_core_lanes.tsv"
+CORE_PREFIX = "core:"
+
+
+def map_core_names(text):
+    """The verify lane names of one map cell. lane fault-arms (2026-12-09): the map's writers separate names with `,`
+    or `;` and prefix a group with the word ESTIMATOR or FUNCTION (206 rows); a piece that is still prose after the
+    prefix word (it has a space) names no lane and is dropped: an old lane left with none is NO-LANE."""
+    out = []
+    for piece in text.replace(";", ",").split(","):
+        name = piece.strip()
+        for word in ("ESTIMATOR ", "FUNCTION "):
+            if name.startswith(word):
+                name = name[len(word):].strip()
+        if name and name != "-" and " " not in name:
+            out.append(name)
+    return out
+
+
+def lane_map(path=LANE_MAP):
+    """{old lane: [verify lanes]} from the map (a row's core_lane may name several: `map_core_names`)."""
+    out = {}
+    if not Path(path).is_file():
+        return out
+    for line in Path(path).read_text().splitlines():
+        cols = line.split("\t")
+        if len(cols) < 5 or cols[0] == "old_file" or cols[4] not in ("EXISTING", "NEW"):
+            continue
+        core = map_core_names(cols[3])
+        if core:
+            out.setdefault(cols[1], []).extend(core)
+    return out
+
+
+def core_lanes_of(old, mapping):
+    """The verify lanes an arm's lanes column names: `core:<lane>` as written, an old lane through the map."""
+    return sorted({c for o in old for c in ([o[len(CORE_PREFIX):]] if o.startswith(CORE_PREFIX)
+                                             else mapping.get(o, []))})
+
+
+def lane_arms(table, column, text_filter="", mapping=None):
+    """([(arm, patch, verify lanes)], [(arm, patch)] without a verify lane) of the arm table's rows on `column`."""
+    mapping = lane_map() if mapping is None else mapping
+    work, no_lane = [], []
+    for line in Path(table).read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) < 5:
+            continue
+        arm, patch, _bindings, side, lanes = cols[:5]
+        if text_filter and text_filter not in arm and text_filter not in patch:
+            continue
+        if column not in side.split("+"):
+            continue
+        core = core_lanes_of([x for x in lanes.split(",") if x], mapping)
+        (work if core else no_lane).append((arm, patch, core) if core else (arm, patch))
+    return work, no_lane
+
+
+#: THE ONE VERDICT of every fault arm, a row or a verify-lane arm: what the check it aims at did under the fault.
+#: FAIL (the driver exited nonzero; every named verify lane moved or was refused) is CAUGHT, PASS NOT-SEEN, BROKEN (no
+#: build, a signal, a verify that wrote no document) BROKEN-ARM.
+VERDICT = {"FAIL": "CAUGHT", "PASS": "NOT-SEEN", "BROKEN": "BROKEN-ARM"}
+
+
+def mem_gib():
+    """The memory available to new work, GiB (MemAvailable on Linux, the machine's memory on macOS; 0 unknown)."""
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) / (1024 * 1024)
+    except OSError:
+        pass
+    try:
+        return int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) / 2**30
+    except (ValueError, OSError):
+        return 0.0
 
 
 def _testsuite(*args):
@@ -351,10 +457,8 @@ class Worker:
         if _DEFINE_ARM.fullmatch(patch):
             # a define arm: the clean tree, the driver built whole-core with the define (nothing to apply or reverse)
             sab, sab_why = self.driver(driver, log, f"sabotaged by {patch}", define=patch)
-            return {"FAIL": "CAUGHT", "PASS": "NOT-SEEN", "BROKEN": "BROKEN-ARM"}[sab], sab_why
-        # a patch's paths are import-root-relative: applied with --directory=src (2026-12-09, the move under src/)
-        p = shlex.quote("src/" + patch)
-        if self.sh(f"git apply --directory=src --check {p} && git apply --directory=src {p}", log):
+            return VERDICT[sab], sab_why
+        if self.apply(patch, log):
             return "NOAPPLY", "the patch does not apply to HEAD"
         scratch = self.dir / f"lib-{n}"
         try:
@@ -386,28 +490,69 @@ class Worker:
             sab, sab_why = self.driver(driver, log, f"sabotaged by {patch}", lib, staged=not whole)
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
-            reversed_ok = self.sh(f"git apply --directory=src -R {p} && git diff --quiet", log) == 0
-        if not reversed_ok:
+            self.reverse(patch, log)
+        return VERDICT[sab], sab_why
+
+    def apply(self, patch, log):
+        """Apply `patch` to this worker's tree; nonzero when it does not apply. A patch's paths are import-root-relative:
+        applied with --directory=src (2026-12-09, the move under src/)."""
+        p = shlex.quote("src/" + patch)
+        return self.sh(f"git apply --directory=src --check {p} && git apply --directory=src {p}", log)
+
+    def reverse(self, patch, log):
+        """Take `patch` back out; a tree that is not clean afterwards stops the run (every later row would be wrong)."""
+        p = shlex.quote("src/" + patch)
+        if self.sh(f"git apply --directory=src -R {p} && git diff --quiet", log):
             raise Fail(f"worker {self.k}: {patch} did not reverse to the clean tree; see {log}")
-        return {"FAIL": "CAUGHT", "PASS": "NOT-SEEN", "BROKEN": "BROKEN-ARM"}[sab], sab_why
+
+    def lane_digests(self, lanes, log, tag):
+        """{lane: (outcome, digest)} of the verify over `lanes` on this tree's C library of the column (built here by
+        tools/ops/capi_build.sh into build/capi), or None when the build or the verify did not run."""
+        if self.sh(f"bash tools/ops/capi_build.sh --target {self.target} --mode identical", log):
+            return None
+        name = re.sub(r"^lib|\.(so|dylib)$", "", self.front)
+        doc = self.dir / f"{tag}.json"
+        self.sh(f"env PYTHONPATH=python_capi MOJOLEARN_LIB_DIR=build/capi MOJOLEARN_LIB_NAME={name} "
+                f"python3 -m mojolearn_capi verify --lanes {shlex.quote(','.join(lanes))} "
+                f"--json-out {shlex.quote(str(doc))}", log)
+        if not doc.is_file():
+            return None
+        cells = json.loads(doc.read_text()).get("cells") or []
+        return {c.get("lane"): (str(c.get("outcome", "")).upper(), c.get("digest")) for c in cells}
+
+    def arm(self, arm, patch, lanes, clean):
+        """One verify-lane arm's verdict against the clean digests `clean`: every lane MOVED (digest differs) or
+        REFUSED is the check failing (CAUGHT); NOAPPLY when the patch does not apply."""
+        log = self.dir / f"{arm}.log"
+        if self.apply(patch, log):
+            return "NOAPPLY", "the patch does not apply to HEAD"
+        try:
+            got = self.lane_digests(lanes, log, arm)
+        finally:
+            self.reverse(patch, log)
+        if got is None:
+            return VERDICT["BROKEN"], "the patched library or its verify did not run"
+        kept = [lane for lane in lanes if got.get(lane, ("", None))[0] != "REFUSED"
+                and got.get(lane, ("", None))[1] == clean.get(lane, ("", None))[1]]
+        return VERDICT["PASS" if kept else "FAIL"], (f"kept the clean digest: {','.join(kept)}" if kept
+                                                      else "every lane moved")
 
 
-def run(listings, column, rows_filter, jobs, out, lib_dir=None, whole_core=False):
-    rows = []
-    for listing in listings:
-        rows += [(d, p, n) for d, p, n, cols in native_rows(listing)
-                 if column in cols and (not rows_filter or rows_filter in d or rows_filter in p)]
-    if not rows:
-        raise Fail(f"no {column} row selected")
+def _pool(workers, unit):
+    """Run `unit(k)` for k in range(workers) on a thread pool and re-raise the first error."""
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for f in [pool.submit(unit, k) for k in range(workers)]:
+            f.result()
+
+
+def run_rows(rows, column, jobs, out, head, verdicts, lib_dir=None, whole_core=False):
+    """The `.checks` rows [(driver, patch, n)], one worker per core: each verdict into `verdicts`."""
     rows.sort(key=lambda r: r[0])   # one driver's rows together, so a worker reuses its clean build
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     work = queue.Queue()
     for r in rows:
         work.put(r)
     workers = max(1, min(jobs or host_cores(), len(rows)))
-    print(f"native faults: {len(rows)} {column} row(s) of {len(listings)} listing(s) at {head[:10]}, "
-          f"{workers} worker(s), out={out}", flush=True)
-    verdicts = {}
+    print(f"faults: {len(rows)} {column} check row(s) at {head[:10]}, {workers} worker(s), out={out}", flush=True)
 
     def run_worker(k):
         w = Worker(k, out, head, column, lib_dir, whole_core)
@@ -420,38 +565,107 @@ def run(listings, column, rows_filter, jobs, out, lib_dir=None, whole_core=False
                     return
                 v, why = w.row(d, p, n)
                 verdicts[(d, p, n)] = v
-                print(f"NATIVE-FAULT {v} {d} {p} ({why}; {w.dir}/row-{n}.log)", flush=True)
+                print(f"FAULT {v} {d} {p} ({why}; {w.dir}/row-{n}.log)", flush=True)
         finally:
             w.remove()
 
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        for f in [pool.submit(run_worker, k) for k in range(workers)]:
-            f.result()
+    _pool(workers, run_worker)
+
+
+def run_arms(arms, column, jobs, build_gib, out, head, verdicts):
+    """The verify-lane arms [(arm, patch, lanes)]: one clean build first (its digests are the comparison; references are
+    not needed), then one worker per `build_gib` of available memory, capped by the cores. False when the clean build
+    or its verify did not run (every arm is then unproven)."""
+    arms.sort(key=lambda r: r[1])
+    workers = max(1, min(jobs or max(1, min(host_cores(), int(mem_gib() // max(build_gib, 1.0)))), len(arms)))
+    print(f"faults: {len(arms)} {column} verify-lane arm(s) at {head[:10]}, {workers} worker(s) "
+          f"({build_gib:g} GiB a build), out={out}", flush=True)
+    all_lanes = sorted({lane for _a, _p, lanes in arms for lane in lanes})
+    clean_w = Worker("clean", out, head, column)
+    try:
+        clean_w.prepare()
+        clean = clean_w.lane_digests(all_lanes, clean_w.dir / "clean.log", "clean")
+    finally:
+        clean_w.remove()
+    if clean is None:
+        print(f"faults: the clean build or its verify did not run; see {clean_w.dir}/clean.log", flush=True)
+        return False
+    work = queue.Queue()
+    for r in arms:
+        work.put(r)
+
+    def run_worker(k):
+        w = Worker(k, out / "arms", head, column)
+        try:
+            w.prepare()
+            while True:  # driver-loop: over the queue's arms
+                try:
+                    arm, patch, lanes = work.get_nowait()
+                except queue.Empty:
+                    return
+                v, why = w.arm(arm, patch, lanes, clean)
+                verdicts[(arm, patch)] = v
+                print(f"FAULT {v} {','.join(lanes)} {patch} ({arm}: {why}; {w.dir}/{arm}.log)", flush=True)
+        finally:
+            w.remove()
+
+    _pool(workers, run_worker)
+    return True
+
+
+def run(listings, column, rows_filter, jobs, out, lib_dir=None, whole_core=False, build_gib=48.0):
+    """Every row and verify-lane arm of `listings` on `column` (a `.tsv` is the verify-lane arm table)."""
+    rows, arms, no_lane = [], [], []
+    for listing in listings:
+        if Path(listing).suffix == ".tsv":
+            got, none = lane_arms(listing, column, rows_filter)
+            arms += got
+            no_lane += none
+            continue
+        rows += [(d, p, n) for d, p, n, cols in native_rows(listing)
+                 if column in cols and (not rows_filter or rows_filter in d or rows_filter in p)]
+    if not rows and not arms and not no_lane:
+        raise Fail(f"no {column} row or arm selected")
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    for arm, patch in no_lane:
+        print(f"FAULT NO-LANE {arm} {patch}", flush=True)
+    verdicts = {}
+    clean_ran = True
+    if rows:
+        run_rows(rows, column, jobs, out, head, verdicts, lib_dir, whole_core)
+    if arms:
+        clean_ran = run_arms(arms, column, jobs, build_gib, out, head, verdicts)
+    total = len(rows) + len(arms)
     caught = sum(1 for v in verdicts.values() if v == "CAUGHT")
-    ok = caught == len(rows)
-    print(f"RESULT: {'PASS' if ok else 'FAIL'} ({caught} of {len(rows)} caught)", flush=True)
+    ok = clean_ran and caught == total and not no_lane
+    print(f"RESULT: {'PASS' if ok else 'FAIL'} ({caught} of {total} caught, {len(no_lane)} without a verify lane)",
+          flush=True)
     return 0 if ok else 1
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--checks", action="append", default=[], metavar="FILE",
-                    help="a .checks listing (repeatable; default every tools/identity_lanes/*.checks but %s)"
-                         % APPLE_ONLY)
+                    help="a .checks listing or the verify-lane arm table (.tsv) (repeatable; default every "
+                         "tools/identity_lanes/*.checks but %s, and %s)" % (APPLE_ONLY, ARM_TABLE.name))
     ap.add_argument("--column", choices=("cpu", "gpu"), default="cpu", help="the rows of this column (default cpu)")
-    ap.add_argument("--rows", default="", help="only rows whose driver or patch contains this")
-    ap.add_argument("--jobs", type=int, default=0, help="workers (default: the cores this process may use)")
-    ap.add_argument("--out", default="", help="default ~/mojolearn-evidence/native-faults/<stamp>")
+    ap.add_argument("--rows", default="", help="only rows whose driver or patch (arms: name or patch) contains this")
+    ap.add_argument("--jobs", type=int, default=0,
+                    help="workers (default: the cores this process may use; verify-lane arms: memory / --build-gib)")
+    ap.add_argument("--out", default="", help="default ~/mojolearn-evidence/faults/<stamp>")
     ap.add_argument("--lib-dir", default="", help="the column's built split library (default MOJOLEARN_LIB_DIR, else "
                                                   "build/capi): the units a driver opens (THE UNIT FRONT)")
     ap.add_argument("--whole-core", action="store_true",
                     help="every driver against src/, run alone (the old form, kept until the front form is measured)")
+    ap.add_argument("--build-gib", type=float, default=float(os.environ.get("CORE_BUILD_GIB", "48")),
+                    help="a whole C library build's memory, GiB: the verify-lane arms' worker count (default 48)")
     a = ap.parse_args(argv)
-    listings = [Path(x) for x in a.checks] or sorted(p for p in LISTINGS.glob("*.checks") if p.name != APPLE_ONLY)
-    out = Path(a.out or Path.home() / "mojolearn-evidence" / "native-faults" / time.strftime("%Y%m%dT%H%M%S"))
+    listings = [Path(x) for x in a.checks] or (sorted(p for p in LISTINGS.glob("*.checks") if p.name != APPLE_ONLY)
+                                               + [ARM_TABLE])
+    out = Path(a.out or Path.home() / "mojolearn-evidence" / "faults" / time.strftime("%Y%m%dT%H%M%S"))
     out.mkdir(parents=True, exist_ok=True)
     try:
-        return run(listings, a.column, a.rows, a.jobs, out, a.lib_dir or None, a.whole_core)
+        return run(listings, a.column, a.rows, a.jobs, out, a.lib_dir or None, a.whole_core, a.build_gib)
     except Fail as e:
         print(f"native_fault_runner: {e}", file=sys.stderr)
         return 2

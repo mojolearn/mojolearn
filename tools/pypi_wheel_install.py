@@ -29,7 +29,7 @@ import urllib.request
 
 INDEX_URL = "https://pypi.org/simple"
 JSON_API = "https://pypi.org/pypi/%s/%s/json"
-#: MOJOLEARN_WHEEL_INDEX=testpypi: the release candidate (`release.py --publish testpypi`), with the same
+#: MOJOLEARN_WHEEL_INDEX=testpypi: the release candidate (`pixi run release --publish testpypi`), with the same
 #: byte provenance checked against TestPyPI's own digests; its dependencies still come from PyPI, and the
 #: other GPU plugin the core requires from TestPyPI.
 EXTRA_INDEX = []

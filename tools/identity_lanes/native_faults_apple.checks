@@ -24,3 +24,7 @@ checks/native_tests/bf16_linalg.mojo	gemm/sabotage/lfast_bf16_operand_ulp_gpu.pa
 # tie, then the tie rule clears its last bit).
 # Verify: Sequential.float64 / Sequential.float64.conv1d read WRONG on the Apple column against their references.
 checks/native_tests/seq_wide_check.mojo	core/sabotage/soft_f64_truncate.patch	# column: gpu
+
+# check-gemm-int15-apple-chunk-sabotage's define arm (lane w520-c1, C5: one arm table; the pixi task stays as the
+# by-hand command): the Apple GPU's int15 chunking, which only the Apple GPU runs, must fail the device oracle gates.
+gemm/checks/gemm_int15_check.mojo	-D MOJOLEARN_INT15_APPLE_CHUNK_SABOTAGE=1	# column: gpu

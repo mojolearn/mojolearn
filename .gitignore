@@ -196,12 +196,11 @@ box-out/
 !/bench/results/dataset_store/manifest.tsv
 !/bench/results/dataset_store/groups/*.txt
 !/bench/results/dataset_store/repo-data/*.tsv
-!/bench/results/release_evidence/**
 !/bench/results/ARCHIVE_INDEX.md
 !/bench/results/r2-index.tsv
 # verification/ holds only the latest evidence (Andrew, 2026-12-13), written in place by its tool: the READMEs, the
 # evidence records/<test>/latest/ (none since 2026-12-15: the evidence tools became the release checks, whose rows
-# are in docs/tests/latest/) and latest/ (tools/verification_evidence.py). No
+# are in docs/tests/latest/). (latest/, tools/verification_evidence.py's, went with it, lane w520-c1: the one home is docs/tests/latest/.) No
 # dated or sha-named directory, no new log (tools/hooks/check_tree_additions.sh refuses the same paths; keep the two
 # lists together; a record moved in with git mv keeps its tracked log).
 /verification/**
@@ -210,7 +209,6 @@ box-out/
 !/verification/EVIDENCE.md
 !/verification/records/*/README.md
 !/verification/records/*/latest/**
-!/verification/latest/**
 /verification/**/*.log
 # handoffs live in ~/mojolearn-evidence/ (docs/handoffs/README.md says so)
 !/docs/handoffs/

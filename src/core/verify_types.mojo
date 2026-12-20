@@ -579,6 +579,29 @@ struct VerifyLane(Copyable, Movable):
     # (core/resident_scope.mojo; core/verify_run.mojo `_lane_digest`). Written from "resident": true; such a lane is
     # paired by same_as with its scope-less twin (the same digest with and without the scope)
     var resident: Bool
+    # THE CPU ROUTE RERUN (lane w520-v1, 2026-12-20; AGENTS.md "No duplicates; what can be a parameter is a parameter":
+    # replaces the 17 `.cpu` twin lanes, each its twin's source with device='cpu' and held to it by same_as). Non-empty:
+    # after the lane's untampered digest, the lane runs a SECOND time with these values set (replaced, or added) in its
+    # own construction (`cpu_rerun_call` -1) or in the values of its MAKE call `cpu_rerun_call`, as THE CPU ROUTE
+    # (VERIFY_CPU_ROUTE_FORWARD: on a GPU column every device='cpu' state is made by the CPU column's library beside this
+    # one through the C functions' forward, core/verify_run.mojo `_made`), and must give the same digest
+    # (core/verify_run.mojo `_cpu_rerun_check`). The generator writes device='cpu' first, then any other value of the
+    # twin it replaces (threaded=False: the single-thread arm). On the CPU column, where device='cpu' is the library's
+    # own, the rerun runs only when it sets a value besides device. Written from a lane's "cpu_rerun"; empty for every
+    # other lane (one length test a lane run)
+    var cpu_rerun_keys: List[String]
+    var cpu_rerun_values: List[SchemaValue]
+    var cpu_rerun_call: Int
+    # ONE FIT, SEVERAL DIGESTED CALLS (lane w520-v1, 2026-12-20; B3 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md:
+    # 266 lanes in 100 groups each refitted one model to digest another method): a RIDER is a lane with its OWNER's
+    # construction, makes, fixture and fit and its own digested call (an estimator lane's `call_method`; a function
+    # lane's `digest_make`), recorded and judged under its own name and reference. When its owner runs in the same verify
+    # run, the rider's call runs on the owner's fitted state and the rider does not fit again (core/core_verify.mojo
+    # `_outcomes_of`, core/verify_run.mojo THE RIDERS); selected alone it runs whole, as the lane it is (the same digest
+    # by construction). The ONE place that names a rider's owner is the front's index (core/verify_table.mojo
+    # VERIFY_LANE_OWNERS, `verify_lane_owner`; tools/ops/gen_verify_table.py from an owner's "digests" list,
+    # tools/ops/gen_member_schema.py `_rider_lanes`). Audit w520-v1a: a VerifyLane.fit_of field that no code read (a
+    # second copy of the index's owner in every packed row) is removed.
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -657,6 +680,9 @@ struct VerifyLane(Copyable, Movable):
         self.cpu_route = VERIFY_CPU_ROUTE_NONE  # every lane's states on its own column unless the generator marks it
         self.param_reads = List[String]()  # lane fault-arms: empty, no allocation, for every other lane
         self.resident = False
+        self.cpu_rerun_keys = List[String]()  # lane w520-v1: no CPU route rerun (empty, no allocation)
+        self.cpu_rerun_values = List[SchemaValue]()
+        self.cpu_rerun_call = -1
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool, fixture: Int,
                  fit_form: Int):

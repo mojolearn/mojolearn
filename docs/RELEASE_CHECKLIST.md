@@ -1,7 +1,7 @@
 # Release checklist
 
 The release of the core's C library and the Python adapter over it is ONE command, `pixi run release`
-(`tools/release_capi.py`; `python3 tools/release.py` runs the same). Its docstring is the authoritative list of
+(`tools/release_capi.py`). Its docstring is the authoritative list of
 steps; this page is the walk through them. Andrew says when it is time to release (AGENTS.md part 4); no agent starts,
 schedules or proposes one.
 
@@ -9,7 +9,9 @@ The old release graph this page used to walk (the old Python package's binding l
 ledger, runtime qualifier and gates: `tools/release.py`'s Release class and `tools/release_*.py` but
 `release_capi.py`, `release_core_columns.py` and `release_evidence_set.py`) was deleted with the old package (lane
 leftovers-tools, 2026-12-09); this page's old text is recoverable at 6911e48025 (`git show
-6911e48025:docs/RELEASE_CHECKLIST.md`).
+6911e48025:docs/RELEASE_CHECKLIST.md`). Lane w520-c1 (2026-12-20) then deleted the `tools/release.py` shim (the
+command is `pixi run release`, `tools/release_capi.py`) and folded `release_evidence_set.py` into
+`tools/ops/verdict_table.py` (THE RELEASE RECORD, at `docs/tests/latest/release/`).
 
 ## The one command
 
@@ -59,7 +61,7 @@ freeze-version -> freeze-changelog -> (preflight) -> [fast-pass] -> freeze-commi
 | publish | `--publish testpypi\|pypi`: needs every step above done (the toolbox included); THE RELEASE GATE again over every device column (cpu, metal, cuda, ptx, hip), every install row and each gate's own fast table; seal `release-candidate-<version>-<commit12>`; then `.github/workflows/release-provenance.yml` with that tag and the `SHA256SUMS` digest (TestPyPI first, once per manifest; core first, then the vendors, then `mojolearn`) |
 | published | `--publish pypi`: `.github/workflows/published-check.yml` (one CPU job on a free runner: sha256 of every file, `pip install mojolearn==<version>`, import, `python -m mojolearn verify --quick`) |
 | crates | `--publish pypi --crates`: the Rust crates on crates.io (docs/release/RUST.md) |
-| record | `--publish pypi`: the release evidence set (`tools/release_evidence_set.py`) at `bench/results/release_evidence/`, committed with `docs/tests/latest/` on the freeze branch, pushed, tagged `v<version>` and `go/mojolearn/v<semver>`; then MAIN is fast-forwarded to that evidence commit (never forced; a refused fast-forward leaves the step owed and names the branch to merge by hand) |
+| record | `--publish pypi`: the release record (`tools/ops/verdict_table.py`, THE RELEASE RECORD) at `docs/tests/latest/release/`, committed with the rest of `docs/tests/latest/` on the freeze branch, pushed, tagged `v<version>` and `go/mojolearn/v<semver>`; then MAIN is fast-forwarded to that evidence commit (never forced; a refused fast-forward leaves the step owed and names the branch to merge by hand) |
 | (by hand) | the channels no step publishes: docs/release/REHEARSAL.md's channel table |
 
 PARALLEL PLAN: build-linux (the CPU box), the Apple build, audit and smoke-macos (this Mac), the toolbox (GitHub) and
