@@ -177,6 +177,14 @@ parameters should be parameters."
 - A duplicate is kept only where it is necessary, and the reason is written beside it (a different operation, a
   different input form, a reference implementation that itself has two names). "It was easier to add" is not a
   reason.
+- **Two references, two names, one body (Andrew asked, 2026-12-21).** Where scikit-learn and SciPy (or another
+  reference this file names) each have their own well-known function for one operation
+  (`sklearn.metrics.pairwise_distances` and `scipy.spatial.distance.cdist`), each is offered in its reference's
+  module with that reference's signature, and both call one body; the reason is written beside both rows. This is
+  the only kind of second name added: never a second spelling of our own, never a top-level copy, never an old
+  name kept beside a new one. A removed or renamed name is removed outright, with its tombstone and its line in the
+  CHANGELOG; there are no deprecation shims (no users to carry). Parameter spellings that users of two references
+  expect (`reg_alpha` / `lambda_l1`) stay accepted as one mechanism ("Parameters are what people expect").
 - Two names that return different answers are not duplicates, even on one body (`precision_score` beside
   `precision_recall_fscore_support`); they share the body ("One body per operation"). The aim is a library that is
   easier to learn and harder to misuse; a smaller count of names follows from that and is not itself the aim
