@@ -161,12 +161,15 @@ DTYPE_PARTS = {"C64": 2, "C128": 2}
 #: lane for them (every other function of core/schema/functions/runtime.json, check_verdict, computes on its inputs)
 #: (lane wire-gen, misc-b W6: digest computes the same bits on every column from its input array, so it has a lane;
 #: check and recipe are process_state and get none, the reason recorded)
-RUNTIME_COMPUTES = {"check_verdict", "digest"}
+#: (lane w520-d1a, plan NO_DUPLICATES T7: numeric_mode has the lane linalg.numeric_mode had, its second name, deleted:
+#: an identical library answers 'identical' on every column, so its bits are the same on every device; vendor, gpu_arch
+#: and the rest still describe the column and get none)
+RUNTIME_COMPUTES = {"check_verdict", "digest", "numeric_mode"}
 #: functions OUTSIDE runtime.json that describe the library too (lane AUDIT-VERIFY: they had lanes, and their bits differ
 #: by column by design, so the first GPU column would have reported them DIFFERS against the CPU reference):
 #: linalg.profile answers the loaded library's column ("binary") and its kernel; linalg_fast.has_bf16 answers whether this
-#: column carries the fast BF16 GEMM. linalg.numeric_mode keeps its lane: an identical library answers 'identical' on
-#: every column.
+#: column carries the fast BF16 GEMM. (linalg.numeric_mode had a lane: an identical library answers 'identical' on
+#: every column; it was deleted by lane w520-d1 and the lane is numeric_mode's, RUNTIME_COMPUTES above.)
 LIBRARY_DESCRIBES = {"linalg.profile", "linalg_fast.has_bf16"}
 
 #: the estimator conformance skip kinds that are whole skips (tools/ops/gen_member_schema.py WHOLE_SKIPS), and why each

@@ -39,7 +39,6 @@ conformance_export	verification-tool	Exports the conformance cases (test data, n
 conformance_validate	verification-tool	Validates a conformance export.
 conformance_diff	verification-tool	Compares two conformance exports.
 cite	describes-library	The citation text of this library and version.
-numeric_mode	describes-library	This library's numeric mode.
 vendor	describes-library	This library's vendor.
 gpu_arch	describes-library	This library's GPU architecture.
 gpu_arch_how	describes-library	How this library's GPU architecture was found.
