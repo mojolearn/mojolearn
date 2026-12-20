@@ -187,6 +187,29 @@ parameters should be parameters."
 - Existing duplicates are found by audit and merged, one at a time, each with its proof; a merge that changes
   the public interface is listed for Andrew before it is done (the orchestrator's wording, 2026-12-20).
 
+### What we compute and is useful, we expose (Andrew, 2026-12-20)
+
+Andrew's words: "expose what we have that is useful even if not machine learning.... and set up verify commands for
+them... and tests and fault injections and we store evidence". The principle he passed on and took: "Every
+independently useful scientific or numerical operation implemented by Mojolearn should be considered for a public
+API, including intermediate computations and diagnostics. Public operations should share their implementation with
+the algorithms that use them."
+
+- A numerical operation the library already implements for its own algorithms (a pairwise distance, a triangular
+  solve, a special function, a graph Laplacian, a linkage) gets a public function where the reference's users look
+  for it (`linalg`, `stats`, `special`, `spatial`, `signal`, `fft`, `optimize`, `sparse`, as SciPy names them), with
+  the reference's signature ("Parameters are what people expect"). It is ONE body: the public function and every
+  algorithm that uses the operation call the same code ("One body per operation"); a public function is never a
+  second copy, and never a second name for something already public ("No duplicates").
+- A quantity an algorithm computes and a researcher would use (innovations and gains of a Kalman filter, per-iteration
+  losses, a linkage matrix, a graph Laplacian, a convergence history) is available on request, as the reference
+  exposes it (a fitted attribute, a `return_*` parameter). A caller who does not ask pays nothing: nothing more is
+  stored, copied or downloaded on the default path ("No refactor adds cost on a hot path").
+- Each exposed name ships complete: the full public contract for arbitrary valid inputs (not only the shapes the
+  owning algorithm used), CPU and every GPU vendor, its test in verify with a recorded reference ("All testing is in
+  verify"), its fault arm (a sabotage the test must catch), its evidence in the repository, its row in every
+  language package and its docs. A name that cannot yet meet this is not exposed ("Omit, never caveat").
+
 ### Identity and bits
 
 - **The contract (Andrew, 2026-10-13).** In `identical` mode the same bits come out on Apple, NVIDIA and AMD GPUs
