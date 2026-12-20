@@ -12382,7 +12382,7 @@
      "as": "$r"
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",
@@ -12431,7 +12431,7 @@
      }
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",
@@ -12480,7 +12480,7 @@
      }
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",
@@ -13893,7 +13893,7 @@
      "as": "$r"
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",

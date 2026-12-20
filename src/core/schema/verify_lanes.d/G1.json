@@ -1267,7 +1267,7 @@
    "arrays": [{"key": "data", "dtype": "U8", "rows": 18, "cols": 1, "shape": [18], "data": [47, 72, 101, 108, 108, 111, 32, 49, 50, 51, 52, 53, 32, 119, 111, 114, 108, 100]}]},
   {"lane": "identity.cross-val", "old_case": "tools/identity_break.py:cross-val", "profile": "identity",
    "note": "cross_val_score of the sklearn-style boosting regressor (2 trees, depth 4: cross-validation clones it through get_params), three unshuffled folds, scored by its own score; the existing lane runs Ridge.",
-   "function": "cross_val_score",
+   "function": "model_selection.cross_val_score",
    "verify": {"makes": [{"estimator": "GradientBoostingRegressor", "construct": {"n_estimators": 2, "max_depth": 4}}],
               "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cv", "kind": "int", "integer": 3}],
               "arrays": [{"key": "X", "dtype": "F32", "rows": 9, "cols": 2, "data": [0.5, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0, 3.0, 3.0]},
