@@ -753,12 +753,10 @@ def _subset(g: OnnxGraph, c: RCtx, a: _An, n: GNode, op: String) raises -> List[
         return out^
     if op == "Cast" or op == "CastLike":
         # lane w526: CastLike is the Cast to its second input's type (autograd/import_resolve.mojo `_r_cast_like`)
-        var to = c.dtype(n.outputs[0])
-        var src = c.dtype(_in(n, 0))
         # lane onnx-ops-5: floating-point values to an integer type (truncated toward zero) or to bool (x != 0)
-        # lower on the executor (_Low._cast_from_float)
-        if (src == DT_I64 or src == DT_I32) and to == DT_BOOL:
-            out.append("a cast of integer values to bool is not supported")
+        # lower on the executor (_Low._cast_from_float). Lane w526 (2026-12-21): integer values to bool too (x != 0 on
+        # the float values every importer integer is held as: exact for every integer), which a Hugging Face model's
+        # attention mask takes (`attention_mask.to(torch.bool)`); was refused here
         return out^
     if op == "Gelu":
         var ap = _as(g, n, "approximate", "none")
@@ -1520,9 +1518,12 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
             return res^
         if op == "Identity" or op == "Dropout" or op == "Cast" or op == "CastLike":
             # lane w526: CastLike lowers as the Cast to its resolved output type (input 1 gives only that type)
-            if ((op == "Cast" or op == "CastLike") and _is_float(self.c.dtype(_in(n, 0)))
-                    and not _is_float(self.c.dtype(n.outputs[0]))):
-                # lane onnx-ops-5: floating-point values to an integer or bool type (an integer stays float values)
+            var cast_src = self.c.dtype(_in(n, 0))
+            var cast_to = self.c.dtype(n.outputs[0])
+            if ((op == "Cast" or op == "CastLike") and not _is_float(cast_to)
+                    and (_is_float(cast_src) or (cast_to == DT_BOOL and cast_src != DT_BOOL))):
+                # lane onnx-ops-5: floating-point values to an integer or bool type (an integer stays float values);
+                # lane w526: integer values to bool as well (x != 0)
                 res.append(self._cast_from_float(n))
                 return res^
             res.append(self.x(n, 0))
@@ -2792,7 +2793,8 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         """ONNX Cast of floating-point values to an integer type: truncated toward zero, sign(x) * floor(|x|) + 0.0
         on the executor (the + 0.0 makes a -0.0 product the integer 0's word; a NaN, or a value outside the
         target type's range, keeps a float value: ONNX leaves both undefined). To bool: x != 0 (a NaN is true, as
-        in ONNX). The result holds integers as float values, as every importer integer does."""
+        in ONNX), from floating-point or (lane w526) integer values. The result holds integers as float values, as
+        every importer integer does."""
         var hx = self.x(n, 0)
         if self.c.dtype(n.outputs[0]) == DT_BOOL:
             return self.op(OPS_COMPARE, [hx, self.const_scalar(0.0)], [5], List[Float32]())
