@@ -2502,14 +2502,137 @@ def _member_family_outputs(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: mojolearn: call fit before kneighbors")
     var given = _option(call, 0, -1.0)
     var k = slot[].k if given < 0.0 else Int(given)
-    neighbor_k_admit(k, slot[].rows)
+    if call[].x.given():
+        neighbor_k_admit(k, slot[].rows)
+    else:
+        _knn_self_k_admit(k, slot[].rows)  # w520-s2-audit: X=None leaves each row out of its own neighbours
     call[].dst.rows = call[].x.rows if call[].x.rows > 0 else slot[].rows
     call[].out_cols = k
     call[].out_dtype = MEMBER_F32
     call[].classes = 0
 
 
+def _knn_self_k_admit(k: Int, rows: Int) raises:
+    """scikit-learn's check of `kneighbors(X=None)` (w520-s2-audit; sklearn/neighbors/_base.py
+    KNeighborsMixin.kneighbors, query_is_train): each fitted row is left out of its own neighbours, so n_neighbors
+    must be at least 1 and below n_samples_fit_, in scikit-learn's words. Once per call."""
+    if k < 1:
+        raise Error("ValueError: Expected n_neighbors > 0. Got " + String(k))
+    if k >= rows:
+        raise Error("ValueError: Expected n_neighbors < n_samples_fit, but n_neighbors = " + String(k)
+            + ", n_samples_fit = " + String(rows) + ", n_samples = " + String(rows))
+
+
 def _member_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
+    """`kneighbors(X=None, n_neighbors=None, return_distance=True)` of the k-NN kinds' member form: X given, the query
+    body `_member_kneighbors_x`; X None (w520-s2-audit), the fitted rows each left out of its own neighbours
+    (`_member_kneighbors_self`, over the same body)."""
+    if call[].x.given():
+        _member_kneighbors_x(slot, call)
+    else:
+        _member_kneighbors_self(slot, call)
+
+
+def _member_kneighbors_self(slot: _SlotPtr, call: _CallPtr) raises:
+    """`kneighbors(X=None)` (w520-s2-audit; scikit-learn's KNeighborsMixin.kneighbors with query_is_train, as
+    `radius_neighbors(X=None)` here): the fitted rows are the queries, searched for n_neighbors + 1 neighbours by the
+    query body (`_member_kneighbors_x`: its checks, routes and refusals; the fingerprint metrics by their fitted-rows
+    search over the state's own words, as the radius self query reads them), then each row's own index is left out:
+    the entry equal to the row's index or, when duplicates tied ahead and pushed it past the last column, the first
+    entry (scikit-learn's `dup_gr_nbrs` rule). Outputs as the query body's: `dst` the float32 n x k distances (when
+    given; return_distance=True needs it), `y` the int64 n x k ids. Two n x (k + 1) buffers and one parallel pass
+    over the rows per call; nothing per neighbour beyond the copy."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("ValueError: mojolearn: call fit before kneighbors")
+    var given = _option(call, 0, -1.0)
+    var k = slot[].k if given < 0.0 else Int(given)
+    var return_distance = _option(call, 1, 1.0) != 0.0
+    _whole(call, estimator)
+    _knn_self_k_admit(k, slot[].rows)
+    var nq = slot[].rows
+    if not call[].y.dense_host(MEMBER_I64) or call[].y.rows != nq or call[].y.cols != k:
+        raise Error("ValueError: kneighbors writes its indices into the second output, int64 n_queries x n_neighbors ("
+            + String(nq) + " x " + String(k) + ")")
+    var with_dist = call[].dst.given()
+    if with_dist:
+        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != nq or call[].dst.cols != k:
+            raise Error("ValueError: kneighbors writes its distances into the call's output, float32 n_queries x "
+                + "n_neighbors (" + String(nq) + " x " + String(k) + ")")
+    elif return_distance:
+        raise Error("ValueError: kneighbors writes its distances into the call's output (float32 n_queries x "
+            + "n_neighbors); pass return_distance=False to read the indices only")
+    var k1 = k + 1
+    var dist1 = List[Float32](length=max(nq * k1, 1), fill=Float32(0.0))
+    var ids1 = List[Int64](length=max(nq * k1, 1), fill=Int64(0))
+    if slot[].fp:
+        # the fingerprint metrics: the fitted-rows search over the state's own words (`_fp_radius_csr`'s self query)
+        var ids32 = List[Int32](length=max(nq * k1, 1), fill=Int32(0))
+        var rows = FpRows(slot[].points_addr, slot[].points_addr, nq, slot[].rows, slot[].features, slot[].fp_metric)
+        fp_knn_fitted_run(XnDriver(call[].route.second.call), rows, Int(dist1.unsafe_ptr()),
+            Int(ids32.unsafe_ptr()), k1, estimator)
+        radius_widen_run(Int(ids32.unsafe_ptr()), Int(ids1.unsafe_ptr()), nq * k1)
+        _ = len(ids32)
+        slot[].report_tile = -1
+        call[].value = -1.0
+    else:
+        # the query body over the fitted rows, asked for k + 1 (its option words this call's own)
+        var words: List[Float64] = [Float64(k1), 1.0 if with_dist else 0.0]
+        var saved_x = call[].x
+        var saved_dst = call[].dst
+        var saved_y = call[].y
+        var saved_params = call[].params
+        var saved_count = call[].param_count
+        var saved_flags = call[].flags
+        call[].x = MemberMatrix(slot[].points_addr, nq, slot[].features, MEMBER_F32)
+        call[].dst = MemberMatrix(Int(dist1.unsafe_ptr()), nq, k1, MEMBER_F32) if with_dist else MemberMatrix()
+        call[].y = MemberMatrix(Int(ids1.unsafe_ptr()), nq, k1, MEMBER_I64)
+        call[].params = Int(words.unsafe_ptr())
+        call[].param_count = len(words)
+        call[].flags = (saved_flags | MEMBER_FIT_OPTIONS) & ~MEMBER_X_UNTESTED  # the fitted rows were tested at fit
+        try:
+            _member_kneighbors_x(slot, call)
+        finally:
+            call[].x = saved_x
+            call[].dst = saved_dst
+            call[].y = saved_y
+            call[].params = saved_params
+            call[].param_count = saved_count
+            call[].flags = saved_flags
+        _ = len(words)  # read through call.params above
+    var src_ids = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(ids1.unsafe_ptr()))
+    var src_dist = _F32P(unsafe_from_address=Int(dist1.unsafe_ptr()))
+    var out_ids = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+    var out_dist = _F32P(unsafe_from_address=call[].dst.data if with_dist else Int(dist1.unsafe_ptr()))
+    var tasks = max(host_predict_task_count_work(nq, nq * k1), 1)
+    var chunk = host_predict_chunk(nq, tasks)
+
+    def _drop_self(t: Int) {imm src_ids, imm src_dist, imm out_ids, imm out_dist, imm nq, imm k, imm k1, imm chunk, imm with_dist}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, nq)
+        for i in range(lo, hi):  # member query: this task's fitted rows
+            var drop = 0  # scikit-learn: the first entry when the row's own index is not among the k + 1
+            for j in range(k1):  # member query: the row's k + 1 neighbours, nearest first
+                if src_ids.unsafe_load(i * k1 + j) == Int64(i):
+                    drop = j
+                    break
+            var o = 0
+            for j in range(k1):  # member query: the kept k
+                if j == drop:
+                    continue
+                out_ids.unsafe_store(i * k + o, src_ids.unsafe_load(i * k1 + j))
+                if with_dist:
+                    out_dist.unsafe_store(i * k + o, src_dist.unsafe_load(i * k1 + j))
+                o += 1
+
+    if tasks <= 1:
+        _drop_self(0)
+    else:
+        host_parallelize(_drop_self, tasks)
+    _ = len(ids1) + len(dist1)  # read by the pass above
+
+
+def _member_kneighbors_x(slot: _SlotPtr, call: _CallPtr) raises:
     """THE MEMBER FORM OF `kneighbors(X, n_neighbors=None, return_distance=True)` (NearestNeighbors,
     KNeighborsClassifier, KNeighborsRegressor; lane M-NBR, the design of AUDIT-W1B, C_LIBRARY_PASS3_SPEC.md 9.6):
     option words [0] n_neighbors (-1: None, the constructor's), [1] return_distance. The checks in the door's order
@@ -2589,18 +2712,19 @@ def _member_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
     call's own distance and id buffers, so the graph holds exactly kneighbors' answer. The CSR is THE RESULT the caller
     copies right after the call, in the radius graph's blocks (NEIGHBORS_BLOCK_CSR_STARTS int32 n_queries + 1 starts
     i * k, _CSR_IDS int32 fitted-row columns nearest first, _CSR_DATA float32 1.0 or the distance), shape (n_queries,
-    n_samples_fit_). X is required (the constructor's search is over the fitted rows; X=None is not offered). Two
-    buffers and one parallel pass over the n_queries x k entries per call; nothing per neighbour beyond the copy."""
-    var estimator = _name(slot)
+    n_samples_fit_). X None (w520-s2-audit): the fitted rows, each left out of its own neighbours, as
+    `kneighbors(X=None)` (`_member_kneighbors_self`). Two buffers and one parallel pass over the n_queries x k entries
+    per call; nothing per neighbour beyond the copy."""
     if not slot[].fitted:
         raise Error("ValueError: mojolearn: call fit before kneighbors_graph")
-    if not call[].x.given():
-        raise Error("ValueError: mojolearn " + estimator + ": kneighbors_graph takes X, the query rows")
     var given = _option(call, 0, -1.0)
     var k = slot[].k if given < 0.0 else Int(given)
     var distance_mode = _option(call, 1, 0.0) != 0.0
-    neighbor_k_admit(k, slot[].rows)
-    var nq = call[].x.rows
+    if call[].x.given():
+        neighbor_k_admit(k, slot[].rows)
+    else:
+        _knn_self_k_admit(k, slot[].rows)
+    var nq = call[].x.rows if call[].x.given() else slot[].rows
     var total = nq * k
     var dist = List[Float32](length=max(total, 1), fill=Float32(0.0))
     var ids = List[Int64](length=max(total, 1), fill=Int64(0))

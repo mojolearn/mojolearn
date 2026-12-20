@@ -997,7 +997,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V3 (audit XC, wave 6): XNeighborsMemberSlot gained the graph kinds' fields (`ld_*`, `lp_*`, `lv_*`, ...) this
 # wave (THE RULE, core/shared_slot.mojo).
 # V4 (wave 7 round 3, lane R3-NEI): `sc_scratch` removed (SkewedChi2Sampler's log scratch is per call).
-# V7 (w520-s2): `oc_coef` (OneClassSVM's coef_ of the linear kernel).
+# V7 (w520-s2): `oc_coef`, `oc_shape` (OneClassSVM's coef_ and shape_fit_) and `lof_csr_*` (LocalOutlierFactor's
+# kneighbors_graph RESULT).
 comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV7", 7, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -1806,10 +1807,16 @@ def _lof_k(slot: _SlotPtr, call: _CallPtr, nq: Int) raises -> Int:
     (one fewer when X is not given: each row is left out of its own neighbours), scikit-learn's words."""
     var given = Int(_lof_opt(call, 0, -1.0))
     var k = slot[].neighbors if given < 0 else given
-    var limit = slot[].rows - 1 if not call[].x.given() else slot[].rows
-    if k < 1 or k > limit:
-        raise Error("ValueError: Expected n_neighbors <= n_samples_fit, but n_neighbors = " + String(k)
-            + ", n_samples_fit = " + String(slot[].rows) + ", n_samples = " + String(nq))
+    # w520-s2-audit: scikit-learn's words (KNeighborsMixin.kneighbors): '>' 0 first, then '<' for X None (each row
+    # left out of its own neighbours), '<=' for a given X
+    if k < 1:
+        raise Error("ValueError: Expected n_neighbors > 0. Got " + String(k))
+    var self_query = not call[].x.given()
+    var limit = slot[].rows - 1 if self_query else slot[].rows
+    if k > limit:
+        raise Error("ValueError: Expected n_neighbors " + (String("<") if self_query else String("<="))
+            + " n_samples_fit, but n_neighbors = " + String(k) + ", n_samples_fit = " + String(slot[].rows)
+            + ", n_samples = " + String(nq))
     return k
 
 
