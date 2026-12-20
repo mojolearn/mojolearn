@@ -55,10 +55,11 @@
           "doc": "Independent term of the 'poly' and 'sigmoid' kernels."
         },
         {
-          "name": "random_state", "type": "number", "default": 0, "pack": {"split32": 7},
-          "kind_texts": ["", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int"],
-          "stage": "fit", "value": "int",
-          "doc": "Seed of the basis selection."
+          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"split32": 7},
+          "kind_texts": ["", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", ""],
+          "stage": "fit", "value": "int|None",
+          "doc": "Seed of the basis selection. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int.",
+          "note": "lane w520-s3 (2026-12-20): default None as scikit-learn's, packed as 0 (AGENTS.md 'Unseeded calls'); the default fit gives the old default's words"
         },
         {
           "name": "numeric_mode", "type": "mode", "default": null, "fold": "strip_lower",
@@ -128,10 +129,11 @@
           "doc": "Number of random features; must be positive."
         },
         {
-          "name": "random_state", "type": "number", "default": 0, "pack": {"split32": 7},
-          "kind_texts": ["", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int"],
-          "stage": "fit", "value": "int",
-          "doc": "Seed of the random draws."
+          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"split32": 7},
+          "kind_texts": ["", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", ""],
+          "stage": "fit", "value": "int|None",
+          "doc": "Seed of the random draws. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int.",
+          "note": "lane w520-s3 (2026-12-20): default None as scikit-learn's, packed as 0 (AGENTS.md 'Unseeded calls'); the default fit gives the old default's words"
         },
         {
           "name": "numeric_mode", "type": "mode", "default": null, "fold": "strip_lower",

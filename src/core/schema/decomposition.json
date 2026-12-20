@@ -72,7 +72,7 @@
           "note": "core-owed-a (2026-12-11): this and the other randomized-solver params (power_iteration_normalizer, n_oversamples, the power iterations) are read and refused by their kind on EVERY solver, as scikit-learn validates them; they had read_when {solver in [randomized]}, so a non-integer or a hooked object was accepted unread under the exact solver. Their words are read by the member only on the randomized routes (decomposition/decomposition_member.mojo), so an exact fit is unchanged.",
           "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
           "stage": "fit_data", "value": "int|None",
-          "doc": "Seed for 'randomized'; None means seed 0."
+          "doc": "Seed for svd_solver='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {
           "name": "n_oversamples", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
@@ -206,7 +206,7 @@
           "note": "core-owed-a (2026-12-11): this and the other randomized-solver params (power_iteration_normalizer, n_oversamples, the power iterations) are read and refused by their kind on EVERY solver, as scikit-learn validates them; they had read_when {solver in [randomized]}, so a non-integer or a hooked object was accepted unread under the exact solver. Their words are read by the member only on the randomized routes (decomposition/decomposition_member.mojo), so an exact fit is unchanged.",
           "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
           "stage": "fit_data", "value": "int|None",
-          "doc": "Seed for 'randomized'."
+          "doc": "Seed for algorithm='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {
           "name": "device", "type": "device", "default": null,

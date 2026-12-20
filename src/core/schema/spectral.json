@@ -176,7 +176,7 @@
           "max": {"value": 4294967296, "inclusive": false, "text": "mojolearn SpectralClustering: random_state must satisfy 0 <= random_state < 2**32, got {repr} (cuML's check_random_seed refuses the same range)"},
           "stage": "fit",
           "value": "int|None",
-          "doc": "Seed; None is 0."
+          "doc": "Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {
           "name": "n_clusters",
@@ -366,7 +366,7 @@
           "max": {"value": 4294967296, "inclusive": false, "text": "mojolearn SpectralEmbedding: random_state must satisfy 0 <= random_state < 2**32, got {repr}"},
           "stage": "fit",
           "value": "int|None",
-          "doc": "Seed; None is 0."
+          "doc": "Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; nothing is printed."}
