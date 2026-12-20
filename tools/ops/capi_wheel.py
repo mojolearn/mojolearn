@@ -13,9 +13,9 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         the wheels of one platform from the libraries in DIR (build/capi of tools/ops/capi_build.sh):
           macos  mojolearn          the adapter, libmojolearn_core (CPU column) and libmojolearn_core_metal_<mode>
           linux  mojolearn-core     the adapter and libmojolearn_core (CPU column)
-                 mojolearn-nvidia   libmojolearn_core_sm_80_<mode>, libmojolearn_core_sm_89_identical (requires the
-                                    core; `fast` on every NVIDIA GPU is the sm_80 library: MODES_OF)
-                 mojolearn-amd      libmojolearn_core_gfx942_<mode> (requires the core)
+                 mojolearn-nvidia   the libraries of every NVIDIA target of tools/ops/release_targets.py (requires the
+                                    core): PTX ones in both modes, the native sm_89 one in `identical`
+                 mojolearn-amd      the libraries of every AMD target of that list (requires the core)
                  mojolearn          file-free: requires mojolearn-core, mojolearn-nvidia and mojolearn-amd
         (the same four PyPI projects and Trusted Publisher environments the old package used; `pip install mojolearn`
         installs every column, `pip install mojolearn-nvidia` the core and NVIDIA). Every library lands in
@@ -24,11 +24,13 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         (Linux, patchelf) or LC_RPATH `@loader_path` and install name `@rpath/<file>` (macOS, install_name_tool + an
         ad-hoc re-sign), and
         mojolearn/lib/columns.json naming each library's column. Writes SHA256SUMS beside the wheels.
-        THE PACKED SETS (tools/ops/packed_sets.py PACKED: NVIDIA's and Apple's `fast` sets): the set's front and units
-        travel as ONE xz archive, lib/libmojolearn_core_<target>_<mode>.tar.xz, of their final bytes (written after
-        every step above), in place of one zip member each; columns.json lists the archive's sha256 and each member's
-        sha256 and size under "packs", and the front's row names it ("packed"). The adapter unpacks it at the first use
-        of that library (python_capi/mojolearn_capi/_packed.py); `pip install` installs the same projects as before.
+        THE PACKED SETS (tools/ops/packed_sets.py: every GPU set, `identical` and `fast`, of every target of
+        tools/ops/release_targets.py): the fronts and units of all of a vendor's sets travel as ONE xz archive,
+        lib/libmojolearn_sets_<vendor>.tar.xz, of their final bytes (written after every step above), in place of one
+        zip member each; columns.json lists the archive's sha256, its sets and each member's sha256 and size under
+        "packs", and each front's row names it ("packed"). The adapter unpacks the chosen library's set at its first
+        use (python_capi/mojolearn_capi/_packed.py), or `mojolearn unpack` ahead of time; `pip install` installs the
+        same projects as before. The CPU library stays a plain file: it is what a machine with no GPU imports.
         THE OWNED HOST MATH (tools/ops/host_math.py, switch MOJOLEARN_HOST_MATH_OWNED, default on): libMojolearnMath
         (built beside the libraries by capi_build.sh / capi_split.py) ships in the package's wheel, and every bundled
         Mojo runtime library has its libm imports renamed to it (stage OWNED HOST MATH; host_math.json beside the
@@ -59,7 +61,7 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         (MOJOLEARN_LIB_NAME; default the CPU column) `import mojolearn` and `python -m mojolearn verify --quick
         --json-out` (the core verify through the adapter; lane verify-in-core owns what it runs), from a directory
         outside the checkout with no MOJOLEARN_LIB_DIR, PYTHONPATH or MOJOLEARN_RUNTIME_LIB_DIR. smoke.json per column.
-        Then `mojolearn unpack-fast --check` over the install (THE PACKED SETS: every archive unpacked and re-read).
+        Then `mojolearn unpack --check` over the install (THE PACKED SETS: every archive unpacked and re-read).
         --verify-must-pass: verify exit 0 (VERIFIED) or 5 (NO REFERENCE: lanes OWED, recorded from this run) passes;
         a DIFFERS against a recorded reference, an UNSTABLE or REFUSED lane, a refused run or a crash fails.
     capi_wheel.py published --version V --manifest SHA256SUMS --out DIR [--index-url URL]
@@ -92,7 +94,8 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import packed_sets as PS  # noqa: E402  (THE PACKED SETS: the list, the archive's layout and its readers)
+import packed_sets as PS  # noqa: E402  (THE PACKED SETS: the archives, their layout and their readers)
+import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: vendors, modes, the form of the device code)
 
 ROOT = Path(__file__).resolve().parents[2]
 ADAPTER = ROOT / "python_capi" / "mojolearn_capi"
@@ -126,15 +129,31 @@ COLUMNS_FILE = "columns.json"
 # bindings/macos/compatibility.py rule, restored by the audit of lane lost-mechanisms, P3); the value below is only the
 # runtime floor's form, the least a macOS wheel can say.
 PLATFORM_TAG = {"linux": "manylinux_2_35_x86_64", "macos": "macosx_15_0_arm64"}
+# THE LINUX TAG FOLLOWS THE HOST CODE (2026-12-20, lane w521): the libraries are built on the machine that packs them
+# (capi_build.sh pins the CPU of each), so the tag is read from the CPU library's own ELF header (e_machine), never
+# from the machine that happens to run this tool: x86-64 (62) or AArch64 (183: Graviton, Ampere, Jetson, DGX Spark).
+LINUX_TAGS = {62: "manylinux_2_35_x86_64", 183: "manylinux_2_35_aarch64"}
 EXT = {"linux": ".so", "macos": ".dylib"}
 
-# the core libraries (capi_build.sh names): the CPU column, and one per GPU target and mode
-LIB_RE = re.compile(r"^libmojolearn_core(?:_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast))?\.(so|dylib)$")
+
+def linux_tag(data):
+    """The platform tag of a Linux wheel whose host code is the ELF image `data` (LINUX_TAGS by e_machine); a machine
+    the release does not build for is refused in words."""
+    machine = struct.unpack_from("<H", data, 18)[0] if data[:4] == b"\x7fELF" and len(data) >= 20 else None
+    if machine not in LINUX_TAGS:
+        raise SystemExit("capi_wheel: the CPU library is built for ELF machine %r: no Linux wheel tag for it "
+                         "(LINUX_TAGS: x86-64 and AArch64)" % machine)
+    return LINUX_TAGS[machine]
+
+
+# the core libraries (capi_build.sh names): the CPU column, and one per GPU target and mode (an AMD target's name may
+# end in a hex letter: gfx90a)
+LIB_RE = re.compile(r"^libmojolearn_core(?:_(metal|sm_[0-9]+|gfx[0-9a-f]+)_(identical|fast))?\.(so|dylib)$")
 # THE SPLIT LIBRARY'S FAMILY UNITS (lane split-build, 2026-12-08; core/split_unit.mojo, tools/ops/capi_split.py): a front
 # library named as above loads libmojolearn_unit_<unit><suffix> from its own directory, <suffix> being the front's name
 # after libmojolearn_core; the units ship beside their front in the front's wheel, never in columns.json (the selector
 # chooses fronts only), and units.json lists them (unit, file, front, sha256 of the shipped bytes, what each serves)
-UNIT_RE = re.compile(r"^libmojolearn_unit_([a-z]+)((?:_(?:metal|sm_[0-9]+|gfx[0-9]+)_(?:identical|fast))?\.(?:so|dylib))$")
+UNIT_RE = re.compile(r"^libmojolearn_unit_([a-z]+)((?:_(?:metal|sm_[0-9]+|gfx[0-9a-f]+)_(?:identical|fast))?\.(?:so|dylib))$")
 UNITS_FILE = "units.json"
 
 
@@ -142,33 +161,36 @@ def units_of(libs, front_name):
     """The family units built beside the front library `front_name` in `libs` (an empty list: a single library)."""
     suffix = front_name[len("libmojolearn_core"):]
     return [p for p in sorted(libs.iterdir()) if UNIT_RE.match(p.name) and UNIT_RE.match(p.name).group(2) == suffix]
-GPU_TARGETS = {"macos": ("metal",), "linux": ("sm_80", "sm_89", "gfx942")}
-VENDOR_OF = {"metal": "metal", "sm_80": "cuda", "sm_89": "cuda", "gfx942": "hip"}
-# THE MODES OF EACH GPU TARGET (2026-12-16): NVIDIA's `fast` library is the sm_80 one only. Measured on the 0.9.1 release
-# build cpc1-0020 (91696e0857): both fast sets held PTX only (9,046 modules, 0 cubins), and every module of the sm_89
-# fast set equalled one of the sm_80 fast set byte for byte once the `.target sm_8x` line was masked (0 found only in
-# either); the driver compiles that PTX for the card it is on, so `fast` on every NVIDIA GPU of sm_80 or newer is the
-# sm_80 library (adapters/select/mojolearn_select.c answers it on an sm_89 card: no native library of that target and
-# mode, so the PTX one). The sm_89 fast set was 84.0 MB of a 378 MB NVIDIA wheel over PyPI's 262 MB. `identical`
-# keeps both: sm_89 is the native cubin column, sm_80 the PTX column (two verify columns). tools/ops/
-# capi_release_build_job.sh builds exactly these (`capi_wheel.py modes`), and the audit refuses any other.
-MODES_OF = {"metal": ("identical", "fast"), "sm_80": ("identical", "fast"), "sm_89": ("identical",),
-            "gfx942": ("identical", "fast")}
+# THE GPU TARGETS, THEIR VENDORS AND THEIR MODES ARE READ FROM THE ONE LIST (tools/ops/release_targets.py, lane w521,
+# 2026-12-20): a new architecture is a row there and nothing here. The three names below are that list's, kept under the
+# names this file's readers use.
+# THE MODES (2026-12-16): NVIDIA's `fast` libraries are PTX ones only. Measured on the 0.9.1 release build cpc1-0020
+# (91696e0857): both fast sets held PTX only (9,046 modules, 0 cubins), and every module of the sm_89 fast set equalled
+# one of the sm_80 fast set byte for byte once the `.target sm_8x` line was masked (0 found only in either); the driver
+# compiles that PTX for the card it is on, so `fast` on an sm_89 card is the sm_80 library (adapters/select/
+# mojolearn_select.c answers it: no library of that target and mode, so the PTX one at or below it). The sm_89 fast set
+# was 84.0 MB of a 378 MB NVIDIA wheel over PyPI's 262 MB. tools/ops/capi_release_build_job.sh builds exactly the
+# list's libraries (`capi_wheel.py modes`), and the audit refuses any other.
+GPU_TARGETS = {platform: RT.targets(platform) for platform in ("macos", "linux")}
+VENDOR_OF = {t: RT.vendor_of(t) for t in RT.targets()}
+MODES_OF = {t: RT.modes_of(t) for t in RT.targets()}
 
 
 def release_libraries(platform, modes=("identical", "fast")):
     """[(target, mode)] of the GPU libraries a release of `platform` builds and ships, in the `modes` asked."""
-    return [(t, m) for t in GPU_TARGETS[platform] for m in MODES_OF[t] if m in modes]
+    return RT.release_libraries(platform, modes)
 
 # the projects of each platform: (project, role, the targets whose libraries it carries). The four Linux projects and
 # their Trusted Publisher environments are the old package's (pypi, pypi-core, pypi-nvidia, pypi-amd): the order of
-# publication is core, then the vendors, then the file-free mojolearn.
+# publication is core, then the vendors, then the file-free mojolearn. The vendor projects' targets are the list's
+# (release_targets.py PROJECT: which wheel carries a vendor's libraries).
+ROLE_OF_VENDOR = {"cuda": "nvidia", "hip": "amd"}
 PROJECTS = {
-    "macos": (("mojolearn", "full", ("host", "metal")),),
-    "linux": (("mojolearn-core", "core", ("host",)),
-              ("mojolearn-nvidia", "nvidia", ("sm_80", "sm_89")),
-              ("mojolearn-amd", "amd", ("gfx942",)),
-              ("mojolearn", "meta", ())),
+    "macos": (("mojolearn", "full", ("host",) + RT.targets("macos")),),
+    "linux": ((("mojolearn-core", "core", ("host",)),)
+              + tuple((RT.project_of("linux", v), ROLE_OF_VENDOR[v], RT.vendor_targets("linux", v))
+                      for v in RT.vendors("linux"))
+              + (("mojolearn", "meta", ()),)),
 }
 PUBLISH_ORDER = ("mojolearn-core", "mojolearn-nvidia", "mojolearn-amd", "mojolearn")
 ENVIRONMENT_SUFFIX = {"mojolearn": "", "mojolearn-core": "-core", "mojolearn-nvidia": "-nvidia", "mojolearn-amd": "-amd"}
@@ -265,12 +287,17 @@ def package_files():
 
 
 def column_row(path, project=""):
-    """One core library's columns.json row (the selector, adapters/select/mojolearn_select.c, reads these fields)."""
+    """One core library's columns.json row (the selector, adapters/select/mojolearn_select.c, reads these fields).
+    "code" is the form of a GPU library's device code (release_targets.py DEVICE CODE): the selector gives a card with
+    no library of its own target the `ptx` library of the highest target at or below the card's capability."""
     m = LIB_RE.match(path.name)
     target = m.group(1) or "host"
-    return {"library": path.name[3:].rsplit(".", 1)[0], "file": path.name, "project": project, "target": target,
-            "vendor": "cpu" if target == "host" else VENDOR_OF.get(target, "metal" if target == "metal" else "?"),
-            "numeric_mode": m.group(2) or "identical", "sha256": sha256_file(path)}
+    row = {"library": path.name[3:].rsplit(".", 1)[0], "file": path.name, "project": project, "target": target,
+           "vendor": "cpu" if target == "host" else VENDOR_OF.get(target, "metal" if target == "metal" else "?"),
+           "numeric_mode": m.group(2) or "identical", "sha256": sha256_file(path)}
+    if target != "host":
+        row["code"] = RT.device_code(target)
+    return row
 
 
 def columns_text(version, platform, rows, packs=()):
@@ -733,25 +760,29 @@ def write_shipped_keys(libs, out, per_project, projects):
 
 
 def pack_sets(platform, per_project):
-    """THE PACKED SETS (tools/ops/packed_sets.py PACKED): for every packed set of `platform` whose front a project of
-    `per_project` ({project: (role, {arcname: bytes})}) ships, the set's front and units (every LIBDIR member with the
-    set's suffix) written as ONE archive from the bytes the wheel would otherwise carry, the final bytes (after strip,
-    relocation, the owned host math, cubin placement and the macOS signature). Returns [(project, archive name, archive
-    bytes, {member: bytes}, manifest row)]; nothing is changed in `per_project` (`pack` swaps the members for the
-    archive once the shipped keys are written). PARALLEL: the sets at once, one thread each (lzma compresses without
-    the interpreter lock); one set is one LZMA2 stream, serial by nature (packed_sets.py)."""
-    ext = EXT[platform]
+    """THE PACKED SETS (tools/ops/packed_sets.py): for every GPU vendor of `platform`, the fronts and units of every
+    set of that vendor that a project of `per_project` ({project: (role, {arcname: bytes})}) ships (every LIBDIR front
+    or unit whose name carries one of the vendor's targets), written as ONE archive from the bytes the wheel would
+    otherwise carry, the final bytes (after strip, relocation, the owned host math, cubin placement and the macOS
+    signature). A vendor's sets are in one project (release_targets.py PROJECT); a vendor split over two is refused.
+    Returns [(project, archive name, archive bytes, {member: bytes}, manifest row)]; nothing is changed in
+    `per_project` (`pack` swaps the members for the archive once the shipped keys are written). PARALLEL: the archives
+    at once, one thread each (lzma compresses without the interpreter lock); one archive is one LZMA2 stream, serial by
+    nature (packed_sets.py)."""
     jobs = []
-    for target, mode in PS.packed(platform):
-        front = "libmojolearn_core" + PS.set_suffix(target, mode, ext)
+    for vendor, sets in PS.groups(platform):
+        wanted = {PS.set_name(t, m) for t, m in sets}
+        holders = []
         for project, (_role, files) in sorted(per_project.items()):
-            if LIBDIR + "/" + front not in files:
-                continue
-            suffix = PS.set_suffix(target, mode, ext)
             members = {a[len(LIBDIR) + 1:]: data for a, data in files.items()
-                       if a.startswith(LIBDIR + "/") and a.endswith(suffix)
-                       and (LIB_RE.match(a[len(LIBDIR) + 1:]) or UNIT_RE.match(a[len(LIBDIR) + 1:]))}
-            jobs.append((project, PS.archive_name(target, mode), members))
+                       if a.startswith(LIBDIR + "/") and PS.set_of(a[len(LIBDIR) + 1:]) in wanted}
+            if members:
+                holders.append((project, members))
+        if len(holders) > 1:
+            raise SystemExit("capi_wheel: the %s sets are in %s: one project carries a vendor's sets "
+                             "(tools/ops/release_targets.py PROJECT)" % (vendor, ", ".join(p for p, _m in holders)))
+        for project, members in holders:
+            jobs.append((project, PS.archive_name(vendor), members))
 
     def one(job):
         project, name, members = job
@@ -787,7 +818,8 @@ def pack(args):
     if meta["name"] != "mojolearn":
         raise SystemExit("capi_wheel: python_capi/pyproject.toml names %r, not mojolearn" % meta["name"])
     found = core_libraries(platform, libs, modes)
-    tag = PLATFORM_TAG[platform]
+    # (Linux: the tag of the CPU library's own machine, LINUX_TAGS; macOS: derived below from the staged libraries)
+    tag = linux_tag(found["host"][0].read_bytes()) if platform == "linux" else PLATFORM_TAG[platform]
     # THE OWNED HOST MATH (tools/ops/host_math.py): the helper the identical libraries were staged against, from the
     # libraries' directory: it must be there (it ships) and LIEF must be at hand (the runtime libraries are renamed
     # here), both refused in words before anything is written. A wheel is shipped bytes: packing with the stage switched
@@ -992,9 +1024,9 @@ def audit_one(path, version):
         why = macos_floor.tag_problem(plat)
         if why:
             problems.append("%s: platform tag %s" % (path.name, why))
-    elif platform is None or PLATFORM_TAG[platform] != plat:
-        problems.append("%s: platform tag %s is not one this release writes (%s)" % (path.name, plat,
-                                                                                    ", ".join(PLATFORM_TAG.values())))
+    elif platform is None or plat not in LINUX_TAGS.values():
+        problems.append("%s: platform tag %s is not one this release writes (%s)" % (
+            path.name, plat, ", ".join(sorted(LINUX_TAGS.values()) + [PLATFORM_TAG["macos"]])))
         platform = platform or "linux"
     if version and wver != version:
         problems.append("%s: version %s, the release is %s" % (path.name, wver, version))
@@ -1076,30 +1108,36 @@ def audit_one(path, version):
             problems.append("%s: a vendor wheel carries the package file %s" % (path.name, n))
     # THE PACKED SETS (tools/ops/packed_sets.py): every archive read back and its members audited as the libraries they
     # are (every reader below sees the members; the archive itself is checked against columns.json by audit_set). An
-    # archive of a set the list does not pack, or in a wheel whose project does not carry its target, is refused.
+    # archive of a vendor this platform has no target of, or in a wheel whose project does not carry that vendor's
+    # targets, is refused, and so is a member that is no library of one of that vendor's sets.
     packs = {}
     for n in sorted(libs):
         m = PS.ARCHIVE_RE.match(n)
         if not m:
             continue
-        if not PS.is_packed(platform, m.group(1), m.group(2)):
-            problems.append("%s: %s is the archive of a set that is not packed (packed_sets.py PACKED)" % (path.name, n))
+        vendor = m.group(1)
+        sets = dict(PS.groups(platform)).get(vendor)
+        if sets is None:
+            problems.append("%s: %s is the archive of a vendor with no %s target (release_targets.py TARGETS)"
+                            % (path.name, n, platform))
+            sets = []
         targets = {p: t for p, _r, t in PROJECTS[platform]}.get(project, ())
-        if m.group(1) not in targets:
-            problems.append("%s: %s holds a %s set, which %s does not carry" % (path.name, n, m.group(1), project))
+        if any(t not in targets for t, _m in sets):
+            problems.append("%s: %s holds the %s sets, which %s does not carry" % (path.name, n, vendor, project))
         try:
             members = PS.read_archive(libs[n])
         except ValueError as e:
             problems.append("%s: %s: %s" % (path.name, n, e))
             members = []
-        suffix = PS.set_suffix(m.group(1), m.group(2), EXT[platform])
+        wanted = {PS.set_name(t, mode) for t, mode in sets}
         for member, _data in members:
-            if not member.endswith(suffix) or not (LIB_RE.match(member) or UNIT_RE.match(member)):
-                problems.append("%s: %s holds %s, which is no library of its set" % (path.name, n, member))
+            if PS.set_of(member) not in wanted or not member.endswith(EXT[platform]):
+                problems.append("%s: %s holds %s, which is no library of its sets" % (path.name, n, member))
             elif member in libs:
                 problems.append("%s: %s holds %s, which the wheel also carries unpacked" % (path.name, n, member))
         packs[n] = {"sha256": sha256_bytes(libs[n]), "size": len(libs[n]),
-                    "members": {member: (sha256_bytes(data), len(data)) for member, data in members}}
+                    "members": {member: (sha256_bytes(data), len(data)) for member, data in members},
+                    "identities": {member: PS.CI.identity(data) for member, data in members}}
         del libs[n]
         libs.update(dict(members))
     if role in ("full", "core"):
@@ -1151,7 +1189,7 @@ def size_line(name, size, limit, project):
 
 
 #: target and mode of a shipped core library or split unit ("" target for the CPU column)
-_TARGET_MODE = re.compile(r"_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast)\.(?:so|dylib)$")
+_TARGET_MODE = re.compile(r"_(metal|sm_[0-9]+|gfx[0-9a-f]+)_(identical|fast)\.(?:so|dylib)$")
 
 
 def device_code_problems(shipped):
@@ -1186,11 +1224,14 @@ def device_code_problems(shipped):
 
 def pack_problems(platform, doc, packs, shipped):
     """THE PACKED SETS against columns.json (`doc`), across the wheels of one platform: every shipped archive (`packs`:
-    {archive: {"sha256", "size", "members": {file: (sha256, size)}}} as audit_one read them) has its row under
-    "packs" with its own sha256 and size and exactly its members, each with its sha256 and size (what the adapter checks
-    every unpacked file against); no row names an archive that is not shipped; a packed front's column row names its
-    archive under "packed" and no other row does; and every set of the list (packed_sets.py PACKED) whose front ships
-    ships packed, never as plain members."""
+    {archive: {"sha256", "size", "members": {file: (sha256, size)}, "identities": {file: content identity}}} as
+    audit_one read them) has its row under "packs" with its own sha256 and size and exactly its members, each with its
+    sha256 and size (what the adapter checks every unpacked file against), its set and its content identity (what the
+    release's carry keys bind a verification to: read here from the bytes, never taken from the row); the row's "sets"
+    are exactly the sets of its members, each naming under "needs" only sets of the same archive, a fast set its
+    target's identical set (the adapter unpacks a chosen set with what it needs); no row names an archive that is not
+    shipped; a packed front's column row names its archive under "packed" and no other row does; and every GPU front
+    that ships ships packed, never as a plain member (every GPU set is packed: packed_sets.py groups)."""
     problems = []
     rows = {p.get("archive"): p for p in doc.get("packs") or []}
     for name in sorted(set(rows) - set(packs)):
@@ -1209,17 +1250,46 @@ def pack_problems(platform, doc, packs, shipped):
         for member in sorted(set(listed) & set(got["members"])):
             if listed[member] != got["members"][member]:
                 problems.append("%s: columns.json sha256 or size of %s in %s is not its bytes" % (platform, member, name))
+        # each member's set and content identity, and the row's sets (what the adapter unpacks together)
+        member_sets = set()
+        for m in row.get("members") or []:
+            f = m.get("file")
+            if f not in got["members"]:
+                continue
+            member_sets.add(PS.set_of(f))
+            if m.get("set") != PS.set_of(f):
+                problems.append("%s: columns.json says %s of %s is of the set %s" % (platform, f, name, m.get("set")))
+            if "identities" in got and m.get("identity") != got["identities"].get(f):
+                problems.append("%s: columns.json content identity of %s in %s is not that of its bytes" % (platform, f, name))
+        set_rows = {s.get("set"): s for s in row.get("sets") or [] if isinstance(s, dict)}
+        if set(set_rows) != member_sets:
+            problems.append("%s: columns.json lists the sets %s of %s, its members are of %s"
+                            % (platform, sorted(set_rows), name, sorted(str(s) for s in member_sets)))
+        for s, set_row in sorted(set_rows.items()):
+            needs = set_row.get("needs") or []
+            if [n for n in needs if n not in set_rows or n == s]:
+                problems.append("%s: the set %s of %s needs %s, which that archive does not hold" % (
+                    platform, s, name, ", ".join(needs)))
+            target, _sep, mode = str(s).rpartition("_")
+            twin = PS.set_name(target, "identical")
+            if mode == "fast" and twin in set_rows and twin not in needs:
+                problems.append("%s: the fast set %s of %s does not name %s under needs (a fast library opens its "
+                                "target's identical library beside it)" % (platform, s, name, twin))
     in_archive = {m: a for a, p in packs.items() for m in p["members"]}
     for col in doc.get("columns") or []:
         f = col.get("file")
         if in_archive.get(f) != col.get("packed"):
             problems.append("%s: the column %s says packed in %s, it ships %s" % (
                 platform, f, col.get("packed") or "nothing", ("in " + in_archive[f]) if f in in_archive else "unpacked"))
-    for target, mode in PS.packed(platform):
-        front = "libmojolearn_core" + PS.set_suffix(target, mode, EXT[platform])
-        if front in shipped and front not in in_archive:
-            problems.append("%s: %s ships unpacked; its set is packed (packed_sets.py PACKED: %s)"
-                            % (platform, front, PS.archive_name(target, mode)))
+    for vendor, sets in PS.groups(platform):
+        for target, mode in sets:
+            front = "libmojolearn_core" + PS.set_suffix(target, mode, EXT[platform])
+            if front in shipped and front not in in_archive:
+                problems.append("%s: %s ships unpacked; every GPU set is packed (packed_sets.py: %s)"
+                                % (platform, front, PS.archive_name(vendor)))
+            elif front in in_archive and in_archive[front] != PS.archive_name(vendor):
+                problems.append("%s: %s ships in %s, its vendor's archive is %s"
+                                % (platform, front, in_archive[front], PS.archive_name(vendor)))
     return problems
 
 
@@ -1482,14 +1552,14 @@ def smoke(args):
         tail = (p.stdout.strip().splitlines() or [""])[-1]
         units_row["why"] = tail[:300]
     rows.append(units_row)
-    # THE PACKED SETS OF THE INSTALLED WHEELS (tools/ops/packed_sets.py): `mojolearn unpack-fast --check` (the console
+    # THE PACKED SETS OF THE INSTALLED WHEELS (tools/ops/packed_sets.py): `mojolearn unpack --check` (the console
     # script's module, by the venv's python) unpacks every packed set the install holds, as the adapter does at a first
-    # use (a fast column imported above already did), and re-reads every unpacked file against its sha256: a CPU box
-    # that loads no fast library still reads the archive. Nothing packed: it says so and passes.
-    p = subprocess.run([str(py), "-I", "-m", "mojolearn_diagnostics", "unpack-fast", "--check"], cwd=out,
+    # use (a GPU column imported above already unpacked its own), and re-reads every unpacked file against its sha256: a
+    # CPU box that loads no GPU library still reads every archive. Nothing packed: it says so and passes.
+    p = subprocess.run([str(py), "-I", "-m", "mojolearn_diagnostics", "unpack", "--check"], cwd=out,
                        env=clean_env(), capture_output=True, text=True)
-    (out / "unpack-fast.log").write_text(p.stdout + p.stderr)
-    rows.append({"column": "unpack-fast", "import_rc": p.returncode,
+    (out / "unpack.log").write_text(p.stdout + p.stderr)
+    rows.append({"column": "unpack", "import_rc": p.returncode,
                  "why": ((p.stdout + p.stderr).strip().splitlines() or [""])[-1][:300]})
     verified = set(columns)
     for r in rows:
@@ -1632,8 +1702,8 @@ def print_modes(args):
         print("identical")
         return 0
     if args.target not in GPU_TARGETS[args.platform]:
-        print("capi_wheel: %s is no %s target (host, %s)" % (args.target, args.platform,
-                                                            ", ".join(GPU_TARGETS[args.platform])), file=sys.stderr)
+        print("capi_wheel: %s is no %s target of the release (host, %s: tools/ops/release_targets.py TARGETS)"
+              % (args.target, args.platform, ", ".join(GPU_TARGETS[args.platform])), file=sys.stderr)
         return 2
     print(",".join(MODES_OF[args.target]))
     return 0
