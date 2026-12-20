@@ -108,13 +108,8 @@ struct VerifyRef(Copyable, Movable):
     var names: List[String]
     var columns: List[Int]
 
-    def __init__(out self, var param: String, is_list: Bool, var makes: List[Int], var names: List[String]):
-        self.param = param^
-        self.is_list = is_list
-        self.makes = makes^
-        self.names = names^
-        self.columns = List[Int]()
-
+    # (audit w509a) one constructor: its one caller is core/verify_decode.mojo `verify_ref_decode`, which reads every
+    # cell, the columns one included (the four-argument form lane w509 kept had no caller)
     def __init__(out self, var param: String, is_list: Bool, var makes: List[Int], var names: List[String],
                  var columns: List[Int]):
         self.param = param^
