@@ -2829,10 +2829,11 @@ def cmd_keys(a) -> int:
 # THE RELEASE EVIDENCE SET: one committed copy, overwritten by every release (Andrew 2026-11-06).
 #
 # The verdict-bearing records of a release are kept as evidence in git, as ONE set at ONE fixed path, EVIDENCE_DIR.
-# Each release's `record` step (tools/release_capi.py step_record; tools/release.py's step_record while its old graph
-# exists) deletes the previous set and writes its own, then commits it; the release tag v<version> points at that
-# commit, so an older release's evidence is `git show v<version>:bench/results/release_evidence/manifest.json` (or any
-# file of the set). No dated directory per release: the dated records releases up to 0.8.65 wrote under
+# Each release's `record` step (tools/release_capi.py step_record, publication.py record_and_tag) deletes the previous
+# set and writes its own, then commits it; the release tag v<version> points at that commit, so an older release's
+# evidence is `git show v<version>:docs/tests/latest/release/manifest.json` (0.9.1 and earlier:
+# `git show v<version>:bench/results/release_evidence/manifest.json`, FORMER_DIR) or any file of the set.
+# No dated directory per release: the dated records releases up to 0.8.65 wrote under
 # bench/results/release_verification/ stay in git history, and provenance_history() reads them through git.
 #
 # WHAT GOES IN (lane verify-in-core, sub-lane R3, 2026-12-08; Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ...
@@ -2851,7 +2852,8 @@ def cmd_keys(a) -> int:
 #   core-verify/ledger.json        the ledger over those records (tools/release_core_columns.py ledger)
 #   core-verify/references.json    a summary of the references the frozen source compiled into every library
 #                                  (core/verify_references.json: its lanes, how they were recorded, its sha256)
-#   core-verify/admitted.json      tools/release.py identity-admit's admitted record, when there is one (optional)
+#   core-verify/admitted.json      an admitted record handed in as Context.identity_admitted, when there is one (optional;
+#                                  the old graph's identity-admit, its one writer, is gone)
 #   steps.json                     every step of this release and its recorded result
 #   audit.json, SHA256SUMS         tools/ops/capi_wheel.py audit and the candidate's wheel sums (optional)
 #   publish/published-check.json   tools/ops/capi_wheel.py published's report, when it is here (optional)
@@ -2909,6 +2911,9 @@ LEGACY_DIR = "bench/results/release_verification"
 #: where the three that documents still point at lived from 2026-11-25 (lane verify-home) until 2026-12-13 (lane
 #: w61-evidence-latest removed them from the tree); read through git only, like LEGACY_DIR
 MOVED_DIR = "verification/records/release_verification"
+#: (audit w520-c1a) the set's home until lane w520-c1 (releases 0.8.66 to 0.9.1 overwrote it there); the 0.9.1 set was
+#: moved whole to EVIDENCE_DIR, and earlier sets are read from this path through git (provenance_history)
+FORMER_DIR = "bench/results/release_evidence"
 SCHEMA = "mojolearn.release-evidence.v2"
 #: the release tag the record step puts on the commit holding the set
 TAG_FORMAT = "v{version}"
@@ -2927,8 +2932,8 @@ class EvidenceError(RuntimeError):
 # ------------------------------------------------------------------------------------------- the context
 @dataclasses.dataclass
 class Context:
-    """Everything the collector reads, from the release driver (tools/release_capi.py Release.evidence_context;
-    tools/release.py Release.evidence_set_context). Nothing is run."""
+    """Everything the collector reads, from the release driver (tools/release_tool/publication.py
+    Publication.evidence_context, run by tools/release_capi.py). Nothing is run."""
     version: str
     commit: str                       # the frozen source commit
     tooling_commit: str
@@ -2941,7 +2946,7 @@ class Context:
     ledger: Path = None               # the ledger rows written over those records (ledger.json)
     references: Path = None           # the frozen source's core/verify_references.json (a file)
     references_ref: str = ""          # where it is committed (commit:path)
-    identity_admitted: dict = None    # tools/release.py's admitted record (optional)
+    identity_admitted: dict = None    # an admitted record (optional; no caller hands one in since the old graph went)
     staged: Path = None               # record files a record step wrote for this release (optional)
     publish: str = "pypi"
     published: list = dataclasses.field(default_factory=list)   # what was published (platforms or packages)
@@ -3131,7 +3136,8 @@ def core_problems(ctx):
 
 # ------------------------------------------------------------------------------------------- derived items
 def step_done(rec):
-    """A recorded step that finished: tools/release.py's {done: True} or tools/release_capi.py's {status: done}."""
+    """A recorded step that finished: {status: done} (tools/release_capi.py), or {done: True} in a state file of the
+    old graph."""
     return isinstance(rec, dict) and (rec.get("done") is True or rec.get("status") == "done")
 
 
@@ -3492,8 +3498,11 @@ def provenance_history(root, revision, limit=200):
                 seen.add(key)
                 out.append(key)
 
-    for commit in git("log", "--format=%H", "-n", str(limit), revision, "--", path).split():
-        take(git("show", "%s:%s" % (commit, path)))
+    # (audit w520-c1a) the current home and the former one (FORMER_DIR: every set written before lane w520-c1), newest
+    # first in each; a commit that does not hold the file at that path shows nothing
+    for where in (path, FORMER_DIR + "/release-provenance.json"):
+        for commit in git("log", "--format=%H", "-n", str(limit), revision, "--", where).split():
+            take(git("show", "%s:%s" % (commit, where)))
     points = [revision] + [c + "^" for c in git("log", "--diff-filter=D", "--format=%H", revision, "--",
                                                  LEGACY_DIR + "/", MOVED_DIR + "/").split()]
     for at in points:

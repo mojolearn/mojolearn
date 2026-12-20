@@ -252,6 +252,26 @@ def test_git_keeps_one_set_per_tag_and_reads_the_history(tmp_path):
     assert [v for v, _ in E.provenance_history(root, "HEAD")] == ["0.9.2", "0.9.1"]
 
 
+def test_the_former_home_is_read_through_git(tmp_path):
+    # (audit w520-c1a) the sets written before lane w520-c1 lived at FORMER_DIR; their provenance is still read
+    root = tmp_path / "repo"
+    root.mkdir()
+    run = lambda *a: subprocess.run(["git", "-C", str(root), *a], check=True, capture_output=True, text=True).stdout
+    run("init", "-q")
+    run("config", "user.email", "fixture@example.invalid")
+    run("config", "user.name", "Fixture")
+    old = root / E.FORMER_DIR / "release-provenance.json"
+    put(old, dict(schema="mojolearn.release-provenance.v1", version="0.9.0", source_commit="c" * 40))
+    run("add", "-A")
+    run("commit", "-qm", "0.9.0")
+    run("rm", "-q", "-r", E.FORMER_DIR)
+    run("commit", "-qm", "moved")
+    E.write_set(make_release(tmp_path, "0.9.2", commit="b" * 40, staged=True), root)
+    run("add", "-A", "--", E.EVIDENCE_DIR)
+    run("commit", "-qm", "0.9.2")
+    assert [v for v, _ in E.provenance_history(root, "HEAD")] == ["0.9.2", "0.9.0"]
+
+
 def test_size_caps(tmp_path, monkeypatch):
     ctx = make_release(tmp_path)
     put(ctx.audit, dict(version="0.9.2", pad="x" * (E.FILE_CAP + 10)))
