@@ -325,11 +325,11 @@ Andrew: "i want verifier to be public ONLY ONLY the multi gpu should be internal
 
 - **Public verify** is what any user runs from the installed package: `python -m mojolearn verify`, every verify
   command and function, their schema rows, adapter entries and docs. All of it stays public, whole.
-- **The evidence experiments are release checks (2026-12-15).** Multi-GPU training, real tree-model import, the
-  128-step byte LM and the six pretrained networks are Mojo checks run at the release tier only (part 2, "All testing
-  is in verify": "The release checks"; `verification/EVIDENCE.md`). Their inputs and provenance are tracked beside
-  them (`tests/native/fixtures/`, `tests/custom_models/cases.json`); a check is carried by its key like every native
-  check, never rerun for a new date or version. Preserve the small public verification fixtures and development tiers.
+- **The release checks (2026-12-15; 2026-12-19).** Real tree-model import, the 128-step byte LM, one real pretrained
+  network and one real tokenizer file are Mojo checks run at the release tier only (part 2, "All testing is in
+  verify": "The release checks"; `verification/EVIDENCE.md`). Their inputs and provenance are tracked beside them
+  (`tests/native/fixtures/`, `tests/custom_models/cases.json`); a check is carried by its key like every native check,
+  never rerun for a new date or version. Preserve the small public verification fixtures and development tiers.
 - An evidence test is never a reason to take anything out of public verify. A public verify entry becomes internal
   only on Andrew's explicit word naming that entry. An evidence test's library entry is admitted by name in
   `INTERNAL_EXPORTS` of `tools/ops/check_capi_header.py`, never by weakening that check.
@@ -377,9 +377,14 @@ operation's math, on any column or in any kernel, is a defect.
 - **Verify runs at the C interface.** Each lane packages its inputs as a caller does and calls the exported C
   functions; one fit per lane. It checks the case's expected values and refusals (correct) and the digest against
   the lane's one reference (the same bits on every device). References and evidence are recorded from that run.
-- **Every shipped feature that one machine can check is a verify test:** the estimators and functions, model
-  import, the language models, custom models. Multi-GPU has NO verify test (it needs two rented GPUs): it is one of
-  the release checks below.
+- **Every shipped feature that one machine can check is a verify test:** the estimators and functions, model import,
+  the language models, custom models, and the multi-device drivers. Andrew, 2026-12-19: "it is supposed to be a multi
+  DRIVER single gpu check in verify and a MULI VENDOR GPU check one time ad hoc not reun on every release with
+  evidence stored AND NONE OF THIS OTHER BULLSHIT". So: the verify's multi-driver check runs every multi-device driver
+  with two ranks on one GPU and requires the one-device bits, in every release's one verification; two different
+  vendors' GPUs training one model at the same time is run once, on request (`tools/ops/cross_vendor_once.sh`,
+  `docs/verification/CROSS_VENDOR_ONCE.md`), and its record is committed as
+  `docs/verification/cross-vendor-training.json`. No release rents a two-GPU machine.
 - **The digest never hashes the device.** Nothing of the device, the vendor, the route or the binary enters a
   digest; which device a verify execution was on is recorded beside it. No change may make a CPU digest differ
   from a GPU one.
@@ -393,15 +398,15 @@ operation's math, on any column or in any kernel, is a defect.
   fits, no verify, no real library, no rented machine; independent of the replay above. A test that needs
   something not installed is red, never skipped. One install check per language at the release.
 - **The release checks: ordinary Mojo checks, run at the release only (Andrew, 2026-12-15: "maybe we don't need
-  it? i think we can change it"; no separate end-to-end program).** What does not belong in the wheel or needs
-  special machines is five Mojo checks of `tests/native/`, through the C functions, marked `release`
-  (`# native-check: cpu gpu release`): multi-GPU training (`release_multi_gpu_check`, on one two-GPU machine at the
-  release; on fewer GPUs its row says NOT ASSERTED for the two-GPU part), import of real LightGBM, CatBoost and XGBoost
-  model files (`release_tree_import_check`), the 128-step byte language model (`release_byte_lm_check`), thirty-one
-  public Hugging Face tokenizers against that library's own ids (`release_hf_tokenizers_check`) and the six
-  pretrained networks (`release_pretrained_check`). Only the release tier runs them; their rows are in
-  `docs/tests/latest/` and the release gate requires them. A required file that is absent makes the check red, never
-  skipped. The separate evidence tools are removed. There is no cross-language identity test.
+  it? i think we can change it"; no separate end-to-end program).** What does not belong in the wheel is four Mojo
+  checks of `tests/native/`, through the C functions, marked `release` (`# native-check: cpu gpu release`): import of
+  real LightGBM, CatBoost and XGBoost model files (`release_tree_import_check`), the 128-step byte language model
+  (`release_byte_lm_check`), one public Hugging Face tokenizer file against that library's own ids
+  (`release_hf_tokenizers_check`) and one small real pretrained network (`release_pretrained_check`; Andrew,
+  2026-12-19: "why not just have 1 fucking model? ... 1 model 1 tokenizer"). Only the release tier runs them; their rows
+  are in `docs/tests/latest/` (each GPU gate writes its device table in its own job) and the release gate requires
+  them. A required file that is absent makes the check red, never skipped. The separate evidence tools are removed.
+  There is no cross-language identity test.
 - **Mojo test programs outside verify stay where they are valuable (Andrew, 2026-12-15: "i think we should do it
   this way").** The Mojo checks hold numerical correctness, internal state, memory lifetimes and difficult edge
   cases; they are not shipped and they are not removed for being outside verify. Only a check whose coverage a
@@ -755,6 +760,27 @@ LONG TIME"; "maybe the full ad hoc is also done at the release only"; "per chang
   (`tools/ops/check_tiers.py fast`), their programs compiled by the release's CPU build.
 - No box or GPU is rented to rerun tests whose inputs did not change.
 
+### What a release never does (Andrew, 2026-12-19)
+
+- Andrew: "DO NOT RECORD THAT THINGS DO NOT WORK. FIX THEM IN THE POST RELEASE LANE BUT DO NOT RECORD THAT IT DOESN"T
+  WORK." Nothing in the repository, the changelog, the docs or a commit message says that something fails; it is
+  fixed.
+- Andrew: "i don't wnant the website fuckignTOUCHED in the mojolearn process." The release tool changes nothing on
+  mojolearn.org or the docs site; they are published only by their own command, when Andrew says so.
+
+### Sealed files, then channels (2026-12-19; the orchestrator's wording of what Andrew approved)
+
+- A release freezes the shipped files once, verifies those exact files once, and seals them with their evidence;
+  every channel publishes from the seal with the current tooling and can be fixed and tried again without a new
+  freeze. A distribution failure never undoes product verification unless the shipped files or what the verification
+  read changed. Evidence is bound to the content of the shipped files (`tools/ops/content_identity.py`).
+- Before the first upload to any channel one readiness gate covers every language and channel. TestPyPI is a
+  rehearsal, never a step of the path to PyPI.
+- No channel needs a stored token of Andrew's: the Homebrew tap is pushed by the release tool from the release
+  machine with that machine's own GitHub login; R-universe builds the branch `r-package` of this repository, which a
+  release fast-forwards when the R package changed. The R package pins no library release: it reads each release's
+  manifest (`docs/release/R.md`). CRAN is submitted by Andrew by hand, only when the R package changed.
+
 ### One release carries every improvement in progress (Andrew, 2026-12-07)
 
 - "We should make all improvements that we are working on in a release and not do piecemeal solutions." Every
@@ -1004,8 +1030,9 @@ count. "The library's public functions" means the C functions the library export
   Never a run per change, per lane or per fix.
 - **One CPU run per bundle, never per change.** It compiles the bundle and runs the rows whose inputs changed; rows
   whose inputs did not change are carried (part 2, "Evidence is stored once"). It runs alone on its box.
-- **Rented GPUs only at the release:** one NVIDIA, one AMD and one Apple GPU, plus the CPU; multi-GPU on one
-  two-GPU machine. No GPU run for a bundle, a lane or a fix. The exception is a measurement Andrew asks for (an A/B).
+- **Rented GPUs only at the release:** one NVIDIA, one AMD and one Apple GPU, plus the CPU. No GPU run for a bundle, a
+  lane or a fix, and no two-GPU machine. The exceptions are a measurement Andrew asks for (an A/B) and the one-time
+  cross-vendor test when he asks for it.
 - **Our own tooling's tests do not run on a rented box.** They run on the laptop before every push.
 
 ### Compiles
@@ -1101,7 +1128,13 @@ count. "The library's public functions" means the C functions the library export
   retention and teardown can find it (`~/mojolearn-evidence/devpods/<key>/state.env`).
 - Before terminating a machine, prove where every required output, model artifact, accepted binary and unique
   input is stored, by bytes off the machine, not by directory names, mount labels, metadata or hashes.
-- Before taking a box down, check who owns it. Never take down another session's box. Arm a deadman on rentals.
+- Before taking a box down, check who owns it. Never take down another session's box.
+- **One dead-man for every rented box (2026-12-19; Andrew asked for one toggle, the wording is the orchestrator's).**
+  Every rent tool arms its dead-man through `tools/deadman_lib.sh`, before its create call: the box ends its own
+  rental at its deadline (the on-box unit, the RunPod watchdog, or the queue's lease), and the Mac's timer is the
+  second line. `tools/deadman.sh status` lists every live rental; `extend`, `off` and `on` move both deadlines. `off`
+  is a hold of one day that ends by itself, never a box without a deadline. A new rent tool calls the shared module;
+  a timer or an on-box unit of its own is a defect.
 - **No background watchers (Andrew, 2026-10-23).** Watcher, monitoring, polling, mirror and periodic collection
   services are disabled; do not install, restart or replace them. Active build and measurement controllers are not
   watchers.

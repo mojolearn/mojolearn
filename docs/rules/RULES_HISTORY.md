@@ -1454,3 +1454,28 @@ Removed from AGENTS.md part 2:
 
 Why it changed: Andrew, 2026-12-16, when the orchestrator used it to ask for a separate installed-wheel test for the MAX
 front-end: "max is just a normal adapter. what oct rule?" The rule is cancelled; these front-ends are ordinary adapters.
+
+## Replaced on 2026-12-19 (multi-GPU becomes the multi-driver verify check and a one-time cross-vendor test; one model, one tokenizer; one dead-man)
+
+The wording these rules had in AGENTS.md before that date:
+
+- **The evidence experiments are release checks (2026-12-15).** Multi-GPU training, real tree-model import, the
+  128-step byte LM and the six pretrained networks are Mojo checks run at the release tier only (part 2, "All testing
+  is in verify": "The release checks"; `verification/EVIDENCE.md`). Their inputs and provenance are tracked beside
+  them (`tests/native/fixtures/`, `tests/custom_models/cases.json`); a check is carried by its key like every native
+  check, never rerun for a new date or version. Preserve the small public verification fixtures and development tiers.
+- **Every shipped feature that one machine can check is a verify test:** the estimators and functions, model
+  import, the language models, custom models. Multi-GPU has NO verify test (it needs two rented GPUs): it is one of
+  the release checks below.
+  it? i think we can change it"; no separate end-to-end program).** What does not belong in the wheel or needs
+  special machines is five Mojo checks of `tests/native/`, through the C functions, marked `release`
+  (`# native-check: cpu gpu release`): multi-GPU training (`release_multi_gpu_check`, on one two-GPU machine at the
+  release; on fewer GPUs its row says NOT ASSERTED for the two-GPU part), import of real LightGBM, CatBoost and XGBoost
+  model files (`release_tree_import_check`), the 128-step byte language model (`release_byte_lm_check`), thirty-one
+  public Hugging Face tokenizers against that library's own ids (`release_hf_tokenizers_check`) and the six
+  pretrained networks (`release_pretrained_check`). Only the release tier runs them; their rows are in
+  `docs/tests/latest/` and the release gate requires them. A required file that is absent makes the check red, never
+  skipped. The separate evidence tools are removed. There is no cross-language identity test.
+- **Rented GPUs only at the release:** one NVIDIA, one AMD and one Apple GPU, plus the CPU; multi-GPU on one
+  two-GPU machine. No GPU run for a bundle, a lane or a fix. The exception is a measurement Andrew asks for (an A/B).
+- Before taking a box down, check who owns it. Never take down another session's box. Arm a deadman on rentals.
