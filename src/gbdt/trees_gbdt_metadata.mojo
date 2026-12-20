@@ -210,3 +210,256 @@ def gbdt_text_first_trees(text: String, keep: Int) raises -> String:
             out += String(text[byte=start:stop])
         start = stop
     return out^
+
+
+# ---- THE TREES AS DECISION TREES (lane w520-s4a: the scikit-learn classes' estimators_ and apply,
+# gbdt/gbdt_member.mojo `_sk_trees`). One pass over the model text: every tree in the TREE family's node layout
+# (ensemble/forest_member_run.mojo, xtrees/ops_device.mojo `apply_trees`: node 0 the root, `x[colid] <= quesval` goes to
+# the left child `left`, else `left + 1`, `left` -1 for a leaf; the two children are adjacent), level by level. A split
+# on feature f at border index b sends a row right when its value exceeds the b-th border of f (the quantizer counts
+# the borders a value exceeds; the split asks whether that count exceeds b), so the threshold is that border and the
+# comparison is the same float32 one. A missing value goes right when the feature's NaN treatment is as_true
+# (nan_mode Max, the scikit-learn classes' setting), as `x <= threshold` sends NaN right. Leaves hold the stored leaf
+# values times `scale` (the scikit-learn classes pass 1 / learning_rate: scikit-learn's trees hold the values before
+# the learning rate). One-hot (TakeBin) splits, CTR columns and a NaN treatment that sends missing values left have no
+# such form and are refused in words.
+
+
+@fieldwise_init
+struct GBDTDecisionTrees(Movable):
+    var offsets: List[Int32]  # the node prefix, trees + 1 words
+    var colid: List[Int32]
+    var quesval: List[Float32]
+    var left: List[Int32]  # tree-local; -1 a leaf
+    var value: List[Float32]  # nodes x dim (a leaf's values; 0 for an inner node)
+    var leaf_node: List[Int32]  # each leaf's tree-local node, leaf after leaf in the model's leaf order
+    var leaf_offsets: List[Int32]  # the leaf prefix, trees + 1 words
+    var dim: Int
+
+
+def _f32_of_token(word: String) raises -> Float32:
+    """A float token `<decimal>/<8 hex digits>`: the bits after the slash (the authoritative half)."""
+    var slash = word.find("/")
+    if slash < 0:
+        raise Error("mojolearn: invalid float token in model text: " + word)
+    var hex = String(word[byte=slash + 1:word.byte_length()])
+    var bits = _int(hex, 16)
+    if bits < 0 or bits > 0xFFFFFFFF:
+        raise Error("mojolearn: invalid float bits in model text: " + word)
+    return bitcast[DType.float32](UInt32(bits))
+
+
+def _f32_token(v: Float32) -> String:
+    """`<decimal>/<8 hex digits>`, the model text's float token (gbdt/models/model_text.mojo `f32_token`)."""
+    var bits = Int(bitcast[DType.uint32](v))
+    var digits = String("")
+    for k in range(8):  # small-loop(the token's eight hex digits)
+        var nibble = (bits >> ((7 - k) * 4)) & 15
+        digits += String(chr(nibble + 48 if nibble < 10 else nibble + 87))
+    return String(v) + "/" + digits
+
+
+def gbdt_decision_trees(text: String, scale: Float32) raises -> GBDTDecisionTrees:
+    """The model text's trees in the TREE family's layout (the section note). One pass over the text, then one pass
+    over each tree's nodes; once per fitted model (the member keeps the answer)."""
+    # the records, collected per tree in one pass over the lines
+    var borders = List[List[Float32]]()
+    var nan_right = List[Bool]()
+    var oblivious = List[Bool]()
+    var sizes = List[Int]()  # an oblivious tree's depth, a non-symmetric tree's node count
+    var dims = List[Int]()
+    var split_f = List[List[Int]]()  # per tree, per level or node: the feature
+    var split_b = List[List[Int]]()  # the border index
+    var node_l = List[List[Int]]()  # a non-symmetric node's left / right leaf counts
+    var node_r = List[List[Int]]()
+    var leaves = List[List[Float32]]()
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var start = 0
+    while start < n:
+        var end = start
+        while end < n and bytes[end] != 10 and bytes[end] != 13:
+            end += 1
+        var fields = _fields(String(text[byte=start:end]))
+        start = end + 1
+        if len(fields) == 0:
+            continue
+        var head = fields[0]
+        if head == "feature":
+            # feature <f> folds <k> one_hot <0|1> type <t> nan <n> borders <count> <tok>...
+            if _int(_field(fields, 1)) != len(borders):
+                raise Error("mojolearn: invalid feature order in model text")
+            if _field(fields, 7) != "float":
+                raise Error("NotImplementedError: estimators_ and apply read numeric features only; this model holds a "
+                    + _field(fields, 7) + " column")
+            var count = _int(_field(fields, 11))
+            var row = List[Float32](capacity=count)
+            for k in range(count):  # small-loop(the feature's borders)
+                row.append(_f32_of_token(_field(fields, 12 + k)))
+            borders.append(row^)
+            nan_right.append(_field(fields, 9) != "as_false")  # as_is: the fit saw no NaN, and a predict refuses one
+        elif head == "tree" or head == "ntree":
+            if _int(_field(fields, 1)) != len(sizes):
+                raise Error("mojolearn: invalid tree order in model text")
+            oblivious.append(head == "tree")
+            sizes.append(_int(_field(fields, 3)))
+            dims.append(_int(_field(fields, 5)))
+            split_f.append(List[Int]())
+            split_b.append(List[Int]())
+            node_l.append(List[Int]())
+            node_r.append(List[Int]())
+            leaves.append(List[Float32]())
+        elif head == "split" or head == "node":
+            var t = _int(_field(fields, 1))
+            if t < 0 or t >= len(sizes) or _int(_field(fields, 2)) != len(split_f[t]):
+                raise Error("mojolearn: invalid split order in model text")
+            var at = 3
+            split_f[t].append(_int(_field(fields, at)))
+            split_b[t].append(_int(_field(fields, at + 1)))
+            if head == "node":
+                node_l[t].append(_int(_field(fields, at + 2)))
+                node_r[t].append(_int(_field(fields, at + 3)))
+                at += 2
+            if len(fields) > at + 2 and _field(fields, at + 2) == "split_type":
+                raise Error("NotImplementedError: estimators_ and apply read threshold splits only; this model holds a "
+                    + "one-hot split")
+        elif head == "leaf":
+            var t = _int(_field(fields, 1))
+            if t < 0 or t >= len(sizes) or _int(_field(fields, 2)) != len(leaves[t]):
+                raise Error("mojolearn: invalid leaf order in model text")
+            leaves[t].append(_f32_of_token(_field(fields, 3)))
+    var trees = len(sizes)
+    var dim = dims[0] if trees > 0 else 1
+    var offsets = List[Int32](capacity=trees + 1)
+    var leaf_offsets = List[Int32](capacity=trees + 1)
+    var colid = List[Int32]()
+    var quesval = List[Float32]()
+    var left = List[Int32]()
+    var value = List[Float32]()
+    var leaf_node = List[Int32]()
+    offsets.append(0)
+    leaf_offsets.append(0)
+    for t in range(trees):  # driver-loop: over the trees of the model
+        if dims[t] != dim:
+            raise Error("mojolearn: the trees of one model hold one approx dimension")
+        var base = len(colid)
+        var n_leaves = (1 << sizes[t]) if oblivious[t] else sizes[t] + 1
+        if len(leaves[t]) != n_leaves * dim:
+            raise Error("mojolearn: incomplete tree metadata")
+        var local_leaf = List[Int32](length=n_leaves, fill=-1)
+        # the queue of the tree's nodes in level order: (kind, a, b) with kind 0 an oblivious node (a its level, b its
+        # prefix bits), 1 a non-symmetric inner node (a its node index), 2 a leaf (a its leaf index)
+        var q_kind = List[Int]()
+        var q_a = List[Int]()
+        var q_b = List[Int]()
+        if sizes[t] == 0:
+            q_kind.append(2)  # the constant tree: one leaf
+        else:
+            q_kind.append(0 if oblivious[t] else 1)
+        q_a.append(0)  # the root's level (oblivious) or node (non-symmetric), or the constant tree's leaf
+        q_b.append(0)  # the root's prefix (oblivious) or first leaf (non-symmetric)
+        var head_q = 0
+        while head_q < len(q_kind):  # small-loop(the tree's nodes, level by level)
+            var kind = q_kind[head_q]
+            var a = q_a[head_q]
+            var b = q_b[head_q]
+            var me = len(colid) - base
+            if kind == 2:
+                colid.append(0)
+                quesval.append(0.0)
+                left.append(-1)
+                for d in range(dim):  # small-loop(the leaf's approx dimension)
+                    value.append(leaves[t][a * dim + d] * scale)
+                local_leaf[a] = Int32(me)
+            else:
+                var feature = split_f[t][a]  # an oblivious level's split, or a non-symmetric node's
+                var border = split_b[t][a]
+                if feature < 0 or feature >= len(borders) or border < 0 or border >= len(borders[feature]):
+                    raise Error("mojolearn: a split of tree " + String(t) + " names no border of its feature")
+                if not nan_right[feature]:
+                    raise Error("NotImplementedError: estimators_ and apply need missing values sent right (nan_mode "
+                        + "'Max'); this model sends them left")
+                colid.append(Int32(feature))
+                quesval.append(borders[feature][border])
+                left.append(Int32(len(q_kind)))  # the children enter the queue next, adjacent
+                for _ in range(dim):  # small-loop(the approx dimension)
+                    value.append(0.0)
+                if kind == 0:
+                    for bit in range(2):  # small-loop(the two children)
+                        var prefix = b * 2 + bit
+                        if a + 1 == sizes[t]:
+                            # the leaf index sums bit_l << l over the levels: the prefix read least-significant first
+                            var index = 0
+                            for l in range(sizes[t]):  # small-loop(depth)
+                                if (prefix >> (sizes[t] - 1 - l)) & 1 == 1:
+                                    index += 1 << l
+                            q_kind.append(2)
+                            q_a.append(index)
+                            q_b.append(0)
+                        else:
+                            q_kind.append(0)
+                            q_a.append(a + 1)
+                            q_b.append(prefix)
+                else:
+                    var lc = node_l[t][a]
+                    var rc = node_r[t][a]
+                    if lc < 1 or rc < 1:
+                        raise Error("mojolearn: a node of tree " + String(t) + " has an empty subtree")
+                    if lc == 1:
+                        q_kind.append(2)
+                        q_a.append(b)
+                    else:
+                        q_kind.append(1)
+                        q_a.append(a + 1)
+                    q_b.append(b)
+                    if rc == 1:
+                        q_kind.append(2)
+                        q_a.append(b + lc)
+                    else:
+                        q_kind.append(1)
+                        q_a.append(a + lc)
+                    q_b.append(b + lc)
+            head_q += 1
+        for i in range(n_leaves):  # small-loop(the tree's leaves)
+            if local_leaf[i] < 0:
+                raise Error("mojolearn: leaf " + String(i) + " of tree " + String(t) + " is reached by no path")
+            leaf_node.append(local_leaf[i])
+        offsets.append(Int32(len(colid)))
+        leaf_offsets.append(Int32(len(leaf_node)))
+    return GBDTDecisionTrees(offsets^, colid^, quesval^, left^, value^, leaf_node^, leaf_offsets^, dim)
+
+
+def gbdt_text_leaf_nodes(text: String, leaf_node: List[Int32], leaf_offsets: List[Int32], dim: Int) raises -> String:
+    """The model text with every leaf value replaced by its leaf's node in `gbdt_decision_trees`' layout (a float32
+    holding the whole number exactly: nodes stay below 2**24) and the bias record dropped: a per-tree capture of this
+    text's predict is `apply` (gbdt/gbdt_member.mojo `_apply_leaves`). One pass over the text."""
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var out = String(capacity_bytes=n)
+    var start = 0
+    while start < n:
+        var end = start
+        while end < n and bytes[end] != 10 and bytes[end] != 13:
+            end += 1
+        var stop = end
+        if stop < n and bytes[stop] == 13:
+            stop += 1
+        if stop < n and bytes[stop] == 10:
+            stop += 1
+        var fields = _fields(String(text[byte=start:end]))
+        if len(fields) >= 4 and fields[0] == "leaf":
+            var t = _int(fields[1])
+            var i = _int(fields[2])
+            if t < 0 or t + 1 >= len(leaf_offsets):
+                raise Error("mojolearn: invalid leaf record in model text")
+            var at = Int(leaf_offsets[t]) + i // dim
+            if at >= Int(leaf_offsets[t + 1]):
+                raise Error("mojolearn: invalid leaf record in model text")
+            var node = Float32(Int(leaf_node[at]))
+            out += "leaf " + fields[1] + " " + fields[2] + " " + _f32_token(node) + String(text[byte=end:stop])
+        elif len(fields) >= 1 and fields[0] == "bias":
+            pass
+        else:
+            out += String(text[byte=start:stop])
+        start = stop
+    return out^
