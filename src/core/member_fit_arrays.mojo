@@ -320,8 +320,10 @@ def member_fit_value_arrays(cls: String, mut keys: List[String], mut values: Lis
 
 @always_inline
 def _value_array_key(key: String) -> Bool:
-    """`key` names one of GradientBoosting.fit's array-block params (core/schema/gbdt.json "array_block")."""
-    return (key == "eval_set" or key == "group_id" or key == "subgroup_id" or key == "pairs"
+    """`key` names one of the array-block params of GradientBoosting.fit, or of the HistGradientBoosting pair's fit
+    (X_val, y_val, sample_weight_val; lane w520-s4a) (core/schema/gbdt.json "array_block")."""
+    return (key == "eval_set" or key == "group_id" or key == "subgroup_id" or key == "pairs" or key == "X_val"
+            or key == "y_val" or key == "sample_weight_val"
             or key == "pairs_weight")
 
 
@@ -364,6 +366,28 @@ def _fit_arrays_of(cls: String, y_labels: Bool, index: Int, rkeys: List[String],
     estimator `index`; `y_labels` its y is labels) and put into `call` (module note). Once per fit given arrays."""
     if cls == "GradientBoostingClassifier" or cls == "GradientBoostingRegressor":
         _adapter_eval_set(cls, y_labels, keys, views, call, held)
+        return
+    if cls == "HistGradientBoostingClassifier" or cls == "HistGradientBoostingRegressor":
+        # (lane w520-s4a) scikit-learn's keyword-only X_val / y_val are the held-out pair, checked as eval_set's
+        var x_at = -1
+        var y_at = -1
+        for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
+            if keys[i] == "X_val":
+                x_at = i
+            elif keys[i] == "y_val":
+                y_at = i
+            elif keys[i] == "sample_weight_val":
+                raise Error("NotImplementedError: sample_weight_val is not implemented: the validation loss is "
+                    + "unweighted here; give X_val and y_val without it")
+            else:
+                raise Error("TypeError: " + cls + ".fit() got an unexpected keyword argument '" + keys[i] + "'")
+        if x_at < 0:
+            raise Error("ValueError: y_val is provided, but X_val was not provided.")
+        if y_at < 0:
+            raise Error("ValueError: X_val is provided, but y_val was not provided.")
+        var pair_keys: List[String] = ["eval_set", "eval_set"]
+        var pair_views: List[MemberMatrix] = [views[x_at], views[y_at]]
+        _adapter_eval_set(cls, y_labels, pair_keys, pair_views, call, held)
         return
     if cls != "GradientBoosting":
         raise Error("TypeError: " + cls + ".fit() got an unexpected keyword argument '" + keys[0] + "'")
