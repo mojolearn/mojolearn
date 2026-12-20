@@ -112,6 +112,7 @@ import isa_baseline_linux  # noqa: E402  (Linux x86-64 host code at x86-64-v3, p
 import isa_baseline_macos  # noqa: E402  (Apple silicon host code at the M1 baseline, per library)
 import air_contract  # noqa: E402  (identical Metal AIR: fast math off, no approximate intrinsic, per library)
 import cubin_contract  # noqa: E402  (identical native NVIDIA: the pinned-ptxas fatbin over the PTX, per library)
+import release_targets  # noqa: E402  (THE ONE LIST of GPU targets: the form of a target's device code, in the key)
 import host_math  # noqa: E402  (identical host code: libm imports renamed to the owned host math, then audited)
 import compile_sched  # noqa: E402  (the compiles' start order, admission turn, timing wrapper and log lines: THE ORDER)
 import built_bytes  # noqa: E402  (each built library's digest for the evidence rows: THE BUILT BYTES)
@@ -1322,6 +1323,9 @@ def build(m, args):
                          "measured" if peaks else "estimated", out_dir), flush=True)
         print("capi_split: order (%s): %s" % (how, " ".join(sequence)), flush=True)
         results = {}
+        # unit (or "front") -> THE DEVICE PROGRAM of its pinned PTX (tools/ops/ptx_contract.py program_digest), read in
+        # its worker between the `.rn` pin and the native cubin stage; an NVIDIA `identical` build only
+        programs = {}
         account = {}  # unit -> the compiler's account (compile_sched.usage) and "wait_s", the seconds before its start
         hip_objdump = None
         if hip_contract.pinned(args.target, args.mode):
@@ -1415,6 +1419,15 @@ def build(m, args):
                 if errors:
                     rc = 5
                     results[name] = (out, rc, secs, peak)
+            if rc == 0 and ptx_contract.pinned(args.target, args.mode):
+                # THE DEVICE PROGRAM (audit w521a, 2026-12-20; tools/ops/ptx_contract.py program_digest): the digest
+                # of this library's pinned PTX with the `.version` and `.target` lines masked, read HERE, after the
+                # pin and BEFORE the native cubin stage writes machine code over the PTX (after it the text is gone).
+                # It goes into the library's row of units.json (and travels with it through the unit store), and
+                # tools/ops/capi_wheel.py pack refuses a release whose NVIDIA `identical` libraries are not the device
+                # program of the ONE library the release verifies (same_program_problems): what makes one
+                # verification stand for every NVIDIA target. One read and one hash of the library, in its worker
+                programs[name] = ptx_contract.program_digest(Path(out).read_bytes())
             if rc == 0 and cuda_tools:
                 # STAGE "NATIVE CUBIN" (the old build_sets.sh:865-911 pass), AFTER the read-back (it reads the PTX's
                 # .target, which this replaces): every module compiled by the pinned ptxas --fmad=false into a fatbin
@@ -1625,6 +1638,10 @@ def build(m, args):
             "other_exports": len([s for s in syms if s != entry]),
             "seam": seam,
         })
+        if u["unit"] in programs:
+            # THE DEVICE PROGRAM of this unit's pinned PTX ("" with no kernel), as its worker read it before the
+            # native cubin stage (an NVIDIA `identical` build; no other build writes the field)
+            built_rows[-1]["program"] = programs[u["unit"]]
     # every column built into this directory keeps its rows (one front's rows are replaced); one unit per line, as
     # columns.json (tools/ops/capi_wheel.py pack ships it with the digests of the shipped bytes). A build of chosen
     # units (--units) replaces only the rows of the units it built: this column's other units stay, as their
@@ -1663,10 +1680,13 @@ def build(m, args):
         if front_ok:
             fronts[front_name]["sha256"] = hashlib.sha256(front[0].read_bytes()).hexdigest()
             fronts[front_name]["code_sha256"] = built_bytes.file_code_digest(front[0], digest_paths)  # THE BUILT BYTES
+            if "front" in programs:
+                fronts[front_name]["program"] = programs["front"]  # THE DEVICE PROGRAM (the units' rows carry theirs)
     elif front is not None and front_name in fronts:
         # the front was compiled here and failed: an older passing front's sha256 no longer stands (its bytes may be the
         # ones this failing build left); the seams stay, the record of what the units beside it were judged against
-        fronts[front_name] = {k: v for k, v in fronts[front_name].items() if k not in ("sha256", "code_sha256")}
+        fronts[front_name] = {k: v for k, v in fronts[front_name].items()
+                              if k not in ("sha256", "code_sha256", "program")}
     lines = [json.dumps(r, sort_keys=True) for r in kept + built_rows]
     manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "fronts": %s, "units": [\n%s\n]}\n'
                         % (json.dumps(fronts, sort_keys=True), ",\n".join(" " + x for x in sorted(lines))))
@@ -1759,7 +1779,8 @@ KEY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/ho
 #: build came out with WRONG CONSTANTS, capi_build.sh "ONE COMPILER THREAD") and the target CPU pins (also in the
 #: flags when they are passed; keyed here for a key computed without --flags). Their values, "-" when unset.
 KEY_ENV = ("MOJOLEARN_PTX_RN_PIN", "MOJOLEARN_HOST_MATH_OWNED", "MOJOLEARN_CUDA_CODE_FORMAT", "MOJOLEARN_COMPILE_JOBS",
-           "MOJOLEARN_LINUX_CPU", "MOJOLEARN_LINUX_CPU_FEATURES", "MOJOLEARN_APPLE_ACCELERATOR", "CC")
+           "MOJOLEARN_LINUX_CPU", "MOJOLEARN_LINUX_CPU_FEATURES", "MOJOLEARN_LINUX_ARM_CPU",
+           "MOJOLEARN_APPLE_ACCELERATOR", "CC")
 #: KEY_ENV values the build reads the same as unset, keyed as that value by every key (`key_env_value`: the library
 #: build key, tools/ops/core_reach.py build_common, the store key on it, and `verify_keys`): MOJOLEARN_COMPILE_JOBS
 #: unset is "1" (`build` here `os.environ.get(..., "1")`, capi_build.sh `${MOJOLEARN_COMPILE_JOBS:-1}`). The release
@@ -2077,6 +2098,11 @@ def verify_keys(m, target, mode, flags=None):
         common = hashlib.sha256()
         common.update(b"front\0" + front_digest.encode())
         common.update(b"column\0" + target.encode() + b"\0" + mode.encode())
+        # THE FORM OF THE TARGET'S DEVICE CODE (lane w521, 2026-12-20): tools/ops/release_targets.py says whether an
+        # NVIDIA target ships PTX or the pinned ptxas's cubins (cubin_contract.pinned reads it), which decides a
+        # library's bytes. That file is in no key (a new target's row must rebuild nothing that exists), so the one
+        # fact of it that moves THIS target's bytes is keyed here, by its value
+        common.update(b"code\0" + release_targets.device_code(target).encode())
         common.update(b"flags\0" + " ".join(flags).encode())
         for env_name in KEY_ENV:
             common.update(b"env\0" + env_name.encode() + b"\0" + key_env_value(env_name).encode())

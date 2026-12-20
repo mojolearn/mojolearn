@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1066316515275757985;
+pub const SCHEMA_HASH: i64 = 55167587563820844;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -1249,7 +1249,6 @@ impl ColumnTransformerBuilder {
         #[doc = " A weight per entry name multiplying that entry's output. Python default: `None`."] transformer_weights(impl Into<Value>) c"transformer_weights" => |value| value.into();
         #[doc = " Only False is accepted. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
         #[doc = " Prefix each output feature name with its entry's name (get_feature_names_out). Python default: `True`."] verbose_feature_names_out(bool) c"verbose_feature_names_out" => |value| Value::Bool(value);
-        #[doc = " Taken for scikit-learn compatibility (it only changes how transformers_ lists the remainder's columns). Python default: `True`."] force_int_remainder_cols(bool) c"force_int_remainder_cols" => |value| Value::Bool(value);
     }
 
 }
@@ -1266,8 +1265,10 @@ impl ColumnTransformer {
         #[doc = " Fit each entry's transformer on its columns of X (and y, passed to each) and return the joined outputs as transform does, from the same call.\n `fit_transform` of the Python class: `X`, `y` (optional) -> `F64[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f64> = fit_rows(M_COLUMNTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), y, None);
         #[doc = " The names of the output columns of transform, in order: each fitted entry gives the names of its own outputs for the names of its columns ('passthrough' gives those names; the remainder is the entry named 'remainder', last), prefixed '\\<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block (`scalar`, I64)."] ro sparse_output_() -> i64 = attribute_i64(c"sparse_output_");
         #[doc = " The fitted transformers by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_transformers_() -> AttributeResult = attr_result(c"named_transformers_");
         #[doc = " The fitted transformers: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro transformers_() -> AttributeResult = attr_result(c"transformers_");
+        #[doc = " For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro output_indices_() -> AttributeResult = attr_result(c"output_indices_");
     }
 
     crate::runtime::estimator_members!("ColumnTransformer", ["cpu", "gpu"], ["identical", "fast"]);
@@ -3672,7 +3673,7 @@ impl AdaBoostRegressor {
 crate::runtime::estimator_type! {
     /// Exhaustive search over a parameter grid by cross-validation.
     ///
-    /// The X of `fit`, `predict`, `predict_proba`, `decision_function`, `transform`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `predict_proba`, `predict_log_proba`, `score_samples`, `inverse_transform`, `decision_function`, `transform`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     GridSearchCV,
     /// The builder of [`GridSearchCV`]: one setter per parameter of the Python class `GridSearchCV`.
     GridSearchCVBuilder, c"GridSearchCV", plain
@@ -3698,6 +3699,9 @@ impl GridSearchCVBuilder {
 static M_GRIDSEARCHCV__FIT: MethodCell = MethodCell::new(c"GridSearchCV", c"fit");
 static M_GRIDSEARCHCV__PREDICT: MethodCell = MethodCell::new(c"GridSearchCV", c"predict");
 static M_GRIDSEARCHCV__PREDICT_PROBA: MethodCell = MethodCell::new(c"GridSearchCV", c"predict_proba");
+static M_GRIDSEARCHCV__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"GridSearchCV", c"predict_log_proba");
+static M_GRIDSEARCHCV__SCORE_SAMPLES: MethodCell = MethodCell::new(c"GridSearchCV", c"score_samples");
+static M_GRIDSEARCHCV__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"GridSearchCV", c"inverse_transform");
 static M_GRIDSEARCHCV__DECISION_FUNCTION: MethodCell = MethodCell::new(c"GridSearchCV", c"decision_function");
 static M_GRIDSEARCHCV__TRANSFORM: MethodCell = MethodCell::new(c"GridSearchCV", c"transform");
 static M_GRIDSEARCHCV__SCORE: MethodCell = MethodCell::new(c"GridSearchCV", c"score");
@@ -3710,11 +3714,18 @@ impl GridSearchCV {
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRIDSEARCHCV__PREDICT.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba.\n `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_GRIDSEARCHCV__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRIDSEARCHCV__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba.\n `predict_log_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_GRIDSEARCHCV__PREDICT_LOG_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRIDSEARCHCV__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
+        #[doc = " best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples.\n `score_samples` of the Python class: `X` -> `F64[n]`."] ro score_samples['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_GRIDSEARCHCV__SCORE_SAMPLES.get()?, x.into(), None);
+        #[doc = " [`Self::score_samples`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro score_samples_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRIDSEARCHCV__SCORE_SAMPLES.get()?, x.into(), dst, None);
+        #[doc = " best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_GRIDSEARCHCV__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRIDSEARCHCV__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function.\n `decision_function` of the Python class: `X` -> `F64[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_GRIDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), None);
         #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRIDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform.\n `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_GRIDSEARCHCV__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRIDSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit.\n `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_GRIDSEARCHCV__SCORE.get()?, x.into(), y, None);
+        #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The class labels of best_estimator_ (a search over a classifier only) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " The per-candidate scores, ranks and parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
         #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
@@ -3722,6 +3733,7 @@ impl GridSearchCV {
         #[doc = " Mean cross-validated score of the best candidate: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_score_() -> AttributeResult = attr_result(c"best_score_");
         #[doc = " Number of cross-validation splits: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_splits_() -> AttributeResult = attr_result(c"n_splits_");
         #[doc = " Whether several metrics were scored: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro multimetric_() -> AttributeResult = attr_result(c"multimetric_");
+        #[doc = " Seconds used to refit the best candidate on the whole data (absent with refit=False): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro refit_time_() -> AttributeResult = attr_result(c"refit_time_");
         #[doc = " The best candidate refit on the whole data: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_estimator_() -> AttributeResult = attr_result(c"best_estimator_");
         #[doc = " The scorer(s) used: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro scorer_() -> AttributeResult = attr_result(c"scorer_");
     }
@@ -3735,7 +3747,7 @@ impl GridSearchCV {
 crate::runtime::estimator_type! {
     /// Randomized search over parameter lists by cross-validation.
     ///
-    /// The X of `fit`, `predict`, `predict_proba`, `decision_function`, `transform`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `predict_proba`, `predict_log_proba`, `score_samples`, `inverse_transform`, `decision_function`, `transform`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     RandomizedSearchCV,
     /// The builder of [`RandomizedSearchCV`]: one setter per parameter of the Python class `RandomizedSearchCV`.
     RandomizedSearchCVBuilder, c"RandomizedSearchCV", plain
@@ -3763,6 +3775,9 @@ impl RandomizedSearchCVBuilder {
 static M_RANDOMIZEDSEARCHCV__FIT: MethodCell = MethodCell::new(c"RandomizedSearchCV", c"fit");
 static M_RANDOMIZEDSEARCHCV__PREDICT: MethodCell = MethodCell::new(c"RandomizedSearchCV", c"predict");
 static M_RANDOMIZEDSEARCHCV__PREDICT_PROBA: MethodCell = MethodCell::new(c"RandomizedSearchCV", c"predict_proba");
+static M_RANDOMIZEDSEARCHCV__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"RandomizedSearchCV", c"predict_log_proba");
+static M_RANDOMIZEDSEARCHCV__SCORE_SAMPLES: MethodCell = MethodCell::new(c"RandomizedSearchCV", c"score_samples");
+static M_RANDOMIZEDSEARCHCV__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"RandomizedSearchCV", c"inverse_transform");
 static M_RANDOMIZEDSEARCHCV__DECISION_FUNCTION: MethodCell = MethodCell::new(c"RandomizedSearchCV", c"decision_function");
 static M_RANDOMIZEDSEARCHCV__TRANSFORM: MethodCell = MethodCell::new(c"RandomizedSearchCV", c"transform");
 static M_RANDOMIZEDSEARCHCV__SCORE: MethodCell = MethodCell::new(c"RandomizedSearchCV", c"score");
@@ -3775,11 +3790,18 @@ impl RandomizedSearchCV {
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMIZEDSEARCHCV__PREDICT.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba.\n `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_RANDOMIZEDSEARCHCV__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMIZEDSEARCHCV__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba.\n `predict_log_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_RANDOMIZEDSEARCHCV__PREDICT_LOG_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMIZEDSEARCHCV__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
+        #[doc = " best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples.\n `score_samples` of the Python class: `X` -> `F64[n]`."] ro score_samples['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_RANDOMIZEDSEARCHCV__SCORE_SAMPLES.get()?, x.into(), None);
+        #[doc = " [`Self::score_samples`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro score_samples_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMIZEDSEARCHCV__SCORE_SAMPLES.get()?, x.into(), dst, None);
+        #[doc = " best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RANDOMIZEDSEARCHCV__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMIZEDSEARCHCV__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function.\n `decision_function` of the Python class: `X` -> `F64[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_RANDOMIZEDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), None);
         #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMIZEDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform.\n `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RANDOMIZEDSEARCHCV__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMIZEDSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit.\n `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_RANDOMIZEDSEARCHCV__SCORE.get()?, x.into(), y, None);
+        #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The class labels of best_estimator_ (a search over a classifier only) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " The per-candidate scores, ranks and parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
         #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
@@ -3787,6 +3809,7 @@ impl RandomizedSearchCV {
         #[doc = " Mean cross-validated score of the best candidate: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_score_() -> AttributeResult = attr_result(c"best_score_");
         #[doc = " Number of cross-validation splits: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_splits_() -> AttributeResult = attr_result(c"n_splits_");
         #[doc = " Whether several metrics were scored: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro multimetric_() -> AttributeResult = attr_result(c"multimetric_");
+        #[doc = " Seconds used to refit the best candidate on the whole data (absent with refit=False): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro refit_time_() -> AttributeResult = attr_result(c"refit_time_");
         #[doc = " The best candidate refit on the whole data: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_estimator_() -> AttributeResult = attr_result(c"best_estimator_");
         #[doc = " The scorer(s) used: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro scorer_() -> AttributeResult = attr_result(c"scorer_");
     }
@@ -3800,7 +3823,7 @@ impl RandomizedSearchCV {
 crate::runtime::estimator_type! {
     /// Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more.
     ///
-    /// The X of `fit`, `predict`, `predict_proba`, `decision_function`, `transform`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `predict_proba`, `predict_log_proba`, `score_samples`, `inverse_transform`, `decision_function`, `transform`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     HalvingGridSearchCV,
     /// The builder of [`HalvingGridSearchCV`]: one setter per parameter of the Python class `HalvingGridSearchCV`.
     HalvingGridSearchCVBuilder, c"HalvingGridSearchCV", plain
@@ -3831,6 +3854,9 @@ impl HalvingGridSearchCVBuilder {
 static M_HALVINGGRIDSEARCHCV__FIT: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"fit");
 static M_HALVINGGRIDSEARCHCV__PREDICT: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"predict");
 static M_HALVINGGRIDSEARCHCV__PREDICT_PROBA: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"predict_proba");
+static M_HALVINGGRIDSEARCHCV__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"predict_log_proba");
+static M_HALVINGGRIDSEARCHCV__SCORE_SAMPLES: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"score_samples");
+static M_HALVINGGRIDSEARCHCV__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"inverse_transform");
 static M_HALVINGGRIDSEARCHCV__DECISION_FUNCTION: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"decision_function");
 static M_HALVINGGRIDSEARCHCV__TRANSFORM: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"transform");
 static M_HALVINGGRIDSEARCHCV__SCORE: MethodCell = MethodCell::new(c"HalvingGridSearchCV", c"score");
@@ -3843,11 +3869,18 @@ impl HalvingGridSearchCV {
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__PREDICT.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba.\n `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGGRIDSEARCHCV__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba.\n `predict_log_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGGRIDSEARCHCV__PREDICT_LOG_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
+        #[doc = " best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples.\n `score_samples` of the Python class: `X` -> `F64[n]`."] ro score_samples['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGGRIDSEARCHCV__SCORE_SAMPLES.get()?, x.into(), None);
+        #[doc = " [`Self::score_samples`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro score_samples_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__SCORE_SAMPLES.get()?, x.into(), dst, None);
+        #[doc = " best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HALVINGGRIDSEARCHCV__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function.\n `decision_function` of the Python class: `X` -> `F64[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGGRIDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), None);
         #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__DECISION_FUNCTION.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform.\n `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HALVINGGRIDSEARCHCV__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGGRIDSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit.\n `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_HALVINGGRIDSEARCHCV__SCORE.get()?, x.into(), y, None);
+        #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The class labels of best_estimator_ (a search over a classifier only) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
         #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
@@ -3856,6 +3889,7 @@ impl HalvingGridSearchCV {
         #[doc = " The best candidate refit on the whole data: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_estimator_() -> AttributeResult = attr_result(c"best_estimator_");
         #[doc = " Number of cross-validation splits: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_splits_() -> AttributeResult = attr_result(c"n_splits_");
         #[doc = " Whether several metrics were scored: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro multimetric_() -> AttributeResult = attr_result(c"multimetric_");
+        #[doc = " Seconds used to refit the best candidate on the whole data (absent with refit=False): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro refit_time_() -> AttributeResult = attr_result(c"refit_time_");
         #[doc = " The scorer used: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro scorer_() -> AttributeResult = attr_result(c"scorer_");
         #[doc = " The resource of each iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_resources_() -> AttributeResult = attr_result(c"n_resources_");
         #[doc = " The number of candidates of each iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_candidates_() -> AttributeResult = attr_result(c"n_candidates_");
@@ -3876,7 +3910,7 @@ impl HalvingGridSearchCV {
 crate::runtime::estimator_type! {
     /// Search over parameter lists by successive halving of randomly drawn candidates.
     ///
-    /// The X of `fit`, `predict`, `predict_proba`, `decision_function`, `transform`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `predict_proba`, `predict_log_proba`, `score_samples`, `inverse_transform`, `decision_function`, `transform`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     HalvingRandomSearchCV,
     /// The builder of [`HalvingRandomSearchCV`]: one setter per parameter of the Python class `HalvingRandomSearchCV`.
     HalvingRandomSearchCVBuilder, c"HalvingRandomSearchCV", plain
@@ -3908,6 +3942,9 @@ impl HalvingRandomSearchCVBuilder {
 static M_HALVINGRANDOMSEARCHCV__FIT: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"fit");
 static M_HALVINGRANDOMSEARCHCV__PREDICT: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"predict");
 static M_HALVINGRANDOMSEARCHCV__PREDICT_PROBA: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"predict_proba");
+static M_HALVINGRANDOMSEARCHCV__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"predict_log_proba");
+static M_HALVINGRANDOMSEARCHCV__SCORE_SAMPLES: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"score_samples");
+static M_HALVINGRANDOMSEARCHCV__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"inverse_transform");
 static M_HALVINGRANDOMSEARCHCV__DECISION_FUNCTION: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"decision_function");
 static M_HALVINGRANDOMSEARCHCV__TRANSFORM: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"transform");
 static M_HALVINGRANDOMSEARCHCV__SCORE: MethodCell = MethodCell::new(c"HalvingRandomSearchCV", c"score");
@@ -3920,11 +3957,18 @@ impl HalvingRandomSearchCV {
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__PREDICT.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba.\n `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGRANDOMSEARCHCV__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba.\n `predict_log_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGRANDOMSEARCHCV__PREDICT_LOG_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
+        #[doc = " best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples.\n `score_samples` of the Python class: `X` -> `F64[n]`."] ro score_samples['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGRANDOMSEARCHCV__SCORE_SAMPLES.get()?, x.into(), None);
+        #[doc = " [`Self::score_samples`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro score_samples_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__SCORE_SAMPLES.get()?, x.into(), dst, None);
+        #[doc = " best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HALVINGRANDOMSEARCHCV__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function.\n `decision_function` of the Python class: `X` -> `F64[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HALVINGRANDOMSEARCHCV__DECISION_FUNCTION.get()?, x.into(), None);
         #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__DECISION_FUNCTION.get()?, x.into(), dst, None);
         #[doc = " best_estimator_'s transform(X), in its shape and dtype. Needs refit and an estimator that has transform.\n `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HALVINGRANDOMSEARCHCV__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HALVINGRANDOMSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit.\n `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_HALVINGRANDOMSEARCHCV__SCORE.get()?, x.into(), y, None);
+        #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The class labels of best_estimator_ (a search over a classifier only) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
         #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
@@ -3933,6 +3977,7 @@ impl HalvingRandomSearchCV {
         #[doc = " The best candidate refit on the whole data: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_estimator_() -> AttributeResult = attr_result(c"best_estimator_");
         #[doc = " Number of cross-validation splits: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_splits_() -> AttributeResult = attr_result(c"n_splits_");
         #[doc = " Whether several metrics were scored: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro multimetric_() -> AttributeResult = attr_result(c"multimetric_");
+        #[doc = " Seconds used to refit the best candidate on the whole data (absent with refit=False): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro refit_time_() -> AttributeResult = attr_result(c"refit_time_");
         #[doc = " The scorer used: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro scorer_() -> AttributeResult = attr_result(c"scorer_");
         #[doc = " The resource of each iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_resources_() -> AttributeResult = attr_result(c"n_resources_");
         #[doc = " The number of candidates of each iteration: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_candidates_() -> AttributeResult = attr_result(c"n_candidates_");
@@ -3953,7 +3998,7 @@ impl HalvingRandomSearchCV {
 crate::runtime::estimator_type! {
     /// Feature ranking with recursive feature elimination.
     ///
-    /// The X of `fit`, `predict`, `predict_proba`, `decision_function`, `score`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `predict_proba`, `predict_log_proba`, `inverse_transform`, `decision_function`, `score`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     RFE,
     /// The builder of [`RFE`]: one setter per parameter of the Python class `RFE`.
     RFEBuilder, c"RFE", plain
@@ -3974,6 +4019,8 @@ impl RFEBuilder {
 static M_RFE__FIT: MethodCell = MethodCell::new(c"RFE", c"fit");
 static M_RFE__PREDICT: MethodCell = MethodCell::new(c"RFE", c"predict");
 static M_RFE__PREDICT_PROBA: MethodCell = MethodCell::new(c"RFE", c"predict_proba");
+static M_RFE__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"RFE", c"predict_log_proba");
+static M_RFE__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"RFE", c"inverse_transform");
 static M_RFE__DECISION_FUNCTION: MethodCell = MethodCell::new(c"RFE", c"decision_function");
 static M_RFE__SCORE: MethodCell = MethodCell::new(c"RFE", c"score");
 static M_RFE__TRANSFORM: MethodCell = MethodCell::new(c"RFE", c"transform");
@@ -3989,6 +4036,10 @@ impl RFE {
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFE__PREDICT.get()?, x.into(), dst, None);
         #[doc = " The final estimator's predict_proba on the kept columns of X: one probability column per class. Needs an estimator that has predict_proba.\n `predict_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFE__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFE__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " The natural log of the final estimator's predict_proba on the kept columns of X. Needs an estimator that has predict_proba.\n `predict_log_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFE__PREDICT_LOG_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFE__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
+        #[doc = " Put the kept columns of X (n_samples, n_features_) back in their places among the n_features_in_ columns, every removed column zero; float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFE__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFE__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " The final estimator's decision_function on the kept columns of X, in its shape and dtype. Needs an estimator that has decision_function.\n `decision_function` of the Python class: `X` -> `F32[n,k]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFE__DECISION_FUNCTION.get()?, x.into(), None);
         #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFE__DECISION_FUNCTION.get()?, x.into(), dst, None);
         #[doc = " The final estimator's score on the kept columns of X and on y. Returns a float.\n `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_RFE__SCORE.get()?, x.into(), Some(y.into()), None);
@@ -4000,6 +4051,7 @@ impl RFE {
         #[doc = " The positions of the kept input columns, ascending, as an int64 vector (get_support(indices=True)). Raises NotFittedError before fit.\n\n Its outputs:\n - `indices`: Indices of the selected features, ascending (positions in the state's index base).\n\n `get_support_indices` of the Python class: no input -> its named outputs ([`Outputs`]: `indices`)."] ro get_support_indices() -> Outputs = call_result(M_RFE__GET_SUPPORT_INDICES.get()?, View::none(), None, None);
         #[doc = " The names of the kept columns: the input feature names (input_features, else feature_names_in_, else x0, x1, ...) of the columns support_ keeps, in order. Returns an array of str. Raises ValueError when input_features does not have n_features_in_ names.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The class labels of the final estimator (an RFE over a classifier only) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of selected features (`scalar`, I64)."] ro n_features_() -> i64 = attribute_i64(c"n_features_");
         #[doc = " Mask of selected features (`[d]`, BOOL)."] ro support_() -> Matrix<i64> = attribute_matrix(c"support_");
         #[doc = " Rank of each feature; selected features have rank 1 (`[d]`, I64)."] ro ranking_() -> Matrix<i64> = attribute_matrix(c"ranking_");
@@ -5329,7 +5381,7 @@ impl ETSBuilder {
     crate::runtime::setters! {
         #[doc = " Number of observations per season; must be greater than 1 for a seasonal model and at most 58. Python default: `1`."] season_length(i64) c"season_length" => |value| Value::Int(value);
         #[doc = " Three letters: error (``A``/``M``), trend (``N``/``A``) and season (``N``/``A``/``M``). Python default: `'AAN'`."] model(&str) c"model" => |value| Value::Text(value.to_owned());
-        #[doc = " Damp the trend. Requires a trend (``model[1] == \"A\"``). Python default: `True`."] damped(bool) c"damped" => |value| Value::Bool(value);
+        #[doc = " Damp the trend. Requires a trend (``model[1] == \"A\"``). With the default model ``AAN`` this is Holt's damped additive trend model, ETS(A,Ad,N). Python default: `True`."] damped(bool) c"damped" => |value| Value::Bool(value);
         #[doc = " Fix the level smoothing parameter; None estimates it. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fix the trend smoothing parameter; None estimates it. Python default: `None`."] beta(Option<f64>) c"beta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fix the damping parameter; None estimates it. Python default: `None`."] phi(Option<f64>) c"phi" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
@@ -5358,48 +5410,6 @@ impl ETS {
     }
 
     crate::runtime::estimator_members!("ETS", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
-}
-
-crate::runtime::estimator_type! {
-    /// Holt's damped additive trend model, ETS(A,Ad,N).
-    DampedETS,
-    /// The builder of [`DampedETS`]: one setter per parameter of the Python class `DampedETS`.
-    DampedETSBuilder, c"DampedETS", plain
-}
-
-impl DampedETSBuilder {
-    crate::runtime::setters! {
-        #[doc = " Number of observations per season (no season is fitted). Python default: `1`."] season_length(i64) c"season_length" => |value| Value::Int(value);
-        #[doc = " Additive or multiplicative errors. Python default: `'A'`."] error(&str) c"error" => |value| Value::Text(value.to_owned());
-        #[doc = " Fix the level smoothing parameter; None estimates it. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Fix the trend smoothing parameter; None estimates it. Python default: `None`."] beta(Option<f64>) c"beta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Fix the damping parameter; None estimates it. Python default: `None`."] phi(Option<f64>) c"phi" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-    }
-
-}
-
-static M_DAMPEDETS__FIT: MethodCell = MethodCell::new(c"DampedETS", c"fit");
-static M_DAMPEDETS__PREDICT: MethodCell = MethodCell::new(c"DampedETS", c"predict");
-static M_DAMPEDETS__FORECAST: MethodCell = MethodCell::new(c"DampedETS", c"forecast");
-
-impl DampedETS {
-    crate::runtime::members! {
-        #[doc = " Fit the model to y: one series of n_obs values, or a batch of shape (n_series, n_obs) whose series are fitted each on its own. X is accepted for statsforecast's signature; exogenous regressors are not taken. Returns the estimator.\n `fit` of the Python class: `y` -> the estimator, fitted in place. `y`, `X` by name in [`Options`]."] rw fit['a](y: impl Into<Target<'a>>) -> () = fit_spec(M_DAMPEDETS__FIT.get()?, View::none(), Some(y.into()), None);
-        #[doc = " [`Self::fit`] with [`Options`]: `y` by name, `X` by name."] rw fit_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_DAMPEDETS__FIT.get()?, View::none(), Some(y.into()), Some(options));
-        #[doc = " Forecast h steps past the end of every fitted series: predict(h, X=None, level=None) returns the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X is ignored; level must be None (prediction intervals are not offered). Raises ValueError when h is not a whole number of at least 0, and NotFittedError before fit.\n `predict` of the Python class: no input -> `F32[s,h]`. `h`, `X`, `level` by name in [`Options`]."] ro predict() -> Outputs = call_result(M_DAMPEDETS__PREDICT.get()?, View::none(), None, None);
-        #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `h` by name, `X` by name, `level` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast).\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError."] ro predict_with['a](options: &Options<'a>) -> Outputs = call_result(M_DAMPEDETS__PREDICT.get()?, View::none(), None, Some(options));
-        #[doc = " Fit the model to y and forecast h steps past its end in one call: forecast(y, h, X=None, X_future=None, level=None, fitted=False) is fit(y).predict(h), returning the point forecasts under the key 'mean', a float32 array of shape (n_series, h) (a vector for one series). X and X_future are ignored; level must be None and fitted False (prediction intervals and in-sample fitted values are not offered). Raises ValueError when h is not a whole number of at least 0.\n `forecast` of the Python class: `y` -> `F32[s,h]`. `y`, `h`, `X`, `X_future`, `level`, `fitted` by name in [`Options`]."] rw forecast['a](y: impl Into<Target<'a>>) -> Outputs = fit_result(M_DAMPEDETS__FORECAST.get()?, View::none(), Some(y.into()), None);
-        #[doc = " [`Self::forecast`] with [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast).\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.\n - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError."] rw forecast_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_DAMPEDETS__FORECAST.get()?, View::none(), Some(y.into()), Some(options));
-        #[doc = " The fitted series, one row per series (`[s,o]`, F32)."] ro y_() -> Matrix<f32> = attribute_matrix(c"y_");
-        #[doc = " Per-series fit summary. Set by `predict` (`[s,10]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
-        #[doc = " Final seasonal states, for seasonal models only (`[s,m]`, F32)."] ro seasonal_states_() -> Matrix<f32> = attribute_matrix(c"seasonal_states_");
-    }
-
-    crate::runtime::estimator_members!("DampedETS", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
@@ -8069,51 +8079,6 @@ impl LinearSVR {
 
 crate::runtime::estimator_type! {
     /// Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
-    ByteLanguageModelConfig,
-    /// The builder of [`ByteLanguageModelConfig`]: one setter per parameter of the Python class `ByteLanguageModelConfig`.
-    ByteLanguageModelConfigBuilder, c"ByteLanguageModelConfig", plain
-}
-
-impl ByteLanguageModelConfigBuilder {
-    crate::runtime::setters! {
-        #[doc = " Sequences per training step. Python default: `2`."] batch(i64) c"batch" => |value| Value::Int(value);
-        #[doc = " Tokens per sequence, at most 8192. Python default: `32`."] length(i64) c"length" => |value| Value::Int(value);
-        #[doc = " Model width; must equal n_heads * head_dim. Python default: `32`."] d_model(i64) c"d_model" => |value| Value::Int(value);
-        #[doc = " Attention heads; must be divisible by n_kv. Python default: `4`."] n_heads(i64) c"n_heads" => |value| Value::Int(value);
-        #[doc = " Key/value heads. Python default: `2`."] n_kv(i64) c"n_kv" => |value| Value::Int(value);
-        #[doc = " Width of each head; must be even. Python default: `8`."] head_dim(i64) c"head_dim" => |value| Value::Int(value);
-        #[doc = " MLP hidden width. Python default: `64`."] intermediate(i64) c"intermediate" => |value| Value::Int(value);
-        #[doc = " Number of decoder layers. Python default: `2`."] n_layers(i64) c"n_layers" => |value| Value::Int(value);
-        #[doc = " Token vocabulary size (256 for bytes). Python default: `256`."] vocab_size(i64) c"vocab_size" => |value| Value::Int(value);
-        #[doc = " Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies). Python default: `False`."] chunked_lm_head_v2(bool) c"chunked_lm_head_v2" => |value| Value::Bool(value);
-    }
-
-}
-
-static M_BYTELANGUAGEMODELCONFIG__TO_DICT: MethodCell = MethodCell::new(c"ByteLanguageModelConfig", c"to_dict");
-static M_BYTELANGUAGEMODELCONFIG__PARAMETER_REGISTRY: MethodCell = MethodCell::new(c"ByteLanguageModelConfig", c"parameter_registry");
-
-impl ByteLanguageModelConfig {
-    crate::runtime::members! {
-        #[doc = " The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that ByteLanguageModelConfig(**d) builds the same configuration. Takes no input.\n\n Its outputs:\n - `batch`: Sequences per training step.\n - `length`: Tokens per sequence.\n - `d_model`: Model width.\n - `n_heads`: Attention heads.\n - `n_kv`: Key/value heads.\n - `head_dim`: Width of each head.\n - `intermediate`: MLP hidden width.\n - `n_layers`: Decoder layers.\n - `vocab_size`: Vocabulary size.\n - `chunked_lm_head_v2`: 1 with the chunked head, else 0 (Python's bool).\n\n `to_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`, `length`, `d_model`, `n_heads`, `n_kv`, `head_dim`, `intermediate`, `n_layers`, `vocab_size`, `chunked_lm_head_v2`)."] ro to_dict() -> Outputs = call_result(M_BYTELANGUAGEMODELCONFIG__TO_DICT.get()?, View::none(), None, None);
-        #[doc = " The layout of the flat parameter vector of a model of this configuration: one record per parameter tensor (2 + 9 * n_layers of them), in packing order, with its name, its start offset and element count in the vector, and its shape (all shapes end to end in shapes, cut by shape_ends). Takes no input.\n\n Its outputs:\n - `names`: Every tensor's name, in packing order (NUL-ended values).\n - `offsets`: Each tensor's start in the flat parameter vector.\n - `sizes`: Each tensor's element count.\n - `shapes`: Every tensor's dimensions, end to end.\n - `shape_ends`: Where each tensor's dimensions end in shapes.\n\n `parameter_registry` of the Python class: no input -> its named outputs ([`Outputs`]: `names`, `offsets`, `sizes`, `shapes`, `shape_ends`)."] ro parameter_registry() -> Outputs = call_result(M_BYTELANGUAGEMODELCONFIG__PARAMETER_REGISTRY.get()?, View::none(), None, None);
-        #[doc = " Number of parameter tensors: 2 + 9 * n_layers (`scalar`, I64)."] ro n_tensors() -> i64 = attribute_i64(c"n_tensors");
-        #[doc = " Total number of parameters (`scalar`, I64)."] ro n_total() -> i64 = attribute_i64(c"n_total");
-        #[doc = " The dimensions as a tuple of ints, in field order (and 1 with the chunked head) (`[k]`, I64)."] ro native_shape() -> Matrix<i64> = attribute_matrix(c"native_shape");
-        #[doc = " The name of the training profile this shape selects (`scalar`, text)."] ro profile() -> Vec<String> = attribute_text(c"profile");
-        #[doc = " The name of every parameter tensor, in packing order (`[t]`, text)."] ro parameter_names() -> Vec<String> = attribute_text(c"parameter_names");
-        #[doc = " Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (`[t]`, I64)."] ro offsets() -> Matrix<i64> = attribute_matrix(c"offsets");
-        #[doc = " The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (`[s]`, I64).\n\n Python's ragged as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro parameter_shapes() -> FunctionOutput = attribute_nested(c"parameter_shapes");
-        #[doc = " Where each tensor's dimensions end in parameter_shapes (`[p]`, I64)."] ro _parameter_shape_ends() -> Matrix<i64> = attribute_matrix(c"_parameter_shape_ends");
-    }
-
-    crate::runtime::estimator_members!("ByteLanguageModelConfig", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
-}
-
-crate::runtime::estimator_type! {
-    /// Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).
     LanguageModelConfig,
     /// The builder of [`LanguageModelConfig`]: one setter per parameter of the Python class `LanguageModelConfig`.
     LanguageModelConfigBuilder, c"LanguageModelConfig", plain
@@ -8140,7 +8105,7 @@ static M_LANGUAGEMODELCONFIG__PARAMETER_REGISTRY: MethodCell = MethodCell::new(c
 
 impl LanguageModelConfig {
     crate::runtime::members! {
-        #[doc = " The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that ByteLanguageModelConfig(**d) builds the same configuration. Takes no input.\n\n Its outputs:\n - `batch`: Sequences per training step.\n - `length`: Tokens per sequence.\n - `d_model`: Model width.\n - `n_heads`: Attention heads.\n - `n_kv`: Key/value heads.\n - `head_dim`: Width of each head.\n - `intermediate`: MLP hidden width.\n - `n_layers`: Decoder layers.\n - `vocab_size`: Vocabulary size.\n - `chunked_lm_head_v2`: 1 with the chunked head, else 0 (Python's bool).\n\n `to_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`, `length`, `d_model`, `n_heads`, `n_kv`, `head_dim`, `intermediate`, `n_layers`, `vocab_size`, `chunked_lm_head_v2`)."] ro to_dict() -> Outputs = call_result(M_LANGUAGEMODELCONFIG__TO_DICT.get()?, View::none(), None, None);
+        #[doc = " The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that LanguageModelConfig(**d) builds the same configuration. Takes no input.\n\n Its outputs:\n - `batch`: Sequences per training step.\n - `length`: Tokens per sequence.\n - `d_model`: Model width.\n - `n_heads`: Attention heads.\n - `n_kv`: Key/value heads.\n - `head_dim`: Width of each head.\n - `intermediate`: MLP hidden width.\n - `n_layers`: Decoder layers.\n - `vocab_size`: Vocabulary size.\n - `chunked_lm_head_v2`: 1 with the chunked head, else 0 (Python's bool).\n\n `to_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`, `length`, `d_model`, `n_heads`, `n_kv`, `head_dim`, `intermediate`, `n_layers`, `vocab_size`, `chunked_lm_head_v2`)."] ro to_dict() -> Outputs = call_result(M_LANGUAGEMODELCONFIG__TO_DICT.get()?, View::none(), None, None);
         #[doc = " The layout of the flat parameter vector of a model of this configuration: one record per parameter tensor (2 + 9 * n_layers of them), in packing order, with its name, its start offset and element count in the vector, and its shape (all shapes end to end in shapes, cut by shape_ends). Takes no input.\n\n Its outputs:\n - `names`: Every tensor's name, in packing order (NUL-ended values).\n - `offsets`: Each tensor's start in the flat parameter vector.\n - `sizes`: Each tensor's element count.\n - `shapes`: Every tensor's dimensions, end to end.\n - `shape_ends`: Where each tensor's dimensions end in shapes.\n\n `parameter_registry` of the Python class: no input -> its named outputs ([`Outputs`]: `names`, `offsets`, `sizes`, `shapes`, `shape_ends`)."] ro parameter_registry() -> Outputs = call_result(M_LANGUAGEMODELCONFIG__PARAMETER_REGISTRY.get()?, View::none(), None, None);
         #[doc = " Number of parameter tensors: 2 + 9 * n_layers (`scalar`, I64)."] ro n_tensors() -> i64 = attribute_i64(c"n_tensors");
         #[doc = " Total number of parameters (`scalar`, I64)."] ro n_total() -> i64 = attribute_i64(c"n_total");
@@ -8161,166 +8126,6 @@ crate::runtime::estimator_type! {
     /// FP32 decoder language model trainer (AdamW, mean cross-entropy).
     ///
     /// The X of `loss_bits`, `train_step`, `train_steps`, `evaluate`, `logits`, `next_bytes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    SmallByteLanguageModelTrainer,
-    /// The builder of [`SmallByteLanguageModelTrainer`]: one setter per parameter of the Python class `SmallByteLanguageModelTrainer`.
-    SmallByteLanguageModelTrainerBuilder, c"SmallByteLanguageModelTrainer", plain
-}
-
-impl SmallByteLanguageModelTrainerBuilder {
-    crate::runtime::setters! {
-        #[doc = " Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Python default: `None`; required."] parameters(impl Into<Value>) c"parameters" => |value| value.into();
-        #[doc = " The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256. Python default: `None`; required."] data_schedule(&str) c"data_schedule" => |value| Value::Text(value.to_owned());
-        #[doc = " AdamW learning rate. Python default: `0.001`."] lr(f64) c"lr" => |value| Value::Float(value);
-        #[doc = " AdamW moment decay rates, each in [0, 1) in float32. Python default: `(0.9, 0.999)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
-        #[doc = " AdamW epsilon (> 0). Python default: `1e-08`."] eps(f64) c"eps" => |value| Value::Float(value);
-        #[doc = " AdamW decoupled weight decay (>= 0). Python default: `0.01`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
-        #[doc = " Model dimensions (a ByteLanguageModelConfig); None uses the defaults. Python default: `None`."] shape(impl Into<Value>) c"shape" => |value| value.into();
-        #[doc = " Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
-        #[doc = " What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). Python default: `None`."] step_result(Option<&str>) c"step_result" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-    }
-
-    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form), delivered to `load_parameters` in
-    /// the same construction call; the core checks both, in Python's words.
-    pub fn build_named(self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<SmallByteLanguageModelTrainer> {
-        let inner = Estimator::make_block_static(c"SmallByteLanguageModelTrainer", self.params, parameters, None)?;
-        Ok(SmallByteLanguageModelTrainer { inner })
-    }
-
-}
-
-static M_SMALLBYTELANGUAGEMODELTRAINER__LOSS_BITS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"loss_bits");
-static M_SMALLBYTELANGUAGEMODELTRAINER__PARAMETERS_SHA256: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"parameters_sha256");
-static M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEP: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"train_step");
-static M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEPS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"train_steps");
-static M_SMALLBYTELANGUAGEMODELTRAINER__EVALUATE: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"evaluate");
-static M_SMALLBYTELANGUAGEMODELTRAINER__LOGITS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"logits");
-static M_SMALLBYTELANGUAGEMODELTRAINER__NEXT_BYTES: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"next_bytes");
-static M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_GRADIENTS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"export_gradients");
-static M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_STATE: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"export_state");
-static M_SMALLBYTELANGUAGEMODELTRAINER__STATE_DICT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"state_dict");
-static M_SMALLBYTELANGUAGEMODELTRAINER__CLOSE: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"close");
-static M_SMALLBYTELANGUAGEMODELTRAINER__ATTENTION_STAGE_REPORT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"attention_stage_report");
-static M_SMALLBYTELANGUAGEMODELTRAINER__RUN_METADATA: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"run_metadata");
-static M_SMALLBYTELANGUAGEMODELTRAINER__LOAD_PARAMETERS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"load_parameters");
-static M_SMALLBYTELANGUAGEMODELTRAINER__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"load_state_dict");
-static M_SMALLBYTELANGUAGEMODELTRAINER__SAVE_CHECKPOINT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"save_checkpoint");
-static M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_CHECKPOINT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"export_checkpoint");
-static M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_CHECKPOINT_BINARY: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"export_checkpoint_binary");
-
-impl SmallByteLanguageModelTrainer {
-    crate::runtime::members! {
-        #[doc = " The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. When every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.\n\n Its outputs:\n - `bits`: The float32 loss's IEEE-754 bits.\n\n `loss_bits` of the Python class: `X` -> its named outputs ([`Outputs`]: `bits`)."] ro loss_bits['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__LOSS_BITS.get()?, x.into(), None, None);
-        #[doc = " The SHA-256 of the model's parameters as a hex string: the digest of the flat float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded). Takes no input.\n\n Its outputs:\n - `sha256`: SHA-256 of the parameters' little-endian float32 bytes.\n\n `parameters_sha256` of the Python class: no input -> its named outputs ([`Outputs`]: `sha256`)."] ro parameters_sha256() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__PARAMETERS_SHA256.get()?, View::none(), None, None);
-        #[doc = " Run one training step on `ids`, an int32 array of shape (batch, length + 1) of token ids below vocab_size: each row's first length tokens predict its next ones, the mean cross-entropy is backpropagated and AdamW updates the parameters. Returns the step's loss, the completed step count (step, completed_steps and next_batch_index hold the same count), and, as step_result says, the per-tensor flags ('lean') or the pre-update gradient as one flat float32 vector ('full'). Raises TypeError for ids that are not int32 and ValueError for another shape or a token id outside the vocabulary.\n\n Its outputs:\n - `loss`: The step's mean cross-entropy (float32, as a float).\n - `step`: Completed steps after this one.\n - `completed_steps`: The same count.\n - `next_batch_index`: The index of the next batch (= completed_steps).\n - `flags`: Per-tensor flags (lean); empty with step_result='full'.\n - `flat_gradients`: The pre-update gradient, flat (full); empty with 'lean'.\n\n `train_step` of the Python class: `X` -> its named outputs ([`Outputs`]: `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`)."] ro train_step['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEP.get()?, x.into(), None, None);
-        #[doc = " Run n_steps training steps in one call on `ids`, an int32 array of shape (n_steps, batch, length + 1), step after step as train_step would. Returns every step's loss (float32, in order), the last step's loss and the completed step count, with the last step's flags or gradient as step_result says. Raises TypeError for ids that are not int32 and ValueError for another shape, no step, or a token id outside the vocabulary.\n\n Its outputs:\n - `losses`: One loss per step.\n - `loss`: The last step's loss.\n - `step`: Completed steps.\n - `completed_steps`: The same count.\n - `next_batch_index`: The next batch's index.\n - `flags`: The last step's flags (lean).\n - `flat_gradients`: The last step's gradient (full).\n\n `train_steps` of the Python class: `X` -> its named outputs ([`Outputs`]: `losses`, `loss`, `step`, `completed_steps`, `next_batch_index`, `flags`, `flat_gradients`). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro train_steps['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__TRAIN_STEPS.get()?, x.into(), None, None);
-        #[doc = " The mean cross-entropy of the model on `ids`, an int32 array of shape (batch, length + 1) as train_step takes, returned as a float. Nothing is updated: parameters, moments and the step count stay as they were.\n `evaluate` of the Python class: `X` -> one number."] ro evaluate['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_SMALLBYTELANGUAGEMODELTRAINER__EVALUATE.get()?, x.into(), None, None);
-        #[doc = " The model's next-token logits at every position of `ids`, an integer array of shape (batch, length) with batch from 1 to 1024 and length from 1 to the configured length: float32 of shape (batch, length, vocab_size). With lengths, row i is real at positions \\[0, lengths\\[i\\]) and its padding positions get +0.0. No state changes. Raises ValueError for another shape or a length outside \\[1, length\\].\n\n Its outputs:\n - `logits`: Float32 logits (batch, length, vocab_size).\n\n `logits` of the Python class: `X` -> its named outputs ([`Outputs`]: `logits`)."] ro logits['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__LOGITS.get()?, x.into(), None, None);
-        #[doc = " [`Self::logits`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (list|None: `Value::Numbers` (a whole-number list takes each whole double as that integer), default `None`): Ragged row lengths: row i is real at positions \\[0, lengths\\[i\\]); padding positions get +0.0."] ro logits_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__LOGITS.get()?, x.into(), None, Some(options));
-        #[doc = " The greedy next token of each row of `ids` (an integer array of shape (batch, length), as logits takes): the id with the largest logit at the row's last real position (lengths\\[i\\] - 1 with lengths, else the last), ties going to the lowest id. Returns one int64 id per row. No state changes.\n\n Its outputs:\n - `next`: One token id per row (the greedy pick, ties to the lowest id).\n\n `next_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `next`)."] ro next_bytes['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__NEXT_BYTES.get()?, x.into(), None, None);
-        #[doc = " [`Self::next_bytes`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (list|None: `Value::Numbers` (a whole-number list takes each whole double as that integer), default `None`): Ragged row lengths, as for logits."] ro next_bytes_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__NEXT_BYTES.get()?, x.into(), None, Some(options));
-        #[doc = " The pre-update gradient of the last completed step as one flat float32 vector in parameter_registry order; with named=True it is also split into one tensor per parameter name. Takes no input.\n\n Its outputs:\n - `flat_gradients`: The pre-update gradient of the last completed step.\n\n `export_gradients` of the Python class: no input -> its named outputs ([`Outputs`]: `flat_gradients`). `named` by name in [`Options`]."] ro export_gradients() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_GRADIENTS.get()?, View::none(), None, None);
-        #[doc = " [`Self::export_gradients`] with [`Options`]: the method's keywords, `named` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `named` (bool, default `True`): Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets)."] ro export_gradients_with['a](options: &Options<'a>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_GRADIENTS.get()?, View::none(), None, Some(options));
-        #[doc = " The whole training state, enough to resume exactly: its metadata as canonical JSON (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config, data_schedule, model_shape) and four arrays, the flat float32 parameters, AdamW's first and second moments, and the int32 per-tensor flags. load_state_dict takes the same. Takes no input.\n\n Its outputs:\n - `state`: The state's metadata as canonical JSON (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config, data_schedule, model_shape).\n - `parameters`: The flat parameters.\n - `m`: AdamW's first moments.\n - `v`: AdamW's second moments.\n - `flags`: Per-tensor flags.\n\n `export_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`, `parameters`, `m`, `v`, `flags`)."] ro export_state() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_STATE.get()?, View::none(), None, None);
-        #[doc = " The same as export_state: the training state's metadata as canonical JSON and its parameters, AdamW moments and per-tensor flags, which load_state_dict takes back.\n\n Its outputs:\n - `state`: The state's metadata as canonical JSON.\n - `parameters`: The flat parameters.\n - `m`: AdamW's first moments.\n - `v`: AdamW's second moments.\n - `flags`: Per-tensor flags.\n\n `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `state`, `parameters`, `m`, `v`, `flags`)."] ro state_dict() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__STATE_DICT.get()?, View::none(), None, None);
-        #[doc = " Copy the device state (parameters, moments, counters) to the host and release the device session; the next training call opens a new session from that state. Returns the trainer.\n `close` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw close() -> () = call_self(M_SMALLBYTELANGUAGEMODELTRAINER__CLOSE.get()?, View::none(), None, None);
-        #[doc = " The memory the open session's attention stages hold, as canonical JSON; empty (None) when no session is open. Takes no input and changes nothing.\n\n Its outputs:\n - `report`: The open session's attention stage memory as canonical JSON; empty when no session is open (Python's None).\n\n `attention_stage_report` of the Python class: no input -> its named outputs ([`Outputs`]: `report`)."] ro attention_stage_report() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__ATTENTION_STAGE_REPORT.get()?, View::none(), None, None);
-        #[doc = " A record of the run as canonical JSON: the training profile, the configuration, the data schedule, the library's build options, and binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256. Raises RuntimeError when the library's own file cannot be located.\n\n Its outputs:\n - `metadata`: Profile, configuration, schedule and the library's build arms as canonical JSON, with binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256.\n\n `run_metadata` of the Python class: no input -> its named outputs ([`Outputs`]: `metadata`)."] ro run_metadata() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__RUN_METADATA.get()?, View::none(), None, None);
-    }
-
-    /// Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. A model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer.
-    ///
-    /// Its outputs:
-    /// - `self`: The object itself, changed in place (Python's return self).
-    ///
-    /// `load_parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn load_parameters(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__LOAD_PARAMETERS.get()?, &arrays_, None, &["self"], Some(options))?;
-        Ok(())
-    }
-
-    /// Replace the training state with one export_state returned: its metadata text and its parameters, first and second moments and flags. The whole state is checked before anything changes, and any open device session is released without being exported. Raises ValueError for missing or unknown fields, another shape or a value that is not finite. Returns the trainer.
-    ///
-    /// Its arrays (through [`Options::array`]):
-    /// - `parameters`: Every model parameter, float32, flattened in the state's tensor order (export_state's parameters).
-    /// - `m`: AdamW's first moment of every parameter, float32, in the order of parameters.
-    /// - `v`: AdamW's second moment of every parameter, float32, in the order of parameters.
-    /// - `flags`: One int32 flag per tensor of the state, as export_state gives them.
-    ///
-    /// Its outputs:
-    /// - `self`: The object itself, changed in place (Python's return self).
-    ///
-    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn load_state_dict(&self, parameters: ArrayRef<'_>, m: ArrayRef<'_>, v: ArrayRef<'_>, flags: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 4] = [Some(parameters), Some(m), Some(v), Some(flags)];
-        self.inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
-        Ok(())
-    }
-
-    /// Write the training state to `path` as a JSON checkpoint, the same file export_checkpoint writes (at most 2 MiB; use export_checkpoint_binary for a larger model). The file is replaced atomically. Returns None.
-    ///
-    /// Its outputs:
-    /// - `result`: Nothing (Python's None).
-    ///
-    /// `save_checkpoint` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn save_checkpoint(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__SAVE_CHECKPOINT.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.
-    ///
-    /// Its outputs:
-    /// - `result`: Nothing (Python's None).
-    ///
-    /// `export_checkpoint` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn export_checkpoint(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_CHECKPOINT.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.
-    ///
-    /// Its outputs:
-    /// - `sha256`: The file's SHA-256.
-    ///
-    /// `export_checkpoint_binary` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn export_checkpoint_binary(&self, options: &Options<'_>) -> Result<Outputs> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        Ok(self.inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_CHECKPOINT_BINARY.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
-    }
-
-    crate::runtime::members! {
-        #[doc = " The name of the arithmetic profile this library's binding computes (`scalar`, text)."] ro profile() -> Vec<String> = attribute_text(c"profile");
-        #[doc = " \"float32\", or the packed format of the parameters given (\"bfloat16\" or \"int8\") (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
-        #[doc = " The model dimensions, a ByteLanguageModelConfig (a new state the caller owns) (`scalar`, I64)."] ro shape() -> Vec<Estimator> = attr_estimators(c"shape");
-        #[doc = " Number of completed training steps (`scalar`, I64)."] ro step_() -> i64 = attribute_i64(c"step_");
-        #[doc = " A copy of the current flat float32 parameters (an open session downloads them) (`[p]`, F32)."] ro parameters_() -> Matrix<f32> = attribute_matrix(c"parameters_");
-        #[doc = " A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro data_schedule() -> String = present_text(c"data_schedule");
-    }
-
-    crate::runtime::estimator_members!("SmallByteLanguageModelTrainer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
-}
-
-crate::runtime::estimator_type! {
-    /// FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
-    ///
-    /// The X of `loss_bits`, `train_step`, `train_steps`, `evaluate`, `logits`, `next_bytes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     LanguageModelTrainer,
     /// The builder of [`LanguageModelTrainer`]: one setter per parameter of the Python class `LanguageModelTrainer`.
     LanguageModelTrainerBuilder, c"LanguageModelTrainer", plain
@@ -8334,7 +8139,7 @@ impl LanguageModelTrainerBuilder {
         #[doc = " AdamW moment decay rates, each in [0, 1) in float32. Python default: `(0.9, 0.999)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
         #[doc = " AdamW epsilon (> 0). Python default: `1e-08`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " AdamW decoupled weight decay (>= 0). Python default: `0.01`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
-        #[doc = " Model dimensions (a ByteLanguageModelConfig); None uses the defaults. Python default: `None`."] shape(impl Into<Value>) c"shape" => |value| value.into();
+        #[doc = " Model dimensions (a LanguageModelConfig); None uses the defaults. Python default: `None`."] shape(impl Into<Value>) c"shape" => |value| value.into();
         #[doc = " Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). Python default: `None`."] step_result(Option<&str>) c"step_result" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -8436,7 +8241,7 @@ impl LanguageModelTrainer {
         Ok(())
     }
 
-    /// Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.
+    /// Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; LanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.
     ///
     /// Its outputs:
     /// - `result`: Nothing (Python's None).
@@ -8450,7 +8255,7 @@ impl LanguageModelTrainer {
         Ok(())
     }
 
-    /// Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.
+    /// Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; LanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.
     ///
     /// Its outputs:
     /// - `sha256`: The file's SHA-256.
@@ -8466,7 +8271,7 @@ impl LanguageModelTrainer {
     crate::runtime::members! {
         #[doc = " The name of the arithmetic profile this library's binding computes (`scalar`, text)."] ro profile() -> Vec<String> = attribute_text(c"profile");
         #[doc = " \"float32\", or the packed format of the parameters given (\"bfloat16\" or \"int8\") (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
-        #[doc = " The model dimensions, a ByteLanguageModelConfig (a new state the caller owns) (`scalar`, I64)."] ro shape() -> Vec<Estimator> = attr_estimators(c"shape");
+        #[doc = " The model dimensions, a LanguageModelConfig (a new state the caller owns) (`scalar`, I64)."] ro shape() -> Vec<Estimator> = attr_estimators(c"shape");
         #[doc = " Number of completed training steps (`scalar`, I64)."] ro step_() -> i64 = attribute_i64(c"step_");
         #[doc = " A copy of the current flat float32 parameters (an open session downloads them) (`[p]`, F32)."] ro parameters_() -> Matrix<f32> = attribute_matrix(c"parameters_");
         #[doc = " A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro data_schedule() -> String = present_text(c"data_schedule");
@@ -9835,7 +9640,7 @@ crate::runtime::estimator_type! {
 
 impl BpeTokenizerBuilder {
     crate::runtime::setters! {
-        #[doc = " A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. Python default: `None`."] ranks_file(Option<&str>) c"ranks_file" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " A rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present. Required: there is no built-in vocabulary, so omitting it raises ValueError. Python default: `None`."] ranks_file(Option<&str>) c"ranks_file" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where encoding and decoding run: None on this library's device; every device returns the same ids. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -9871,55 +9676,6 @@ impl BpeTokenizer {
     }
 
     crate::runtime::estimator_members!("BpeTokenizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
-}
-
-crate::runtime::estimator_type! {
-    /// The deprecated former name of BpeTokenizer (the same class); reading it warns DeprecationWarning.
-    GPT2Tokenizer,
-    /// The builder of [`GPT2Tokenizer`]: one setter per parameter of the Python class `GPT2Tokenizer`.
-    GPT2TokenizerBuilder, c"GPT2Tokenizer", plain
-}
-
-impl GPT2TokenizerBuilder {
-    crate::runtime::setters! {
-        #[doc = " A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. Python default: `None`."] ranks_file(Option<&str>) c"ranks_file" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where encoding and decoding run: None on this library's device; every device returns the same ids. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-    }
-
-}
-
-static M_GPT2TOKENIZER__ENCODE_BYTES: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"encode_bytes");
-static M_GPT2TOKENIZER__ENCODE: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"encode");
-static M_GPT2TOKENIZER__ENCODE_BATCH: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"encode_batch");
-static M_GPT2TOKENIZER__DECODE_BYTES: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode_bytes");
-static M_GPT2TOKENIZER__DECODE: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode");
-static M_GPT2TOKENIZER__DECODE_BYTES_BATCH: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode_bytes_batch");
-static M_GPT2TOKENIZER__DECODE_BATCH: MethodCell = MethodCell::new(c"GPT2Tokenizer", c"decode_batch");
-
-impl GPT2Tokenizer {
-    crate::runtime::members! {
-        #[doc = " The token ids of raw bytes, as a list of int: the bytes are split by the byte-level pre-tokenization pattern and each piece is merged by the BPE ranks. With allow_endoftext=True the text \\<|endoftext|> in the bytes becomes its one id (eot_token); otherwise it is encoded as ordinary bytes. A str is refused: use encode.\n\n Its outputs:\n - `ids`: The token ids.\n\n `encode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`]."] ro encode_bytes['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GPT2TOKENIZER__ENCODE_BYTES.get()?, x.into(), None, None);
-        #[doc = " [`Self::encode_bytes`] with [`Options`]: the method's keywords, `allow_endoftext` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `allow_endoftext` (bool, default `False`): Recognize \\<|endoftext|> as the special token."] ro encode_bytes_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_GPT2TOKENIZER__ENCODE_BYTES.get()?, x.into(), None, Some(options));
-        #[doc = " The token ids of `text`, as a list of int: the text's UTF-8 bytes encoded as encode_bytes does. With allow_endoftext=True the text \\<|endoftext|> becomes its one id (eot_token); otherwise it is encoded as ordinary text.\n\n Its outputs:\n - `ids`: The token ids.\n\n `encode` of the Python class: `X` -> its named outputs ([`Outputs`]: `ids`). `allow_endoftext` by name in [`Options`]."] ro encode['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GPT2TOKENIZER__ENCODE.get()?, x.into(), None, None);
-        #[doc = " [`Self::encode`] with [`Options`]: the method's keywords, `allow_endoftext` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `allow_endoftext` (bool, default `False`): Recognize \\<|endoftext|> as the special token."] ro encode_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_GPT2TOKENIZER__ENCODE.get()?, x.into(), None, Some(options));
-        #[doc = " Encode a list of documents (str or bytes), each on its own, in one call: returns one list of ids per document, in order, the same as encode on each document. allow_endoftext applies to every document.\n\n Its outputs:\n - `ids`: Every document's ids, back to back.\n - `counts`: Each document's id count.\n\n `encode_batch` of the Python class: X the byte strings (`&[&str]`, `&[Vec<u8>]`, ...), one item each -> its named outputs ([`Outputs`]: `ids`, `counts`)."] ro encode_batch[B: AsRef<[u8]>](items: &[B]) -> Outputs = call_ragged_bytes(M_GPT2TOKENIZER__ENCODE_BATCH.get()?, items, None);
-        #[doc = " `encode_batch` of the Python class: X the byte strings (`&[&str]`, `&[Vec<u8>]`, ...), one item each -> its named outputs ([`Outputs`]: `ids`, `counts`).\n\n With [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `allow_endoftext` (bool, default `False`): Recognize \\<|endoftext|> as the special token."] ro encode_batch_with['a, B: AsRef<[u8]>](items: &[B], options: &Options<'a>) -> Outputs = call_ragged_bytes(M_GPT2TOKENIZER__ENCODE_BATCH.get()?, items, Some(options));
-        #[doc = " The bytes of `ids` (a sequence of int), each id's bytes joined in order; eot_token gives the bytes of \\<|endoftext|>. Raises ValueError, naming the value and its position, for an id outside \\[0, n_vocab), before anything is decoded. Returns bytes.\n\n Its outputs:\n - `bytes`: The decoded bytes.\n\n `decode_bytes` of the Python class: `X` -> its named outputs ([`Outputs`]: `bytes`)."] ro decode_bytes['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GPT2TOKENIZER__DECODE_BYTES.get()?, x.into(), None, None);
-        #[doc = " The text of `ids`: decode_bytes(ids) read as UTF-8 with the `errors` handler ('replace' by default; 'strict' raises on invalid UTF-8; 'surrogateescape' and 'surrogatepass' are refused where they would produce lone surrogates). Returns a str.\n\n Its outputs:\n - `text`: The decoded text, as UTF-8.\n\n `decode` of the Python class: `X` -> its named outputs ([`Outputs`]: `text`). `errors` by name in [`Options`]."] ro decode['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GPT2TOKENIZER__DECODE.get()?, x.into(), None, None);
-        #[doc = " [`Self::decode`] with [`Options`]: the method's keywords, `errors` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `errors` (str, default `'replace'`): The UTF-8 error handler, as bytes.decode takes it."] ro decode_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_GPT2TOKENIZER__DECODE.get()?, x.into(), None, Some(options));
-        #[doc = " decode_bytes for each sequence of ids in a list, in one call: returns one bytes object per sequence, in order. Any id outside \\[0, n_vocab) raises ValueError before anything is decoded.\n\n Its outputs:\n - `bytes`: Every sequence's bytes, back to back.\n - `lengths`: Each sequence's byte count.\n\n `decode_bytes_batch` of the Python class: X the token-id sequences (`&[Vec<i64>]`, ...), one item each -> its named outputs ([`Outputs`]: `bytes`, `lengths`)."] ro decode_bytes_batch[B: AsRef<[i64]>](items: &[B]) -> Outputs = call_ragged_ids(M_GPT2TOKENIZER__DECODE_BYTES_BATCH.get()?, items, None);
-        #[doc = " decode for each sequence of ids in a list, in one call, with one `errors` handler for all: returns one str per sequence, in order.\n\n Its outputs:\n - `text`: Every sequence's text, as UTF-8, back to back.\n - `lengths`: Each sequence's byte count.\n\n `decode_batch` of the Python class: X the token-id sequences (`&[Vec<i64>]`, ...), one item each -> its named outputs ([`Outputs`]: `text`, `lengths`)."] ro decode_batch[B: AsRef<[i64]>](items: &[B]) -> Outputs = call_ragged_ids(M_GPT2TOKENIZER__DECODE_BATCH.get()?, items, None);
-        #[doc = " `decode_batch` of the Python class: X the token-id sequences (`&[Vec<i64>]`, ...), one item each -> its named outputs ([`Outputs`]: `text`, `lengths`).\n\n With [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `errors` (str, default `'replace'`): The UTF-8 error handler, as bytes.decode takes it."] ro decode_batch_with['a, B: AsRef<[i64]>](items: &[B], options: &Options<'a>) -> Outputs = call_ragged_ids(M_GPT2TOKENIZER__DECODE_BATCH.get()?, items, Some(options));
-        #[doc = " Number of ids: the ranks plus <|endoftext|> (`scalar`, I64)."] ro n_vocab() -> i64 = attribute_i64(c"n_vocab");
-        #[doc = " The id of <|endoftext|>, n_vocab - 1 (`scalar`, I64)."] ro eot_token() -> i64 = attribute_i64(c"eot_token");
-        #[doc = " Where the vocabulary was loaded from (`scalar`, text)."] ro vocabulary_source() -> Vec<String> = attribute_text(c"vocabulary_source");
-        #[doc = " The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro identity() -> String = present_text(c"identity");
-        #[doc = " The special token's text (`scalar`, text)."] ro endoftext() -> Vec<String> = attribute_text(c"ENDOFTEXT");
-    }
-
-    crate::runtime::estimator_members!("GPT2Tokenizer", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
@@ -9979,7 +9735,7 @@ static M_TRAINEDBPEVOCABULARY__TOKENIZER: MethodCell = MethodCell::new(c"Trained
 
 impl TrainedBpeVocabulary {
     crate::runtime::members! {
-        #[doc = " The vocabulary as rank-file text, one line per token in rank order: the rank, a tab, and the token's bytes in hex. BpeTokenizer.from_ranks_file reads this format. Returns a str.\n\n Its outputs:\n - `text`: The vocabulary as rank-file text: rank\\<TAB>hex_of_token_bytes per line.\n\n `render_ranks` of the Python class: no input -> its named outputs ([`Outputs`]: `text`)."] ro render_ranks() -> Outputs = call_result(M_TRAINEDBPEVOCABULARY__RENDER_RANKS.get()?, View::none(), None, None);
+        #[doc = " The vocabulary as rank-file text, one line per token in rank order: the rank, a tab, and the token's bytes in hex. BpeTokenizer(ranks_file) reads this format. Returns a str.\n\n Its outputs:\n - `text`: The vocabulary as rank-file text: rank\\<TAB>hex_of_token_bytes per line.\n\n `render_ranks` of the Python class: no input -> its named outputs ([`Outputs`]: `text`)."] ro render_ranks() -> Outputs = call_result(M_TRAINEDBPEVOCABULARY__RENDER_RANKS.get()?, View::none(), None, None);
         #[doc = " The vocabulary as the text of a Hugging Face tokenizer.json file (a byte-level BPE model with its vocabulary and merges, and \\<|endoftext|> as an added token). Returns a str.\n\n Its outputs:\n - `text`: The vocabulary as Hugging Face tokenizer.json text.\n\n `render_tokenizer_json` of the Python class: no input -> its named outputs ([`Outputs`]: `text`)."] ro render_tokenizer_json() -> Outputs = call_result(M_TRAINEDBPEVOCABULARY__RENDER_TOKENIZER_JSON.get()?, View::none(), None, None);
         #[doc = " Write render_ranks() to the file `path` and return path as given.\n\n Its outputs:\n - `path`: path, as given.\n\n `write_ranks` of the Python class: no input -> its named outputs ([`Outputs`]: `path`). `path` by name in [`Options`]."] ro write_ranks() -> Outputs = call_result(M_TRAINEDBPEVOCABULARY__WRITE_RANKS.get()?, View::none(), None, None);
         #[doc = " [`Self::write_ranks`] with [`Options`]: the method's keywords, `path` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `path` (str, default `None`): Where to write."] ro write_ranks_with['a](options: &Options<'a>) -> Outputs = call_result(M_TRAINEDBPEVOCABULARY__WRITE_RANKS.get()?, View::none(), None, Some(options));
@@ -20552,7 +20308,7 @@ static M_SESSION__GROUP_NORM: MethodCell = MethodCell::new(c"Session", c"group_n
 static M_SESSION__INSTANCE_NORM: MethodCell = MethodCell::new(c"Session", c"instance_norm");
 static M_SESSION__PRELU: MethodCell = MethodCell::new(c"Session", c"prelu");
 static M_SESSION__MISH: MethodCell = MethodCell::new(c"Session", c"mish");
-static M_SESSION__MULTI_HEAD_ATTENTION: MethodCell = MethodCell::new(c"Session", c"multi_head_attention");
+static M_SESSION__MULTIHEAD_ATTENTION: MethodCell = MethodCell::new(c"Session", c"multihead_attention");
 static M_SESSION__POSITIONAL_ENCODING: MethodCell = MethodCell::new(c"Session", c"positional_encoding");
 static M_SESSION__SMOOTH_L1_LOSS: MethodCell = MethodCell::new(c"Session", c"smooth_l1_loss");
 static M_SESSION__NLL_LOSS: MethodCell = MethodCell::new(c"Session", c"nll_loss");
@@ -23626,12 +23382,12 @@ impl Session {
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
     ///
-    /// `multi_head_attention` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// `multihead_attention` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn multi_head_attention(&self, options: &Options<'_>) -> Result<i64> {
+    pub fn multihead_attention(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__MULTI_HEAD_ATTENTION.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+        self.inner.call_admit(M_SESSION__MULTIHEAD_ATTENTION.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
     /// x plus the fixed sinusoidal positional encoding over its sequence axis, followed by dropout `dropout_p` while training. Returns a new tensor.
@@ -25378,7 +25134,7 @@ impl CCA {
 crate::runtime::estimator_type! {
     /// Scale features by the median and the interquantile range.
     ///
-    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     RobustScaler,
     /// The builder of [`RobustScaler`]: one setter per parameter of the Python class `RobustScaler`.
     RobustScalerBuilder, c"RobustScaler", plain
@@ -25399,6 +25155,7 @@ impl RobustScalerBuilder {
 
 static M_ROBUSTSCALER__FIT: MethodCell = MethodCell::new(c"RobustScaler", c"fit");
 static M_ROBUSTSCALER__TRANSFORM: MethodCell = MethodCell::new(c"RobustScaler", c"transform");
+static M_ROBUSTSCALER__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"RobustScaler", c"inverse_transform");
 static M_ROBUSTSCALER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"RobustScaler", c"fit_transform");
 
 impl RobustScaler {
@@ -25406,6 +25163,8 @@ impl RobustScaler {
         #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_ROBUSTSCALER__FIT.get()?, x.into(), y, None);
         #[doc = " `transform` of the Python class: `X` -> `F32[n,d]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ROBUSTSCALER__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ROBUSTSCALER__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Scale X back to the original representation: X * scale_ + center_ (center_ and scale_ skipped where they are None), float32. Within about one float32 unit in the last place of scikit-learn's product and sum.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ROBUSTSCALER__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ROBUSTSCALER__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_ROBUSTSCALER__FIT_TRANSFORM.get()?, x.into(), y, None);
         #[doc = " The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
@@ -25422,7 +25181,7 @@ impl RobustScaler {
 crate::runtime::estimator_type! {
     /// Scale each feature by its maximum absolute value.
     ///
-    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `transform`, `inverse_transform`, `partial_fit`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     MaxAbsScaler,
     /// The builder of [`MaxAbsScaler`]: one setter per parameter of the Python class `MaxAbsScaler`.
     MaxAbsScalerBuilder, c"MaxAbsScaler", plain
@@ -25431,6 +25190,7 @@ crate::runtime::estimator_type! {
 impl MaxAbsScalerBuilder {
     crate::runtime::setters! {
         #[doc = " Accepted for scikit-learn compatibility; transform always returns a new array. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
+        #[doc = " Hold the transformed values of held-out data to [-1, 1]; inverse_transform then cannot recover the clipped values. Python default: `False`."] clip(bool) c"clip" => |value| Value::Bool(value);
         #[doc = " Numeric mode; None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -25439,6 +25199,8 @@ impl MaxAbsScalerBuilder {
 
 static M_MAXABSSCALER__FIT: MethodCell = MethodCell::new(c"MaxAbsScaler", c"fit");
 static M_MAXABSSCALER__TRANSFORM: MethodCell = MethodCell::new(c"MaxAbsScaler", c"transform");
+static M_MAXABSSCALER__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"MaxAbsScaler", c"inverse_transform");
+static M_MAXABSSCALER__PARTIAL_FIT: MethodCell = MethodCell::new(c"MaxAbsScaler", c"partial_fit");
 static M_MAXABSSCALER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"MaxAbsScaler", c"fit_transform");
 
 impl MaxAbsScaler {
@@ -25446,6 +25208,9 @@ impl MaxAbsScaler {
         #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_MAXABSSCALER__FIT.get()?, x.into(), y, None);
         #[doc = " `transform` of the Python class: `X` -> `F32[n,d]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MAXABSSCALER__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAXABSSCALER__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Scale X back to the original representation: X * scale_, float32. Within about one float32 unit in the last place of scikit-learn's product.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MAXABSSCALER__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAXABSSCALER__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Fit on one more batch of rows: max_abs_ becomes the larger of its value and the batch's column maxima, scale_ follows it and n_samples_seen_ counts the rows seen. A first call is fit. y is ignored. Returns the scaler.\n `partial_fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw partial_fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_MAXABSSCALER__PARTIAL_FIT.get()?, x.into(), y, None);
         #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,d]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_MAXABSSCALER__FIT_TRANSFORM.get()?, x.into(), y, None);
         #[doc = " The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
@@ -25679,7 +25444,7 @@ impl PowerTransformer {
 crate::runtime::estimator_type! {
     /// Replace missing values with a per-column statistic.
     ///
-    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     SimpleImputer,
     /// The builder of [`SimpleImputer`]: one setter per parameter of the Python class `SimpleImputer`.
     SimpleImputerBuilder, c"SimpleImputer", plain
@@ -25700,6 +25465,7 @@ impl SimpleImputerBuilder {
 
 static M_SIMPLEIMPUTER__FIT: MethodCell = MethodCell::new(c"SimpleImputer", c"fit");
 static M_SIMPLEIMPUTER__TRANSFORM: MethodCell = MethodCell::new(c"SimpleImputer", c"transform");
+static M_SIMPLEIMPUTER__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SimpleImputer", c"inverse_transform");
 static M_SIMPLEIMPUTER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SimpleImputer", c"fit_transform");
 
 impl SimpleImputer {
@@ -25707,6 +25473,8 @@ impl SimpleImputer {
         #[doc = " `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_SIMPLEIMPUTER__FIT.get()?, x.into(), None, None);
         #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SIMPLEIMPUTER__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SIMPLEIMPUTER__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Each fitted feature back in its place from transform's output X (the filled features then the indicator columns), holding missing_values where its indicator column is 1. Only with add_indicator=True (ValueError otherwise). Shape (n_samples, n_features_in_), float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SIMPLEIMPUTER__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SIMPLEIMPUTER__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_SIMPLEIMPUTER__FIT_TRANSFORM.get()?, x.into(), None, None);
         #[doc = " The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
@@ -25860,6 +25628,7 @@ impl OrdinalEncoder {
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Sorted categories of each column, float32, NaN last when present (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro categories_() -> FunctionOutput = attribute_nested(c"categories_");
+        #[doc = " The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro infrequent_categories_() -> FunctionOutput = attribute_nested(c"infrequent_categories_");
         #[doc = " The infrequent grouping of each column's categories, flat (`[g]`, F32)."] ro infrequent_groups_() -> Matrix<f32> = attribute_matrix(c"infrequent_groups_");
         #[doc = " Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped) (`[w]`, F32)."] ro infrequent_flags_() -> Matrix<f32> = attribute_matrix(c"infrequent_flags_");
     }
@@ -25910,6 +25679,7 @@ impl OneHotEncoder {
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Sorted categories of each column, float32, NaN last when present (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro categories_() -> FunctionOutput = attribute_nested(c"categories_");
+        #[doc = " The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro infrequent_categories_() -> FunctionOutput = attribute_nested(c"infrequent_categories_");
         #[doc = " Index into ``categories_[j]`` of the dropped category of each column (None for no drop) (`[d]`, I64).\n\n An entry Python holds as None is None; an attribute that is None is None."] ro drop_idx_() -> Option<Vec<Option<i64>>> = attribute_optional(c"drop_idx_");
         #[doc = " The infrequent grouping of each column's categories, flat (`[g]`, F32)."] ro infrequent_groups_() -> Matrix<f32> = attribute_matrix(c"infrequent_groups_");
         #[doc = " Per column, the count of its infrequent categories followed by their indices (no words at all when no category is grouped) (`[w]`, F32)."] ro infrequent_flags_() -> Matrix<f32> = attribute_matrix(c"infrequent_flags_");
@@ -26301,6 +26071,7 @@ impl LabelBinarizer {
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
         #[doc = " Class labels (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " ``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y (`scalar`, text)."] ro y_type_() -> Vec<String> = attribute_text(c"y_type_");
+        #[doc = " Whether the fit's y was a sparse matrix: always 0 (False); y is a dense label array (`scalar`, I64)."] ro sparse_input_() -> i64 = attribute_i64(c"sparse_input_");
     }
 
     crate::runtime::estimator_members!("LabelBinarizer", ["cpu", "gpu"], ["identical", "fast"]);
@@ -26699,7 +26470,7 @@ impl MakeScorer {
 crate::runtime::estimator_type! {
     /// Feature selector that removes low-variance features.
     ///
-    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     VarianceThreshold,
     /// The builder of [`VarianceThreshold`]: one setter per parameter of the Python class `VarianceThreshold`.
     VarianceThresholdBuilder, c"VarianceThreshold", plain
@@ -26715,6 +26486,7 @@ impl VarianceThresholdBuilder {
 
 static M_VARIANCETHRESHOLD__FIT: MethodCell = MethodCell::new(c"VarianceThreshold", c"fit");
 static M_VARIANCETHRESHOLD__TRANSFORM: MethodCell = MethodCell::new(c"VarianceThreshold", c"transform");
+static M_VARIANCETHRESHOLD__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"VarianceThreshold", c"inverse_transform");
 static M_VARIANCETHRESHOLD__FIT_TRANSFORM: MethodCell = MethodCell::new(c"VarianceThreshold", c"fit_transform");
 static M_VARIANCETHRESHOLD__GET_SUPPORT: MethodCell = MethodCell::new(c"VarianceThreshold", c"get_support");
 
@@ -26723,6 +26495,8 @@ impl VarianceThreshold {
         #[doc = " `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_VARIANCETHRESHOLD__FIT.get()?, x.into(), None, None);
         #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_VARIANCETHRESHOLD__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_VARIANCETHRESHOLD__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_VARIANCETHRESHOLD__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_VARIANCETHRESHOLD__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_VARIANCETHRESHOLD__FIT_TRANSFORM.get()?, x.into(), None, None);
         #[doc = " Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.\n\n Its outputs:\n - `support`: The kept columns: a boolean mask over the input columns, or their indices with ``indices=True`` (positions in the state's index base; the mask is never shifted).\n\n `get_support` of the Python class: no input -> its named outputs ([`Outputs`]: `support`). `indices` by name in [`Options`]."] ro get_support() -> Outputs = call_result(M_VARIANCETHRESHOLD__GET_SUPPORT.get()?, View::none(), None, None);
         #[doc = " [`Self::get_support`] with [`Options`]: the method's keywords, `indices` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `indices` (bool, default `False`): Return the kept columns' integer indices instead of a boolean mask."] ro get_support_with['a](options: &Options<'a>) -> Outputs = call_result(M_VARIANCETHRESHOLD__GET_SUPPORT.get()?, View::none(), None, Some(options));
@@ -26740,7 +26514,7 @@ impl VarianceThreshold {
 crate::runtime::estimator_type! {
     /// Select the features with the ``k`` highest scores.
     ///
-    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     SelectKBest,
     /// The builder of [`SelectKBest`]: one setter per parameter of the Python class `SelectKBest`.
     SelectKBestBuilder, c"SelectKBest", plain
@@ -26757,6 +26531,7 @@ impl SelectKBestBuilder {
 
 static M_SELECTKBEST__FIT: MethodCell = MethodCell::new(c"SelectKBest", c"fit");
 static M_SELECTKBEST__TRANSFORM: MethodCell = MethodCell::new(c"SelectKBest", c"transform");
+static M_SELECTKBEST__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SelectKBest", c"inverse_transform");
 static M_SELECTKBEST__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SelectKBest", c"fit_transform");
 static M_SELECTKBEST__GET_SUPPORT: MethodCell = MethodCell::new(c"SelectKBest", c"get_support");
 
@@ -26765,6 +26540,8 @@ impl SelectKBest {
         #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SELECTKBEST__FIT.get()?, x.into(), y, None);
         #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTKBEST__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTKBEST__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTKBEST__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTKBEST__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_SELECTKBEST__FIT_TRANSFORM.get()?, x.into(), y, None);
         #[doc = " Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.\n\n Its outputs:\n - `support`: The kept columns: a boolean mask over the input columns, or their indices with ``indices=True`` (positions in the state's index base; the mask is never shifted).\n\n `get_support` of the Python class: no input -> its named outputs ([`Outputs`]: `support`). `indices` by name in [`Options`]."] ro get_support() -> Outputs = call_result(M_SELECTKBEST__GET_SUPPORT.get()?, View::none(), None, None);
         #[doc = " [`Self::get_support`] with [`Options`]: the method's keywords, `indices` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `indices` (bool, default `False`): Return the kept columns' integer indices instead of a boolean mask."] ro get_support_with['a](options: &Options<'a>) -> Outputs = call_result(M_SELECTKBEST__GET_SUPPORT.get()?, View::none(), None, Some(options));
@@ -28849,7 +28626,7 @@ crate::runtime::estimator_type! {
 
 impl GroupShuffleSplitBuilder {
     crate::runtime::setters! {
-        #[doc = " Number of splits. Python default: `10`."] n_splits(i64) c"n_splits" => |value| Value::Int(value);
+        #[doc = " Number of splits. Python default: `5`."] n_splits(i64) c"n_splits" => |value| Value::Int(value);
         #[doc = " Fraction or number of groups in the test set. None means the complement of train_size, or 0.2 when both are None. Python default: `None`."] test_size(impl Into<Value>) c"test_size" => |value| value.into();
         #[doc = " Fraction or number of groups in the training set. None means the complement of test_size. Python default: `None`."] train_size(impl Into<Value>) c"train_size" => |value| value.into();
         #[doc = " Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. `None`: fresh randomness, a new split every call. `42`: the same split every call. `RandomStream(42)`: different splits in a reproducible sequence, the same on every device. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
@@ -33203,7 +32980,7 @@ impl SVGP {
 }
 
 impl ColumnTransformer {
-    /// Python's `ColumnTransformer.make_column_transformer(...)`: Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters (by their Python names, the core checks them): `transformers`, `remainder`, `sparse_threshold`, `n_jobs`, `verbose`, `verbose_feature_names_out`, `force_int_remainder_cols`.
+    /// Python's `ColumnTransformer.make_column_transformer(...)`: Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters (by their Python names, the core checks them): `transformers`, `remainder`, `sparse_threshold`, `n_jobs`, `verbose`, `verbose_feature_names_out`.
     pub fn make_column_transformer(params: Params) -> Result<ColumnTransformer> {
         Ok(ColumnTransformer { inner: Estimator::make_static(c"make_column_transformer", params)? })
     }
@@ -33258,30 +33035,30 @@ impl GradientBoosting {
 
 }
 
-impl SmallByteLanguageModelTrainer {
-    /// Python's `SmallByteLanguageModelTrainer.from_checkpoint(...)`: Restore a trainer from a JSON checkpoint written by export_checkpoint. Its parameters (by their Python names, the core checks them): `path`, `resident`, `device`.
-    pub fn from_checkpoint(params: Params) -> Result<SmallByteLanguageModelTrainer> {
-        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.from_checkpoint", params)? })
+impl LanguageModelTrainer {
+    /// Python's `LanguageModelTrainer.from_checkpoint(...)`: Restore a trainer from a JSON checkpoint written by export_checkpoint. Its parameters (by their Python names, the core checks them): `path`, `resident`, `device`.
+    pub fn from_checkpoint(params: Params) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.from_checkpoint", params)? })
     }
 
-    /// Python's `SmallByteLanguageModelTrainer.from_checkpoint_binary(...)`: Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). Its parameters (by their Python names, the core checks them): `path`, `resident`, `device`.
-    pub fn from_checkpoint_binary(params: Params) -> Result<SmallByteLanguageModelTrainer> {
-        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.from_checkpoint_binary", params)? })
+    /// Python's `LanguageModelTrainer.from_checkpoint_binary(...)`: Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). Its parameters (by their Python names, the core checks them): `path`, `resident`, `device`.
+    pub fn from_checkpoint_binary(params: Params) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.from_checkpoint_binary", params)? })
     }
 
-    /// Python's `SmallByteLanguageModelTrainer.from_checkpoint_bytes(...)`: Restore a trainer from the bytes of a JSON checkpoint. Its parameters (by their Python names, the core checks them): `encoded`, `resident`, `device`.
-    pub fn from_checkpoint_bytes(params: Params) -> Result<SmallByteLanguageModelTrainer> {
-        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.from_checkpoint_bytes", params)? })
+    /// Python's `LanguageModelTrainer.from_checkpoint_bytes(...)`: Restore a trainer from the bytes of a JSON checkpoint. Its parameters (by their Python names, the core checks them): `encoded`, `resident`, `device`.
+    pub fn from_checkpoint_bytes(params: Params) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.from_checkpoint_bytes", params)? })
     }
 
-    /// Python's `SmallByteLanguageModelTrainer.for_inference(...)`: Make a SmallByteLanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. Its parameters (by their Python names, the core checks them): `parameters`, `shape`, `threaded`, `threads`, `device`.
-    pub fn for_inference(params: Params) -> Result<SmallByteLanguageModelTrainer> {
-        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.for_inference", params)? })
+    /// Python's `LanguageModelTrainer.for_inference(...)`: Make a LanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. Its parameters (by their Python names, the core checks them): `parameters`, `shape`, `threaded`, `threads`, `device`.
+    pub fn for_inference(params: Params) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.for_inference", params)? })
     }
 
-    /// Python's `SmallByteLanguageModelTrainer.for_inference_from_checkpoint(...)`: Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a SmallByteLanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). Its parameters (by their Python names, the core checks them): `path`, `threaded`, `threads`, `device`.
-    pub fn for_inference_from_checkpoint(params: Params) -> Result<SmallByteLanguageModelTrainer> {
-        Ok(SmallByteLanguageModelTrainer { inner: Estimator::make_static(c"SmallByteLanguageModelTrainer.for_inference_from_checkpoint", params)? })
+    /// Python's `LanguageModelTrainer.for_inference_from_checkpoint(...)`: Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). Its parameters (by their Python names, the core checks them): `path`, `threaded`, `threads`, `device`.
+    pub fn for_inference_from_checkpoint(params: Params) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.for_inference_from_checkpoint", params)? })
     }
 
 }
@@ -33327,11 +33104,6 @@ impl HFConfig {
 }
 
 impl BpeTokenizer {
-    /// Python's `BpeTokenizer.from_ranks_file(...)`: Load a rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present. Its parameters (by their Python names, the core checks them): `path`, `device`.
-    pub fn from_ranks_file(params: Params) -> Result<BpeTokenizer> {
-        Ok(BpeTokenizer { inner: Estimator::make_static(c"BpeTokenizer.from_ranks_file", params)? })
-    }
-
     /// Python's `BpeTokenizer.from_files(...)`: Load the two files of a byte-level BPE vocabulary: encoder.json (token spelling to id) and vocab.bpe (the merge list). Its parameters (by their Python names, the core checks them): `encoder_json`, `vocab_bpe`, `device`.
     pub fn from_files(params: Params) -> Result<BpeTokenizer> {
         Ok(BpeTokenizer { inner: Estimator::make_static(c"BpeTokenizer.from_files", params)? })

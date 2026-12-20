@@ -1318,7 +1318,7 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         hs.append(a.integer(0, "input", 1))
         return code
     if code == SOR_MHA:
-        var name = String("multi_head_attention")
+        var name = String("multihead_attention")
         var q = a.integer(0, "query", 1)
         var k = a.integer(1, "key", 1)
         var v = a.integer(2, "value", 1)
@@ -1331,26 +1331,26 @@ def sor_admit(op: Int, a: SessionArgs, mut hs: List[Int], mut ints: List[Int], m
         hs.append(k)
         if self_attn:
             if not a.is_int(4):
-                raise Error("TypeError: multi_head_attention: self-attention takes one in_proj_weight tensor "
+                raise Error("TypeError: multihead_attention: self-attention takes one in_proj_weight tensor "
                             + "(embed_dim, 3 * embed_dim)")
             hs.append(a.integer(4, "in_proj_weight", 1))
         else:
             if a.is_int(4) or a.count(4) != 2:
-                raise Error("TypeError: multi_head_attention: cross-attention (key is not query) takes in_proj_weight "
+                raise Error("TypeError: multihead_attention: cross-attention (key is not query) takes in_proj_weight "
                             + "as a pair (query weight (embed_dim, embed_dim), key/value weight (kdim, 2 * embed_dim))")
             hs.append(a.item(4, 0, "in_proj_weight[0]", 1))
             hs.append(a.item(4, 1, "in_proj_weight[1]", 1))
         hs.append(a.integer(6, "out_proj_weight", 1))
         var bias = 0
         if a.nil(5) != a.nil(7):
-            raise Error("ValueError: multi_head_attention: in_proj_bias and out_proj_bias must be given together")
+            raise Error("ValueError: multihead_attention: in_proj_bias and out_proj_bias must be given together")
         if not a.nil(5):
             bias = 1
             if self_attn:
                 hs.append(a.integer(5, "in_proj_bias", 1))
             else:
                 if a.is_int(5) or a.count(5) != 2:
-                    raise Error("TypeError: multi_head_attention: cross-attention takes in_proj_bias as a pair "
+                    raise Error("TypeError: multihead_attention: cross-attention takes in_proj_bias as a pair "
                                 + "(query bias (embed_dim), key/value bias (2 * embed_dim))")
                 hs.append(a.item(5, 0, "in_proj_bias[0]", 1))
                 hs.append(a.item(5, 1, "in_proj_bias[1]", 1))

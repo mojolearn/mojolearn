@@ -28,19 +28,6 @@
       "conformance": {"refusal": {"param": "out", "kind": "int", "value": 1, "text": "TypeError: mojolearn core C API: matmul(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value"}}
     },
     {
-      "name": "numeric_mode",
-      "doc": "The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.",
-      "signature": [],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 1, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
-      "entry_result": true,
-      "arrays": [],
-      "params": [],
-      "outputs": [
-        {"name": "numeric_mode", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "'identical' or 'fast'."}
-      ]
-    },
-    {
       "name": "profile",
       "doc": "The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.",
       "signature": [],

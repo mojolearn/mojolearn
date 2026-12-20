@@ -314,6 +314,7 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
             res.best_score = r.best_score
             res.best_state = r.best_state
             r.best_state = 0
+            res.refit_seconds = r.refit_seconds  # lane w520-s5a: refit_time_ (the last iteration refits the best)
         else:
             var keep = Int(words[at + HALVING_HEAD + 2 * (it + 1) + 1])
             survivors = _top_k(r.means, survivors, keep)

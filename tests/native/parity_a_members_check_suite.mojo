@@ -1134,7 +1134,7 @@ def _mutual_info() raises:
     var arrays = List[FunctionArray]()
     arrays.append(FunctionArray.f32(x^, 40, 3))
     arrays.append(FunctionArray.f64(y^, 40, 0))
-    expect_words(call_refusal(String("mutual_info_regression"), keys, values, ak, arrays),
+    expect_words(call_refusal(String("feature_selection.mutual_info_regression"), keys, values, ak, arrays),
                  "discrete feature 0 has one sample per value", "mutual_info_regression(discrete_features=True)")
 
 

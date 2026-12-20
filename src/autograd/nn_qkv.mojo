@@ -156,7 +156,7 @@ def qkv_masked_softmax[E: Exec](
     mask (ids words, nonzero attends) or an additive one (float values added to the scaled scores), and the key
     padding `key_lengths` (B float key counts: keys from the count on are left out), any of them together. The
     mask broadcasts to (B, H, Lq, Lk) (without H when `heads_axis` is False), right-aligned, read in place through
-    its strides. Session.attention and Session.multi_head_attention(attn_mask=) record it."""
+    its strides. Session.attention and Session.multihead_attention(attn_mask=) record it."""
     var nd = 4 if heads_axis else 3
     var has_mask = Bool(mask)
     var a = Args()

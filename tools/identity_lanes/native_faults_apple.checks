@@ -16,3 +16,7 @@ checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_in
 # the build `fast` defines in place of the identical ones (NC_DEFINES; native_flags in algos_lane_check.py).
 # C smoke: function_conformance_f3a.json FC124 is the CPU-column refusal only; does not catch.
 checks/native_tests/bf16_linalg.mojo	gemm/sabotage/lfast_bf16_operand_ulp_gpu.patch	# column: gpu
+
+# check-gemm-int15-apple-chunk-sabotage's define arm (lane w520-c1, C5: one arm table; the pixi task stays as the
+# by-hand command): the Apple GPU's int15 chunking, which only the Apple GPU runs, must fail the device oracle gates.
+gemm/checks/gemm_int15_check.mojo	-D MOJOLEARN_INT15_APPLE_CHUNK_SABOTAGE=1	# column: gpu

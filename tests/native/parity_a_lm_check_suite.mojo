@@ -19,7 +19,7 @@ literals or equalities of two routes.
     4  oR42 from_checkpoint(device='metal') is refused in the device words; a plain restore's device is None
     5  oR46 a device='cpu' trainer's binary checkpoint restores with device='cpu' at step 1, and the next step is 2
        (device='cpu' is served on every column: decided item 8)
-    6  oR47 SmallByteLanguageModelTrainer.for_inference (was LanguageModelInference) owns its parameters (its SHA-256
+    6  oR47 LanguageModelTrainer.for_inference (was LanguageModelInference) owns its parameters (its SHA-256
        is the zeros' after the source changes) and logits
        answer (1, 4, 32) finite float32, the same bytes twice, threaded and not
     7  oR48 a device='cpu' LanguageModelTrainer owns its parameters; a step's loss is finite, step_ 1; parameters, m,
@@ -64,7 +64,7 @@ from mojo_api.member import (
     named_integers, named_numbers,
 )
 from mojo_api.estimators_generated import (
-    ByteLanguageModelConfig, SmallByteLanguageModelTrainer, LanguageModelTrainer,
+    LanguageModelConfig, LanguageModelTrainer, LanguageModelTrainer,
     SafetensorsFile, Checkpoint, TensorInfo,
 )
 from mojo_api.values import MemberMatrix, SchemaValue
@@ -117,8 +117,8 @@ def _trainer(cls: String, params: List[Float32], var schedule: SchemaValue, shap
     return made(cls, k, v)
 
 
-def _small(params: List[Float32], keys: List[String], values: List[SchemaValue]) raises -> SmallByteLanguageModelTrainer:
-    return SmallByteLanguageModelTrainer(wrapped=_trainer(String("SmallByteLanguageModelTrainer"), params, _schedule(),
+def _small(params: List[Float32], keys: List[String], values: List[SchemaValue]) raises -> LanguageModelTrainer:
+    return LanguageModelTrainer(wrapped=_trainer(String("LanguageModelTrainer"), params, _schedule(),
                                                           None, keys, values))
 
 
@@ -185,21 +185,21 @@ def _arrays_equal(a: NamedOutputs, b: NamedOutputs, what: String) raises:
         require(same_bytes(_bytes_of(a, names[i]), _bytes_of(b, names[i])), what + ": " + names[i] + " differs")
 
 
-def _binary(mut t: SmallByteLanguageModelTrainer, path: String) raises -> String:
+def _binary(mut t: LanguageModelTrainer, path: String) raises -> String:
     return _text(t.export_checkpoint_binary(path=Optional[String](path)), String("sha256"))
 
 
-def _restore_binary(path: String, keys: List[String], values: List[SchemaValue]) raises -> SmallByteLanguageModelTrainer:
+def _restore_binary(path: String, keys: List[String], values: List[SchemaValue]) raises -> LanguageModelTrainer:
     var k = one_key(String("path"))
     var v = one_value(named_text(path))
     for i in range(len(keys)):  # small-loop(the restore's settings)
         k.append(keys[i])
         v.append(values[i].copy())
-    return SmallByteLanguageModelTrainer.from_checkpoint_binary(k^, v^)
+    return LanguageModelTrainer.from_checkpoint_binary(k^, v^)
 
 
 def _round_trip_large(d: String) raises:
-    var cfg = ByteLanguageModelConfig(batch=1, length=8, d_model=64, n_heads=4, n_kv=2, head_dim=16, intermediate=128,
+    var cfg = LanguageModelConfig(batch=1, length=8, d_model=64, n_heads=4, n_kv=2, head_dim=16, intermediate=128,
                                       n_layers=2, vocab_size=512)
     var n = cfg.n_total()
     require(n * 24 > 2 * 1024 * 1024, "the shape does not exceed the JSON bound")
@@ -208,7 +208,7 @@ def _round_trip_large(d: String) raises:
     for i in range(n):  # small-loop(parameters): the old LCG, non-uniform so a corrupted cell shows
         state = UInt32(1103515245) * state + UInt32(12345)
         values[i] = Float32(Int(state % UInt32(2003))) * Float32(9.765625e-4) - Float32(1.0)
-    var t = SmallByteLanguageModelTrainer(wrapped=_trainer(String("SmallByteLanguageModelTrainer"), values, _schedule(),
+    var t = LanguageModelTrainer(wrapped=_trainer(String("LanguageModelTrainer"), values, _schedule(),
                                                            Optional[SchemaValue](cfg.member.estimator_value()), _no_k(),
                                                            _no_v()))
     var problem = String("")
@@ -283,12 +283,12 @@ def _restore_device(d: String) raises:
         var v = List[SchemaValue]()
         v.append(named_text(path))
         v.append(named_text("metal"))
-        var back = SmallByteLanguageModelTrainer.from_checkpoint(k^, v^)
+        var back = LanguageModelTrainer.from_checkpoint(k^, v^)
         _ = back.member.family()
     except error:
         problem = String(error)
     expect_words(problem, "device must be 'gpu', 'cpu' or None", "a restore on device='metal'")
-    var plain = SmallByteLanguageModelTrainer.from_checkpoint(one_key(String("path")), one_value(named_text(path)))
+    var plain = LanguageModelTrainer.from_checkpoint(one_key(String("path")), one_value(named_text(path)))
     require(plain.member.get_param(String("device")).kind == named_none().kind, "a plain restore's device is not None")
 
 
@@ -303,14 +303,14 @@ def _cpu_restore(d: String) raises:
     require(r.ints(String("step"))[0] == 2, "the step after the restore is not 2")
 
 
-def _tiny(batch: Int) raises -> ByteLanguageModelConfig:
-    return ByteLanguageModelConfig(batch=batch, length=4, d_model=32, n_heads=4, n_kv=2, head_dim=8, intermediate=64,
+def _tiny(batch: Int) raises -> LanguageModelConfig:
+    return LanguageModelConfig(batch=batch, length=4, d_model=32, n_heads=4, n_kv=2, head_dim=8, intermediate=64,
                                    n_layers=1, vocab_size=32)
 
 
 def _inference(params: List[Float32], threaded: Bool, threads: Int, batch: Int) raises -> Member:
     var cfg = _tiny(batch)
-    # SmallByteLanguageModelTrainer.for_inference (was LanguageModelInference, 2026-12-17). threaded and threads choose
+    # LanguageModelTrainer.for_inference (was LanguageModelInference, 2026-12-17). threaded and threads choose
     # CPU threads: on a GPU column they stay at their defaults (a GPU model refuses a setting it would not obey)
     var k: List[String] = ["parameters", "shape"]
     var v = List[SchemaValue]()
@@ -321,10 +321,10 @@ def _inference(params: List[Float32], threaded: Bool, threads: Int, batch: Int) 
         k.append(String("threads"))
         v.append(named_bool(threaded))
         v.append(named_int(threads))
-    var m = made(String("SmallByteLanguageModelTrainer.for_inference"), k, v)
+    var m = made(String("LanguageModelTrainer.for_inference"), k, v)
     # keep the config's state alive through the construction that reads its handle: Mojo frees a local at its last
     # named use (AGENTS.md part 6), which was the estimator_value() above (box run 0090, lm rows 6-8: "shape must be a
-    # ByteLanguageModelConfig")
+    # LanguageModelConfig")
     _ = cfg.member.handle
     return m^
 
@@ -334,7 +334,7 @@ def _owned_inference() raises:
     for which in range(2):  # small-loop(serial, threaded)
         var source = List[Float32](length=n, fill=0.0)
         var expected = sha256_hex(_raw(source))
-        var m = SmallByteLanguageModelTrainer(wrapped=_inference(source, which == 1, 2, 1))
+        var m = LanguageModelTrainer(wrapped=_inference(source, which == 1, 2, 1))
         require(_sha_field(m) == expected, "parameters_sha256 is not the zeros' SHA-256")
         for i in range(n):  # small-loop(the caller's source)
             source[i] = 7.0
@@ -349,7 +349,7 @@ def _owned_inference() raises:
         _ = len(first)
 
 
-def _sha_field(mut m: SmallByteLanguageModelTrainer) raises -> String:
+def _sha_field(mut m: LanguageModelTrainer) raises -> String:
     var r = m.parameters_sha256()
     if r.field_count() == 0:
         return String("")
@@ -453,12 +453,12 @@ def _sessions(d: String) raises:
         var bv = List[SchemaValue]()
         bv.append(named_bool(False))
         bv.append(named_text("full"))
-        var base = SmallByteLanguageModelTrainer(wrapped=_trainer(String("SmallByteLanguageModelTrainer"), params,
+        var base = LanguageModelTrainer(wrapped=_trainer(String("LanguageModelTrainer"), params,
             _text_schedule(String("corpus"), String("host-provider-test")),
             Optional[SchemaValue](cfg.member.estimator_value()), bk, bv))
         var base_loss = _train_step(base.member, tokens, 1, 5).f64(String("loss"))
         var reference = base.state_dict()
-        var t = SmallByteLanguageModelTrainer(wrapped=_trainer(String("SmallByteLanguageModelTrainer"), params,
+        var t = LanguageModelTrainer(wrapped=_trainer(String("LanguageModelTrainer"), params,
             _text_schedule(String("corpus"), String("host-provider-test")),
             Optional[SchemaValue](cfg.member.estimator_value()), one_key(String("resident")),
             one_value(named_bool(resident == 1))))
@@ -490,7 +490,7 @@ def _sessions(d: String) raises:
         var v = List[SchemaValue]()
         v.append(named_text(path))
         v.append(named_bool(resident == 1))
-        var back = SmallByteLanguageModelTrainer.from_checkpoint(k^, v^)
+        var back = LanguageModelTrainer.from_checkpoint(k^, v^)
         require(same_bytes(_bytes_of(back.state_dict(), String("parameters")), _bytes_of(state, String("parameters"))),
                 "a JSON restore lost the parameters")
 
@@ -498,8 +498,8 @@ def _sessions(d: String) raises:
 # ---- LanguageModel
 
 
-def _lm_config() raises -> ByteLanguageModelConfig:
-    return ByteLanguageModelConfig(batch=4, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32,
+def _lm_config() raises -> LanguageModelConfig:
+    return LanguageModelConfig(batch=4, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32,
                                    n_layers=2, vocab_size=32)
 
 

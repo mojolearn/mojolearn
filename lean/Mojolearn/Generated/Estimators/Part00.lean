@@ -1724,7 +1724,7 @@ end FeatureUnion
 
 /-- Apply transformers to columns of an array and concatenate their outputs.
 
-Make it with `ColumnTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `namedTransformers_`, `transformers_`. -/
+Make it with `ColumnTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `sparseOutput_`, `namedTransformers_`, `transformers_`, `outputIndices_`. -/
 mojolearn_model ColumnTransformer
 
 namespace ColumnTransformer
@@ -1745,12 +1745,10 @@ structure Params where
   verbose : Arg := .unset
   /-- Prefix each output feature name with its entry's name (get_feature_names_out). Default: `true`. -/
   verboseFeatureNamesOut : Arg := .unset
-  /-- Taken for scikit-learn compatibility (it only changes how transformers_ lists the remainder's columns). Default: `true`. -/
-  forceIntRemainderCols : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("transformers", p.transformers), ("remainder", p.remainder), ("sparse_threshold", p.sparseThreshold), ("n_jobs", p.nJobs), ("transformer_weights", p.transformerWeights), ("verbose", p.verbose), ("verbose_feature_names_out", p.verboseFeatureNamesOut), ("force_int_remainder_cols", p.forceIntRemainderCols)]
+  #[("transformers", p.transformers), ("remainder", p.remainder), ("sparse_threshold", p.sparseThreshold), ("n_jobs", p.nJobs), ("transformer_weights", p.transformerWeights), ("verbose", p.verbose), ("verbose_feature_names_out", p.verboseFeatureNamesOut)]
 
 mojolearn_new ColumnTransformer "ColumnTransformer"
 
@@ -1773,11 +1771,17 @@ def getFeatureNamesOut (m : ColumnTransformer) (inputFeatures : Arg := .unset) (
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "n_features_in_"
 
+/-- Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block. (Python's `sparse_output_`, shape scalar.) -/
+def sparseOutput_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "sparse_output_"
+
 /-- The fitted transformers by name. (Python's `named_transformers_`, shape [m].) -/
 def namedTransformers_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "named_transformers_"
 
 /-- The fitted transformers. (Python's `transformers_`, shape [m].) -/
 def transformers_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "transformers_"
+
+/-- For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop). (Python's `output_indices_`, shape scalar.) -/
+def outputIndices_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "output_indices_"
 
 mojolearn_common ColumnTransformer "ColumnTransformer"
 

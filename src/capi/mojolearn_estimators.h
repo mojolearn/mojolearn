@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 442
+#define MOJOLEARN_ESTIMATOR_COUNT 437
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1066316515275757985LL
+#define MOJOLEARN_SCHEMA_HASH 55167587563820844LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -784,7 +784,7 @@
 #define MOJOLEARN_EST_COLUMNTRANSFORMER "ColumnTransformer"
 #define MOJOLEARN_EST_COLUMNTRANSFORMER_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
 #define MOJOLEARN_EST_COLUMNTRANSFORMER_KIND 20
-#define MOJOLEARN_EST_COLUMNTRANSFORMER_PARAMS 8
+#define MOJOLEARN_EST_COLUMNTRANSFORMER_PARAMS 7
 #define MOJOLEARN_EST_COLUMNTRANSFORMER_DEVICES 3
 #define MOJOLEARN_EST_COLUMNTRANSFORMER_MODES 3
 /* ColumnTransformer parameters:
@@ -795,7 +795,6 @@
  *   transformer_weights        ignored                fit       default null
  *   verbose                    refuse_unless_default  fit       default false
  *   verbose_feature_names_out  ignored                fit       default true
- *   force_int_remainder_cols   ignored                fit       default true
  * ColumnTransformer methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F64[n,k]
@@ -803,14 +802,16 @@
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * ColumnTransformer attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   sparse_output_         a constant scalar I64
  *   named_transformers_    mojolearn_estimator_result [m] I64
  *   transformers_          mojolearn_estimator_result [m] I64
+ *   output_indices_        mojolearn_estimator_result scalar I64
  */
 
 #define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER "make_column_transformer"
 #define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
 #define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_KIND 20
-#define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_PARAMS 7
+#define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_PARAMS 6
 #define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_DEVICES 3
 #define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_MODES 3
 /* make_column_transformer parameters:
@@ -820,7 +821,6 @@
  *   n_jobs                     ignored                construct default null
  *   verbose                    ignored                construct default false
  *   verbose_feature_names_out  ignored                construct default true
- *   force_int_remainder_cols   ignored                construct default true
  * make_column_transformer methods:
  * make_column_transformer attributes:
  */
@@ -1862,10 +1862,14 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F64[n,c]
+ *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F64[n]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
  * GridSearchCV attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   cv_results_            mojolearn_estimator_result scalar F64
  *   best_params_           mojolearn_estimator_result scalar I64
@@ -1873,6 +1877,7 @@
  *   best_score_            mojolearn_estimator_result scalar F64
  *   n_splits_              mojolearn_estimator_result scalar I64
  *   multimetric_           mojolearn_estimator_result scalar I64
+ *   refit_time_            mojolearn_estimator_result scalar F64
  *   best_estimator_        mojolearn_estimator_result scalar I64
  *   scorer_                mojolearn_estimator_result scalar I64
  */
@@ -1901,10 +1906,14 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F64[n,c]
+ *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F64[n]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
  * RandomizedSearchCV attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   cv_results_            mojolearn_estimator_result scalar F64
  *   best_params_           mojolearn_estimator_result scalar I64
@@ -1912,6 +1921,7 @@
  *   best_score_            mojolearn_estimator_result scalar F64
  *   n_splits_              mojolearn_estimator_result scalar I64
  *   multimetric_           mojolearn_estimator_result scalar I64
+ *   refit_time_            mojolearn_estimator_result scalar F64
  *   best_estimator_        mojolearn_estimator_result scalar I64
  *   scorer_                mojolearn_estimator_result scalar I64
  */
@@ -1943,10 +1953,14 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F64[n,c]
+ *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F64[n]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
  * HalvingGridSearchCV attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   cv_results_            mojolearn_estimator_result scalar F64
  *   best_params_           mojolearn_estimator_result scalar I64
@@ -1955,6 +1969,7 @@
  *   best_estimator_        mojolearn_estimator_result scalar I64
  *   n_splits_              mojolearn_estimator_result scalar I64
  *   multimetric_           mojolearn_estimator_result scalar I64
+ *   refit_time_            mojolearn_estimator_result scalar F64
  *   scorer_                mojolearn_estimator_result scalar I64
  *   n_resources_           mojolearn_estimator_result scalar I64
  *   n_candidates_          mojolearn_estimator_result scalar I64
@@ -1994,10 +2009,14 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F64[n,c]
+ *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F64[n]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
  * HalvingRandomSearchCV attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   cv_results_            mojolearn_estimator_result scalar F64
  *   best_params_           mojolearn_estimator_result scalar I64
@@ -2006,6 +2025,7 @@
  *   best_estimator_        mojolearn_estimator_result scalar I64
  *   n_splits_              mojolearn_estimator_result scalar I64
  *   multimetric_           mojolearn_estimator_result scalar I64
+ *   refit_time_            mojolearn_estimator_result scalar F64
  *   scorer_                mojolearn_estimator_result scalar I64
  *   n_resources_           mojolearn_estimator_result scalar I64
  *   n_candidates_          mojolearn_estimator_result scalar I64
@@ -2034,6 +2054,8 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?, sample_weight:F32[n]?, *, feature_importances=false) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F32[n,c]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,k]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
@@ -2043,6 +2065,7 @@
  *   get_feature_names_out names of support_ axis 0 (*, input_features=null) -> RESULT text "names"
  * RFE attributes:
  *   n_features_in_         MOJOLEARN_BLOCK_FAMILY+8 scalar F64
+ *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_features_            MOJOLEARN_BLOCK_FAMILY+8 scalar F64
  *   support_               MOJOLEARN_BLOCK_FAMILY+17 [d] F32
  *   ranking_               MOJOLEARN_BLOCK_FAMILY+18 [d] F32
@@ -2849,30 +2872,6 @@
  *   predict            MOJOLEARN_OP_PREDICT (, *, h=null, *, level=null) -> F32[s,h]
  *   forecast           MOJOLEARN_OP_FIT fit_output PREDICT (y:F32[s,o], *, h=null, *, level=null, *, fitted=false) -> F32[s,h]
  * ETS attributes:
- *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
- *   info_                  MOJOLEARN_BLOCK_FAMILY+1 [s,10] F32
- *   seasonal_states_       MOJOLEARN_BLOCK_FAMILY+2 [s,m] F32
- */
-
-#define MOJOLEARN_EST_DAMPEDETS "DampedETS"
-#define MOJOLEARN_EST_DAMPEDETS_FAMILY MOJOLEARN_FAMILY_FORECAST_SEQ
-#define MOJOLEARN_EST_DAMPEDETS_KIND 1
-#define MOJOLEARN_EST_DAMPEDETS_PARAMS 7
-#define MOJOLEARN_EST_DAMPEDETS_DEVICES 3
-#define MOJOLEARN_EST_DAMPEDETS_MODES 3
-/* DampedETS parameters:
- *   device                     device                 construct default null
- *   error                      hook                   construct default "A"
- *   season_length              number                 construct default 1
- *   alpha                      number                 call      default null
- *   beta                       number                 call      default null
- *   phi                        number                 call      default null
- *   numeric_mode               mode                   call      default null
- * DampedETS methods:
- *   fit                MOJOLEARN_OP_FIT (y:F32[s,o]) -> self
- *   predict            MOJOLEARN_OP_PREDICT (, *, h=null, *, level=null) -> F32[s,h]
- *   forecast           MOJOLEARN_OP_FIT fit_output PREDICT (y:F32[s,o], *, h=null, *, level=null, *, fitted=false) -> F32[s,h]
- * DampedETS attributes:
  *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
  *   info_                  MOJOLEARN_BLOCK_FAMILY+1 [s,10] F32
  *   seasonal_states_       MOJOLEARN_BLOCK_FAMILY+2 [s,m] F32
@@ -4563,37 +4562,6 @@
  *   input_copied_          a constant scalar U8
  */
 
-#define MOJOLEARN_EST_BYTELANGUAGEMODELCONFIG "ByteLanguageModelConfig"
-#define MOJOLEARN_EST_BYTELANGUAGEMODELCONFIG_FAMILY MOJOLEARN_FAMILY_LM_BYTE
-#define MOJOLEARN_EST_BYTELANGUAGEMODELCONFIG_KIND 2
-#define MOJOLEARN_EST_BYTELANGUAGEMODELCONFIG_PARAMS 10
-#define MOJOLEARN_EST_BYTELANGUAGEMODELCONFIG_DEVICES 3
-#define MOJOLEARN_EST_BYTELANGUAGEMODELCONFIG_MODES 3
-/* ByteLanguageModelConfig parameters:
- *   batch                      number                 construct default 2
- *   length                     number                 construct default 32
- *   d_model                    number                 construct default 32
- *   n_heads                    number                 construct default 4
- *   n_kv                       number                 construct default 2
- *   head_dim                   number                 construct default 8
- *   intermediate               number                 construct default 64
- *   n_layers                   number                 construct default 2
- *   vocab_size                 number                 construct default 256
- *   chunked_lm_head_v2         number                 construct default false
- * ByteLanguageModelConfig methods:
- *   to_dict            MOJOLEARN_OP_TRANSFORM query 30 () -> (batch I64, length I64, d_model I64, n_heads I64, n_kv I64, head_dim I64, intermediate I64, n_layers I64, vocab_size I64, chunked_lm_head_v2 I64)
- *   parameter_registry MOJOLEARN_OP_TRANSFORM query 31 () -> (names TEXT, offsets I64, sizes I64, shapes I64, shape_ends I64)
- * ByteLanguageModelConfig attributes:
- *   n_tensors              MOJOLEARN_BLOCK_SCALARS scalar F64
- *   n_total                MOJOLEARN_BLOCK_SCALARS scalar F64
- *   native_shape           MOJOLEARN_BLOCK_FAMILY+21 [k] I64
- *   profile                MOJOLEARN_BLOCK_FAMILY+19 scalar text
- *   parameter_names        MOJOLEARN_BLOCK_FAMILY+22 [t] text
- *   offsets                MOJOLEARN_BLOCK_FAMILY+29 [t] I64
- *   parameter_shapes       MOJOLEARN_BLOCK_FAMILY+25 [s] I64
- *   _parameter_shape_ends  MOJOLEARN_BLOCK_FAMILY+26 [p] I64
- */
-
 #define MOJOLEARN_EST_LANGUAGEMODELCONFIG "LanguageModelConfig"
 #define MOJOLEARN_EST_LANGUAGEMODELCONFIG_FAMILY MOJOLEARN_FAMILY_LM_BYTE
 #define MOJOLEARN_EST_LANGUAGEMODELCONFIG_KIND 2
@@ -4623,51 +4591,6 @@
  *   offsets                MOJOLEARN_BLOCK_FAMILY+29 [t] I64
  *   parameter_shapes       MOJOLEARN_BLOCK_FAMILY+25 [s] I64
  *   _parameter_shape_ends  MOJOLEARN_BLOCK_FAMILY+26 [p] I64
- */
-
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINER "SmallByteLanguageModelTrainer"
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINER_FAMILY MOJOLEARN_FAMILY_LM_BYTE
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINER_KIND 0
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINER_PARAMS 10
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINER_DEVICES 3
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINER_MODES 3
-/* SmallByteLanguageModelTrainer parameters:
- *   parameters                 ignored                construct default null
- *   data_schedule              hook                   construct default null
- *   lr                         number                 construct default 0.001
- *   betas                      numbers                construct default [0.9, 0.999]
- *   eps                        number                 construct default 1e-08
- *   weight_decay               number                 construct default 0.01
- *   shape                      ignored                construct default null
- *   resident                   number                 construct default null
- *   step_result                enum                   construct default null
- *   device                     device                 construct default null
- * SmallByteLanguageModelTrainer methods:
- *   loss_bits          MOJOLEARN_OP_TRANSFORM query 21 (X:given[b,l]) -> (bits I64)
- *   parameters_sha256  MOJOLEARN_OP_TRANSFORM query 24 () -> (sha256 U8)
- *   train_step         MOJOLEARN_OP_TRANSFORM query 1 (X:given[b,l]) -> (loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32)
- *   train_steps        MOJOLEARN_OP_TRANSFORM query 2 (X:given[s,b,l]) -> (losses F32, loss F64, step I64, completed_steps I64, next_batch_index I64, flags I32, flat_gradients F32)
- *   evaluate           MOJOLEARN_OP_SCORE query 3 (X:given[b,l]) -> F64
- *   logits             MOJOLEARN_OP_TRANSFORM query 4 (X:given[b,l], *, lengths=null) -> (logits F32member)
- *   next_bytes         MOJOLEARN_OP_TRANSFORM query 5 (X:given[b,l], *, lengths=null) -> (next I64)
- *   export_gradients   MOJOLEARN_OP_TRANSFORM query 6 (, *, named=true) -> (flat_gradients F32)
- *   export_state       MOJOLEARN_OP_TRANSFORM query 7 () -> (state U8, parameters F32, m F32, v F32, flags I32)
- *   state_dict         MOJOLEARN_OP_TRANSFORM query 7 () -> (state U8, parameters F32, m F32, v F32, flags I32)
- *   close              MOJOLEARN_OP_TRANSFORM query 8 () -> self
- *   attention_stage_report MOJOLEARN_OP_TRANSFORM query 9 () -> (report U8)
- *   run_metadata       MOJOLEARN_OP_TRANSFORM query 10 () -> (metadata U8)
- *   load_parameters    MOJOLEARN_OP_PREDICT query 14 admit () -> (self self)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 11 admit (parameters[], m[], v[], flags[], *, state=null) -> (self self)
- *   save_checkpoint    MOJOLEARN_OP_PREDICT query 12 admit (, *, path=null) -> (result none)
- *   export_checkpoint  MOJOLEARN_OP_PREDICT query 12 admit (, *, path=null) -> (result none)
- *   export_checkpoint_binary MOJOLEARN_OP_PREDICT query 13 admit (, *, path=null) -> (sha256 U8)
- * SmallByteLanguageModelTrainer attributes:
- *   profile                MOJOLEARN_BLOCK_FAMILY+19 scalar text
- *   weight_format          MOJOLEARN_BLOCK_FAMILY+20 scalar text
- *   shape                  MOJOLEARN_BLOCK_FAMILY+27 scalar I64
- *   step_                  MOJOLEARN_BLOCK_SCALARS scalar F64
- *   parameters_            MOJOLEARN_BLOCK_FAMILY+28 [p] F32
- *   data_schedule          MOJOLEARN_BLOCK_FAMILY+16 scalar text
  */
 
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINER "LanguageModelTrainer"
@@ -4715,77 +4638,77 @@
  *   data_schedule          MOJOLEARN_BLOCK_FAMILY+16 scalar text
  */
 
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINT "SmallByteLanguageModelTrainer.from_checkpoint"
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINT_FAMILY MOJOLEARN_FAMILY_LM_BYTE
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINT_KIND 0
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINT_PARAMS 3
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINT_DEVICES 3
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINT_MODES 3
-/* SmallByteLanguageModelTrainer.from_checkpoint parameters:
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT "LanguageModelTrainer.from_checkpoint"
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT_FAMILY MOJOLEARN_FAMILY_LM_BYTE
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT_KIND 0
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT_PARAMS 3
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT_DEVICES 3
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT_MODES 3
+/* LanguageModelTrainer.from_checkpoint parameters:
  *   path                       hook                   construct default null
  *   resident                   hook                   construct default null
  *   device                     device                 construct default null
- * SmallByteLanguageModelTrainer.from_checkpoint methods:
- * SmallByteLanguageModelTrainer.from_checkpoint attributes:
+ * LanguageModelTrainer.from_checkpoint methods:
+ * LanguageModelTrainer.from_checkpoint attributes:
  */
 
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBINARY "SmallByteLanguageModelTrainer.from_checkpoint_binary"
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBINARY_FAMILY MOJOLEARN_FAMILY_LM_BYTE
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBINARY_KIND 0
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBINARY_PARAMS 3
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBINARY_DEVICES 3
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBINARY_MODES 3
-/* SmallByteLanguageModelTrainer.from_checkpoint_binary parameters:
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBINARY "LanguageModelTrainer.from_checkpoint_binary"
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBINARY_FAMILY MOJOLEARN_FAMILY_LM_BYTE
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBINARY_KIND 0
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBINARY_PARAMS 3
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBINARY_DEVICES 3
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBINARY_MODES 3
+/* LanguageModelTrainer.from_checkpoint_binary parameters:
  *   path                       hook                   construct default null
  *   resident                   hook                   construct default null
  *   device                     device                 construct default null
- * SmallByteLanguageModelTrainer.from_checkpoint_binary methods:
- * SmallByteLanguageModelTrainer.from_checkpoint_binary attributes:
+ * LanguageModelTrainer.from_checkpoint_binary methods:
+ * LanguageModelTrainer.from_checkpoint_binary attributes:
  */
 
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBYTES "SmallByteLanguageModelTrainer.from_checkpoint_bytes"
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBYTES_FAMILY MOJOLEARN_FAMILY_LM_BYTE
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBYTES_KIND 0
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBYTES_PARAMS 3
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBYTES_DEVICES 3
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFROMCHECKPOINTBYTES_MODES 3
-/* SmallByteLanguageModelTrainer.from_checkpoint_bytes parameters:
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBYTES "LanguageModelTrainer.from_checkpoint_bytes"
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBYTES_FAMILY MOJOLEARN_FAMILY_LM_BYTE
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBYTES_KIND 0
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBYTES_PARAMS 3
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBYTES_DEVICES 3
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBYTES_MODES 3
+/* LanguageModelTrainer.from_checkpoint_bytes parameters:
  *   encoded                    hook                   construct default null
  *   resident                   hook                   construct default null
  *   device                     device                 construct default null
- * SmallByteLanguageModelTrainer.from_checkpoint_bytes methods:
- * SmallByteLanguageModelTrainer.from_checkpoint_bytes attributes:
+ * LanguageModelTrainer.from_checkpoint_bytes methods:
+ * LanguageModelTrainer.from_checkpoint_bytes attributes:
  */
 
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE "SmallByteLanguageModelTrainer.for_inference"
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE_FAMILY MOJOLEARN_FAMILY_LM_BYTE
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE_KIND 0
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE_PARAMS 5
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE_DEVICES 3
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCE_MODES 3
-/* SmallByteLanguageModelTrainer.for_inference parameters:
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE "LanguageModelTrainer.for_inference"
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE_FAMILY MOJOLEARN_FAMILY_LM_BYTE
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE_KIND 0
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE_PARAMS 5
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE_DEVICES 3
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE_MODES 3
+/* LanguageModelTrainer.for_inference parameters:
  *   parameters                 hook                   construct default null
  *   shape                      ignored                construct default null
  *   threaded                   number                 construct default true
  *   threads                    number                 construct default null
  *   device                     device                 construct default null
- * SmallByteLanguageModelTrainer.for_inference methods:
- * SmallByteLanguageModelTrainer.for_inference attributes:
+ * LanguageModelTrainer.for_inference methods:
+ * LanguageModelTrainer.for_inference attributes:
  */
 
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT "SmallByteLanguageModelTrainer.for_inference_from_checkpoint"
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_FAMILY MOJOLEARN_FAMILY_LM_BYTE
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_KIND 0
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_PARAMS 4
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_DEVICES 3
-#define MOJOLEARN_EST_SMALLBYTELANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_MODES 3
-/* SmallByteLanguageModelTrainer.for_inference_from_checkpoint parameters:
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT "LanguageModelTrainer.for_inference_from_checkpoint"
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_FAMILY MOJOLEARN_FAMILY_LM_BYTE
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_KIND 0
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_PARAMS 4
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_DEVICES 3
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCEFROMCHECKPOINT_MODES 3
+/* LanguageModelTrainer.for_inference_from_checkpoint parameters:
  *   path                       hook                   construct default null
  *   threaded                   hook                   construct default true
  *   threads                    hook                   construct default null
  *   device                     device                 construct default null
- * SmallByteLanguageModelTrainer.for_inference_from_checkpoint methods:
- * SmallByteLanguageModelTrainer.for_inference_from_checkpoint attributes:
+ * LanguageModelTrainer.for_inference_from_checkpoint methods:
+ * LanguageModelTrainer.for_inference_from_checkpoint attributes:
  */
 
 #define MOJOLEARN_EST_CAUSALLM "CausalLM"
@@ -5191,44 +5114,6 @@
  *   vocabulary_source      MOJOLEARN_BLOCK_FAMILY+5 scalar text
  *   identity               MOJOLEARN_BLOCK_FAMILY+6 scalar text
  *   ENDOFTEXT              a constant scalar text
- */
-
-#define MOJOLEARN_EST_GPT2TOKENIZER "GPT2Tokenizer"
-#define MOJOLEARN_EST_GPT2TOKENIZER_FAMILY MOJOLEARN_FAMILY_LM_TOKENIZER
-#define MOJOLEARN_EST_GPT2TOKENIZER_KIND 0
-#define MOJOLEARN_EST_GPT2TOKENIZER_PARAMS 2
-#define MOJOLEARN_EST_GPT2TOKENIZER_DEVICES 3
-#define MOJOLEARN_EST_GPT2TOKENIZER_MODES 3
-/* GPT2Tokenizer parameters:
- *   ranks_file                 union                  construct default null
- *   device                     device                 construct default null
- * GPT2Tokenizer methods:
- *   encode_bytes       MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n], *, allow_endoftext=false) -> (ids I32)
- *   encode             MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], *, allow_endoftext=false) -> (ids I32)
- *   encode_batch       MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1], *, allow_endoftext=false) -> (ids I32, counts I64)
- *   decode_bytes       MOJOLEARN_OP_TRANSFORM query 3 (X:given[1,n]) -> (bytes U8)
- *   decode             MOJOLEARN_OP_TRANSFORM query 4 (X:given[1,n], *, errors="replace") -> (text U8)
- *   decode_bytes_batch MOJOLEARN_OP_TRANSFORM query 5 (X:given[1,n], y:batch[d,1]) -> (bytes U8, lengths I64)
- *   decode_batch       MOJOLEARN_OP_TRANSFORM query 6 (X:given[1,n], y:batch[d,1], *, errors="replace") -> (text U8, lengths I64)
- * GPT2Tokenizer attributes:
- *   n_vocab                MOJOLEARN_BLOCK_SCALARS scalar F64
- *   eot_token              MOJOLEARN_BLOCK_SCALARS scalar F64
- *   vocabulary_source      MOJOLEARN_BLOCK_FAMILY+5 scalar text
- *   identity               MOJOLEARN_BLOCK_FAMILY+6 scalar text
- *   ENDOFTEXT              a constant scalar text
- */
-
-#define MOJOLEARN_EST_BPETOKENIZERFROMRANKSFILE "BpeTokenizer.from_ranks_file"
-#define MOJOLEARN_EST_BPETOKENIZERFROMRANKSFILE_FAMILY MOJOLEARN_FAMILY_LM_TOKENIZER
-#define MOJOLEARN_EST_BPETOKENIZERFROMRANKSFILE_KIND 0
-#define MOJOLEARN_EST_BPETOKENIZERFROMRANKSFILE_PARAMS 2
-#define MOJOLEARN_EST_BPETOKENIZERFROMRANKSFILE_DEVICES 3
-#define MOJOLEARN_EST_BPETOKENIZERFROMRANKSFILE_MODES 3
-/* BpeTokenizer.from_ranks_file parameters:
- *   path                       union                  construct default null
- *   device                     device                 construct default null
- * BpeTokenizer.from_ranks_file methods:
- * BpeTokenizer.from_ranks_file attributes:
  */
 
 #define MOJOLEARN_EST_BPETOKENIZERFROMFILES "BpeTokenizer.from_files"
@@ -8746,7 +8631,7 @@
  *   instance_norm      MOJOLEARN_OP_PREDICT query 1162 admit (, *, input=null, *, running_mean=null, *, running_var=null, *, weight=null, *, bias=null, *, use_input_stats=true, *, momentum=0.1, *, eps=1e-05) -> (result tensor)
  *   prelu              MOJOLEARN_OP_PREDICT query 1163 admit (, *, input=null, *, weight=null) -> (result tensor)
  *   mish               MOJOLEARN_OP_PREDICT query 1164 admit (, *, input=null) -> (result tensor)
- *   multi_head_attention MOJOLEARN_OP_PREDICT query 1165 admit (, *, query=null, *, key=null, *, value=null, *, num_heads=null, *, in_proj_weight=null, *, in_proj_bias=null, *, out_proj_weight=null, *, out_proj_bias=null, *, key_lengths=null, *, attn_mask=null, *, is_causal=false, *, dropout_p=0.0, *, training=true, *, seed=0, *, counter=0) -> (result tensor)
+ *   multihead_attention MOJOLEARN_OP_PREDICT query 1165 admit (, *, query=null, *, key=null, *, value=null, *, num_heads=null, *, in_proj_weight=null, *, in_proj_bias=null, *, out_proj_weight=null, *, out_proj_bias=null, *, key_lengths=null, *, attn_mask=null, *, is_causal=false, *, dropout_p=0.0, *, training=true, *, seed=0, *, counter=0) -> (result tensor)
  *   positional_encoding MOJOLEARN_OP_PREDICT query 1166 admit (, *, x=null, *, dropout_p=0.0, *, training=true, *, seed=0, *, counter=0) -> (result tensor)
  *   smooth_l1_loss     MOJOLEARN_OP_PREDICT query 1167 admit (, *, input=null, *, target=null, *, reduction="mean", *, beta=1.0) -> (result tensor)
  *   nll_loss           MOJOLEARN_OP_PREDICT query 1168 admit (, *, input=null, *, target=null, *, weight=null, *, ignore_index=-100, *, reduction="mean") -> (result tensor)
@@ -9252,6 +9137,7 @@
  * RobustScaler methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d]) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,d]
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * RobustScaler attributes:
@@ -9264,16 +9150,19 @@
 #define MOJOLEARN_EST_MAXABSSCALER "MaxAbsScaler"
 #define MOJOLEARN_EST_MAXABSSCALER_FAMILY MOJOLEARN_FAMILY_PREP
 #define MOJOLEARN_EST_MAXABSSCALER_KIND 1
-#define MOJOLEARN_EST_MAXABSSCALER_PARAMS 3
+#define MOJOLEARN_EST_MAXABSSCALER_PARAMS 4
 #define MOJOLEARN_EST_MAXABSSCALER_DEVICES 3
 #define MOJOLEARN_EST_MAXABSSCALER_MODES 3
 /* MaxAbsScaler parameters:
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   copy                       ignored                fit       default true
+ *   clip                       truthy                 fit       default false
  * MaxAbsScaler methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d]) -> F32[n,d]
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,d]
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * MaxAbsScaler attributes:
@@ -9421,6 +9310,7 @@
  * SimpleImputer methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   get_feature_names_out names of statistics_ axis 0 (*, input_features=null) -> RESULT text "names"
  * SimpleImputer attributes:
@@ -9513,6 +9403,7 @@
  *   numeric_mode_          a constant scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   categories_            MOJOLEARN_BLOCK_FAMILY+16 [k] F32
+ *   infrequent_categories_ MOJOLEARN_BLOCK_FAMILY+17 [k] F32
  *   infrequent_groups_     MOJOLEARN_BLOCK_FAMILY+5 [g] F32
  *   infrequent_flags_      MOJOLEARN_BLOCK_FAMILY+6 [w] F32
  */
@@ -9543,6 +9434,7 @@
  *   numeric_mode_          a constant scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   categories_            MOJOLEARN_BLOCK_FAMILY+16 [k] F32
+ *   infrequent_categories_ MOJOLEARN_BLOCK_FAMILY+17 [k] F32
  *   drop_idx_              MOJOLEARN_BLOCK_FAMILY+15 [d] I64
  *   infrequent_groups_     MOJOLEARN_BLOCK_FAMILY+5 [g] F32
  *   infrequent_flags_      MOJOLEARN_BLOCK_FAMILY+6 [w] F32
@@ -9761,6 +9653,7 @@
  *   numeric_mode_          a constant scalar text
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   y_type_                MOJOLEARN_BLOCK_FAMILY+3 scalar text
+ *   sparse_input_          a constant scalar I64
  */
 
 #define MOJOLEARN_EST_MULTILABELBINARIZER "MultiLabelBinarizer"
@@ -9995,6 +9888,7 @@
  * VarianceThreshold methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   get_support        MOJOLEARN_OP_PREDICT query 1 (, *, indices=false) -> (support U8member)
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
@@ -10017,6 +9911,7 @@
  * SelectKBest methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> F32[n,k]
  *   get_support        MOJOLEARN_OP_PREDICT query 1 (, *, indices=false) -> (support U8member)
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
@@ -11101,7 +10996,7 @@
 #define MOJOLEARN_EST_GROUPSHUFFLESPLIT_MODES 3
 /* GroupShuffleSplit parameters:
  *   device                     device                 construct default null
- *   n_splits                   number                 construct default 10
+ *   n_splits                   number                 construct default 5
  *   test_size                  union                  construct default null
  *   train_size                 union                  construct default null
  *   random_state               union                  construct default null

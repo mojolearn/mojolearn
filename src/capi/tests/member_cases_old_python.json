@@ -802,13 +802,13 @@
   {"name": "py_a_malformed_catboost_json_is_a_value_error_catboost", "fixture": "test_catboost_import.py test_catboost_malformed_json_reaches_python_as_value_error[catboost]: the same text with format='catboost' is refused as a ValueError",
    "estimator": "ImportedTreeModel", "construct": [{"param": "model_str", "kind": "str", "value": "{\"features_info\":{"}, {"param": "format", "kind": "str", "value": "catboost"}],
    "refusal": {"prefix": "ValueError"}},
-  {"name": "py_runtime_report_agrees_with_the_cpu_columns_functions", "fixture": "test_runtime_functions.py (git history) test_mode_and_vendor_are_the_loaded_columns, test_runtime_report_agrees_with_the_public_functions, test_gpu_arch_names_the_target_of_a_gpu_library, test_training_functions_report_the_library on the CPU column's library: its vendor is 'cpu' and its mode 'identical' (function_conformance_f9.json), and runtime_report, training.numeric_mode_used and training.vendor_used answer the same; cpu_only true, gpu_arch None, the frozen fallback list empty",
+  {"name": "py_runtime_report_agrees_with_the_cpu_columns_functions", "fixture": "test_runtime_functions.py (git history) test_mode_and_vendor_are_the_loaded_columns, test_runtime_report_agrees_with_the_public_functions, test_gpu_arch_names_the_target_of_a_gpu_library, test_training_functions_report_the_library on the CPU column's library: its vendor is 'cpu' and its mode 'identical' (function_conformance_f9.json), and runtime_report, numeric_mode and vendor answer the same (training.numeric_mode_used and training.vendor_used, second names of these two, were deleted by lane w520-d1, plan NO_DUPLICATES T7); cpu_only true, gpu_arch None, the frozen fallback list empty",
    "column": "cpu",
    "calls": [
     {"function": "runtime_report", "expect": [{"of": "value", "contains": ["\"vendor\": \"cpu\"", "\"numeric_mode\": \"identical\"", "\"default_mode\": \"identical\"", "\"cpu_only\": true", "\"gpu_arch\": null", "\"fallbacks\": []", "\"gpu_arch_how\": \"no GPU binary set loaded (CPU-only install)\""]}]},
     {"function": "gpu_arch_how", "expect": [{"of": "value", "contains": ["no GPU binary set loaded (CPU-only install)"]}]},
-    {"function": "training.numeric_mode_used", "expect": [{"of": "value", "text": "identical"}]},
-    {"function": "training.vendor_used", "expect": [{"of": "value", "text": "cpu"}]}
+    {"function": "numeric_mode", "expect": [{"of": "value", "text": "identical"}]},
+    {"function": "vendor", "expect": [{"of": "value", "text": "cpu"}]}
    ]},
   {"name": "py_runtime_report_of_a_gpu_library", "fixture": "test_runtime_functions.py test_runtime_report_agrees_with_the_public_functions and test_gpu_arch_names_the_target_of_a_gpu_library on a GPU column's library: not cpu_only, a GPU target named (not null) in the report and by gpu_arch, the frozen fallback list empty",
    "column": "gpu",
@@ -1149,10 +1149,10 @@
                                                 {"of": "bootstrap", "values": [1]}, {"of": "n_streams", "values": [4]}]}
    ]},
   {"name": "py_parallel_byte_every_shard_layout_commits_the_bits_of_its_contiguous_copy", "column": "gpu",
-   "fixture": "test_parallel_byte_trainer.py test_strided_shards_commit_the_bits_of_contiguous_shards and test_each_layout_commits_the_bits_of_its_contiguous_copy [fortran, shared] (the library half; [readonly] is the Python adapter's flag, a C caller's arrays are all read-only): the light trainer of conv_b.p1c2_trainer_part_gpu (ByteLanguageModelConfig batch 1, length 4, d_model 4; SmallByteLanguageModelTrainer of the 168 cycled parameters; ParallelByteLanguageModelTrainer devices [0], logical_shards 2, pool_optimizer False), five fresh trainers. The two shards int32 (2, 1, 5) [[0..4]], [[4..0]] given contiguous ($t0), as every other element of a (2, 1, 10) buffer (element strides 10, 10, 2: $t1) and in Fortran order (strides 1, 2, 2: $t2) commit the same losses and parameters, and a second contiguous step the same (the optimizer's moments too); one shard broadcast over both (stride 0 on the shard axis: $t4) commits what its contiguous copy commits ($t3)",
+   "fixture": "test_parallel_byte_trainer.py test_strided_shards_commit_the_bits_of_contiguous_shards and test_each_layout_commits_the_bits_of_its_contiguous_copy [fortran, shared] (the library half; [readonly] is the Python adapter's flag, a C caller's arrays are all read-only): the light trainer of conv_b.p1c2_trainer_part_gpu (LanguageModelConfig batch 1, length 4, d_model 4; LanguageModelTrainer of the 168 cycled parameters; ParallelByteLanguageModelTrainer devices [0], logical_shards 2, pool_optimizer False), five fresh trainers. The two shards int32 (2, 1, 5) [[0..4]], [[4..0]] given contiguous ($t0), as every other element of a (2, 1, 10) buffer (element strides 10, 10, 2: $t1) and in Fortran order (strides 1, 2, 2: $t2) commit the same losses and parameters, and a second contiguous step the same (the optimizer's moments too); one shard broadcast over both (stride 0 on the shard axis: $t4) commits what its contiguous copy commits ($t3)",
    "calls": [
-    {"make": {"estimator": "ByteLanguageModelConfig", "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4}, {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}]}, "as": "$cfg"},
-    {"make": {"estimator": "SmallByteLanguageModelTrainer", "construct": [
+    {"make": {"estimator": "LanguageModelConfig", "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4}, {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}]}, "as": "$cfg"},
+    {"make": {"estimator": "LanguageModelTrainer", "construct": [
       {"param": "parameters", "kind": "array", "value": [
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
@@ -1162,7 +1162,7 @@
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125]},
       {"param": "data_schedule", "kind": "str", "value": "{\"corpus\": \"mojolearn-smoke\"}"}, {"param": "shape", "ref": "$cfg"}]}, "as": "$lm0"},
-    {"make": {"estimator": "SmallByteLanguageModelTrainer", "construct": [
+    {"make": {"estimator": "LanguageModelTrainer", "construct": [
       {"param": "parameters", "kind": "array", "value": [
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
@@ -1172,7 +1172,7 @@
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125]},
       {"param": "data_schedule", "kind": "str", "value": "{\"corpus\": \"mojolearn-smoke\"}"}, {"param": "shape", "ref": "$cfg"}]}, "as": "$lm1"},
-    {"make": {"estimator": "SmallByteLanguageModelTrainer", "construct": [
+    {"make": {"estimator": "LanguageModelTrainer", "construct": [
       {"param": "parameters", "kind": "array", "value": [
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
@@ -1182,7 +1182,7 @@
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125]},
       {"param": "data_schedule", "kind": "str", "value": "{\"corpus\": \"mojolearn-smoke\"}"}, {"param": "shape", "ref": "$cfg"}]}, "as": "$lm2"},
-    {"make": {"estimator": "SmallByteLanguageModelTrainer", "construct": [
+    {"make": {"estimator": "LanguageModelTrainer", "construct": [
       {"param": "parameters", "kind": "array", "value": [
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
@@ -1192,7 +1192,7 @@
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125]},
       {"param": "data_schedule", "kind": "str", "value": "{\"corpus\": \"mojolearn-smoke\"}"}, {"param": "shape", "ref": "$cfg"}]}, "as": "$lm3"},
-    {"make": {"estimator": "SmallByteLanguageModelTrainer", "construct": [
+    {"make": {"estimator": "LanguageModelTrainer", "construct": [
       {"param": "parameters", "kind": "array", "value": [
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
@@ -1232,8 +1232,8 @@
   {"name": "py_parallel_byte_a_nonfinite_gradient_is_refused_without_committing", "column": "gpu",
    "fixture": "test_parallel_byte_trainer.py test_a_nonfinite_gradient_is_refused_without_committing (the library half, the device scan): the light trainer of conv_b.p1c2_trainer_part_gpu; a float32 gradient of the 168 parameters with one NaN (index 84) is refused naming nonfinite by apply_gradient (the parameters unchanged), fold_add and fold_reset(prefix); after a refusal the fold resets to zeros, exports 168 zeros, and the trainer still takes one step",
    "calls": [
-    {"make": {"estimator": "ByteLanguageModelConfig", "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4}, {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}]}, "as": "$cfg"},
-    {"make": {"estimator": "SmallByteLanguageModelTrainer", "construct": [
+    {"make": {"estimator": "LanguageModelConfig", "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4}, {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}]}, "as": "$cfg"},
+    {"make": {"estimator": "LanguageModelTrainer", "construct": [
       {"param": "parameters", "kind": "array", "value": [
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
@@ -1358,8 +1358,8 @@
     {"method": "ids", "on": "$b", "values": [{"key": "step_index", "kind": "int", "integer": 5}], "expect": [{"of": "batch", "values": [1, 2, 3, 4, 5]}]},
     {"method": "ids", "on": "$b", "values": [{"key": "step_index", "kind": "int", "integer": 3}], "expect": [{"of": "batch", "values": [3, 4, 5, 1, 2]}]},
     {"method": "prefetch", "on": "$b", "as": "$p", "values": [{"key": "start_step", "kind": "int", "integer": 0}, {"key": "steps", "kind": "int", "integer": 2}]},
-    {"make": {"estimator": "ByteLanguageModelConfig", "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4}, {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}]}, "as": "$cfg"},
-    {"make": {"estimator": "SmallByteLanguageModelTrainer", "construct": [
+    {"make": {"estimator": "LanguageModelConfig", "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4}, {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}]}, "as": "$cfg"},
+    {"make": {"estimator": "LanguageModelTrainer", "construct": [
       {"param": "parameters", "kind": "array", "value": [
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
@@ -1369,7 +1369,7 @@
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125]},
       {"param": "data_schedule", "kind": "str", "value": "{\"corpus\": \"mojolearn-smoke\"}"}, {"param": "shape", "ref": "$cfg"}]}, "as": "$lm0"},
-    {"make": {"estimator": "SmallByteLanguageModelTrainer", "construct": [
+    {"make": {"estimator": "LanguageModelTrainer", "construct": [
       {"param": "parameters", "kind": "array", "value": [
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,
        0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125,

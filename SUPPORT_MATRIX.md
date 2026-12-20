@@ -36,9 +36,9 @@ The core library, `libmojolearn_core`, serves 435 estimators and 562 functions t
 | `libmojolearn_core_sm_89_identical` | NVIDIA GPU, compute capability 8.9 | `identical` |
 | `libmojolearn_core_gfx942_*` | AMD GPU (MI300X, MI325X) | `identical`, `fast` |
 
-In the Python wheels, the NVIDIA and Apple `fast` libraries ship compressed in one archive and are unpacked the
-first time a `fast` library is loaded ([Install](docs-site/install.md#the-fast-libraries)). The native archives for
-the other languages carry them unpacked.
+In the Python wheels, the GPU libraries of each vendor ship compressed in one archive, and the files of the library
+chosen for your GPU are unpacked the first time it is loaded
+([Install](docs-site/install.md#the-gpu-libraries)). The native archives for the other languages carry them unpacked.
 
 | Language | Package | Minimum version |
 |---|---|---|
@@ -132,7 +132,7 @@ Every name below is exported from `mojolearn` or one of its submodules.
 | Neural building blocks | `Embedding`, `TransformerBlock`, `Mamba1Block`, `Mamba2Block`, `Mamba3Block`, with their state classes |
 | Neural inference | the blocks with `device="cpu"` |
 | Training | `SGD`, `Adam`, `AdamW`, `clip_grad_norm_`, `cross_entropy`, and the `training` primitives `embedding_forward`, `embedding_backward`, `rms_norm_forward`, `rms_norm_backward`, `linear_forward`, `linear_backward` |
-| Language models | `LanguageModelTrainer`, `LanguageModelConfig`, `SmallByteLanguageModelTrainer` (and its `for_inference`), `ByteLanguageModelConfig`, `ParallelByteLanguageModelTrainer` (`schedule="replica"`, `"model_pool"` or `"offload"`) |
+| Language models | `LanguageModelTrainer` (and its `for_inference`), `LanguageModelConfig`, `ParallelByteLanguageModelTrainer` (`schedule="replica"`, `"model_pool"` or `"offload"`) |
 | Tokenizers | `BpeTokenizer` (the user supplies the vocabulary), `lm_corpus` |
 | Multi-GPU | `parallel_classical`, `parallel_ensemble`, `parallel_forecasting`, `parallel_gaussian_process`, `parallel_graph`, `parallel_ivf`, `parallel_model_selection`, `parallel_neighbors`, `parallel_neighbors_reference`, `parallel_preprocessing` |
 | Cross-vendor training (experimental) | `mojolearn.cross_vendor` |
@@ -156,7 +156,7 @@ or function the CPU column does not serve refuses by name.
 
 <!--fact:cpu_surface_counts-->954 of the 984 estimators and functions run on both the CPU and the GPU, 23 on the GPU only and 7 on the CPU only<!--/fact-->.
 
-**Byte-level language model.** `SmallByteLanguageModelTrainer.for_inference(..., device="cpu")` runs the forward pass
+**Byte-level language model.** `LanguageModelTrainer.for_inference(..., device="cpu")` runs the forward pass
 ([docs/BYTE_LM_CPU_INFERENCE.md](docs/BYTE_LM_CPU_INFERENCE.md)) and
 `LanguageModelTrainer(device="cpu")` runs training steps, forward, backward and the
 AdamW update, reproducing the recorded GPU bytes. Identity is

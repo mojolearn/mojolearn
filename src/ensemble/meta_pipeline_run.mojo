@@ -570,7 +570,7 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
     return r2
 
 
-def _log_in_place(dst: MemberMatrix) raises:
+def meta_log_in_place(dst: MemberMatrix) raises:
     """The natural log of every element of the caller's dense host float64 or float32 dst, in its own dtype (row tasks
     across the host cores): predict_log_proba from predict_proba."""
     var n = dst.rows
@@ -578,7 +578,7 @@ def _log_in_place(dst: MemberMatrix) raises:
     if n * k <= 0:
         return
     if dst.dtype != MEMBER_F64 and dst.dtype != MEMBER_F32:
-        raise Error("TypeError: a Pipeline member writes predict_log_proba as float64 or float32 rows")
+        raise Error("TypeError: a meta-estimator member writes predict_log_proba as float64 or float32 rows")
     var wide = dst.dtype == MEMBER_F64
     var data = dst.data
     var tasks = max(1, min(n, native_unit_cores()))
@@ -657,7 +657,7 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
     if failure.byte_length() > 0:
         raise Error("RuntimeError: a Pipeline member's device hand-off slot was not freed: " + failure)
     if log_proba:
-        _log_in_place(call.dst)
+        meta_log_in_place(call.dst)
 
 
 def pipe_inverse(plans: List[MemberPlan], states: List[Int], words: List[Float64], mut call: MemberCall) raises:

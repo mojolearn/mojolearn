@@ -211,6 +211,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # doors-device-audi
 # THE CPU ROUTE (2026-12-17): a lane made with device='cpu' runs on a GPU column through its C functions' forward to the
 # CPU column's library beside it (VerifyLane.cpu_route; `_made`, `_roundtrip_check`, `_outcome_run`)
 from core.verify_types import VERIFY_CPU_ROUTE_NONE, VERIFY_CPU_ROUTE_REPEAT
+from core.verify_types import VERIFY_CPU_ROUTE_FORWARD  # lane w520-v1: the CPU route rerun (`_cpu_rerun_check`)
 from core.column_forward import (
     COLUMN_FORWARD_CPU_LIBRARY, COLUMN_FORWARD_ABI_VERSION, column_forward_owned, column_forward_cpu_refusal,
 )
@@ -1081,7 +1082,7 @@ def _batch_check(handle: Int, family: Int, index: Int, m: Int, lane: VerifyLane,
 
 
 def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool,
-                        held: List[Int], mut judged: VerifyJudged) raises -> String:
+                        held: List[Int], mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """The lane's state `handle` fitted on its fixture (`_fixture_fit`; lane VERIFY-COVER: no fit when the lane has no
     FIT method), then the digest of the fitted state through mojolearn_member_digest, or (lane VERIFY-COVER) of its one
     call's RESULT (`_call_digest`), or (interface version 13) of its MULTI-CALL run (`_calls_digest`): every step
@@ -1113,14 +1114,38 @@ def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: Verif
         # (lane verify-in-core round 2: a lane whose files take the tamper, `_lane_files`, reads its moved word there)
         raise Error("ValueError: " + _WORDS + lane.name + " reads no input word to tamper with")
     if multi:
-        # (THE ANSWER: judged only when the LANE's run is not tampered, wherever its tamper landed)
+        # (THE ANSWER: judged only when the LANE's run is not tampered, wherever its tamper landed; a lane with riders
+        # has no multi-call form: tools/ops/gen_verify_table.py `check_riders`)
         return _calls_digest(lane, handle, held, tamper and not tampered, not tamper, judged)
-    if not calls:
-        var fitted = verify_c_digest(_family_of(handle), handle)
-        if not tamper and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
-            _attributes_judge(lane, handle, judged)  # THE ANSWER: the fitted attributes' shapes, after the digest
-        return fitted^
-    return _call_digest(handle, index, lane, fx, tamper and not tampered, held, not tamper, judged)
+    if len(riders.lanes) == 0:
+        if not calls:
+            var fitted = verify_c_digest(_family_of(handle), handle)
+            if not tamper and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
+                _attributes_judge(lane, handle, judged)  # THE ANSWER: the fitted attributes' shapes, after the digest
+            return fitted^
+        return _call_digest(handle, index, lane, fx, tamper and not tampered, held, not tamper, judged)
+    # lane w520-v1 (B3): an owner with RIDERS. Its own digest first; a refusal of its own call is its own (audit
+    # w520-v1a: a rider's run never ran the owner's call, so the riders still run on the fit and the owner's refusal
+    # is raised after them). Then THE RIDERS' calls on this one fit (`_riders_run`): the fit's moved word reached them
+    # when the fit took the tamper; else the owner's call moved X in `fx` when it reads X (once, as each rider's own
+    # run moved it once)
+    var digest = String("")
+    var own_refusal = String("")
+    try:
+        if not calls:
+            digest = verify_c_digest(_family_of(handle), handle)
+            if not tamper and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
+                _attributes_judge(lane, handle, judged)  # THE ANSWER: the fitted attributes' shapes, after the digest
+        else:
+            digest = _call_digest(handle, index, lane, fx, tamper and not tampered, held, not tamper, judged)
+    except error:
+        own_refusal = String(error)
+    var x_moved = tamper and not tampered and calls and lane.call_input != VERIFY_INPUT_NONE
+    var no_word_left = lane.fit_method.byte_length() > 0 or not _files_take_tamper(lane)
+    _riders_run(handle, index, fx, tamper, tampered, x_moved, no_word_left, held, riders)
+    if own_refusal.byte_length() > 0:
+        raise Error(own_refusal)
+    return digest^
 
 
 def _set_params(handle: Int, lane: VerifyLane) raises:
@@ -2258,6 +2283,179 @@ struct VerifyJudged(Movable, Defaultable):
         if self.answer != VERIFY_ANSWER_WRONG:
             self.answer = VERIFY_ANSWER_WRONG
             self.text = words^
+
+
+# ---------------------------------------------------------------- THE RIDERS (lane w520-v1, 2026-12-20; B3)
+# A rider (its owner named by the index's `verify_lane_owner`) is a lane whose construction, makes, fixture and fit
+# are its owner's and whose digest is
+# one more call of that fit (an estimator rider's `call_method`) or one make of its owner's run (a function rider's
+# `digest_make`): tools/ops/gen_verify_table.py `check_riders` proves it. When the owner runs in the same verify run, the
+# front (core/core_verify.mojo `_outcomes_of`) builds its riders and hands them over here: the owner's run fits ONCE,
+# runs its own call, then each rider's call on the same fitted state and the same (possibly tampered) fixture
+# (`_riders_run`), or reads each rider's make (`_function_riders`); each rider's digest is compared with ITS OWN reference
+# and its answer judged on ITS OWN expectations (`_rider_outcomes`), so a wrong answer or a changed digest of any one
+# method fails that method's lane by name. A rider selected without its owner runs whole, as the lane it is (the same
+# digest by construction). The tamper: the fit's moved word (or the first call that reads X when the fit reads none)
+# reaches every rider, as each rider's own run moved it before. Before this, every rider refitted (266 lanes in 100
+# groups). Small loops over an owner's few riders, once per run: no loop of a product call path.
+
+
+struct VerifyRiders(Movable, Defaultable):
+    """An owner's riders for one run (section note): the rider lanes the front built (references and bump set), and per
+    rider what the owner's run gave it: its digest ("" none), its refusal's words ("" none), its answer (VERIFY_ANSWER_*
+    and the first wrong expectation's words), its call's wall time; then its OUTCOME (`_rider_outcomes`). Empty (no
+    allocation) for every lane without riders: one length test per lane run."""
+    var lanes: List[VerifyLane]
+    var digests: List[String]
+    var refusals: List[String]
+    var answers: List[Int]
+    var answer_texts: List[String]
+    var ns: List[Int]
+    var outcomes: List[VerifyOutcome]
+    # audit w520-v1a: the owner's run reached its riders' calls (`_riders_run`, `_function_riders`), so a refusal of
+    # the owner raised after them (its own call, its round trip, its multi-driver check) leaves each rider its own
+    # outcome; False: no rider's call ran, and every rider answers the owner's refusal (`_outcome_lane`)
+    var reached: Bool
+
+    def __init__(out self):
+        self.lanes = List[VerifyLane]()
+        self.digests = List[String]()
+        self.refusals = List[String]()
+        self.answers = List[Int]()
+        self.answer_texts = List[String]()
+        self.ns = List[Int]()
+        self.outcomes = List[VerifyOutcome]()
+        self.reached = False
+
+    def reset(mut self):
+        """Every rider's results cleared to "the owner's run did not reach its call" (once per owner run)."""
+        self.reached = False
+        var n = len(self.lanes)
+        if n == 0:
+            return  # (audit w520-v1a: a lane without riders builds no words and allocates nothing here)
+        self.digests = List[String](length=n, fill=String(""))
+        self.refusals = List[String](length=n, fill=String(
+            "RuntimeError: " + _WORDS + "its owner's run did not reach this rider's call"))
+        self.answers = List[Int](length=n, fill=VERIFY_ANSWER_UNJUDGED)
+        self.answer_texts = List[String](length=n, fill=String(""))
+        self.ns = List[Int](length=n, fill=0)
+
+    def twin(self) -> VerifyRiders:
+        """The same riders with no results (a tamper run's untampered baseline)."""
+        var other = VerifyRiders()
+        if len(self.lanes) > 0:
+            other.lanes = self.lanes.copy()
+            other.reset()
+        return other^
+
+    def owed(self) -> Bool:
+        """Whether some rider has no recorded reference."""
+        for r in range(len(self.lanes)):  # small-loop(an owner's riders: a few)
+            if self.lanes[r].expected.byte_length() == 0:
+                return True
+        return False
+
+
+def _riders_run(handle: Int, index: Int, mut fx: VerifyFixture, tamper: Bool, fit_moved: Bool, x_moved_in: Bool,
+                no_word_left: Bool, held: List[Int], mut riders: VerifyRiders):
+    """Each estimator rider's call (section note) on the owner's fitted state `handle`, through `_call_digest` with the
+    rider's own lane (its call, its expectations, its batch part), on the owner's fixture `fx` as the owner's run
+    left it. THE TAMPER, as each rider's own run took it (audit w520-v1a: was one flag, so a rider that reads nothing,
+    after an owner's call that moved X, gave the untampered digest where its own run refused): `fit_moved`, the fit
+    moved a word (no rider moves another); else X is moved once for every rider that reads it (`x_moved_in`: the
+    owner's call moved it in `fx`; otherwise the first such rider moves it), and a rider that reads nothing refuses as
+    its own run did when no word is left to move (`no_word_left`: the lane fits, or its files take no tamper). Never
+    raises: a rider's refusal is its own (the others still run)."""
+    riders.reached = True
+    var x_moved = x_moved_in
+    for r in range(len(riders.lanes)):  # driver-loop: over the owner's riders (a few digested calls)
+        var judged = VerifyJudged()
+        var start = perf_counter_ns()
+        try:
+            var reads_x = riders.lanes[r].call_input != VERIFY_INPUT_NONE
+            if tamper and not fit_moved and not reads_x and no_word_left:
+                raise Error("ValueError: " + _WORDS + riders.lanes[r].name + " reads no input word to tamper with")
+            var rider_tamper = tamper and not fit_moved and reads_x and not x_moved
+            var got = _call_digest(handle, index, riders.lanes[r], fx, rider_tamper, held, not tamper, judged)
+            if rider_tamper:
+                x_moved = True
+            riders.digests[r] = got^
+            riders.refusals[r] = String("")
+        except error:
+            riders.refusals[r] = String(error)
+        riders.ns[r] = Int(perf_counter_ns() - start)
+        riders.answers[r] = judged.answer
+        swap(riders.answer_texts[r], judged.text)
+
+
+def _function_riders(held: List[Int], mut riders: VerifyRiders):
+    """Each function rider's digest (section note): the member digest of the make its `digest_make` names, after the
+    owner's run (its calls and its function), as the rider's own run reads it. Never raises."""
+    riders.reached = True
+    for r in range(len(riders.lanes)):  # driver-loop: over the owner's riders (a few made states)
+        var start = perf_counter_ns()
+        try:
+            var k = riders.lanes[r].digest_make
+            if k < 0 or k >= len(held):
+                raise Error("RuntimeError: " + _WORDS + riders.lanes[r].name + " digests make " + String(k) + " of "
+                    + String(len(held)))
+            var got = verify_c_digest(_family_of(held[k]), held[k])
+            riders.digests[r] = got^
+            riders.refusals[r] = String("")
+        except error:
+            riders.refusals[r] = String(error)
+        riders.ns[r] = Int(perf_counter_ns() - start)
+
+
+def _rider_outcomes(tamper: Bool, base: VerifyRiders, mut riders: VerifyRiders):
+    """Each rider's OUTCOME from what the owner's run gave it (section note), as `_outcome_run` makes the owner's: its
+    digest against ITS reference (under a tamper with no reference, against `base`'s untampered digest), its answer
+    judged on its own expectations (a run that never reached them is WRONG; a rider that states none is NONE)."""
+    riders.outcomes = List[VerifyOutcome](capacity=len(riders.lanes))
+    for r in range(len(riders.lanes)):  # small-loop(an owner's riders: a few)
+        # (the rider's words read first: no borrow of a rider lives while the per-rider results are written)
+        var own_expected = riders.lanes[r].expected.copy()
+        var states = riders.lanes[r].states_answer()
+        var rider_name = riders.lanes[r].name.copy()
+        var answer = riders.answers[r]
+        var answer_text = riders.answer_texts[r].copy()
+        var got: VerifyOutcome
+        if riders.refusals[r].byte_length() > 0:
+            got = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), own_expected^, riders.refusals[r].copy())
+        else:
+            var expected = own_expected^
+            var note = String("")
+            if tamper and expected.byte_length() == 0:
+                if r < len(base.digests) and base.digests[r].byte_length() > 0:
+                    expected = base.digests[r].copy()
+                    note = String("tamper: compared with this run's untampered digest (no reference recorded)")
+            var digest = riders.digests[r].copy()
+            if expected.byte_length() == 0:
+                got = VerifyOutcome(VERIFY_OUTCOME_OWED, digest^, String(""),
+                                    String("no reference recorded (tools/ops/gen_verify_table.py --record)"))
+            elif digest == expected:
+                got = VerifyOutcome(VERIFY_OUTCOME_MATCHED, digest^, expected^, note^)
+            else:
+                got = VerifyOutcome(VERIFY_OUTCOME_DIFFERS, digest^, expected^, note^)
+            if not tamper and answer == VERIFY_ANSWER_UNJUDGED and states:
+                answer = VERIFY_ANSWER_WRONG
+                answer_text = (String("ValueError: ") + _WORDS + rider_name + ": its run gave a digest and judged "
+                    + "none of the expectations its case states (no judged call reached them)")
+        got.answer = answer
+        got.answer_text = answer_text^
+        got.ns = riders.ns[r]
+        if not states:
+            got.answer = VERIFY_ANSWER_NONE
+            got.answer_text = String("")
+        riders.outcomes.append(got^)
+
+
+def _riders_like(outcome: Int, text: String, mut riders: VerifyRiders):
+    """Every rider's outcome is the owner's (a column that does not run the owner, or an owner whose run was refused
+    before any rider's call): `outcome` and the words `text`, each with its own reference."""
+    riders.outcomes = List[VerifyOutcome](capacity=len(riders.lanes))
+    for r in range(len(riders.lanes)):  # small-loop(an owner's riders: a few)
+        riders.outcomes.append(VerifyOutcome(outcome, String(""), riders.lanes[r].expected.copy(), text.copy()))
 
 
 def _moved(want: Float64, tol: Float64) -> Float64:
@@ -3981,7 +4179,7 @@ comptime _ROUNDTRIP_SKIP = 2
 
 
 def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
-                      mut judged: VerifyJudged) raises -> String:
+                      mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """One estimator lane's digest (module note), every step through the C functions (`_estimator_state`,
     `_fixture_fit_digest`, mojolearn_member_free), its state (and its earlier makes) freed on every path. `made`: the
     lane's state already made by `_estimator_state` and not yet fitted (the pool's GIL_FREE probe hands it over: lane
@@ -4012,7 +4210,7 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int,
         family = _family_of(handle)
         # lane AUDIT-VERIFY: the fixture is read inside the try (a refused fixture left the made state in the table)
         var fx = verify_fixture(lane.fixture)
-        digest = _fixture_fit_digest(handle, index, lane, fx, tamper, held, judged)
+        digest = _fixture_fit_digest(handle, index, lane, fx, tamper, held, judged, riders)
         if lane.roundtrip:
             # lane verify-in-core: the old `model` part, on the verify's own thread (_ROUNDTRIP_*)
             if roundtrip == _ROUNDTRIP_NOW:
@@ -4175,12 +4373,19 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged) r
     else (no numeric array) the first fitted make's inputs (`_makes`). Lane w110-verify-c-interface: a lane
     makes its states, runs its calls and calls the function through the C functions, as a caller does. THE ANSWER: an
     untampered run's call is judged against the lane's expectations into `judged` (`_function_digest_with`)."""
+    var none = VerifyRiders()  # (lane w520-v1: no riders; one empty record)
+    return _function_digest_riders(lane, tamper, judged, none)
+
+
+def _function_digest_riders(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
+                            mut riders: VerifyRiders) raises -> String:
+    """`_function_digest` with the owner's riders (lane w520-v1, THE RIDERS: each reads one make after the run)."""
     var arrays = lane.arrays.copy()  # this run's own bytes (a tamper changes them)
-    return _function_digest(lane, tamper, judged, arrays)
+    return _function_digest(lane, tamper, judged, arrays, riders)
 
 
 def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
-                     mut arrays: List[VerifyArray]) raises -> String:
+                     mut arrays: List[VerifyArray], mut riders: VerifyRiders) raises -> String:
     """`_function_digest` over `arrays`, the caller's copy of the lane's arrays (index for index; a tamper changes
     them in place). A resident lane's two executions in its scope pass ONE copy (`_lane_digest_kept`): a caller of
     the scope hands the same buffers again, so the second execution can find the inputs the first kept."""
@@ -4194,18 +4399,27 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
         _bump_value(bumped_values, lane.keys, lane.tamper_value, lane.bump, lane.name)
         by_value = True
         tampered = True
+    # lane w520-v1 (B5): THE TAMPER'S CALL of a function lane (VerifyCall.tamper, as an estimator lane's multi-call
+    # form reads it; no function lane marked one before): only that call's first array word moves, so a lane whose
+    # rider digests a make that call fits sees the moved input; no array of the function's own and no make moves
+    var marked = -1
+    if not tampered:
+        for c in range(len(lane.calls)):  # small-loop(the lane's calls: a few)
+            if lane.calls[c].tamper:
+                marked = c
+                break
     for k in range(len(arrays)):  # small-loop(the lane's arrays: a few)
         if len(lane.arrays[k].bytes) == 0:
             # an empty array is GIVEN with no elements (the C smoke passes a non-NULL address): one zero word to
             # point at, never read (its extents say 0 elements); a shared copy has it from the first execution
             if len(arrays[k].bytes) == 0:
                 arrays[k].bytes = List[UInt8](length=16, fill=UInt8(0))
-        elif not tampered:
+        elif not tampered and marked < 0:
             var width = _element_width(arrays[k].dtype)
             if width > 0 and len(arrays[k].bytes) >= min(width, 8):
                 _bump_bytes(arrays[k].bytes, width, lane.bump, arrays[k].dtype)
                 tampered = True
-    if not tampered and not _makes_fit(lane) and len(lane.calls) == 0:
+    if not tampered and marked < 0 and not _makes_fit(lane) and len(lane.calls) == 0:
         raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
     if len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0 and len(lane.file_names) == 0:
         if by_value:
@@ -4217,7 +4431,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
     var written = List[String]()  # misc-a2 W-VERIFY-SAVE: the files this run wrote (removed after the call)
     try:
         written = _lane_files(lane, tamper)  # lane leftovers3: the lane's own files, before its makes read them
-        _makes(lane, held, not tampered, arrays)
+        _makes(lane, held, not tampered and marked < 0, arrays)  # (lane w520-v1: not when a call is marked)
         var keys = lane.keys.copy()
         var values: List[SchemaValue]
         if by_value:
@@ -4247,13 +4461,23 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
             var outs = List[Int]()
             var fields = List[ResultArray]()  # lane verify-in-core round 2: kept RESULT fields a ref array reads
             var call_tampered = tampered or _makes_fit(lane)  # the calls' first float32 word when nothing else took it
+            var marked_done = False  # lane w520-v1: the marked call moved its word
             for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
-                var done = _run_lane_call(lane, c, 0, held, outs, fields, call_tampered)
+                var t = call_tampered
+                if marked >= 0:
+                    t = c != marked  # lane w520-v1: only the marked call takes the tamper (True: no bump here)
+                var done = _run_lane_call(lane, c, 0, held, outs, fields, t)
+                if marked < 0:
+                    call_tampered = t
+                elif c == marked:
+                    marked_done = t
                 for k in range(len(done.made)):  # small-loop(the states one call made: one)
                     minted.append(done.made[k])
                 var call_bufs = List[List[UInt8]]()
                 swap(call_bufs, done.bufs)
                 kept_bufs.append(call_bufs^)
+            if marked >= 0:
+                call_tampered = marked_done
             if not call_tampered:
                 raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
             for s in range(len(lane.ref_keys)):  # small-loop(the function's values naming call products)
@@ -4262,6 +4486,8 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
                     raise Error("RuntimeError: " + _WORDS + lane.name + " names no product of call " + String(r))
                 _append_product(keys, values, lane.ref_keys[s], outs[r])  # lane nn1b: a state as an ESTIMATOR
         digest = _function_digest_with(lane, keys, values, arrays, held, not tamper, judged)
+        if len(riders.lanes) > 0:
+            _function_riders(held, riders)  # lane w520-v1 (B3/B5): each rider's make, after the owner's run
         _ = len(kept_bufs)
     except error:
         _free_held(minted)
@@ -4681,11 +4907,12 @@ def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     lane's unfitted state made earlier (taken over and freed on every path), 0 none."""
     var none = 0
     var judged = VerifyJudged()  # (the multi-GPU evidence compares digests only)
-    return _lane_digest_kept(lane, tamper, made, _ROUNDTRIP_NOW, none, judged)
+    var no_riders = VerifyRiders()  # (lane w520-v1: a run outside the front carries no riders)
+    return _lane_digest_kept(lane, tamper, made, _ROUNDTRIP_NOW, none, judged, no_riders)
 
 
 def _lane_digest_kept(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
-                      mut judged: VerifyJudged) raises -> String:
+                      mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """`made`: an estimator lane's unfitted state made earlier (taken over and freed on every path), 0 none. A
     resident lane (lane doors-device, P1: VerifyLane.resident) runs whole inside a caller-held resident scope opened
     on its thread with floor 0 (core/resident_scope.mojo), closed on every path: its fit and calls read their inputs
@@ -4694,7 +4921,7 @@ def _lane_digest_kept(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int,
     pool, so its two runs take the caller's word). `judged`: THE ANSWER of the run that gives the digest (a resident
     lane's: both of its runs, each judged when untampered)."""
     if not lane.resident:
-        return _lane_digest_run(lane, tamper, made, roundtrip, kept, judged)
+        return _lane_digest_run(lane, tamper, made, roundtrip, kept, judged, riders)
     var scope = resident_open(0)
     var digest = String("")
     try:
@@ -4740,18 +4967,20 @@ def _lane_digest_run_shared(lane: VerifyLane, tamper: Bool, made: Int, roundtrip
     """A resident lane's run in its scope: a function lane (not a refusal) over `arrays`, the copy both of its runs
     share; any other lane as `_lane_digest_run`."""
     if lane.kind == VERIFY_KIND_FUNCTION and lane.expect_refusal.byte_length() == 0:
-        return _function_digest(lane, tamper, judged, arrays)
-    return _lane_digest_run(lane, tamper, made, roundtrip, kept, judged)
+        var no_riders = VerifyRiders()  # (a resident lane has no riders: tools/ops/gen_verify_table.py check_riders)
+        return _function_digest(lane, tamper, judged, arrays, no_riders)
+    var none_riders = VerifyRiders()
+    return _lane_digest_run(lane, tamper, made, roundtrip, kept, judged, none_riders)
 
 
 def _lane_digest_run(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
-                     mut judged: VerifyJudged) raises -> String:
+                     mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """`_lane_digest_kept`'s body (the lane's run, a resident lane's inside its scope)."""
     if lane.expect_refusal.byte_length() > 0:
         return _refusal_digest(lane, tamper, made, roundtrip, kept, judged)
     if lane.kind == VERIFY_KIND_FUNCTION:
-        return _function_digest(lane, tamper, judged)
-    return _estimator_digest(lane, tamper, made, roundtrip, kept, judged)
+        return _function_digest_riders(lane, tamper, judged, riders)
+    return _estimator_digest(lane, tamper, made, roundtrip, kept, judged, riders)
 
 
 def _refusal_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
@@ -4772,7 +5001,8 @@ def _refusal_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, m
         if lane.kind == VERIFY_KIND_FUNCTION:
             _ = _function_digest(lane, tamper, inner)
         else:
-            _ = _estimator_digest(lane, tamper, made, roundtrip, fitted, inner)
+            var no_riders = VerifyRiders()  # (a refusal lane has no riders: tools/ops/gen_verify_table.py check_riders)
+            _ = _estimator_digest(lane, tamper, made, roundtrip, fitted, inner, no_riders)
     except error:
         words = String(error)
     _free_handle(fitted)  # (0 unless the run was not refused and kept its state: nothing to round trip)
@@ -4801,11 +5031,12 @@ def _refusal_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, m
     return sha256_hex_text(lane.expect_refusal)
 
 
-def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept: Int) -> VerifyOutcome:
+def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept: Int,
+                mut riders: VerifyRiders) -> VerifyOutcome:
     """`_outcome_run` with its wall time (lane fixtures-fast round 2: VerifyOutcome.ns, two clock reads a lane, the
     form of the peer wait's `perf_counter_ns` below). Never raises."""
     var start = perf_counter_ns()
-    var got = _outcome_run(lane, tamper, made, pool, kept)
+    var got = _outcome_run(lane, tamper, made, pool, kept, riders)
     got.ns = Int(perf_counter_ns() - start)
     if not lane.states_answer():
         # THE ANSWER: a lane that states no expectation is digest only, whatever its run did (listed by the generator
@@ -4854,9 +5085,14 @@ def _multi_driver_lane(lane: VerifyLane) -> Bool:
     return multi_driver_fact(lane, _MULTI_DRIVER_RANKS, MEMBER_ROUTE_COLUMN_HOST).byte_length() == 0
 
 
-def _multi_driver_check(lane: VerifyLane, digest: String) raises:
+def _multi_driver_check(lane: VerifyLane, digest: String, mut riders: VerifyRiders) raises:
     """THE MULTI-DRIVER CHECK of `lane` (the section's note), whose one-device digest is `digest`; raises the words of a
-    difference or of a run that did not spread."""
+    difference or of a run that did not spread. Lane w520-v1 (B3/B5): an owner's riders ride the two-rank run too, and
+    each rider's digest there must be the one the one-device run gave it (`riders.digests`), so a difference that leaves
+    the owner's own digest equal still fails (a forest that differs where 32 scores do not). Audit w520-v1a: such a
+    difference fails THAT RIDER by name (its refusal words, `_rider_outcomes`), as its own lane's check failed it
+    before; a two-rank run that was refused or did not spread fails the owner and every rider (none of their two-rank
+    digests proves anything); the owner's own difference fails the owner (each rider keeps its own comparison)."""
     var variant = lane.copy()
     var device = verify_lane_device(lane)
     var ranks = List[Int](length=_MULTI_DRIVER_RANKS, fill=max(device, 0))
@@ -4867,10 +5103,13 @@ def _multi_driver_check(lane: VerifyLane, digest: String) raises:
     var wide = 0
     var units = 0
     var used = 0
+    var twin = riders.twin()
     try:
         _ = device_plan_log_take()
         _ = device_plan_ranks_take()
-        got = _lane_digest(variant, False, 0)
+        var none = 0
+        var judged = VerifyJudged()  # (the multi-driver run compares digests only)
+        got = _lane_digest_kept(variant, False, 0, _ROUNDTRIP_NOW, none, judged, twin)
         var logged = device_plan_log_take()
         plans = len(logged)
         for p in range(len(logged)):  # small-loop(the plans the run bound: a few)
@@ -4883,19 +5122,132 @@ def _multi_driver_check(lane: VerifyLane, digest: String) raises:
         device_plan_logical_set(0)
         # a refusal of the rerun fails the lane, on every column: which lanes are rerun is decided before the run by
         # the table (`_multi_driver_lane`), never by a refusal's words afterwards
-        raise Error("RuntimeError: " + _WORDS + lane.name + ": the multi-driver run (" + String(_MULTI_DRIVER_RANKS)
-            + " ranks on device " + String(max(device, 0)) + ") was refused: " + String(error))
+        var refused = (String("RuntimeError: ") + _WORDS + lane.name + ": the multi-driver run ("
+            + String(_MULTI_DRIVER_RANKS) + " ranks on device " + String(max(device, 0)) + ") was refused: "
+            + String(error))
+        _riders_refused(refused, riders)  # (audit w520-v1a: their two-rank run is the owner's)
+        raise Error(refused)
     device_plan_logical_set(0)
+    if plans > 0 and not ((wide > 0 and used >= 2) or units >= 2):
+        var narrow = (String("RuntimeError: ") + _WORDS + lane.name + ": the multi-driver run bound " + String(plans)
+            + " device plans and its work reached " + String(used) + " rank(s): the fixture is under the driver's "
+            + "split, so equal digests would prove nothing")
+        _riders_refused(narrow, riders)  # (audit w520-v1a: no rider's equal digest proves anything either)
+        raise Error(narrow)
+    for r in range(len(twin.lanes)):  # small-loop(the owner's riders: a few)
+        # each rider's two-rank digest against the one its one-device run gave (a rider refused there is red already)
+        if (r < len(riders.digests) and r < len(riders.refusals) and riders.refusals[r].byte_length() == 0
+                and twin.digests[r] != riders.digests[r]):
+            var said = String("no digest (") + twin.refusals[r] + ")"
+            if twin.digests[r].byte_length() > 0:
+                said = twin.digests[r].copy()
+            # (the words built first, in a local: no read of `riders` lives while its refusal is written)
+            var words = (String("RuntimeError: ") + _WORDS + twin.lanes[r].name + ": the multi-driver run ("
+                + String(_MULTI_DRIVER_RANKS) + " ranks on device " + String(max(device, 0)) + ") of its owner lane '"
+                + lane.name + "' gave " + said + ", the one-device run " + riders.digests[r])
+            riders.refusals[r] = words^
     if got != digest:
         raise Error("RuntimeError: " + _WORDS + lane.name + ": the multi-driver run (" + String(_MULTI_DRIVER_RANKS)
             + " ranks on device " + String(max(device, 0)) + ") gave " + got + ", the one-device run " + digest)
-    if plans > 0 and not ((wide > 0 and used >= 2) or units >= 2):
-        raise Error("RuntimeError: " + _WORDS + lane.name + ": the multi-driver run bound " + String(plans)
-            + " device plans and its work reached " + String(used) + " rank(s): the fixture is under the driver's "
-            + "split, so equal digests would prove nothing")
 
 
-def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept: Int) -> VerifyOutcome:
+def _riders_refused(words: String, mut riders: VerifyRiders):
+    """Audit w520-v1a: every rider that the one-device run did not already refuse refused with `words` (a check of the
+    owner's run that holds for its riders' calls too: the multi-driver run refused or not spread)."""
+    for r in range(len(riders.refusals)):  # small-loop(the owner's riders: a few)
+        if riders.refusals[r].byte_length() == 0:
+            riders.refusals[r] = words.copy()
+
+
+# ---------------------------------------------------------------- THE CPU ROUTE RERUN (lane w520-v1, 2026-12-20; B2)
+# Was 17 `.cpu` twin lanes: each its twin's source with device='cpu' (some also threaded=False), held to the twin by
+# same_as. Now the device is a value of the one lane (VerifyLane.cpu_rerun_keys): after the lane's untampered digest it
+# runs again with those values set, as THE CPU ROUTE (on a GPU column every device='cpu' state is made by the CPU
+# column's library beside this one through the C functions' forward, and `_made` refuses a GPU library that made it
+# itself), and must give the same digest. On the CPU column device='cpu' is the library's own, so the rerun runs there
+# only when it sets another value too (threaded=False: the single-thread arm, which the old twins ran on every column).
+# Untampered runs only, as the same-run equality was. One length test per lane run for every other lane.
+
+
+def _cpu_rerun_here(lane: VerifyLane) -> Bool:
+    """Whether the lane's CPU route rerun runs on this column (section note)."""
+    if len(lane.cpu_rerun_keys) == 0:
+        return False
+    if not MEMBER_ROUTE_COLUMN_HOST:
+        return True
+    for k in range(len(lane.cpu_rerun_keys)):  # small-loop(the rerun's values: one or two)
+        if lane.cpu_rerun_keys[k] != "device":
+            return True
+    return False
+
+
+def _cpu_rerun_words(lane: VerifyLane) -> String:
+    """The rerun's values in words ("device='cpu', threaded" ...), for its refusals."""
+    var words = String("")
+    for k in range(len(lane.cpu_rerun_keys)):  # small-loop(the rerun's values: one or two)
+        if k > 0:
+            words += ", "
+        words += lane.cpu_rerun_keys[k]
+    return words^
+
+
+def _cpu_rerun_check(lane: VerifyLane, digest: String) raises:
+    """THE CPU ROUTE RERUN of `lane`, whose own digest is `digest` (section note); raises the words of a refusal or of
+    a different digest."""
+    var variant = lane.copy()
+    variant.cpu_rerun_keys = List[String]()
+    variant.cpu_rerun_values = List[SchemaValue]()
+    variant.same_as = String("")
+    variant.cpu_route = VERIFY_CPU_ROUTE_FORWARD
+    var at = lane.cpu_rerun_call
+    if at >= len(variant.calls):
+        raise Error("RuntimeError: " + _WORDS + lane.name + "'s CPU route rerun names call " + String(at) + " of "
+            + String(len(variant.calls)))
+    for k in range(len(lane.cpu_rerun_keys)):  # small-loop(the rerun's values: one or two)
+        # (the names are read from a copy: no borrow of the names lives while the values are written; an if, not a
+        # conditional expression of two lists: audit w520-v1a, the form the rest of this file uses)
+        var names = List[String]()
+        if at < 0:
+            names = variant.keys.copy()
+        else:
+            names = variant.calls[at].keys.copy()
+        var found = -1
+        for i in range(len(names)):  # small-loop(a construction's named values: a few)
+            if names[i] == lane.cpu_rerun_keys[k]:
+                found = i
+        if at < 0:
+            if found >= 0:
+                variant.values[found] = lane.cpu_rerun_values[k].copy()
+            else:
+                variant.keys.append(lane.cpu_rerun_keys[k].copy())
+                variant.values.append(lane.cpu_rerun_values[k].copy())
+        else:
+            if found >= 0:
+                variant.calls[at].values[found] = lane.cpu_rerun_values[k].copy()
+            else:
+                variant.calls[at].keys.append(lane.cpu_rerun_keys[k].copy())
+                variant.calls[at].values.append(lane.cpu_rerun_values[k].copy())
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # a GPU install without the CPU column's library beside it cannot serve device='cpu', and says so (a red
+        # lane, never skipped), as a device='cpu' lane said before
+        var absent = column_forward_cpu_refusal(COLUMN_FORWARD_ABI_VERSION)
+        if absent.byte_length() > 0:
+            raise Error("RuntimeError: " + _WORDS + lane.name + "'s CPU route rerun (" + _cpu_rerun_words(lane)
+                + ") makes a state with device='cpu', which this " + member_route_column_name() + " library serves "
+                + "through the CPU column's library beside it, and this install has none: " + absent)
+    var got = String("")
+    try:
+        got = _lane_digest(variant, False, 0)
+    except error:
+        raise Error("RuntimeError: " + _WORDS + lane.name + ": the CPU route rerun (" + _cpu_rerun_words(lane)
+            + ") was refused: " + String(error))
+    if got != digest:
+        raise Error("RuntimeError: " + _WORDS + lane.name + ": the CPU route rerun (" + _cpu_rerun_words(lane)
+            + ") gave " + got + ", the lane's own run " + digest + "; they must be equal")
+
+
+def _outcome_lane(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept: Int,
+                  mut riders: VerifyRiders) -> VerifyOutcome:
     """Lane `lane` run on this column and compared (module note); never raises: a refusal is the REFUSED outcome with
     its words. `made`: an estimator lane's unfitted state the pool made (its first digest takes it over), 0 none; it
     is freed on every path. `pool`: the run is a pool task's (not the verify's own thread): a round-trip lane's
@@ -4937,27 +5289,33 @@ def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept
                              String("it computes in float64, and the Apple GPU column has no float64"))
     var fitted = 0  # a pool lane's fitted state, kept for its round trip (0 none)
     var judged = VerifyJudged()  # THE ANSWER of the run that gives the digest (UNJUDGED until a check runs)
+    var base_riders = riders.twin()  # lane w520-v1: the riders' untampered digests of a tamper run's baseline
     try:
         var expected = lane.expected.copy()
         var note = String("")
-        if tamper and expected.byte_length() == 0:
-            # no reference yet: the tampered digest is compared with this run's own untampered one (in a pool task
-            # that baseline run keeps no state: its round trip is the lane's next run's); its answer is not this
-            # run's (a tamper run reports its answer UNJUDGED)
+        if tamper and (expected.byte_length() == 0 or riders.owed()):
+            # no reference yet (the owner's, or a rider's): the tampered digest is compared with this run's own
+            # untampered one (in a pool task that baseline run keeps no state: its round trip is the lane's next
+            # run's); its answer is not this run's (a tamper run reports its answer UNJUDGED)
             var first = pending
             pending = 0  # handed over: `_lane_digest_kept` frees it on every path
             var none = 0
             var baseline = VerifyJudged()
-            expected = _lane_digest_kept(lane, False, first, _ROUNDTRIP_SKIP if pool else _ROUNDTRIP_NOW, none,
-                                         baseline)
-            note = String("tamper: compared with this run's untampered digest (no reference recorded)")
+            var untampered = _lane_digest_kept(lane, False, first, _ROUNDTRIP_SKIP if pool else _ROUNDTRIP_NOW, none,
+                                               baseline, base_riders)
+            if expected.byte_length() == 0:
+                expected = untampered^
+                note = String("tamper: compared with this run's untampered digest (no reference recorded)")
         var use = pending
         pending = 0
         var digest = _lane_digest_kept(lane, tamper, use, _ROUNDTRIP_LATER if pool else _ROUNDTRIP_NOW, fitted,
-                                       judged)
+                                       judged, riders)
         kept = fitted
         if not tamper and _multi_driver_lane(lane):
-            _multi_driver_check(lane, digest)   # THE MULTI-DRIVER CHECK (lane w507): two ranks on this one device
+            # THE MULTI-DRIVER CHECK (lane w507): two ranks on this one device (an owner's riders ride it too)
+            _multi_driver_check(lane, digest, riders)
+        if not tamper and _cpu_rerun_here(lane):
+            _cpu_rerun_check(lane, digest)   # THE CPU ROUTE RERUN (lane w520-v1, B2): device='cpu', the same digest
         if not tamper and judged.answer == VERIFY_ANSWER_UNJUDGED and lane.states_answer():
             # the run gave its digest and never reached the outputs its expectations name (a digested call that
             # made a state, a lane whose digest is not its call's): a check that did not run is never a pass
@@ -4973,6 +5331,8 @@ def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept
             got = VerifyOutcome(VERIFY_OUTCOME_DIFFERS, digest^, expected^, note^)
         got.answer = judged.answer
         swap(got.answer_text, judged.text)
+        if len(riders.lanes) > 0:
+            _rider_outcomes(tamper, base_riders, riders)  # lane w520-v1 (B3): each rider under its own name
         return got^
     except error:
         _free_handle(pending)  # not yet handed over (0 once it was)
@@ -4981,7 +5341,32 @@ def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept
         var refused = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), lane.expected.copy(), String(error))
         refused.answer = judged.answer  # UNJUDGED, or WRONG when its check ran first (a refusal lane's words)
         swap(refused.answer_text, judged.text)
+        if len(riders.lanes) > 0:
+            if riders.reached:
+                # audit w520-v1a: the owner was refused after its riders' calls ran (its own call, its round trip, its
+                # multi-driver check): each rider keeps the outcome its own call gave (`_rider_outcomes`; a rider the
+                # multi-driver check found different carries those words), the owner's refusal is the owner's
+                _rider_outcomes(tamper, base_riders, riders)
+            else:
+                # lane w520-v1 (B3): the owner's run was refused before any rider's call (its construction or fit), so
+                # no rider's digest is held (its fit is the owner's)
+                _riders_like(VERIFY_OUTCOME_REFUSED, String("RuntimeError: ") + _WORDS + "its owner lane '"
+                    + lane.name + "' was refused, and this rider's call runs on its fit: " + refused.text, riders)
         return refused^
+
+
+def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kept: Int,
+                 mut riders: VerifyRiders) -> VerifyOutcome:
+    """`_outcome_lane` with the owner's riders (lane w520-v1, THE RIDERS): their results cleared first, and when the
+    owner did not run on this column (NOT_ON_COLUMN, or REFUSED before its run) every rider answers the same, each
+    with its own reference. Never raises."""
+    if len(riders.lanes) > 0:
+        riders.reset()
+        riders.outcomes = List[VerifyOutcome]()
+    var got = _outcome_lane(lane, tamper, made, pool, kept, riders)
+    if len(riders.lanes) > 0 and len(riders.outcomes) == 0:
+        _riders_like(got.outcome, got.text, riders)
+    return got^
 
 
 def _trace_lane(which: Int, name: String, what: StaticString):
@@ -4995,7 +5380,7 @@ def _trace_lane(which: Int, name: String, what: StaticString):
 
 
 def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool, mut kept: Int,
-                  trace: Bool = False) -> VerifyOutcome:
+                  mut riders: VerifyRiders, trace: Bool = False) -> VerifyOutcome:
     """A pool task's lane (module note, PARALLEL PLAN): an estimator lane of a GIL_FREE kind runs here; any other
     lane is left for the serial pass (`deferred`). The kind is known only once a state exists (a construction is safe
     on any thread, capi/mojolearn_core.h THREADS): a GIL_FREE lane's state is the one its digest fits, and a lane
@@ -5016,7 +5401,8 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
     kept = 0
     try:
         if (lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane) or _is_cpu_repeat_here(lane)
-                or _is_cpu_forward_here(lane) or _needs_float64_here(lane) or lane.builds() or lane.resident):
+                or _is_cpu_forward_here(lane) or _needs_float64_here(lane) or lane.builds() or lane.resident
+                or _cpu_rerun_here(lane)):
             # lane VERIFY-COVER: a lane that makes other states first (or gives a grid) runs on the calling thread; a
             # resident lane runs whole inside its scope on the calling thread (its round trip with it); a lane whose
             # states the CPU column's library makes (THE CPU ROUTE on a GPU column: that library's locks, not this
@@ -5034,6 +5420,14 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
             var cm = schema_method_find(called, lane.call_method)
             if cm >= 0 and called.methods[cm].has_state_output():
                 return VerifyOutcome()
+        if len(riders.lanes) > 0:
+            # lane w520-v1 (B3): a rider whose call makes a state is digested through that state's own entries too:
+            # the owner and its riders then run in the serial pass
+            ref owner_class = schema_estimator_ref(index)[]
+            for r in range(len(riders.lanes)):  # small-loop(the owner's riders: a few)
+                var rm = schema_method_find(owner_class, riders.lanes[r].call_method)
+                if rm >= 0 and owner_class.methods[rm].has_state_output():
+                    return VerifyOutcome()
         # lane leftovers-a (rt2 hypothesis (a), the verify run's segmentation fault): CHECK FIRST, CONSTRUCT AFTER. A
         # family whose union capability mask has no MEMBER_GIL_FREE has no kind that may run on a pool thread, so its
         # lane is left to the serial pass before anything is made here (was: every such lane's NEW ran on a pool
@@ -5066,7 +5460,8 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
         deferred = False
         if trace:
             _trace_lane(which, lane.name, "pool fit and digest")
-        var got = _outcome_of(lane, tamper, handle, True, kept)  # `kept`: its fitted state, for the round trip
+        # `kept`: its fitted state, for the round trip
+        var got = _outcome_of(lane, tamper, handle, True, kept, riders)
         if trace:
             _trace_lane(which, lane.name, "pool done")
         return got^
@@ -5100,7 +5495,8 @@ def verify_run_roundtrip(name: String, handle: Int, mut ns: Int) -> String:
 # ---- the run of a built lane (lane verify-parts, 2026-12-09: IN THE FRONT; was the unit's answer)
 
 
-def verify_run_lane(var lane: VerifyLane, ask: VerifyAsk, mut answer: VerifyAnswer, extra: Int) raises:
+def verify_run_lane(var lane: VerifyLane, ask: VerifyAsk, mut answer: VerifyAnswer, extra: Int,
+                    mut riders: VerifyRiders) raises:
     """The front's run of `lane` for `ask` (core/split_verify.mojo THE REQUEST), the lane BUILT by the table that holds
     it (its unit in a split library: core/split_verify.mojo `verify_serve`, VERIFY_ASK_LANE, the only ask a unit
     answers). Once per lane per verify run (or per index question of a document). RUN and POOL never raise: their
@@ -5125,18 +5521,23 @@ def verify_run_lane(var lane: VerifyLane, ask: VerifyAsk, mut answer: VerifyAnsw
         return
     lane.expected = ask.expected.copy()  # the front's index holds the references (core/split_verify.mojo)
     lane.bump = ask.bump
+    for r in range(len(riders.lanes)):  # small-loop(lane w520-v1: the owner's riders take the run's bump)
+        riders.lanes[r].bump = ask.bump
     answer.same_as = lane.same_as.copy()
     if op == VERIFY_ASK_POOL:
         var deferred = True
         var kept = 0
-        answer.outcome = _pool_outcome(lane, ask.which, ask.tamper, deferred, kept, ask.trace)
+        answer.outcome = _pool_outcome(lane, ask.which, ask.tamper, deferred, kept, riders, ask.trace)
         answer.deferred = deferred
         answer.kept = kept
+        if not deferred:
+            swap(answer.more, riders.outcomes)  # lane w520-v1 (B3): the riders' outcomes, in the front's order
         return
     if op == VERIFY_ASK_RUN:
         var none = 0  # (a run on the verify's own thread keeps no state: its round trip ran with it)
-        answer.outcome = _outcome_of(lane, ask.tamper, ask.made, False, none)
+        answer.outcome = _outcome_of(lane, ask.tamper, ask.made, False, none, riders)
         answer.deferred = False
+        swap(answer.more, riders.outcomes)  # lane w520-v1 (B3): the riders' outcomes, in the front's order
         return
     raise Error("RuntimeError: " + _WORDS + "no verify operation " + String(op))
 

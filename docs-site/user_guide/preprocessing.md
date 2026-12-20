@@ -52,7 +52,7 @@ filled = mojolearn.SimpleImputer(strategy="median").fit_transform(gaps)
 ```python
 X = rng.random((1_000, 20), dtype=np.float32)
 y = (X[:, 3] > 0.5).astype(np.int64)
-selector = mojolearn.SelectKBest(mojolearn.f_classif, k=5).fit(X, y)
+selector = mojolearn.SelectKBest(mojolearn.feature_selection.f_classif, k=5).fit(X, y)
 X_small = selector.transform(X)
 print(selector.get_support())
 ```

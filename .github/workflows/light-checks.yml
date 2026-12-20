@@ -75,7 +75,7 @@ jobs:
       - name: Scheduler and checkpoint regressions (CPU only, no bindings)
         run: |
           /tmp/yaml-venv/bin/pip install --quiet pytest==8.3.5 numpy==2.2.6
-          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/tests/test_check_split_seams.py tools/tests/test_check_pipefail_pipes.py tools/tests/test_check_src_mojo_only.py tools/tests/test_identity_math_lint_aliases.py tools/tests/test_check_c_provenance.py
+          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/tests/test_check_split_seams.py tools/tests/test_check_pipefail_pipes.py tools/tests/test_check_python_only_in_adapter.py tools/tests/test_identity_math_lint_aliases.py tools/tests/test_check_c_provenance.py
       # (lane verify-in-core round 3, sub-lane T3, 2026-12-08: the old release gate's measurement smoke test and the
       # light-route release check's test are deleted with those tools)
       - name: Every place that states the package version says capi/VERSION
@@ -115,10 +115,11 @@ jobs:
         # pattern. tools/ops/check_pipefail_pipes.py, one `PIPEFAIL <file>:<line>` per finding; its test runs above
         run: python3 tools/ops/check_pipefail_pipes.py
       - name: Nothing but Mojo sources and the data they read under src/
-        # lane src-no-python (2026-12-09; Andrew: "the core is Mojo only"): tools/ops/check_src_mojo_only.py, one
+        # lane src-no-python (2026-12-09; Andrew: "the core is Mojo only"): the src rule of the one adapter fence
+        # (tools/ops/check_python_only_in_adapter.py --rule src; lane w520-c1 folded check_src_mojo_only.py into it), one
         # `SRC_NOT_MOJO <path>: <why>` line per Python file or other program under src/; its test runs above; the same
         # check as merge_checks.sh `srconly`
-        run: python3 tools/ops/check_src_mojo_only.py
+        run: python3 tools/ops/check_python_only_in_adapter.py --rule src
       - name: Identical code calls the owned math, never raw std.math
         # lane mathlint (2026-12-09): tools/identity_math_lint.py over the .mojo files under src/ (import-root-relative
         # names, as its allow list tools/identity_math_lint_allow.txt writes them): a raw transcendental or sqrt, or a

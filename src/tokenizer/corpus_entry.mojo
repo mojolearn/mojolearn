@@ -206,7 +206,7 @@ def _identity(handle: Int, made: Bool, mut sha: String) raises -> Int:
 def _stored_schedule(handle: Int) raises -> String:
     """A `model` given as a STATE (lane lm1b, after lane LM2): Python's `_expected_vocabulary` reads a trainer's STORED
     data_schedule (never a getter: bindings/lm_corpus_public_native_door.mojo :493-511). A byte-LM trainer's state
-    (family LM_BYTE, kind 0: SmallByteLanguageModelTrainer, LanguageModelTrainer) answers it through its own export
+    (family LM_BYTE, kind 0: LanguageModelTrainer) answers it through its own export
     block, the data_schedule attribute (training/byte_lm_member.mojo LM_B_SCHEDULE, FAMILY+16: its canonical JSON,
     NUL-ended), read once; any other state stores none, which Python reads as None ("" here: no identity). Once per
     call."""

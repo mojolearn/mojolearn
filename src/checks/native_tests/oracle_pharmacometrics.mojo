@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pharmacometrics matrix exponentials against their pinned reference fixtures (lane oracle-G1, 2026-12-04).
 
-`pharmacometrics.expm` and `pharmacometrics.expm_multiply` each have one file under
+`linalg.expm` and `linalg.expm_multiply` each have one file under
 checks/oracle_fixtures/pharmacometrics/ (written once, offline, by tools/oracle/gen_pharmacometrics.py from SciPy). A
 case gives the float32 matrices (row-major, as the door hands them), the initial states, inputs and times; this check
 runs pkpd/pkpd_host_run.mojo `pkpd_expm_host` / `pkpd_expm_affine_host` (the host column of the door's call) and

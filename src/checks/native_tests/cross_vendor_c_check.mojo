@@ -2,7 +2,6 @@
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.cross_vendor.ordered_fold
-# oracle-invariant: mojolearn.cross_vendor.fold_pair
 # oracle-invariant: mojolearn.cross_vendor.state_hash
 # oracle-invariant: mojolearn.cross_vendor.LearningRateTable
 # oracle-invariant: mojolearn.cross_vendor.BatchFeed
@@ -14,7 +13,7 @@ hands it), on the host column, with expectations independent of the code under t
 
   0  ordered_fold of three gradients: 1 + 0.5 + 0.25 = 1.75, 2 + 0.25 + 0.25 = 2.5, -0.25 + 0.25 + 0 = +0 (exact)
   1  ordered_fold with a prefix: [10, 20] + [1, 2] + [3, 4] = [14, 26]
-  2  fold_pair: [1, -2] + [0.5, 2] = [1.5, +0]
+  2  ordered_fold of [total, shard] (the deleted fold_pair): [1, -2] + [0.5, 2] = [1.5, +0]
   3  state_hash: FIPS 180-2 B.2, SHA-256 of the 448-bit message split over parameters, m, v, flags
   4  state_hash without m: Python's KeyError of `state['m']`
   5  LearningRateTable([0.5, 0.25, 0.1], start_step=10): step 11 is 0.25, step 12 float32(0.1), step 13 refused
@@ -35,7 +34,7 @@ from core.member_abi import MemberCall, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP
     MEMBER_OP_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_FAMILY, MEMBER_I32
 from core.result_store import result_at, result_field, result_release
 from core.native_descriptor_call import native_descriptor_error
-from training.cross_vendor_fn_entry import CV_FN_ORDERED_FOLD, CV_FN_FOLD_PAIR, CV_FN_STATE_HASH, CV_FN_ADDRESSES, \
+from training.cross_vendor_fn_entry import CV_FN_ORDERED_FOLD, CV_FN_STATE_HASH, CV_FN_ADDRESSES, \
     CV_FN_INTS, cross_vendor_fn_entry_v1
 from training.cross_vendor_member import _cross_vendor_member, cross_row_json, CV_BLOCK_BATCH, CV_BLOCK_RATE
 from training.cross_vendor_native_run import CrossCoordinatorState
@@ -127,16 +126,14 @@ def _fold_case(which: Int) raises:
         var want: List[Float32] = [14.0, 26.0]
         _same(_total(_entry(CV_FN_ORDERED_FOLD, a, q)), want, "ordered_fold after a prefix")
     else:
+        # (was fold_pair(total, shard), deleted by lane w520-d1, plan NO_DUPLICATES T8: ordered_fold([total, shard]))
         var total: List[Float32] = [1.0, -2.0]
         var shard: List[Float32] = [0.5, 2.0]
-        a[1] = Int(total.unsafe_ptr())
-        a[2] = Int(shard.unsafe_ptr())
-        q[0] = 1
-        q[1] = 2
-        q[9] = 1
-        q[10] = 2
+        table = [Int64(2), Int64(Int(total.unsafe_ptr())), 0, 0, Int64(Int(s2.unsafe_ptr())),
+                 Int64(Int(shard.unsafe_ptr())), 0, 0, Int64(Int(s2.unsafe_ptr()))]
+        a[0] = Int(table.unsafe_ptr())
         var want: List[Float32] = [1.5, 0.0]
-        _same(_total(_entry(CV_FN_FOLD_PAIR, a, q)), want, "fold_pair")
+        _same(_total(_entry(CV_FN_ORDERED_FOLD, a, q)), want, "ordered_fold of [total, shard]")
         _ = len(total)
         _ = len(shard)
     _ = len(table)

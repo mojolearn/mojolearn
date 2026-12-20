@@ -124,7 +124,7 @@
       "init_from": "_KFoldBase",
       "role": "splitter",
       "doc": "Stratified k-fold cross-validator that keeps each group in a single fold.",
-      "signature": ["n_splits", "*", "shuffle", "random_state", "device"],
+      "signature": ["n_splits", "shuffle", "random_state", "*", "device"],
       "words": 18,
       "fixed": {"0": 4},
       "params": [
@@ -442,7 +442,7 @@
       "fixed": {"0": 12},
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
-        {"name": "n_splits", "type": "number", "default": 10, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Number of splits."},
+        {"name": "n_splits", "type": "number", "default": 5, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Number of splits."},
         {"name": "test_size", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"9": 0}}, {"accept": "int", "words": {"9": 1, "10": "value"}}, {"accept": "float", "words": {"9": 2, "10": "value"}}, {"accept": "bool", "words": {"9": 3}}, {"accept": "text", "words": {"9": 3}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float|int|None", "doc": "Fraction or number of groups in the test set. None means the complement of train_size, or 0.2 when both are None."},
         {"name": "train_size", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"11": 0}}, {"accept": "int", "words": {"11": 1, "12": "value"}}, {"accept": "float", "words": {"11": 2, "12": "value"}}, {"accept": "bool", "words": {"11": 3}}, {"accept": "text", "words": {"11": 3}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float|int|None", "doc": "Fraction or number of groups in the training set. None means the complement of test_size."},
         {"name": "random_state", "type": "union", "default": null, "pack": {"split32": 4}, "forms": [{"accept": "none", "words": {"6": 1}}, {"accept": "int"}, {"accept": "bool", "words": {"7": 1}}, {"accept": "float", "words": {"7": 1}}, {"accept": "text", "words": {"7": 1}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split."}

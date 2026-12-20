@@ -428,6 +428,15 @@ def evidence_document(r: VerifyRun) raises -> String:
         # lane fixtures-fast round 2: the lane's wall time (VerifyOutcome.ns); never in the commitment (`commitment_of`
         # names its fields) nor in a comparison
         json_put(doc, cell, String("ns"), json_add_int(doc, r.outcomes[i].ns))
+        # lane w520-v1 (B3): a RIDER's cell names its owner, the lane whose one fit its digested call ran on in THIS run
+        # ("" for every other lane, and for a rider that ran whole: audit w520-v1a, VerifyOutcome.fit_of, was the
+        # index's owner whatever the run did); never in the commitment (`commitment_of` names its fields) nor in a
+        # comparison
+        var owner_name = String("")
+        var owner = r.outcomes[i].fit_of
+        if owner >= 0 and owner < len(lane_names):
+            owner_name = lane_names[owner].copy()
+        json_put(doc, cell, String("fit_of"), json_add_string(doc, owner_name))
         # lane fault-arms (2026-12-09; property rows 37, 39, 40): the lane's ACTIVITY RECORD (launches, bytes, host
         # tasks: core/launch_log.mojo, as JSON text) when the run asked for it (`verify_show_paths`); a plain run's
         # cells have none and stay as they were. Never in the commitment (`commitment_of` names its fields)

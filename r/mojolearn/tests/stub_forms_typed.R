@@ -230,9 +230,9 @@ test_that("cross_vendor.ordered_fold", {
   check(last_record(), list(list("function cross_vendor.ordered_fold", character(0)), list("array prefix", c("rank=1", "shape=3", "sum=6"))))
 })
 
-test_that("cross_vendor.trainer_state_hash", {
-  mojolearn:::cross_vendor$trainer_state_hash(trainer = state)
-  check(last_record(), list(list("function cross_vendor.trainer_state_hash", character(0)), list("value trainer", c("kind=ESTIMATOR"))))
+test_that("cross_vendor.state_hash", {
+  mojolearn:::cross_vendor$state_hash()
+  check(last_record(), list(list("function cross_vendor.state_hash", character(0))))
 })
 
 test_that("lstsq", {
@@ -253,6 +253,11 @@ test_that("sparse_encode", {
 test_that("ensemble.catboost_auto_learning_rate", {
   mojolearn:::ensemble$catboost_auto_learning_rate(loss = "a", n_rows = 0.5, iterations = 0.5, use_best_model = TRUE, boost_from_average = TRUE)
   check(last_record(), list(list("function ensemble.catboost_auto_learning_rate", character(0)), list("value loss", c("kind=TEXT", "text=a")), list("value n_rows", c("kind=FLOAT", "number=0.5")), list("value iterations", c("kind=FLOAT", "number=0.5")), list("value use_best_model", c("kind=BOOL", "number=1")), list("value boost_from_average", c("kind=BOOL", "number=1"))))
+})
+
+test_that("feature_selection.mutual_info_classif", {
+  mojolearn:::feature_selection$mutual_info_classif(X = typed_array(2, 0), y = typed_array(1, 10), copy = FALSE, n_jobs = 2L)
+  check(last_record(), list(list("function feature_selection.mutual_info_classif", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array y", c("rank=1", "shape=3", "sum=36")), list("value copy", c("kind=BOOL", "number=0")), list("value n_jobs", c("kind=INT", "integer=2"))))
 })
 
 test_that("fft.fft", {
@@ -318,11 +323,6 @@ test_that("image.map_coordinates", {
 test_that("image.spline_filter", {
   mojolearn:::image_fns$spline_filter(input = typed_array(1, 0), order = 2L)
   check(last_record(), list(list("function image.spline_filter", character(0)), list("array input", c("rank=1", "shape=3", "sum=6")), list("value order", c("kind=INT", "integer=2"))))
-})
-
-test_that("linalg.numeric_mode", {
-  mojolearn:::linalg$numeric_mode()
-  check(last_record(), list(list("function linalg.numeric_mode", character(0))))
 })
 
 test_that("linalg.profile", {

@@ -117,36 +117,6 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "get_scorer_names",
-      "doc": "The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).",
-      "signature": [],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.msel.functions.v1", "operation": 4, "host": "model_selection/msel_fn_entry.mojo msel_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 12, "floats": 6},
-      "arrays": [],
-      "params": [],
-      "outputs": [
-        {"name": "names", "kind": "data", "dtype": "TEXT", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": {"output": "counts", "at": 0}, "doc": "The names, sorted, each followed by a NUL (the TEXT form)."},
-        {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 1}, "elements": 1, "hidden": true, "doc": "The names' byte count."}
-      ]
-    },
-    {
-      "name": "get_scorer",
-      "doc": "The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.",
-      "signature": ["scoring"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.msel.functions.v1", "operation": 3, "host": "model_selection/msel_fn_entry.mojo msel_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 12, "floats": 6},
-      "result_object": true,
-      "texts": [{"param": "scoring", "address": 0, "length": {"int": 1}}],
-      "arrays": [],
-      "params": [
-        {"name": "scoring", "type": "scorer", "required": true, "default": null, "pack": {"int": 0}, "kind_texts": ["TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "", ""], "stage": "construct", "value": "str|estimator|None", "doc": "A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score)."}
-      ],
-      "outputs": [
-        {"name": "scorer", "kind": "scalar", "dtype": "I64", "result": true, "handle_of": "SPLIT", "given_param": "scoring", "doc": "A make_scorer specification handle (family 57; one get_scorer made is freed by the caller with mojolearn_member_free, one given is the caller's own), or 0 for None."}
-      ],
-      "conformance": {"refusal": {"param": "scoring", "kind": "int", "value": 1, "text": "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric"}, "verify_none": "Its answer is a make_scorer specification handle, a number that differs from run to run, and a specification has no method of its own to digest; make_scorer's lane (a GridSearchCV that reads one) covers the specification it makes."}
-    },
-    {
       "name": "scorer_call",
       "doc": "Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.",
       "note": "lane verify-in-core U3 (2026-12-08): the old package's `_Scorer.__call__` (git 838ad63a2e bindings/mojolearn/model_selection.py:1220, door old door msel_scorer_native_door `msel_scorer_call` :418), which the C library did not serve (make_scorer had no method; the core scored only inside a search). ONE BODY: the scorer's row is the search's (model_selection/msel_scorer_spec.mojo `msel_scorer_spec_resolve`), the response the estimator's own named call (core/member_host_door.mojo `member_host_call_result`), the metric the search's (model_selection/msel_scorer_run.mojo `msel_scorer_value`); core/msel_scorer_call.mojo. scoring takes a make_scorer specification or a scorer name (get_scorer's table), so get_scorer(name)(estimator, X, y) is one call. X is read as float32 (a search's sides are). A language adapter's make_scorer object answers its call through this function (the adapter generators' wiring).",

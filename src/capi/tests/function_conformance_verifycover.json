@@ -91,7 +91,7 @@
       "refusal": null
     },
     {
-      "function": "model_selection.get_scorer_names",
+      "function": "metrics.get_scorer_names",
       "fixture": "lane VERIFY-COVER: no inputs (the sorted scorer names of this library's metrics)",
       "values": [],
       "arrays": [],

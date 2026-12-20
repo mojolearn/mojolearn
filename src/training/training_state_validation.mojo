@@ -11,7 +11,7 @@ def _state_product(a: Int, b: Int) raises -> Int:
 
 
 def training_byte_shape_validate(d: List[Int], chunked: Bool) raises:
-    # Same dimension contract as ByteLanguageModelConfig.__post_init__, without
+    # Same dimension contract as LanguageModelConfig.__post_init__, without
     # selecting the numeric mode of this host boundary's compilation unit.
     if d[1] > 8192 or d[2] != d[3] * d[5] or d[3] % d[4] != 0 or d[5] % 2 != 0:
         raise Error("Byte-LM requires L <= 8192, DM = H*HD, H divisible by KV, and even HD")

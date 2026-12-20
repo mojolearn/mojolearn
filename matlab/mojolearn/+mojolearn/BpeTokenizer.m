@@ -5,7 +5,7 @@ classdef BpeTokenizer < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     ranks_file: A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError (str|None, default null).
+%     ranks_file: A rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present. Required: there is no built-in vocabulary, so omitting it raises ValueError (str|None, default null).
 %     device: Where encoding and decoding run: None on this library's device; every device returns the same ids (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: encode_bytes, encode, encode_batch, decode_bytes, decode, decode_bytes_batch, decode_batch
 %   Fitted attributes (properties): n_vocab, eot_token, vocabulary_source, identity, ENDOFTEXT
@@ -47,11 +47,6 @@ classdef BpeTokenizer < mojolearn.Model
     end
 
     methods (Static)
-        function obj = from_ranks_file(varargin)
-            %FROM_RANKS_FILE  Load a rank file: one rank<TAB>hex_of_token_bytes line per rank, ascending from 0, with all 256 single bytes present.
-            obj = mojolearn.BpeTokenizer(mojolearn.Model.construct_named('BpeTokenizer.from_ranks_file', varargin));
-        end
-
         function obj = from_files(varargin)
             %FROM_FILES  Load the two files of a byte-level BPE vocabulary: encoder.json (token spelling to id) and vocab.bpe (the merge list).
             obj = mojolearn.BpeTokenizer(mojolearn.Model.construct_named('BpeTokenizer.from_files', varargin));

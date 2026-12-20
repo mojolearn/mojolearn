@@ -29,8 +29,8 @@ import sys
 
 #: the core library names and the unit names (tools/ops/capi_wheel.py LIB_RE / UNIT_RE; kept equal by hand: this
 #: script runs from the installed venv with `python -I`, where tools/ops is not importable)
-LIB_RE = re.compile(r"^libmojolearn_core((?:_(?:metal|sm_[0-9]+|gfx[0-9]+)_(?:identical|fast))?\.(?:so|dylib))$")
-UNIT_RE = re.compile(r"^libmojolearn_unit_([a-z]+)((?:_(?:metal|sm_[0-9]+|gfx[0-9]+)_(?:identical|fast))?\.(?:so|dylib))$")
+LIB_RE = re.compile(r"^libmojolearn_core((?:_(?:metal|sm_[0-9]+|gfx[0-9a-f]+)_(?:identical|fast))?\.(?:so|dylib))$")
+UNIT_RE = re.compile(r"^libmojolearn_unit_([a-z]+)((?:_(?:metal|sm_[0-9]+|gfx[0-9a-f]+)_(?:identical|fast))?\.(?:so|dylib))$")
 
 #: the child: load the front, then the unit as the front opens it, then its entry
 CHILD = (

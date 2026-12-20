@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 1066316515275757985
+const SCHEMA_HASH = 55167587563820844
 const _ABI_VERSION = 15
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072,)
@@ -194,6 +194,13 @@ const OD_TYPES = ["None", "IncToDec", "Iter"]
 
 end # module Ensemble
 export Ensemble
+
+"""The public module `FeatureSelection` of the Mojolearn core (Python's `mojolearn.feature_selection`): its functions and constants."""
+module FeatureSelection
+import ..Mojolearn
+
+end # module FeatureSelection
+export FeatureSelection
 
 """The public module `Fft` of the Mojolearn core (Python's `mojolearn.fft`): its functions and constants."""
 module Fft
@@ -462,6 +469,13 @@ import ..Mojolearn
 
 end # module Portfolio
 export Portfolio
+
+"""The public module `Preprocessing` of the Mojolearn core (Python's `mojolearn.preprocessing`): its functions and constants."""
+module Preprocessing
+import ..Mojolearn
+
+end # module Preprocessing
+export Preprocessing
 
 """The public module `Resample` of the Mojolearn core (Python's `mojolearn.resample`): its functions and constants."""
 module Resample
