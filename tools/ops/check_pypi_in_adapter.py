@@ -56,6 +56,8 @@ REASONED = (
     ("pixi.toml", "the one environment manifest pixi reads (the pkg feature's twine; pixi's own pypi-dependencies key)"),
     ("pixi.lock", "generated from pixi.toml"),
     ("CHANGELOG.md", "release history prose"),
+    ("AGENTS.md", "the rule file: part 4's release rules name the channels in prose (2026-12-19: 'TestPyPI is a "
+                  "rehearsal, never a step of the path to PyPI'); rules, never code"),
     ("experiments/*", "removed code kept as patches; never built or run"),
     ("src/training/corpus/*", "third-party text corpus (a word, not the tool)"),
     ("tools/ops/check_pypi_in_adapter.py", "this check"),
