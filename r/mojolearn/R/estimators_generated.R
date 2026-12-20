@@ -630,8 +630,6 @@
 # LEFT: LeavePGroupsOut.get_n_splits: Python's positional keywords (groups) are given by name in R
 # LEFT: PredefinedSplit.split: Python's positional keywords (groups) are given by name in R
 # LEFT: PredefinedSplit.get_n_splits: Python's positional keywords (groups) are given by name in R
-# LEFT: _IterableCV.split: Python's positional keywords (groups) are given by name in R
-# LEFT: _IterableCV.get_n_splits: Python's positional keywords (groups) are given by name in R
 # LEFT: ShuffleSplit.split: Python's positional keywords (groups) are given by name in R
 # LEFT: ShuffleSplit.get_n_splits: Python's positional keywords (groups) are given by name in R
 # LEFT: GroupShuffleSplit.split: Python's positional keywords (groups) are given by name in R
@@ -715,7 +713,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "674415047302512821"
+.ml_schema_hash <- "1066316515275757985"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -1988,9 +1986,6 @@
     methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   PredefinedSplit = list(r_class = "mojolearn_predefined_split", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
-    methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
-    attributes = c()),
-  "_IterableCV" = list(r_class = "mojolearn__iterable_cv", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
     methods = list(split = list(output = "result", shape = NULL, call = "result", pairs = c("train", "test")), get_n_splits = list(output = "result", shape = NULL, call = "result")),
     attributes = c()),
   ShuffleSplit = list(r_class = "mojolearn_shuffle_split", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
@@ -4056,11 +4051,6 @@ leave_p_groups_out <- function(n_groups, ..., device = NULL) {
 # predefined_split: Cross-validator with user-defined folds. (man/predefined_split.Rd)
 predefined_split <- function(test_fold, ..., device = NULL) {
   .ml_model("PredefinedSplit", c(list(test_fold = test_fold, device = device)[c(!missing(test_fold), !missing(device))], .ml_extra("predefined_split", 1L, ...)))
-}
-
-# n_iterable_cv: Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs. (man/n_iterable_cv.Rd)
-n_iterable_cv <- function(cv, ..., device = NULL) {
-  .ml_model("_IterableCV", c(list(cv = cv, device = device)[c(!missing(cv), !missing(device))], .ml_extra("n_iterable_cv", 1L, ...)))
 }
 
 # shuffle_split: Random permutation cross-validator. (man/shuffle_split.Rd)
@@ -7460,7 +7450,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "qini_auc_score" = list(arrays = c("y_true", "uplift", "treatment"), outputs = c(score = "scalar")),
   "check" = list(arrays = c("X", "fit"), outputs = c(value = "data"), lists = c("fit"), texts = list("value" = "json")),
   "recipe" = list(arrays = c("X", "y", "X_test"), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_check_model" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.check_model" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "chem.read_smiles" = list(arrays = c("smiles"), outputs = c(n_molecules = "scalar", atom_ptr = "array", atomic_num = "data", formal_charge = "data", is_aromatic = "data", num_hs = "data", isotope = "data", bond_ptr = "array", bond_begin = "data", bond_end = "data", bond_type = "data")),
   "chem.morgan_fingerprint" = list(arrays = c("molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"), outputs = c(fingerprints = "array", counts = "array")),
   "chem.path_fingerprint" = list(arrays = c("molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"), outputs = c(fingerprints = "array", counts = "array")),
@@ -7477,6 +7467,9 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "conformal.cross_conformal_interval" = list(arrays = c("y_true", "y_pred_oof", "folds", "y_pred_folds", "y_pred"), outputs = c(intervals = "array")),
   "conformal.conformalized_quantile_interval" = list(arrays = c("y_pred_low", "y_pred_high", "y_conformalize", "y_pred_low_conformalize", "y_pred_high_conformalize"), outputs = c(intervals = "array")),
   "conformal.adaptive_conformal_interval" = list(arrays = c("y_true", "y_pred"), outputs = c(y_pred_intervals = "array", alpha = "array")),
+  "conformance_export" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "conformance_validate" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "conformance_diff" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "covariance.empirical_covariance" = list(arrays = c("X"), outputs = c(covariance = "array")),
   "covariance.shrunk_covariance" = list(arrays = c("emp_cov"), outputs = c(shrunk_cov = "array")),
   "covariance.ledoit_wolf" = list(arrays = c("X"), outputs = c(shrunk_cov = "array", shrinkage = "scalar")),
@@ -7494,6 +7487,9 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "randomized_svd" = list(arrays = c("M"), outputs = c(u = "data", s = "data", vt = "data")),
   "sparse_encode" = list(arrays = c("init", "X", "dictionary"), outputs = c(code = "array")),
   "johnson_lindenstrauss_min_dim" = list(arrays = c(), outputs = c(n_components = "scalar")),
+  "diagnostics.activity_begin" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "diagnostics.activity_end" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "diagnostics.mode_policy_mask" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "ensemble.catboost_auto_learning_rate" = list(arrays = c(), outputs = c(learning_rate = "scalar", has_rate = "scalar")),
   "fft.fft" = list(arrays = c("a", "out"), outputs = c(result = "data")),
   "fft.ifft" = list(arrays = c("a", "out"), outputs = c(result = "data")),
@@ -7713,7 +7709,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "model_selection.learning_curve" = list(arrays = c("X", "y", "groups"), outputs = c(train_sizes_abs = "data", train_scores = "data", test_scores = "data", fit_times = "data", score_times = "data")),
   "model_selection.permutation_test_score" = list(arrays = c("X", "y", "groups"), outputs = c(score = "data", permutation_scores = "data", pvalue = "data")),
   "cross_val_score" = list(arrays = c("X", "y", "groups"), outputs = c(scores = "data")),
-  "verify_model" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.model" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "neuralops.gcn_conv" = list(arrays = c("x", "edge_index", "weight", "bias", "edge_weight"), outputs = c(y = "data")),
   "neuralops.gcn_conv_backward" = list(arrays = c("grad_out", "x", "edge_index", "weight", "edge_weight"), outputs = c(grad_x = "data", grad_weight = "data", grad_bias = "data")),
   "neuralops.sage_conv" = list(arrays = c("x", "edge_index", "lin_l_weight", "lin_l_bias", "lin_r_weight"), outputs = c(y = "data")),
@@ -7831,7 +7827,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "mutual_info_regression" = list(arrays = c("X", "y"), outputs = c(mi = "array"), position_params = c("discrete_features")),
   "rankdata" = list(arrays = c("a"), outputs = c(ranks = "data")),
   "rank_genes_groups" = list(arrays = c("X", "groupby"), outputs = c(groups = "data", names = "data", scores = "data", pvals = "data", pvals_adj = "data", logfoldchanges = "data", pts = "data", pts_groups = "data", pts_rest = "data")),
-  "verify_recipe" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.recipe" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "resample.bootstrap" = list(arrays = c("data"), outputs = c(point_estimate = "scalar", distribution = "array", sorted_distribution = "array", standard_error = "scalar", confidence_interval = "array", order_low = "scalar", order_high = "scalar"), lists = c("data"), result_class = list(r_class = "mojolearn_bootstrap_result", parts = list())),
   "resample.permutation_test" = list(arrays = c("x", "y"), outputs = c(statistic = "scalar", null_distribution = "array", pvalue = "scalar", count_less = "scalar", count_greater = "scalar"), result_class = list(r_class = "mojolearn_permutation_test_result", parts = list())),
   "resample.monte_carlo_integrate" = list(arrays = c(), outputs = c(integral = "scalar", mean = "scalar", volume = "scalar", closed_form = "scalar"), result_class = list(r_class = "mojolearn_monte_carlo_result", parts = list())),
@@ -7848,10 +7844,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "numeric_profile_measured" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "digest" = list(arrays = c("value", "items"), outputs = c(value = "data"), lists = c("items"), texts = list("value" = "json")),
   "set_numeric_mode" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "activity_begin" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "activity_end" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "check_verdict" = list(arrays = c("gpu", "cpu"), outputs = c(value = "data"), lists = c("gpu", "cpu"), texts = list("value" = "json")),
-  "mode_policy_mask" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "cite" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "resident_open" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "resident_close" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
@@ -7931,26 +7924,23 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "integrated_brier_score" = list(arrays = c("survival_train", "survival_test", "estimate", "times"), outputs = c(score = "scalar")),
   "kpss_test" = list(arrays = c("y"), outputs = c(stationary = "array", statistic = "array")),
   "select_d" = list(arrays = c("y"), outputs = c(d = "array")),
-  "verify_lanes" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_tamper_test" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_cross_check" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_compare" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_commitment" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_challenge" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_report" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_env" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_check_fixture" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_install_reference" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_identity" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_generation" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_causal_lm" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_graph" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_distributed_program" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_partitioned_program" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "conformance_export" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "conformance_validate" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "conformance_diff" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
-  "verify_show_paths" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json"))
+  "verification.lanes" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.tamper_test" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.cross_check" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.compare" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.commitment" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.challenge" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.report" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.env" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.check_fixture" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.install_reference" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.identity" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.generation" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.causal_lm" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.graph" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.distributed_program" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.partitioned_program" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verification.show_paths" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json"))
 )
 
 astro <- new.env(parent = emptyenv())
@@ -7958,10 +7948,12 @@ bayes <- new.env(parent = emptyenv())
 ecg <- new.env(parent = emptyenv())
 survival <- new.env(parent = emptyenv())
 causal <- new.env(parent = emptyenv())
+verification <- new.env(parent = emptyenv())
 chem <- new.env(parent = emptyenv())
 conformal <- new.env(parent = emptyenv())
 covariance <- new.env(parent = emptyenv())
 cross_vendor <- new.env(parent = emptyenv())
+diagnostics <- new.env(parent = emptyenv())
 ensemble <- new.env(parent = emptyenv())
 fft_fns <- new.env(parent = emptyenv())
 adapters_h5ad <- new.env(parent = emptyenv())
@@ -8208,7 +8200,7 @@ check <- function(estimator, X, ..., method = NULL, fit = NULL, fit_both = FALSE
 recipe <- function(model, X = NULL, y = NULL, ..., data = NULL, fit_params = NULL, X_test = NULL, method = "predict", predict_on = NULL, score = FALSE, digest = TRUE, parameters = FALSE, path = NULL) .ml_function_call("recipe", list(X = X, y = y, X_test = X_test), list(model = model, data = data, fit_params = fit_params, method = method, predict_on = predict_on, score = score, digest = digest, parameters = parameters, path = path)[c(!missing(model), !missing(data), !missing(fit_params), !missing(method), !missing(predict_on), !missing(score), !missing(digest), !missing(parameters), !missing(path))], list(...))
 
 # Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
-verify_check_model <- function(path, ..., inputs = NULL, method = NULL, estimator = NULL, library = NULL, sha256 = NULL) .ml_function_call("verify_check_model", list(), list(path = path, inputs = inputs, method = method, estimator = estimator, library = library, sha256 = sha256)[c(!missing(path), !missing(inputs), !missing(method), !missing(estimator), !missing(library), !missing(sha256))], list(...))
+verification$check_model <- function(path, ..., inputs = NULL, method = NULL, estimator = NULL, library = NULL, sha256 = NULL) .ml_function_call("verification.check_model", list(), list(path = path, inputs = inputs, method = method, estimator = estimator, library = library, sha256 = sha256)[c(!missing(path), !missing(inputs), !missing(method), !missing(estimator), !missing(library), !missing(sha256))], list(...))
 
 # Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
 chem$read_smiles <- function(smiles, ...) .ml_function_call("chem.read_smiles", list(smiles = smiles), list(), list(...))
@@ -8257,6 +8249,15 @@ conformal$conformalized_quantile_interval <- function(y_pred_low, y_pred_high, y
 
 # Adaptive conformal inference (ACI) for a time series of predictions.
 conformal$adaptive_conformal_interval <- function(y_true, y_pred, ..., confidence_level = 0.9, gamma = 0.005, window = NULL, device = NULL) .ml_function_call("conformal.adaptive_conformal_interval", list(y_true = y_true, y_pred = y_pred), list(confidence_level = confidence_level, gamma = gamma, window = window, device = device)[c(!missing(confidence_level), !missing(gamma), !missing(window), !missing(device))], list(...))
+
+# Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
+conformance_export <- function(out, ..., from_card = NULL, force = FALSE) .ml_function_call("conformance_export", list(), list(out = out, from_card = from_card, force = force)[c(!missing(out), !missing(from_card), !missing(force))], list(...))
+
+# Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
+conformance_validate <- function(bundle, ..., report = NULL) .ml_function_call("conformance_validate", list(), list(bundle = bundle, report = report)[c(!missing(bundle), !missing(report))], list(...))
+
+# Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+conformance_diff <- function(bundle, ..., report = NULL, self_check = FALSE, all_lanes = FALSE) .ml_function_call("conformance_diff", list(), list(bundle = bundle, report = report, self_check = self_check, all_lanes = all_lanes)[c(!missing(bundle), !missing(report), !missing(self_check), !missing(all_lanes))], list(...))
 
 # Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.
 covariance$empirical_covariance <- function(X, ..., assume_centered = FALSE) .ml_function_call("covariance.empirical_covariance", list(X = X), list(assume_centered = assume_centered)[c(!missing(assume_centered))], list(...))
@@ -8308,6 +8309,15 @@ sparse_encode <- function(X, dictionary, ..., gram = NULL, cov = NULL, algorithm
 
 # Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
 johnson_lindenstrauss_min_dim <- function(n_samples, ..., eps = 0.1) .ml_function_call("johnson_lindenstrauss_min_dim", list(), list(n_samples = n_samples, eps = eps)[c(!missing(n_samples), !missing(eps))], list(...))
+
+# Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+diagnostics$activity_begin <- function(...) .ml_function_call("diagnostics.activity_begin", list(), list(), list(...))
+
+# Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+diagnostics$activity_end <- function(...) .ml_function_call("diagnostics.activity_end", list(), list(), list(...))
+
+# The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+diagnostics$mode_policy_mask <- function(...) .ml_function_call("diagnostics.mode_policy_mask", list(), list(), list(...))
 
 # The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
 ensemble$catboost_auto_learning_rate <- function(loss, n_rows, iterations, use_best_model, boost_from_average, table = NULL, ...) .ml_function_call("ensemble.catboost_auto_learning_rate", list(), list(loss = loss, n_rows = n_rows, iterations = iterations, use_best_model = use_best_model, boost_from_average = boost_from_average, table = table)[c(!missing(loss), !missing(n_rows), !missing(iterations), !missing(use_best_model), !missing(boost_from_average), !missing(table))], list(...))
@@ -8967,7 +8977,7 @@ model_selection$permutation_test_score <- function(estimator, X, y, ..., groups 
 cross_val_score <- function(estimator, X, y, ..., cv = NULL, scoring = NULL, groups = NULL, n_jobs = NULL, error_score = "raise", device = NULL) .ml_function_call("cross_val_score", list(X = X, y = y, groups = groups), list(estimator = estimator, cv = cv, scoring = scoring, n_jobs = n_jobs, error_score = error_score, device = device)[c(!missing(estimator), !missing(cv), !missing(scoring), !missing(n_jobs), !missing(error_score), !missing(device))], list(...))
 
 # Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
-verify_model <- function(path, ..., inputs = NULL, expect = NULL, numeric_mode = NULL, device = NULL, no_sidecar = FALSE) .ml_function_call("verify_model", list(), list(path = path, inputs = inputs, expect = expect, numeric_mode = numeric_mode, device = device, no_sidecar = no_sidecar)[c(!missing(path), !missing(inputs), !missing(expect), !missing(numeric_mode), !missing(device), !missing(no_sidecar))], list(...))
+verification$model <- function(path, ..., inputs = NULL, expect = NULL, numeric_mode = NULL, device = NULL, no_sidecar = FALSE) .ml_function_call("verification.model", list(), list(path = path, inputs = inputs, expect = expect, numeric_mode = numeric_mode, device = device, no_sidecar = no_sidecar)[c(!missing(path), !missing(inputs), !missing(expect), !missing(numeric_mode), !missing(device), !missing(no_sidecar))], list(...))
 
 # Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters. Positions count from 1 as R counts (given: edge_index); 0 and negative positions are refused.
 neuralops$gcn_conv <- function(x, edge_index, weight, bias = NULL, ..., edge_weight = NULL, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, device = NULL) .ml_function_call("neuralops.gcn_conv", list(x = x, edge_index = edge_index, weight = weight, bias = bias, edge_weight = edge_weight), list(improved = improved, add_self_loops = add_self_loops, normalize = normalize, device = device)[c(!missing(improved), !missing(add_self_loops), !missing(normalize), !missing(device))], list(...))
@@ -9321,7 +9331,7 @@ rankdata <- function(a, method = "average", ..., axis = NULL, nan_policy = "prop
 rank_genes_groups <- function(X, groupby, ..., method = "t-test", reference = "rest", tie_correct = FALSE, corr_method = "benjamini-hochberg", device = NULL, n_genes = NULL, rankby_abs = FALSE, pts = FALSE, groups = "all", estimator = NULL) .ml_function_call("rank_genes_groups", list(X = X, groupby = groupby), list(method = method, reference = reference, tie_correct = tie_correct, corr_method = corr_method, device = device, n_genes = n_genes, rankby_abs = rankby_abs, pts = pts, groups = groups, estimator = estimator)[c(!missing(method), !missing(reference), !missing(tie_correct), !missing(corr_method), !missing(device), !missing(n_genes), !missing(rankby_abs), !missing(pts), !missing(groups), !missing(estimator))], list(...))
 
 # Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
-verify_recipe <- function(recipe, ..., against = NULL, record_out = NULL, tamper_test = FALSE, save = NULL, library = NULL, result_only = FALSE) .ml_function_call("verify_recipe", list(), list(recipe = recipe, against = against, record_out = record_out, tamper_test = tamper_test, save = save, library = library, result_only = result_only)[c(!missing(recipe), !missing(against), !missing(record_out), !missing(tamper_test), !missing(save), !missing(library), !missing(result_only))], list(...))
+verification$recipe <- function(recipe, ..., against = NULL, record_out = NULL, tamper_test = FALSE, save = NULL, library = NULL, result_only = FALSE) .ml_function_call("verification.recipe", list(), list(recipe = recipe, against = against, record_out = record_out, tamper_test = tamper_test, save = save, library = library, result_only = result_only)[c(!missing(recipe), !missing(against), !missing(record_out), !missing(tamper_test), !missing(save), !missing(library), !missing(result_only))], list(...))
 
 # Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
 resample$bootstrap <- function(data, statistic = "mean", n_resamples = 9999, confidence_level = 0.95, method = "percentile", alternative = "two-sided", random_state = 0, q_or_prop = 0.5, r_first = 0, numeric_mode = NULL, paired = TRUE, ..., device = NULL) .ml_function_call("resample.bootstrap", list(data = data), list(statistic = statistic, n_resamples = n_resamples, confidence_level = confidence_level, method = method, alternative = alternative, random_state = random_state, q_or_prop = q_or_prop, r_first = r_first, numeric_mode = numeric_mode, paired = paired, device = device)[c(!missing(statistic), !missing(n_resamples), !missing(confidence_level), !missing(method), !missing(alternative), !missing(random_state), !missing(q_or_prop), !missing(r_first), !missing(numeric_mode), !missing(paired), !missing(device))], list(...))
@@ -9375,17 +9385,8 @@ digest <- function(value, ...) {
 # Set the default numeric mode ('identical' or 'fast'; None keeps it) and return the previous one, as JSON text. A C library is one column and one mode, so its default is its own mode: the mode it serves is accepted ('fast' of an identical library is answered by its identical kernels), 'identical' asked of a fast library is refused naming the identical one, and the previous default returned is this library's mode.
 set_numeric_mode <- function(mode, ...) .ml_function_call("set_numeric_mode", list(), list(mode = mode)[c(!missing(mode))], list(...))
 
-# Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
-activity_begin <- function(...) .ml_function_call("activity_begin", list(), list(), list(...))
-
-# Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
-activity_end <- function(...) .ml_function_call("activity_end", list(), list(), list(...))
-
 # The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
 check_verdict <- function(gpu = NULL, cpu = NULL, ...) .ml_function_call("check_verdict", list(gpu = gpu, cpu = cpu), list(), list(...))
-
-# The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
-mode_policy_mask <- function(...) .ml_function_call("mode_policy_mask", list(), list(), list(...))
 
 # How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string). Its core name is `cite`.
 cite_ <- function(...) .ml_function_call("cite", list(), list(), list(...))
@@ -9625,64 +9626,55 @@ kpss_test <- function(y, d = 0, D = 0, s = 0, pval_threshold = 0.05, return_stat
 select_d <- function(y, D = 0, s = 0, d_max = NULL, pval_threshold = 0.05, ..., device = NULL) .ml_function_call("select_d", list(y = y), list(D = D, s = s, d_max = d_max, pval_threshold = pval_threshold, device = device)[c(!missing(D), !missing(s), !missing(d_max), !missing(pval_threshold), !missing(device))], list(...))
 
 # Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-verify_lanes <- function(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamper = FALSE, smoke = FALSE, out = NULL, as_json = FALSE, units = NULL) .ml_function_call("verify_lanes", list(), list(lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units)[c(!missing(lanes), !missing(profile), !missing(quick), !missing(repeats), !missing(tamper), !missing(smoke), !missing(out), !missing(as_json), !missing(units))], list(...))
+verification$lanes <- function(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamper = FALSE, smoke = FALSE, out = NULL, as_json = FALSE, units = NULL) .ml_function_call("verification.lanes", list(), list(lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units)[c(!missing(lanes), !missing(profile), !missing(quick), !missing(repeats), !missing(tamper), !missing(smoke), !missing(out), !missing(as_json), !missing(units))], list(...))
 
 # Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
-verify_tamper_test <- function(..., lanes = NULL, as_json = FALSE) .ml_function_call("verify_tamper_test", list(), list(lanes = lanes, as_json = as_json)[c(!missing(lanes), !missing(as_json))], list(...))
+verification$tamper_test <- function(..., lanes = NULL, as_json = FALSE) .ml_function_call("verification.tamper_test", list(), list(lanes = lanes, as_json = as_json)[c(!missing(lanes), !missing(as_json))], list(...))
 
 # Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
-verify_cross_check <- function(scope = "default", ..., lanes = NULL, library = NULL, as_json = FALSE) .ml_function_call("verify_cross_check", list(), list(scope = scope, lanes = lanes, library = library, as_json = as_json)[c(!missing(scope), !missing(lanes), !missing(library), !missing(as_json))], list(...))
+verification$cross_check <- function(scope = "default", ..., lanes = NULL, library = NULL, as_json = FALSE) .ml_function_call("verification.cross_check", list(), list(scope = scope, lanes = lanes, library = library, as_json = as_json)[c(!missing(scope), !missing(lanes), !missing(library), !missing(as_json))], list(...))
 
 # Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
-verify_compare <- function(a, b, ..., commitment_a = NULL, commitment_b = NULL, challenge_commitment_a = NULL, challenge_commitment_b = NULL, as_json = FALSE) .ml_function_call("verify_compare", list(), list(a = a, b = b, commitment_a = commitment_a, commitment_b = commitment_b, challenge_commitment_a = challenge_commitment_a, challenge_commitment_b = challenge_commitment_b, as_json = as_json)[c(!missing(a), !missing(b), !missing(commitment_a), !missing(commitment_b), !missing(challenge_commitment_a), !missing(challenge_commitment_b), !missing(as_json))], list(...))
+verification$compare <- function(a, b, ..., commitment_a = NULL, commitment_b = NULL, challenge_commitment_a = NULL, challenge_commitment_b = NULL, as_json = FALSE) .ml_function_call("verification.compare", list(), list(a = a, b = b, commitment_a = commitment_a, commitment_b = commitment_b, challenge_commitment_a = challenge_commitment_a, challenge_commitment_b = challenge_commitment_b, as_json = as_json)[c(!missing(a), !missing(b), !missing(commitment_a), !missing(commitment_b), !missing(challenge_commitment_a), !missing(challenge_commitment_b), !missing(as_json))], list(...))
 
 # Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
-verify_commitment <- function(doc, ...) .ml_function_call("verify_commitment", list(), list(doc = doc)[c(!missing(doc))], list(...))
+verification$commitment <- function(doc, ...) .ml_function_call("verification.commitment", list(), list(doc = doc)[c(!missing(doc))], list(...))
 
 # Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
-verify_challenge <- function(doc, challenge_from_a, challenge_from_b, ...) .ml_function_call("verify_challenge", list(), list(doc = doc, challenge_from_a = challenge_from_a, challenge_from_b = challenge_from_b)[c(!missing(doc), !missing(challenge_from_a), !missing(challenge_from_b))], list(...))
+verification$challenge <- function(doc, challenge_from_a, challenge_from_b, ...) .ml_function_call("verification.challenge", list(), list(doc = doc, challenge_from_a = challenge_from_a, challenge_from_b = challenge_from_b)[c(!missing(doc), !missing(challenge_from_a), !missing(challenge_from_b))], list(...))
 
 # The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
-verify_report <- function(..., as_json = FALSE) .ml_function_call("verify_report", list(), list(as_json = as_json)[c(!missing(as_json))], list(...))
+verification$report <- function(..., as_json = FALSE) .ml_function_call("verification.report", list(), list(as_json = as_json)[c(!missing(as_json))], list(...))
 
 # What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
-verify_env <- function(..., as_json = FALSE) .ml_function_call("verify_env", list(), list(as_json = as_json)[c(!missing(as_json))], list(...))
+verification$env <- function(..., as_json = FALSE) .ml_function_call("verification.env", list(), list(as_json = as_json)[c(!missing(as_json))], list(...))
 
 # Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
-verify_check_fixture <- function(..., expect = NULL, as_json = FALSE) .ml_function_call("verify_check_fixture", list(), list(expect = expect, as_json = as_json)[c(!missing(expect), !missing(as_json))], list(...))
+verification$check_fixture <- function(..., expect = NULL, as_json = FALSE) .ml_function_call("verification.check_fixture", list(), list(expect = expect, as_json = as_json)[c(!missing(expect), !missing(as_json))], list(...))
 
 # Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
-verify_install_reference <- function(produced, confirmed, out, ...) .ml_function_call("verify_install_reference", list(), list(produced = produced, confirmed = confirmed, out = out)[c(!missing(produced), !missing(confirmed), !missing(out))], list(...))
+verification$install_reference <- function(produced, confirmed, out, ...) .ml_function_call("verification.install_reference", list(), list(produced = produced, confirmed = confirmed, out = out)[c(!missing(produced), !missing(confirmed), !missing(out))], list(...))
 
 # Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
-verify_identity <- function(..., lanes = NULL, keep = NULL, repeats = 1, check = FALSE, as_json = FALSE) .ml_function_call("verify_identity", list(), list(lanes = lanes, keep = keep, repeats = repeats, check = check, as_json = as_json)[c(!missing(lanes), !missing(keep), !missing(repeats), !missing(check), !missing(as_json))], list(...))
+verification$identity <- function(..., lanes = NULL, keep = NULL, repeats = 1, check = FALSE, as_json = FALSE) .ml_function_call("verification.identity", list(), list(lanes = lanes, keep = keep, repeats = repeats, check = check, as_json = as_json)[c(!missing(lanes), !missing(keep), !missing(repeats), !missing(check), !missing(as_json))], list(...))
 
 # Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
-verify_generation <- function(..., device = NULL, out, expect = NULL) .ml_function_call("verify_generation", list(), list(device = device, out = out, expect = expect)[c(!missing(device), !missing(out), !missing(expect))], list(...))
+verification$generation <- function(..., device = NULL, out, expect = NULL) .ml_function_call("verification.generation", list(), list(device = device, out = out, expect = expect)[c(!missing(device), !missing(out), !missing(expect))], list(...))
 
 # Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
-verify_causal_lm <- function(..., device = NULL, formats = NULL, output = NULL, compare_left = NULL, compare_right = NULL) .ml_function_call("verify_causal_lm", list(), list(device = device, formats = formats, output = output, compare_left = compare_left, compare_right = compare_right)[c(!missing(device), !missing(formats), !missing(output), !missing(compare_left), !missing(compare_right))], list(...))
+verification$causal_lm <- function(..., device = NULL, formats = NULL, output = NULL, compare_left = NULL, compare_right = NULL) .ml_function_call("verification.causal_lm", list(), list(device = device, formats = formats, output = output, compare_left = compare_left, compare_right = compare_right)[c(!missing(device), !missing(formats), !missing(output), !missing(compare_left), !missing(compare_right))], list(...))
 
 # Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
-verify_graph <- function(..., vendor = NULL, expect = NULL, out = NULL, as_json = FALSE) .ml_function_call("verify_graph", list(), list(vendor = vendor, expect = expect, out = out, as_json = as_json)[c(!missing(vendor), !missing(expect), !missing(out), !missing(as_json))], list(...))
+verification$graph <- function(..., vendor = NULL, expect = NULL, out = NULL, as_json = FALSE) .ml_function_call("verification.graph", list(), list(vendor = vendor, expect = expect, out = out, as_json = as_json)[c(!missing(vendor), !missing(expect), !missing(out), !missing(as_json))], list(...))
 
 # Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
-verify_distributed_program <- function(..., compare = NULL, output = NULL) .ml_function_call("verify_distributed_program", list(), list(compare = compare, output = output)[c(!missing(compare), !missing(output))], list(...))
+verification$distributed_program <- function(..., compare = NULL, output = NULL) .ml_function_call("verification.distributed_program", list(), list(compare = compare, output = output)[c(!missing(compare), !missing(output))], list(...))
 
 # Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
-verify_partitioned_program <- function(..., compare = NULL, output = NULL) .ml_function_call("verify_partitioned_program", list(), list(compare = compare, output = output)[c(!missing(compare), !missing(output))], list(...))
-
-# Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
-conformance_export <- function(out, ..., from_card = NULL, force = FALSE) .ml_function_call("conformance_export", list(), list(out = out, from_card = from_card, force = force)[c(!missing(out), !missing(from_card), !missing(force))], list(...))
-
-# Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
-conformance_validate <- function(bundle, ..., report = NULL) .ml_function_call("conformance_validate", list(), list(bundle = bundle, report = report)[c(!missing(bundle), !missing(report))], list(...))
-
-# Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
-conformance_diff <- function(bundle, ..., report = NULL, self_check = FALSE, all_lanes = FALSE) .ml_function_call("conformance_diff", list(), list(bundle = bundle, report = report, self_check = self_check, all_lanes = all_lanes)[c(!missing(bundle), !missing(report), !missing(self_check), !missing(all_lanes))], list(...))
+verification$partitioned_program <- function(..., compare = NULL, output = NULL) .ml_function_call("verification.partitioned_program", list(), list(compare = compare, output = output)[c(!missing(compare), !missing(output))], list(...))
 
 # Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
-verify_show_paths <- function(lanes = NULL, ..., out = NULL, from_doc = NULL, as_json = FALSE) .ml_function_call("verify_show_paths", list(), list(lanes = lanes, out = out, from_doc = from_doc, as_json = as_json)[c(!missing(lanes), !missing(out), !missing(from_doc), !missing(as_json))], list(...))
+verification$show_paths <- function(lanes = NULL, ..., out = NULL, from_doc = NULL, as_json = FALSE) .ml_function_call("verification.show_paths", list(), list(lanes = lanes, out = out, from_doc = from_doc, as_json = as_json)[c(!missing(lanes), !missing(out), !missing(from_doc), !missing(as_json))], list(...))
 
 chem$DESCRIPTOR_NAMES <- c("MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeteroatoms", "RingCount", "NumHDonors", "NumHAcceptors", "NHOHCount", "NOCount", "NumRotatableBonds", "TPSA", "NumValenceElectrons")  # The columns of molecular_descriptors, in order (RDKit's descriptor names).
 astro$GM_EARTH <- 398600441800000.0  # The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84).
@@ -9738,10 +9730,12 @@ lockEnvironment(bayes, bindings = TRUE)
 lockEnvironment(ecg, bindings = TRUE)
 lockEnvironment(survival, bindings = TRUE)
 lockEnvironment(causal, bindings = TRUE)
+lockEnvironment(verification, bindings = TRUE)
 lockEnvironment(chem, bindings = TRUE)
 lockEnvironment(conformal, bindings = TRUE)
 lockEnvironment(covariance, bindings = TRUE)
 lockEnvironment(cross_vendor, bindings = TRUE)
+lockEnvironment(diagnostics, bindings = TRUE)
 lockEnvironment(ensemble, bindings = TRUE)
 lockEnvironment(fft_fns, bindings = TRUE)
 lockEnvironment(adapters_h5ad, bindings = TRUE)

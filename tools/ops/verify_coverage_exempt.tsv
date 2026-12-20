@@ -13,28 +13,28 @@ LanguageModelTrainer.from_checkpoint_bytes	covered-by:identity.cover2.byte-lm.fr
 TensorInfo	helper	A record of one tensor's dtype, shape and byte range read from a weight file's header (Checkpoint.info / SafetensorsFile.info): no arithmetic; the Checkpoint.read and SafetensorsFile.read lanes read the same header to find the bytes they digest.
 check	verification-tool	Runs one method on this library and the CPU column's library and compares the answers: the verify's own cross-column comparison.
 check_verdict	verification-tool	The verdict of check(): a byte comparison of two libraries' outputs, no arithmetic a device could change.
-recipe	verification-tool	Describes how a model is made, as a recipe verify_recipe fits on every device: a description, no computation.
-verify_recipe	verification-tool	Fits a recipe on this library and compares it bit for bit: the verify itself.
-verify_model	verification-tool	The verify of a saved model file: the verify itself.
-verify_check_model	verification-tool	The verify of a saved model file against its recorded digest: the verify itself.
+recipe	verification-tool	Describes how a model is made, as a recipe verification.recipe fits on every device: a description, no computation.
+verification.recipe	verification-tool	Fits a recipe on this library and compares it bit for bit: the verify itself.
+verification.model	verification-tool	The verify of a saved model file: the verify itself.
+verification.check_model	verification-tool	The verify of a saved model file against its recorded digest: the verify itself.
 models.verify_catalog_entry	verification-tool	Verifies an exported catalog model on explicit inputs against its recorded digest (megabyte ONNX artifacts); identity.models-catalog.mnist-12-run runs the same import and run on the shipped mnist-12 model.
-verify_lanes	verification-tool	The verify's lane list.
-verify_tamper_test	verification-tool	The verify's tamper run (every lane with one input word moved must differ).
-verify_cross_check	verification-tool	The verify's cross-column comparison.
-verify_compare	verification-tool	The verify's comparison of two reports.
-verify_commitment	verification-tool	The verify's commitment of a report (a digest of its digests).
-verify_challenge	verification-tool	The verify's challenge protocol over a commitment.
-verify_report	verification-tool	The verify's report document.
-verify_env	verification-tool	The verify's record of its environment.
-verify_check_fixture	verification-tool	Checks a verify fixture's bytes against its recorded digest.
-verify_install_reference	verification-tool	Installs a recorded reference for the verify.
-verify_identity	verification-tool	The verify's identity run.
-verify_generation	verification-tool	The verify's generation command (its lanes are identity.hf-causal-lm-*).
-verify_causal_lm	verification-tool	The verify's causal-LM command (its lanes are identity.hf-causal-lm-*).
-verify_graph	verification-tool	The verify's graph command (its lanes are the graph. lanes of core/schema/verify_lanes.json).
-verify_distributed_program	verification-tool	The verify's distributed-program command (its lanes are the distributed. lanes).
-verify_partitioned_program	verification-tool	The verify's partitioned-program command (its lanes are the partitioned. lanes).
-verify_show_paths	verification-tool	Prints the verify's paths.
+verification.lanes	verification-tool	The verify's lane list.
+verification.tamper_test	verification-tool	The verify's tamper run (every lane with one input word moved must differ).
+verification.cross_check	verification-tool	The verify's cross-column comparison.
+verification.compare	verification-tool	The verify's comparison of two reports.
+verification.commitment	verification-tool	The verify's commitment of a report (a digest of its digests).
+verification.challenge	verification-tool	The verify's challenge protocol over a commitment.
+verification.report	verification-tool	The verify's report document.
+verification.env	verification-tool	The verify's record of its environment.
+verification.check_fixture	verification-tool	Checks a verify fixture's bytes against its recorded digest.
+verification.install_reference	verification-tool	Installs a recorded reference for the verify.
+verification.identity	verification-tool	The verify's identity run.
+verification.generation	verification-tool	The verify's generation command (its lanes are identity.hf-causal-lm-*).
+verification.causal_lm	verification-tool	The verify's causal-LM command (its lanes are identity.hf-causal-lm-*).
+verification.graph	verification-tool	The verify's graph command (its lanes are the graph. lanes of core/schema/verify_lanes.json).
+verification.distributed_program	verification-tool	The verify's distributed-program command (its lanes are the distributed. lanes).
+verification.partitioned_program	verification-tool	The verify's partitioned-program command (its lanes are the partitioned. lanes).
+verification.show_paths	verification-tool	Prints the verify's paths.
 conformance_export	verification-tool	Exports the conformance cases (test data, no computation).
 conformance_validate	verification-tool	Validates a conformance export.
 conformance_diff	verification-tool	Compares two conformance exports.
@@ -47,14 +47,14 @@ runtime_report	describes-library	This library's runtime report (column, vendor, 
 numeric_profile	describes-library	This library's active numeric profile.
 numeric_profiles	describes-library	The numeric profiles this library offers.
 numeric_profile_measured	describes-library	The measured numeric profile of this library's column.
-mode_policy_mask	describes-library	This library's mode policy words.
+diagnostics.mode_policy_mask	describes-library	This library's mode policy words.
 linalg.profile	describes-library	Answers the loaded library's column and kernel: differs by column by design.
 linalg_fast.has_bf16	describes-library	Whether this column carries the fast BF16 GEMM: differs by column by design.
 linalg.require_identical	helper	A mode guard: refuses unless this library is the identical build; no output and no arithmetic (every identical library accepts it, which every verify run is).
 set_numeric_mode	process-state	Sets this process's numeric mode.
 set_numeric_profile	process-state	Sets this process's numeric profile (identity.numeric-profile.unknown-refused checks its refusal).
-activity_begin	process-state	Starts this process's activity record.
-activity_end	process-state	Ends this process's activity record and answers it.
+diagnostics.activity_begin	process-state	Starts this process's activity record.
+diagnostics.activity_end	process-state	Ends this process's activity record and answers it.
 resident_open	process-state	Opens a resident scope on this thread (the resident lanes run inside one: identity.*.resident, VerifyLane.resident).
 resident_close	process-state	Closes this thread's resident scope.
 resident_stats	process-state	Answers this thread's resident scope's counters.

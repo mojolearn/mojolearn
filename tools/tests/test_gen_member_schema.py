@@ -2190,3 +2190,40 @@ def test_a_method_output_s_manifest_marks_nonfinite_and_may_be_none_from_the_sch
     assert steps["may_be_none"] is True and device["may_be_none"] is True and "may_be_none" not in kind
     plain = gen.manifest_output({"name": "y", "dtype": "F32", "doc": "The answer."})
     assert "nonfinite" not in plain and "may_be_none" not in plain
+
+
+# ---- audit w513a: an estimator the schema marks "internal" (the core makes it; no public name)
+
+def test_internal_estimators_are_the_complement_of_the_public_ones():
+    a, b, c = {"name": "A"}, {"name": "_B", "internal": "made by the core"}, {"name": "C"}
+    assert gen.public_estimators([a, b, c]) == [a, c]
+    assert gen.internal_estimators([a, b, c]) == [b]
+    with pytest.raises(gen.SchemaError, match="internal is the one sentence"):
+        gen.public_estimators([{"name": "_D", "internal": ""}])
+    with pytest.raises(gen.SchemaError, match="internal is the one sentence"):
+        gen.internal_estimators([{"name": "_D", "internal": True}])
+
+
+def test_the_repository_internal_estimator_is_counted_by_no_public_set():
+    # the manifest, the C estimators header (MOJOLEARN_ESTIMATOR_COUNT) and the C enumeration (mojolearn_estimator_count
+    # / _name: SCHEMA_PUBLIC_ESTIMATOR_COUNT, schema_public_index) describe ONE set, the public classes; the table keeps
+    # the internal ones (the core makes `_IterableCV` from explicit folds) and capi/tests/internal_estimators.json gives
+    # the verify table their manifest entries
+    estimators, digest = gen.load()
+    public = gen.public_estimators(estimators)
+    internal = gen.internal_estimators(estimators)
+    assert [e["name"] for e in internal] == ["_IterableCV"]
+    assert len(public) + len(internal) == len(estimators)
+    names = [e["name"] for e in gen.manifest_estimators(estimators)["estimators"]]
+    assert "_IterableCV" not in names and len(names) == len(public)
+    assert [e["name"] for e in gen.manifest_estimators(estimators, internal=True)["estimators"]] == ["_IterableCV"]
+    header = gen.c_text(estimators, digest)
+    assert "#define MOJOLEARN_ESTIMATOR_COUNT %d\n" % len(public) in header and "_IterableCV" not in header
+    table = gen.mojo_text(estimators, digest)
+    assert "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(estimators) in table
+    assert "comptime SCHEMA_PUBLIC_ESTIMATOR_COUNT = %d\n" % len(public) in table
+    at = [i for i, e in enumerate(estimators) if e.get("internal") is None]
+    digits = "".join("%04d" % i for i in at)
+    assert digits in "".join(re.findall(r'"([0-9]*)"', table.split("comptime _PUBLIC_INDEX", 1)[1].split("\n\n", 1)[0]))
+    doc = json.loads(gen.internal_text(estimators, digest))
+    assert doc["schema_hash"] == digest and [e["name"] for e in doc["estimators"]] == ["_IterableCV"]

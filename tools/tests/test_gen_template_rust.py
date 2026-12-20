@@ -562,10 +562,10 @@ def test_construct_with_needs_no_rust_form_of_its_method():
 
 
 def test_a_core_name_that_is_no_type_name_is_its_camel_case():
-    # lane left-rust: the core's make_scorer and the private _IterableCV are the structs MakeScorer and IterableCV (as
-    # Go's type_name), every C literal and the members' Python name still the core's (was NOT OFFERED: "no Rust type
-    # name")
-    for core, struct in (("make_scorer", "MakeScorer"), ("_IterableCV", "IterableCV")):
+    # lane left-rust: the core's make_scorer is the struct MakeScorer (as Go's type_name), every C literal and the
+    # members' Python name still the core's (was NOT OFFERED: "no Rust type name"); lane w513: the private _IterableCV
+    # case is gone with the class's public name
+    for core, struct in (("make_scorer", "MakeScorer"),):
         text = text_of(estimator([], name=core, role="spec", model_file=False))
         assert "// LEFT" not in text and "no Rust type name" not in text, core
         assert "    %s,\n" % struct in text and "    %sBuilder, c\"%s\", plain" % (struct, core) in text, core

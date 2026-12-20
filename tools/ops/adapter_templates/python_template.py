@@ -773,9 +773,9 @@ def python_offered(plans):
     for e in estimators:
         name = e["name"]
         try:
-            # (lane parity-wiring round 2, parity-large-c W6: a class origin/main kept private, `_IterableCV`, keeps its
-            # one leading underscore, as attribute_identifier keeps an attribute's; a dunder is still refused)
-            attribute_identifier(name) if name.startswith("_") else identifier(name, "the estimator")
+            # (lane w513: the one private class, `_IterableCV`, is no public name now (its schema says "internal"; the
+            # manifest leaves it out), so its leading-underscore branch is gone: an estimator name is an identifier)
+            identifier(name, "the estimator")
             if name in RUNTIME_NAMES or name in modules:
                 raise Refused("the name %s is the package's" % name)
             if name in seen:
@@ -3491,22 +3491,22 @@ def verify_lines(verify, top_level):
 
 
 #: core-verify-commands W-VC4: the old `python -m mojolearn` commands and the core function each runs. `verify` alone is
-#: verify_lanes; a selector flag of `verify` picks another function and takes its first positional values (the old form).
-CLI_COMMANDS = (("env", "verify_env"), ("check-fixture", "verify_check_fixture"),
-                ("install-reference", "verify_install_reference"), ("identity", "verify_identity"),
-                ("verify-model", "verify_model"), ("verify-generation", "verify_generation"),
-                ("verify-causal-lm", "verify_causal_lm"), ("verify-graph", "verify_graph"),
-                ("verify-distributed-program", "verify_distributed_program"),
-                ("verify-partitioned-program", "verify_partitioned_program"),
+#: verification.lanes; a selector flag of `verify` picks another function and takes its first positional values (the old form).
+CLI_COMMANDS = (("env", "verification.env"), ("check-fixture", "verification.check_fixture"),
+                ("install-reference", "verification.install_reference"), ("identity", "verification.identity"),
+                ("verify-model", "verification.model"), ("verify-generation", "verification.generation"),
+                ("verify-causal-lm", "verification.causal_lm"), ("verify-graph", "verification.graph"),
+                ("verify-distributed-program", "verification.distributed_program"),
+                ("verify-partitioned-program", "verification.partitioned_program"),
                 ("conformance export", "conformance_export"), ("conformance validate", "conformance_validate"),
                 ("conformance diff", "conformance_diff"))
-CLI_SELECTORS = (("--tamper-test", "verify_tamper_test", 0), ("--cross-check", "verify_cross_check", 1),
-                 ("--compare", "verify_compare", 2), ("--commitment", "verify_commitment", 1),
-                 ("--challenge", "verify_challenge", 1), ("--report", "verify_report", 0),
-                 ("--recipe", "verify_recipe", 1), ("--show-paths", "verify_show_paths", 0),
+CLI_SELECTORS = (("--tamper-test", "verification.tamper_test", 0), ("--cross-check", "verification.cross_check", 1),
+                 ("--compare", "verification.compare", 2), ("--commitment", "verification.commitment", 1),
+                 ("--challenge", "verification.challenge", 1), ("--report", "verification.report", 0),
+                 ("--recipe", "verification.recipe", 1), ("--show-paths", "verification.show_paths", 0),
                  # audit deleted-api-audit P1: the old `verify --check MODEL [--inputs F] [--method M] [--estimator C]`
-                 # (v0.9.0 __main__.py:376-445), the core's verify_check_model (recipe/check_model_entry.mojo)
-                 ("--check", "verify_check_model", 1))
+                 # (v0.9.0 __main__.py:376-445), the core's verification.check_model (recipe/check_model_entry.mojo)
+                 ("--check", "verification.check_model", 1))
 #: an option whose old flag is not its param's name (W-VC4)
 CLI_FLAGS = {"as_json": "--json", "challenge_from_a": "--challenge-from", "from_doc": "--from"}
 #: `verify --coverage` prints the core's coverage listing (verify_coverage). (lane w520-d1, plan NO_DUPLICATES T16: the
@@ -3520,8 +3520,13 @@ def main_py(plans):
     Nothing is decided here: the core runs and judges everything."""
     by_path = {f["path"]: f for f in _plans_of(plans)["functions"]}
     specs = {}
-    for _cmd, path in CLI_COMMANDS + tuple((s[1], s[1]) for s in CLI_SELECTORS) + (("verify", "verify_lanes"),):
+    for _cmd, path in CLI_COMMANDS + tuple((s[1], s[1]) for s in CLI_SELECTORS) + (("verify", "verification.lanes"),):
         f = by_path.get(path)
+        if f is None and by_path:
+            # audit w513a: a command whose function path is in no manifest (a rename the table missed) is refused
+            # HERE, loudly; it was left out of COMMANDS, so the command vanished from the command line unseen. (A
+            # manifest of no functions, a template test's, has no commands at all.)
+            raise ValueError("python -m mojolearn: the command for %s names no function of the manifest" % path)
         if f is None or f.get("c_pending"):
             continue
         positional = [s["name"] for s in f.get("signature", []) if not s.get("keyword_only") and not s.get("array")]
@@ -3558,7 +3563,7 @@ def main_py(plans):
            "    for name, kind, positional in SPECS[path]:",
            "        if name == 'challenge_from_b':",
            "            continue  # (--challenge-from A B fills both)",
-           "        if positional and path == 'verify_show_paths':",
+           "        if positional and path == 'verification.show_paths':",
            "            # `verify --show-paths [LANES]`: the one positional that may be left out (every lane)",
            "            parser.add_argument(name, nargs='?', default=None, type=str)",
            "        elif positional:",
@@ -3569,7 +3574,7 @@ def main_py(plans):
            "            parser.add_argument(FLAGS.get(name, '--' + name.replace('_', '-')), dest=name, action='store_true',",
            "                                default=None)",
            "        else:",
-           "            flag = FLAGS.get(name, '--json-out' if (name == 'out' and path == 'verify_lanes') else",
+           "            flag = FLAGS.get(name, '--json-out' if (name == 'out' and path == 'verification.lanes') else",
            "                             '--' + name.replace('_', '-'))",
            "            parser.add_argument(flag, dest=name, type=int if kind == 'int' else str, default=None)",
            "    given = {k: v for k, v in vars(parser.parse_args(argv)).items() if v is not None}",
@@ -3654,7 +3659,7 @@ def main_py(plans):
            "    if command == 'verify':",
            "        if '--coverage' in rest:",
            "            return _coverage()",
-           "        path = 'verify_lanes'",
+           "        path = 'verification.lanes'",
            "        for flag, target, nargs in SELECTORS:",
            "            if flag in rest:",
            "                k = rest.index(flag)",
@@ -3669,7 +3674,10 @@ def main_py(plans):
            "        print('%s: %s is not served by this library' % (prog, path), file=sys.stderr)",
            "        return 2",
            "    first, given = _parse('%s %s' % (prog, command), path, rest)",
-           "    answer = getattr(_F, path)(*first, **given)",
+           # lane w513: a path names its module ("verification.lanes"; "" the package's own, conformance_export): the
+           # function is FUNCTIONS[module][name], whatever its def is called in _generated_functions.py
+           "    module, _dot, name = path.rpartition('.')",
+           "    answer = _F.FUNCTIONS[module][name](*first, **given)",
            "    if isinstance(answer, (str, bytes, bytearray)):",
            "        answer = json.loads(answer)",
            "    lines = answer.get('lines') if isinstance(answer, dict) else None",
@@ -3678,7 +3686,7 @@ def main_py(plans):
            "        return 0",
            "    print('\\n'.join(str(x) for x in lines))",
            "    code = int(answer.get('exit', 0) or 0)",
-           "    if command == 'verify' and path == 'verify_lanes' and code == 0:",
+           "    if command == 'verify' and path == 'verification.lanes' and code == 0:",
            "        print('To cite this run: %s --cite' % prog)",
            "    return code", "", "",
            "if __name__ == '__main__':",

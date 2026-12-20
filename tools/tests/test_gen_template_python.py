@@ -9,6 +9,7 @@ build, no library, no core: pure functions of their inputs.
 
 The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
 """
+import json
 import sys
 from pathlib import Path
 
@@ -781,3 +782,66 @@ def test_a_class_with_a_model_file_takes_its_own_load_constructor():
     est, left = offered(manifest(seq, load))
     assert not any(name == "Seq.load" for name, _m, _why in left), left
     assert "    def load(cls, path, numeric_mode=" in estimators_text(manifest(seq, load))
+
+
+# ---- audit w513a: python -m mojolearn after the verify functions moved into the module `verification`
+
+#: the command words and selector flags (with how many values each takes) of v0.9.1's `python -m mojolearn`, byte for
+#: byte: the move renames library functions only, never a command, an argument or an exit code
+OLD_CLI_WORDS = ("env", "check-fixture", "install-reference", "identity", "verify-model", "verify-generation",
+                 "verify-causal-lm", "verify-graph", "verify-distributed-program", "verify-partitioned-program",
+                 "conformance export", "conformance validate", "conformance diff")
+OLD_CLI_FLAGS = (("--tamper-test", 0), ("--cross-check", 1), ("--compare", 2), ("--commitment", 1),
+                 ("--challenge", 1), ("--report", 0), ("--recipe", 1), ("--show-paths", 0), ("--check", 1))
+#: the 20 verify functions, each `verification.<name>` (was the top-level `verify_<name>`)
+VERIFICATION_NAMES = ("causal_lm", "challenge", "check_fixture", "check_model", "commitment", "compare", "cross_check",
+                      "distributed_program", "env", "generation", "graph", "identity", "install_reference", "lanes",
+                      "model", "partitioned_program", "recipe", "report", "show_paths", "tamper_test")
+
+
+def _schema_function_paths():
+    """Every public function path of src/core/schema/functions/*.json (its file's module, a dot, its name)."""
+    out = set()
+    for path in sorted((ROOT / "src" / "core" / "schema" / "functions").glob("*.json")):
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        module = doc.get("module") or ""
+        out |= {(module + "." if module else "") + f["name"] for f in doc.get("functions") or [] if isinstance(f, dict)}
+    return out
+
+
+def test_the_command_words_are_unchanged_and_every_command_names_a_schema_function():
+    assert tuple(c for c, _p in pt.CLI_COMMANDS) == OLD_CLI_WORDS
+    assert tuple((s[0], s[2]) for s in pt.CLI_SELECTORS) == OLD_CLI_FLAGS
+    targets = [p for _c, p in pt.CLI_COMMANDS] + [s[1] for s in pt.CLI_SELECTORS] + ["verification.lanes"]
+    paths = _schema_function_paths()
+    assert [p for p in targets if p not in paths] == []
+    moved = [p for p in targets if not p.startswith("conformance_")]
+    assert all(p.startswith("verification.") for p in moved), moved
+
+
+def test_no_verify_function_keeps_its_old_top_level_spelling():
+    paths = _schema_function_paths()
+    for name in VERIFICATION_NAMES:
+        assert "verification." + name in paths, name
+        assert "verify_" + name not in paths, name
+    for name in ("activity_begin", "activity_end", "mode_policy_mask"):
+        assert "diagnostics." + name in paths and name not in paths, name
+    assert "models.verify_catalog_entry" in paths  # stays where it is
+
+
+def test_a_command_whose_function_is_missing_is_refused_loudly():
+    # (a rename the table missed made the command vanish from the command line unseen)
+    with pytest.raises(ValueError, match="names no function of the manifest"):
+        pt.main_py(manifest(estimator(), functions=[function("other")]))
+
+
+def test_the_dispatch_reads_the_function_by_module_and_name():
+    # FUNCTIONS[module][name]: "verification.lanes" under "verification", "conformance_export" under the package ("")
+    paths = sorted(_schema_function_paths())
+    functions = [function(p.rsplit(".", 1)[-1], path=p, module=p.rsplit(".", 1)[0] if "." in p else "")
+                 for p in paths if p.startswith("verification.") or p.startswith("conformance_")]
+    text = pt.main_py(manifest(estimator(), functions=functions))
+    compile(text, "__main__.py", "exec")
+    assert "    module, _dot, name = path.rpartition('.')" in text
+    assert "    answer = _F.FUNCTIONS[module][name](*first, **given)" in text
+    assert "'verify-model'" in text and "'verification.model'" in text and "'verification.tamper_test'" in text

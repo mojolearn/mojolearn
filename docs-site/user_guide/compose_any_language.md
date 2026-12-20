@@ -37,7 +37,7 @@ in the core on every device.
 ## Recipes
 
 A recipe is a JSON file that says what to build, on which data, and what to compare. Every language runs the
-same recipe through the core's `verify_recipe`:
+same recipe through the core's `verification.recipe`:
 
 ```json
 {
@@ -53,13 +53,13 @@ same recipe through the core's `verify_recipe`:
 ```
 
 ```r
-verify_recipe("fit.json", record_out = "first.json")     # on the first machine
-verify_recipe("fit.json", against = "first.json")        # on the second, in any language
+verification$recipe("fit.json", record_out = "first.json")  # on the first machine
+verification$recipe("fit.json", against = "first.json")     # on the second, in any language
 ```
 
 ```python
 import mojolearn as ml
-ml.verify_recipe("fit.json", against="first.json")
+ml.verification.recipe("fit.json", against="first.json")
 ```
 
 The core builds the model, fits it from scratch on the recipe's data (a built-in generator, or an `.npz` file

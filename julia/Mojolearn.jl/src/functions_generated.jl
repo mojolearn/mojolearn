@@ -114,7 +114,7 @@ const _F_uplift_auc_score = _Function("uplift_auc_score")
 const _F_qini_auc_score = _Function("qini_auc_score")
 const _F_check = _Function("check"; lists = String["fit"])
 const _F_recipe = _Function("recipe")
-const _F_verify_check_model = _Function("verify_check_model")
+const _F_verification_check_model = _Function("verification.check_model")
 const _F_chem_read_smiles = _Function("chem.read_smiles")
 const _F_chem_morgan_fingerprint = _Function("chem.morgan_fingerprint")
 const _F_chem_path_fingerprint = _Function("chem.path_fingerprint")
@@ -131,6 +131,9 @@ const _F_conformal_conformal_folds = _Function("conformal.conformal_folds")
 const _F_conformal_cross_conformal_interval = _Function("conformal.cross_conformal_interval")
 const _F_conformal_conformalized_quantile_interval = _Function("conformal.conformalized_quantile_interval")
 const _F_conformal_adaptive_conformal_interval = _Function("conformal.adaptive_conformal_interval")
+const _F_conformance_export = _Function("conformance_export")
+const _F_conformance_validate = _Function("conformance_validate")
+const _F_conformance_diff = _Function("conformance_diff")
 const _F_covariance_empirical_covariance = _Function("covariance.empirical_covariance")
 const _F_covariance_shrunk_covariance = _Function("covariance.shrunk_covariance")
 const _F_covariance_ledoit_wolf = _Function("covariance.ledoit_wolf")
@@ -148,6 +151,9 @@ const _F_lstsq = _Function("lstsq")
 const _F_randomized_svd = _Function("randomized_svd")
 const _F_sparse_encode = _Function("sparse_encode")
 const _F_johnson_lindenstrauss_min_dim = _Function("johnson_lindenstrauss_min_dim")
+const _F_diagnostics_activity_begin = _Function("diagnostics.activity_begin")
+const _F_diagnostics_activity_end = _Function("diagnostics.activity_end")
+const _F_diagnostics_mode_policy_mask = _Function("diagnostics.mode_policy_mask")
 const _F_ensemble_catboost_auto_learning_rate = _Function("ensemble.catboost_auto_learning_rate")
 const _F_fft_fft = _Function("fft.fft")
 const _F_fft_ifft = _Function("fft.ifft")
@@ -367,7 +373,7 @@ const _F_model_selection_validation_curve = _Function("model_selection.validatio
 const _F_model_selection_learning_curve = _Function("model_selection.learning_curve")
 const _F_model_selection_permutation_test_score = _Function("model_selection.permutation_test_score")
 const _F_cross_val_score = _Function("cross_val_score")
-const _F_verify_model = _Function("verify_model")
+const _F_verification_model = _Function("verification.model")
 const _F_neuralops_gcn_conv = _Function("neuralops.gcn_conv")
 const _F_neuralops_gcn_conv_backward = _Function("neuralops.gcn_conv_backward")
 const _F_neuralops_sage_conv = _Function("neuralops.sage_conv")
@@ -485,7 +491,7 @@ const _F_mutual_info_classif = _Function("mutual_info_classif"; position_params 
 const _F_mutual_info_regression = _Function("mutual_info_regression"; position_params = String["discrete_features"])
 const _F_rankdata = _Function("rankdata")
 const _F_rank_genes_groups = _Function("rank_genes_groups")
-const _F_verify_recipe = _Function("verify_recipe")
+const _F_verification_recipe = _Function("verification.recipe")
 const _F_resample_bootstrap = _Function("resample.bootstrap"; lists = String["data"])
 const _F_resample_permutation_test = _Function("resample.permutation_test")
 const _F_resample_monte_carlo_integrate = _Function("resample.monte_carlo_integrate")
@@ -502,10 +508,7 @@ const _F_numeric_profiles = _Function("numeric_profiles")
 const _F_numeric_profile_measured = _Function("numeric_profile_measured")
 const _F_digest = _Function("digest"; lists = String["items"])
 const _F_set_numeric_mode = _Function("set_numeric_mode")
-const _F_activity_begin = _Function("activity_begin")
-const _F_activity_end = _Function("activity_end")
 const _F_check_verdict = _Function("check_verdict"; lists = String["gpu", "cpu"])
-const _F_mode_policy_mask = _Function("mode_policy_mask")
 const _F_cite = _Function("cite")
 const _F_resident_open = _Function("resident_open")
 const _F_resident_close = _Function("resident_close")
@@ -585,28 +588,25 @@ const _F_brier_score = _Function("brier_score")
 const _F_integrated_brier_score = _Function("integrated_brier_score")
 const _F_kpss_test = _Function("kpss_test")
 const _F_select_d = _Function("select_d")
-const _F_verify_lanes = _Function("verify_lanes")
-const _F_verify_tamper_test = _Function("verify_tamper_test")
-const _F_verify_cross_check = _Function("verify_cross_check")
-const _F_verify_compare = _Function("verify_compare")
-const _F_verify_commitment = _Function("verify_commitment")
-const _F_verify_challenge = _Function("verify_challenge")
-const _F_verify_report = _Function("verify_report")
-const _F_verify_env = _Function("verify_env")
-const _F_verify_check_fixture = _Function("verify_check_fixture")
-const _F_verify_install_reference = _Function("verify_install_reference")
-const _F_verify_identity = _Function("verify_identity")
-const _F_verify_generation = _Function("verify_generation")
-const _F_verify_causal_lm = _Function("verify_causal_lm")
-const _F_verify_graph = _Function("verify_graph")
-const _F_verify_distributed_program = _Function("verify_distributed_program")
-const _F_verify_partitioned_program = _Function("verify_partitioned_program")
-const _F_conformance_export = _Function("conformance_export")
-const _F_conformance_validate = _Function("conformance_validate")
-const _F_conformance_diff = _Function("conformance_diff")
-const _F_verify_show_paths = _Function("verify_show_paths")
+const _F_verification_lanes = _Function("verification.lanes")
+const _F_verification_tamper_test = _Function("verification.tamper_test")
+const _F_verification_cross_check = _Function("verification.cross_check")
+const _F_verification_compare = _Function("verification.compare")
+const _F_verification_commitment = _Function("verification.commitment")
+const _F_verification_challenge = _Function("verification.challenge")
+const _F_verification_report = _Function("verification.report")
+const _F_verification_env = _Function("verification.env")
+const _F_verification_check_fixture = _Function("verification.check_fixture")
+const _F_verification_install_reference = _Function("verification.install_reference")
+const _F_verification_identity = _Function("verification.identity")
+const _F_verification_generation = _Function("verification.generation")
+const _F_verification_causal_lm = _Function("verification.causal_lm")
+const _F_verification_graph = _Function("verification.graph")
+const _F_verification_distributed_program = _Function("verification.distributed_program")
+const _F_verification_partitioned_program = _Function("verification.partitioned_program")
+const _F_verification_show_paths = _Function("verification.show_paths")
 # every function slot, found once by __init__ (src/Mojolearn.jl)
-const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_compute_propensity_score, _F_trim_propensity, _F_overlap_diagnostics, _F_uplift_curve, _F_qini_curve, _F_perfect_uplift_curve, _F_perfect_qini_curve, _F_uplift_auc_score, _F_qini_auc_score, _F_check, _F_recipe, _F_verify_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_fold_pair, _F_cross_vendor_state_hash, _F_cross_vendor_trainer_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_SmallByteLanguageModelTrainer_parameter_registry, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_scorer_call, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_verify_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_training_numeric_mode_used, _F_training_vendor_used, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_verify_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_activity_begin, _F_activity_end, _F_check_verdict, _F_mode_policy_mask, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verify_lanes, _F_verify_tamper_test, _F_verify_cross_check, _F_verify_compare, _F_verify_commitment, _F_verify_challenge, _F_verify_report, _F_verify_env, _F_verify_check_fixture, _F_verify_install_reference, _F_verify_identity, _F_verify_generation, _F_verify_causal_lm, _F_verify_graph, _F_verify_distributed_program, _F_verify_partitioned_program, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_verify_show_paths]
+const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_compute_propensity_score, _F_trim_propensity, _F_overlap_diagnostics, _F_uplift_curve, _F_qini_curve, _F_perfect_uplift_curve, _F_perfect_qini_curve, _F_uplift_auc_score, _F_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_fold_pair, _F_cross_vendor_state_hash, _F_cross_vendor_trainer_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_SmallByteLanguageModelTrainer_parameter_registry, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_scorer_call, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_verification_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_training_numeric_mode_used, _F_training_vendor_used, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths]
 
 """
     refine(dataset, queries, candidates; k, numeric_mode, metric, device, kwargs...)
@@ -863,22 +863,49 @@ recipe(; model, X = nothing, y = nothing, data = Mojolearn._UNSET, fit_params = 
 export recipe
 
 """
-    verify_check_model(; path, inputs, method, estimator, library, sha256, kwargs...)
+    conformance_export(; out, from_card, force, kwargs...)
 
-Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
 
-- `path` (required): The model file an estimator's save wrote.
-- `inputs` (default `nothing`): The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first.
-- `method` (default `nothing`): The method to check. Default: predict when the model has it, else transform.
-- `estimator` (default `nothing`): The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class.
-- `library` (default `nothing`): The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names.
-- `sha256` (default `nothing`): The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED.
+- `out` (required): The bundle directory to create.
+- `from_card` (default `nothing`): Assemble from this evidence document instead of running the lanes.
+- `force` (default `false`): Write into a non-empty directory.
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_check_model(; path, inputs = Mojolearn._UNSET, method = Mojolearn._UNSET, estimator = Mojolearn._UNSET, library = Mojolearn._UNSET, sha256 = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_check_model, NamedTuple(), (path = path, inputs = inputs, method = method, estimator = estimator, library = library, sha256 = sha256), kwargs)
+conformance_export(; out, from_card = Mojolearn._UNSET, force = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformance_export, NamedTuple(), (out = out, from_card = from_card, force = force), kwargs)
 
-export verify_check_model
+export conformance_export
+
+"""
+    conformance_validate(; bundle, report, kwargs...)
+
+Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
+
+- `bundle` (required): The bundle directory.
+- `report` (default `nothing`): An external implementation's report to grade.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+conformance_validate(; bundle, report = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformance_validate, NamedTuple(), (bundle = bundle, report = report), kwargs)
+
+export conformance_validate
+
+"""
+    conformance_diff(; bundle, report, self_check, all_lanes, kwargs...)
+
+Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+
+- `bundle` (required): The bundle directory.
+- `report` (default `nothing`): The implementation's report.
+- `self_check` (default `false`): Diff the bundle's run digests against its references (the corruption witness).
+- `all_lanes` (default `false`): List every divergent lane, not only the first.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+conformance_diff(; bundle, report = Mojolearn._UNSET, self_check = Mojolearn._UNSET, all_lanes = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformance_diff, NamedTuple(), (bundle = bundle, report = report, self_check = self_check, all_lanes = all_lanes), kwargs)
+
+export conformance_diff
 
 """
     lu_factor(a; numeric_mode, device, kwargs...)
@@ -1377,24 +1404,6 @@ cross_val_score(X, y; estimator, cv = Mojolearn._UNSET, scoring = Mojolearn._UNS
 export cross_val_score
 
 """
-    verify_model(; path, inputs, expect, numeric_mode, device, no_sidecar, kwargs...)
-
-Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
-
-- `path` (required): The saved model file: a Program file, a Sequential checkpoint or a Sequential export.
-- `inputs` (default `nothing`): An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0).
-- `expect` (default `nothing`): A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present.
-- `numeric_mode` (default `nothing`): None or this library's own mode.
-- `device` (default `nothing`): Where the model runs: None on this library's column.
-- `no_sidecar` (default `false`): Do not compare against <path>.verify.json.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_model(; path, inputs = Mojolearn._UNSET, expect = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, no_sidecar = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_model, NamedTuple(), (path = path, inputs = inputs, expect = expect, numeric_mode = numeric_mode, device = device, no_sidecar = no_sidecar), kwargs)
-
-export verify_model
-
-"""
     import_model(; source, shapes, numeric_mode, device, kwargs...)
 
 Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
@@ -1638,25 +1647,6 @@ rank_genes_groups(X, groupby; method = Mojolearn._UNSET, reference = Mojolearn._
 export rank_genes_groups
 
 """
-    verify_recipe(; recipe, against, record_out, tamper_test, save, library, result_only, kwargs...)
-
-Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
-
-- `recipe` (required): The recipe: the path of its JSON file (its data file is read relative to it), its JSON text, or example:<name> for a shipped one (example:ridge, example:seq-transformer, ...).
-- `against` (default `nothing`): A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version.
-- `record_out` (default `nothing`): Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text).
-- `tamper_test` (default `false`): Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused.
-- `save` (default `nothing`): Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file.
-- `library` (default `nothing`): On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library.
-- `result_only` (default `false`): Answer this column's result record alone (no record written, nothing compared).
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_recipe(; recipe, against = Mojolearn._UNSET, record_out = Mojolearn._UNSET, tamper_test = Mojolearn._UNSET, save = Mojolearn._UNSET, library = Mojolearn._UNSET, result_only = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_recipe, NamedTuple(), (recipe = recipe, against = against, record_out = record_out, tamper_test = tamper_test, save = save, library = library, result_only = result_only), kwargs)
-
-export verify_recipe
-
-"""
     numeric_mode(; kwargs...)
 
 The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
@@ -1796,30 +1786,6 @@ set_numeric_mode(; mode, kwargs...) = Mojolearn._function_call(Mojolearn._F_set_
 export set_numeric_mode
 
 """
-    activity_begin(; kwargs...)
-
-Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
-
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-activity_begin(; kwargs...) = Mojolearn._function_call(Mojolearn._F_activity_begin, NamedTuple(), NamedTuple(), kwargs)
-
-export activity_begin
-
-"""
-    activity_end(; kwargs...)
-
-Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
-
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-activity_end(; kwargs...) = Mojolearn._function_call(Mojolearn._F_activity_end, NamedTuple(), NamedTuple(), kwargs)
-
-export activity_end
-
-"""
     check_verdict(; gpu, cpu, kwargs...)
 
 The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
@@ -1832,18 +1798,6 @@ Returns its output, or a NamedTuple of its outputs by name (value).
 check_verdict(; gpu = nothing, cpu = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_check_verdict, (gpu = gpu, cpu = cpu), NamedTuple(), kwargs)
 
 export check_verdict
-
-"""
-    mode_policy_mask(; kwargs...)
-
-The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
-
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-mode_policy_mask(; kwargs...) = Mojolearn._function_call(Mojolearn._F_mode_policy_mask, NamedTuple(), NamedTuple(), kwargs)
-
-export mode_policy_mask
 
 """
     cite(; kwargs...)
@@ -2506,313 +2460,6 @@ Returns its output, or a NamedTuple of its outputs by name (d).
 select_d(y; D = Mojolearn._UNSET, s = Mojolearn._UNSET, d_max = Mojolearn._UNSET, pval_threshold = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_select_d, (y = y,), (D = D, s = s, d_max = d_max, pval_threshold = pval_threshold, device = device), kwargs)
 
 export select_d
-
-"""
-    verify_lanes(; lanes, profile, quick, repeats, tamper, smoke, out, as_json, units, kwargs...)
-
-Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-
-- `lanes` (default `nothing`): The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's).
-- `profile` (default `nothing`): Run the lanes whose name starts with this prefix (graph., distributed., partitioned.).
-- `quick` (default `false`): One lane per estimator family and per function module.
-- `repeats` (default `1`): Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine.
-- `tamper` (default `false`): Move each lane's first input word one unit in its last place: every lane must then differ from its reference.
-- `smoke` (default `false`): Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified.
-- `out` (default `nothing`): Write the evidence document there.
-- `as_json` (default `false`): Print the evidence document instead of the human report.
-- `units` (default `nothing`): Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_lanes(; lanes = Mojolearn._UNSET, profile = Mojolearn._UNSET, quick = Mojolearn._UNSET, repeats = Mojolearn._UNSET, tamper = Mojolearn._UNSET, smoke = Mojolearn._UNSET, out = Mojolearn._UNSET, as_json = Mojolearn._UNSET, units = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_lanes, NamedTuple(), (lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units), kwargs)
-
-export verify_lanes
-
-"""
-    verify_tamper_test(; lanes, as_json, kwargs...)
-
-Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
-
-- `lanes` (default `nothing`): The lanes to test, comma-separated. Default: the first lane.
-- `as_json` (default `false`): Print the report as JSON.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_tamper_test(; lanes = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_tamper_test, NamedTuple(), (lanes = lanes, as_json = as_json), kwargs)
-
-export verify_tamper_test
-
-"""
-    verify_cross_check(; scope, lanes, library, as_json, kwargs...)
-
-Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
-
-- `scope` (default `"default"`): quick, default or all.
-- `lanes` (default `nothing`): The lanes to compare, comma-separated (instead of the scope).
-- `library` (default `nothing`): The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR).
-- `as_json` (default `false`): Print the report as JSON.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_cross_check(; scope = Mojolearn._UNSET, lanes = Mojolearn._UNSET, library = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_cross_check, NamedTuple(), (scope = scope, lanes = lanes, library = library, as_json = as_json), kwargs)
-
-export verify_cross_check
-
-"""
-    verify_compare(; a, b, commitment_a, commitment_b, challenge_commitment_a, challenge_commitment_b, as_json, kwargs...)
-
-Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
-
-- `a` (required): The first evidence document.
-- `b` (required): The second evidence document.
-- `commitment_a` (default `nothing`): The commitment published for the first document before the exchange.
-- `commitment_b` (default `nothing`): The same, for the second document.
-- `challenge_commitment_a` (default `nothing`): The second line the first party published, over its challenge response.
-- `challenge_commitment_b` (default `nothing`): The same, for the second party.
-- `as_json` (default `false`): Print the comparison as JSON.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_compare(; a, b, commitment_a = Mojolearn._UNSET, commitment_b = Mojolearn._UNSET, challenge_commitment_a = Mojolearn._UNSET, challenge_commitment_b = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_compare, NamedTuple(), (a = a, b = b, commitment_a = commitment_a, commitment_b = commitment_b, challenge_commitment_a = challenge_commitment_a, challenge_commitment_b = challenge_commitment_b, as_json = as_json), kwargs)
-
-export verify_compare
-
-"""
-    verify_commitment(; doc, kwargs...)
-
-Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
-
-- `doc` (required): Your evidence document (verify_lanes' out).
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_commitment(; doc, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_commitment, NamedTuple(), (doc = doc,), kwargs)
-
-export verify_commitment
-
-"""
-    verify_challenge(; doc, challenge_from_a, challenge_from_b, kwargs...)
-
-Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
-
-- `doc` (required): Your evidence document, committed.
-- `challenge_from_a` (required): One of the two published commitments.
-- `challenge_from_b` (required): The other published commitment.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_challenge(; doc, challenge_from_a, challenge_from_b, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_challenge, NamedTuple(), (doc = doc, challenge_from_a = challenge_from_a, challenge_from_b = challenge_from_b), kwargs)
-
-export verify_challenge
-
-"""
-    verify_report(; as_json, kwargs...)
-
-The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
-
-- `as_json` (default `false`): Print the report as JSON.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_report(; as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_report, NamedTuple(), (as_json = as_json,), kwargs)
-
-export verify_report
-
-"""
-    verify_env(; as_json, kwargs...)
-
-What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
-
-- `as_json` (default `false`): Print the block as JSON.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_env(; as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_env, NamedTuple(), (as_json = as_json,), kwargs)
-
-export verify_env
-
-"""
-    verify_check_fixture(; expect, as_json, kwargs...)
-
-Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
-
-- `expect` (default `nothing`): Another installation's check-fixture answer to compare with.
-- `as_json` (default `false`): Print the hashes as JSON.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_check_fixture(; expect = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_check_fixture, NamedTuple(), (expect = expect, as_json = as_json), kwargs)
-
-export verify_check_fixture
-
-"""
-    verify_install_reference(; produced, confirmed, out, kwargs...)
-
-Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
-
-- `produced` (required): The CPU column's evidence document.
-- `confirmed` (required): The confirming column's evidence document.
-- `out` (required): Where the record file is written.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_install_reference(; produced, confirmed, out, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_install_reference, NamedTuple(), (produced = produced, confirmed = confirmed, out = out), kwargs)
-
-export verify_install_reference
-
-"""
-    verify_identity(; lanes, keep, repeats, check, as_json, kwargs...)
-
-Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
-
-- `lanes` (default `nothing`): The lanes to run, comma-separated. Default: every lane.
-- `keep` (default `nothing`): Write the local column (the evidence document) there.
-- `repeats` (default `1`): Runs per lane, 1 to 8.
-- `check` (default `false`): Resolve the verify table and its references and run nothing.
-- `as_json` (default `false`): Print the verdict as JSON.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_identity(; lanes = Mojolearn._UNSET, keep = Mojolearn._UNSET, repeats = Mojolearn._UNSET, check = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_identity, NamedTuple(), (lanes = lanes, keep = keep, repeats = repeats, check = check, as_json = as_json), kwargs)
-
-export verify_identity
-
-"""
-    verify_generation(; device, out, expect, kwargs...)
-
-Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
-
-- `device` (default `nothing`): 'cpu' or 'gpu': this library's column (None: the column).
-- `out` (required): Where the capture is written.
-- `expect` (default `nothing`): Another capture to compare byte for byte.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_generation(; device = Mojolearn._UNSET, out, expect = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_generation, NamedTuple(), (device = device, out = out, expect = expect), kwargs)
-
-export verify_generation
-
-"""
-    verify_causal_lm(; device, formats, output, compare_left, compare_right, kwargs...)
-
-Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
-
-- `device` (default `nothing`): 'cpu' or 'gpu': this library's column (None: the column).
-- `formats` (default `nothing`): float32, bfloat16 and int8, comma-separated (None: all three).
-- `output` (default `nothing`): Where a fresh capture is written (it must not exist).
-- `compare_left` (default `nothing`): With compare_right: compare two captures instead of capturing.
-- `compare_right` (default `nothing`): The second capture.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_causal_lm(; device = Mojolearn._UNSET, formats = Mojolearn._UNSET, output = Mojolearn._UNSET, compare_left = Mojolearn._UNSET, compare_right = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_causal_lm, NamedTuple(), (device = device, formats = formats, output = output, compare_left = compare_left, compare_right = compare_right), kwargs)
-
-export verify_causal_lm
-
-"""
-    verify_graph(; vendor, expect, out, as_json, kwargs...)
-
-Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
-
-- `vendor` (default `nothing`): This library's vendor (checked); None: this library's.
-- `expect` (default `nothing`): Another vendor's report to compare every output with.
-- `out` (default `nothing`): Write the complete report there.
-- `as_json` (default `false`): Print the report as JSON.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_graph(; vendor = Mojolearn._UNSET, expect = Mojolearn._UNSET, out = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_graph, NamedTuple(), (vendor = vendor, expect = expect, out = out, as_json = as_json), kwargs)
-
-export verify_graph
-
-"""
-    verify_distributed_program(; compare, output, kwargs...)
-
-Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
-
-- `compare` (default `nothing`): A report from another install to compare each case's digest with.
-- `output` (default `nothing`): Where the complete report is written (required).
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_distributed_program(; compare = Mojolearn._UNSET, output = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_distributed_program, NamedTuple(), (compare = compare, output = output), kwargs)
-
-export verify_distributed_program
-
-"""
-    verify_partitioned_program(; compare, output, kwargs...)
-
-Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
-
-- `compare` (default `nothing`): A report from another install to compare each case's digest with.
-- `output` (default `nothing`): Where the complete report is written (required).
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_partitioned_program(; compare = Mojolearn._UNSET, output = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_partitioned_program, NamedTuple(), (compare = compare, output = output), kwargs)
-
-export verify_partitioned_program
-
-"""
-    conformance_export(; out, from_card, force, kwargs...)
-
-Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
-
-- `out` (required): The bundle directory to create.
-- `from_card` (default `nothing`): Assemble from this evidence document instead of running the lanes.
-- `force` (default `false`): Write into a non-empty directory.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-conformance_export(; out, from_card = Mojolearn._UNSET, force = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformance_export, NamedTuple(), (out = out, from_card = from_card, force = force), kwargs)
-
-export conformance_export
-
-"""
-    conformance_validate(; bundle, report, kwargs...)
-
-Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
-
-- `bundle` (required): The bundle directory.
-- `report` (default `nothing`): An external implementation's report to grade.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-conformance_validate(; bundle, report = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformance_validate, NamedTuple(), (bundle = bundle, report = report), kwargs)
-
-export conformance_validate
-
-"""
-    conformance_diff(; bundle, report, self_check, all_lanes, kwargs...)
-
-Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
-
-- `bundle` (required): The bundle directory.
-- `report` (default `nothing`): The implementation's report.
-- `self_check` (default `false`): Diff the bundle's run digests against its references (the corruption witness).
-- `all_lanes` (default `false`): List every divergent lane, not only the first.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-conformance_diff(; bundle, report = Mojolearn._UNSET, self_check = Mojolearn._UNSET, all_lanes = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformance_diff, NamedTuple(), (bundle = bundle, report = report, self_check = self_check, all_lanes = all_lanes), kwargs)
-
-export conformance_diff
-
-"""
-    verify_show_paths(; lanes, out, from_doc, as_json, kwargs...)
-
-Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
-
-- `lanes` (default `nothing`): The lanes, comma-separated; None runs every lane.
-- `out` (default `nothing`): Where to write the evidence document with each lane's record.
-- `from_doc` (default `nothing`): A saved evidence document whose records are printed instead of running the lanes.
-- `as_json` (default `false`): Print the evidence document as JSON.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-verify_show_paths(; lanes = Mojolearn._UNSET, out = Mojolearn._UNSET, from_doc = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_show_paths, NamedTuple(), (lanes = lanes, out = out, from_doc = from_doc, as_json = as_json), kwargs)
-
-export verify_show_paths
 
 @eval Astro begin
 
@@ -3762,6 +3409,287 @@ qini_auc_score(y_true, uplift, treatment; negative_effect = Mojolearn._UNSET, de
 
 end # @eval Causal
 
+@eval Verification begin
+
+"""
+    check_model(; path, inputs, method, estimator, library, sha256, kwargs...)
+
+Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+
+- `path` (required): The model file an estimator's save wrote.
+- `inputs` (default `nothing`): The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first.
+- `method` (default `nothing`): The method to check. Default: predict when the model has it, else transform.
+- `estimator` (default `nothing`): The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class.
+- `library` (default `nothing`): The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names.
+- `sha256` (default `nothing`): The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+check_model(; path, inputs = Mojolearn._UNSET, method = Mojolearn._UNSET, estimator = Mojolearn._UNSET, library = Mojolearn._UNSET, sha256 = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_check_model, NamedTuple(), (path = path, inputs = inputs, method = method, estimator = estimator, library = library, sha256 = sha256), kwargs)
+
+"""
+    model(; path, inputs, expect, numeric_mode, device, no_sidecar, kwargs...)
+
+Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
+
+- `path` (required): The saved model file: a Program file, a Sequential checkpoint or a Sequential export.
+- `inputs` (default `nothing`): An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0).
+- `expect` (default `nothing`): A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present.
+- `numeric_mode` (default `nothing`): None or this library's own mode.
+- `device` (default `nothing`): Where the model runs: None on this library's column.
+- `no_sidecar` (default `false`): Do not compare against <path>.verify.json.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+model(; path, inputs = Mojolearn._UNSET, expect = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, no_sidecar = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_model, NamedTuple(), (path = path, inputs = inputs, expect = expect, numeric_mode = numeric_mode, device = device, no_sidecar = no_sidecar), kwargs)
+
+"""
+    recipe(; recipe, against, record_out, tamper_test, save, library, result_only, kwargs...)
+
+Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
+
+- `recipe` (required): The recipe: the path of its JSON file (its data file is read relative to it), its JSON text, or example:<name> for a shipped one (example:ridge, example:seq-transformer, ...).
+- `against` (default `nothing`): A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version.
+- `record_out` (default `nothing`): Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text).
+- `tamper_test` (default `false`): Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused.
+- `save` (default `nothing`): Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file.
+- `library` (default `nothing`): On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library.
+- `result_only` (default `false`): Answer this column's result record alone (no record written, nothing compared).
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+recipe(; recipe, against = Mojolearn._UNSET, record_out = Mojolearn._UNSET, tamper_test = Mojolearn._UNSET, save = Mojolearn._UNSET, library = Mojolearn._UNSET, result_only = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_recipe, NamedTuple(), (recipe = recipe, against = against, record_out = record_out, tamper_test = tamper_test, save = save, library = library, result_only = result_only), kwargs)
+
+"""
+    lanes(; lanes, profile, quick, repeats, tamper, smoke, out, as_json, units, kwargs...)
+
+Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
+
+- `lanes` (default `nothing`): The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's).
+- `profile` (default `nothing`): Run the lanes whose name starts with this prefix (graph., distributed., partitioned.).
+- `quick` (default `false`): One lane per estimator family and per function module.
+- `repeats` (default `1`): Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine.
+- `tamper` (default `false`): Move each lane's first input word one unit in its last place: every lane must then differ from its reference.
+- `smoke` (default `false`): Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified.
+- `out` (default `nothing`): Write the evidence document there.
+- `as_json` (default `false`): Print the evidence document instead of the human report.
+- `units` (default `nothing`): Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+lanes(; lanes = Mojolearn._UNSET, profile = Mojolearn._UNSET, quick = Mojolearn._UNSET, repeats = Mojolearn._UNSET, tamper = Mojolearn._UNSET, smoke = Mojolearn._UNSET, out = Mojolearn._UNSET, as_json = Mojolearn._UNSET, units = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_lanes, NamedTuple(), (lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units), kwargs)
+
+"""
+    tamper_test(; lanes, as_json, kwargs...)
+
+Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+
+- `lanes` (default `nothing`): The lanes to test, comma-separated. Default: the first lane.
+- `as_json` (default `false`): Print the report as JSON.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+tamper_test(; lanes = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_tamper_test, NamedTuple(), (lanes = lanes, as_json = as_json), kwargs)
+
+"""
+    cross_check(; scope, lanes, library, as_json, kwargs...)
+
+Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
+
+- `scope` (default `"default"`): quick, default or all.
+- `lanes` (default `nothing`): The lanes to compare, comma-separated (instead of the scope).
+- `library` (default `nothing`): The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR).
+- `as_json` (default `false`): Print the report as JSON.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+cross_check(; scope = Mojolearn._UNSET, lanes = Mojolearn._UNSET, library = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_cross_check, NamedTuple(), (scope = scope, lanes = lanes, library = library, as_json = as_json), kwargs)
+
+"""
+    compare(; a, b, commitment_a, commitment_b, challenge_commitment_a, challenge_commitment_b, as_json, kwargs...)
+
+Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
+
+- `a` (required): The first evidence document.
+- `b` (required): The second evidence document.
+- `commitment_a` (default `nothing`): The commitment published for the first document before the exchange.
+- `commitment_b` (default `nothing`): The same, for the second document.
+- `challenge_commitment_a` (default `nothing`): The second line the first party published, over its challenge response.
+- `challenge_commitment_b` (default `nothing`): The same, for the second party.
+- `as_json` (default `false`): Print the comparison as JSON.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+compare(; a, b, commitment_a = Mojolearn._UNSET, commitment_b = Mojolearn._UNSET, challenge_commitment_a = Mojolearn._UNSET, challenge_commitment_b = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_compare, NamedTuple(), (a = a, b = b, commitment_a = commitment_a, commitment_b = commitment_b, challenge_commitment_a = challenge_commitment_a, challenge_commitment_b = challenge_commitment_b, as_json = as_json), kwargs)
+
+"""
+    commitment(; doc, kwargs...)
+
+Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
+
+- `doc` (required): Your evidence document (verification.lanes' out).
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+commitment(; doc, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_commitment, NamedTuple(), (doc = doc,), kwargs)
+
+"""
+    challenge(; doc, challenge_from_a, challenge_from_b, kwargs...)
+
+Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
+
+- `doc` (required): Your evidence document, committed.
+- `challenge_from_a` (required): One of the two published commitments.
+- `challenge_from_b` (required): The other published commitment.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+challenge(; doc, challenge_from_a, challenge_from_b, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_challenge, NamedTuple(), (doc = doc, challenge_from_a = challenge_from_a, challenge_from_b = challenge_from_b), kwargs)
+
+"""
+    report(; as_json, kwargs...)
+
+The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
+
+- `as_json` (default `false`): Print the report as JSON.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+report(; as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_report, NamedTuple(), (as_json = as_json,), kwargs)
+
+"""
+    env(; as_json, kwargs...)
+
+What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
+
+- `as_json` (default `false`): Print the block as JSON.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+env(; as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_env, NamedTuple(), (as_json = as_json,), kwargs)
+
+"""
+    check_fixture(; expect, as_json, kwargs...)
+
+Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
+
+- `expect` (default `nothing`): Another installation's check-fixture answer to compare with.
+- `as_json` (default `false`): Print the hashes as JSON.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+check_fixture(; expect = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_check_fixture, NamedTuple(), (expect = expect, as_json = as_json), kwargs)
+
+"""
+    install_reference(; produced, confirmed, out, kwargs...)
+
+Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
+
+- `produced` (required): The CPU column's evidence document.
+- `confirmed` (required): The confirming column's evidence document.
+- `out` (required): Where the record file is written.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+install_reference(; produced, confirmed, out, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_install_reference, NamedTuple(), (produced = produced, confirmed = confirmed, out = out), kwargs)
+
+"""
+    identity(; lanes, keep, repeats, check, as_json, kwargs...)
+
+Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
+
+- `lanes` (default `nothing`): The lanes to run, comma-separated. Default: every lane.
+- `keep` (default `nothing`): Write the local column (the evidence document) there.
+- `repeats` (default `1`): Runs per lane, 1 to 8.
+- `check` (default `false`): Resolve the verify table and its references and run nothing.
+- `as_json` (default `false`): Print the verdict as JSON.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+identity(; lanes = Mojolearn._UNSET, keep = Mojolearn._UNSET, repeats = Mojolearn._UNSET, check = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_identity, NamedTuple(), (lanes = lanes, keep = keep, repeats = repeats, check = check, as_json = as_json), kwargs)
+
+"""
+    generation(; device, out, expect, kwargs...)
+
+Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
+
+- `device` (default `nothing`): 'cpu' or 'gpu': this library's column (None: the column).
+- `out` (required): Where the capture is written.
+- `expect` (default `nothing`): Another capture to compare byte for byte.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+generation(; device = Mojolearn._UNSET, out, expect = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_generation, NamedTuple(), (device = device, out = out, expect = expect), kwargs)
+
+"""
+    causal_lm(; device, formats, output, compare_left, compare_right, kwargs...)
+
+Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
+
+- `device` (default `nothing`): 'cpu' or 'gpu': this library's column (None: the column).
+- `formats` (default `nothing`): float32, bfloat16 and int8, comma-separated (None: all three).
+- `output` (default `nothing`): Where a fresh capture is written (it must not exist).
+- `compare_left` (default `nothing`): With compare_right: compare two captures instead of capturing.
+- `compare_right` (default `nothing`): The second capture.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+causal_lm(; device = Mojolearn._UNSET, formats = Mojolearn._UNSET, output = Mojolearn._UNSET, compare_left = Mojolearn._UNSET, compare_right = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_causal_lm, NamedTuple(), (device = device, formats = formats, output = output, compare_left = compare_left, compare_right = compare_right), kwargs)
+
+"""
+    graph(; vendor, expect, out, as_json, kwargs...)
+
+Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
+
+- `vendor` (default `nothing`): This library's vendor (checked); None: this library's.
+- `expect` (default `nothing`): Another vendor's report to compare every output with.
+- `out` (default `nothing`): Write the complete report there.
+- `as_json` (default `false`): Print the report as JSON.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+graph(; vendor = Mojolearn._UNSET, expect = Mojolearn._UNSET, out = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_graph, NamedTuple(), (vendor = vendor, expect = expect, out = out, as_json = as_json), kwargs)
+
+"""
+    distributed_program(; compare, output, kwargs...)
+
+Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
+
+- `compare` (default `nothing`): A report from another install to compare each case's digest with.
+- `output` (default `nothing`): Where the complete report is written (required).
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+distributed_program(; compare = Mojolearn._UNSET, output = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_distributed_program, NamedTuple(), (compare = compare, output = output), kwargs)
+
+"""
+    partitioned_program(; compare, output, kwargs...)
+
+Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
+
+- `compare` (default `nothing`): A report from another install to compare each case's digest with.
+- `output` (default `nothing`): Where the complete report is written (required).
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+partitioned_program(; compare = Mojolearn._UNSET, output = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_partitioned_program, NamedTuple(), (compare = compare, output = output), kwargs)
+
+"""
+    show_paths(; lanes, out, from_doc, as_json, kwargs...)
+
+Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
+
+- `lanes` (default `nothing`): The lanes, comma-separated; None runs every lane.
+- `out` (default `nothing`): Where to write the evidence document with each lane's record.
+- `from_doc` (default `nothing`): A saved evidence document whose records are printed instead of running the lanes.
+- `as_json` (default `false`): Print the evidence document as JSON.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+show_paths(; lanes = Mojolearn._UNSET, out = Mojolearn._UNSET, from_doc = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verification_show_paths, NamedTuple(), (lanes = lanes, out = out, from_doc = from_doc, as_json = as_json), kwargs)
+
+end # @eval Verification
+
 @eval Chem begin
 
 """
@@ -4145,6 +4073,40 @@ Returns its output, or a NamedTuple of its outputs by name (sha256).
 trainer_state_hash(; trainer, kwargs...) = Mojolearn._function_call(Mojolearn._F_cross_vendor_trainer_state_hash, NamedTuple(), (trainer = trainer,), kwargs)
 
 end # @eval CrossVendor
+
+@eval Diagnostics begin
+
+"""
+    activity_begin(; kwargs...)
+
+Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+activity_begin(; kwargs...) = Mojolearn._function_call(Mojolearn._F_diagnostics_activity_begin, NamedTuple(), NamedTuple(), kwargs)
+
+"""
+    activity_end(; kwargs...)
+
+Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+activity_end(; kwargs...) = Mojolearn._function_call(Mojolearn._F_diagnostics_activity_end, NamedTuple(), NamedTuple(), kwargs)
+
+"""
+    mode_policy_mask(; kwargs...)
+
+The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+mode_policy_mask(; kwargs...) = Mojolearn._function_call(Mojolearn._F_diagnostics_mode_policy_mask, NamedTuple(), NamedTuple(), kwargs)
+
+end # @eval Diagnostics
 
 @eval Ensemble begin
 

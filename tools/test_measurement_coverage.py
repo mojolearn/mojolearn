@@ -149,9 +149,9 @@ def test_api_inventory_lists_the_c_library_names():
     # lane w520-d1 (plan NO_DUPLICATES T1, T2, T4): one path per function; a bare name resolves to its one module path
     assert "mojolearn.uplift_curve" not in rows and "mojolearn.pharmacometrics.expm" not in rows
     assert names.resolve("uplift_curve") == names.resolve("causal.uplift_curve") == "mojolearn.causal.uplift_curve"
-    assert names.resolve("expm") == "mojolearn.linalg.expm" and "mojolearn.pharmacometrics.expm" not in rows
+    assert names.resolve("expm") == "mojolearn.linalg.expm"
     assert "mojolearn.matmul" not in rows and names.resolve("matmul") == "mojolearn.linalg.matmul"
-    assert MC.not_measured("mojolearn.verify_report", api=True)
+    assert MC.not_measured("mojolearn.verification.report", api=True)
 
 
 def test_api_mode_covers_the_new_family_and_loop_lanes():
