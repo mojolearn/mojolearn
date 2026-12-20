@@ -1274,38 +1274,42 @@ def same_program_problems(shipped, recorded):
     problems, jobs = [], []
     for vendor in RT.vendors():
         verified = RT.verify_target(vendor)
-        if RT.device_code(verified) != "ptx" or verified not in by_target:
+        if RT.device_code(verified) not in ("ptx", "cubin") or verified not in by_target:
             continue
         # (every other target of this vendor among the libraries: the list's, and one built by hand)
         for target in sorted(t for t in by_target if t != verified and RT.CODES.get(RT.device_code(t)) == vendor):
             for key, name in sorted(by_target[target].items()):
                 twin = by_target[verified].get(key)
                 if twin is not None:   # (a unit one front lacks is audit_set's refusal: every front holds every unit)
-                    jobs.append((target, name, twin))
+                    jobs.append((verified, twin, target, name))
     if not jobs:
         return problems
-    read_here = sorted({twin for _t, _n, twin in jobs}
-                       | {name for target, name, _twin in jobs if RT.device_code(target) == "ptx"})
+    read_here = sorted({n for v, twin, t, name in jobs for target, n in ((v, twin), (t, name))
+                        if RT.device_code(target) == "ptx"})
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(read_here))) as pool:
         program = dict(zip(read_here, pool.map(lambda n: ptx_contract.program_digest(shipped[n]), read_here)))
-    for target, name, twin in jobs:
-        want = program[twin]
+
+    def program_of(target, name):
+        """The device program of a library ("" with no kernel); None when it holds machine code of no recorded PTX."""
         if RT.device_code(target) == "ptx":
-            got = program[name]
-        elif name in recorded:
-            got = recorded[name] or ""
-        elif not want and not cubin_contract.fatbins(shipped[name]):
-            continue   # no kernel on either side (and no record needed for that)
-        else:
-            problems.append("same program: %s has no record of the PTX its machine code was made from (units.json "
-                            "\"program\", written by tools/ops/capi_split.py build): build it again, not from an "
-                            "older store" % name)
-            continue
-        if got != want:
+            return program[name]
+        if name in recorded:
+            return recorded[name] or ""
+        return None if cubin_contract.fatbins(shipped[name]) else ""
+
+    unrecorded = set()
+    for verified, twin, target, name in jobs:
+        want, got = program_of(verified, twin), program_of(target, name)
+        unrecorded |= {n for n, p in ((twin, want), (name, got)) if p is None}
+        if want is not None and got is not None and got != want:
             problems.append("same program: %s is not the device program of %s, the library the release verifies "
                             "(%s, verified %s): a kernel depends on the architecture it is compiled for; fix it in "
                             "the source or take %s out of tools/ops/release_targets.py"
                             % (name, twin, got or "no PTX", want or "no PTX", target))
+    for name in sorted(unrecorded):
+        problems.append("same program: %s has no record of the PTX its machine code was made from (units.json "
+                        "\"program\", written by tools/ops/capi_split.py build): build it again, not from an "
+                        "older store" % name)
     return problems
 
 

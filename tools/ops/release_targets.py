@@ -13,6 +13,11 @@ code has, and which ONE library of a vendor the release's verification runs, rea
     VERIFY       vendor word -> the ONE target whose `identical` library the release's verification runs (AGENTS.md
                  "One verification per vendor, however many devices it supports"). A row added to TARGETS adds no
                  verification, no column and no box: the verify columns are computed from VERIFY alone.
+                 WHAT LETS ONE STAND FOR ALL (audit w521a): every other NVIDIA `identical` library must be the SAME
+                 DEVICE PROGRAM as the verified one, unit for unit, read from the bytes at pack and at the audit
+                 (tools/ops/capi_wheel.py same_program_problems; tools/ops/ptx_contract.py program_digest). A row whose
+                 kernels differ from the verified library's fails the pack: it never ships unverified. AMD has no
+                 such text to compare: a second AMD row needs its own proof first (it has one row today).
     GATE         vendor word -> the target of the GPU the release's gate machine has (the library the installed package
                  must choose there with no MOJOLEARN_LIB_NAME: the gate's import check) and the target of the vendor's
                  one `fast` library the fast checks run beside.
