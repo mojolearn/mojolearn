@@ -104,7 +104,12 @@ Kinds 11, 12 hold 0 COEF, 1 SCALARS float64 [intercept, alpha_, l1_ratio_
 (the user's grid entry nearest the fit's best), n_iter] and, after a fit,
 2 `XL_MEMBER_BLOCK_ALPHAS` (`MEMBER_BLOCK_FAMILY` + 4) float32 L x G
 (`alphas_`) and 3 `XL_MEMBER_BLOCK_MSE_PATH` (`MEMBER_BLOCK_FAMILY` + 5)
-float32 (L * G) x folds (`mse_path_`).
+float32 (L * G) x folds (`mse_path_`), then 4 `XL_MEMBER_BLOCK_DUAL_GAP` (`MEMBER_BLOCK_FAMILY` + 13) float64 1 x 1
+(`dual_gap_`, lane w520-s1a). Lane w520-s1a also: Lars / LassoLars hold, after `active_`, `XL_MEMBER_BLOCK_ALPHAS`
+float32 1 x steps (`alphas_`) and `XL_MEMBER_BLOCK_COEF_PATH` (`MEMBER_BLOCK_FAMILY` + 14) float32 features x steps
+(`coef_path_`); BayesianRidge / ARDRegression fitted with compute_score hold, last, `XL_MEMBER_BLOCK_SCORES` float32
+1 x scores (`scores_`, read by name as an empty row without compute_score). All are training records, optional at
+import.
 
 Kind 14 (IsotonicRegression) reads X as one float32 column (rows x 1);
 PREDICT and TRANSFORM write the interpolated value of each row (rows x 1;
