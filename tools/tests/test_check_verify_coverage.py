@@ -267,6 +267,12 @@ def test_a_ref_with_columns_is_read_and_a_bad_one_refused():
         del s._PROBLEMS[:]
         assert s._verify_refs(target, {"transformers": bad}, 2, "w") == [], bad
         assert len(s._PROBLEMS) == 1, bad
+    # (audit w509a) columns only on ColumnTransformer's / make_column_transformer's transformers: the core reads that
+    # TREE there only (`meta_columns_tree`), so anywhere else the lane would be REFUSED
+    pipe = {"name": "Pipeline", "params": [{"name": "steps", "type": "estimator_list"}]}
+    del s._PROBLEMS[:]
+    assert s._verify_refs(pipe, {"steps": {"makes": [0, 1], "columns": [[0], [1]]}}, 2, "w") == []
+    assert len(s._PROBLEMS) == 1 and "transformers only" in s._PROBLEMS[0]
     # a REF without columns keeps its record as before (no "columns" key: the other lanes' records do not change)
     del s._PROBLEMS[:]
     assert s._verify_refs(target, {"transformers": {"names": ["a"], "makes": [0]}}, 1, "w") == [

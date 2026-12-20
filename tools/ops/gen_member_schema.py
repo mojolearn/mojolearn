@@ -9668,6 +9668,11 @@ def _takes_estimator(p):
             or p.get("name") in SEED_PARAMS)
 
 
+#: the estimators whose `transformers` a REF with columns may give (core/meta_make_names.mojo `meta_columns_tree`: the
+#: two that read (name, transformer, columns) entries as one TREE)
+COLUMNS_REF_TARGETS = ("ColumnTransformer", "make_column_transformer")
+
+
 def _verify_columns(columns, makes):
     """lane w509 (2026-12-20): the "columns" of a REF, one list of column indices (ints >= 0) per make, or None when
     they are not that."""
@@ -9708,6 +9713,12 @@ def _verify_refs(target, refs, n_made, where):
             # (name, transformer, columns) entries (2-tuples without names), one column list per make
             makes, names, is_list = ref["makes"], ref.get("names", []), True
             columns = _verify_columns(ref["columns"], makes)
+            if target.get("name") not in COLUMNS_REF_TARGETS or name != "transformers":
+                # (audit w509a) only these read a TREE of entries (core/meta_make_names.mojo `meta_columns_tree`);
+                # anywhere else the C construction refuses the TREE and the lane would be REFUSED, never run
+                problem(where, "%s: a REF with columns is %s's transformers only" % (
+                    name, " / ".join(COLUMNS_REF_TARGETS)))
+                continue
             if columns is None:
                 problem(where, "%s's columns are one list of column indices (ints >= 0) per make" % name)
                 continue
