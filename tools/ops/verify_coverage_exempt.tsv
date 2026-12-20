@@ -50,8 +50,6 @@ numeric_profile_measured	describes-library	The measured numeric profile of this 
 mode_policy_mask	describes-library	This library's mode policy words.
 linalg.profile	describes-library	Answers the loaded library's column and kernel: differs by column by design.
 linalg_fast.has_bf16	describes-library	Whether this column carries the fast BF16 GEMM: differs by column by design.
-training.numeric_mode_used	describes-library	Names this library's own numeric mode: differs between an identical and a fast library by design.
-training.vendor_used	describes-library	Names this library's own vendor: differs by column by design.
 linalg.require_identical	helper	A mode guard: refuses unless this library is the identical build; no output and no arithmetic (every identical library accepts it, which every verify run is).
 set_numeric_mode	process-state	Sets this process's numeric mode.
 set_numeric_profile	process-state	Sets this process's numeric profile (identity.numeric-profile.unknown-refused checks its refusal).
