@@ -45,6 +45,7 @@ from std.sys.info import size_of
 from std.atomic import Atomic, Ordering  # `member_state_streams_seen` / `_note`
 from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_OP_FREE
 from core.member_schema_state import MemberSchemaRecord
+from core.member_devices import member_devices_resolve  # lane w520-d2a: `devices` resolved once per mint
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.process_lock import process_lock_at
 from core.process_lock import state_lock_init, STATE_LOCK_WORDS  # lane core10 (item 5): each slot's own lock
@@ -64,6 +65,10 @@ from core.member_state_entry import (
 def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchemaRecord) raises -> Int:
     """Keep `plan`, the member's `state` word and its `record` in a free slot and return its C handle. Once per
     construction."""
+    # lane w520-d2a: the estimator's `devices` resolved ONCE here, for every state that enters the table (a construction,
+    # a clone, a load, a waiting set_params), so no fit or call scans its named values for it (core/member_devices.mojo;
+    # a refusal of nested devices raises before any slot is taken). A state not made by name pays one compare
+    member_devices_resolve(record)
     var table = _TABLE.get_or_create_ptr()
     var plock = process_lock_at()  # once per construction, outside the table's lock (one named-slot fetch)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
@@ -103,7 +108,8 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
             state_lock_init(entry[].state_lock_words)
             entry[].state_lock = Int(entry[].state_lock_words.unsafe_ptr())
         entry[].live = True
-        return entry[].generation * _INDEX_SPAN + index + 1
+        entry[].handle = entry[].generation * _INDEX_SPAN + index + 1
+        return entry[].handle
     finally:
         shared_slot_unlock(lock)
 
@@ -206,6 +212,7 @@ def _release_entry(handle: Int) -> List[Int]:
                 entry[].free_pending = False
                 entry[].holders = 0
                 entry[].state = 0
+                entry[].handle = 0
                 entry[].plan = MemberPlan()
                 entry[].record = MemberSchemaRecord()  # its lists go with the state
                 swap(let_go, entry[].held)  # the states it held: let go below, outside the lock

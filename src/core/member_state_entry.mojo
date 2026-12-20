@@ -73,8 +73,13 @@ struct MemberStateEntry(Copyable, Movable, Defaultable):
     # MEMBER_STATE_LOCKED kind, and by a two-state call that names this state
     var state_lock_words: List[Int64]
     var state_lock: Int
+    # lane w520-d2a: this slot's C handle while live (set at its mint; 0 released): the estimator's `devices` drivers
+    # find the state they run from the entry the fit was handed (core/member_devices.mojo) and key their device twins by
+    # the handle (core/par_twin_cache.mojo), with no table lookup
+    var handle: Int
 
     def __init__(out self):
+        self.handle = 0
         self.index_base = 0
         self.process_lock = 0
         self.state_lock_words = List[Int64]()

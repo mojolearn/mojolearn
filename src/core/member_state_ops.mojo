@@ -83,6 +83,7 @@ from core.seam_meta_state import seam_parallel_member_attach, seam_par_twin_rele
 from core.seam_meta_state import seam_meta_iterimp_publish  # lane w42-compile-fix: THE PER-STEP RENEW's entry
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
+from core.member_devices import member_devices_fit  # lane w520-d2a: a fit of a state with devices, every fit form
 # lane w49-compile-fix: the late-bound walk entry (core/meta_fitted_copy.mojo module note), published at the mint
 from core.member_meta_archive import meta_holds_states
 from core.meta_fitted_copy import META_WALK_COPY_LATE_KEY, meta_walk_copy_v1
@@ -1719,8 +1720,51 @@ def _seed_tell_top(entry: MemberStatePtr) raises:
 
 def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows: Int, cols: Int,
                      keys: List[String], values: List[SchemaValue]) raises:
-    """A fit (or partial step) of a table state: `_state_fit`, with the seeds of a state given a RandomStream drawn
-    before it (`_seed_fit`; a refused fit has used them)."""
+    """A fit (or partial step) of a table state: `member_state_fit_here`, or, for a state whose `devices` were resolved
+    (core/member_devices.mojo), the multi-device drivers' entry with this same prepared call (lane w520-d2a: every fit
+    form of the C front reaches it here, the plain fit, a partial step, fit_transform and fit_predict, not only the
+    plain fit). A replacement WAITING on the state takes its place first (`_take_pending`), so the next fit runs with
+    the devices its set_params gave. CARE: a state without devices and nothing waiting pays two compares (the length
+    of its resolved `devices` and its `pending` word), no scan."""
+    if len(entry[].record.devices) > 0 or entry[].record.pending != 0:
+        if _devices_after_pending(entry, call, operation):
+            member_devices_fit(entry, call, operation, rows, cols, keys, values)
+            return
+    member_state_fit_here(entry, call, operation, rows, cols, keys, values)
+
+
+def _devices_after_pending(entry: MemberStatePtr, mut call: MemberCall, operation: Int) raises -> Bool:
+    """Whether this fit runs over devices: a replacement waiting on the state is taken first only where devices are in
+    play (the waiting values or the current ones name them), so a fit of any other state keeps the old order (its seeds
+    drawn, then the replacement taken, in `_state_fit`). Once per fit of a state with devices or a waiting set_params."""
+    if entry[].record.pending != 0:
+        var waiting_devices = False
+        try:
+            waiting_devices = len(member_state_find(entry[].record.pending)[].record.devices) > 0
+        except:
+            pass  # a replacement no longer in the table: `_take_pending` refuses it in its own words below
+        if waiting_devices or len(entry[].record.devices) > 0:
+            _take_pending(entry, call, operation)
+    return len(entry[].record.devices) > 0
+
+
+def _take_pending(entry: MemberStatePtr, mut call: MemberCall, operation: Int) raises:
+    """THE WAITING REPLACEMENT (lane core-params W5, applied by lane wire5-core, row 16): a set_params whose fit could not
+    be carried left a replacement WAITING; it takes the state's place now (a partial_fit is refused in the carry's
+    words). The call's route and state word follow the entry. One compare when none waits. The one copy of these steps
+    (`_state_fit` and `member_state_fit` both call it; lane w520-d2a moved it here unchanged)."""
+    if entry[].record.pending != 0:
+        member_host_apply_pending(entry[].plan, entry[].state, entry[].record, operation == MEMBER_OP_PARTIAL_FIT)
+        call.state = entry[].state
+        call.route = entry[].plan.route
+        member_state_hold_callers(entry)  # lane wire6: the replacement's caller estimators (two compares otherwise)
+
+
+def member_state_fit_here(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows: Int, cols: Int,
+                          keys: List[String], values: List[SchemaValue]) raises:
+    """A fit (or partial step) of a table state on the device the call names: `_state_fit`, with the seeds of a state
+    given a RandomStream drawn before it (`_seed_fit`; a refused fit has used them). The multi-device drivers call this
+    form (parallel/parallel_devices_entry.mojo), never `member_state_fit`, which would route them back."""
     var run = SeedRun()
     _seed_fit(entry, call, operation, run)
     try:
@@ -1752,11 +1796,7 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
         # fit keywords are read by the schema of a state made by name; one length test for every fit
         raise Error("ValueError: mojolearn core: fit keywords need a state made by name (mojolearn_estimator_new_named"
             + ", a loaded model or a clone); this state was made by mojolearn_member_new")
-    if entry[].record.pending != 0:
-        member_host_apply_pending(entry[].plan, entry[].state, entry[].record, operation == MEMBER_OP_PARTIAL_FIT)
-        call.state = entry[].state
-        call.route = entry[].plan.route
-        member_state_hold_callers(entry)  # lane wire6: the replacement's caller estimators (two compares otherwise)
+    _take_pending(entry, call, operation)
     ref plan = entry[].plan
     if plan.family == MEMBER_FAMILY_ENSEMBLE:
         # lane w42-compile-fix: a meta-estimator's fit may reach an IterativeImputer that renews a search per step (it,
