@@ -89,7 +89,7 @@ def _elementwise(op: String) -> Bool:
             or op == "Softplus" or op == "Abs" or op == "Floor" or op == "Ceil" or op == "Round" or op == "Sin"
             or op == "Cos" or op == "Sign" or op == "HardSwish" or op == "LeakyRelu" or op == "Elu"
             or op == "HardSigmoid" or op == "Gelu" or op == "Clip" or op == "Cast" or op == "Identity"
-            or op == "IsNaN")
+            or op == "IsNaN" or op == "CastLike")  # lane w526: CastLike, the Cast to its input 1's type
 
 
 def _ints_are(mut c: RCtx, g: OnnxGraph, name: Int, want: List[Int]) -> Bool:

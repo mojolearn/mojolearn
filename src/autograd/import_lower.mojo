@@ -362,7 +362,7 @@ def _in_table(op: String) -> Bool:
     if _is_unary(op) or _is_binary(op) or _is_reduce(op):
         return True
     return (op == "Reshape" or op == "Flatten" or op == "Squeeze" or op == "Unsqueeze" or op == "Shape"
-        or op == "Size" or op == "Identity" or op == "Dropout" or op == "Cast" or op == "Neg"
+        or op == "Size" or op == "Identity" or op == "Dropout" or op == "Cast" or op == "CastLike" or op == "Neg"
         or op == "LeakyRelu" or op == "Elu" or op == "HardSigmoid" or op == "Gelu" or op == "Pow"
         or op == "Max" or op == "Min" or op == "Where" or op == "Clip" or op == "MatMul" or op == "Gemm"
         or op == "Softmax" or op == "LogSoftmax" or op == "LayerNormalization" or op == "RMSNormalization"
@@ -751,7 +751,8 @@ def _subset(g: OnnxGraph, c: RCtx, a: _An, n: GNode, op: String) raises -> List[
         if axes != S_EMPTY and not _ints(c, g, axes).ok:
             out.append("the axes are computed from the model's inputs (static axes are supported)")
         return out^
-    if op == "Cast":
+    if op == "Cast" or op == "CastLike":
+        # lane w526: CastLike is the Cast to its second input's type (autograd/import_resolve.mojo `_r_cast_like`)
         var to = c.dtype(n.outputs[0])
         var src = c.dtype(_in(n, 0))
         # lane onnx-ops-5: floating-point values to an integer type (truncated toward zero) or to bool (x != 0)
@@ -1517,8 +1518,10 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
             for _ in range(len(n.outputs)):  # cpu-route: model graph lowered on the host (node outputs)
                 res.append(_NO_HANDLE)
             return res^
-        if op == "Identity" or op == "Dropout" or op == "Cast":
-            if op == "Cast" and _is_float(self.c.dtype(_in(n, 0))) and not _is_float(self.c.dtype(n.outputs[0])):
+        if op == "Identity" or op == "Dropout" or op == "Cast" or op == "CastLike":
+            # lane w526: CastLike lowers as the Cast to its resolved output type (input 1 gives only that type)
+            if ((op == "Cast" or op == "CastLike") and _is_float(self.c.dtype(_in(n, 0)))
+                    and not _is_float(self.c.dtype(n.outputs[0]))):
                 # lane onnx-ops-5: floating-point values to an integer or bool type (an integer stays float values)
                 res.append(self._cast_from_float(n))
                 return res^

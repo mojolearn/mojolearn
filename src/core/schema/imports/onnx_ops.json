@@ -10,6 +10,7 @@
   {"op": "BatchNormalization", "subset": "inference (training_mode=0) with constant scale, bias, mean and variance"},
   {"op": "Bernoulli", "subset": "probabilities that are constants of all zeros or all ones (a constant output); with a seed attribute, any probabilities: a draw from Mojolearn's counter-based stream (not ONNX Runtime's), the same on every device and run; without a seed, random sampling is not imported"},
   {"op": "Cast", "subset": "to any float type; between integer and bool types; from float to an integer type (truncated toward zero) or to bool (nonzero is true); not from integer to bool"},
+  {"op": "CastLike", "subset": "the Cast to the element type of its second input, with the same subset as Cast (the second input's values are not read)"},
   {"op": "Ceil", "subset": "any input"},
   {"op": "Clip", "subset": "constant or computed min and max"},
   {"op": "Concat", "subset": "any axis"},
