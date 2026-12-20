@@ -322,7 +322,8 @@
 
     {"lane": "identity.x-glm-gamma", "old_case": "linear.py:x-glm-gamma", "profile": "identity",
      "note": "GammaRegressor(alpha=0.1, max_iter=20) on a positive target; coef_ and intercept_ digested.",
-     "estimator": "GammaRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y"},
+     "estimator": "GammaRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y",
+   "digests": [{"lane": "identity.x-glm-gamma-score", "old_case": "tools/identity_lanes/m_score.py:x-glm-gamma-score", "note": "GammaRegressor(alpha=0.1, max_iter=20) (base x-glm-gamma) score(X, y) on a positive target.", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-glm-tweedie", "old_case": "linear.py:x-glm-tweedie", "profile": "identity",
      "note": "TweedieRegressor(power=1.5, alpha=0.1, max_iter=20) on a positive target (the compound Poisson-gamma deviance, log link); coef_ and intercept_ digested.",
