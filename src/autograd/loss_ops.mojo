@@ -242,22 +242,10 @@ def op_ls_kind_vjp[KIND: Int, OPERAND: Int](t: Int, a: Args):
         st(a.p3, t, loss_term_dy[KIND](p, y, a.f0, g))
 
 
-@always_inline
-def _row_max(p: FP, base: Int, cols: Int) -> Float32:
-    var m = ld(p, base)
-    for c in range(1, cols):
-        var v = ld(p, base + c)
-        if v > m:
-            m = v
-    return m
-
-
-@always_inline
-def _row_expsum(p: FP, base: Int, cols: Int, m: Float32) -> Float32:
-    var s = Float32(0)
-    for c in range(cols):
-        s = add(s, ftz(identical_exp(sub(ld(p, base + c), m))))
-    return s
+# TOMBSTONE-NOTE (lane w530-t5, 2026-12-20): _row_max and _row_expsum (the FAST build's serial copies of the softmax
+# row's maximum and sum) are gone with the three `not ROW_COOP` branches that used them: every build takes
+# row_ce_fwd / row_ce_grad, core/lse_line.mojo's line, the one body of log-sum-exp and softmax. Bits change in `fast`
+# only. Code recoverable at 5027208c0e.
 
 
 @always_inline
@@ -269,20 +257,7 @@ def op_ls_ce_fwd(t: Int, a: Args):
     (autograd/row_ops.mojo, the IDENTICAL default) the exponential sum is
     the fold32 order (row_ce_fwd; DeviceExec runs rows of >= 32 columns on
     a coop cell, sequence/coop.mojo coop_row_ce_fwd, the same adds)."""
-    comptime if ROW_COOP:
-        row_ce_fwd(t, a)
-        return
-    var cols = a.i1
-    var base = t * cols
-    var code = ld(a.p1, t)
-    var y = Int(code)
-    if y < 0 or y >= cols or Float32(y) != code:
-        a.p2.unsafe_store(t, nan[DType.float32]())
-        ce_code_flag(a)
-        return
-    var m = _row_max(a.p0, base, cols)
-    var ls = ftz(identical_log(_row_expsum(a.p0, base, cols, m)))
-    st(a.p2, t, sub(ls, sub(ld(a.p0, base + y), m)))
+    row_ce_fwd(t, a)
 
 
 @always_inline
@@ -291,20 +266,7 @@ def op_ls_ce_vjp(t: Int, a: Args):
     upstream (rows), p3 destination (rows x i1) = (softmax - onehot) * g:
     op_ce's gradient expression with its scale replaced by the upstream.
     Under ROW_COOP the sum is the fold32 order (row_ce_grad)."""
-    comptime if ROW_COOP:
-        row_ce_grad(t, a, ld(a.p2, t))
-        return
-    var cols = a.i1
-    var base = t * cols
-    var y = Int(ld(a.p1, t))
-    var g = ld(a.p2, t)
-    var m = _row_max(a.p0, base, cols)
-    var s = _row_expsum(a.p0, base, cols, m)
-    for c in range(cols):
-        var p = _div(ftz(identical_exp(sub(ld(a.p0, base + c), m))), s)
-        if c == y:
-            p = sub(p, Float32(1))
-        st(a.p3, base + c, mul(p, g))
+    row_ce_grad(t, a, ld(a.p2, t))
 
 
 @always_inline
