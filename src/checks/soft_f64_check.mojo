@@ -29,6 +29,7 @@ from max.gpu.host import DeviceContext
 from checks.numerics import portable_exp64, portable_log64
 from core.tails64 import tanh64, log1p64, expm1_64
 from core.normal_dist_helpers_run import erfc64
+from checks.mode_policy import ROW_VENDOR_MATH
 from core.soft_f64 import (
     sf64_add,
     sf64_div,
@@ -218,7 +219,9 @@ def test_soft_f64() raises:
                 s ^= 1
         host.append(s)
         var want = _native(op, av[i], bv[i], cv[i])
-        if _canon(op, s) != _canon(op, want):
+        # a fast build's tails64 twins take the vendor exp / log / tanh (ROW_VENDOR_MATH): the identical forms only
+        var twin_vendor = ROW_VENDOR_MATH and op >= 9 and op <= 12
+        if not twin_vendor and _canon(op, s) != _canon(op, want):
             host_bad += 1
             if shown < 12:
                 shown += 1
