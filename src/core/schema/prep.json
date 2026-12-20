@@ -1377,7 +1377,8 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
-        {"name": "y_type_", "block": "FAMILY+3", "text_codes": ["binary", "multiclass", "multilabel-indicator"], "shape": "scalar", "dtype": "text", "doc": "``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y."}
+        {"name": "y_type_", "block": "FAMILY+3", "text_codes": ["binary", "multiclass", "multilabel-indicator"], "shape": "scalar", "dtype": "text", "doc": "``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y."},
+        {"name": "sparse_input_", "constant": 0, "shape": "scalar", "dtype": "I64", "doc": "Whether the fit's y was a sparse matrix: always 0 (False); y is a dense label array.", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B LabelBinarizer): scikit-learn's attribute, constant here"}
       ]
     },
     {
