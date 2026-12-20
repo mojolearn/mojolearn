@@ -20,7 +20,7 @@ from core.native_archive_reader import (
 )
 from neighbors.native_archive_knn import native_archive_knn_plan  # lane split-seams-b (moved unchanged)
 from core.native_archive_writer import (
-    native_archive_knn_members, native_archive_radius_members, native_archive_ivf_members, native_archive_ann_members,
+    native_archive_knn_members, native_archive_ivf_members, native_archive_ann_members,
 )
 from core.native_archive_write import NativeArchiveMember, archive_string, archive_owned, archive_uint
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_I32, MEMBER_I64, MEMBER_F64
@@ -193,7 +193,14 @@ def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, k
     var p = archive_named_value(record, String("p"))
     var meta: List[Int] = [nf, n, archive_word_int(record, 1), archive_word_int(record, 5), 1 if outputs > 1 else 0,
                            outputs]
-    return native_archive_knn_members(admitted^, est, archive_is_fast(plan), p.number, meta)
+    # w520-s2: NearestNeighbors keeps its radius (radius_neighbors' default; RadiusNeighbors' file kept it before the
+    # merge, plan P10); the k-NN estimators write none (-1). An int p or radius as its float (as the radius file did)
+    var radius = -1.0
+    if kind == 0:
+        var r = archive_named_value(record, String("radius"))
+        radius = r.number if r.kind != SCHEMA_VALUE_INT else Float64(r.integer)
+    return native_archive_knn_members(admitted^, est, archive_is_fast(plan),
+        p.number if p.kind != SCHEMA_VALUE_INT else Float64(p.integer), meta, radius)
 
 
 def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> ArchiveLoad:
@@ -214,6 +221,8 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
     load.put(String("p"), archive_value_float(plan.reals[0]))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[0]], n, nf))
     if kind == 0:
+        if len(plan.reals) > 1:
+            load.put(String("radius"), archive_value_float(plan.reals[1]))  # w520-s2: NearestNeighbors' saved radius
         load.fitted_shape(nf, 1, 0)
         return load^
     load.put(String("weights"), archive_value_text(archive_saved_text(members, String("weights"))))
@@ -316,8 +325,9 @@ def _load_knn_outputs(var load: ArchiveLoad, plan: NativeArchivePlan, y: NativeA
     return load^
 
 
-# ---------------------------------------------------------------- RadiusNeighbors and IVFIndex (lane lack-b2)
-# `mojolearn-radius-1` (RadiusNeighbors, the member's kind 3: block FAMILY the fitted points float32 n x features) and
+# ---------------------------------------------------------------- RadiusNeighbors files and IVFIndex (lane lack-b2)
+# `mojolearn-radius-1` (RadiusNeighbors' file, read only since w520-s2 merged it into NearestNeighbors: block FAMILY
+# the fitted points float32 n x features) and
 # `mojolearn-ivf-flat-1` (IVFIndex's member form, cluster/ann_member_form.mojo: SCALARS [n_rows_, n_lists_, pq_dim_,
 # pq_bits_, pq_len_, seed_, graph_degree_, metric_code_], FAMILY + ANN_BLOCK_CENTERS 0 / OFFSETS 1 / INDICES 2 / NORMS 8
 # / LIST_DATA 13, its SAVE walk), through the ONE writer (core/native_archive_writer.mojo native_archive_radius_members,
@@ -344,32 +354,23 @@ def _int_param(record: MemberSchemaRecord, name: String) raises -> Int:
         + (String("NoneType") if value.kind == SCHEMA_VALUE_NONE else String("float")))
 
 
-def archive_save_radius(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
-    """RadiusNeighbors.save: algorithm, index, metric; radius, p; meta [n_features_in_, n_samples_fit_]."""
-    _fingerprint_refuse(record)  # lane parity-large-a; first (lane fix-classical, as `archive_save_knn`)
-    archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
-    var est = record.name.copy()
-    var points = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
-    var admitted = List[NativeArchiveMember]()
-    admitted.append(archive_string(String("algorithm"), _text(record, String("algorithm"), String(""))))
-    admitted.append(archive_view_member(String("index"), points, [points.rows, points.cols]))
-    admitted.append(archive_string(String("metric"), _text(record, String("metric"), String(""))))
-    var radius = archive_named_value(record, String("radius"))
-    var p = archive_named_value(record, String("p"))
-    var meta: List[Int] = [points.cols, points.rows]
-    return native_archive_radius_members(admitted^, est, archive_is_fast(plan),
-        radius.number if radius.kind != SCHEMA_VALUE_INT else Float64(radius.integer),
-        p.number if p.kind != SCHEMA_VALUE_INT else Float64(p.integer), meta)
+# TOMBSTONE: RadiusNeighbors (merged into NearestNeighbors, plan P10: NearestNeighbors(radius=).radius_neighbors runs
+# the same `_radius_csr` search) deleted 2026-12-20 by lane w520-s2; its save `archive_save_radius` and the writer
+# core/native_archive_writer.mojo `native_archive_radius_members` are recoverable at 064887f131.
+# Restore: ~/mojolearn-evidence/experiments-removed/RadiusNeighbors.patch
 
 
 def archive_load_radius(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
+    """A `mojolearn-radius-1` file (RadiusNeighbors' save before its merge into NearestNeighbors, plan P10) loads as a
+    NearestNeighbors with the saved radius, p, metric and algorithm and the saved points, the kind-2 state whose
+    radius_neighbors is the same search (n_neighbors and query_tile keep NearestNeighbors' defaults). Once per load."""
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_radius_plan(members, False, 0, archive_c_ancestry(members))
         native_archive_radius_index(members, plan)
     except error:
         raise Error(archive_c_refusal(String(error), members, _no_tables()))
-    var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
+    var load = ArchiveLoad(String("NearestNeighbors"))
     load.mode = archive_mode_of_plan(plan.flags)
     var nf = plan.ints[0]
     var n = plan.ints[1]

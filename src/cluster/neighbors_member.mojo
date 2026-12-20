@@ -17,7 +17,8 @@ query and reused by every later one, as the estimator's own door does). No
 kernel is touched.
 
 Lane mf-member8 (2026-11-23): NearestNeighbors (kind 2) and RadiusNeighbors
-(kind 3) are FIT + EXPORT members (no predict: their kneighbors / radius
+(kind 3; merged into kind 2 by lane w520-s2, plan P10, and refused at NEW
+since) are FIT + EXPORT members (no predict: their kneighbors / radius
 graphs are not member operations). Their fit is the estimator's own: the
 fitted points ARE X (bindings/neighbors_knn_native_door.mojo `_nn_fit`: the
 metric input check, nothing else; providers/python/radius_public_lifecycle_
@@ -29,8 +30,9 @@ as a final estimator (RFE with no elimination round, scikit-learn's
 `n_samples_fit_`, `n_features_in_` as the estimator's own fit writes them.
 
 MEMBER_OP_NEW parameters (Float64 words, count 6): [0] kind (0
-KNeighborsClassifier, 1 KNeighborsRegressor, 2 NearestNeighbors, 3
-RadiusNeighbors; kinds 2 and 3 read only [2], -1 for no metric input check;
+KNeighborsClassifier, 1 KNeighborsRegressor, 2 NearestNeighbors (3, the
+merged RadiusNeighbors, is refused); kind 2 reads only [2], -1 for no metric
+input check;
 4 RadiusNeighborsClassifier and 5 RadiusNeighborsRegressor, THE DOOR ROUTE
 only, lane L4f: NB_KIND_RADIUS_* below the imports; 6 IVFIndex's resident
 index, THE IVF KIND, lane IVF: core/neighbors_ivf_words.mojo and the section
@@ -346,6 +348,10 @@ comptime NB_QUERY_INDEX_SCAN = 7
 #: NB_QUERY_RADIUS_GRAPH (`radius_neighbors_graph`, a RESULT). 8 and 9: after the highest code (7, above).
 comptime NB_QUERY_RADIUS_NEIGHBORS = 8
 comptime NB_QUERY_RADIUS_GRAPH = 9
+#: w520-s2 (scikit-learn alignment): `kneighbors_graph(X, n_neighbors=None, mode='connectivity')` of the k-NN kinds'
+#: member form (`_member_kneighbors_graph`), a RESULT in the radius graph's three blocks (CSR starts, int32 columns,
+#: float32 data). 10: after the highest code (9, above).
+comptime NB_QUERY_KNEIGHBORS_GRAPH = 10
 #: THE FAMILY WORD's bits of the family queries.
 comptime NB_KN_RBC = 8
 comptime NB_RADIUS_SELF = 16
@@ -680,6 +686,21 @@ def _effective_metric_code(spelled: Int, p: Float64) -> Int:
     return 6 + variant  # chebyshev, linf
 
 
+def knn_effective_metric_code(code: Int, p: Float64) -> Int:
+    """The k-NN kinds' (0 KNeighborsClassifier, 1 KNeighborsRegressor, 2 NearestNeighbors) brute-force metric code
+    with scikit-learn's minkowski rule applied (w520-s2; sklearn/neighbors/_base.py `_fit`, effective_metric_):
+    metric='minkowski' (or 'lp', code KNN_DIST_LP) at p = 2 is 'euclidean' (KNN_DIST_L2_SQRT_EXPANDED) and at p = 1
+    'manhattan' (KNN_DIST_L1), so the default metric='minkowski', p=2 runs the euclidean body, never the generic
+    power form; any other code or p is returned as given. The same code is `effective_metric_`'s text code (the
+    schema's k-NN "text_codes" are indexed by the brute-force code). One compare, once per NEW and once per query."""
+    if code == KNN_DIST_LP:
+        if p == 2.0:
+            return KNN_DIST_L2_SQRT_EXPANDED
+        if p == 1.0:
+            return KNN_DIST_L1
+    return code
+
+
 def _reports_reset(slot: _SlotPtr):
     """The query reports unset (a new state, every fit and import): Python's holder dict is emptied after every
     fit (bindings/mojolearn/neighbors.py `_mojolearn_after_fit`). The predict notices go with them."""
@@ -706,7 +727,7 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
     var state = NeighborsMemberSlot()
     state.regressor = words[0] == 1.0 or words[0] == Float64(NB_KIND_RADIUS_REGRESSOR)
     state.kind = Int(words[0])
-    state.unsupervised = words[0] == 2.0 or words[0] == 3.0
+    state.unsupervised = words[0] == 2.0
     state.k = Int(words[1])
     state.metric = Int(words[2])
     state.metric_arg = words[3]
@@ -718,7 +739,15 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
     state.rbc = algorithm == 1
     # the radius kinds (3, 4, 5) pack the ball cover's own code (their schema's spellings); the k-NN kinds the
     # brute-force code, whose cover row is looked up once here
-    state.rbc_metric = Int(words[2]) if state.kind >= 3 else _rbc_code(Int(words[2]))
+    if state.kind <= 2:
+        # w520-s2: scikit-learn's minkowski rule (`knn_effective_metric_code`) and `effective_metric_` /
+        # `effective_metric_params_` of the k-NN kinds, once here (-1: no metric input check, no effective metric)
+        state.metric = knn_effective_metric_code(state.metric, words[3])
+        if state.metric >= 0:
+            state.effective[0] = Int32(state.metric)
+            if state.metric == KNN_DIST_LP:
+                state.metric_params.append(words[3])  # {'p': p} for minkowski at any p but 1 and 2
+    state.rbc_metric = Int(words[2]) if state.kind >= 3 else _rbc_code(state.metric)
     if member_form and (state.kind == NB_KIND_RADIUS_CLASSIFIER or state.kind == NB_KIND_RADIUS_REGRESSOR):
         # lane AUDIT-P3-M-NBR: the radius estimators' spelling codes (THE RADIUS ESTIMATORS' METRIC SPELLINGS):
         # the cover's code in the low bits, `effective_metric_`'s text code once here
@@ -766,8 +795,6 @@ def _name(slot: _SlotPtr) -> String:
         return slot[].name.copy()
     if slot[].kind == 2:
         return String("NearestNeighbors")
-    if slot[].kind == 3:
-        return String("RadiusNeighbors")
     if slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
         return String("RadiusNeighborsClassifier")
     if slot[].kind == NB_KIND_RADIUS_REGRESSOR:
@@ -1977,7 +2004,8 @@ def _door_query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     if slot[].fp:
         _door_fp_query(slot, call, operation, Int(words[1]), Int(words[4]))
         return
-    var dist = KnnDistWords(Int(words[2]), words[3], Int(words[4]))
+    # (w520-s2: scikit-learn's minkowski rule on this call's metric word, as at NEW; one compare per call)
+    var dist = KnnDistWords(knn_effective_metric_code(Int(words[2]), words[3]), words[3], Int(words[4]))
     var folded = (family & NB_QUERY_FOLD) != 0
     var x = call[].x
     var rows = call[].row_index.rows if folded else x.rows
@@ -2083,7 +2111,8 @@ def _door_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     var rbc = (family & NB_KN_RBC) != 0
     # ONE BODY (lane M-NBR): the search and its refusals are `_kneighbors_run`'s, shared with the member form; the
     # door's words, its index stamp and its minted-and-tested shared index as before.
-    var used = _kneighbors_run(slot, call, estimator, k, rbc, KnnDistWords(Int(words[2]), words[3], Int(words[4])),
+    var used = _kneighbors_run(slot, call, estimator, k, rbc,
+        KnnDistWords(knn_effective_metric_code(Int(words[2]), words[3]), words[3], Int(words[4])),
         Int(words[5]), (call[].flags & MEMBER_X_UNTESTED) != 0, not slot[].index_scanned, True, call[].dst.data,
         call[].y.data)
     call[].value = Float64(used)
@@ -2447,9 +2476,11 @@ def _member_family(slot: _SlotPtr, call: _CallPtr) raises:
     elif which == NB_QUERY_RADIUS_NEIGHBORS:
         _member_radius(slot, call, False)
     elif which == NB_QUERY_RADIUS_GRAPH:
-        if slot[].kind == 3:
-            raise Error("AttributeError: 'RadiusNeighbors' object has no attribute 'radius_neighbors_graph'")
         _member_radius(slot, call, True)
+    elif which == NB_QUERY_KNEIGHBORS_GRAPH:
+        if slot[].kind >= 3:
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'kneighbors_graph'")
+        _member_kneighbors_graph(slot, call)
     else:
         raise Error("member ABI: a k-NN member's member form has no family query " + String(which))
 
@@ -2548,6 +2579,75 @@ def _member_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(ids)
     _ = len(scratch)  # written through `distances` above
     call[].value = Float64(used)
+
+
+def _member_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE MEMBER FORM OF `kneighbors_graph(X, n_neighbors=None, mode='connectivity')` (w520-s2, scikit-learn's
+    KNeighborsMixin.kneighbors_graph; NearestNeighbors, KNeighborsClassifier, KNeighborsRegressor): option words [0]
+    n_neighbors (-1: None, the constructor's), [1] mode (0 'connectivity', 1 'distance'). ONE BODY: the search is
+    `_member_kneighbors`' (its checks, words and refusals; the fingerprint and ball-cover routes included) into this
+    call's own distance and id buffers, so the graph holds exactly kneighbors' answer. The CSR is THE RESULT the caller
+    copies right after the call, in the radius graph's blocks (NEIGHBORS_BLOCK_CSR_STARTS int32 n_queries + 1 starts
+    i * k, _CSR_IDS int32 fitted-row columns nearest first, _CSR_DATA float32 1.0 or the distance), shape (n_queries,
+    n_samples_fit_). X is required (the constructor's search is over the fitted rows; X=None is not offered). Two
+    buffers and one parallel pass over the n_queries x k entries per call; nothing per neighbour beyond the copy."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("ValueError: mojolearn: call fit before kneighbors_graph")
+    if not call[].x.given():
+        raise Error("ValueError: mojolearn " + estimator + ": kneighbors_graph takes X, the query rows")
+    var given = _option(call, 0, -1.0)
+    var k = slot[].k if given < 0.0 else Int(given)
+    var distance_mode = _option(call, 1, 0.0) != 0.0
+    neighbor_k_admit(k, slot[].rows)
+    var nq = call[].x.rows
+    var total = nq * k
+    var dist = List[Float32](length=max(total, 1), fill=Float32(0.0))
+    var ids = List[Int64](length=max(total, 1), fill=Int64(0))
+    var saved_dst = call[].dst
+    var saved_y = call[].y
+    call[].dst = MemberMatrix(Int(dist.unsafe_ptr()), nq, k, MEMBER_F32)
+    call[].y = MemberMatrix(Int(ids.unsafe_ptr()), nq, k, MEMBER_I64)
+    try:
+        _member_kneighbors(slot, call)
+    finally:
+        call[].dst = saved_dst
+        call[].y = saved_y
+    _csr_drop(slot)
+    var starts = List[Int32](length=nq + 1, fill=Int32(0))
+    var cols32 = List[Int32](length=max(total, 1), fill=Int32(0))
+    var data = List[Float32](length=max(total, 1), fill=Float32(1.0))
+    var starts_ptr = _I32P(unsafe_from_address=Int(starts.unsafe_ptr()))
+    var cols_ptr = _I32P(unsafe_from_address=Int(cols32.unsafe_ptr()))
+    var data_ptr = _F32P(unsafe_from_address=Int(data.unsafe_ptr()))
+    var ids_ptr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(ids.unsafe_ptr()))
+    var dist_ptr = _F32P(unsafe_from_address=Int(dist.unsafe_ptr()))
+    var tasks = max(host_predict_task_count_work(nq, total), 1)
+    var chunk = host_predict_chunk(nq, tasks)
+
+    def _fill(t: Int) {imm starts_ptr, imm cols_ptr, imm data_ptr, imm ids_ptr, imm dist_ptr, imm nq, imm k, imm chunk, imm distance_mode}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, nq)
+        for i in range(lo, hi):  # member query: this task's query rows
+            starts_ptr.unsafe_store(i + 1, Int32((i + 1) * k))
+            for j in range(k):  # member query: the row's k neighbours, nearest first
+                var at = i * k + j
+                cols_ptr.unsafe_store(at, Int32(ids_ptr.unsafe_load(at)))
+                if distance_mode:
+                    data_ptr.unsafe_store(at, dist_ptr.unsafe_load(at))
+
+    if tasks <= 1:
+        _fill(0)
+    else:
+        host_parallelize(_fill, tasks)
+    _ = len(ids) + len(dist)  # read by the fill above
+    slot[].csr_starts = starts^
+    slot[].csr_ids32 = cols32^
+    slot[].csr_data = data^
+    slot[].csr_rows = nq
+    slot[].csr_edges = total
+    slot[].csr_graph = True
+    call[].value = Float64(total)
 
 
 def _fp_kneighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, return_distance: Bool) raises:
@@ -2675,14 +2775,14 @@ def _member_radius(slot: _SlotPtr, call: _CallPtr, graph: Bool) raises:
     var sort = _option(call, 2, 0.0) != 0.0
     var distances = graph or second != 0.0
     var connectivity = graph and second == 0.0
-    if not graph and kind != 3 and sort and not distances:
+    if not graph and sort and not distances:
         raise Error("ValueError: return_distance must be True if sort_results is True.")
     if kind < 3 and not slot[].fp:
         _rbc_refuse(slot, estimator)  # (a fingerprint metric searches by brute force: no cover metric)
     var r = slot[].radius if given_radius < 0.0 else given_radius
     neighbor_radius_admit(r)
-    if kind == 3:
-        neighbor_sort_admit(sort, distances)
+    # (w520-s2: kind 3, RadiusNeighbors, merged into NearestNeighbors (plan P10): its own sort check and its kept self
+    # entries for X=None are gone; X=None leaves each row out of its own neighbours, scikit-learn's rule, on every kind)
     var self_query = not call[].x.given()
     if not self_query:
         _whole(call, estimator)
@@ -2698,7 +2798,7 @@ def _member_radius(slot: _SlotPtr, call: _CallPtr, graph: Bool) raises:
     var edges = _radius_csr(slot, call, estimator, r, self_query, sort, starts, ids, dist, distances)
     var no_dist = len(dist) == 0  # none computed: the compaction below writes 1.0 into data no RESULT holds
     _csr_drop(slot)
-    var skip = self_query and kind != 3
+    var skip = self_query
     if skip or graph:
         # the self entries left out and / or the graph's int32 indices and data (neighbors/radius_vote.mojo: one
         # parallel pass for the new starts, one for the kept entries)
@@ -3612,7 +3712,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             return 0
         # Kinds 4 / 5 (lane L4f): the radius estimators' door-route states.
         # Kind 6 (lane IVF): THE IVF KIND (its words [1..5] are unread: 0, 0, 2.0, 0, 0).
-        if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != 3.0 and words[0] != Float64(
+        # (w520-s2: kind 3, RadiusNeighbors, was merged into kind 2, NearestNeighbors (plan P10): an unknown kind now)
+        if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != Float64(
                 NB_KIND_RADIUS_CLASSIFIER) and words[0] != Float64(NB_KIND_RADIUS_REGRESSOR) and words[0] != Float64(
                 NB_KIND_IVF):
             raise Error("member ABI: unknown k-NN member kind")
@@ -3669,8 +3770,6 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if words[0] == 2.0:
             raise Error("member ABI: NearestNeighbors has no predict")
-        if words[0] == 3.0:
-            raise Error("member ABI: RadiusNeighbors has no predict")
         if words[0] >= Float64(NB_KIND_IVF):
             raise Error("member ABI: IVFIndex and the ANN indexes have no predict (their search is a query)")
         # The radius estimators (lane M-NBR): their member form answers as the k-NN kinds' (one column, or the class
