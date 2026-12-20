@@ -1311,7 +1311,7 @@ _verify_api_estimators.py	mojolearn.KNNImputer	fit_transform	KNNImputer	EXISTING
 _verify_api_estimators.py	mojolearn.KNeighborsClassifier	score, classes_, __getstate__ (counters: PROPERTY row)	KNeighborsClassifier	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.KNeighborsRegressor	score, __getstate__	KNeighborsRegressor	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.KernelDensity	__getstate__, score	KernelDensity	EXISTING	fitted state
-_verify_api_estimators.py	mojolearn.KernelDensity.score	log density (sum)	identity.api.KernelDensity.score_samples	NEW	score is the sum of score_samples; the call lane digests the per-row log densities
+_verify_api_estimators.py	mojolearn.KernelDensity.score	log density (sum)	identity.kde	EXISTING	score is the sum of score_samples; the call lane digests the per-row log densities
 _verify_api_estimators.py	mojolearn.KernelPCA	fit	KernelPCA	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.KernelRidge	__getstate__, score	KernelRidge	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.LabelBinarizer	fit_transform on labels	LabelBinarizer.labels_fit_transform	EXISTING	verify-forms lane (raw labels through fit_transform)
