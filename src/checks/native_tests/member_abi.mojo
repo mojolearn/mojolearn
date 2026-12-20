@@ -264,9 +264,9 @@ def _sweep_a_fixture(which: Int) raises:
     var member = _sweep_a_member(which)
     var none = List[Float64]()
     if which == 0:
-        var cls = _words(20, 2.0)  # SGDClassifier, loss='log_loss' (word 19)
+        var cls = _words(21, 2.0)  # SGDClassifier, loss='log_loss' (word 19)
         cls[19] = 1.0
-        var reg = _words(20, 0.0)  # SGDRegressor
+        var reg = _words(21, 0.0)  # SGDRegressor
         require((_kind_mask(member, cls) & (MEMBER_CAN_CLASSIFIER | MEMBER_CAN_PREDICT_PROBA))
             == (MEMBER_CAN_CLASSIFIER | MEMBER_CAN_PREDICT_PROBA)
             and (_kind_mask(member, reg) & MEMBER_CAN_CLASSIFIER) == 0, "member ABI: SGD kinds are kind-exact")

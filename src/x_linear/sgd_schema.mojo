@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The six Sgd classes on the schema path (lane fam1-a, 2026-12-06): the member's 20 NEW words (core/sgd_member.mojo)
-from the 21 words core/schema/sgd.json packs. Python-free.
+"""The six Sgd classes on the schema path (lane fam1-a, 2026-12-06): the member's 21 NEW words (core/sgd_member.mojo)
+from the 22 words core/schema/sgd.json packs. Python-free.
 
 The schema packs every word the door reads directly (the kinds' fixed choices are the JSON's "fixed" words, as
-bindings/member_sgd_boundary_door.mojo:151 `sgd_member_words` passes them) and ONE raw word, [20] the seed's int64
+bindings/member_sgd_boundary_door.mojo:151 `sgd_member_words` passes them; [20] warm_start, lane w520-s1) and ONE raw word, [21] the seed's int64
 bits (random_state; None packs 0). The finish makes what the door makes:
   * [8] / [9] the seed's low and high signed Int32 halves (bindings/x_linear_sgd_unpack.mojo:45 `_xl_seed`: the low
     64 bits of random_state, split into unsigned 32-bit halves, then x_linear/door_run.mojo:178 `xl_seed_halves`'s
@@ -17,8 +17,8 @@ Once per construction (a few words); never on a fit or a predict.
 """
 from std.memory import bitcast
 
-comptime SGD_SCHEMA_WORDS = 20      # core/sgd_member.mojo SGD_MEMBER_PARAMS
-comptime SGD_SCHEMA_SEED = 20       # raw: the seed's int64 bits
+comptime SGD_SCHEMA_WORDS = 21      # core/sgd_member.mojo SGD_MEMBER_PARAMS (word 20 warm_start, lane w520-s1)
+comptime SGD_SCHEMA_SEED = 21       # raw: the seed's int64 bits
 comptime _CLASSIFIER = 2            # core/sgd_member.mojo SGD_MEMBER_CLASSIFIER
 comptime _AUTO_4096 = -4096.0       # the 'auto' batch word of SGDClassifier (its cap 4096)
 comptime _HALF = 2147483648         # 2**31
