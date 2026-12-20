@@ -91,6 +91,7 @@
 
   {"kind": "attribute_missing", "class": ["RandomForest*", "ExtraTrees*", "IsolationForest", "RandomTreesEmbedding", "Bagging*", "AdaBoost*"], "name": ["estimator_", "estimators_", "estimators_samples_", "estimators_features_"], "reason": "The ensemble is one native model on the device; there are no per-member Python estimator objects or sample index arrays."},
   {"kind": "attribute_missing", "name": ["tree_", "nbrs_", "kernel_pca_", "one_hot_encoder_", "label_binarizer_", "base_estimator_", "le_", "f_", "feature_name_combiner"], "reason": "A Python helper object inside scikit-learn's fitted model (tree structure, neighbor index, sub-estimator, interpolator); Mojolearn keeps that state natively and exposes no such object."},
+  {"kind": "attribute_missing", "class": "LinearRegression", "name": ["rank_", "singular_"], "reason": "Computed by scikit-learn's SVD solver; Mojolearn's solver forms no factor."},
   {"kind": "attribute_missing", "reason": "Not stored by the compiled fit; adding it is a value from the native PACK or kernel work, not a rename."},
   {"kind": "attribute_extra", "reason": "Mojolearn-only fitted attribute (cuML-compatible or a solver report), documented in the class docstring."}
  ]
