@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`mojolearn doctor` and `mojolearn bug-report`: the installation diagnostics of the Python adapter; and `mojolearn
-unpack-fast`, which unpacks the packed `fast` libraries ahead of their first use (mojolearn/_packed.py).
+unpack`, which unpacks the packed GPU libraries ahead of their first use (mojolearn/_packed.py).
 
 What an installation is and whether its core library loads. Moved from the old package's console script
 (bindings/mojolearn_diagnostics.py, last held at 78147d0095) by lane old-python-core, 2026-12-08: the old one read the
@@ -101,7 +101,7 @@ def _library_files() -> dict[str, Any]:
         if not lib.is_dir():
             continue
         for path in sorted(lib.iterdir()):
-            # the libraries, and a packed set's archive (lib<name>.tar.xz: _packed.py)
+            # the libraries, and a vendor's archive of packed sets (libmojolearn_sets_<vendor>.tar.xz: _packed.py)
             if path.is_file() and (path.suffix in _LIBRARY_SUFFIXES or path.name.endswith(".tar.xz")):
                 files.append({"name": path.name, "size": path.stat().st_size})
     return {"package_found": True, "files": files}
@@ -328,41 +328,42 @@ def _packed_module(package_dir: Path) -> Any:
     """The package's _packed.py, loaded by its path: importing the package would load a core library."""
     spec = importlib.util.spec_from_file_location("mojolearn_packed_sets", package_dir / "_packed.py")
     if spec is None or spec.loader is None:
-        raise SystemExit("mojolearn unpack-fast: %s has no _packed.py (an older package)" % package_dir)
+        raise SystemExit("mojolearn unpack: %s has no _packed.py (an older package)" % package_dir)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def command_unpack_fast(args: argparse.Namespace) -> int:
-    """Unpack every packed `fast` set of the installed package ahead of its first use (container images, read-only
-    installs): into the package's lib/ when it is writable, else the per-user cache; --dir (or MOJOLEARN_FAST_DIR)
-    names the place instead, which MOJOLEARN_FAST_DIR must then name when the library is used. --check re-reads every
-    unpacked file against its sha256."""
+def command_unpack(args: argparse.Namespace) -> int:
+    """Unpack the GPU libraries of the installed package ahead of their first use (container images, read-only
+    installs): every packed set, or with --library the sets of the libraries named and what they need beside them;
+    into the package's lib/ when it is writable, else the per-user cache; --dir (or MOJOLEARN_UNPACK_DIR) names the
+    place instead, which MOJOLEARN_UNPACK_DIR must then name when the library is used. --check re-reads every unpacked
+    file against its sha256."""
     _name, spec = _package()
     if spec is None:
-        print("mojolearn unpack-fast: no installed mojolearn package", file=sys.stderr)
+        print("mojolearn unpack: no installed mojolearn package", file=sys.stderr)
         return 1
     package_dir = Path(list(spec.submodule_search_locations)[0])
     lib = Path(os.environ.get("MOJOLEARN_LIB_DIR") or package_dir / "lib")
     packed = _packed_module(package_dir)
     given = args.dir or os.environ.get(packed.ENV_DIR)
     try:
-        rows = packed.unpack_all(str(lib), fast_dir=given, check=args.check)
+        rows = packed.unpack_all(str(lib), unpack_dir=given, check=args.check, libraries=args.library or None)
     except packed.PackedLibraryError as exc:
         print(str(exc), file=sys.stderr)
         return 1
     if not rows:
-        print("mojolearn unpack-fast: no packed set is installed in %s" % lib)
+        print("mojolearn unpack: no packed library is installed in %s" % lib)
         return 0
     bad = 0
-    for archive, place, problems in rows:
-        print("mojolearn unpack-fast: %s -> %s" % (archive, place))
+    for archive, place, sets, problems in rows:
+        print("mojolearn unpack: %s (%s) -> %s" % (archive, ", ".join(sets), place))
         for problem in problems:
-            print("mojolearn unpack-fast: %s" % problem, file=sys.stderr)
+            print("mojolearn unpack: %s" % problem, file=sys.stderr)
             bad += 1
     if args.dir and os.environ.get(packed.ENV_DIR) != args.dir:
-        print("mojolearn unpack-fast: set %s=%s where the library is used" % (packed.ENV_DIR, args.dir))
+        print("mojolearn unpack: set %s=%s where the library is used" % (packed.ENV_DIR, args.dir))
     return 1 if bad else 0
 
 
@@ -379,10 +380,13 @@ def build_parser() -> argparse.ArgumentParser:
     bug_report.add_argument("--output", help="archive path (default: timestamped zip in the current directory)")
     bug_report.add_argument("--force", action="store_true", help="overwrite an existing output archive")
     bug_report.set_defaults(handler=command_bug_report)
-    unpack = subparsers.add_parser("unpack-fast", help="unpack the packed fast libraries ahead of their first use")
-    unpack.add_argument("--dir", help="unpack here (then set MOJOLEARN_FAST_DIR to it where the library is used)")
+    unpack = subparsers.add_parser("unpack", help="unpack the packed GPU libraries ahead of their first use")
+    unpack.add_argument("--dir", help="unpack here (then set MOJOLEARN_UNPACK_DIR to it where the library is used)")
+    unpack.add_argument("--library", action="append",
+                        help="unpack only this library's files and what it needs beside it, e.g. "
+                             "mojolearn_core_sm_80_identical; may be repeated (default: every packed library)")
     unpack.add_argument("--check", action="store_true", help="re-read every unpacked file against its sha256")
-    unpack.set_defaults(handler=command_unpack_fast)
+    unpack.set_defaults(handler=command_unpack)
     return parser
 
 

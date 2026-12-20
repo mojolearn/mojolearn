@@ -1436,7 +1436,7 @@ def audit(args):
 def clean_env():
     env = {k: v for k, v in os.environ.items()
            if k not in ("PYTHONPATH", "MOJOLEARN_LIB_DIR", "MOJOLEARN_RUNTIME_LIB_DIR", "MOJOLEARN_LIB_NAME",
-                        "MOJOLEARN_FAST_DIR", "PYTHONHOME", "VIRTUAL_ENV")}
+                        "MOJOLEARN_UNPACK_DIR", "PYTHONHOME", "VIRTUAL_ENV")}
     env["PYTHONNOUSERSITE"] = "1"
     return env
 
