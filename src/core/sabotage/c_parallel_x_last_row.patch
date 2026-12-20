@@ -1,12 +1,9 @@
-diff --git a/parallel/parallel_classical_fn_entry.mojo b/parallel/parallel_classical_fn_entry.mojo
---- a/parallel/parallel_classical_fn_entry.mojo
-+++ b/parallel/parallel_classical_fn_entry.mojo
-@@ -293,7 +293,7 @@
-     if a[_A_X] == 0:
-         return MemberMatrix()
-     var cols = q[_I_D] if q[_I_XRANK] != 1 else 1
--    return MemberMatrix(a[_A_X], q[_I_N], cols, MEMBER_F32)
-+    return MemberMatrix(a[_A_X], q[_I_N] - 1, cols, MEMBER_F32)  # SABOTAGE coverage-c-parallel-x-last-row (lane coverage, 2026-12-08): every parallel_classical driver reads X one row short (every column)
- 
- 
- def _y(a: _IP, q: _IP) -> MemberMatrix:
+diff --git a/parallel/parallel_devices_entry.mojo b/parallel/parallel_devices_entry.mojo
+--- a/parallel/parallel_devices_entry.mojo
++++ b/parallel/parallel_devices_entry.mojo
+@@ -197,4 +197,5 @@
+     ref call = _CallP(unsafe_from_address=r[].call)[]
+     ref keys = _KeysP(unsafe_from_address=r[].keys)[]
+     ref values = _ValuesP(unsafe_from_address=r[].values)[]
++    call.x.rows -= 1  # SABOTAGE coverage-c-parallel-x-last-row (lane coverage, 2026-12-08; re-aimed by lane w520-d2 at the estimators' devices): every fit over several devices reads X one row short (GPU columns)
+     member_state_fit(entry, call, MEMBER_OP_FIT, r[].rows, r[].cols, keys, values)

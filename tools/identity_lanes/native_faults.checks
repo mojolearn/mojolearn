@@ -1396,17 +1396,19 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_scorer_names_unsorted.patch	#
 # ---- coverage-c2 (lane coverage round 3, 2026-12-08): arms for the lanes added in round 2 / 3 and parity-large-b / -c
 # (the verify-lane driver needs each lane's CPU or GPU reference recorded first: they are OWED until the release's
 # record; the prover runs after it).
-# coverage-c-parallel-x-last-row: parallel/parallel_classical_fn_entry.mojo:296 `_x` one row short (every column; the
-# supervised fits then refuse the y length, the others fit fewer rows); parallel_classical.fit_logistic,
-# parallel_classical.fit_gram_estimator, parallel_classical.fit_kmeans, parallel_classical.fit_coordinate_descent,
-# parallel_classical.fit_svm, parallel_classical.fit_gaussian_process, parallel_classical.fit_dbscan,
-# parallel_classical.fit_gaussian_mixture, parallel_classical.fit_hdbscan, parallel_classical.fit_cholesky,
-# parallel_classical.fit_kernel_method (their lanes run on a GPU library only)
+# coverage-c-parallel-x-last-row (re-aimed by lane w520-d2, 2026-12-20: the parallel_classical functions became the
+# estimators' `devices`): parallel/parallel_devices_entry.mojo:200 `_plain_fit` reads X one row short (the supervised
+# fits then refuse the y length, the others fit fewer rows); every estimator fit with devices: the lanes
+# distributed.driver_logistic, _gram_ridge, _gram_tsvd, _tsqr_ols, _kmeans, _coordinate_descent, _svm,
+# _gaussian_process, _dbscan, _gaussian_mixture, _hdbscan, _cholesky, _kernel_ridge (a GPU library only: the CPU
+# library runs the ordinary fit)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_parallel_x_last_row.patch	# column: gpu
-# coverage-c-arima-series-short: parallel/parallel_classical_fn_entry.mojo:313 one observation short; parallel_classical.fit_arima
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_arima_series_short.patch	# column: cpu
+# coverage-c-arima-series-short (re-aimed by lane w520-d2): parallel/parallel_devices_shard.mojo:739 ARIMA's series split
+# reads every series one observation short; distributed.driver_arima_fit (a GPU library only)
+capi/tests/verify_lane_faults.mojo	core/sabotage/c_arima_series_short.patch	# column: gpu
 # coverage-c-hw-fit-last-point: holtwinters/tsa_hw_run.mojo:57 the Holt-Winters fit without each series' last point;
-# parallel_classical.fit_exponential_smoothing (and ExponentialSmoothing.fit, the same body)
+# ExponentialSmoothing.fit (lane distributed.driver_exponential_smoothing_fit: its ordinary fit on the CPU column; was
+# parallel_classical.fit_exponential_smoothing's lane)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_hw_fit_last_point.patch	# column: cpu
 # coverage-c-require-identical-inverted: gemm/linalg_fn_entry.mojo:546 the identical build refuses; linalg.require_identical
 capi/tests/verify_lane_faults.mojo	gemm/sabotage/c_require_identical_inverted.patch	# column: cpu
@@ -1451,8 +1453,10 @@ capi/tests/verify_lane_faults.mojo	causal/sabotage/c_dr_folds_short.patch	# colu
 capi/tests/verify_lane_faults.mojo	causal/sabotage/c_meta_coefs_narrow.patch	# column: cpu
 # coverage-c-match-pairs-swapped: causal/causal_member.mojo:1130 treated_index answers the control rows (every column); NearestNeighborMatch.match
 capi/tests/verify_lane_faults.mojo	causal/sabotage/c_match_pairs_swapped.patch	# column: cpu
-# coverage-c-scaler-features-short: parallel/parallel_fn_entry.mojo:225 fitted features shape[0] - 1 (every column); parallel_preprocessing.transform_scaler
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_scaler_features_short.patch	# column: cpu
+# coverage-c-scaler-features-short (re-aimed by lane w520-d2): parallel/parallel_devices_shard.mojo:685 the row blocks read
+# X one column short (the scaler's transform refuses X's columns); distributed.driver_scaler_transform,
+# distributed.driver_rbf_sampler (a GPU library only)
+capi/tests/verify_lane_faults.mojo	core/sabotage/c_scaler_features_short.patch	# column: gpu
 # coverage-c-embedding-table-word-early: sequence/nn_graph_layer_member.mojo:1902 packed table read one word early (every column); Embedding (weight), forward (lane Embedding.forward)
 capi/tests/verify_lane_faults.mojo	sequence/sabotage/c_embedding_table_word_early.patch	# column: cpu
 # coverage-c-unet-concat-source: autograd/sequential_describe.mojo:448 concat source b + 1 (every column); UNet
