@@ -4132,7 +4132,8 @@ def main():
               internal.get("schema_hash")}
     if len(hashes) != 1:
         print("gen_verify_table: capi/tests/conformance.cases (its schema_hash and function_schema_hash) and "
-              "capi/mojolearn_api.json (with capi/tests/internal_estimators.json) are of different schemas (%s): run the two schema generators" % sorted(
+              "capi/mojolearn_api.json (with capi/tests/internal_estimators.json) are of different schemas (%s): "
+              "run the two schema generators" % sorted(
                   str(h) for h in hashes))
         return 1
     stamp, latest = {}, {}
