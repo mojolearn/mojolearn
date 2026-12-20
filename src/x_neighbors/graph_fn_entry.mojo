@@ -27,6 +27,8 @@ Python pass switches the doors to them (p3-f7-RESULT.md "PYTHON PASS SWITCHES").
   12  refine                                neighbors_ann_native_door.mojo `_refine`            ann ops ANN_OP_REFINE
   13  knn_graph                             neighbors_ann_native_door.mojo `_knn_graph`         ann ops ANN_OP_KNN_GRAPH
   14  neighbors_graph                       neighbors_ann_native_door.mojo `_neighbors_graph`   umap ops UMAP_OP_GRAPH
+  15  neighbors.kneighbors_graph            (w520-s2; scikit-learn's function)                  NearestNeighbors member
+  16  neighbors.radius_neighbors_graph      (w520-s2; scikit-learn's function)                  NearestNeighbors member
 
 THE REQUEST (one layout for every op; all words borrowed until return; core/schema/functions/graph.json and ann.json
 pack each function's values into it):
@@ -110,6 +112,14 @@ from x_ann.neighbors_ann_run import (
     refine_candidates_refusal, refine_check_candidate_kind, refine_narrow_ids, refine_check_status,
 )
 from x_ann.knn_graph_plan import knn_graph_check, KG_AUTO
+# w520-s2: ops 15 / 16 run the NearestNeighbors member on this column (spectral/fn_entry.mojo's form)
+from core.member_abi import (
+    MemberPlan, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
+    MEMBER_BLOCK_FAMILY, member_new, member_call, member_call_of, member_free,
+)
+from core.member_families import MEMBER_FAMILY_NEIGHBORS
+from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_route_resolve import member_route
 
 comptime GRAPH_FN_ABI = "mojolearn.graph.functions.v1"
 comptime GRAPH_FN_CONNECTED_COMPONENTS = 0
@@ -127,12 +137,18 @@ comptime GRAPH_FN_COOCCUR = 11
 comptime GRAPH_FN_REFINE = 12
 comptime GRAPH_FN_KNN_GRAPH = 13
 comptime GRAPH_FN_NEIGHBORS_GRAPH = 14
-comptime GRAPH_FN_OPERATION_COUNT = 15
+# w520-s2 (scikit-learn alignment): sklearn.neighbors.kneighbors_graph / radius_neighbors_graph, the module functions
+# scikit-learn has beside the methods (a duplicate the reference itself has: necessary). ONE BODY: each makes a
+# NearestNeighbors member state on this column, fits X and runs the method's own query (cluster/neighbors_member.mojo
+# NB_QUERY_KNEIGHBORS_GRAPH / NB_QUERY_RADIUS_GRAPH), so the graph is the estimator's.
+comptime GRAPH_FN_KNEIGHBORS_GRAPH = 15
+comptime GRAPH_FN_RADIUS_NEIGHBORS_GRAPH = 16
+comptime GRAPH_FN_OPERATION_COUNT = 17
 comptime GRAPH_FN_ADDRESSES = 12
 comptime GRAPH_FN_INTS = 24
 comptime GRAPH_FN_FLOATS = 8
 #: The operation list GEN reads (code, public name, the float words' parameter).
-comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio"
+comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius"
 #: An int param's None (the schema's union / number packs None as this Int64 where 0 or -1 is a value a caller
 #: may give and the door refuses or reads differently).
 comptime GRAPH_FN_NONE = -9223372036854775808
@@ -1107,6 +1123,151 @@ def _neighbors_graph(a: _IP, q: _IP, ff: Int) raises:
     _keep_shape(a, "connectivities", n, n)
 
 
+# ---- 15 kneighbors_graph (ints 0 X's dtype, 1 n, 2 d, 3 n_neighbors, 4 mode (0 connectivity, 1 distance), 5 metric
+#      (NearestNeighbors' brute-force code), 6 include_self; floats 0 p; sink: graph) and
+#      16 radius_neighbors_graph (ints 0 .. 2 as 15, 3 mode, 4 metric, 5 include_self; floats 0 radius, 1 p; sink:
+#      graph) (w520-s2, scikit-learn's sklearn.neighbors functions)
+
+
+def _nn_plan(k: Int, metric: Int, p: Float64, radius: Float64) raises -> MemberPlan:
+    """The plan of a NearestNeighbors member on this column with its eight member-form NEW words (kind 2, n_neighbors,
+    the metric code, p, weights 0, query_tile 0, brute force, the radius). Once per call."""
+    var plan = member_route(MEMBER_FAMILY_NEIGHBORS, 2, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
+    var words: List[Float64] = [2.0, Float64(k), Float64(metric), p, 0.0, 0.0, -1.0, radius]
+    plan.params = words^
+    return plan^
+
+
+def _nn_state(plan: MemberPlan, x: Int, n: Int, d: Int) raises -> Int:
+    """A new state of `plan` fitted on X (borrowed: the caller keeps X alive until the state is freed); the caller
+    frees it with `member_free` on every path. A failed fit frees it here."""
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(x, n, d, MEMBER_F32)
+        _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except problem:
+        member_free(plan, call)
+        raise problem^
+    return call.state
+
+
+def _nn_graph_query(plan: MemberPlan, state: Int, block: Int, x: Int, n: Int, d: Int, var options: List[Float64]) raises:
+    """The method's family query `block` (cluster/neighbors_member.mojo NB_QUERY_*_GRAPH) with its option words; X not
+    given when `x` is 0 (the fitted rows, each row left out of its own neighbours)."""
+    var call = member_call_of(plan, state)
+    call.flags = MEMBER_FAMILY_QUERY | MEMBER_FIT_OPTIONS
+    call.block = block
+    call.params = Int(options.unsafe_ptr())
+    call.param_count = len(options)
+    if x != 0:
+        call.x = MemberMatrix(x, n, d, MEMBER_F32)
+    _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
+    _ = len(options)  # read by the member through `call.params`
+
+
+def _nn_graph_block(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    """A view of one block of the state's graph RESULT (the CSR starts, columns or data), valid until the state's next
+    query or its free."""
+    var call = member_call_of(plan, state)
+    call.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst
+
+
+def _kneighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
+    comptime who = "kneighbors_graph"
+    var n = q[1]
+    var d = q[2]
+    var k = q[3]
+    var include_self = q[6] != 0
+    # scikit-learn's X=None query (include_self=False): each row's own entry left out of its k neighbours, so the search
+    # asks k + 1 and drops it; the reference's words when that is more than the rows
+    if not include_self and k >= n:
+        raise Error("ValueError: Expected n_neighbors < n_samples_fit, but n_neighbors = " + String(k)
+            + ", n_samples_fit = " + String(n) + ", n_samples = " + String(n))
+    var asked = k if include_self else k + 1
+    var held = List[Float32]()
+    var x = _x_dense(a, q, who, held)
+    var plan = _nn_plan(asked, q[5], _f(ff, 0), 1.0)
+    var state = _nn_state(plan, x, n, d)
+    var call = member_call_of(plan, state)
+    try:
+        var options: List[Float64] = [Float64(asked), Float64(q[4])]
+        _nn_graph_query(plan, state, 10, x, n, d, options^)  # NB_QUERY_KNEIGHBORS_GRAPH
+        var starts = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 6)
+        var cols = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 7)
+        var vals = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 8)
+        if include_self:
+            _keep_csr(a, String("graph"), starts.data, n, n, cols.data, vals.data, n * k)
+        else:
+            # one parallel pass over the rows: row i keeps its k + 1 neighbours but its own id (the farthest when the
+            # row is not among them: a tie at distance 0 with another row), in order
+            var indptr = List[Int32](length=n + 1, fill=Int32(0))
+            var kept_cols = List[Int32](length=max(n * k, 1), fill=Int32(0))
+            var kept_vals = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+            var ip = _I32P(unsafe_from_address=Int(indptr.unsafe_ptr()))
+            var kc = _I32P(unsafe_from_address=Int(kept_cols.unsafe_ptr()))
+            var kv = _F32P(unsafe_from_address=Int(kept_vals.unsafe_ptr()))
+            var sc = _I32P(unsafe_from_address=cols.data)
+            var sv = _F32P(unsafe_from_address=vals.data)
+            var tasks = max(host_predict_task_count_work(n, n * asked), 1)
+            var chunk = host_predict_chunk(n, tasks)
+
+            def _drop(t: Int) {imm ip, imm kc, imm kv, imm sc, imm sv, imm n, imm k, imm asked, imm chunk}:
+                var lo = t * chunk
+                var hi = min(lo + chunk, n)
+                for i in range(lo, hi):  # graph function: this task's rows
+                    ip.unsafe_store(i + 1, Int32((i + 1) * k))
+                    var skip = asked - 1
+                    for j in range(asked):  # graph function: the row's k + 1 neighbours, nearest first
+                        if Int(sc.unsafe_load(i * asked + j)) == i:
+                            skip = j
+                            break
+                    var w = i * k
+                    for j in range(asked):  # graph function: the row's neighbours but its own
+                        if j != skip:
+                            kc.unsafe_store(w, sc.unsafe_load(i * asked + j))
+                            kv.unsafe_store(w, sv.unsafe_load(i * asked + j))
+                            w += 1
+
+            if tasks <= 1:
+                _drop(0)
+            else:
+                host_parallelize(_drop, tasks)
+            _keep_csr(a, String("graph"), Int(indptr.unsafe_ptr()), n, n, Int(kept_cols.unsafe_ptr()),
+                      Int(kept_vals.unsafe_ptr()), n * k)
+            _ = len(indptr) + len(kept_cols) + len(kept_vals)
+    finally:
+        member_free(plan, call)
+    _ = len(held)  # X, read by the state until its free above
+
+
+def _radius_neighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
+    comptime who = "radius_neighbors_graph"
+    var n = q[1]
+    var d = q[2]
+    var include_self = q[5] != 0
+    var radius = _f(ff, 0)
+    var held = List[Float32]()
+    var x = _x_dense(a, q, who, held)
+    var plan = _nn_plan(1, q[4], _f(ff, 1), radius)
+    var state = _nn_state(plan, x, n, d)
+    var call = member_call_of(plan, state)
+    try:
+        # include_self=True queries X itself (each row its own neighbour at distance 0); False the fitted rows, each
+        # left out of its own neighbours (the method's X=None), scikit-learn's two forms
+        var options: List[Float64] = [radius, Float64(q[3]), 0.0]
+        _nn_graph_query(plan, state, 9, x if include_self else 0, n, d, options^)  # NB_QUERY_RADIUS_GRAPH
+        var starts = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 6)
+        var cols = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 7)
+        var vals = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 8)
+        var nnz = cols.rows * cols.cols
+        _keep_csr(a, String("graph"), starts.data, n, n, cols.data, vals.data, nnz)
+    finally:
+        member_free(plan, call)
+    _ = len(held)
+
+
 # ---- THE ENTRY
 
 
@@ -1149,6 +1310,10 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _refine(a, q)
         elif operation == GRAPH_FN_KNN_GRAPH:
             _knn_graph(a, q)
+        elif operation == GRAPH_FN_KNEIGHBORS_GRAPH:
+            _kneighbors_graph_fn(a, q, ff)
+        elif operation == GRAPH_FN_RADIUS_NEIGHBORS_GRAPH:
+            _radius_neighbors_graph_fn(a, q, ff)
         else:
             _neighbors_graph(a, q, ff)
         _ = len(own)  # read through `a` above
