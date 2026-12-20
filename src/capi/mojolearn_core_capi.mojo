@@ -360,6 +360,11 @@ from core.member_schema_run import schema_attribute_given_text  # lane core10 (m
 from core.member_schema_run import schema_attribute_item_shape  # lane thin7-core (item 1 (d), shapes_from)
 from core.function_route_rows import function_rows_route as _check_route_of
 from core.entry_table import entry_ref_call as _check_entry_call
+# lane w520-d2 (NO_DUPLICATES P1-P3): the estimator's `devices`, read once per call; the drivers' entry by its table
+from core.member_devices import (
+    MemberDevicesRequest, member_devices_words, member_devices_invoke, member_devices_call, MEMBER_DEVICES_TABLE,
+    MEMBER_DEVICES_FIT,
+)
 from core.member_result import member_result_text_value as _thin7_text_value
 from core.member_state_table import member_state_find_held  # lane core8 (mojo-audit FOR capi-root2 3)
 from core.member_state_table import member_state_locks_add  # lane core-audit2: a multi-state call's state locks
@@ -3393,8 +3398,16 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             # label sets' counts: lane core8) has the shape the core gave it, not the caller's NULL X's 0 x 0
             var x_made = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets
             _feature_names_before_fit(entry, feature_names, names_mode)  # lane w28-compose (one compare)
-            member_state_fit(entry, call, MEMBER_OP_FIT, call.x.rows if x_made else _x_rows(call, x_dtype, rows),
-                             call.x.cols if x_made else _x_cols(call, x_dtype, cols), named.keys, named.values)
+            var fit_rows = call.x.rows if x_made else _x_rows(call, x_dtype, rows)
+            var fit_cols = call.x.cols if x_made else _x_cols(call, x_dtype, cols)
+            # lane w520-d2 (NO_DUPLICATES P1): the state's `devices` given (core/member_devices.mojo): the multi-device
+            # drivers fit this state with this prepared call (the plan bound around the same fit, or its trees, columns,
+            # classes or series split over the devices). One scan of the state's named values otherwise
+            var fit_devices = member_devices_words(entry[].record)
+            if len(fit_devices) > 0:
+                _devices_fit(state, fit_devices^, call, fit_rows, fit_cols, named)
+            else:
+                member_state_fit(entry, call, MEMBER_OP_FIT, fit_rows, fit_cols, named.keys, named.values)
             _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
             _ = len(x_cols_held)
             _ = len(y_cols_held)
@@ -3532,7 +3545,16 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             if query > 0:
                 call.flags = MEMBER_FAMILY_QUERY
                 call.block = query - 1
-            member_host_call_result(plan, entry[].record, op, call, named.keys, named.values, kept)
+            # lane w520-d2 (NO_DUPLICATES P1): the state's `devices` given: the core sizes the outputs as for every
+            # call, then the drivers run this call into them (core/member_devices.mojo). One scan otherwise
+            var result_devices = member_devices_words(entry[].record)
+            if len(result_devices) > 0:
+                var request = _devices_request(state, result_devices^, named)
+                member_host_call_result(plan, entry[].record, op, call, named.keys, named.values, kept, True,
+                                        Int(MutPointer(to=request)))
+                _ = request.handle  # read through its address by the call above (AGENTS.md part 6)
+            else:
+                member_host_call_result(plan, entry[].record, op, call, named.keys, named.values, kept)
         elif op == SCHEMA_OP_NAMES and seam_meta_names_serves(plan):
             # lane w28-compose: get_feature_names_out of a Pipeline / FeatureUnion / ColumnTransformer: each entry's
             # names asked of the entry (core/seam_meta.mojo -> ensemble/meta_names_run.mojo). Two compares for every
@@ -3564,7 +3586,16 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
                     # described X (Xdawn.transform's csp_space width was refused)
                     _ = _dst_extents_refuse(entry, op, query - 1 if query > 0 else -1, call.x.steps, call,
                                             n_keywords > 0)
-                member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
+                # lane w520-d2 (NO_DUPLICATES P1): the state's `devices` given: the drivers run this call into the
+                # caller's dsts (core/member_devices.mojo). One scan of the state's named values otherwise
+                var call_devices = member_devices_words(entry[].record)
+                if len(call_devices) > 0:
+                    var request = _devices_request(state, call_devices^, named)
+                    member_devices_call(Int(MutPointer(to=request)), op, call, second, Int(MutPointer(to=kept)),
+                                        x_inout, False)
+                    _ = request.handle  # read through its address by the call above (AGENTS.md part 6)
+                else:
+                    member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
         _ = len(block.admitted)  # lane core11: described block entries' copies
@@ -4953,6 +4984,34 @@ def mojolearn_estimator_param(name: Int, index: Int, name_buf: Int, name_cap: In
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _devices_request(state: Int, var words: List[Float64], mut named: _Named) raises -> MemberDevicesRequest:
+    """lane w520-d2 (NO_DUPLICATES P1): the drivers' request for a call of `state` whose `devices` value is `words`
+    (core/member_devices.mojo): the entry of MEMBER_DEVICES_TABLE on this column (its route row, asked once per call;
+    a split library asks the meta unit), and the call's keywords by address (`named` outlives the call). Once per
+    call with devices; a library without the table refuses in its route's words."""
+    var route = _check_route_of(String(MEMBER_DEVICES_TABLE))
+    if not route.served:
+        raise Error(route.refusal)
+    var request = MemberDevicesRequest(route.entry, state, words^)
+    request.keys = Int(MutPointer(to=named.keys))
+    request.values = Int(MutPointer(to=named.values))
+    return request^
+
+
+def _devices_fit(state: Int, var words: List[Float64], mut call: MemberCall, rows: Int, cols: Int,
+                 mut named: _Named) raises:
+    """lane w520-d2: a plain fit of `state` with `devices` given: the prepared `call` (X, y, weights, the fit's keyword
+    arrays) and the fit's keywords handed to the drivers' entry, which fits the state in place (core/member_devices.mojo).
+    Once per fit with devices."""
+    var request = _devices_request(state, words^, named)
+    request.operation = 0  # MEMBER_OP_FIT
+    request.call = Int(MutPointer(to=call))
+    request.rows = rows
+    request.cols = cols
+    member_devices_invoke(Int(MutPointer(to=request)), MEMBER_DEVICES_FIT)
+    _ = request.handle  # read through its address by the entry (AGENTS.md part 6)
 
 
 struct _Named(Movable):
