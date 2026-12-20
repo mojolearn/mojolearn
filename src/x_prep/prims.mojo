@@ -202,10 +202,11 @@ def quantile_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 5) + t, out)
 
 
-def affine_unit(t: Int, f: FP, q: IP):
-    """q = [X, count, d, C, S, OUT, CLIP]; t = element. OUT = (X - C[c]) / S[c]
-    (C or S < 0: skipped), then with CLIP 1 held to [-1, 1] (MaxAbsScaler(clip=True), lane w520-s5; a program
-    written before the word pads it 0: no clip, the same words as before). A NaN input is copied bit for bit."""
+@always_inline
+def _affine_body[CLIP: Bool](t: Int, f: FP, q: IP):
+    """The one affine body: OUT = (X - C[c]) / S[c] (C or S < 0: skipped), with CLIP held to [-1, 1]. CLIP is a
+    compile-time parameter, so the choice is the stage's op id (op 3 or op 92), decided once per stage: op 3 compiles
+    to exactly the instructions it had before clip existed, and no element reads or compares a clip word."""
     var x = raw(f, p(q, 0) + t)
     var d = p(q, 2)
     var c = t % d
@@ -217,12 +218,24 @@ def affine_unit(t: Int, f: FP, q: IP):
         v = sub(v, ld(f, p(q, 3) + c))
     if p(q, 4) >= 0:
         v = div(v, ld(f, p(q, 4) + c))
-    if p(q, 6) != 0:
+    comptime if CLIP:
         if v < Float32(-1):
             v = Float32(-1)
         elif v > Float32(1):
             v = Float32(1)
     st(f, p(q, 5) + t, v)
+
+
+def affine_unit(t: Int, f: FP, q: IP):
+    """Op 3. q = [X, count, d, C, S, OUT]; t = element. OUT = (X - C[c]) / S[c]
+    (C or S < 0: skipped). A NaN input is copied bit for bit."""
+    _affine_body[False](t, f, q)
+
+
+def affine_clip_unit(t: Int, f: FP, q: IP):
+    """Op 92 (MaxAbsScaler(clip=True), scikit-learn's `clip`): op 3's words, then held to [-1, 1] (np.clip; a NaN is
+    copied bit for bit as op 3 copies it). The same q layout as op 3; the program chooses the op once per stage."""
+    _affine_body[True](t, f, q)
 
 
 def scale_params_unit(t: Int, f: FP, q: IP):
