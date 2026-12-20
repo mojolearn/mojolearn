@@ -91,16 +91,12 @@
 
     {"lane": "identity.x-prep-quantile-transformer", "old_case": "prep.py:x-prep-quantile-transformer", "profile": "identity",
      "note": "The old lane's final model, QuantileTransformer(output_distribution='normal', random_state=5) with n_quantiles 10 (at most the light fixture's rows); quantiles_ digested.",
-     "estimator": "QuantileTransformer", "construct": {"output_distribution": "normal", "n_quantiles": 10, "random_state": 5}, "fixture": "shared"},
+     "estimator": "QuantileTransformer", "construct": {"output_distribution": "normal", "n_quantiles": 10, "random_state": 5}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-prep-inverse-transforms", "old_case": "prep.py:x-prep-inverse-transforms", "note": "The old lane's held model, QuantileTransformer(output_distribution='normal', n_quantiles=10, random_state=5), and its inverse_transform of the fixture rows digested (the old lane's PowerTransformer, KBinsDiscretizer and LabelBinarizer inverses are noted in the map).", "call": {"method":"inverse_transform"}}]},
 
     {"lane": "identity.x-prep-power-transformer", "old_case": "prep.py:x-prep-power-transformer", "profile": "identity",
      "note": "PowerTransformer(method='box-cox', standardize=False) on strictly positive data (the square fixture's SPD matrix); lambdas_ digested. The default yeo-johnson arm (the old lane's final model) is the existing PowerTransformer lane.",
      "estimator": "PowerTransformer", "construct": {"method": "box-cox", "standardize": false}, "fixture": "square"},
-
-    {"lane": "identity.x-prep-inverse-transforms", "old_case": "prep.py:x-prep-inverse-transforms", "profile": "identity",
-     "note": "The old lane's held model, QuantileTransformer(output_distribution='normal', n_quantiles=10, random_state=5), and its inverse_transform of the fixture rows digested (the old lane's PowerTransformer, KBinsDiscretizer and LabelBinarizer inverses are noted in the map).",
-     "estimator": "QuantileTransformer", "construct": {"output_distribution": "normal", "n_quantiles": 10, "random_state": 5}, "fixture": "shared",
-     "call": {"method": "inverse_transform"}},
 
     {"lane": "identity.x-prep-normalizer", "old_case": "prep.py:x-prep-normalizer", "profile": "identity",
      "note": "Normalizer(norm='l1') and its transform of the fixture (the old lane hashed the l1, l2 and max transforms; the default l2 fit is the existing Normalizer lane).",
