@@ -102,12 +102,15 @@ def test_the_unit_list_is_well_formed_and_every_retired_lane_has_a_unit_or_a_rea
     assert len(names) == len(set(names)) >= 40
     covered = {t for t in MG.RETIRED_PAR_LANES.values() if not t.startswith("not covered: ")}
     assert covered <= set(names)
-    # every driver module of the multi-GPU capability has at least one unit
+    # every driver of the multi-GPU capability has at least one unit: the holders' modules, and the estimators whose
+    # own fit and methods take `devices` (lane w520-d2: they were the parallel_* functions)
     modules = {row[1] for row in MG.UNITS}
-    for module in ("parallel_classical", "parallel_ensemble", "parallel_forecasting", "parallel_gaussian_process",
-                   "parallel_graph", "parallel_ivf", "parallel_model_selection", "parallel_neighbors",
-                   "parallel_neighbors_reference", "parallel_preprocessing", "parallel_training",
-                   "_distributed_program"):
+    for module in ("parallel_ensemble", "parallel_ivf", "parallel_neighbors", "parallel_neighbors_reference",
+                   "parallel_training", "_distributed_program", "SVC(devices)", "LogisticRegression(devices)",
+                   "Ridge(devices)", "KMeans(devices)", "resample(devices)", "ARIMA(devices)",
+                   "ExponentialSmoothing(devices)", "StandardScaler(devices)", "RandomForestClassifier(devices)",
+                   "GradientBoostingRegressor(devices)", "UMAP(devices)", "GaussianProcessClassifier(devices)",
+                   "model_selection.cross_val_score(devices)"):
         assert module in modules, module
     # a malformed line is refused
     bad = MG.UNITS[:1] + (("x", "m", None, "plan", "shift", 10),)

@@ -7,7 +7,7 @@
 docs/dev/MULTI_GPU_CHECKS.md.)
 
 On a box with two or more GPUs of one vendor, for each unit in UNITS below this tool calls the PUBLIC multi-GPU
-driver a user would call (`mojolearn.parallel_classical.fit_svm(..., devices=...)` and its siblings) on the
+driver a user would call (`mojolearn.SVC(devices=...).fit(...)`: the estimators' own fit and methods with devices, lane w520-d2) on the
 INSTALLED wheel in three arms, each in its own process:
 
     one     devices = (g,)            one physical GPU (g rotates over the box's GPUs, unit by unit)
@@ -30,16 +30,16 @@ THE FAULT ARM, two kinds (the `fault` column of UNITS):
           with MOJOLEARN_PAR_DRIVER_SABOTAGE=1 and MOJOLEARN_HOST_ALLOW_SABOTAGE=1 every shard on an owner above
           rank 0 reads one position early while its block is still placed at its true offset. Inert at one device,
           so a differing digest also proves the multi arm really used a second owner. The entries that honour it:
-          fit_scaler, transform_scaler, transform_rbf_sampler, fit_forest, ParallelQueries, ReferenceShardedNeighbors,
-          fit_arima, fit_exponential_smoothing.
+          the scalers' fit and transform, RBFSampler's transform, the forests' fit (each with devices), ParallelQueries,
+          ReferenceShardedNeighbors, ARIMA's and ExponentialSmoothing's fits over several series.
   input   every other driver has no device-level fault switch in a shipped binary, so its fault arm runs the multi
           arm on a perturbed fixture (FAULT_NOTE). That shows the unit's digest covers a computed result and that
           the verdict can read DIFFER; it does NOT show that a device-level defect would be caught. Say so in any
           report. A device-level fault for the cooperative drivers needs a native switch: none exists today.
 
 PLACEMENT WITNESS (the `witness` column): `plan` units read the core library's device-plan work counter
-(`mojolearn_capi.parallel_classical.device_plan_log()` -> (plan_sizes, plan_devices, ranks), served by
-parallel/parallel_classical_fn_entry.mojo `_device_plan_log` over core/device_plan.mojo `used`; one plan table per library,
+(`mojolearn_capi.device_plan_log()` -> (plan_sizes, plan_devices, ranks), served by
+parallel/parallel_devices_entry.mojo `_device_plan_log` over core/device_plan.mojo `used`; one plan table per library,
 so it covers every multi-GPU entry) after the multi arm; fewer than two ranks is a
 FAIL ("spread"), as in the deleted tools/logical_shard_identity.py (git history). `seen` units record the count and print it but are judged
 only under --strict-spread, because their split rule against these fixture sizes has not been read. `none` units
@@ -131,117 +131,96 @@ def token_ids(np, X, batch, length, vocab=256):
 # (experiments/removed/MOJOLEARN_PAR_VERIFY.patch, the old tools/identity_break.py at 838ad63a2e) and from the logical-shard gate's
 # recipes; the plain-fit side and the harness helpers of the removed lanes are not carried.
 def _svm(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
     X, y = fx["X"][:600], fx["yc"][:600]
-    est = pc.fit_svm(ml.SVC(kernel="rbf"), X, y, devices=devices)
+    est = ml.SVC(kernel="rbf", devices=devices).fit(X, y)
     return [("dual_coef_", est.dual_coef_), ("intercept_", est.intercept_),
-            ("decision", pc.predict_svm(est, fx["X"][600:856], devices=devices, method="decision_function")),
-            ("predict", pc.predict_svm(est, fx["X"][600:856], devices=devices, method="predict"))]
+            ("decision", est.decision_function(fx["X"][600:856])), ("predict", est.predict(fx["X"][600:856]))]
 
 
 def _svr(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
-    est = pc.fit_svm(ml.SVR(C=1.0, kernel="rbf", epsilon=0.1, max_iter=200), fx["X"][:2000], fx["yr"][:2000],
-                     devices=devices)
-    return [("predict", pc.predict_svm(est, fx["X"][2000:2256], devices=devices, method="predict"))]
+    est = ml.SVR(C=1.0, kernel="rbf", epsilon=0.1, max_iter=200, devices=devices).fit(fx["X"][:2000], fx["yr"][:2000])
+    return [("predict", est.predict(fx["X"][2000:2256]))]
 
 
 def _gp(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
     X, y = np.ascontiguousarray(fx["X"][:512, :8]), fx["yr"][:512]
-    est = pc.fit_gaussian_process(ml.GaussianProcessRegressor(), X, y, devices=devices)
-    Xq = np.ascontiguousarray(fx["X"][512:576, :8])
-    mean, std = pc.predict_gaussian_process(est, Xq, devices=devices, return_std=True)
+    est = ml.GaussianProcessRegressor(devices=devices).fit(X, y)
+    mean, std = est.predict(np.ascontiguousarray(fx["X"][512:576, :8]), return_std=True)
     return [("alpha_", est.alpha_), ("L_", est.L_), ("mean", mean), ("std", std)]
 
 
 def _lasso(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
-    est = pc.fit_coordinate_descent(ml.Lasso(alpha=0.01), fx["X"][:2000], fx["yr"][:2000], devices=devices)
+    est = ml.Lasso(alpha=0.01, devices=devices).fit(fx["X"][:2000], fx["yr"][:2000])
     return [("coef_", est.coef_), ("intercept_", est.intercept_)]
 
 
 def _elasticnet(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
-    est = pc.fit_coordinate_descent(ml.ElasticNet(alpha=0.01, l1_ratio=0.5, max_iter=200), fx["X"][:2000],
-                                    fx["yr"][:2000], devices=devices)
+    est = ml.ElasticNet(alpha=0.01, l1_ratio=0.5, max_iter=200, devices=devices).fit(fx["X"][:2000], fx["yr"][:2000])
     return [("coef_", est.coef_), ("intercept_", est.intercept_)]
 
 
 def _tsvd(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
-    est = pc.fit_gram_estimator(ml.TruncatedSVD(n_components=3, algorithm="covariance_eigh"), fx["X"][:4000],
-                                devices=devices)
+    est = ml.TruncatedSVD(n_components=3, algorithm="covariance_eigh", devices=devices).fit(fx["X"][:4000])
     return [("components_", est.components_), ("singular_values_", est.singular_values_),
             ("explained_variance_", est.explained_variance_)]
 
 
 def _pca(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
-    est = pc.fit_gram_estimator(ml.PCA(n_components=4), fx["X"][:4000], devices=devices)
+    est = ml.PCA(n_components=4, devices=devices).fit(fx["X"][:4000])
     return [("components_", est.components_), ("explained_variance_", est.explained_variance_),
             ("transform", est.transform(fx["X"][:256]))]
 
 
 def _ridge(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
-    est = pc.fit_gram_estimator(ml.Ridge(alpha=1.0), fx["X"][:2000], fx["yr"][:2000], devices=devices)
+    est = ml.Ridge(alpha=1.0, devices=devices).fit(fx["X"][:2000], fx["yr"][:2000])
     return [("coef_", est.coef_), ("intercept_", [est.intercept_])]
 
 
 def _ols(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
     # every row of the 13000-row fixture: the TSQR row blocks are 4096 rows (the deleted tools/logical_shard_identity.py (git history))
-    est = pc.fit_gram_estimator(ml.LinearRegression(), np.ascontiguousarray(fx["X"][:, :8]), fx["yr"], devices=devices)
+    est = ml.LinearRegression(devices=devices).fit(np.ascontiguousarray(fx["X"][:, :8]), fx["yr"])
     return [("coef_", est.coef_), ("intercept_", [est.intercept_])]
 
 
 def _logistic(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
     X, y = np.ascontiguousarray(fx["Xb"][:2000, :8]), fx["yb"][:2000]
-    multi = pc.fit_logistic(ml.LogisticRegression(max_iter=50), X, np.minimum(y, 2), devices=devices)
-    binary = pc.fit_logistic(ml.LogisticRegression(max_iter=50), X, (y > 1).astype(np.int32), devices=devices)
+    multi = ml.LogisticRegression(max_iter=50, devices=devices).fit(X, np.minimum(y, 2))
+    binary = ml.LogisticRegression(max_iter=50, devices=devices).fit(X, (y > 1).astype(np.int32))
     return [("multi coef_", multi.coef_), ("multi intercept_", multi.intercept_),
             ("binary coef_", binary.coef_), ("binary intercept_", binary.intercept_)]
 
 
 def _kmeans(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
-    X = np.ascontiguousarray(fx["Xb"][:4000, :8])
-    est = pc.fit_kmeans(ml.KMeans(n_clusters=4, random_state=0), X, devices=devices)
+    est = ml.KMeans(n_clusters=4, random_state=0, devices=devices).fit(np.ascontiguousarray(fx["Xb"][:4000, :8]))
     return [("cluster_centers_", est.cluster_centers_), ("labels_", est.labels_)]
 
 
 def _dbscan(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
     # algorithm='brute': the default 'rbc' bitmap passes have no device plan (the deleted tools/logical_shard_identity.py (git history))
-    X = np.ascontiguousarray(fx["Xb"][:1500, :4])
-    est = pc.fit_dbscan(ml.DBSCAN(eps=0.5, min_samples=5, algorithm="brute"), X, devices=devices)
+    est = ml.DBSCAN(eps=0.5, min_samples=5, algorithm="brute", devices=devices).fit(
+        np.ascontiguousarray(fx["Xb"][:1500, :4]))
     return [("labels_", est.labels_)]
 
 
 def _hdbscan(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
-    est = pc.fit_hdbscan(ml.HDBSCAN(min_cluster_size=5), np.ascontiguousarray(fx["Xb"][:6000, :4]), devices=devices)
+    est = ml.HDBSCAN(min_cluster_size=5, devices=devices).fit(np.ascontiguousarray(fx["Xb"][:6000, :4]))
     return [("labels_", est.labels_), ("core_distances_", est.core_distances_)]
 
 
 def _gmm(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
     X = np.ascontiguousarray(fx["Xb"][:3000, :4])
-    est = pc.fit_gaussian_mixture(ml.GaussianMixture(n_components=3, random_state=0), X, devices=devices)
+    est = ml.GaussianMixture(n_components=3, random_state=0, devices=devices).fit(X)
     return [("weights_", est.weights_), ("means_", est.means_), ("covariances_", est.covariances_),
-            ("predict_proba", pc.predict_gaussian_mixture(est, X, devices=devices, method="predict_proba")),
-            ("predict", pc.predict_gaussian_mixture(est, X, devices=devices, method="predict"))]
+            ("predict_proba", est.predict_proba(X)), ("predict", est.predict(X))]
 
 
 def _resample(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
+    from mojolearn_capi import resample as rs
     x = fx["yr"][:4096]
-    b = pc.bootstrap(x, devices=devices, statistic="mean", n_resamples=2048, random_state=3)
-    p = pc.permutation_test(fx["yr"][:512], fx["yr"][512:1024], devices=devices, statistic="diff_means",
-                            n_resamples=2048, random_state=3)
-    r = pc.monte_carlo_integrate("product", [0.0, 0.0], [1.0, 2.0], 65536 + 300, devices=devices, random_state=1)
+    b = rs.bootstrap((x,), statistic="mean", n_resamples=2048, random_state=3, devices=devices)
+    p = rs.permutation_test(fx["yr"][:512], fx["yr"][512:1024], statistic="diff_means", n_resamples=2048,
+                            random_state=3, devices=devices)
+    r = rs.monte_carlo_integrate("product", [0.0, 0.0], [1.0, 2.0], 65536 + 300, random_state=1, devices=devices)
     # the Monte Carlo integral has no data input: only the two arrays above move under the input fault
     return [("bootstrap distribution", b.distribution), ("bootstrap point_estimate", [b.point_estimate]),
             ("permutation null", p.null_distribution), ("permutation statistic", [p.statistic, p.pvalue]),
@@ -249,41 +228,35 @@ def _resample(ml, np, fx, devices):
 
 
 def _cholesky(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
     M = fx["X"][:384].astype(np.float64)
     A = np.ascontiguousarray((M @ M.T / 384 + np.eye(384)).astype(np.float32))  # test control: an SPD matrix
     B = np.ascontiguousarray(fx["X"][384:768, :4].astype(np.float32))
-    est = pc.fit_cholesky(ml.Cholesky(), A, devices=devices)
-    return [("L_", est.L_), ("solve", pc.solve_cholesky(est, B, devices=devices))]
+    est = ml.Cholesky(devices=devices).fit(A)
+    return [("L_", est.L_), ("solve", est.solve(B))]
 
 
 def _kernel_ridge(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
     Y = np.ascontiguousarray(np.stack([fx["yr"][:600], fx["yr"][600:1200]], 1).astype(np.float32))
     X = np.ascontiguousarray(fx["X"][:600, :4])
-    est = pc.fit_kernel_method(ml.KernelRidge(alpha=0.1, kernel="rbf", gamma=0.5), X, Y, devices=devices)
-    return [("dual_coef_", est.dual_coef_),
-            ("predict", pc.apply_kernel_method(est, np.ascontiguousarray(fx["X"][600:856, :4]), devices=devices))]
+    est = ml.KernelRidge(alpha=0.1, kernel="rbf", gamma=0.5, devices=devices).fit(X, Y)
+    return [("dual_coef_", est.dual_coef_), ("predict", est.predict(np.ascontiguousarray(fx["X"][600:856, :4])))]
 
 
 def _nystroem(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
-    est = pc.fit_kernel_method(ml.Nystroem(kernel="rbf", gamma=0.5, n_components=32, random_state=7),
-                               np.ascontiguousarray(fx["X"][:600, :4]), devices=devices)
+    est = ml.Nystroem(kernel="rbf", gamma=0.5, n_components=32, random_state=7, devices=devices).fit(
+        np.ascontiguousarray(fx["X"][:600, :4]))
     return [("components_", est.components_), ("normalization_", est.normalization_),
-            ("transform", pc.apply_kernel_method(est, np.ascontiguousarray(fx["X"][600:1624, :4]), devices=devices))]
+            ("transform", est.transform(np.ascontiguousarray(fx["X"][600:1624, :4])))]
 
 
 def _rbf_sampler(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
-    m = ml.RBFSampler(gamma=0.5, n_components=1024, random_state=1).fit(fx["X"])
-    return [("transform", pc.transform_rbf_sampler(m, fx["X"][:1000], devices=devices, rows_per_shard=300))]
+    m = ml.RBFSampler(gamma=0.5, n_components=1024, random_state=1, devices=devices, rows_per_shard=300).fit(fx["X"])
+    return [("transform", m.transform(fx["X"][:1000]))]
 
 
 def _arima(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
     series = np.ascontiguousarray(fx["X"][:512, :4].T)
-    est = pc.fit_arima(ml.ARIMA(order=(1, 0, 0)), series, devices=devices, series_per_shard=1)
+    est = ml.ARIMA(order=(1, 0, 0), devices=devices, series_per_shard=1).fit(series)
     return [("ar_", est.ar_), ("mu_", est.mu_), ("sigma2_", est.sigma2_), ("forecast", est.forecast(24))]
 
 
@@ -293,36 +266,29 @@ def _hw_series(np, X):
 
 
 def _holtwinters(ml, np, fx, devices):
-    from mojolearn_capi import parallel_classical as pc
-    est = pc.fit_exponential_smoothing(
-        ml.ExponentialSmoothing(_hw_series(np, fx["X"]), seasonal="additive", seasonal_periods=12, ts_num=4),
-        devices=devices, series_per_shard=1)
+    est = ml.ExponentialSmoothing(_hw_series(np, fx["X"]), seasonal="additive", seasonal_periods=12, ts_num=4,
+                                  devices=devices, series_per_shard=1).fit()
     return [(n, getattr(est, n)) for n in ("level_", "trend_", "season_", "sse_", "alpha_", "beta_", "gamma_")] \
         + [("forecast", est.forecast(24))]
 
 
 def _forecast_arima(ml, np, fx, devices):
-    from mojolearn_capi.parallel_forecasting import predict_arima, forecast_arima
-    m = ml.ARIMA(order=(1, 0, 0)).fit(np.ascontiguousarray(fx["X"][:512, :4].T))
-    return [("predict", predict_arima(m, 0, m.n_obs_, devices=devices, series_per_shard=1)),
-            ("forecast", forecast_arima(m, 24, devices=devices, series_per_shard=1))]
+    m = ml.ARIMA(order=(1, 0, 0), devices=devices, series_per_shard=1).fit(np.ascontiguousarray(fx["X"][:512, :4].T))
+    return [("predict", m.predict(0, m.n_obs_)), ("forecast", m.forecast(24))]
 
 
 def _forecast_holtwinters(ml, np, fx, devices):
-    from mojolearn_capi.parallel_forecasting import forecast_exponential_smoothing, predict_exponential_smoothing
-    m = ml.ExponentialSmoothing(_hw_series(np, fx["X"]), seasonal="additive", seasonal_periods=12, ts_num=4).fit()
-    return [("predict", predict_exponential_smoothing(m, m.n, m.n + 24, devices=devices, series_per_shard=1)),
-            ("forecast", forecast_exponential_smoothing(m, 24, devices=devices, series_per_shard=1)),
-            ("indexed", forecast_exponential_smoothing(m, 24, index=2, devices=devices, series_per_shard=1))]
+    m = ml.ExponentialSmoothing(_hw_series(np, fx["X"]), seasonal="additive", seasonal_periods=12, ts_num=4,
+                                devices=devices, series_per_shard=1).fit()
+    return [("predict", m.predict(m.n, m.n + 24)), ("forecast", m.forecast(24)), ("indexed", m.forecast(24, index=2))]
 
 
 def _scaler(cls_name):
     def recipe(ml, np, fx, devices):
-        from mojolearn_capi.parallel_preprocessing import fit_scaler, transform_scaler
         X = fx["X"]
-        est = fit_scaler(getattr(ml, cls_name)(), X, devices=devices, columns_per_shard=4)
-        t = transform_scaler(est, X[:256], devices=devices, columns_per_shard=4)
-        back = transform_scaler(est, t, devices=devices, columns_per_shard=4, inverse=True)
+        est = getattr(ml, cls_name)(devices=devices, columns_per_shard=4).fit(X)
+        t = est.transform(X[:256])
+        back = est.inverse_transform(t)
         stats = ("mean_", "var_") if cls_name == "StandardScaler" else ("data_min_", "data_max_", "scale_", "min_")
         return [(n, getattr(est, n)) for n in stats] + [("transform", t), ("inverse", back)]
     return recipe
@@ -330,9 +296,8 @@ def _scaler(cls_name):
 
 def _forest(cls_name, target):
     def recipe(ml, np, fx, devices):
-        from mojolearn_capi.parallel_ensemble import fit_forest
-        est = fit_forest(getattr(ml, cls_name)(n_estimators=16, max_depth=8, random_state=7), fx["X"], fx[target],
-                         devices=devices, trees_per_shard=4)
+        est = getattr(ml, cls_name)(n_estimators=16, max_depth=8, random_state=7, devices=devices,
+                                    trees_per_shard=4).fit(fx["X"], fx[target])
         parts = [("predict", est.predict(fx["X"]))]
         if target == "yc":
             parts.append(("predict_proba", est.predict_proba(fx["X"])))
@@ -350,9 +315,8 @@ def _forest_pool(ml, np, fx, devices):
 
 def _boosting(cls_name, target, **kw):
     def recipe(ml, np, fx, devices):
-        from mojolearn_capi.parallel_ensemble import fit_boosting
-        est = fit_boosting(getattr(ml, cls_name)(n_estimators=20, max_depth=6, **kw), fx["X"][:2000],
-                           fx[target][:2000], devices=devices)
+        est = getattr(ml, cls_name)(n_estimators=20, max_depth=6, devices=devices, **kw).fit(fx["X"][:2000],
+                                                                                           fx[target][:2000])
         parts = [("predict", est.predict(fx["X"][:2000]))]
         if target == "yc":
             parts.append(("predict_proba", est.predict_proba(fx["X"][:2000])))
@@ -361,29 +325,25 @@ def _boosting(cls_name, target, **kw):
 
 
 def _iforest(ml, np, fx, devices):
-    from mojolearn_capi import parallel_ensemble as pe
     X = np.ascontiguousarray(fx["X"][:2000, :8])
-    est = pe.fit_isolation_forest(ml.IsolationForest(random_state=0), X, devices=devices)
-    return [("score_samples", pe.score_isolation_forest(est, X, devices=devices, method="score_samples"))]
+    est = ml.IsolationForest(random_state=0, devices=devices).fit(X)
+    return [("score_samples", est.score_samples(X))]
 
 
 def _ordered_rmse(ml, np, fx, devices):
-    from mojolearn_capi.parallel_ensemble import fit_ordered_rmse
     X, y = fx["X"][:2000], fx["yr"][:2000]
     perm = np.random.default_rng(5).permutation(X.shape[0]).astype(np.int64)  # test control: a fixed permutation
-    est = fit_ordered_rmse(ml.OrderedRMSE(n_estimators=20, max_depth=6), X, y, permutation=perm, devices=devices)
+    est = ml.OrderedRMSE(n_estimators=20, max_depth=6, devices=devices).fit(X, y, permutation=perm)
     return [("predict", est.predict(X))]
 
 
 def _feature_freq(ml, np, fx, devices):
-    from mojolearn_capi.parallel_ensemble import fit_feature_freq
     X = fx["X"][:2000]
     c0 = (X[:, 4] > np.median(X[:, 4])).astype(np.float32)
     c1 = (2 * (X[:, 5] > np.median(X[:, 5])).astype(np.int32)
           + (X[:, 6] > np.median(X[:, 6])).astype(np.int32)).astype(np.float32)
     Xc = np.ascontiguousarray(np.column_stack([c0, c1, X[:, :8]]).astype(np.float32))
-    est = fit_feature_freq(ml.ExperimentalTwoLevelFeatureFreq(sources=[0, 1], random_state=7), Xc, fx["yr"][:2000],
-                           devices=devices)
+    est = ml.ExperimentalTwoLevelFeatureFreq(sources=[0, 1], random_state=7, devices=devices).fit(Xc, fx["yr"][:2000])
     return [("predict", est.predict(Xc))]
 
 
@@ -431,19 +391,17 @@ def _reference(cls_name, target):
 
 def _graph(kind):
     def recipe(ml, np, fx, devices):
-        from mojolearn_capi.parallel_graph import fit_graph, transform_umap
         if kind == "agglomerative":
-            est = fit_graph(ml.AgglomerativeClustering(n_clusters=4), np.ascontiguousarray(fx["Xb"][:2000, :4]),
-                            devices=devices)
+            est = ml.AgglomerativeClustering(n_clusters=4, devices=devices).fit(
+                np.ascontiguousarray(fx["Xb"][:2000, :4]))
             return [("labels_", est.labels_), ("children_", est.children_)]
         if kind == "spectral":
-            est = fit_graph(ml.SpectralClustering(n_clusters=4, random_state=3),
-                            np.ascontiguousarray(fx["Xb"][:2000, :4]), devices=devices)
+            est = ml.SpectralClustering(n_clusters=4, random_state=3, devices=devices).fit(
+                np.ascontiguousarray(fx["Xb"][:2000, :4]))
             return [("labels_", est.labels_), ("embedding_", est.embedding_)]
-        est = fit_graph(ml.UMAP(n_neighbors=8, n_components=2, n_epochs=8, random_state=3),
-                        np.ascontiguousarray(fx["X"][:1024, :8]), devices=devices)
-        return [("embedding_", est.embedding_),
-                ("transform", transform_umap(est, np.ascontiguousarray(fx["X"][1024:1088, :8]), devices=devices))]
+        est = ml.UMAP(n_neighbors=8, n_components=2, n_epochs=8, random_state=3, devices=devices).fit(
+            np.ascontiguousarray(fx["X"][:1024, :8]))
+        return [("embedding_", est.embedding_), ("transform", est.transform(np.ascontiguousarray(fx["X"][1024:1088, :8])))]
     return recipe
 
 
@@ -459,21 +417,18 @@ def _ivf(ml, np, fx, devices):
 
 
 def _gpc(ml, np, fx, devices):
-    from mojolearn_capi.parallel_gaussian_process import (fit_gaussian_process_classifier,
-                                                     predict_gaussian_process_classifier)
     X = fx["X"]
     xs, q = np.ascontiguousarray(X[:256, :4]), np.ascontiguousarray(X[256:320, :4])
     # three classes, so the one-vs-rest fit has more than one binary problem to place
     y3 = ((X[:256, 3] > 0).astype(np.int32) + (X[:256, 4] > 0).astype(np.int32)).astype(np.int32)
     kernel = ml.ConstantKernel(1.0) * ml.RBF(1.0)
-    est = fit_gaussian_process_classifier(ml.GaussianProcessClassifier(kernel=kernel), xs, y3, devices=devices)
+    est = ml.GaussianProcessClassifier(kernel=kernel, devices=devices).fit(xs, y3)
     return [("L_", [e.L_ for e in est.estimators_]), ("pi_", [e.pi_ for e in est.estimators_]),
-            ("proba", predict_gaussian_process_classifier(est, q, devices=devices, method="predict_proba")),
-            ("predict", predict_gaussian_process_classifier(est, q, devices=devices, method="predict"))]
+            ("proba", est.predict_proba(q)), ("predict", est.predict(q))]
 
 
 def _cross_val(ml, np, fx, devices):
-    from mojolearn_capi.parallel_model_selection import cross_val_score
+    from mojolearn_capi.model_selection import cross_val_score
     est = ml.GradientBoostingRegressor(n_estimators=8, max_depth=4)
     # one fold per worker at most: as many folds as devices, and never fewer than three
     return [("scores", cross_val_score(est, fx["X"][:2000], fx["yr"][:2000], devices=devices,
@@ -552,41 +507,41 @@ def _distributed_program(ml, np, fx, devices):
 # One line per unit; adding a unit = adding a line and a recipe. `plan` is given only to the units whose split
 # rule is written down in the deleted tools/logical_shard_identity.py (git history) THE LIST (the same driver calls on the same sizes).
 UNITS = (
-    ("svm-rbf", "parallel_classical", _svm, "plan", "input", ROWS),
-    ("svm-svr", "parallel_classical", _svr, "seen", "input", ROWS),
-    ("gp-regress", "parallel_classical", _gp, "plan", "input", ROWS),
-    ("lasso-cd", "parallel_classical", _lasso, "plan", "input", ROWS),
-    ("elasticnet-cd", "parallel_classical", _elasticnet, "seen", "input", ROWS),
-    ("tsvd-gram", "parallel_classical", _tsvd, "plan", "input", ROWS),
-    ("pca-gram", "parallel_classical", _pca, "seen", "input", ROWS),
-    ("ridge-gram", "parallel_classical", _ridge, "plan", "input", ROWS),
-    ("ols-tsqr", "parallel_classical", _ols, "plan", "input", 13000),
-    ("glm-logistic", "parallel_classical", _logistic, "plan", "input", ROWS),
-    ("kmeans", "parallel_classical", _kmeans, "plan", "input", ROWS),
-    ("dbscan", "parallel_classical", _dbscan, "plan", "input", ROWS),
-    ("hdbscan", "parallel_classical", _hdbscan, "seen", "input", ROWS),
-    ("gmm", "parallel_classical", _gmm, "plan", "input", ROWS),
-    ("resample", "parallel_classical", _resample, "plan", "input", ROWS),
-    ("cholesky", "parallel_classical", _cholesky, "plan", "input", ROWS),
-    ("kernel-ridge", "parallel_classical", _kernel_ridge, "seen", "input", ROWS),
-    ("nystroem", "parallel_classical", _nystroem, "seen", "input", ROWS),
-    ("rbf-sampler", "parallel_classical", _rbf_sampler, "none", "shift", ROWS),
-    ("arima-fit", "parallel_classical", _arima, "none", "shift", ROWS),
-    ("holtwinters-fit", "parallel_classical", _holtwinters, "none", "shift", ROWS),
-    ("arima-forecast", "parallel_forecasting", _forecast_arima, "none", "input", ROWS),
-    ("holtwinters-forecast", "parallel_forecasting", _forecast_holtwinters, "none", "input", ROWS),
-    ("scaler-standard", "parallel_preprocessing", _scaler("StandardScaler"), "none", "shift", ROWS),
-    ("scaler-minmax", "parallel_preprocessing", _scaler("MinMaxScaler"), "none", "shift", ROWS),
-    ("forest-rf-clf", "parallel_ensemble", _forest("RandomForestClassifier", "yc"), "none", "shift", ROWS),
-    ("forest-rf-reg", "parallel_ensemble", _forest("RandomForestRegressor", "yr"), "none", "shift", ROWS),
-    ("forest-et-clf", "parallel_ensemble", _forest("ExtraTreesClassifier", "yc"), "none", "shift", ROWS),
-    ("forest-et-reg", "parallel_ensemble", _forest("ExtraTreesRegressor", "yr"), "none", "shift", ROWS),
+    ("svm-rbf", "SVC(devices)", _svm, "plan", "input", ROWS),
+    ("svm-svr", "SVR(devices)", _svr, "seen", "input", ROWS),
+    ("gp-regress", "GaussianProcessRegressor(devices)", _gp, "plan", "input", ROWS),
+    ("lasso-cd", "Lasso(devices)", _lasso, "plan", "input", ROWS),
+    ("elasticnet-cd", "ElasticNet(devices)", _elasticnet, "seen", "input", ROWS),
+    ("tsvd-gram", "TruncatedSVD(devices)", _tsvd, "plan", "input", ROWS),
+    ("pca-gram", "PCA(devices)", _pca, "seen", "input", ROWS),
+    ("ridge-gram", "Ridge(devices)", _ridge, "plan", "input", ROWS),
+    ("ols-tsqr", "LinearRegression(devices)", _ols, "plan", "input", 13000),
+    ("glm-logistic", "LogisticRegression(devices)", _logistic, "plan", "input", ROWS),
+    ("kmeans", "KMeans(devices)", _kmeans, "plan", "input", ROWS),
+    ("dbscan", "DBSCAN(devices)", _dbscan, "plan", "input", ROWS),
+    ("hdbscan", "HDBSCAN(devices)", _hdbscan, "seen", "input", ROWS),
+    ("gmm", "GaussianMixture(devices)", _gmm, "plan", "input", ROWS),
+    ("resample", "resample(devices)", _resample, "plan", "input", ROWS),
+    ("cholesky", "Cholesky(devices)", _cholesky, "plan", "input", ROWS),
+    ("kernel-ridge", "KernelRidge(devices)", _kernel_ridge, "seen", "input", ROWS),
+    ("nystroem", "Nystroem(devices)", _nystroem, "seen", "input", ROWS),
+    ("rbf-sampler", "RBFSampler(devices)", _rbf_sampler, "none", "shift", ROWS),
+    ("arima-fit", "ARIMA(devices)", _arima, "none", "shift", ROWS),
+    ("holtwinters-fit", "ExponentialSmoothing(devices)", _holtwinters, "none", "shift", ROWS),
+    ("arima-forecast", "ARIMA(devices)", _forecast_arima, "none", "input", ROWS),
+    ("holtwinters-forecast", "ExponentialSmoothing(devices)", _forecast_holtwinters, "none", "input", ROWS),
+    ("scaler-standard", "StandardScaler(devices)", _scaler("StandardScaler"), "none", "shift", ROWS),
+    ("scaler-minmax", "MinMaxScaler(devices)", _scaler("MinMaxScaler"), "none", "shift", ROWS),
+    ("forest-rf-clf", "RandomForestClassifier(devices)", _forest("RandomForestClassifier", "yc"), "none", "shift", ROWS),
+    ("forest-rf-reg", "RandomForestRegressor(devices)", _forest("RandomForestRegressor", "yr"), "none", "shift", ROWS),
+    ("forest-et-clf", "ExtraTreesClassifier(devices)", _forest("ExtraTreesClassifier", "yc"), "none", "shift", ROWS),
+    ("forest-et-reg", "ExtraTreesRegressor(devices)", _forest("ExtraTreesRegressor", "yr"), "none", "shift", ROWS),
     ("forest-predict-pool", "parallel_ensemble", _forest_pool, "plan", "input", ROWS),
-    ("boosting-clf", "parallel_ensemble", _boosting("GradientBoostingClassifier", "yc"), "seen", "input", ROWS),
-    ("boosting-reg", "parallel_ensemble", _boosting("GradientBoostingRegressor", "yr"), "plan", "input", ROWS),
-    ("iforest", "parallel_ensemble", _iforest, "plan", "input", ROWS),
-    ("ordered-rmse", "parallel_ensemble", _ordered_rmse, "seen", "input", ROWS),
-    ("feature-freq", "parallel_ensemble", _feature_freq, "seen", "input", ROWS),
+    ("boosting-clf", "GradientBoostingClassifier(devices)", _boosting("GradientBoostingClassifier", "yc"), "seen", "input", ROWS),
+    ("boosting-reg", "GradientBoostingRegressor(devices)", _boosting("GradientBoostingRegressor", "yr"), "plan", "input", ROWS),
+    ("iforest", "IsolationForest(devices)", _iforest, "plan", "input", ROWS),
+    ("ordered-rmse", "OrderedRMSE(devices)", _ordered_rmse, "seen", "input", ROWS),
+    ("feature-freq", "ExperimentalTwoLevelFeatureFreq(devices)", _feature_freq, "seen", "input", ROWS),
     ("queries-knn", "parallel_neighbors", _queries("knn"), "none", "shift", ROWS),
     ("queries-nn", "parallel_neighbors", _queries("nn"), "none", "shift", ROWS),
     ("queries-radius", "parallel_neighbors", _queries("radius"), "none", "shift", ROWS),
@@ -595,12 +550,12 @@ UNITS = (
      ROWS),
     ("reference-knn-reg", "parallel_neighbors_reference", _reference("KNeighborsRegressor", "yr"), "none", "shift",
      ROWS),
-    ("graph-agglomerative", "parallel_graph", _graph("agglomerative"), "seen", "input", ROWS),
-    ("graph-spectral", "parallel_graph", _graph("spectral"), "seen", "input", ROWS),
-    ("graph-umap", "parallel_graph", _graph("umap"), "seen", "input", ROWS),
+    ("graph-agglomerative", "AgglomerativeClustering(devices)", _graph("agglomerative"), "seen", "input", ROWS),
+    ("graph-spectral", "SpectralClustering(devices)", _graph("spectral"), "seen", "input", ROWS),
+    ("graph-umap", "UMAP(devices)", _graph("umap"), "seen", "input", ROWS),
     ("ivf-search", "parallel_ivf", _ivf, "none", "input", ROWS),
-    ("gpc", "parallel_gaussian_process", _gpc, "none", "input", ROWS),
-    ("cross-val", "parallel_model_selection", _cross_val, "none", "input", ROWS),
+    ("gpc", "GaussianProcessClassifier(devices)", _gpc, "none", "input", ROWS),
+    ("cross-val", "model_selection.cross_val_score(devices)", _cross_val, "none", "input", ROWS),
     ("byte-lm", "parallel_training", _byte_lm("mojolearn_capi.parallel_training", "ParallelByteLanguageModelTrainer"),
      "none", "input", ROWS),
     ("byte-lm-model-pool", "parallel_training",
@@ -761,7 +716,7 @@ def unit_verdict(name, arms, n_devices, want_fault=True, strict_spread=False):
     if witness == "plan" or (strict_spread and witness == "seen"):
         if type(ranks) is not int:
             why = arms["multi"].get("rank_errors") or []
-            return ("FAIL", "multi: no rank record (parallel_classical.device_plan_log gave no rank count)%s"
+            return ("FAIL", "multi: no rank record (device_plan_log gave no rank count)%s"
                     % (("; " + one_line(why[0])) if why else ""), digests)
         if ranks < MIN_SPREAD:
             return ("FAIL", "multi spread its work over %d rank(s), not >= %d: a trivial match" % (ranks, MIN_SPREAD),
@@ -799,24 +754,24 @@ def check_line(name, verdict, reason, digests, ranks=None):
 
 # ---------------------------------------------------------------------------------------------------- WORKER
 def ranks_take(errors=None):
-    """The ranks that received work since the last take (the core's `parallel_classical.device_plan_log()` ->
+    """The ranks that received work since the last take (the core's top-level `device_plan_log()` ->
     (plan_sizes, plan_devices, ranks)); the record is cleared. None when the call fails (its one-line reason appended
     to `errors`). As the deleted tools/logical_shard_identity.py (git history) `ranks_take`.
     old-python-tools G4 (2026-12-08): was a scan of every loaded old binding module's `device_plan_log` attribute
     (one plan per DSO); the C library has one plan table, served by one function."""
     try:
-        from mojolearn_capi.parallel_classical import device_plan_log
+        from mojolearn_capi import device_plan_log  # lane w520-d2: top level (was parallel_classical's)
         got = device_plan_log()
     except Exception as error:
         if errors is not None:
-            errors.append(one_line("parallel_classical.device_plan_log: %s: %s" % (type(error).__name__, error)))
+            errors.append(one_line("device_plan_log: %s: %s" % (type(error).__name__, error)))
         return None
     ranks = got[-1] if isinstance(got, (tuple, list)) and len(got) == 3 else None
     if hasattr(ranks, "reshape"):
         ranks = ranks.reshape(-1)[0].item() if ranks.size == 1 else None
     if type(ranks) is not int:
         if errors is not None:
-            errors.append(one_line("parallel_classical.device_plan_log answered %r, not (sizes, devices, ranks)"
+            errors.append(one_line("device_plan_log answered %r, not (sizes, devices, ranks)"
                                    % (got,)))
         return None
     return ranks
