@@ -282,6 +282,7 @@ def measure(wheels, clone=(), workers=None, out=None):
     libraries takes about 11 x the dictionary, 2.9 GB, beside the libraries read once)."""
     import concurrent.futures
     import os
+    import time
     libraries = _wheel_libraries(wheels)
     for pair in clone:
         source, _eq, target = pair.partition("=")
@@ -309,18 +310,41 @@ def measure(wheels, clone=(), workers=None, out=None):
     def one(job):
         vendor, what, names = job
         members = {f: libraries[f] for s in names for f in by_vendor[vendor][s]}
-        return vendor, what, len(names), sum(len(b) for b in members.values()), len(write_archive(members))
+        data = write_archive(members)
+        # WHAT A USER'S FIRST LOAD PAYS (audit w521a): the seconds to decompress this archive whole, on this machine.
+        # The members are in name order, so the last library of every set lies in the last group of the stream: the
+        # adapter reads the vendor's archive nearly to its end whichever set it wants (the other sets' bytes are
+        # decompressed and dropped). "every set" is therefore what one archive per vendor costs at a first load and
+        # "only <set>" what one archive per set would; its memory is the dictionary (xz_filters) and little else
+        began = time.monotonic()
+        with lzma.LZMAFile(io.BytesIO(data), "rb", format=lzma.FORMAT_XZ) as xz:
+            while xz.read(CHUNK):
+                pass
+        read_s[(vendor, what)] = time.monotonic() - began
+        return vendor, what, len(names), sum(len(b) for b in members.values()), len(data)
 
-    rows = []
+    rows, read_s = [], {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         for row in pool.map(one, jobs):
             rows.append(row)
-            print("%-6s %-28s sets=%d unpacked=%d packed=%d" % row, file=out or sys.stdout, flush=True)
+            print("%-6s %-28s sets=%d unpacked=%d packed=%d read_s=%.1f" % (row + (read_s[row[:2]],)),
+                  file=out or sys.stdout, flush=True)
     full = {v: packed for v, what, _n, _raw, packed in rows if what == "every set"}
     for vendor, what, _n, _raw, packed in rows:
         if what.startswith("without "):
             print("%-6s %-28s adds %d bytes to its vendor's archive" % (vendor, what[len("without "):],
                                                                        full[vendor] - packed),
+                  file=out or sys.stdout)
+    # ONE ARCHIVE PER VENDOR AGAINST ONE PER SET (audit w521a): the wheel's bytes, and the seconds of a first load of
+    # the largest set (with --workers 1 the seconds are of this machine alone; side by side they share its cores)
+    for vendor in sorted(full):
+        alone = {what[len("only "):]: (packed, read_s[(v, what)]) for v, what, _n, _raw, packed in rows
+                 if v == vendor and what.startswith("only ")}
+        if alone:
+            print("%-6s one archive: %d bytes, a first load reads %.1f s; one archive per set: %d bytes in all (%+d), "
+                  "a first load reads at most %.1f s"
+                  % (vendor, full[vendor], read_s[(vendor, "every set")], sum(p for p, _s in alone.values()),
+                     sum(p for p, _s in alone.values()) - full[vendor], max(s for _p, s in alone.values())),
                   file=out or sys.stdout)
     return rows
 

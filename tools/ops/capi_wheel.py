@@ -1041,9 +1041,12 @@ def audit_one(path, version):
         why = macos_floor.tag_problem(plat)
         if why:
             problems.append("%s: platform tag %s" % (path.name, why))
-    elif platform is None or plat not in LINUX_TAGS.values():
+    elif platform is None or plat != PLATFORM_TAG["linux"]:
+        # (audit w521a: the audit took every tag of LINUX_TAGS, so an aarch64 Linux wheel, which no release builds or
+        # verifies yet, would have passed the release's audit. `pack` on an Arm host still tags its wheel truthfully,
+        # linux_tag; the audit admits the platform when a release builds it: PLATFORM_TAG)
         problems.append("%s: platform tag %s is not one this release writes (%s)" % (
-            path.name, plat, ", ".join(sorted(LINUX_TAGS.values()) + [PLATFORM_TAG["macos"]])))
+            path.name, plat, ", ".join([PLATFORM_TAG["linux"], PLATFORM_TAG["macos"]])))
         platform = platform or "linux"
     if version and wver != version:
         problems.append("%s: version %s, the release is %s" % (path.name, wver, version))
