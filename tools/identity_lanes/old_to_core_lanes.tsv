@@ -1240,7 +1240,7 @@ _verify_api_estimators.py	mojolearn.CCA	fit_transform (y two columns); inverse_t
 _verify_api_estimators.py	mojolearn.CagraIndex	__getstate__	CagraIndex	EXISTING	the getstate endpoint is the fitted state (NOT_STATE keys dropped), which the core lane digests
 _verify_api_estimators.py	mojolearn.CalibratedClassifierCV	score (estimator=LogisticRegression(max_iter=2), cv=2)	identity.api.CalibratedClassifierCV.logistic	NEW	the existing lane calibrates GaussianNB; the old fixture's LogisticRegression member is the NEW lane; fit_transform/transform are ABSENT rows
 _verify_api_estimators.py	mojolearn.CategoricalNB	score, fit_transform (CONDITIONAL); X as integer categories	CategoricalNB	EXISTING	counts fixture (small integer categories)
-_verify_api_estimators.py	mojolearn.CategoricalNB.predict_joint_log_proba	joint log likelihood per class	identity.api.CategoricalNB.predict_joint_log_proba	NEW	call lane
+_verify_api_estimators.py	mojolearn.CategoricalNB.predict_joint_log_proba	joint log likelihood per class	identity.x-prep-categorical-nb-methods.joint	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.ComplementNB	score, fit_transform (CONDITIONAL)	ComplementNB	EXISTING	counts fixture
 _verify_api_estimators.py	mojolearn.ComplementNB.predict_joint_log_proba	joint log likelihood per class	identity.x-prep-complement-nb-methods.joint	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.DARTClassifier	score	DARTClassifier	EXISTING	fitted state
