@@ -18,7 +18,7 @@ Kinds (the second word of each class's `_mojolearn_member`): 0
 SGDRegressor, 1 PassiveAggressiveRegressor, 2 SGDClassifier, 3 Perceptron,
 4 PassiveAggressiveClassifier, 5 SGDOneClassSVM.
 
-MEMBER_OP_NEW parameters, 21 Float64 words for every kind (the integer and
+MEMBER_OP_NEW parameters, 20 Float64 words for every kind (the integer and
 float words of bindings/x_linear_sgd_unpack.mojo `_xl_sgd_build`, after the
 kind's fixed choices: PassiveAggressive* take 'pa1' / 'pa2', no penalty,
 alpha 1 and eta0 = C; Perceptron the perceptron loss and 'constant';
@@ -34,10 +34,11 @@ SGDOneClassSVM the hinge loss, 'l2', alpha = nu):
   value), [11] batch_sum (0 / 1, `_sgd_auto_sum`), [12] alpha, [13]
   l1_ratio, [14] eta0, [15] power_t, [16] epsilon, [17] tol (None:
   -3.0e38), [18] class_weight (0 None, 1 'balanced', 2 a dict: its table
-  over the caller's codes is the tail from word 21, lane mf-adm3,
+  over the caller's codes is the tail from word 20, lane mf-adm3,
   core/member_class_weight.mojo), [19] probability (1:
   SGDClassifier with loss='log_loss', which alone publishes
-  PREDICT_PROBA), [20] warm_start (0 / 1; lane w520-s1, THE WARM START of x_linear/sgd.mojo: partial_fit, warm_start and coef_init / intercept_init / offset_init).
+  PREDICT_PROBA). FIT option word 0 (MEMBER_FIT_OPTIONS; lane w520-s1): warm_start (0 / 1), THE WARM START of
+  x_linear/sgd.mojo with partial_fit and coef_init / intercept_init / offset_init.
 The estimators' own checks (early_stopping, average, warm_start, the loss,
 penalty and learning-rate words, eta0 > 0, alpha > 0 for 'optimal', C > 0,
 nu in (0, 1], batch_size) run at the caller's admission.
@@ -104,7 +105,7 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
     MEMBER_BLOCK_FAMILY, MEMBER_X_UNTESTED, MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_CODES_ADMITTED,
-    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
 )
 from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
@@ -126,10 +127,9 @@ from std.math import log
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-# 21 words (lane w520-s1): word 20 warm_start (0 / 1), scikit-learn's constructor parameter; the class-weight tail
-# follows it (core/member_class_weight.mojo `member_cw_start`)
-comptime SGD_MEMBER_PARAMS = 21
-comptime SGD_MEMBER_WARM = 20
+comptime SGD_MEMBER_PARAMS = 20
+# warm_start (lane w520-s1): the FIT option word 0 (core/schema/sgd.json "pack": {"fit_option": 0}), read at the fit
+comptime SGD_FIT_OPTION_WARM = 0
 #: PREDICT_PROBA's query code of predict_log_proba (core/schema/sgd.json "query": 1: MEMBER_FAMILY_QUERY with
 #: call.block 1, as LogisticRegression's LOGISTIC_QUERY_LOG)
 comptime SGD_QUERY_LOG = 1
@@ -354,6 +354,13 @@ def _init_array(call: _CallP, i: Int, estimator: String) raises -> Tuple[Int, In
     return (address, count, rank)
 
 
+def _warm_start_option(call: _CallP) -> Bool:
+    """warm_start: the FIT option word SGD_FIT_OPTION_WARM (MEMBER_FIT_OPTIONS); False when the caller sends none."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= SGD_FIT_OPTION_WARM:
+        return False
+    return _F64P(unsafe_from_address=call[].params)[SGD_FIT_OPTION_WARM] != 0.0
+
+
 def _init_rows(call: _CallP, i: Int) -> Int:
     """The first extent of the fit's array i (1 for a rank-0 or rank-1 array)."""
     if Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) < 2:
@@ -366,7 +373,7 @@ def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: In
     """THE WARM START's words (x_linear/sgd.mojo; lane w520-s1), scikit-learn's `_allocate_parameter_mem` and
     `_fit` / `_partial_fit` rules: [coef (P x d) | intercept (P)] into `start`, True when the fit starts from them.
     partial_fit: the fitted state's own words (a first call starts cold); fit: coef_init / intercept_init
-    (SGDOneClassSVM's offset_init) where given, else with warm_start=True (word 20) the previous fit's words, else
+    (SGDOneClassSVM's offset_init) where given, else with warm_start=True (FIT option word 0) the previous fit's words, else
     cold. Once per fit: P x (d + 1) words copied."""
     var estimator = _name(slot)
     var kind = _kind(slot)
@@ -387,7 +394,7 @@ def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: In
     var given_coef = coef[0] != 0
     var given_icpt = icpt[0] != 0
     var warm = False
-    if slot[].params[SGD_MEMBER_WARM] != 0.0 and slot[].fitted and (not given_coef or not given_icpt):
+    if _warm_start_option(call) and slot[].fitted and (not given_coef or not given_icpt):
         # warm_start: the previous fit's coef_ / intercept_ where no init is given (scikit-learn passes them as
         # coef_init / intercept_init, so a shape that no longer fits is refused in the same words)
         if slot[].features != d or slot[].outputs != problems:

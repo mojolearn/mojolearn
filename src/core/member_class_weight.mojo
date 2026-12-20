@@ -119,7 +119,7 @@ def member_cw_start(family: Int, kind: Int, params: List[Float64]) -> Int:
     classifier kind that takes one, else -1. The family layouts (their
     module notes): LogisticRegression 10 words, LinearSVC 11, SVC 17,
     SGDClassifier / Perceptron / PassiveAggressiveClassifier (SGD kinds
-    2..4) 21 (word 20 warm_start, lane w520-s1), RidgeClassifier (x_linear kind 9) 3, LogisticRegressionCV
+    2..4) 20, RidgeClassifier (x_linear kind 9) 3, LogisticRegressionCV
     (x_linear kind 13) 7 + its C count (word 6)."""
     if family == MEMBER_FAMILY_LOGISTIC and kind == 0:
         return 10
@@ -128,7 +128,7 @@ def member_cw_start(family: Int, kind: Int, params: List[Float64]) -> Int:
     if family == MEMBER_FAMILY_KERNEL_SVM and kind == 0:
         return 17
     if family == MEMBER_FAMILY_SGD and kind >= 2 and kind <= 4:
-        return 21
+        return 20
     if family == MEMBER_FAMILY_XLINEAR and kind == 9:
         return 3
     if family == MEMBER_FAMILY_XLINEAR and kind == 13 and len(params) > 6:
