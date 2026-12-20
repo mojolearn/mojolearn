@@ -216,7 +216,7 @@ from core.column_forward import (
 )
 from core.member_route_rule import member_route_column_name
 from core.member_schema_types import SCHEMA_VALUE_BOOL
-from core.member_schema_types import SCHEMA_VALUE_NONE  # lane w509: `_columns_tree` (an empty value made a TREE)
+from core.verify_decode import verify_tree_value  # lane w509 / audit w509a: `_columns_tree`'s value, the one builder
 # lane w507: THE MULTI-DRIVER CHECK (two ranks on the lane's one device; the device rewrite and the logical ranks)
 from core.verify_devices import verify_devices_rewrite, verify_lane_device, multi_driver_fact
 from core.device_plan import device_plan_logical_set, device_plan_log_take, device_plan_ranks_take
@@ -1363,9 +1363,9 @@ def _ref_value(r: VerifyRef, held: List[Int], lane_handle: Int = 0) raises -> Sc
     return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST if r.is_list else SCHEMA_VALUE_ESTIMATOR, handles^, r.names.copy())
 
 
-#: lane w509: the TREE value's kind and its container node kinds (core/member_param_tree.mojo SCHEMA_VALUE_TREE 16,
-#: TREE_LIST 20, TREE_TUPLE 21; C MOJOLEARN_VALUE_TREE), written here as the C library decodes them
-comptime _TREE_VALUE = 16
+#: lane w509: a TREE's container node kinds as a caller writes them (C MOJOLEARN_TREE_LIST 20, MOJOLEARN_TREE_TUPLE 21,
+#: pinned by tools/ops/check_capi_header.py; core/member_param_tree.mojo TREE_LIST, TREE_TUPLE). The value's own kind is
+#: core/verify_decode.mojo `verify_tree_value`'s (audit w509a: one builder)
 comptime _TREE_LIST = 20
 comptime _TREE_TUPLE = 21
 
@@ -1415,15 +1415,7 @@ def _columns_tree(r: VerifyRef, handles: List[Int64]) raises -> SchemaValue:
     if at != len(r.columns):
         raise Error("RuntimeError: " + _WORDS + r.param + " has columns words past its " + String(len(handles))
             + " entries (an internal error: the tables of this build disagree; please report it)")
-    var n = len(numbers)
-    var tree = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    tree.kind = _TREE_VALUE
-    tree.exact = exact^
-    tree.numbers = numbers^
-    tree.texts = texts^
-    tree.integer = Int64(n)
-    tree.number = Float64(n)
-    return tree^
+    return verify_tree_value(exact^, numbers^, texts^)  # (audit w509a: the one TREE builder, core/verify_decode.mojo)
 
 
 def _made_with(name: String, keys: List[String], values: List[SchemaValue], refs: List[VerifyRef],

@@ -93,9 +93,11 @@ def _dict_value(var keys: List[String], var numbers: List[Float64], var texts: L
     return d^
 
 
-def _tree_value(var exact: List[Int64], var numbers: List[Float64], var texts: List[String]) -> SchemaValue:
+def verify_tree_value(var exact: List[Int64], var numbers: List[Float64], var texts: List[String]) -> SchemaValue:
     """A TREE value as the C library decodes MOJOLEARN_VALUE_TREE (core/member_param_tree.mojo): its n nodes
-    pre-order, `exact` 2n words (kind | children << 8, then an INT's value), `numbers` and `texts` n each."""
+    pre-order, `exact` 2n words (kind | children << 8, then an INT's value), `numbers` and `texts` n each. The one
+    builder of a verify TREE: a lane's TREE value (the statements' `_tree_value`) and a reference with columns
+    (core/verify_run.mojo `_columns_tree`, audit w509a: it had its own copy)."""
     var t = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var n = len(numbers)
     t.kind = 16
@@ -142,7 +144,7 @@ def verify_value_decode(mut r: PackedReader, owner: String) raises -> SchemaValu
         var exact = _exact(r)
         var numbers = r.next_floats()
         var texts = r.next_texts()
-        return _tree_value(exact^, numbers^, texts^)
+        return verify_tree_value(exact^, numbers^, texts^)
     if form == VERIFY_VALUE_BYTES:
         return schema_bytes_value_hex(r.next_texts())
     if form == VERIFY_VALUE_ZEROS:
