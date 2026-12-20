@@ -134,7 +134,7 @@ Every name below is exported from `mojolearn` or one of its submodules.
 | Training | `SGD`, `Adam`, `AdamW`, `clip_grad_norm_`, `cross_entropy`, and the `training` primitives `embedding_forward`, `embedding_backward`, `rms_norm_forward`, `rms_norm_backward`, `linear_forward`, `linear_backward` |
 | Language models | `LanguageModelTrainer`, `LanguageModelConfig`, `SmallByteLanguageModelTrainer` (and its `for_inference`), `ByteLanguageModelConfig`, `ParallelByteLanguageModelTrainer` (`schedule="replica"`, `"model_pool"` or `"offload"`) |
 | Tokenizers | `BpeTokenizer` (the user supplies the vocabulary), `lm_corpus` |
-| Multi-GPU | `parallel_classical`, `parallel_ensemble`, `parallel_forecasting`, `parallel_gaussian_process`, `parallel_graph`, `parallel_ivf`, `parallel_model_selection`, `parallel_neighbors`, `parallel_neighbors_reference`, `parallel_preprocessing` |
+| Multi-GPU | the `devices` parameter of the estimators above that spread their fit and predictions (for example `LogisticRegression(devices=(0, 1))`), of `resample.bootstrap`, `permutation_test`, `monte_carlo_integrate` and of `model_selection.cross_val_score`; `parallel_ensemble`, `parallel_ivf`, `parallel_neighbors`, `parallel_neighbors_reference`; `device_plan_log` |
 | Cross-vendor training (experimental) | `mojolearn.cross_vendor` |
 | Runtime | `numeric_mode`, `set_numeric_mode`, `vendor`, `gpu_arch` |
 
