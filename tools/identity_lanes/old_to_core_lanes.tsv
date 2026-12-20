@@ -1233,7 +1233,7 @@ _verify_api_estimators.py	mojolearn.BaggingRegressor	score, estimators_:get	Bagg
 _verify_api_estimators.py	mojolearn.BayesianGaussianMixture	fit_predict, score	BayesianGaussianMixture	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.BayesianRidge	score	BayesianRidge	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.BernoulliNB	score, fit_transform (CONDITIONAL)	BernoulliNB	EXISTING	fitted state; predict_joint_log_proba is its own NEW row
-_verify_api_estimators.py	mojolearn.BernoulliNB.predict_joint_log_proba	joint log likelihood per class	identity.api.BernoulliNB.predict_joint_log_proba	NEW	call lane
+_verify_api_estimators.py	mojolearn.BernoulliNB.predict_joint_log_proba	joint log likelihood per class	identity.x-prep-bernoulli-nb-methods.joint	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.Binarizer	fit_transform	Binarizer	EXISTING	fitted state / transform
 _verify_api_estimators.py	mojolearn.BisectingKMeans	fit_predict, fit_transform, score	BisectingKMeans	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.CCA	fit_transform (y two columns); inverse_transform (protocol row below)	CCA	EXISTING	fitted state (weights, loadings)
