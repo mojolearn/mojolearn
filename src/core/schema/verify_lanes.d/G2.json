@@ -774,9 +774,6 @@
   {"lane": "identity.m-stacking-reg-calls.transform", "old_case": "tools/identity_lanes/m_transform.py:m-stacking-reg-calls", "profile": "identity",
    "note": "The same StackingRegressor fitted on the fixture, transform(X).",
    "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 4}}, {"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 3}}],
-   "estimator": "StackingRegressor", "construct": {"cv": 2}, "refs": {"estimators": {"names": ["dt"], "makes": [0]}, "final_estimator": 1}, "fixture": "shared", "call": {"method": "transform", "input": "x"}},
-  {"lane": "identity.m-stacking-reg-calls.score", "old_case": "tools/identity_lanes/m_transform.py:m-stacking-reg-calls", "profile": "identity",
-   "note": "The same StackingRegressor fitted on the fixture, score(X, y).",
-   "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 4}}, {"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 3}}],
-   "estimator": "StackingRegressor", "construct": {"cv": 2}, "refs": {"estimators": {"names": ["dt"], "makes": [0]}, "final_estimator": 1}, "fixture": "shared", "call": {"method": "score", "input": "xy"}}
+   "estimator": "StackingRegressor", "construct": {"cv": 2}, "refs": {"estimators": {"names": ["dt"], "makes": [0]}, "final_estimator": 1}, "fixture": "shared", "call": {"method": "transform", "input": "x"},
+   "digests": [{"lane": "identity.m-stacking-reg-calls.score", "old_case": "tools/identity_lanes/m_transform.py:m-stacking-reg-calls", "note": "The same StackingRegressor fitted on the fixture, score(X, y).", "call": {"input":"xy","method":"score"}}]}
  ]}
