@@ -62,7 +62,10 @@
 
     {"lane": "identity.x-prep-qda", "old_case": "prep.py:x-prep-qda", "profile": "identity",
      "note": "QuadraticDiscriminantAnalysis(reg_param=0.01): the regularized class covariances' rotations and scalings digested.",
-     "estimator": "QuadraticDiscriminantAnalysis", "construct": {"reg_param": 0.01}, "fixture": "counts"},
+     "estimator": "QuadraticDiscriminantAnalysis", "construct": {"reg_param": 0.01}, "fixture": "counts",
+   "digests": [{"lane": "identity.x-prep-qda-methods", "old_case": "tools/identity_lanes/m_predict.py:x-prep-qda-methods", "note": "QuadraticDiscriminantAnalysis(reg_param=0.01) (base x-prep-qda) on its conformance counts fixture, score(X, y).", "call": {"input":"xy","method":"score"}},
+                {"lane": "identity.x-prep-qda-methods.joint", "old_case": "tools/identity_lanes/m_predict.py:x-prep-qda-methods", "note": "QuadraticDiscriminantAnalysis(reg_param=0.01).predict_joint_log_proba(X).", "call": {"input":"x","method":"predict_joint_log_proba"}},
+                {"lane": "identity.x-prep-qda-methods.log_proba", "old_case": "tools/identity_lanes/m_predict.py:x-prep-qda-methods", "note": "QuadraticDiscriminantAnalysis(reg_param=0.01).predict_log_proba(X).", "call": {"input":"x","method":"predict_log_proba"}}]},
 
     {"lane": "identity.x-prep-da-solvers", "old_case": "prep.py:x-prep-da-solvers", "profile": "identity",
      "note": "The old lane's final model, LinearDiscriminantAnalysis(solver='eigen', shrinkage=0.25): the shrunk within-class covariance's eigen solve; coef_, intercept_, covariance_ digested.",
