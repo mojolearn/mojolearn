@@ -211,11 +211,12 @@ def _float32_field(var name: String, var data: List[Float32], rows: Int, cols: I
 
 def _op_k_means(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     """k_means(X, n_clusters, *, sample_weight, init, n_init, max_iter, verbose, tol, random_state, copy_x, algorithm,
-    return_n_iter). ints 8 n_clusters, 9 init (0 'k-means++', 1 'random'; an array at address 2 instead), 10 n_init
-    (0 'auto'), 11 max_iter, 12 13 random_state, 14 algorithm (0 lloyd, 1 elkan), 15 return_n_iter; floats 0 tol."""
+    return_n_iter). ints 8 n_clusters, 9 init's spelling (0 'k-means++', 1 'random'), 10 n_init (0 'auto'), 11
+    max_iter, 12 13 random_state, 14 algorithm (0 lloyd, 1 elkan), 15 return_n_iter, 16 init's form (0 a spelling, 1
+    the starting centers at address 2); floats 0 tol."""
     var s = _Settings()
     s.put_int(String("n_clusters"), fn_word_int(q, _I))
-    if a[2] != 0:
+    if fn_word_int(q, _I + 8) == 1 and a[2] != 0:
         # init given as the starting centers (the union's array form: float64 elements, their count in ints 2, as
         # many columns as X)
         s.keys.append(String("init"))
