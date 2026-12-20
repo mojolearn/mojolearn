@@ -27180,3 +27180,36 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move (no kernel or ordinary class changed). The two schema lanes became
   identity.cover2.{standard,minmax}-scaler.save-load and their `.cpu` twins.
 - Recoverable at: `3bbc008275` (the branch base). No patch: not an experiment.
+
+## SECOND PATHS deleted: the top-level causal functions, matmul, lowbit.materialize, pharmacometrics.expm / expm_multiply, the language-model and tokenizer aliases, the mode and vendor twins, fold_pair, trainer_state_hash, DampedETS, BpeTokenizer.from_ranks_file, Session.multi_head_attention, three verify switches (2026-12-20, lane w520-d1)
+
+- What they were (docs/plans/NO_DUPLICATES_2026-12-20.md table 1.1, Wave 1): second public names for work another
+  name already did on the same entry or the same words. The nine top-level `compute_propensity_score`,
+  `trim_propensity`, `overlap_diagnostics`, `uplift_curve`, `qini_curve`, `perfect_uplift_curve`,
+  `perfect_qini_curve`, `uplift_auc_score`, `qini_auc_score` (operations 0 .. 8 of `mojolearn.causal.functions.v1`,
+  served by `causal.<name>` too: T1); the top-level `matmul` (operation 0 of the linalg table: T2);
+  `lowbit.materialize` (operation 28, `lowbit.unpack`: T3); `pharmacometrics.expm` / `expm_multiply` (operations 17,
+  18: T4); the alias rows `LanguageModelConfig` / `LanguageModelTrainer` and the function
+  `LanguageModelTrainer.parameter_registry` (T5: the short names now name the classes once, the long names
+  `ByteLanguageModelConfig` / `SmallByteLanguageModelTrainer` are gone); the deprecated alias `GPT2Tokenizer` (T6);
+  `linalg.numeric_mode`, `training.numeric_mode_used`, `training.vendor_used` (T7: the library's `numeric_mode()` and
+  `vendor()` answer them); `cross_vendor.fold_pair` (T8: `ordered_fold([total, shard])`); `cross_vendor.trainer_state_hash`
+  (T9: now `state_hash(trainer=...)`, one row, the same body); the switches `--all`, `--classic`, `--neural` of
+  `python -m mojolearn verify` (T16: each ran every lane); `BpeTokenizer.from_ranks_file` (T18: the constructor
+  `BpeTokenizer(ranks_file)` packs the same words); `DampedETS` (T19: `ETS(model=E + "AN", damped=True, ...)`, and
+  `DampedETS()` is `ETS()`; the same fourteen words, member kind, methods and attributes); `Session.multi_head_attention`
+  (T20: renamed `multihead_attention`, Sequential's and PyTorch's spelling).
+- Why deleted (Andrew, 2026-12-20: "I DO NOT WANT DUPLICATES." "please fix do everything before the release"): one
+  public name per operation. Not an experiment: no define, no A/B. `mcrisk.value_at_risk` / `expected_shortfall` were
+  kept beside `var_es` (Andrew's review: different answers, one body; the reason is beside the three rows).
+- Also deleted as unnecessary with them: the entry branches and operation codes only the deleted rows reached
+  (linalg op 1; training ops 14, 15; cross_vendor ops 1, 3 and the fold's pair branch), the ETS hook's `error`
+  branch, the generators' C9 alias grammar (`alias_of`, `public_alias`, `deprecated_text`, `fixed_params`; an alias row
+  is now refused) and the Python package's deprecated-alias `__getattr__`.
+- Bits: none move (every kept name runs the same entry, words and kernels the deleted one ran). Verify lanes and
+  conformance cases of the deleted names were deleted where the kept name's case ran the same inputs, otherwise
+  re-pointed at the kept name (references re-recorded at the release: RECORD OWED).
+- Recoverable at: `064887f131` (the branch base, before the first deletion commit). Patch (the reverse of the lane's
+  code changes, `git apply` from the repo root at the lane's head):
+  `~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch` (sha256
+  96da6aa8a359bd1350cf2a62b51b26cada1d8fd74d48553b00be25a29f66e3ff).
