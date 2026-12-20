@@ -1079,7 +1079,7 @@ SEXP ml_bind(SEXP addresses, SEXP absent) {
         ml_core_reset();
         g_ml_bound = 0;
         Rf_error("mojolearn: the loaded libmojolearn_core has C API version %lld but this package was made for "
-                 "version %d: install the library of this package's version (mojolearn::install_mojolearn()) or "
+                 "version %d: install a library this package works with (mojolearn::install_mojolearn()) or"
                  "point MOJOLEARN_LIB_DIR at it", (long long)have, MOJOLEARN_CORE_ABI_VERSION);
     }
     int64_t hash = mojolearn_core_schema_hash();
@@ -1087,7 +1087,7 @@ SEXP ml_bind(SEXP addresses, SEXP absent) {
         ml_core_reset();
         g_ml_bound = 0;
         Rf_error("mojolearn: the loaded libmojolearn_core was built from estimator schema %lld but this package from "
-                 "schema %lld: install the library of this package's version (mojolearn::install_mojolearn()) or "
+                 "schema %lld: install a library this package works with (mojolearn::install_mojolearn()) or"
                  "point MOJOLEARN_LIB_DIR at it", (long long)hash, (long long)MOJOLEARN_SCHEMA_HASH);
     }
     g_ml_bound = 1;

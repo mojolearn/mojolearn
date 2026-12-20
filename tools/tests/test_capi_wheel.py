@@ -283,34 +283,54 @@ def test_the_formula_names_each_platforms_core_archive_and_refuses_what_is_missi
         raise AssertionError("a placeholder left was not refused")
 
 
-def test_the_r_record_names_each_archive_with_its_sha256_and_refuses_another_version(tmp_path):
-    """The R package's record of the release's archives (native_archive.py r -> r/mojolearn/R/native_archives.R, which
-    install_mojolearn() checks a download against): the core archive by its platform, a vendor archive as
-    <vendor>-<platform>, each with the sha256 of NATIVE-SHA256SUMS; archives of another version than the package's
-    DESCRIPTION are refused; the record on disk is of the package's version (empty in a development checkout)."""
-    import re
+def test_the_release_manifest_names_each_archive_its_sha256_and_which_library_each_release_is(tmp_path, monkeypatch):
+    """THE RELEASE MANIFEST (native_archive.py manifest -> NATIVE-ARCHIVES.txt on the release v<version>), which the R
+    package's install_mojolearn() reads in place of a checksum carried in the package: the release with its C API
+    version and schema hash, one `earlier` line per release before it (taken from the manifest published before, an
+    entry of this version left out), where the archives are, the core archive by its platform and a vendor archive as
+    <vendor>-<platform>, and sha256sum's line of each file. Archives of another version than the checkout's schema
+    are refused. The R package holds no record of a release."""
     dist = _release_dist(tmp_path / "dist")
     assert NA.main(["archive", "--wheels", str(dist), "--out", str(tmp_path / "n")]) == 0
-    listed = NA.listed_archives([tmp_path / "n"], "r")
+    listed = NA.listed_archives([tmp_path / "n"], "manifest")
     core = "mojolearn-9.9.9-%s.tar.gz" % TAG
     assert listed[("mojolearn", "linux-x86_64")][0] == core
     assert listed[("mojolearn-nvidia", "linux-x86_64")][0] == "mojolearn-nvidia-9.9.9-%s.tar.gz" % TAG
     assert listed[("mojolearn", "linux-x86_64")][1] == W.sha256_file(tmp_path / "n" / core)
-    text = NA.r_record_text("9.9.9", "https://example.invalid/d/",
-                            {"linux-x86_64": (core, "a" * 64), "nvidia-linux-x86_64": ("n.tar.gz", "b" * 64)})
-    assert text.startswith(NA.R_HEAD) and ".ml_native_archives <- list(" in text
-    assert 'version = "9.9.9"' in text and 'url = "https://example.invalid/d/"' in text
-    assert '"linux-x86_64" = "%s"' % core in text and '"nvidia-linux-x86_64" = "%s"' % ("b" * 64) in text
+    before = NA.manifest_text("9.9.8", 15, 111, "https://example.invalid/c/", {"linux-x86_64": ("o.tar.gz", "c" * 64)},
+                              [("9.9.7", "14", "-5")])
+    assert NA.manifest_entries(before) == [("9.9.8", "15", "111"), ("9.9.7", "14", "-5")]
+    text = NA.manifest_text("9.9.9", 15, 222, "https://example.invalid/d",
+                            {"linux-x86_64": (core, "a" * 64), "nvidia-linux-x86_64": ("n.tar.gz", "b" * 64)},
+                            NA.manifest_entries(before) + [("9.9.9", "15", "1")])
+    lines = text.splitlines()
+    assert text.startswith(NA.MANIFEST_HEAD) and "# release 9.9.9 c_api 15 schema 222" in lines
+    assert "# earlier 9.9.8 c_api 15 schema 111" in lines and "# earlier 9.9.7 c_api 14 schema -5" in lines
+    assert not [ln for ln in lines if ln.startswith("# earlier 9.9.9")]
+    assert "# archives https://example.invalid/d/" in lines
+    assert "# platform linux-x86_64 %s" % core in lines and "# platform nvidia-linux-x86_64 n.tar.gz" in lines
+    assert "%s  %s" % ("a" * 64, core) in lines and "%s  n.tar.gz" % ("b" * 64) in lines
+    # every line is a comment or a sha256sum line: `sha256sum -c` reads the file as it is
+    assert all(ln.startswith("#") or re.fullmatch(r"[0-9a-f]{64}  \S+", ln) for ln in lines)
+    assert NA.manifest_entries(text)[0] == ("9.9.9", "15", "222")
+    out = tmp_path / "m" / NA.MANIFEST_NAME
     try:
-        NA.main(["r", "--native", str(tmp_path / "n"), "--url-base", "https://example.invalid/d/",
-                 "--out", str(tmp_path / "record.R")])
+        NA.main(["manifest", "--native", str(tmp_path / "n"), "--url-base", "https://example.invalid/d/",
+                 "--out", str(out)])
     except SystemExit as e:
-        assert "r/mojolearn/DESCRIPTION" in str(e)
+        assert "mojolearn_api.json" in str(e)
     else:
-        raise AssertionError("archives of version 9.9.9 were recorded for another package version")
-    version = re.search(r"^Version:\s*(\S+)", (ROOT / "r/mojolearn/DESCRIPTION").read_text(), re.M).group(1)
-    on_disk = NA.R_RECORD.read_text()
-    assert on_disk.startswith(NA.R_HEAD) and 'version = "%s"' % version in on_disk
+        raise AssertionError("archives of version 9.9.9 got a manifest from a checkout of another version")
+    monkeypatch.setattr(NA, "library_identity", lambda root=None: ("9.9.9", 15, 222))
+    (tmp_path / "before.txt").write_text(before)
+    assert NA.main(["manifest", "--native", str(tmp_path / "n"), "--url-base", "https://example.invalid/d/",
+                    "--out", str(out), "--earlier", str(tmp_path / "before.txt")]) == 0
+    written = out.read_text()
+    assert "# release 9.9.9 c_api 15 schema 222" in written and "# earlier 9.9.8 c_api 15 schema 111" in written
+    assert "%s  %s" % (W.sha256_file(tmp_path / "n" / core), core) in written
+    assert not (ROOT / "r" / "mojolearn" / "R" / "native_archives.R").exists()
+    library = (ROOT / "r" / "mojolearn" / "R" / "library.R").read_text()
+    assert NA.MANIFEST_NAME in library and ".ml_native_archives" not in library
 
 
 def test_every_front_of_a_split_set_holds_every_unit():

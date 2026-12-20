@@ -1951,17 +1951,30 @@ RUNTIME_DOCS = [
      "found_by (the option, the environment variable, install_mojolearn() or Homebrew) and reason (NULL when "
      "available, else the message every call stops with)."),
     ("install_mojolearn", "Download and install the Mojolearn library",
-     "Downloads the release archive of the Mojolearn library of this package's version for this platform (Linux "
-     "x86-64 or macOS arm64; on Linux, optionally the NVIDIA or AMD GPU library too) over https, checks its SHA-256 "
-     "against the value recorded in the package, and unpacks it into tools::R_user_dir(\"mojolearn\", \"data\"), "
-     "replacing the library of any other version there. Nothing else is written. It asks first; in a "
-     "non-interactive session it installs only when called with ask = FALSE. The library is loaded at once when none "
-     "was loaded. uninstall_mojolearn() removes it. Nothing is downloaded when the package is installed or loaded: "
-     "only this function downloads.",
-     [("install_mojolearn", None, "gpu = c(\"none\", \"nvidia\", \"amd\"), from = NULL, ask = TRUE")],
+     "Downloads a release of the Mojolearn library for this platform (Linux x86-64 or macOS arm64; on Linux, "
+     "optionally the NVIDIA or AMD GPU library too) over https and unpacks it into "
+     "tools::R_user_dir(\"mojolearn\", \"data\"), replacing the library of any other version there. Nothing else "
+     "is written. By default it installs the newest release this package works with: each release publishes a "
+     "small manifest (its C API version, its estimator schema, and the SHA-256 of each of its archives), and the "
+     "package works with a library whose C API version and estimator schema are its own. When the newest release "
+     "has another schema, the newest release that matches is installed and a message says which; a library the "
+     "package cannot load is never installed. The SHA-256 of every archive is checked against the release's "
+     "manifest before anything is unpacked: this trusts the https connection to GitHub and the manifest the "
+     "release published. To trust neither, give the checksums yourself (sha256), and the release must match them. "
+     "It asks first; in a non-interactive session it installs only when called with ask = FALSE. The library is "
+     "loaded at once when none was loaded. uninstall_mojolearn() removes it. Nothing is downloaded when the package "
+     "is installed or loaded: only this function downloads.",
+     [("install_mojolearn", None, "gpu = c(\"none\", \"nvidia\", \"amd\"), version = NULL, sha256 = NULL, "
+                                  "from = NULL, ask = TRUE")],
      [("gpu", "also install the GPU library of this vendor (Linux x86-64 only): \"none\", \"nvidia\" or \"amd\"."),
-      ("from", "NULL for the release's download address; else an https:// or file:// address, or a directory, "
-               "holding the release's archives under their own names."),
+      ("version", "NULL (the default) for the newest release this package works with; else one release, such as "
+                  "\"0.9.2\", which is refused when the package does not work with it."),
+      ("sha256", "NULL (the default) to check each archive against the release's manifest; else the SHA-256 of "
+                 "each archive to install, which the release's manifest and the download must both match: a "
+                 "character vector named by the archives' file names, or unnamed in the order core library, GPU "
+                 "library."),
+      ("from", "NULL for the releases on GitHub; else an https:// or file:// address, or a directory, holding one "
+               "release's manifest (NATIVE-ARCHIVES.txt) and its archives under their own names."),
       ("ask", "TRUE (the default) to ask for confirmation before writing anything, which needs an interactive "
               "session; FALSE to install without asking.")],
      "the directory the library was installed into, invisibly; FALSE, invisibly, when the answer was no."),
