@@ -34,12 +34,10 @@ structure MakeColumnTransformerParams where
   verbose : Arg := .unset
   /-- As ColumnTransformer's verbose_feature_names_out. Default: `true`. -/
   verboseFeatureNamesOut : Arg := .unset
-  /-- As ColumnTransformer's force_int_remainder_cols. Default: `true`. -/
-  forceIntRemainderCols : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def MakeColumnTransformerParams.toArgs (p : MakeColumnTransformerParams) : Array (String × Arg) :=
-  #[("transformers", p.transformers), ("remainder", p.remainder), ("sparse_threshold", p.sparseThreshold), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("verbose_feature_names_out", p.verboseFeatureNamesOut), ("force_int_remainder_cols", p.forceIntRemainderCols)]
+  #[("transformers", p.transformers), ("remainder", p.remainder), ("sparse_threshold", p.sparseThreshold), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("verbose_feature_names_out", p.verboseFeatureNamesOut)]
 
 /-- Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). (Python's `ColumnTransformer.make_column_transformer`; its parameters and `kwargs` by Python name.) -/
 def makeColumnTransformer (p : MakeColumnTransformerParams := {}) (kwargs : Kwargs := #[]) : IO ColumnTransformer := do

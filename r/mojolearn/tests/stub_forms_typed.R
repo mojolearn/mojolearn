@@ -255,6 +255,11 @@ test_that("ensemble.catboost_auto_learning_rate", {
   check(last_record(), list(list("function ensemble.catboost_auto_learning_rate", character(0)), list("value loss", c("kind=TEXT", "text=a")), list("value n_rows", c("kind=FLOAT", "number=0.5")), list("value iterations", c("kind=FLOAT", "number=0.5")), list("value use_best_model", c("kind=BOOL", "number=1")), list("value boost_from_average", c("kind=BOOL", "number=1"))))
 })
 
+test_that("feature_selection.mutual_info_classif", {
+  mojolearn:::feature_selection$mutual_info_classif(X = typed_array(2, 0), y = typed_array(1, 10), copy = FALSE, n_jobs = 2L)
+  check(last_record(), list(list("function feature_selection.mutual_info_classif", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array y", c("rank=1", "shape=3", "sum=36")), list("value copy", c("kind=BOOL", "number=0")), list("value n_jobs", c("kind=INT", "integer=2"))))
+})
+
 test_that("fft.fft", {
   mojolearn:::fft_fns$fft(a = typed_array(1, 0), out = typed_array(1, 10), n = 2L, norm = "backward", pairs = TRUE)
   check(last_record(), list(list("function fft.fft", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array out", c("rank=1", "shape=3", "sum=36")), list("value n", c("kind=INT", "integer=2")), list("value norm", c("kind=TEXT", "text=backward")), list("value pairs", c("kind=BOOL", "number=1"))))
@@ -343,11 +348,6 @@ test_that("linalg.expm_multiply", {
 test_that("models.tokenizer.pretokenize", {
   mojolearn:::models_tokenizer$pretokenize(data = typed_array(1, 0), pattern = "gpt2")
   check(last_record(), list(list("function models.tokenizer.pretokenize", character(0)), list("array data", c("rank=1", "shape=3", "sum=6")), list("value pattern", c("kind=TEXT", "text=gpt2"))))
-})
-
-test_that("lowbit.pack_one", {
-  mojolearn:::lowbit$pack_one(value = typed_array(1, 0), fmt = "float32", name = "a")
-  check(last_record(), list(list("function lowbit.pack_one", character(0)), list("array value", c("rank=1", "shape=3", "sum=6")), list("value fmt", c("kind=TEXT", "text=float32")), list("value name", c("kind=TEXT", "text=a"))))
 })
 
 test_that("IVFPQIndex", {

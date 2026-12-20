@@ -15,6 +15,7 @@ select_k_best(score_func = "f_classif", ..., k = 10, device = NULL)
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
+\item{\code{inverse_transform()}}{Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.}
 \item{\code{get_support()}}{Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit. Arguments: \code{indices}: Return the kept columns' integer indices instead of a boolean mask (default FALSE). Returns: \code{support}: The kept columns: a boolean mask over the input columns, or their indices with ``indices=True`` (positions in the state's index base; the mask is never shifted).}
 \item{\code{get_feature_names_out()}}{The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Input feature names (their number must be n_features_in_); None gives x0, x1,  (default NULL).}
 }

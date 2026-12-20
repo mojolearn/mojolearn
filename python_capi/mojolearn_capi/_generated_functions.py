@@ -2662,6 +2662,162 @@ def catboost_auto_learning_rate(loss, n_rows, iterations, use_best_model, boost_
     """
     return _function_call(_F_ensemble_catboost_auto_learning_rate, (), (('loss', loss, _REQUIRED), ('n_rows', n_rows, _REQUIRED), ('iterations', iterations, _REQUIRED), ('use_best_model', use_best_model, _REQUIRED), ('boost_from_average', boost_from_average, _REQUIRED), ('table', table, _FD_F_ensemble_catboost_auto_learning_rate[0])))
 
+_F_feature_selection_f_classif = _Function('feature_selection.f_classif', {})
+_FD_F_feature_selection_f_classif = (None,)
+
+
+def f_classif(X, y, *, device=_FD_F_feature_selection_f_classif[0]):
+    """ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels/text)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (f_statistic, p_values); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_feature_selection_f_classif, (('X', X), ('y', y)), (('device', device, _FD_F_feature_selection_f_classif[0]),))
+
+_F_feature_selection_chi2 = _Function('feature_selection.chi2', {})
+_FD_F_feature_selection_chi2 = (None,)
+
+
+def chi2(X, y, *, device=_FD_F_feature_selection_chi2[0]):
+    """Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels/text)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (chi2, p_values); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_feature_selection_chi2, (('X', X), ('y', y)), (('device', device, _FD_F_feature_selection_chi2[0]),))
+
+_F_feature_selection_f_regression = _Function('feature_selection.f_regression', {})
+_FD_F_feature_selection_f_regression = (True, True, None)
+
+
+def f_regression(X, y, *, center=_FD_F_feature_selection_f_regression[0], force_finite=_FD_F_feature_selection_f_regression[1], device=_FD_F_feature_selection_f_regression[2]):
+    """F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32)
+    center : bool, default=True
+        Center X and y before computing the correlation (any value, by its truth).
+    force_finite : bool, default=True
+        Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the
+        largest float32 F and p 0.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (f_statistic, p_values); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_feature_selection_f_regression, (('X', X), ('y', y)), (('center', center, _FD_F_feature_selection_f_regression[0]), ('force_finite', force_finite, _FD_F_feature_selection_f_regression[1]), ('device', device, _FD_F_feature_selection_f_regression[2])))
+
+_F_feature_selection_r_regression = _Function('feature_selection.r_regression', {})
+_FD_F_feature_selection_r_regression = (True, True, None)
+
+
+def r_regression(X, y, *, center=_FD_F_feature_selection_r_regression[0], force_finite=_FD_F_feature_selection_r_regression[1], device=_FD_F_feature_selection_r_regression[2]):
+    """Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32)
+    center : bool, default=True
+        Center X and y before computing the correlation.
+    force_finite : bool, default=True
+        A constant feature or target gives a correlation of 0; with False it gives NaN.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_feature_selection_r_regression, (('X', X), ('y', y)), (('center', center, _FD_F_feature_selection_r_regression[0]), ('force_finite', force_finite, _FD_F_feature_selection_r_regression[1]), ('device', device, _FD_F_feature_selection_r_regression[2])))
+
+_F_feature_selection_mutual_info_classif = _Function('feature_selection.mutual_info_classif', {'discrete_features': 'str|bool|array|list'})
+_FD_F_feature_selection_mutual_info_classif = ('auto', 3, True, None, None, None)
+
+
+def mutual_info_classif(X, y, *, discrete_features=_FD_F_feature_selection_mutual_info_classif[0], n_neighbors=_FD_F_feature_selection_mutual_info_classif[1], copy=_FD_F_feature_selection_mutual_info_classif[2], random_state=_FD_F_feature_selection_mutual_info_classif[3], n_jobs=_FD_F_feature_selection_mutual_info_classif[4], device=_FD_F_feature_selection_mutual_info_classif[5]):
+    """Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X),
+    float32, in nats.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels/text)
+    discrete_features : str or bool or array or list, default='auto'
+        'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask
+        is given as the indices of its True entries).
+    n_neighbors : int or float or bool, default=3
+        Number of neighbors of the continuous estimator, 1 to 32 (int() of the value).
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility (X is never modified).
+    random_state : int or float or bool or None or estimator, default=None
+        Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise
+        differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so
+        repeated calls differ in a reproducible sequence.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility (every core of the device is used).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_feature_selection_mutual_info_classif, (('X', X), ('y', y)), (('discrete_features', discrete_features, _FD_F_feature_selection_mutual_info_classif[0]), ('n_neighbors', n_neighbors, _FD_F_feature_selection_mutual_info_classif[1]), ('copy', copy, _FD_F_feature_selection_mutual_info_classif[2]), ('random_state', random_state, _FD_F_feature_selection_mutual_info_classif[3]), ('n_jobs', n_jobs, _FD_F_feature_selection_mutual_info_classif[4]), ('device', device, _FD_F_feature_selection_mutual_info_classif[5])))
+
+_F_feature_selection_mutual_info_regression = _Function('feature_selection.mutual_info_regression', {'discrete_features': 'str|bool|array|list'})
+_FD_F_feature_selection_mutual_info_regression = ('auto', 3, True, None, None, None)
+
+
+def mutual_info_regression(X, y, *, discrete_features=_FD_F_feature_selection_mutual_info_regression[0], n_neighbors=_FD_F_feature_selection_mutual_info_regression[1], copy=_FD_F_feature_selection_mutual_info_regression[2], random_state=_FD_F_feature_selection_mutual_info_regression[3], n_jobs=_FD_F_feature_selection_mutual_info_regression[4], device=_FD_F_feature_selection_mutual_info_regression[5]):
+    """Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense
+    X), float32, in nats.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32)
+    discrete_features : str or bool or array or list, default='auto'
+        'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the
+        indices of its True entries).
+    n_neighbors : int or float or bool, default=3
+        Number of neighbors, 1 to 32 (int() of the value).
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility (X is never modified).
+    random_state : int or float or bool or None or estimator, default=None
+        Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed
+        from the stream, so repeated calls differ in a reproducible sequence.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_feature_selection_mutual_info_regression, (('X', X), ('y', y)), (('discrete_features', discrete_features, _FD_F_feature_selection_mutual_info_regression[0]), ('n_neighbors', n_neighbors, _FD_F_feature_selection_mutual_info_regression[1]), ('copy', copy, _FD_F_feature_selection_mutual_info_regression[2]), ('random_state', random_state, _FD_F_feature_selection_mutual_info_regression[3]), ('n_jobs', n_jobs, _FD_F_feature_selection_mutual_info_regression[4]), ('device', device, _FD_F_feature_selection_mutual_info_regression[5])))
+
 _F_fft_fft = _Function('fft.fft', {})
 _FD_F_fft_fft = (None, -1, None, None, False)
 
@@ -4837,6 +4993,32 @@ def diffusion_pseudotime(diffmap, root, *, n_dcs=_FD_F_manifold_diffusion_pseudo
     """
     return _function_call(_F_manifold_diffusion_pseudotime, (), (('diffmap', diffmap, _REQUIRED), ('root', root, _REQUIRED), ('n_dcs', n_dcs, _FD_F_manifold_diffusion_pseudotime[0]), ('n_branchings', n_branchings, _FD_F_manifold_diffusion_pseudotime[1]), ('device', device, _FD_F_manifold_diffusion_pseudotime[2])))
 
+_F_manifold_trustworthiness = _Function('manifold.trustworthiness', {})
+_FD_F_manifold_trustworthiness = (5, 'euclidean', 512, None)
+
+
+def trustworthiness(X, X_embedded, *, n_neighbors=_FD_F_manifold_trustworthiness[0], metric=_FD_F_manifold_trustworthiness[1], batch_size=_FD_F_manifold_trustworthiness[2], device=_FD_F_manifold_trustworthiness[3]):
+    """How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
+
+    Parameters
+    ----------
+    X : array (F32)
+    X_embedded : array (F32)
+    n_neighbors : int, default=5
+        The neighbourhood size.
+    metric : str, default='euclidean'
+        'euclidean' only.
+    batch_size : int, default=512
+        Rows per k-NN batch (at least 1).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_manifold_trustworthiness, (('X', X), ('X_embedded', X_embedded)), (('n_neighbors', n_neighbors, _FD_F_manifold_trustworthiness[0]), ('metric', metric, _FD_F_manifold_trustworthiness[1]), ('batch_size', batch_size, _FD_F_manifold_trustworthiness[2]), ('device', device, _FD_F_manifold_trustworthiness[3])))
+
 _F_mcrisk_black_scholes = _Function('mcrisk.black_scholes', {})
 _FD_F_mcrisk_black_scholes = (None, None)
 
@@ -6928,7 +7110,7 @@ _F_metrics_det_curve = _Function('metrics.det_curve', {})
 _FD_F_metrics_det_curve = (None, False, None, None)
 
 
-def det_curve(y_true, y_score, *, pos_label=_FD_F_metrics_det_curve[0], sample_weight=None, drop_intermediate=_FD_F_metrics_det_curve[1], numeric_mode=_FD_F_metrics_det_curve[2], device=_FD_F_metrics_det_curve[3]):
+def det_curve(y_true, y_score, pos_label=_FD_F_metrics_det_curve[0], sample_weight=None, drop_intermediate=_FD_F_metrics_det_curve[1], *, numeric_mode=_FD_F_metrics_det_curve[2], device=_FD_F_metrics_det_curve[3]):
     """Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.
 
     Parameters
@@ -6984,13 +7166,13 @@ _F_metrics_log_loss = _Function('metrics.log_loss', {})
 _FD_F_metrics_log_loss = (True, None, None)
 
 
-def log_loss(y_true, y_pred, *, normalize=_FD_F_metrics_log_loss[0], sample_weight=None, labels=None, numeric_mode=_FD_F_metrics_log_loss[1], device=_FD_F_metrics_log_loss[2]):
+def log_loss(y_true, y_proba, *, normalize=_FD_F_metrics_log_loss[0], sample_weight=None, labels=None, numeric_mode=_FD_F_metrics_log_loss[1], device=_FD_F_metrics_log_loss[2]):
     """Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
 
     Parameters
     ----------
     y_true : array (labels)
-    y_pred : array (F32)
+    y_proba : array (F32)
     labels : array (labels), optional
     sample_weight : array (F32), optional
     normalize : bool, default=True
@@ -7004,7 +7186,7 @@ def log_loss(y_true, y_pred, *, normalize=_FD_F_metrics_log_loss[0], sample_weig
     -------
     its output
     """
-    return _function_call(_F_metrics_log_loss, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight), ('labels', labels)), (('normalize', normalize, _FD_F_metrics_log_loss[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_log_loss[1]), ('device', device, _FD_F_metrics_log_loss[2])))
+    return _function_call(_F_metrics_log_loss, (('y_true', y_true), ('y_proba', y_proba), ('sample_weight', sample_weight), ('labels', labels)), (('normalize', normalize, _FD_F_metrics_log_loss[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_log_loss[1]), ('device', device, _FD_F_metrics_log_loss[2])))
 
 _F_metrics_accuracy_score = _Function('metrics.accuracy_score', {})
 _FD_F_metrics_accuracy_score = (True, None, None)
@@ -7267,18 +7449,16 @@ def entropy(clustering, *, base=_FD_F_metrics_entropy[0], device=_FD_F_metrics_e
     return _function_call(_F_metrics_entropy, (('clustering', clustering),), (('base', base, _FD_F_metrics_entropy[0]), ('device', device, _FD_F_metrics_entropy[1])))
 
 _F_metrics_fowlkes_mallows_score = _Function('metrics.fowlkes_mallows_score', {})
-_FD_F_metrics_fowlkes_mallows_score = ('deprecated', None)
+_FD_F_metrics_fowlkes_mallows_score = (None,)
 
 
-def fowlkes_mallows_score(labels_true, labels_pred, *, sparse=_FD_F_metrics_fowlkes_mallows_score[0], device=_FD_F_metrics_fowlkes_mallows_score[1]):
+def fowlkes_mallows_score(labels_true, labels_pred, *, device=_FD_F_metrics_fowlkes_mallows_score[0]):
     """Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).
 
     Parameters
     ----------
     labels_true : array (labels)
     labels_pred : array (labels)
-    sparse : str or bool, default='deprecated'
-        Deprecated in scikit-learn; anything but 'deprecated' is refused.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -7286,7 +7466,7 @@ def fowlkes_mallows_score(labels_true, labels_pred, *, sparse=_FD_F_metrics_fowl
     -------
     its output
     """
-    return _function_call(_F_metrics_fowlkes_mallows_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('sparse', sparse, _FD_F_metrics_fowlkes_mallows_score[0]), ('device', device, _FD_F_metrics_fowlkes_mallows_score[1])))
+    return _function_call(_F_metrics_fowlkes_mallows_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('device', device, _FD_F_metrics_fowlkes_mallows_score[0]),))
 
 _F_metrics_homogeneity_completeness_v_measure = _Function('metrics.homogeneity_completeness_v_measure', {})
 _FD_F_metrics_homogeneity_completeness_v_measure = (1.0, None)
@@ -7443,32 +7623,6 @@ def silhouette_score(X, labels, *, metric=_FD_F_metrics_silhouette_score[0], sam
     its output
     """
     return _function_call(_F_metrics_silhouette_score, (('X', X), ('labels', labels)), (('metric', metric, _FD_F_metrics_silhouette_score[0]), ('sample_size', sample_size, _FD_F_metrics_silhouette_score[1]), ('random_state', random_state, _FD_F_metrics_silhouette_score[2]), ('chunksize', chunksize, _FD_F_metrics_silhouette_score[3]), ('device', device, _FD_F_metrics_silhouette_score[4])))
-
-_F_metrics_trustworthiness = _Function('metrics.trustworthiness', {})
-_FD_F_metrics_trustworthiness = (5, 'euclidean', 512, None)
-
-
-def trustworthiness(X, X_embedded, *, n_neighbors=_FD_F_metrics_trustworthiness[0], metric=_FD_F_metrics_trustworthiness[1], batch_size=_FD_F_metrics_trustworthiness[2], device=_FD_F_metrics_trustworthiness[3]):
-    """How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
-
-    Parameters
-    ----------
-    X : array (F32)
-    X_embedded : array (F32)
-    n_neighbors : int, default=5
-        The neighbourhood size.
-    metric : str, default='euclidean'
-        'euclidean' only.
-    batch_size : int, default=512
-        Rows per k-NN batch (at least 1).
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_metrics_trustworthiness, (('X', X), ('X_embedded', X_embedded)), (('n_neighbors', n_neighbors, _FD_F_metrics_trustworthiness[0]), ('metric', metric, _FD_F_metrics_trustworthiness[1]), ('batch_size', batch_size, _FD_F_metrics_trustworthiness[2]), ('device', device, _FD_F_metrics_trustworthiness[3])))
 
 _F_metrics_v_measure_score = _Function('metrics.v_measure_score', {})
 _FD_F_metrics_v_measure_score = (1.0, None)
@@ -8099,6 +8253,39 @@ def pair_confusion_matrix(labels_true, labels_pred, *, numeric_mode=_FD_F_metric
     """
     return _function_call(_F_metrics_pair_confusion_matrix, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('numeric_mode', numeric_mode, _FD_F_metrics_pair_confusion_matrix[0]), ('device', device, _FD_F_metrics_pair_confusion_matrix[1])))
 
+_F_metrics_get_scorer_names = _Function('metrics.get_scorer_names', {})
+
+
+def get_scorer_names():
+    """The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_get_scorer_names, (), ())
+
+_F_metrics_get_scorer = _Function('metrics.get_scorer', {}, result_object=True, forms={'scorer': {'given_param': 'scoring', 'handle_family': 57}})
+
+
+def get_scorer(scoring):
+    """The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a
+    make_scorer specification (returned as is), or None.
+
+    Parameters
+    ----------
+    scoring : str or estimator or None
+        A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_get_scorer, (), (('scoring', scoring, _REQUIRED),))
+
 _F_model_selection_split_descriptor = _Function('model_selection.split_descriptor', {}, result_object=True, nested_outputs=('fold_sizes',), python_result='dict')
 _FD_F_model_selection_split_descriptor = (None, None, None)
 
@@ -8215,39 +8402,6 @@ def train_test_split(*arrays, test_size=_FD_F_model_selection_train_test_split[0
     """
     return _function_call(_F_model_selection_train_test_split, (('arrays', arrays), ('stratify', stratify)), (('test_size', test_size, _FD_F_model_selection_train_test_split[0]), ('train_size', train_size, _FD_F_model_selection_train_test_split[1]), ('random_state', random_state, _FD_F_model_selection_train_test_split[2]), ('shuffle', shuffle, _FD_F_model_selection_train_test_split[3]), ('device', device, _FD_F_model_selection_train_test_split[4])))
 
-_F_model_selection_get_scorer_names = _Function('model_selection.get_scorer_names', {})
-
-
-def get_scorer_names():
-    """The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
-
-    Parameters
-    ----------
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_model_selection_get_scorer_names, (), ())
-
-_F_model_selection_get_scorer = _Function('model_selection.get_scorer', {}, result_object=True, forms={'scorer': {'given_param': 'scoring', 'handle_family': 57}})
-
-
-def get_scorer(scoring):
-    """The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a
-    make_scorer specification (returned as is), or None.
-
-    Parameters
-    ----------
-    scoring : str or estimator or None
-        A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score).
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_model_selection_get_scorer, (), (('scoring', scoring, _REQUIRED),))
-
 _F_model_selection_scorer_call = _Function('model_selection.scorer_call', {})
 _FD_F_model_selection_scorer_call = (None,)
 
@@ -8274,11 +8428,56 @@ def scorer_call(scoring, estimator, X, y, sample_weight=None, *, device=_FD_F_mo
     """
     return _function_call(_F_model_selection_scorer_call, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('scoring', scoring, _REQUIRED), ('estimator', estimator, _REQUIRED), ('device', device, _FD_F_model_selection_scorer_call[0])))
 
+_F_model_selection_cross_val_score = _Function('model_selection.cross_val_score', {}, result_object=True)
+_FD_F_model_selection_cross_val_score = (None, None, None, 0, None, '2*n_jobs', (float('nan')), None)
+
+
+def model_selection__cross_val_score(estimator, X, y, *, groups=None, scoring=_FD_F_model_selection_cross_val_score[0], cv=_FD_F_model_selection_cross_val_score[1], n_jobs=_FD_F_model_selection_cross_val_score[2], verbose=_FD_F_model_selection_cross_val_score[3], params=_FD_F_model_selection_cross_val_score[4], pre_dispatch=_FD_F_model_selection_cross_val_score[5], error_score=_FD_F_model_selection_cross_val_score[6], device=_FD_F_model_selection_cross_val_score[7]):
+    """Evaluate an estimator by cross-validation and return one score per fold.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels)
+    groups : array (F32/F64/I32/I64), optional
+    estimator : estimator
+        An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's
+        state is not fitted).
+    scoring : str or estimator or None, default=None
+        None (the estimator's score), a scorer name, or a make_scorer specification (a state handle).
+    cv : int or estimator or None, default=None
+        None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state
+        handle).
+    n_jobs : int or None, default=None
+        The most fits that run at once; None uses every core. The results do not depend on it.
+    verbose : int, default=0
+        Accepted for scikit-learn compatibility; nothing is printed.
+    params : dict or None, default=None
+        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
+        refused; groups is given by name.
+    pre_dispatch : str or int, default='2*n_jobs'
+        Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
+    error_score : str or float or None, default=None
+        'raise' propagates a fit or score error; a number is recorded as that fold's score; not given: nan
+        (scikit-learn's default).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column (the estimator's fits run where its own device
+        says).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_model_selection_cross_val_score, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('scoring', scoring, _FD_F_model_selection_cross_val_score[0]), ('cv', cv, _FD_F_model_selection_cross_val_score[1]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_val_score[2]), ('verbose', verbose, _FD_F_model_selection_cross_val_score[3]), ('params', params, _FD_F_model_selection_cross_val_score[4]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_cross_val_score[5]), ('error_score', error_score, _FD_F_model_selection_cross_val_score[6]), ('device', device, _FD_F_model_selection_cross_val_score[7])))
+
+
+model_selection__cross_val_score.__name__ = model_selection__cross_val_score.__qualname__ = 'cross_val_score'
+
 _F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, omits=('test_score', 'train_score'), list_outputs={'indices_train': 'indices_train.', 'indices_test': 'indices_test.'}, sizes_outputs=('estimator_family', 'indices_test_ends', 'indices_train_ends'), python_result='dict', forms={'estimator': {'state_family': 'estimator_family'}, 'indices_train': {'split_ends': True, 'python_in': ['indices', 'train']}, 'indices_test': {'split_ends': True, 'python_in': ['indices', 'test']}})
-_FD_F_model_selection_cross_validate = (None, None, None, False, False, False, (float('nan')), None)
+_FD_F_model_selection_cross_validate = (None, None, None, 0, None, '2*n_jobs', False, False, False, (float('nan')), None)
 
 
-def cross_validate(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_selection_cross_validate[0], cv=_FD_F_model_selection_cross_validate[1], n_jobs=_FD_F_model_selection_cross_validate[2], return_train_score=_FD_F_model_selection_cross_validate[3], return_estimator=_FD_F_model_selection_cross_validate[4], return_indices=_FD_F_model_selection_cross_validate[5], error_score=_FD_F_model_selection_cross_validate[6], device=_FD_F_model_selection_cross_validate[7]):
+def cross_validate(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_selection_cross_validate[0], cv=_FD_F_model_selection_cross_validate[1], n_jobs=_FD_F_model_selection_cross_validate[2], verbose=_FD_F_model_selection_cross_validate[3], params=_FD_F_model_selection_cross_validate[4], pre_dispatch=_FD_F_model_selection_cross_validate[5], return_train_score=_FD_F_model_selection_cross_validate[6], return_estimator=_FD_F_model_selection_cross_validate[7], return_indices=_FD_F_model_selection_cross_validate[8], error_score=_FD_F_model_selection_cross_validate[9], device=_FD_F_model_selection_cross_validate[10]):
     """Evaluate one or more scores by cross-validation, with fit and score times.
 
     Parameters
@@ -8295,6 +8494,13 @@ def cross_validate(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_sel
         None (five folds), an int, or a splitter (a state handle).
     n_jobs : int or None, default=None
         The most fits that run at once; None uses every core.
+    verbose : int, default=0
+        Accepted for scikit-learn compatibility; nothing is printed.
+    params : dict or None, default=None
+        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
+        refused; groups is given by name.
+    pre_dispatch : str or int, default='2*n_jobs'
+        Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     return_train_score : bool, default=False
         Also score each fold's training rows (train_<name>).
     return_estimator : bool, default=False
@@ -8311,13 +8517,13 @@ def cross_validate(estimator, X, y=None, *, groups=None, scoring=_FD_F_model_sel
     -------
     one result object with the attributes fit_time, score_time, test_score, train_score, estimator, estimator_family, indices_train, indices_train_ends, indices_test, indices_test_ends
     """
-    return _function_call(_F_model_selection_cross_validate, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('scoring', scoring, _FD_F_model_selection_cross_validate[0]), ('cv', cv, _FD_F_model_selection_cross_validate[1]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_validate[2]), ('return_train_score', return_train_score, _FD_F_model_selection_cross_validate[3]), ('return_estimator', return_estimator, _FD_F_model_selection_cross_validate[4]), ('return_indices', return_indices, _FD_F_model_selection_cross_validate[5]), ('error_score', error_score, _FD_F_model_selection_cross_validate[6]), ('device', device, _FD_F_model_selection_cross_validate[7])))
+    return _function_call(_F_model_selection_cross_validate, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('scoring', scoring, _FD_F_model_selection_cross_validate[0]), ('cv', cv, _FD_F_model_selection_cross_validate[1]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_validate[2]), ('verbose', verbose, _FD_F_model_selection_cross_validate[3]), ('params', params, _FD_F_model_selection_cross_validate[4]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_cross_validate[5]), ('return_train_score', return_train_score, _FD_F_model_selection_cross_validate[6]), ('return_estimator', return_estimator, _FD_F_model_selection_cross_validate[7]), ('return_indices', return_indices, _FD_F_model_selection_cross_validate[8]), ('error_score', error_score, _FD_F_model_selection_cross_validate[9]), ('device', device, _FD_F_model_selection_cross_validate[10])))
 
 _F_model_selection_cross_val_predict = _Function('model_selection.cross_val_predict', {}, nested_outputs=('predictions',))
-_FD_F_model_selection_cross_val_predict = (None, None, 'predict', None)
+_FD_F_model_selection_cross_val_predict = (None, None, 0, None, '2*n_jobs', 'predict', None)
 
 
-def cross_val_predict(estimator, X, y=None, *, groups=None, cv=_FD_F_model_selection_cross_val_predict[0], n_jobs=_FD_F_model_selection_cross_val_predict[1], method=_FD_F_model_selection_cross_val_predict[2], device=_FD_F_model_selection_cross_val_predict[3]):
+def cross_val_predict(estimator, X, y=None, *, groups=None, cv=_FD_F_model_selection_cross_val_predict[0], n_jobs=_FD_F_model_selection_cross_val_predict[1], verbose=_FD_F_model_selection_cross_val_predict[2], params=_FD_F_model_selection_cross_val_predict[3], pre_dispatch=_FD_F_model_selection_cross_val_predict[4], method=_FD_F_model_selection_cross_val_predict[5], device=_FD_F_model_selection_cross_val_predict[6]):
     """Return each row's prediction from the fold that held it out.
 
     Parameters
@@ -8331,6 +8537,13 @@ def cross_val_predict(estimator, X, y=None, *, groups=None, cv=_FD_F_model_selec
         None (five folds), an int, or a splitter that holds out every row once.
     n_jobs : int or None, default=None
         The most fits that run at once; None uses every core.
+    verbose : int, default=0
+        Accepted for scikit-learn compatibility; nothing is printed.
+    params : dict or None, default=None
+        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
+        refused; groups is given by name.
+    pre_dispatch : str or int, default='2*n_jobs'
+        Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     method : str, default='predict'
         The prediction method called on each fold's held-out rows.
     device : str or None, default=None
@@ -8340,13 +8553,13 @@ def cross_val_predict(estimator, X, y=None, *, groups=None, cv=_FD_F_model_selec
     -------
     its output
     """
-    return _function_call(_F_model_selection_cross_val_predict, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('cv', cv, _FD_F_model_selection_cross_val_predict[0]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_val_predict[1]), ('method', method, _FD_F_model_selection_cross_val_predict[2]), ('device', device, _FD_F_model_selection_cross_val_predict[3])))
+    return _function_call(_F_model_selection_cross_val_predict, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('cv', cv, _FD_F_model_selection_cross_val_predict[0]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_val_predict[1]), ('verbose', verbose, _FD_F_model_selection_cross_val_predict[2]), ('params', params, _FD_F_model_selection_cross_val_predict[3]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_cross_val_predict[4]), ('method', method, _FD_F_model_selection_cross_val_predict[5]), ('device', device, _FD_F_model_selection_cross_val_predict[6])))
 
 _F_model_selection_validation_curve = _Function('model_selection.validation_curve', {'param_range': 'list|tuple|array'}, result_object=True, ints_exact=('param_range',))
-_FD_F_model_selection_validation_curve = (None, None, None, (float('nan')), None)
+_FD_F_model_selection_validation_curve = (None, None, None, 'all', 0, (float('nan')), None, None)
 
 
-def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, cv=_FD_F_model_selection_validation_curve[0], scoring=_FD_F_model_selection_validation_curve[1], n_jobs=_FD_F_model_selection_validation_curve[2], error_score=_FD_F_model_selection_validation_curve[3], device=_FD_F_model_selection_validation_curve[4]):
+def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, cv=_FD_F_model_selection_validation_curve[0], scoring=_FD_F_model_selection_validation_curve[1], n_jobs=_FD_F_model_selection_validation_curve[2], pre_dispatch=_FD_F_model_selection_validation_curve[3], verbose=_FD_F_model_selection_validation_curve[4], error_score=_FD_F_model_selection_validation_curve[5], params=_FD_F_model_selection_validation_curve[6], device=_FD_F_model_selection_validation_curve[7]):
     """Training and test scores for each value of one parameter.
 
     Parameters
@@ -8367,8 +8580,15 @@ def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, c
         None, one scorer name, or a make_scorer specification.
     n_jobs : int or None, default=None
         The most fits that run at once; None uses every core.
+    pre_dispatch : str or int, default='all'
+        Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
+    verbose : int, default=0
+        Accepted for scikit-learn compatibility; nothing is printed.
     error_score : str or float or None, default=None
         'raise', or a number recorded as a failed fit's score; not given: nan.
+    params : dict or None, default=None
+        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
+        refused; groups is given by name.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -8376,13 +8596,13 @@ def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, c
     -------
     one result object with the attributes train_scores, test_scores
     """
-    return _function_call(_F_model_selection_validation_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('param_name', param_name, _REQUIRED), ('param_range', param_range, _REQUIRED), ('cv', cv, _FD_F_model_selection_validation_curve[0]), ('scoring', scoring, _FD_F_model_selection_validation_curve[1]), ('n_jobs', n_jobs, _FD_F_model_selection_validation_curve[2]), ('error_score', error_score, _FD_F_model_selection_validation_curve[3]), ('device', device, _FD_F_model_selection_validation_curve[4])))
+    return _function_call(_F_model_selection_validation_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('param_name', param_name, _REQUIRED), ('param_range', param_range, _REQUIRED), ('cv', cv, _FD_F_model_selection_validation_curve[0]), ('scoring', scoring, _FD_F_model_selection_validation_curve[1]), ('n_jobs', n_jobs, _FD_F_model_selection_validation_curve[2]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_validation_curve[3]), ('verbose', verbose, _FD_F_model_selection_validation_curve[4]), ('error_score', error_score, _FD_F_model_selection_validation_curve[5]), ('params', params, _FD_F_model_selection_validation_curve[6]), ('device', device, _FD_F_model_selection_validation_curve[7])))
 
 _F_model_selection_learning_curve = _Function('model_selection.learning_curve', {'train_sizes': 'list|tuple|array'}, ints_exact=('train_sizes',))
-_FD_F_model_selection_learning_curve = ((0.1, 0.325, 0.55, 0.775, 1.0), None, None, None, False, None, (float('nan')), False, None)
+_FD_F_model_selection_learning_curve = ((0.1, 0.325, 0.55, 0.775, 1.0), None, None, False, None, 'all', 0, False, None, (float('nan')), False, None, None)
 
 
-def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_selection_learning_curve[0], cv=_FD_F_model_selection_learning_curve[1], scoring=_FD_F_model_selection_learning_curve[2], n_jobs=_FD_F_model_selection_learning_curve[3], shuffle=_FD_F_model_selection_learning_curve[4], random_state=_FD_F_model_selection_learning_curve[5], error_score=_FD_F_model_selection_learning_curve[6], return_times=_FD_F_model_selection_learning_curve[7], device=_FD_F_model_selection_learning_curve[8]):
+def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_selection_learning_curve[0], cv=_FD_F_model_selection_learning_curve[1], scoring=_FD_F_model_selection_learning_curve[2], exploit_incremental_learning=_FD_F_model_selection_learning_curve[3], n_jobs=_FD_F_model_selection_learning_curve[4], pre_dispatch=_FD_F_model_selection_learning_curve[5], verbose=_FD_F_model_selection_learning_curve[6], shuffle=_FD_F_model_selection_learning_curve[7], random_state=_FD_F_model_selection_learning_curve[8], error_score=_FD_F_model_selection_learning_curve[9], return_times=_FD_F_model_selection_learning_curve[10], params=_FD_F_model_selection_learning_curve[11], device=_FD_F_model_selection_learning_curve[12]):
     """Training and test scores for growing training-set sizes.
 
     Parameters
@@ -8399,8 +8619,15 @@ def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_sele
         None (five folds), an int, or a splitter (a state handle).
     scoring : str or estimator or None, default=None
         None, one scorer name, or a make_scorer specification.
+    exploit_incremental_learning : bool, default=False
+        scikit-learn fits growing training sets with partial_fit when True. Not supported: True is refused; every
+        training size is fitted from scratch.
     n_jobs : int or None, default=None
         The most fits that run at once; None uses every core.
+    pre_dispatch : str or int, default='all'
+        Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
+    verbose : int, default=0
+        Accepted for scikit-learn compatibility; nothing is printed.
     shuffle : bool, default=False
         Shuffle each fold's training rows before taking the first size of them.
     random_state : int or None or estimator, default=None
@@ -8411,6 +8638,9 @@ def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_sele
         'raise', or a number recorded as a failed fit's score; not given: nan.
     return_times : bool, default=False
         Also return the fits' and the test scores' seconds.
+    params : dict or None, default=None
+        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
+        refused; groups is given by name.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -8418,13 +8648,13 @@ def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_sele
     -------
     a tuple of its outputs (train_sizes_abs, train_scores, test_scores, fit_times, score_times); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_model_selection_learning_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('train_sizes', train_sizes, _FD_F_model_selection_learning_curve[0]), ('cv', cv, _FD_F_model_selection_learning_curve[1]), ('scoring', scoring, _FD_F_model_selection_learning_curve[2]), ('n_jobs', n_jobs, _FD_F_model_selection_learning_curve[3]), ('shuffle', shuffle, _FD_F_model_selection_learning_curve[4]), ('random_state', random_state, _FD_F_model_selection_learning_curve[5]), ('error_score', error_score, _FD_F_model_selection_learning_curve[6]), ('return_times', return_times, _FD_F_model_selection_learning_curve[7]), ('device', device, _FD_F_model_selection_learning_curve[8])))
+    return _function_call(_F_model_selection_learning_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('train_sizes', train_sizes, _FD_F_model_selection_learning_curve[0]), ('cv', cv, _FD_F_model_selection_learning_curve[1]), ('scoring', scoring, _FD_F_model_selection_learning_curve[2]), ('exploit_incremental_learning', exploit_incremental_learning, _FD_F_model_selection_learning_curve[3]), ('n_jobs', n_jobs, _FD_F_model_selection_learning_curve[4]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_learning_curve[5]), ('verbose', verbose, _FD_F_model_selection_learning_curve[6]), ('shuffle', shuffle, _FD_F_model_selection_learning_curve[7]), ('random_state', random_state, _FD_F_model_selection_learning_curve[8]), ('error_score', error_score, _FD_F_model_selection_learning_curve[9]), ('return_times', return_times, _FD_F_model_selection_learning_curve[10]), ('params', params, _FD_F_model_selection_learning_curve[11]), ('device', device, _FD_F_model_selection_learning_curve[12])))
 
 _F_model_selection_permutation_test_score = _Function('model_selection.permutation_test_score', {}, result_object=True)
-_FD_F_model_selection_permutation_test_score = (None, 100, None, 0, 0, None, None, None, None)
+_FD_F_model_selection_permutation_test_score = (None, 100, None, 0, 0, None, None, None)
 
 
-def permutation_test_score(estimator, X, y, *, groups=None, cv=_FD_F_model_selection_permutation_test_score[0], n_permutations=_FD_F_model_selection_permutation_test_score[1], n_jobs=_FD_F_model_selection_permutation_test_score[2], random_state=_FD_F_model_selection_permutation_test_score[3], verbose=_FD_F_model_selection_permutation_test_score[4], scoring=_FD_F_model_selection_permutation_test_score[5], fit_params=_FD_F_model_selection_permutation_test_score[6], params=_FD_F_model_selection_permutation_test_score[7], device=_FD_F_model_selection_permutation_test_score[8]):
+def permutation_test_score(estimator, X, y, *, groups=None, cv=_FD_F_model_selection_permutation_test_score[0], n_permutations=_FD_F_model_selection_permutation_test_score[1], n_jobs=_FD_F_model_selection_permutation_test_score[2], random_state=_FD_F_model_selection_permutation_test_score[3], verbose=_FD_F_model_selection_permutation_test_score[4], scoring=_FD_F_model_selection_permutation_test_score[5], params=_FD_F_model_selection_permutation_test_score[6], device=_FD_F_model_selection_permutation_test_score[7]):
     """Test the significance of a cross-validated score by permuting y.
 
     Parameters
@@ -8448,10 +8678,9 @@ def permutation_test_score(estimator, X, y, *, groups=None, cv=_FD_F_model_selec
         Accepted for scikit-learn compatibility; nothing is printed.
     scoring : str or estimator or None, default=None
         None, one scorer name, or a make_scorer specification.
-    fit_params : dict or None, default=None
-        Accepted for compatibility; not passed to fit.
     params : dict or None, default=None
-        Accepted for compatibility; not passed to fit.
+        scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is
+        refused; groups is given by name.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -8459,44 +8688,7 @@ def permutation_test_score(estimator, X, y, *, groups=None, cv=_FD_F_model_selec
     -------
     one result object with the attributes score, permutation_scores, pvalue
     """
-    return _function_call(_F_model_selection_permutation_test_score, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('cv', cv, _FD_F_model_selection_permutation_test_score[0]), ('n_permutations', n_permutations, _FD_F_model_selection_permutation_test_score[1]), ('n_jobs', n_jobs, _FD_F_model_selection_permutation_test_score[2]), ('random_state', random_state, _FD_F_model_selection_permutation_test_score[3]), ('verbose', verbose, _FD_F_model_selection_permutation_test_score[4]), ('scoring', scoring, _FD_F_model_selection_permutation_test_score[5]), ('fit_params', fit_params, _FD_F_model_selection_permutation_test_score[6]), ('params', params, _FD_F_model_selection_permutation_test_score[7]), ('device', device, _FD_F_model_selection_permutation_test_score[8])))
-
-_F_cross_val_score = _Function('cross_val_score', {}, result_object=True)
-_FD_F_cross_val_score = (None, None, None, 'raise', None)
-
-
-def _top__cross_val_score(estimator, X, y, *, cv=_FD_F_cross_val_score[0], scoring=_FD_F_cross_val_score[1], groups=None, n_jobs=_FD_F_cross_val_score[2], error_score=_FD_F_cross_val_score[3], device=_FD_F_cross_val_score[4]):
-    """Evaluate an estimator by cross-validation and return one score per fold.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (labels)
-    groups : array (F32/F64/I32/I64), optional
-    estimator : estimator
-        An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's
-        state is not fitted).
-    cv : int or estimator or None, default=None
-        None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state
-        handle).
-    scoring : str or estimator or None, default=None
-        None (the estimator's score), a scorer name, or a make_scorer specification (a state handle).
-    n_jobs : int or None, default=None
-        The most fits that run at once; None uses every core. The results do not depend on it.
-    error_score : str or float, default='raise'
-        'raise' propagates a fit or score error; a number is recorded as that fold's score.
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column (the estimator's fits run where its own device
-        says).
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_cross_val_score, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('cv', cv, _FD_F_cross_val_score[0]), ('scoring', scoring, _FD_F_cross_val_score[1]), ('n_jobs', n_jobs, _FD_F_cross_val_score[2]), ('error_score', error_score, _FD_F_cross_val_score[3]), ('device', device, _FD_F_cross_val_score[4])))
-
-
-_top__cross_val_score.__name__ = _top__cross_val_score.__qualname__ = 'cross_val_score'
+    return _function_call(_F_model_selection_permutation_test_score, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('cv', cv, _FD_F_model_selection_permutation_test_score[0]), ('n_permutations', n_permutations, _FD_F_model_selection_permutation_test_score[1]), ('n_jobs', n_jobs, _FD_F_model_selection_permutation_test_score[2]), ('random_state', random_state, _FD_F_model_selection_permutation_test_score[3]), ('verbose', verbose, _FD_F_model_selection_permutation_test_score[4]), ('scoring', scoring, _FD_F_model_selection_permutation_test_score[5]), ('params', params, _FD_F_model_selection_permutation_test_score[6]), ('device', device, _FD_F_model_selection_permutation_test_score[7])))
 
 _F_verification_model = _Function('verification.model', {}, json_outputs=('value',))
 _FD_F_verification_model = (None, None, None, None, False)
@@ -11529,162 +11721,6 @@ def cvar_efficient_frontier(returns, mu, target_returns, *, beta=_FD_F_portfolio
     """
     return _function_call(_F_portfolio_cvar_efficient_frontier, (('returns', returns), ('mu', mu), ('target_returns', target_returns), ('A_ub', A_ub), ('b_ub', b_ub)), (('beta', beta, _FD_F_portfolio_cvar_efficient_frontier[0]), ('weight_bounds', weight_bounds, _FD_F_portfolio_cvar_efficient_frontier[1]), ('budget', budget, _FD_F_portfolio_cvar_efficient_frontier[2]), ('market_neutral', market_neutral, _FD_F_portfolio_cvar_efficient_frontier[3]), ('eps_abs', eps_abs, _FD_F_portfolio_cvar_efficient_frontier[4]), ('eps_rel', eps_rel, _FD_F_portfolio_cvar_efficient_frontier[5]), ('max_iter', max_iter, _FD_F_portfolio_cvar_efficient_frontier[6])))
 
-_F_f_classif = _Function('f_classif', {})
-_FD_F_f_classif = (None,)
-
-
-def f_classif(X, y, *, device=_FD_F_f_classif[0]):
-    """ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (labels/text)
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    a tuple of its outputs (f_statistic, p_values); an output given only for some arguments is left out otherwise
-    """
-    return _function_call(_F_f_classif, (('X', X), ('y', y)), (('device', device, _FD_F_f_classif[0]),))
-
-_F_chi2 = _Function('chi2', {})
-_FD_F_chi2 = (None,)
-
-
-def chi2(X, y, *, device=_FD_F_chi2[0]):
-    """Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (labels/text)
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    a tuple of its outputs (chi2, p_values); an output given only for some arguments is left out otherwise
-    """
-    return _function_call(_F_chi2, (('X', X), ('y', y)), (('device', device, _FD_F_chi2[0]),))
-
-_F_f_regression = _Function('f_regression', {})
-_FD_F_f_regression = (True, True, None)
-
-
-def f_regression(X, y, *, center=_FD_F_f_regression[0], force_finite=_FD_F_f_regression[1], device=_FD_F_f_regression[2]):
-    """F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (F32)
-    center : bool, default=True
-        Center X and y before computing the correlation (any value, by its truth).
-    force_finite : bool, default=True
-        Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the
-        largest float32 F and p 0.
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    a tuple of its outputs (f_statistic, p_values); an output given only for some arguments is left out otherwise
-    """
-    return _function_call(_F_f_regression, (('X', X), ('y', y)), (('center', center, _FD_F_f_regression[0]), ('force_finite', force_finite, _FD_F_f_regression[1]), ('device', device, _FD_F_f_regression[2])))
-
-_F_r_regression = _Function('r_regression', {})
-_FD_F_r_regression = (True, True, None)
-
-
-def r_regression(X, y, *, center=_FD_F_r_regression[0], force_finite=_FD_F_r_regression[1], device=_FD_F_r_regression[2]):
-    """Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (F32)
-    center : bool, default=True
-        Center X and y before computing the correlation.
-    force_finite : bool, default=True
-        A constant feature or target gives a correlation of 0; with False it gives NaN.
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_r_regression, (('X', X), ('y', y)), (('center', center, _FD_F_r_regression[0]), ('force_finite', force_finite, _FD_F_r_regression[1]), ('device', device, _FD_F_r_regression[2])))
-
-_F_mutual_info_classif = _Function('mutual_info_classif', {'discrete_features': 'str|bool|array|list'})
-_FD_F_mutual_info_classif = ('auto', 3, True, None, None, None)
-
-
-def mutual_info_classif(X, y, *, discrete_features=_FD_F_mutual_info_classif[0], n_neighbors=_FD_F_mutual_info_classif[1], copy=_FD_F_mutual_info_classif[2], random_state=_FD_F_mutual_info_classif[3], n_jobs=_FD_F_mutual_info_classif[4], device=_FD_F_mutual_info_classif[5]):
-    """Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X),
-    float32, in nats.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (labels/text)
-    discrete_features : str or bool or array or list, default='auto'
-        'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask
-        is given as the indices of its True entries).
-    n_neighbors : int or float or bool, default=3
-        Number of neighbors of the continuous estimator, 1 to 32 (int() of the value).
-    copy : bool, default=True
-        Accepted for scikit-learn compatibility (X is never modified).
-    random_state : int or float or bool or None or estimator, default=None
-        Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise
-        differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-        repeated calls differ in a reproducible sequence.
-    n_jobs : int or None, default=None
-        Accepted for scikit-learn compatibility (every core of the device is used).
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_mutual_info_classif, (('X', X), ('y', y)), (('discrete_features', discrete_features, _FD_F_mutual_info_classif[0]), ('n_neighbors', n_neighbors, _FD_F_mutual_info_classif[1]), ('copy', copy, _FD_F_mutual_info_classif[2]), ('random_state', random_state, _FD_F_mutual_info_classif[3]), ('n_jobs', n_jobs, _FD_F_mutual_info_classif[4]), ('device', device, _FD_F_mutual_info_classif[5])))
-
-_F_mutual_info_regression = _Function('mutual_info_regression', {'discrete_features': 'str|bool|array|list'})
-_FD_F_mutual_info_regression = ('auto', 3, True, None, None, None)
-
-
-def mutual_info_regression(X, y, *, discrete_features=_FD_F_mutual_info_regression[0], n_neighbors=_FD_F_mutual_info_regression[1], copy=_FD_F_mutual_info_regression[2], random_state=_FD_F_mutual_info_regression[3], n_jobs=_FD_F_mutual_info_regression[4], device=_FD_F_mutual_info_regression[5]):
-    """Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense
-    X), float32, in nats.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (F32)
-    discrete_features : str or bool or array or list, default='auto'
-        'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the
-        indices of its True entries).
-    n_neighbors : int or float or bool, default=3
-        Number of neighbors, 1 to 32 (int() of the value).
-    copy : bool, default=True
-        Accepted for scikit-learn compatibility (X is never modified).
-    random_state : int or float or bool or None or estimator, default=None
-        Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed
-        from the stream, so repeated calls differ in a reproducible sequence.
-    n_jobs : int or None, default=None
-        Accepted for scikit-learn compatibility.
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_mutual_info_regression, (('X', X), ('y', y)), (('discrete_features', discrete_features, _FD_F_mutual_info_regression[0]), ('n_neighbors', n_neighbors, _FD_F_mutual_info_regression[1]), ('copy', copy, _FD_F_mutual_info_regression[2]), ('random_state', random_state, _FD_F_mutual_info_regression[3]), ('n_jobs', n_jobs, _FD_F_mutual_info_regression[4]), ('device', device, _FD_F_mutual_info_regression[5])))
-
 _F_rankdata = _Function('rankdata', {})
 _FD_F_rankdata = ('average', None, 'propagate', None)
 
@@ -11754,6 +11790,282 @@ def rank_genes_groups(X, groupby, *, method=_FD_F_rank_genes_groups[0], referenc
     """
     _kw_state = _class_for('LogisticRegression')(**kwds) if kwds else None
     return _function_call(_F_rank_genes_groups, (('X', X), ('groupby', groupby)), (('method', method, _FD_F_rank_genes_groups[0]), ('reference', reference, _FD_F_rank_genes_groups[1]), ('tie_correct', tie_correct, _FD_F_rank_genes_groups[2]), ('corr_method', corr_method, _FD_F_rank_genes_groups[3]), ('device', device, _FD_F_rank_genes_groups[4]), ('n_genes', n_genes, _FD_F_rank_genes_groups[5]), ('rankby_abs', rankby_abs, _FD_F_rank_genes_groups[6]), ('pts', pts, _FD_F_rank_genes_groups[7]), ('groups', groups, _FD_F_rank_genes_groups[8]), ('estimator', _kw_state, None)))
+
+_F_preprocessing_scale = _Function('preprocessing.scale', {})
+_FD_F_preprocessing_scale = (0, True, True, True, None)
+
+
+def scale(X, *, axis=_FD_F_preprocessing_scale[0], with_mean=_FD_F_preprocessing_scale[1], with_std=_FD_F_preprocessing_scale[2], copy=_FD_F_preprocessing_scale[3], device=_FD_F_preprocessing_scale[4]):
+    """Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale),
+    float32. The body of StandardScaler().fit_transform(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    axis : int, default=0
+        0: standardize each feature. Another axis is refused (scale the transpose instead).
+    with_mean : bool, default=True
+        Center the data before scaling.
+    with_std : bool, default=True
+        Scale the data to unit variance.
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility; a new array is always returned.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_preprocessing_scale, (('X', X),), (('axis', axis, _FD_F_preprocessing_scale[0]), ('with_mean', with_mean, _FD_F_preprocessing_scale[1]), ('with_std', with_std, _FD_F_preprocessing_scale[2]), ('copy', copy, _FD_F_preprocessing_scale[3]), ('device', device, _FD_F_preprocessing_scale[4])))
+
+_F_preprocessing_minmax_scale = _Function('preprocessing.minmax_scale', {'feature_range': 'tuple|list|array'})
+_FD_F_preprocessing_minmax_scale = ((0, 1), 0, True, None)
+
+
+def minmax_scale(X, feature_range=_FD_F_preprocessing_minmax_scale[0], *, axis=_FD_F_preprocessing_minmax_scale[1], copy=_FD_F_preprocessing_minmax_scale[2], device=_FD_F_preprocessing_minmax_scale[3]):
+    """Scale each feature to the range feature_range (scikit-learn's minmax_scale), float32. The body of
+    MinMaxScaler(feature_range).fit_transform(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    feature_range : tuple or list or array, default=[0.0, 1.0]
+        (min, max) of the transformed data; MinMaxScaler refuses min >= max.
+    axis : int, default=0
+        0: scale each feature. Another axis is refused (scale the transpose instead).
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility; a new array is always returned.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_preprocessing_minmax_scale, (('X', X),), (('feature_range', feature_range, _FD_F_preprocessing_minmax_scale[0]), ('axis', axis, _FD_F_preprocessing_minmax_scale[1]), ('copy', copy, _FD_F_preprocessing_minmax_scale[2]), ('device', device, _FD_F_preprocessing_minmax_scale[3])))
+
+_F_preprocessing_maxabs_scale = _Function('preprocessing.maxabs_scale', {})
+_FD_F_preprocessing_maxabs_scale = (0, True, None)
+
+
+def maxabs_scale(X, *, axis=_FD_F_preprocessing_maxabs_scale[0], copy=_FD_F_preprocessing_maxabs_scale[1], device=_FD_F_preprocessing_maxabs_scale[2]):
+    """Scale each feature by its maximum absolute value (scikit-learn's maxabs_scale), float32. The body of
+    MaxAbsScaler().fit_transform(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    axis : int, default=0
+        0: scale each feature. Another axis is refused (scale the transpose instead).
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility; a new array is always returned.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_preprocessing_maxabs_scale, (('X', X),), (('axis', axis, _FD_F_preprocessing_maxabs_scale[0]), ('copy', copy, _FD_F_preprocessing_maxabs_scale[1]), ('device', device, _FD_F_preprocessing_maxabs_scale[2])))
+
+_F_preprocessing_robust_scale = _Function('preprocessing.robust_scale', {'quantile_range': 'tuple|list|array'})
+_FD_F_preprocessing_robust_scale = (0, True, True, (25.0, 75.0), True, False, None)
+
+
+def robust_scale(X, *, axis=_FD_F_preprocessing_robust_scale[0], with_centering=_FD_F_preprocessing_robust_scale[1], with_scaling=_FD_F_preprocessing_robust_scale[2], quantile_range=_FD_F_preprocessing_robust_scale[3], copy=_FD_F_preprocessing_robust_scale[4], unit_variance=_FD_F_preprocessing_robust_scale[5], device=_FD_F_preprocessing_robust_scale[6]):
+    """Scale each feature by its median and interquantile range (scikit-learn's robust_scale), float32. The body of
+    RobustScaler(...).fit_transform(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    axis : int, default=0
+        0: scale each feature. Another axis is refused (scale the transpose instead).
+    with_centering : bool, default=True
+        Subtract the median before scaling.
+    with_scaling : bool, default=True
+        Divide by the interquantile range.
+    quantile_range : tuple or list or array, default=[25.0, 75.0]
+        (q_min, q_max) percentiles, with 0 <= q_min <= q_max <= 100 (RobustScaler refuses others).
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility; a new array is always returned.
+    unit_variance : bool, default=False
+        Also divide by norm.ppf(q_max) - norm.ppf(q_min), so normally distributed data ends with unit variance.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_preprocessing_robust_scale, (('X', X),), (('axis', axis, _FD_F_preprocessing_robust_scale[0]), ('with_centering', with_centering, _FD_F_preprocessing_robust_scale[1]), ('with_scaling', with_scaling, _FD_F_preprocessing_robust_scale[2]), ('quantile_range', quantile_range, _FD_F_preprocessing_robust_scale[3]), ('copy', copy, _FD_F_preprocessing_robust_scale[4]), ('unit_variance', unit_variance, _FD_F_preprocessing_robust_scale[5]), ('device', device, _FD_F_preprocessing_robust_scale[6])))
+
+_F_preprocessing_normalize = _Function('preprocessing.normalize', {})
+_FD_F_preprocessing_normalize = ('l2', 1, True, False, None)
+
+
+def normalize(X, norm=_FD_F_preprocessing_normalize[0], *, axis=_FD_F_preprocessing_normalize[1], copy=_FD_F_preprocessing_normalize[2], return_norm=_FD_F_preprocessing_normalize[3], device=_FD_F_preprocessing_normalize[4]):
+    """Scale each sample to unit norm (scikit-learn's normalize), float32. The body of
+    Normalizer(norm).fit_transform(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    norm : str, default='l2'
+        The norm each sample is divided by: 'l1', 'l2' or 'max'.
+    axis : int, default=1
+        1: normalize each sample. Another axis is refused (normalize the transpose instead).
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility; a new array is always returned.
+    return_norm : bool, default=False
+        False only: the norms are not returned (True is refused).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_preprocessing_normalize, (('X', X),), (('norm', norm, _FD_F_preprocessing_normalize[0]), ('axis', axis, _FD_F_preprocessing_normalize[1]), ('copy', copy, _FD_F_preprocessing_normalize[2]), ('return_norm', return_norm, _FD_F_preprocessing_normalize[3]), ('device', device, _FD_F_preprocessing_normalize[4])))
+
+_F_preprocessing_binarize = _Function('preprocessing.binarize', {})
+_FD_F_preprocessing_binarize = (0.0, True, None)
+
+
+def binarize(X, *, threshold=_FD_F_preprocessing_binarize[0], copy=_FD_F_preprocessing_binarize[1], device=_FD_F_preprocessing_binarize[2]):
+    """Set each value to 1 above threshold and 0 otherwise (scikit-learn's binarize), float32. The body of
+    Binarizer(threshold=threshold).fit_transform(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    threshold : float, default=0.0
+        Values above it become 1, the others 0.
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility; a new array is always returned.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_preprocessing_binarize, (('X', X),), (('threshold', threshold, _FD_F_preprocessing_binarize[0]), ('copy', copy, _FD_F_preprocessing_binarize[1]), ('device', device, _FD_F_preprocessing_binarize[2])))
+
+_F_preprocessing_power_transform = _Function('preprocessing.power_transform', {})
+_FD_F_preprocessing_power_transform = ('yeo-johnson', True, True, None)
+
+
+def power_transform(X, method=_FD_F_preprocessing_power_transform[0], *, standardize=_FD_F_preprocessing_power_transform[1], copy=_FD_F_preprocessing_power_transform[2], device=_FD_F_preprocessing_power_transform[3]):
+    """Map each feature towards a normal distribution with a Yeo-Johnson or Box-Cox power transform (scikit-learn's
+    power_transform), float32. The body of PowerTransformer(method, standardize).fit_transform(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    method : str, default='yeo-johnson'
+        'yeo-johnson' (any values) or 'box-cox' (strictly positive values).
+    standardize : bool, default=True
+        Give the transformed features zero mean and unit variance.
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility; a new array is always returned.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_preprocessing_power_transform, (('X', X),), (('method', method, _FD_F_preprocessing_power_transform[0]), ('standardize', standardize, _FD_F_preprocessing_power_transform[1]), ('copy', copy, _FD_F_preprocessing_power_transform[2]), ('device', device, _FD_F_preprocessing_power_transform[3])))
+
+_F_preprocessing_quantile_transform = _Function('preprocessing.quantile_transform', {})
+_FD_F_preprocessing_quantile_transform = (0, 1000, 'uniform', False, 100000, None, True, None)
+
+
+def quantile_transform(X, *, axis=_FD_F_preprocessing_quantile_transform[0], n_quantiles=_FD_F_preprocessing_quantile_transform[1], output_distribution=_FD_F_preprocessing_quantile_transform[2], ignore_implicit_zeros=_FD_F_preprocessing_quantile_transform[3], subsample=_FD_F_preprocessing_quantile_transform[4], random_state=_FD_F_preprocessing_quantile_transform[5], copy=_FD_F_preprocessing_quantile_transform[6], device=_FD_F_preprocessing_quantile_transform[7]):
+    """Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform),
+    float32. The body of QuantileTransformer(...).fit_transform(X).
+
+    Parameters
+    ----------
+    X : array (F32)
+    axis : int, default=0
+        0: map each feature. Another axis is refused (transform the transpose instead).
+    n_quantiles : int, default=1000
+        Number of quantiles (capped at the number of rows, as scikit-learn caps it).
+    output_distribution : str, default='uniform'
+        'uniform' or 'normal'.
+    ignore_implicit_zeros : bool, default=False
+        Only for sparse X in scikit-learn; passed to QuantileTransformer, which reads it for dense X as scikit-learn
+        does (no effect).
+    subsample : int or None, default=100000
+        Rows drawn to estimate the quantiles when X has more; None uses every row.
+    random_state : int or None or estimator, default=None
+        Seed of the row draw when X has more rows than subsample; None is a fixed seed, so a call gives the same
+        result on every run (scikit-learn draws a new one). Also takes a `RandomStream`: each call draws its next
+        seed from the stream, so repeated calls differ in a reproducible sequence.
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility; a new array is always returned.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_preprocessing_quantile_transform, (('X', X),), (('axis', axis, _FD_F_preprocessing_quantile_transform[0]), ('n_quantiles', n_quantiles, _FD_F_preprocessing_quantile_transform[1]), ('output_distribution', output_distribution, _FD_F_preprocessing_quantile_transform[2]), ('ignore_implicit_zeros', ignore_implicit_zeros, _FD_F_preprocessing_quantile_transform[3]), ('subsample', subsample, _FD_F_preprocessing_quantile_transform[4]), ('random_state', random_state, _FD_F_preprocessing_quantile_transform[5]), ('copy', copy, _FD_F_preprocessing_quantile_transform[6]), ('device', device, _FD_F_preprocessing_quantile_transform[7])))
+
+_F_preprocessing_label_binarize = _Function('preprocessing.label_binarize', {})
+_FD_F_preprocessing_label_binarize = (0, 1, False, None)
+
+
+def label_binarize(y, *, classes, neg_label=_FD_F_preprocessing_label_binarize[0], pos_label=_FD_F_preprocessing_label_binarize[1], sparse_output=_FD_F_preprocessing_label_binarize[2], device=_FD_F_preprocessing_label_binarize[3]):
+    """Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32:
+    pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two
+    classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are
+    compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when
+    two classes meet a y of more than two distinct labels).
+
+    Parameters
+    ----------
+    y : array (F32)
+    classes : array (F32)
+    neg_label : int, default=0
+        The value of the other entries; must be below pos_label.
+    pos_label : int, default=1
+        The value where a row's label is the column's class.
+    sparse_output : bool, default=False
+        False only: the result is a dense int32 array.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_preprocessing_label_binarize, (('y', y), ('classes', classes)), (('neg_label', neg_label, _FD_F_preprocessing_label_binarize[0]), ('pos_label', pos_label, _FD_F_preprocessing_label_binarize[1]), ('sparse_output', sparse_output, _FD_F_preprocessing_label_binarize[2]), ('device', device, _FD_F_preprocessing_label_binarize[3])))
+
+_F_preprocessing_add_dummy_feature = _Function('preprocessing.add_dummy_feature', {})
+_FD_F_preprocessing_add_dummy_feature = (1.0, None)
+
+
+def add_dummy_feature(X, value=_FD_F_preprocessing_add_dummy_feature[0], *, device=_FD_F_preprocessing_add_dummy_feature[1]):
+    """Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1).
+
+    Parameters
+    ----------
+    X : array (F32)
+    value : float, default=1.0
+        The value of the added first column.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_preprocessing_add_dummy_feature, (('X', X),), (('value', value, _FD_F_preprocessing_add_dummy_feature[0]), ('device', device, _FD_F_preprocessing_add_dummy_feature[1])))
 
 _F_verification_recipe = _Function('verification.recipe', {}, json_outputs=('value',))
 _FD_F_verification_recipe = (None, None, False, None, None, False)
@@ -15091,7 +15403,7 @@ def verify_coverage():
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'cross_val_score': _top__cross_val_score, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
@@ -15104,6 +15416,7 @@ FUNCTIONS = {
     'cross_vendor': {'ordered_fold': ordered_fold, 'state_hash': state_hash},
     'diagnostics': {'activity_begin': activity_begin, 'activity_end': activity_end, 'mode_policy_mask': mode_policy_mask},
     'ensemble': {'catboost_auto_learning_rate': catboost_auto_learning_rate},
+    'feature_selection': {'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression},
     'fft': {'fft': fft, 'ifft': ifft, 'rfft': rfft, 'irfft': irfft, 'hfft': hfft, 'ihfft': ihfft, 'fftn': fftn, 'ifftn': ifftn, 'rfftn': rfftn, 'irfftn': irfftn, 'fft2': fft2, 'ifft2': ifft2, 'rfft2': rfft2, 'irfft2': irfft2, 'fftfreq': fftfreq, 'rfftfreq': rfftfreq, 'fftshift': fftshift, 'ifftshift': ifftshift},
     'adapters.h5ad': {'read_h5ad': read_h5ad},
     'image': {'resize': resize, 'rescale': rescale, 'zoom': zoom, 'map_coordinates': map_coordinates, 'spline_filter': spline_filter, 'spline_filter1d': spline_filter1d, 'resample_to_spacing': resample_to_spacing},
@@ -15113,12 +15426,12 @@ FUNCTIONS = {
     'models': {'plan_for': plan_for, 'catalog': catalog, 'verify_catalog_entry': verify_catalog_entry},
     'models.tokenizer': {'pattern_name': pattern_name, 'pretokenize': pretokenize},
     'lowbit': {'pack': pack, 'unpack': unpack, 'format_of': format_of, 'is_packed': is_packed, 'pack_one': pack_one, 'materialize_one': materialize_one, 'widen_bf16': widen_bf16, 'BF16Weight': BF16Weight, 'Int8Weight': Int8Weight},
-    'manifold': {'spectral_embedding': spectral_embedding, 'diffusion_pseudotime': diffusion_pseudotime},
+    'manifold': {'spectral_embedding': spectral_embedding, 'diffusion_pseudotime': diffusion_pseudotime, 'trustworthiness': trustworthiness},
     'mcrisk': {'black_scholes': black_scholes, 'black_scholes_merton': black_scholes_merton, 'delta': delta, 'gamma': gamma, 'vega': vega, 'theta': theta, 'rho': rho, 'implied_volatility': implied_volatility, 'simulate_gbm': simulate_gbm, 'simulate_ou': simulate_ou, 'simulate_heston': simulate_heston, 'mc_european': mc_european, 'mc_asian': mc_asian, 'mc_barrier': mc_barrier, 'mc_american': mc_american, 'var_es': var_es, 'value_at_risk': value_at_risk, 'expected_shortfall': expected_shortfall, 'monte_carlo_var': monte_carlo_var, 'stress_test': stress_test},
     'adapters.medimage': {'read_image': read_image, 'read_mask': read_mask, 'one_hot': one_hot, 'read_pairs': read_pairs, 'write_nifti': write_nifti, 'write_dicom': write_dicom, 'write_mask': write_mask, 'MedicalImage': _record_class('MedicalImage')},
     'medimg': {'compute_dice': compute_dice, 'compute_iou': compute_iou, 'get_confusion_matrix': get_confusion_matrix, 'compute_confusion_matrix_metric': compute_confusion_matrix_metric, 'compute_volume_similarity': compute_volume_similarity, 'compute_hausdorff_distance': compute_hausdorff_distance, 'compute_average_surface_distance': compute_average_surface_distance, 'label': label, 'region_sizes': region_sizes, 'get_largest_connected_component_mask': get_largest_connected_component_mask, 'binary_fill_holes': binary_fill_holes, 'binary_erosion': binary_erosion, 'binary_dilation': binary_dilation, 'binary_opening': binary_opening, 'binary_closing': binary_closing, 'register_rigid': register_rigid, 'register_affine': register_affine, 'demons_registration': demons_registration, 'affine_transform': affine_transform, 'warp': warp, 'compose_displacement_fields': compose_displacement_fields},
-    'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'regression_report': regression_report, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'ranking_report': ranking_report, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'trustworthiness': trustworthiness, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix},
-    'model_selection': {'split_descriptor': split_descriptor, 'default_folds': default_folds, 'check_cv': check_cv, 'train_test_split': train_test_split, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer, 'scorer_call': scorer_call, 'cross_validate': cross_validate, 'cross_val_predict': cross_val_predict, 'validation_curve': validation_curve, 'learning_curve': learning_curve, 'permutation_test_score': permutation_test_score, 'cross_val_score': _top__cross_val_score},
+    'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'regression_report': regression_report, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'ranking_report': ranking_report, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer},
+    'model_selection': {'split_descriptor': split_descriptor, 'default_folds': default_folds, 'check_cv': check_cv, 'train_test_split': train_test_split, 'scorer_call': scorer_call, 'cross_val_score': model_selection__cross_val_score, 'cross_validate': cross_validate, 'cross_val_predict': cross_val_predict, 'validation_curve': validation_curve, 'learning_curve': learning_curve, 'permutation_test_score': permutation_test_score},
     'neuralops': {'gcn_conv': gcn_conv, 'gcn_conv_backward': gcn_conv_backward, 'sage_conv': sage_conv, 'sage_conv_backward': sage_conv_backward, 'gat_conv': gat_conv, 'gat_conv_backward': gat_conv_backward, 'gin_conv': gin_conv, 'gin_conv_backward': gin_conv_backward, 'mpnn': mpnn, 'mpnn_backward': mpnn_backward, 'spectral_conv1d': spectral_conv1d, 'spectral_conv1d_backward': spectral_conv1d_backward, 'spectral_conv2d': spectral_conv2d, 'spectral_conv2d_backward': spectral_conv2d_backward, 'deeponet': deeponet, 'deeponet_backward': deeponet_backward},
     'exporters.onnx': {'write': write},
     'importers': {'supported_ops': supported_ops, 'import_model': import_model},
@@ -15138,15 +15451,15 @@ FUNCTIONS = {
     'pharmacometrics': {'simulate': simulate, 'vpc': vpc, 'npde': npde, 'read_nmtran': read_nmtran},
     'pharmadev': {'nca': nca, 'bioequivalence': bioequivalence, 'drm': drm, 'pbpk_simulate': pbpk_simulate},
     'portfolio': {'min_variance': min_variance, 'mean_variance': mean_variance, 'max_sharpe': max_sharpe, 'risk_parity': risk_parity, 'min_cvar': min_cvar, 'cvar_efficient_return': cvar_efficient_return, 'cvar_efficient_risk': cvar_efficient_risk, 'cvar_efficient_frontier': cvar_efficient_frontier, 'PortfolioResult': _record_class('PortfolioResult')},
+    'preprocessing': {'scale': scale, 'minmax_scale': minmax_scale, 'maxabs_scale': maxabs_scale, 'robust_scale': robust_scale, 'normalize': normalize, 'binarize': binarize, 'power_transform': power_transform, 'quantile_transform': quantile_transform, 'label_binarize': label_binarize, 'add_dummy_feature': add_dummy_feature},
     'resample': {'bootstrap': resample__bootstrap, 'permutation_test': resample__permutation_test, 'monte_carlo_integrate': resample__monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult'), 'MonteCarloResult': _record_class('MonteCarloResult')},
     'models.safetensors': {'widen_f16': widen_f16},
     'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'dpss': dpss, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest},
     'adapters.single_cell': {'single_cell_plan': single_cell_plan, 'name_positions': name_positions, 'category_codes': category_codes, 'intersect_names': intersect_names, 'long_frame': long_frame},
     'geostat': {'vario_estimate': vario_estimate, 'standard_bins': standard_bins},
     'models.config': {'plan_for': plan_for},
-    'feature_selection': {'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression},
 }
 #: the class-level methods: (class, name, function)
 CLASS_METHODS = (('LanguageModelTrainer', 'parameter_registry', LanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_scorer_call, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_verification_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)

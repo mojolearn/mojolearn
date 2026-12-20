@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 540
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1137722342685553102LL
+#define MOJOLEARN_FUNCTION_COUNT 550
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 55167587563820844LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1355,6 +1355,77 @@
  *   output has_rate             scalar I64 
  */
 
+#define MOJOLEARN_FN_FEATURE_SELECTION_F_CLASSIF "feature_selection.f_classif"
+/* feature_selection.f_classif: ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    labels     labels/text [m] or [m,t]
+ *   value  device               device                 construct default null
+ *   output f_statistic          array  F32 [d]
+ *   output p_values             array  F32 [d]
+ */
+
+#define MOJOLEARN_FN_FEATURE_SELECTION_CHI2 "feature_selection.chi2"
+/* feature_selection.chi2: Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    labels     labels/text [m] or [m,t]
+ *   value  device               device                 construct default null
+ *   output chi2                 array  F32 [d]
+ *   output p_values             array  F32 [d]
+ */
+
+#define MOJOLEARN_FN_FEATURE_SELECTION_F_REGRESSION "feature_selection.f_regression"
+/* feature_selection.f_regression: F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F32 [m]
+ *   value  device               device                 construct default null
+ *   value  center               truthy                 fit       default true
+ *   value  force_finite         truthy                 fit       default true
+ *   output f_statistic          array  F32 [d]
+ *   output p_values             array  F32 [d]
+ */
+
+#define MOJOLEARN_FN_FEATURE_SELECTION_R_REGRESSION "feature_selection.r_regression"
+/* feature_selection.r_regression: Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F32 [m]
+ *   value  device               device                 construct default null
+ *   value  center               truthy                 fit       default true
+ *   value  force_finite         truthy                 fit       default true
+ *   output correlation          array  F32 [d]
+ */
+
+#define MOJOLEARN_FN_FEATURE_SELECTION_MUTUAL_INFO_CLASSIF "feature_selection.mutual_info_classif"
+/* feature_selection.mutual_info_classif: Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    labels     labels/text [m] or [m,t]
+ *   value  device               device                 construct default null
+ *   value  n_neighbors          number                 fit       default 3
+ *   value  discrete_features    union                  fit_x     default "auto"
+ *   value  copy                 ignored                fit       default true
+ *   value  random_state         number                 fit       default null
+ *   value  n_jobs               ignored                fit       default null
+ *   output mi                   array  F32 [d]
+ */
+
+#define MOJOLEARN_FN_FEATURE_SELECTION_MUTUAL_INFO_REGRESSION "feature_selection.mutual_info_regression"
+/* feature_selection.mutual_info_regression: Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F32 [m]
+ *   value  device               device                 construct default null
+ *   value  n_neighbors          number                 fit       default 3
+ *   value  discrete_features    union                  fit_x     default "auto"
+ *   value  copy                 ignored                fit       default true
+ *   value  random_state         number                 fit       default null
+ *   value  n_jobs               ignored                fit       default null
+ *   output mi                   array  F32 [d]
+ */
+
 #define MOJOLEARN_FN_FFT_FFT "fft.fft"
 /* fft.fft: One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).
  *   devices cpu, gpu, modes identical, fast
@@ -2360,6 +2431,18 @@
  *   value  n_dcs                number                 construct default null
  *   value  device               device                 construct default null
  *   output pseudotime           data   F32 
+ */
+
+#define MOJOLEARN_FN_MANIFOLD_TRUSTWORTHINESS "manifold.trustworthiness"
+/* manifold.trustworthiness: How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,c]
+ *   array  X_embedded           x          F32 [n,d]
+ *   value  n_neighbors          number                 fit_data  default 5
+ *   value  metric               union                  construct default "euclidean"
+ *   value  batch_size           number                 fit_data  default 512
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
  */
 
 #define MOJOLEARN_FN_MCRISK_BLACK_SCHOLES "mcrisk.black_scholes"
@@ -3407,7 +3490,7 @@
 /* metrics.log_loss: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
- *   array  y_pred               probabilities F32 [np] or [np,c]
+ *   array  y_proba              probabilities F32 [np] or [np,c]
  *   array  labels               labels     labels [m] or [m,lt] (optional)
  *   array  sample_weight        weights    F32 [n] (optional)
  *   value  normalize            truthy                 construct default true
@@ -3548,7 +3631,6 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  labels_true          labels     labels [n] or [n,ct]
  *   array  labels_pred          labels     labels [n] or [n,cp]
- *   value  sparse               refuse_unless_default  construct default "deprecated"
  *   value  device               device                 construct default null
  *   output score                scalar F64 
  */
@@ -3622,18 +3704,6 @@
  *   value  sample_size          refuse_unless_default  construct default null
  *   value  random_state         refuse_unless_default  construct default null
  *   value  chunksize            union                  fit_data  default null
- *   value  device               device                 construct default null
- *   output score                scalar F64 
- */
-
-#define MOJOLEARN_FN_METRICS_TRUSTWORTHINESS "metrics.trustworthiness"
-/* metrics.trustworthiness: How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
- *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          F32 [n,c]
- *   array  X_embedded           x          F32 [n,d]
- *   value  n_neighbors          number                 fit_data  default 5
- *   value  metric               union                  construct default "euclidean"
- *   value  batch_size           number                 fit_data  default 512
  *   value  device               device                 construct default null
  *   output score                scalar F64 
  */
@@ -3945,6 +4015,19 @@
  *   output matrix               data   I64 [...]
  */
 
+#define MOJOLEARN_FN_METRICS_GET_SCORER_NAMES "metrics.get_scorer_names"
+/* metrics.get_scorer_names: The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+ *   devices cpu, gpu, modes identical, fast
+ *   output names                data   TEXT 
+ */
+
+#define MOJOLEARN_FN_METRICS_GET_SCORER "metrics.get_scorer"
+/* metrics.get_scorer: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   value  scoring              scorer                 construct default null
+ *   output scorer               scalar I64 
+ */
+
 #define MOJOLEARN_FN_MODEL_SELECTION_SPLIT_DESCRIPTOR "model_selection.split_descriptor"
 /* model_selection.split_descriptor: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
@@ -4005,19 +4088,6 @@
  *   output test                 data   as_item 
  */
 
-#define MOJOLEARN_FN_MODEL_SELECTION_GET_SCORER_NAMES "model_selection.get_scorer_names"
-/* model_selection.get_scorer_names: The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
- *   devices cpu, gpu, modes identical, fast
- *   output names                data   TEXT 
- */
-
-#define MOJOLEARN_FN_MODEL_SELECTION_GET_SCORER "model_selection.get_scorer"
-/* model_selection.get_scorer: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   value  scoring              scorer                 construct default null
- *   output scorer               scalar I64 
- */
-
 #define MOJOLEARN_FN_MODEL_SELECTION_SCORER_CALL "model_selection.scorer_call"
 /* model_selection.scorer_call: Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
@@ -4028,6 +4098,24 @@
  *   value  estimator            estimator              construct default null
  *   value  device               device                 construct default null
  *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_MODEL_SELECTION_CROSS_VAL_SCORE "model_selection.cross_val_score"
+/* model_selection.cross_val_score: Evaluate an estimator by cross-validation and return one score per fold.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          labels [n] or [n,t]
+ *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
+ *   value  estimator            estimator              construct default null
+ *   value  cv                   cv                     construct default null
+ *   value  scoring              scorer                 construct default null
+ *   value  n_jobs               union                  construct default null
+ *   value  verbose              ignored                construct default 0
+ *   value  params               refuse_unless_default  construct default null
+ *   value  pre_dispatch         ignored                construct default "2*n_jobs"
+ *   value  error_score          union                  construct default null
+ *   value  device               device                 construct default null
+ *   output scores               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_MODEL_SELECTION_CROSS_VALIDATE "model_selection.cross_validate"
@@ -4044,6 +4132,9 @@
  *   value  return_estimator     truthy                 construct default false
  *   value  return_indices       truthy                 construct default false
  *   value  error_score          union                  construct default null
+ *   value  verbose              ignored                construct default 0
+ *   value  params               refuse_unless_default  construct default null
+ *   value  pre_dispatch         ignored                construct default "2*n_jobs"
  *   value  device               device                 construct default null
  *   output fit_time             data   F64 [...]
  *   output score_time           data   F64 [...]
@@ -4067,6 +4158,9 @@
  *   value  cv                   cv                     construct default null
  *   value  n_jobs               union                  construct default null
  *   value  method               enum                   construct default "predict"
+ *   value  verbose              ignored                construct default 0
+ *   value  params               refuse_unless_default  construct default null
+ *   value  pre_dispatch         ignored                construct default "2*n_jobs"
  *   value  device               device                 construct default null
  *   output predictions          data   entry [...]
  */
@@ -4084,6 +4178,9 @@
  *   value  scoring              scorer                 construct default null
  *   value  n_jobs               union                  construct default null
  *   value  error_score          union                  construct default null
+ *   value  verbose              ignored                construct default 0
+ *   value  params               refuse_unless_default  construct default null
+ *   value  pre_dispatch         ignored                construct default "all"
  *   value  device               device                 construct default null
  *   output train_scores         data   F64 [...]
  *   output test_scores          data   F64 [...]
@@ -4104,6 +4201,10 @@
  *   value  random_state         union                  construct default null
  *   value  error_score          union                  construct default null
  *   value  return_times         truthy                 construct default false
+ *   value  verbose              ignored                construct default 0
+ *   value  params               refuse_unless_default  construct default null
+ *   value  pre_dispatch         ignored                construct default "all"
+ *   value  exploit_incremental_learning refuse_unless_default  construct default false
  *   value  device               device                 construct default null
  *   output train_sizes_abs      data   I64 [...]
  *   output train_scores         data   F64 [...]
@@ -4125,27 +4226,11 @@
  *   value  random_state         union                  construct default 0
  *   value  verbose              ignored                construct default 0
  *   value  scoring              scorer                 construct default null
- *   value  fit_params           ignored                construct default null
- *   value  params               ignored                construct default null
+ *   value  params               refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output score                data   F64 [...]
  *   output permutation_scores   data   F64 [...]
  *   output pvalue               data   F64 [...]
- */
-
-#define MOJOLEARN_FN_CROSS_VAL_SCORE "cross_val_score"
-/* cross_val_score: Evaluate an estimator by cross-validation and return one score per fold.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
- *   array  X                    x          F32 [n,d]
- *   array  y                    y          labels [n] or [n,t]
- *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
- *   value  estimator            estimator              construct default null
- *   value  cv                   cv                     construct default null
- *   value  scoring              scorer                 construct default null
- *   value  n_jobs               union                  construct default null
- *   value  error_score          union                  construct default "raise"
- *   value  device               device                 construct default null
- *   output scores               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_VERIFICATION_MODEL "verification.model"
@@ -5742,77 +5827,6 @@
  *   output linear_residual      array  F64 [m]
  */
 
-#define MOJOLEARN_FN_F_CLASSIF "f_classif"
-/* f_classif: ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
- *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          F32 [n,d]
- *   array  y                    labels     labels/text [m] or [m,t]
- *   value  device               device                 construct default null
- *   output f_statistic          array  F32 [d]
- *   output p_values             array  F32 [d]
- */
-
-#define MOJOLEARN_FN_CHI2 "chi2"
-/* chi2: Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
- *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          F32 [n,d]
- *   array  y                    labels     labels/text [m] or [m,t]
- *   value  device               device                 construct default null
- *   output chi2                 array  F32 [d]
- *   output p_values             array  F32 [d]
- */
-
-#define MOJOLEARN_FN_F_REGRESSION "f_regression"
-/* f_regression: F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
- *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32 [m]
- *   value  device               device                 construct default null
- *   value  center               truthy                 fit       default true
- *   value  force_finite         truthy                 fit       default true
- *   output f_statistic          array  F32 [d]
- *   output p_values             array  F32 [d]
- */
-
-#define MOJOLEARN_FN_R_REGRESSION "r_regression"
-/* r_regression: Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
- *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32 [m]
- *   value  device               device                 construct default null
- *   value  center               truthy                 fit       default true
- *   value  force_finite         truthy                 fit       default true
- *   output correlation          array  F32 [d]
- */
-
-#define MOJOLEARN_FN_MUTUAL_INFO_CLASSIF "mutual_info_classif"
-/* mutual_info_classif: Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
- *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          F32 [n,d]
- *   array  y                    labels     labels/text [m] or [m,t]
- *   value  device               device                 construct default null
- *   value  n_neighbors          number                 fit       default 3
- *   value  discrete_features    union                  fit_x     default "auto"
- *   value  copy                 ignored                fit       default true
- *   value  random_state         number                 fit       default null
- *   value  n_jobs               ignored                fit       default null
- *   output mi                   array  F32 [d]
- */
-
-#define MOJOLEARN_FN_MUTUAL_INFO_REGRESSION "mutual_info_regression"
-/* mutual_info_regression: Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
- *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32 [m]
- *   value  device               device                 construct default null
- *   value  n_neighbors          number                 fit       default 3
- *   value  discrete_features    union                  fit_x     default "auto"
- *   value  copy                 ignored                fit       default true
- *   value  random_state         number                 fit       default null
- *   value  n_jobs               ignored                fit       default null
- *   output mi                   array  F32 [d]
- */
-
 #define MOJOLEARN_FN_RANKDATA "rankdata"
 /* rankdata: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
  *   devices cpu, gpu, modes identical, fast
@@ -5848,6 +5862,122 @@
  *   output pts                  data   F32 [...]
  *   output pts_groups           data   F64 [...]
  *   output pts_rest             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PREPROCESSING_SCALE "preprocessing.scale"
+/* preprocessing.scale: Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale), float32. The body of StandardScaler().fit_transform(X).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  axis                 refuse_unless_default  construct default 0
+ *   value  with_mean            truthy                 construct default true
+ *   value  with_std             truthy                 construct default true
+ *   value  copy                 ignored                construct default true
+ *   output X_tr                 array  F32 [n,d]
+ */
+
+#define MOJOLEARN_FN_PREPROCESSING_MINMAX_SCALE "preprocessing.minmax_scale"
+/* preprocessing.minmax_scale: Scale each feature to the range feature_range (scikit-learn's minmax_scale), float32. The body of MinMaxScaler(feature_range).fit_transform(X).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  feature_range        numbers                construct default [0.0, 1.0]
+ *   value  axis                 refuse_unless_default  construct default 0
+ *   value  copy                 ignored                construct default true
+ *   output X_tr                 array  F32 [n,d]
+ */
+
+#define MOJOLEARN_FN_PREPROCESSING_MAXABS_SCALE "preprocessing.maxabs_scale"
+/* preprocessing.maxabs_scale: Scale each feature by its maximum absolute value (scikit-learn's maxabs_scale), float32. The body of MaxAbsScaler().fit_transform(X).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  axis                 refuse_unless_default  construct default 0
+ *   value  copy                 ignored                construct default true
+ *   output X_tr                 array  F32 [n,d]
+ */
+
+#define MOJOLEARN_FN_PREPROCESSING_ROBUST_SCALE "preprocessing.robust_scale"
+/* preprocessing.robust_scale: Scale each feature by its median and interquantile range (scikit-learn's robust_scale), float32. The body of RobustScaler(...).fit_transform(X).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  axis                 refuse_unless_default  construct default 0
+ *   value  with_centering       truthy                 construct default true
+ *   value  with_scaling         truthy                 construct default true
+ *   value  quantile_range       numbers                construct default [25.0, 75.0]
+ *   value  copy                 ignored                construct default true
+ *   value  unit_variance        truthy                 construct default false
+ *   output X_tr                 array  F32 [n,d]
+ */
+
+#define MOJOLEARN_FN_PREPROCESSING_NORMALIZE "preprocessing.normalize"
+/* preprocessing.normalize: Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  norm                 enum                   construct default "l2"
+ *   value  axis                 refuse_unless_default  construct default 1
+ *   value  copy                 ignored                construct default true
+ *   value  return_norm          refuse_unless_default  construct default false
+ *   output X_tr                 array  F32 [n,d]
+ */
+
+#define MOJOLEARN_FN_PREPROCESSING_BINARIZE "preprocessing.binarize"
+/* preprocessing.binarize: Set each value to 1 above threshold and 0 otherwise (scikit-learn's binarize), float32. The body of Binarizer(threshold=threshold).fit_transform(X).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  threshold            number                 construct default 0.0
+ *   value  copy                 ignored                construct default true
+ *   output X_tr                 array  F32 [n,d]
+ */
+
+#define MOJOLEARN_FN_PREPROCESSING_POWER_TRANSFORM "preprocessing.power_transform"
+/* preprocessing.power_transform: Map each feature towards a normal distribution with a Yeo-Johnson or Box-Cox power transform (scikit-learn's power_transform), float32. The body of PowerTransformer(method, standardize).fit_transform(X).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  method               enum                   construct default "yeo-johnson"
+ *   value  standardize          truthy                 construct default true
+ *   value  copy                 ignored                construct default true
+ *   output X_tr                 array  F32 [n,d]
+ */
+
+#define MOJOLEARN_FN_PREPROCESSING_QUANTILE_TRANSFORM "preprocessing.quantile_transform"
+/* preprocessing.quantile_transform: Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform), float32. The body of QuantileTransformer(...).fit_transform(X).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  axis                 refuse_unless_default  construct default 0
+ *   value  n_quantiles          number                 construct default 1000
+ *   value  output_distribution  enum                   construct default "uniform"
+ *   value  ignore_implicit_zeros truthy                 construct default false
+ *   value  subsample            number                 construct default 100000
+ *   value  random_state         number                 construct default null
+ *   value  copy                 ignored                construct default true
+ *   output X_tr                 array  F32 [n,d]
+ */
+
+#define MOJOLEARN_FN_PREPROCESSING_LABEL_BINARIZE "preprocessing.label_binarize"
+/* preprocessing.label_binarize: Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    x          F32 [n]
+ *   array  classes              x          F32 [k]
+ *   value  device               device                 construct default null
+ *   value  neg_label            number                 construct default 0
+ *   value  pos_label            number                 construct default 1
+ *   value  sparse_output        refuse_unless_default  construct default false
+ *   output Y                    data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_PREPROCESSING_ADD_DUMMY_FEATURE "preprocessing.add_dummy_feature"
+/* preprocessing.add_dummy_feature: Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  value                number                 construct default 1.0
+ *   output X                    data   F32 [...]
  */
 
 #define MOJOLEARN_FN_VERIFICATION_RECIPE "verification.recipe"

@@ -2325,80 +2325,6 @@ impl<'a> LanguageModelTrainerParameterRegistry<'a> {
 
 static F_LANGUAGEMODELTRAINER_PARAMETER_REGISTRY: FunctionCell = FunctionCell::new(c"LanguageModelTrainer.parameter_registry");
 
-/// Evaluate an estimator by cross-validation and return one score per fold.
-///
-/// Its outputs: `scores` (data). Optional arguments through [`CrossValScore`].
-pub fn cross_val_score<'a>(estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> CrossValScore<'a> {
-    let mut call = FunctionCall::new();
-    call.value(c"estimator", estimator.into());
-    call.array(c"X", x.into());
-    call.array(c"y", y.into());
-    CrossValScore { call }
-}
-
-/// The call of [`cross_val_score`]: its optional arguments, then [`CrossValScore::call`].
-#[must_use]
-pub struct CrossValScore<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> CrossValScore<'a> {
-    /// None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state handle) (default `None`).
-    pub fn cv(mut self, cv: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"cv", cv.into());
-        self
-    }
-
-    /// None (the estimator's score), a scorer name, or a make_scorer specification (a state handle) (default `None`).
-    pub fn scoring(mut self, scoring: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"scoring", scoring.into());
-        self
-    }
-
-    /// the array `groups` (F32/F64/I32/I64).
-    pub fn groups(mut self, groups: impl Into<ArrayRef<'a>>) -> Self {
-        let call = &mut self.call;
-        call.array(c"groups", groups.into());
-        self
-    }
-
-    /// The most fits that run at once; None uses every core. The results do not depend on it (default `None`).
-    pub fn n_jobs(mut self, n_jobs: Option<i64>) -> Self {
-        let call = &mut self.call;
-        call.value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
-        self
-    }
-
-    /// 'raise' propagates a fit or score error; a number is recorded as that fold's score (default `'raise'`).
-    pub fn error_score(mut self, error_score: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"error_score", error_score.into());
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (the estimator's fits run where its own device says) (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_CROSS_VAL_SCORE)
-    }
-}
-
-static F_CROSS_VAL_SCORE: FunctionCell = FunctionCell::new(c"cross_val_score");
-
 /// Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
 ///
 /// Its outputs: `program` (state). Optional arguments through [`ImportModel`].
@@ -2761,332 +2687,6 @@ impl<'a> LayerNormBackward<'a> {
 }
 
 static F_LAYER_NORM_BACKWARD: FunctionCell = FunctionCell::new(c"layer_norm_backward");
-
-/// ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
-///
-/// Its outputs: `f_statistic` (array), `p_values` (array). Optional arguments through [`FClassif`].
-pub fn f_classif<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> FClassif<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"X", x.into());
-    call.array(c"y", y.into());
-    FClassif { call }
-}
-
-/// The call of [`f_classif`]: its optional arguments, then [`FClassif::call`].
-#[must_use]
-pub struct FClassif<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> FClassif<'a> {
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_F_CLASSIF)
-    }
-}
-
-static F_F_CLASSIF: FunctionCell = FunctionCell::new(c"f_classif");
-
-/// Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
-///
-/// Its outputs: `chi2` (array), `p_values` (array). Optional arguments through [`Chi2`].
-pub fn chi2<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Chi2<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"X", x.into());
-    call.array(c"y", y.into());
-    Chi2 { call }
-}
-
-/// The call of [`chi2`]: its optional arguments, then [`Chi2::call`].
-#[must_use]
-pub struct Chi2<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> Chi2<'a> {
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_CHI2)
-    }
-}
-
-static F_CHI2: FunctionCell = FunctionCell::new(c"chi2");
-
-/// F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
-///
-/// Its outputs: `f_statistic` (array), `p_values` (array). Optional arguments through [`FRegression`].
-pub fn f_regression<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> FRegression<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"X", x.into());
-    call.array(c"y", y.into());
-    FRegression { call }
-}
-
-/// The call of [`f_regression`]: its optional arguments, then [`FRegression::call`].
-#[must_use]
-pub struct FRegression<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> FRegression<'a> {
-    /// Center X and y before computing the correlation (any value, by its truth) (default `True`).
-    pub fn center(mut self, center: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"center", Value::Bool(center));
-        self
-    }
-
-    /// Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0 (default `True`).
-    pub fn force_finite(mut self, force_finite: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"force_finite", Value::Bool(force_finite));
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_F_REGRESSION)
-    }
-}
-
-static F_F_REGRESSION: FunctionCell = FunctionCell::new(c"f_regression");
-
-/// Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
-///
-/// Its outputs: `correlation` (array). Optional arguments through [`RRegression`].
-pub fn r_regression<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> RRegression<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"X", x.into());
-    call.array(c"y", y.into());
-    RRegression { call }
-}
-
-/// The call of [`r_regression`]: its optional arguments, then [`RRegression::call`].
-#[must_use]
-pub struct RRegression<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> RRegression<'a> {
-    /// Center X and y before computing the correlation (default `True`).
-    pub fn center(mut self, center: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"center", Value::Bool(center));
-        self
-    }
-
-    /// A constant feature or target gives a correlation of 0; with False it gives NaN (default `True`).
-    pub fn force_finite(mut self, force_finite: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"force_finite", Value::Bool(force_finite));
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_R_REGRESSION)
-    }
-}
-
-static F_R_REGRESSION: FunctionCell = FunctionCell::new(c"r_regression");
-
-/// Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
-///
-/// Its outputs: `mi` (array). Optional arguments through [`MutualInfoClassif`].
-pub fn mutual_info_classif<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MutualInfoClassif<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"X", x.into());
-    call.array(c"y", y.into());
-    MutualInfoClassif { call }
-}
-
-/// The call of [`mutual_info_classif`]: its optional arguments, then [`MutualInfoClassif::call`].
-#[must_use]
-pub struct MutualInfoClassif<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> MutualInfoClassif<'a> {
-    /// 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries) (default `'auto'`).
-    pub fn discrete_features(mut self, discrete_features: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"discrete_features", discrete_features.into());
-        self
-    }
-
-    /// Number of neighbors of the continuous estimator, 1 to 32 (int() of the value) (default `3`).
-    pub fn n_neighbors(mut self, n_neighbors: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"n_neighbors", n_neighbors.into());
-        self
-    }
-
-    /// Accepted for scikit-learn compatibility (X is never modified) (default `True`).
-    pub fn copy(mut self, copy: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"copy", Value::Bool(copy));
-        self
-    }
-
-    /// Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
-    pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"random_state", random_state.into());
-        self
-    }
-
-    /// Accepted for scikit-learn compatibility (every core of the device is used) (default `None`).
-    pub fn n_jobs(mut self, n_jobs: Option<i64>) -> Self {
-        let call = &mut self.call;
-        call.value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_MUTUAL_INFO_CLASSIF)
-    }
-}
-
-static F_MUTUAL_INFO_CLASSIF: FunctionCell = FunctionCell::new(c"mutual_info_classif");
-
-/// Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
-///
-/// Its outputs: `mi` (array). Optional arguments through [`MutualInfoRegression`].
-pub fn mutual_info_regression<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MutualInfoRegression<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"X", x.into());
-    call.array(c"y", y.into());
-    MutualInfoRegression { call }
-}
-
-/// The call of [`mutual_info_regression`]: its optional arguments, then [`MutualInfoRegression::call`].
-#[must_use]
-pub struct MutualInfoRegression<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> MutualInfoRegression<'a> {
-    /// 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries) (default `'auto'`).
-    pub fn discrete_features(mut self, discrete_features: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"discrete_features", discrete_features.into());
-        self
-    }
-
-    /// Number of neighbors, 1 to 32 (int() of the value) (default `3`).
-    pub fn n_neighbors(mut self, n_neighbors: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"n_neighbors", n_neighbors.into());
-        self
-    }
-
-    /// Accepted for scikit-learn compatibility (X is never modified) (default `True`).
-    pub fn copy(mut self, copy: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"copy", Value::Bool(copy));
-        self
-    }
-
-    /// Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
-    pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"random_state", random_state.into());
-        self
-    }
-
-    /// Accepted for scikit-learn compatibility (default `None`).
-    pub fn n_jobs(mut self, n_jobs: Option<i64>) -> Self {
-        let call = &mut self.call;
-        call.value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_MUTUAL_INFO_REGRESSION)
-    }
-}
-
-static F_MUTUAL_INFO_REGRESSION: FunctionCell = FunctionCell::new(c"mutual_info_regression");
 
 /// Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
 ///
@@ -11507,6 +11107,343 @@ pub mod ensemble {
 
 }
 
+/// The public module `feature_selection`.
+pub mod feature_selection {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
+    ///
+    /// Its outputs: `f_statistic` (array), `p_values` (array). Optional arguments through [`FClassif`].
+    pub fn f_classif<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> FClassif<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        FClassif { call }
+    }
+
+    /// The call of [`f_classif`]: its optional arguments, then [`FClassif::call`].
+    #[must_use]
+    pub struct FClassif<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> FClassif<'a> {
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_F_CLASSIF)
+        }
+    }
+
+    static F_F_CLASSIF: FunctionCell = FunctionCell::new(c"feature_selection.f_classif");
+
+    /// Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
+    ///
+    /// Its outputs: `chi2` (array), `p_values` (array). Optional arguments through [`Chi2`].
+    pub fn chi2<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Chi2<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        Chi2 { call }
+    }
+
+    /// The call of [`chi2`]: its optional arguments, then [`Chi2::call`].
+    #[must_use]
+    pub struct Chi2<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Chi2<'a> {
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHI2)
+        }
+    }
+
+    static F_CHI2: FunctionCell = FunctionCell::new(c"feature_selection.chi2");
+
+    /// F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
+    ///
+    /// Its outputs: `f_statistic` (array), `p_values` (array). Optional arguments through [`FRegression`].
+    pub fn f_regression<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> FRegression<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        FRegression { call }
+    }
+
+    /// The call of [`f_regression`]: its optional arguments, then [`FRegression::call`].
+    #[must_use]
+    pub struct FRegression<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> FRegression<'a> {
+        /// Center X and y before computing the correlation (any value, by its truth) (default `True`).
+        pub fn center(mut self, center: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"center", Value::Bool(center));
+            self
+        }
+
+        /// Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0 (default `True`).
+        pub fn force_finite(mut self, force_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"force_finite", Value::Bool(force_finite));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_F_REGRESSION)
+        }
+    }
+
+    static F_F_REGRESSION: FunctionCell = FunctionCell::new(c"feature_selection.f_regression");
+
+    /// Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
+    ///
+    /// Its outputs: `correlation` (array). Optional arguments through [`RRegression`].
+    pub fn r_regression<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> RRegression<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        RRegression { call }
+    }
+
+    /// The call of [`r_regression`]: its optional arguments, then [`RRegression::call`].
+    #[must_use]
+    pub struct RRegression<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RRegression<'a> {
+        /// Center X and y before computing the correlation (default `True`).
+        pub fn center(mut self, center: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"center", Value::Bool(center));
+            self
+        }
+
+        /// A constant feature or target gives a correlation of 0; with False it gives NaN (default `True`).
+        pub fn force_finite(mut self, force_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"force_finite", Value::Bool(force_finite));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_R_REGRESSION)
+        }
+    }
+
+    static F_R_REGRESSION: FunctionCell = FunctionCell::new(c"feature_selection.r_regression");
+
+    /// Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
+    ///
+    /// Its outputs: `mi` (array). Optional arguments through [`MutualInfoClassif`].
+    pub fn mutual_info_classif<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MutualInfoClassif<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        MutualInfoClassif { call }
+    }
+
+    /// The call of [`mutual_info_classif`]: its optional arguments, then [`MutualInfoClassif::call`].
+    #[must_use]
+    pub struct MutualInfoClassif<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MutualInfoClassif<'a> {
+        /// 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries) (default `'auto'`).
+        pub fn discrete_features(mut self, discrete_features: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"discrete_features", discrete_features.into());
+            self
+        }
+
+        /// Number of neighbors of the continuous estimator, 1 to 32 (int() of the value) (default `3`).
+        pub fn n_neighbors(mut self, n_neighbors: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_neighbors", n_neighbors.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility (X is never modified) (default `True`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"random_state", random_state.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility (every core of the device is used) (default `None`).
+        pub fn n_jobs(mut self, n_jobs: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MUTUAL_INFO_CLASSIF)
+        }
+    }
+
+    static F_MUTUAL_INFO_CLASSIF: FunctionCell = FunctionCell::new(c"feature_selection.mutual_info_classif");
+
+    /// Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
+    ///
+    /// Its outputs: `mi` (array). Optional arguments through [`MutualInfoRegression`].
+    pub fn mutual_info_regression<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MutualInfoRegression<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        MutualInfoRegression { call }
+    }
+
+    /// The call of [`mutual_info_regression`]: its optional arguments, then [`MutualInfoRegression::call`].
+    #[must_use]
+    pub struct MutualInfoRegression<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MutualInfoRegression<'a> {
+        /// 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries) (default `'auto'`).
+        pub fn discrete_features(mut self, discrete_features: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"discrete_features", discrete_features.into());
+            self
+        }
+
+        /// Number of neighbors, 1 to 32 (int() of the value) (default `3`).
+        pub fn n_neighbors(mut self, n_neighbors: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_neighbors", n_neighbors.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility (X is never modified) (default `True`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"random_state", random_state.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility (default `None`).
+        pub fn n_jobs(mut self, n_jobs: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MUTUAL_INFO_REGRESSION)
+        }
+    }
+
+    static F_MUTUAL_INFO_REGRESSION: FunctionCell = FunctionCell::new(c"feature_selection.mutual_info_regression");
+
+}
+
 /// The public module `fft`.
 pub mod fft {
     #[allow(unused_imports)]
@@ -15806,6 +15743,65 @@ pub mod manifold {
     }
 
     static F_DIFFUSION_PSEUDOTIME: FunctionCell = FunctionCell::new(c"manifold.diffusion_pseudotime");
+
+    /// How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
+    ///
+    /// Its outputs: `score` (scalar). Optional arguments through [`Trustworthiness`].
+    pub fn trustworthiness<'a>(x: impl Into<ArrayRef<'a>>, x_embedded: impl Into<ArrayRef<'a>>) -> Trustworthiness<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"X_embedded", x_embedded.into());
+        Trustworthiness { call }
+    }
+
+    /// The call of [`trustworthiness`]: its optional arguments, then [`Trustworthiness::call`].
+    #[must_use]
+    pub struct Trustworthiness<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Trustworthiness<'a> {
+        /// The neighbourhood size (default `5`).
+        pub fn n_neighbors(mut self, n_neighbors: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_neighbors", Value::Int(n_neighbors));
+            self
+        }
+
+        /// 'euclidean' only (default `'euclidean'`).
+        pub fn metric(mut self, metric: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"metric", Value::Text(metric.to_owned()));
+            self
+        }
+
+        /// Rows per k-NN batch (at least 1) (default `512`).
+        pub fn batch_size(mut self, batch_size: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"batch_size", Value::Int(batch_size));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_TRUSTWORTHINESS)
+        }
+    }
+
+    static F_TRUSTWORTHINESS: FunctionCell = FunctionCell::new(c"manifold.trustworthiness");
 
 }
 
@@ -20186,10 +20182,10 @@ pub mod metrics {
     /// Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
     ///
     /// Its outputs: `loss` (scalar). Optional arguments through [`LogLoss`].
-    pub fn log_loss<'a>(y_true: impl Into<ArrayRef<'a>>, y_pred: impl Into<ArrayRef<'a>>) -> LogLoss<'a> {
+    pub fn log_loss<'a>(y_true: impl Into<ArrayRef<'a>>, y_proba: impl Into<ArrayRef<'a>>) -> LogLoss<'a> {
         let mut call = FunctionCall::new();
         call.array(c"y_true", y_true.into());
-        call.array(c"y_pred", y_pred.into());
+        call.array(c"y_proba", y_proba.into());
         LogLoss { call }
     }
 
@@ -20897,13 +20893,6 @@ pub mod metrics {
     }
 
     impl<'a> FowlkesMallowsScore<'a> {
-        /// Deprecated in scikit-learn; anything but 'deprecated' is refused (default `'deprecated'`).
-        pub fn sparse(mut self, sparse: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"sparse", sparse.into());
-            self
-        }
-
         /// Where the computation runs: None uses this library's column (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -21246,65 +21235,6 @@ pub mod metrics {
     }
 
     static F_SILHOUETTE_SCORE: FunctionCell = FunctionCell::new(c"metrics.silhouette_score");
-
-    /// How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
-    ///
-    /// Its outputs: `score` (scalar). Optional arguments through [`Trustworthiness`].
-    pub fn trustworthiness<'a>(x: impl Into<ArrayRef<'a>>, x_embedded: impl Into<ArrayRef<'a>>) -> Trustworthiness<'a> {
-        let mut call = FunctionCall::new();
-        call.array(c"X", x.into());
-        call.array(c"X_embedded", x_embedded.into());
-        Trustworthiness { call }
-    }
-
-    /// The call of [`trustworthiness`]: its optional arguments, then [`Trustworthiness::call`].
-    #[must_use]
-    pub struct Trustworthiness<'a> {
-        call: FunctionCall<'a>,
-    }
-
-    impl<'a> Trustworthiness<'a> {
-        /// The neighbourhood size (default `5`).
-        pub fn n_neighbors(mut self, n_neighbors: i64) -> Self {
-            let call = &mut self.call;
-            call.value(c"n_neighbors", Value::Int(n_neighbors));
-            self
-        }
-
-        /// 'euclidean' only (default `'euclidean'`).
-        pub fn metric(mut self, metric: &str) -> Self {
-            let call = &mut self.call;
-            call.value(c"metric", Value::Text(metric.to_owned()));
-            self
-        }
-
-        /// Rows per k-NN batch (at least 1) (default `512`).
-        pub fn batch_size(mut self, batch_size: i64) -> Self {
-            let call = &mut self.call;
-            call.value(c"batch_size", Value::Int(batch_size));
-            self
-        }
-
-        /// Where the computation runs: None uses this library's column (default `None`).
-        pub fn device(mut self, device: Option<&str>) -> Self {
-            let call = &mut self.call;
-            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-            self
-        }
-
-        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-            self.call.keyword(name, value.into());
-            self
-        }
-
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_TRUSTWORTHINESS)
-        }
-    }
-
-    static F_TRUSTWORTHINESS: FunctionCell = FunctionCell::new(c"metrics.trustworthiness");
 
     /// V-measure of a clustering (scikit-learn's v_measure_score).
     ///
@@ -22827,6 +22757,65 @@ pub mod metrics {
 
     static F_PAIR_CONFUSION_MATRIX: FunctionCell = FunctionCell::new(c"metrics.pair_confusion_matrix");
 
+    /// The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+    ///
+    /// Its outputs: `names` (data). Optional arguments through [`GetScorerNames`].
+    pub fn get_scorer_names<'a>() -> GetScorerNames<'a> {
+        let call = FunctionCall::new();
+        GetScorerNames { call }
+    }
+
+    /// The call of [`get_scorer_names`]: its optional arguments, then [`GetScorerNames::call`].
+    #[must_use]
+    pub struct GetScorerNames<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> GetScorerNames<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_GET_SCORER_NAMES)
+        }
+    }
+
+    static F_GET_SCORER_NAMES: FunctionCell = FunctionCell::new(c"metrics.get_scorer_names");
+
+    /// The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
+    ///
+    /// Its outputs: `scorer` (scalar). Optional arguments through [`GetScorer`].
+    pub fn get_scorer<'a>(scoring: impl Into<Value>) -> GetScorer<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"scoring", scoring.into());
+        GetScorer { call }
+    }
+
+    /// The call of [`get_scorer`]: its optional arguments, then [`GetScorer::call`].
+    #[must_use]
+    pub struct GetScorer<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> GetScorer<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_GET_SCORER)
+        }
+    }
+
+    static F_GET_SCORER: FunctionCell = FunctionCell::formed(c"metrics.get_scorer", &[], &[OutputForm { name: "scorer", handle: true, handle_family: 57, ..OutputForm::BASE }]);
+
 }
 
 /// The public module `model_selection`.
@@ -23091,65 +23080,6 @@ pub mod model_selection {
 
     static F_TRAIN_TEST_SPLIT: FunctionCell = FunctionCell::formed(c"model_selection.train_test_split", &[], &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }]);
 
-    /// The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
-    ///
-    /// Its outputs: `names` (data). Optional arguments through [`GetScorerNames`].
-    pub fn get_scorer_names<'a>() -> GetScorerNames<'a> {
-        let call = FunctionCall::new();
-        GetScorerNames { call }
-    }
-
-    /// The call of [`get_scorer_names`]: its optional arguments, then [`GetScorerNames::call`].
-    #[must_use]
-    pub struct GetScorerNames<'a> {
-        call: FunctionCall<'a>,
-    }
-
-    impl<'a> GetScorerNames<'a> {
-        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-            self.call.keyword(name, value.into());
-            self
-        }
-
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_GET_SCORER_NAMES)
-        }
-    }
-
-    static F_GET_SCORER_NAMES: FunctionCell = FunctionCell::new(c"model_selection.get_scorer_names");
-
-    /// The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
-    ///
-    /// Its outputs: `scorer` (scalar). Optional arguments through [`GetScorer`].
-    pub fn get_scorer<'a>(scoring: impl Into<Value>) -> GetScorer<'a> {
-        let mut call = FunctionCall::new();
-        call.value(c"scoring", scoring.into());
-        GetScorer { call }
-    }
-
-    /// The call of [`get_scorer`]: its optional arguments, then [`GetScorer::call`].
-    #[must_use]
-    pub struct GetScorer<'a> {
-        call: FunctionCall<'a>,
-    }
-
-    impl<'a> GetScorer<'a> {
-        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-            self.call.keyword(name, value.into());
-            self
-        }
-
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_GET_SCORER)
-        }
-    }
-
-    static F_GET_SCORER: FunctionCell = FunctionCell::formed(c"model_selection.get_scorer", &[], &[OutputForm { name: "scorer", handle: true, handle_family: 57, ..OutputForm::BASE }]);
-
     /// Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
     ///
     /// Its outputs: `score` (scalar). Optional arguments through [`ScorerCall`].
@@ -23196,6 +23126,101 @@ pub mod model_selection {
     }
 
     static F_SCORER_CALL: FunctionCell = FunctionCell::new(c"model_selection.scorer_call");
+
+    /// Evaluate an estimator by cross-validation and return one score per fold.
+    ///
+    /// Its outputs: `scores` (data). Optional arguments through [`CrossValScore`].
+    pub fn cross_val_score<'a>(estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> CrossValScore<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"estimator", estimator.into());
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        CrossValScore { call }
+    }
+
+    /// The call of [`cross_val_score`]: its optional arguments, then [`CrossValScore::call`].
+    #[must_use]
+    pub struct CrossValScore<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CrossValScore<'a> {
+        /// the array `groups` (F32/F64/I32/I64).
+        pub fn groups(mut self, groups: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"groups", groups.into());
+            self
+        }
+
+        /// None (the estimator's score), a scorer name, or a make_scorer specification (a state handle) (default `None`).
+        pub fn scoring(mut self, scoring: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"scoring", scoring.into());
+            self
+        }
+
+        /// None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state handle) (default `None`).
+        pub fn cv(mut self, cv: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"cv", cv.into());
+            self
+        }
+
+        /// The most fits that run at once; None uses every core. The results do not depend on it (default `None`).
+        pub fn n_jobs(mut self, n_jobs: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; nothing is printed (default `0`).
+        pub fn verbose(mut self, verbose: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", Value::Int(verbose));
+            self
+        }
+
+        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
+        pub fn params(mut self, params: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"params", params.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (default `'2*n_jobs'`).
+        pub fn pre_dispatch(mut self, pre_dispatch: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"pre_dispatch", pre_dispatch.into());
+            self
+        }
+
+        /// 'raise' propagates a fit or score error; a number is recorded as that fold's score; not given: nan (scikit-learn's default) (default `None`).
+        pub fn error_score(mut self, error_score: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"error_score", error_score.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (the estimator's fits run where its own device says) (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CROSS_VAL_SCORE)
+        }
+    }
+
+    static F_CROSS_VAL_SCORE: FunctionCell = FunctionCell::new(c"model_selection.cross_val_score");
 
     /// Evaluate one or more scores by cross-validation, with fit and score times.
     ///
@@ -23246,6 +23271,27 @@ pub mod model_selection {
         pub fn n_jobs(mut self, n_jobs: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; nothing is printed (default `0`).
+        pub fn verbose(mut self, verbose: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", Value::Int(verbose));
+            self
+        }
+
+        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
+        pub fn params(mut self, params: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"params", params.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (default `'2*n_jobs'`).
+        pub fn pre_dispatch(mut self, pre_dispatch: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"pre_dispatch", pre_dispatch.into());
             self
         }
 
@@ -23343,6 +23389,27 @@ pub mod model_selection {
             self
         }
 
+        /// Accepted for scikit-learn compatibility; nothing is printed (default `0`).
+        pub fn verbose(mut self, verbose: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", Value::Int(verbose));
+            self
+        }
+
+        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
+        pub fn params(mut self, params: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"params", params.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (default `'2*n_jobs'`).
+        pub fn pre_dispatch(mut self, pre_dispatch: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"pre_dispatch", pre_dispatch.into());
+            self
+        }
+
         /// The prediction method called on each fold's held-out rows (default `'predict'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
@@ -23419,10 +23486,31 @@ pub mod model_selection {
             self
         }
 
+        /// Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (default `'all'`).
+        pub fn pre_dispatch(mut self, pre_dispatch: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"pre_dispatch", pre_dispatch.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; nothing is printed (default `0`).
+        pub fn verbose(mut self, verbose: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", Value::Int(verbose));
+            self
+        }
+
         /// 'raise', or a number recorded as a failed fit's score; not given: nan (default `None`).
         pub fn error_score(mut self, error_score: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"error_score", error_score.into());
+            self
+        }
+
+        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
+        pub fn params(mut self, params: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"params", params.into());
             self
         }
 
@@ -23493,10 +23581,31 @@ pub mod model_selection {
             self
         }
 
+        /// scikit-learn fits growing training sets with partial_fit when True. Not supported: True is refused; every training size is fitted from scratch (default `False`).
+        pub fn exploit_incremental_learning(mut self, exploit_incremental_learning: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"exploit_incremental_learning", Value::Bool(exploit_incremental_learning));
+            self
+        }
+
         /// The most fits that run at once; None uses every core (default `None`).
         pub fn n_jobs(mut self, n_jobs: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (default `'all'`).
+        pub fn pre_dispatch(mut self, pre_dispatch: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"pre_dispatch", pre_dispatch.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; nothing is printed (default `0`).
+        pub fn verbose(mut self, verbose: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", Value::Int(verbose));
             self
         }
 
@@ -23525,6 +23634,13 @@ pub mod model_selection {
         pub fn return_times(mut self, return_times: bool) -> Self {
             let call = &mut self.call;
             call.value(c"return_times", Value::Bool(return_times));
+            self
+        }
+
+        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
+        pub fn params(mut self, params: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"params", params.into());
             self
         }
 
@@ -23616,14 +23732,7 @@ pub mod model_selection {
             self
         }
 
-        /// Accepted for compatibility; not passed to fit (default `None`).
-        pub fn fit_params(mut self, fit_params: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"fit_params", fit_params.into());
-            self
-        }
-
-        /// Accepted for compatibility; not passed to fit (default `None`).
+        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
         pub fn params(mut self, params: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"params", params.into());
@@ -30162,6 +30271,633 @@ pub mod portfolio {
     }
 
     static F_CVAR_EFFICIENT_FRONTIER: FunctionCell = FunctionCell::new(c"portfolio.cvar_efficient_frontier");
+
+}
+
+/// The public module `preprocessing`.
+pub mod preprocessing {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale), float32. The body of StandardScaler().fit_transform(X).
+    ///
+    /// Its outputs: `X_tr` (array). Optional arguments through [`Scale`].
+    pub fn scale<'a>(x: impl Into<ArrayRef<'a>>) -> Scale<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        Scale { call }
+    }
+
+    /// The call of [`scale`]: its optional arguments, then [`Scale::call`].
+    #[must_use]
+    pub struct Scale<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Scale<'a> {
+        /// 0: standardize each feature. Another axis is refused (scale the transpose instead) (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Center the data before scaling (default `True`).
+        pub fn with_mean(mut self, with_mean: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"with_mean", Value::Bool(with_mean));
+            self
+        }
+
+        /// Scale the data to unit variance (default `True`).
+        pub fn with_std(mut self, with_std: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"with_std", Value::Bool(with_std));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; a new array is always returned (default `True`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SCALE)
+        }
+    }
+
+    static F_SCALE: FunctionCell = FunctionCell::new(c"preprocessing.scale");
+
+    /// Scale each feature to the range feature_range (scikit-learn's minmax_scale), float32. The body of MinMaxScaler(feature_range).fit_transform(X).
+    ///
+    /// Its outputs: `X_tr` (array). Optional arguments through [`MinmaxScale`].
+    pub fn minmax_scale<'a>(x: impl Into<ArrayRef<'a>>) -> MinmaxScale<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        MinmaxScale { call }
+    }
+
+    /// The call of [`minmax_scale`]: its optional arguments, then [`MinmaxScale::call`].
+    #[must_use]
+    pub struct MinmaxScale<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MinmaxScale<'a> {
+        /// (min, max) of the transformed data; MinMaxScaler refuses min >= max (default `(0.0, 1.0)`).
+        pub fn feature_range(mut self, feature_range: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"feature_range", feature_range.into());
+            self
+        }
+
+        /// 0: scale each feature. Another axis is refused (scale the transpose instead) (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; a new array is always returned (default `True`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MINMAX_SCALE)
+        }
+    }
+
+    static F_MINMAX_SCALE: FunctionCell = FunctionCell::new(c"preprocessing.minmax_scale");
+
+    /// Scale each feature by its maximum absolute value (scikit-learn's maxabs_scale), float32. The body of MaxAbsScaler().fit_transform(X).
+    ///
+    /// Its outputs: `X_tr` (array). Optional arguments through [`MaxabsScale`].
+    pub fn maxabs_scale<'a>(x: impl Into<ArrayRef<'a>>) -> MaxabsScale<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        MaxabsScale { call }
+    }
+
+    /// The call of [`maxabs_scale`]: its optional arguments, then [`MaxabsScale::call`].
+    #[must_use]
+    pub struct MaxabsScale<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MaxabsScale<'a> {
+        /// 0: scale each feature. Another axis is refused (scale the transpose instead) (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; a new array is always returned (default `True`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MAXABS_SCALE)
+        }
+    }
+
+    static F_MAXABS_SCALE: FunctionCell = FunctionCell::new(c"preprocessing.maxabs_scale");
+
+    /// Scale each feature by its median and interquantile range (scikit-learn's robust_scale), float32. The body of RobustScaler(...).fit_transform(X).
+    ///
+    /// Its outputs: `X_tr` (array). Optional arguments through [`RobustScale`].
+    pub fn robust_scale<'a>(x: impl Into<ArrayRef<'a>>) -> RobustScale<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        RobustScale { call }
+    }
+
+    /// The call of [`robust_scale`]: its optional arguments, then [`RobustScale::call`].
+    #[must_use]
+    pub struct RobustScale<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RobustScale<'a> {
+        /// 0: scale each feature. Another axis is refused (scale the transpose instead) (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Subtract the median before scaling (default `True`).
+        pub fn with_centering(mut self, with_centering: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"with_centering", Value::Bool(with_centering));
+            self
+        }
+
+        /// Divide by the interquantile range (default `True`).
+        pub fn with_scaling(mut self, with_scaling: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"with_scaling", Value::Bool(with_scaling));
+            self
+        }
+
+        /// (q_min, q_max) percentiles, with 0 <= q_min <= q_max <= 100 (RobustScaler refuses others) (default `(25.0, 75.0)`).
+        pub fn quantile_range(mut self, quantile_range: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"quantile_range", quantile_range.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; a new array is always returned (default `True`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// Also divide by norm.ppf(q_max) - norm.ppf(q_min), so normally distributed data ends with unit variance (default `False`).
+        pub fn unit_variance(mut self, unit_variance: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"unit_variance", Value::Bool(unit_variance));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ROBUST_SCALE)
+        }
+    }
+
+    static F_ROBUST_SCALE: FunctionCell = FunctionCell::new(c"preprocessing.robust_scale");
+
+    /// Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
+    ///
+    /// Its outputs: `X_tr` (array). Optional arguments through [`Normalize`].
+    pub fn normalize<'a>(x: impl Into<ArrayRef<'a>>) -> Normalize<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        Normalize { call }
+    }
+
+    /// The call of [`normalize`]: its optional arguments, then [`Normalize::call`].
+    #[must_use]
+    pub struct Normalize<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Normalize<'a> {
+        /// The norm each sample is divided by: 'l1', 'l2' or 'max' (default `'l2'`).
+        pub fn norm(mut self, norm: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"norm", Value::Text(norm.to_owned()));
+            self
+        }
+
+        /// 1: normalize each sample. Another axis is refused (normalize the transpose instead) (default `1`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; a new array is always returned (default `True`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// False only: the norms are not returned (True is refused) (default `False`).
+        pub fn return_norm(mut self, return_norm: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_norm", Value::Bool(return_norm));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NORMALIZE)
+        }
+    }
+
+    static F_NORMALIZE: FunctionCell = FunctionCell::new(c"preprocessing.normalize");
+
+    /// Set each value to 1 above threshold and 0 otherwise (scikit-learn's binarize), float32. The body of Binarizer(threshold=threshold).fit_transform(X).
+    ///
+    /// Its outputs: `X_tr` (array). Optional arguments through [`Binarize`].
+    pub fn binarize<'a>(x: impl Into<ArrayRef<'a>>) -> Binarize<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        Binarize { call }
+    }
+
+    /// The call of [`binarize`]: its optional arguments, then [`Binarize::call`].
+    #[must_use]
+    pub struct Binarize<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Binarize<'a> {
+        /// Values above it become 1, the others 0 (default `0.0`).
+        pub fn threshold(mut self, threshold: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"threshold", Value::Float(threshold));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; a new array is always returned (default `True`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BINARIZE)
+        }
+    }
+
+    static F_BINARIZE: FunctionCell = FunctionCell::new(c"preprocessing.binarize");
+
+    /// Map each feature towards a normal distribution with a Yeo-Johnson or Box-Cox power transform (scikit-learn's power_transform), float32. The body of PowerTransformer(method, standardize).fit_transform(X).
+    ///
+    /// Its outputs: `X_tr` (array). Optional arguments through [`PowerTransform`].
+    pub fn power_transform<'a>(x: impl Into<ArrayRef<'a>>) -> PowerTransform<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        PowerTransform { call }
+    }
+
+    /// The call of [`power_transform`]: its optional arguments, then [`PowerTransform::call`].
+    #[must_use]
+    pub struct PowerTransform<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PowerTransform<'a> {
+        /// 'yeo-johnson' (any values) or 'box-cox' (strictly positive values) (default `'yeo-johnson'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// Give the transformed features zero mean and unit variance (default `True`).
+        pub fn standardize(mut self, standardize: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"standardize", Value::Bool(standardize));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; a new array is always returned (default `True`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_POWER_TRANSFORM)
+        }
+    }
+
+    static F_POWER_TRANSFORM: FunctionCell = FunctionCell::new(c"preprocessing.power_transform");
+
+    /// Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform), float32. The body of QuantileTransformer(...).fit_transform(X).
+    ///
+    /// Its outputs: `X_tr` (array). Optional arguments through [`QuantileTransform`].
+    pub fn quantile_transform<'a>(x: impl Into<ArrayRef<'a>>) -> QuantileTransform<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        QuantileTransform { call }
+    }
+
+    /// The call of [`quantile_transform`]: its optional arguments, then [`QuantileTransform::call`].
+    #[must_use]
+    pub struct QuantileTransform<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> QuantileTransform<'a> {
+        /// 0: map each feature. Another axis is refused (transform the transpose instead) (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Number of quantiles (capped at the number of rows, as scikit-learn caps it) (default `1000`).
+        pub fn n_quantiles(mut self, n_quantiles: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_quantiles", Value::Int(n_quantiles));
+            self
+        }
+
+        /// 'uniform' or 'normal' (default `'uniform'`).
+        pub fn output_distribution(mut self, output_distribution: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"output_distribution", Value::Text(output_distribution.to_owned()));
+            self
+        }
+
+        /// Only for sparse X in scikit-learn; passed to QuantileTransformer, which reads it for dense X as scikit-learn does (no effect) (default `False`).
+        pub fn ignore_implicit_zeros(mut self, ignore_implicit_zeros: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"ignore_implicit_zeros", Value::Bool(ignore_implicit_zeros));
+            self
+        }
+
+        /// Rows drawn to estimate the quantiles when X has more; None uses every row (default `100000`).
+        pub fn subsample(mut self, subsample: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"subsample", match subsample { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Seed of the row draw when X has more rows than subsample; None is a fixed seed, so a call gives the same result on every run (scikit-learn draws a new one). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"random_state", random_state.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; a new array is always returned (default `True`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_QUANTILE_TRANSFORM)
+        }
+    }
+
+    static F_QUANTILE_TRANSFORM: FunctionCell = FunctionCell::new(c"preprocessing.quantile_transform");
+
+    /// Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels).
+    ///
+    /// Its outputs: `Y` (data). Optional arguments through [`LabelBinarize`].
+    pub fn label_binarize<'a>(y: impl Into<ArrayRef<'a>>, classes: impl Into<ArrayRef<'a>>) -> LabelBinarize<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"y", y.into());
+        call.array(c"classes", classes.into());
+        LabelBinarize { call }
+    }
+
+    /// The call of [`label_binarize`]: its optional arguments, then [`LabelBinarize::call`].
+    #[must_use]
+    pub struct LabelBinarize<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LabelBinarize<'a> {
+        /// The value of the other entries; must be below pos_label (default `0`).
+        pub fn neg_label(mut self, neg_label: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"neg_label", Value::Int(neg_label));
+            self
+        }
+
+        /// The value where a row's label is the column's class (default `1`).
+        pub fn pos_label(mut self, pos_label: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"pos_label", Value::Int(pos_label));
+            self
+        }
+
+        /// False only: the result is a dense int32 array (default `False`).
+        pub fn sparse_output(mut self, sparse_output: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"sparse_output", Value::Bool(sparse_output));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LABEL_BINARIZE)
+        }
+    }
+
+    static F_LABEL_BINARIZE: FunctionCell = FunctionCell::new(c"preprocessing.label_binarize");
+
+    /// Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1).
+    ///
+    /// Its outputs: `X` (data). Optional arguments through [`AddDummyFeature`].
+    pub fn add_dummy_feature<'a>(x: impl Into<ArrayRef<'a>>) -> AddDummyFeature<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        AddDummyFeature { call }
+    }
+
+    /// The call of [`add_dummy_feature`]: its optional arguments, then [`AddDummyFeature::call`].
+    #[must_use]
+    pub struct AddDummyFeature<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> AddDummyFeature<'a> {
+        /// The value of the added first column (default `1.0`).
+        pub fn value(mut self, value: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"value", Value::Float(value));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ADD_DUMMY_FEATURE)
+        }
+    }
+
+    static F_ADD_DUMMY_FEATURE: FunctionCell = FunctionCell::new(c"preprocessing.add_dummy_feature");
 
 }
 

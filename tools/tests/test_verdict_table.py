@@ -639,7 +639,8 @@ def test_the_repository_copy_is_written_only_all_green_and_names_every_row_that_
     assert VT.main(["--repo", str(repo), "write", "--run", str(_job(tmp_path, tier="affected", name="aff"))]) == 1
     assert not (repo / "docs/tests").exists()
     # all green: written whole, every row naming the sha that proved it, logs cleaned
-    stale = repo / "docs/tests/latest/release/old.txt"                 # an older layout: gone with the rewrite
+    stale = repo / "docs/tests/latest/older-layout/old.txt"            # an older layout: gone with the rewrite
+        # (docs/tests/latest/release/ is the release's record and is KEPT by the CPU write since lane w520-c1)
     stale.parent.mkdir(parents=True)
     stale.write_text("old\n")
     good = _job(tmp_path, name="good")

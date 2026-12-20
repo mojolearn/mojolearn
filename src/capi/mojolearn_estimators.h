@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 437
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1137722342685553102LL
+#define MOJOLEARN_SCHEMA_HASH 55167587563820844LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -784,7 +784,7 @@
 #define MOJOLEARN_EST_COLUMNTRANSFORMER "ColumnTransformer"
 #define MOJOLEARN_EST_COLUMNTRANSFORMER_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
 #define MOJOLEARN_EST_COLUMNTRANSFORMER_KIND 20
-#define MOJOLEARN_EST_COLUMNTRANSFORMER_PARAMS 8
+#define MOJOLEARN_EST_COLUMNTRANSFORMER_PARAMS 7
 #define MOJOLEARN_EST_COLUMNTRANSFORMER_DEVICES 3
 #define MOJOLEARN_EST_COLUMNTRANSFORMER_MODES 3
 /* ColumnTransformer parameters:
@@ -795,7 +795,6 @@
  *   transformer_weights        ignored                fit       default null
  *   verbose                    refuse_unless_default  fit       default false
  *   verbose_feature_names_out  ignored                fit       default true
- *   force_int_remainder_cols   ignored                fit       default true
  * ColumnTransformer methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F64[n,k]
@@ -803,14 +802,16 @@
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * ColumnTransformer attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   sparse_output_         a constant scalar I64
  *   named_transformers_    mojolearn_estimator_result [m] I64
  *   transformers_          mojolearn_estimator_result [m] I64
+ *   output_indices_        mojolearn_estimator_result scalar I64
  */
 
 #define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER "make_column_transformer"
 #define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
 #define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_KIND 20
-#define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_PARAMS 7
+#define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_PARAMS 6
 #define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_DEVICES 3
 #define MOJOLEARN_EST_MAKECOLUMNTRANSFORMER_MODES 3
 /* make_column_transformer parameters:
@@ -820,7 +821,6 @@
  *   n_jobs                     ignored                construct default null
  *   verbose                    ignored                construct default false
  *   verbose_feature_names_out  ignored                construct default true
- *   force_int_remainder_cols   ignored                construct default true
  * make_column_transformer methods:
  * make_column_transformer attributes:
  */
@@ -1862,10 +1862,14 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F64[n,c]
+ *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F64[n]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
  * GridSearchCV attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   cv_results_            mojolearn_estimator_result scalar F64
  *   best_params_           mojolearn_estimator_result scalar I64
@@ -1873,6 +1877,7 @@
  *   best_score_            mojolearn_estimator_result scalar F64
  *   n_splits_              mojolearn_estimator_result scalar I64
  *   multimetric_           mojolearn_estimator_result scalar I64
+ *   refit_time_            mojolearn_estimator_result scalar F64
  *   best_estimator_        mojolearn_estimator_result scalar I64
  *   scorer_                mojolearn_estimator_result scalar I64
  */
@@ -1901,10 +1906,14 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F64[n,c]
+ *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F64[n]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
  * RandomizedSearchCV attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   cv_results_            mojolearn_estimator_result scalar F64
  *   best_params_           mojolearn_estimator_result scalar I64
@@ -1912,6 +1921,7 @@
  *   best_score_            mojolearn_estimator_result scalar F64
  *   n_splits_              mojolearn_estimator_result scalar I64
  *   multimetric_           mojolearn_estimator_result scalar I64
+ *   refit_time_            mojolearn_estimator_result scalar F64
  *   best_estimator_        mojolearn_estimator_result scalar I64
  *   scorer_                mojolearn_estimator_result scalar I64
  */
@@ -1943,10 +1953,14 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F64[n,c]
+ *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F64[n]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
  * HalvingGridSearchCV attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   cv_results_            mojolearn_estimator_result scalar F64
  *   best_params_           mojolearn_estimator_result scalar I64
@@ -1955,6 +1969,7 @@
  *   best_estimator_        mojolearn_estimator_result scalar I64
  *   n_splits_              mojolearn_estimator_result scalar I64
  *   multimetric_           mojolearn_estimator_result scalar I64
+ *   refit_time_            mojolearn_estimator_result scalar F64
  *   scorer_                mojolearn_estimator_result scalar I64
  *   n_resources_           mojolearn_estimator_result scalar I64
  *   n_candidates_          mojolearn_estimator_result scalar I64
@@ -1994,10 +2009,14 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F64[n,c]
+ *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F64[n]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]?) -> F64
  * HalvingRandomSearchCV attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   cv_results_            mojolearn_estimator_result scalar F64
  *   best_params_           mojolearn_estimator_result scalar I64
@@ -2006,6 +2025,7 @@
  *   best_estimator_        mojolearn_estimator_result scalar I64
  *   n_splits_              mojolearn_estimator_result scalar I64
  *   multimetric_           mojolearn_estimator_result scalar I64
+ *   refit_time_            mojolearn_estimator_result scalar F64
  *   scorer_                mojolearn_estimator_result scalar I64
  *   n_resources_           mojolearn_estimator_result scalar I64
  *   n_candidates_          mojolearn_estimator_result scalar I64
@@ -2034,6 +2054,8 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?, sample_weight:F32[n]?, *, feature_importances=false) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F32[n,c]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,k]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
@@ -2043,6 +2065,7 @@
  *   get_feature_names_out names of support_ axis 0 (*, input_features=null) -> RESULT text "names"
  * RFE attributes:
  *   n_features_in_         MOJOLEARN_BLOCK_FAMILY+8 scalar F64
+ *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_features_            MOJOLEARN_BLOCK_FAMILY+8 scalar F64
  *   support_               MOJOLEARN_BLOCK_FAMILY+17 [d] F32
  *   ranking_               MOJOLEARN_BLOCK_FAMILY+18 [d] F32
@@ -9114,6 +9137,7 @@
  * RobustScaler methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d]) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,d]
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * RobustScaler attributes:
@@ -9126,16 +9150,19 @@
 #define MOJOLEARN_EST_MAXABSSCALER "MaxAbsScaler"
 #define MOJOLEARN_EST_MAXABSSCALER_FAMILY MOJOLEARN_FAMILY_PREP
 #define MOJOLEARN_EST_MAXABSSCALER_KIND 1
-#define MOJOLEARN_EST_MAXABSSCALER_PARAMS 3
+#define MOJOLEARN_EST_MAXABSSCALER_PARAMS 4
 #define MOJOLEARN_EST_MAXABSSCALER_DEVICES 3
 #define MOJOLEARN_EST_MAXABSSCALER_MODES 3
 /* MaxAbsScaler parameters:
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   copy                       ignored                fit       default true
+ *   clip                       truthy                 fit       default false
  * MaxAbsScaler methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d]) -> F32[n,d]
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:batch[n,c]?) -> F32[n,d]
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * MaxAbsScaler attributes:
@@ -9283,6 +9310,7 @@
  * SimpleImputer methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   get_feature_names_out names of statistics_ axis 0 (*, input_features=null) -> RESULT text "names"
  * SimpleImputer attributes:
@@ -9375,6 +9403,7 @@
  *   numeric_mode_          a constant scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   categories_            MOJOLEARN_BLOCK_FAMILY+16 [k] F32
+ *   infrequent_categories_ MOJOLEARN_BLOCK_FAMILY+17 [k] F32
  *   infrequent_groups_     MOJOLEARN_BLOCK_FAMILY+5 [g] F32
  *   infrequent_flags_      MOJOLEARN_BLOCK_FAMILY+6 [w] F32
  */
@@ -9405,6 +9434,7 @@
  *   numeric_mode_          a constant scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   categories_            MOJOLEARN_BLOCK_FAMILY+16 [k] F32
+ *   infrequent_categories_ MOJOLEARN_BLOCK_FAMILY+17 [k] F32
  *   drop_idx_              MOJOLEARN_BLOCK_FAMILY+15 [d] I64
  *   infrequent_groups_     MOJOLEARN_BLOCK_FAMILY+5 [g] F32
  *   infrequent_flags_      MOJOLEARN_BLOCK_FAMILY+6 [w] F32
@@ -9623,6 +9653,7 @@
  *   numeric_mode_          a constant scalar text
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   y_type_                MOJOLEARN_BLOCK_FAMILY+3 scalar text
+ *   sparse_input_          a constant scalar I64
  */
 
 #define MOJOLEARN_EST_MULTILABELBINARIZER "MultiLabelBinarizer"
@@ -9857,6 +9888,7 @@
  * VarianceThreshold methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,k]
  *   get_support        MOJOLEARN_OP_PREDICT query 1 (, *, indices=false) -> (support U8member)
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
@@ -9879,6 +9911,7 @@
  * SelectKBest methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> F32[n,k]
  *   get_support        MOJOLEARN_OP_PREDICT query 1 (, *, indices=false) -> (support U8member)
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
@@ -10963,7 +10996,7 @@
 #define MOJOLEARN_EST_GROUPSHUFFLESPLIT_MODES 3
 /* GroupShuffleSplit parameters:
  *   device                     device                 construct default null
- *   n_splits                   number                 construct default 10
+ *   n_splits                   number                 construct default 5
  *   test_size                  union                  construct default null
  *   train_size                 union                  construct default null
  *   random_state               union                  construct default null

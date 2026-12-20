@@ -113,6 +113,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    FeatureUnion.named_transformers: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    ColumnTransformer.named_transformers_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    ColumnTransformer.transformers_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   ColumnTransformer.output_indices_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    TransformedTargetRegressor.regressor_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    TransformedTargetRegressor.transformer_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    SplitConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
@@ -147,6 +148,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    GridSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    GridSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    GridSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   GridSearchCV.refit_time_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    GridSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    GridSearchCV.scorer_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    RandomizedSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
@@ -155,6 +157,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RandomizedSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    RandomizedSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    RandomizedSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   RandomizedSearchCV.refit_time_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    RandomizedSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    RandomizedSearchCV.scorer_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    HalvingGridSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
@@ -164,6 +167,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    HalvingGridSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    HalvingGridSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    HalvingGridSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingGridSearchCV.refit_time_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    HalvingGridSearchCV.scorer_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    HalvingGridSearchCV.n_resources_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    HalvingGridSearchCV.n_candidates_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
@@ -180,6 +184,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    HalvingRandomSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    HalvingRandomSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    HalvingRandomSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   HalvingRandomSearchCV.refit_time_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    HalvingRandomSearchCV.scorer_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    HalvingRandomSearchCV.n_resources_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    HalvingRandomSearchCV.n_candidates_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
@@ -865,7 +870,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1137722342685553102
+comptime MOJO_API_SCHEMA_HASH = 55167587563820844
 
 
 trait MojolearnModel:
@@ -3244,7 +3249,7 @@ struct ColumnTransformer(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, transformers: Optional[Value] = None, *, remainder: Optional[Value] = None, sparse_threshold: Float64 = 0.3, n_jobs: Optional[Int] = None, transformer_weights_keys: Optional[List[String]] = None, transformer_weights_values: Optional[List[Float64]] = None, verbose: Bool = False, verbose_feature_names_out: Bool = True, force_int_remainder_cols: Bool = True) raises:
+    def __init__(out self, transformers: Optional[Value] = None, *, remainder: Optional[Value] = None, sparse_threshold: Float64 = 0.3, n_jobs: Optional[Int] = None, transformer_weights_keys: Optional[List[String]] = None, transformer_weights_values: Optional[List[Float64]] = None, verbose: Bool = False, verbose_feature_names_out: Bool = True) raises:
         """Apply transformers to columns of an array and concatenate their outputs (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: transformers=None, remainder='drop', transformer_weights=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -3258,7 +3263,6 @@ struct ColumnTransformer(MojolearnModelFile, Movable):
             put(keys, values, "transformer_weights", named_dict(transformer_weights_keys.value(), transformer_weights_values.value()))
         put(keys, values, "verbose", named_bool(verbose))
         put(keys, values, "verbose_feature_names_out", named_bool(verbose_feature_names_out))
-        put(keys, values, "force_int_remainder_cols", named_bool(force_int_remainder_cols))
         self.member = Member(String("ColumnTransformer"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
@@ -3274,7 +3278,7 @@ struct ColumnTransformer(MojolearnModelFile, Movable):
 
     @staticmethod
     def make_column_transformer(var keys: List[String], var values: List[SchemaValue]) raises -> ColumnTransformer:
-        """Python's ColumnTransformer.make_column_transformer(...): made by that constructor's name from named values (its params transformers, remainder, sparse_threshold, n_jobs, verbose, verbose_feature_names_out, force_int_remainder_cols; the core checks them)."""
+        """Python's ColumnTransformer.make_column_transformer(...): made by that constructor's name from named values (its params transformers, remainder, sparse_threshold, n_jobs, verbose, verbose_feature_names_out; the core checks them)."""
         return ColumnTransformer(wrapped=Member(String("make_column_transformer"), keys^, values^))
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
@@ -3301,6 +3305,10 @@ struct ColumnTransformer(MojolearnModelFile, Movable):
     def n_features_in_(self) raises -> Int:
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
+
+    def sparse_output_(self) raises -> Int:
+        """Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block (shape scalar, I64)."""
+        return self.member.attribute_int(String("sparse_output_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -7008,6 +7016,18 @@ struct GridSearchCV(MojolearnModelFile, Movable):
         """`predict_proba`: X -> F64[n,c]. best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_log_proba`: X -> F64[n,c]. The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba."""
+        return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`score_samples`: X -> F64[n]. best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples."""
+        return apply_float64(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]. best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`decision_function`: X -> F64[n,c]. best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function."""
         return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
@@ -7027,6 +7047,10 @@ struct GridSearchCV(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64. The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
 
     def classes_(self) raises -> List[Float64]:
         """The class labels of best_estimator_ (a search over a classifier only) (shape [c], the labels' dtype; as float64)."""
@@ -7127,6 +7151,18 @@ struct RandomizedSearchCV(MojolearnModelFile, Movable):
         """`predict_proba`: X -> F64[n,c]. best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_log_proba`: X -> F64[n,c]. The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba."""
+        return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`score_samples`: X -> F64[n]. best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples."""
+        return apply_float64(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]. best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`decision_function`: X -> F64[n,c]. best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function."""
         return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
@@ -7146,6 +7182,10 @@ struct RandomizedSearchCV(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64. The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
 
     def classes_(self) raises -> List[Float64]:
         """The class labels of best_estimator_ (a search over a classifier only) (shape [c], the labels' dtype; as float64)."""
@@ -7251,6 +7291,18 @@ struct HalvingGridSearchCV(MojolearnModelFile, Movable):
         """`predict_proba`: X -> F64[n,c]. best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_log_proba`: X -> F64[n,c]. The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba."""
+        return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`score_samples`: X -> F64[n]. best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples."""
+        return apply_float64(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]. best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`decision_function`: X -> F64[n,c]. best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function."""
         return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
@@ -7270,6 +7322,10 @@ struct HalvingGridSearchCV(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64. The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
 
     def classes_(self) raises -> List[Float64]:
         """The class labels of best_estimator_ (a search over a classifier only) (shape [c], the labels' dtype; as float64)."""
@@ -7377,6 +7433,18 @@ struct HalvingRandomSearchCV(MojolearnModelFile, Movable):
         """`predict_proba`: X -> F64[n,c]. best_estimator_'s predict_proba(X): one probability column per class, in the order of classes_. Needs refit and an estimator that has predict_proba."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_log_proba`: X -> F64[n,c]. The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba."""
+        return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`score_samples`: X -> F64[n]. best_estimator_'s score_samples(X), one value per row in its dtype. Needs refit and an estimator that has score_samples."""
+        return apply_float64(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]. best_estimator_'s inverse_transform(X), in its shape and dtype. Needs refit and an estimator that has inverse_transform."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`decision_function`: X -> F64[n,c]. best_estimator_'s decision_function(X), in its shape and dtype. Needs refit and an estimator that has decision_function."""
         return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
@@ -7396,6 +7464,10 @@ struct HalvingRandomSearchCV(MojolearnModelFile, Movable):
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64. The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
 
     def classes_(self) raises -> List[Float64]:
         """The class labels of best_estimator_ (a search over a classifier only) (shape [c], the labels' dtype; as float64)."""
@@ -7487,6 +7559,14 @@ struct RFE(MojolearnModelFile, Movable):
         """`predict_proba`: X -> F32[n,c]. The final estimator's predict_proba on the kept columns of X: one probability column per class. Needs an estimator that has predict_proba."""
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,c]. The natural log of the final estimator's predict_proba on the kept columns of X. Needs an estimator that has predict_proba."""
+        return query_float32(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]. Put the kept columns of X (n_samples, n_features_) back in their places among the n_features_in_ columns, every removed column zero; float32."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`decision_function`: X -> F32[n,k]. The final estimator's decision_function on the kept columns of X, in its shape and dtype. Needs an estimator that has decision_function."""
         return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
@@ -7531,6 +7611,10 @@ struct RFE(MojolearnModelFile, Movable):
     def n_features_in_(self) raises -> Int:
         """Number of columns seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """The class labels of the final estimator (an RFE over a classifier only) (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
 
     def n_features_(self) raises -> Int:
         """Number of selected features (shape scalar, I64)."""
@@ -37878,6 +37962,10 @@ struct RobustScaler(MojolearnModel, Movable):
         """`transform`: X -> F32[n,d]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]. Scale X back to the original representation: X * scale_ + center_ (center_ and scale_ skipped where they are None), float32. Within about one float32 unit in the last place of scikit-learn's product and sum."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,d]."""
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
@@ -37925,11 +38013,12 @@ struct MaxAbsScaler(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, copy: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, copy: Bool = True, clip: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Scale each feature by its maximum absolute value (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "copy", named_bool(copy))
+        put(keys, values, "clip", named_bool(clip))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("MaxAbsScaler"), keys^, values^)
@@ -37948,6 +38037,14 @@ struct MaxAbsScaler(MojolearnModel, Movable):
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`transform`: X -> F32[n,d]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]. Scale X back to the original representation: X * scale_, float32. Within about one float32 unit in the last place of scikit-learn's product."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`partial_fit`: X, y -> self. Fit on one more batch of rows: max_abs_ becomes the larger of its value and the batch's column maxima, scale_ follows it and n_samples_seen_ counts the rows seen. A first call is fit. y is ignored. Returns the scaler."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,d]."""
@@ -38404,6 +38501,10 @@ struct SimpleImputer(MojolearnModel, Movable):
         """`transform`: X -> F32[n,k]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]. Each fitted feature back in its place from transform's output X (the filled features then the indicator columns), holding missing_values where its indicator column is 1. Only with add_indicator=True (ValueError otherwise). Shape (n_samples, n_features_in_), float32."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,k]."""
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
@@ -38705,6 +38806,14 @@ struct OrdinalEncoder(MojolearnModel, Movable):
         """The item count of categories_."""
         return self.member.attribute_items(String("categories_"))
 
+    def infrequent_categories_(self, item: Int) raises -> List[Float64]:
+        """The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("infrequent_categories_"), item)
+
+    def infrequent_categories__count(self) raises -> Int:
+        """The item count of infrequent_categories_."""
+        return self.member.attribute_items(String("infrequent_categories_"))
+
     def infrequent_groups_(self) raises -> List[Float32]:
         """The infrequent grouping of each column's categories, flat (shape [g], F32)."""
         return self.member.attribute_f32(String("infrequent_groups_"))
@@ -38794,6 +38903,14 @@ struct OneHotEncoder(MojolearnModel, Movable):
     def categories__count(self) raises -> Int:
         """The item count of categories_."""
         return self.member.attribute_items(String("categories_"))
+
+    def infrequent_categories_(self, item: Int) raises -> List[Float64]:
+        """The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("infrequent_categories_"), item)
+
+    def infrequent_categories__count(self) raises -> Int:
+        """The item count of infrequent_categories_."""
+        return self.member.attribute_items(String("infrequent_categories_"))
 
     def drop_idx_(self) raises -> List[Optional[Int]]:
         """Index into ``categories_[j]`` of the dropped category of each column (None for no drop): an entry may be None (Python's None); an empty list is None."""
@@ -39574,6 +39691,10 @@ struct LabelBinarizer(MojolearnModel, Movable):
     def y_type_(self) raises -> String:
         """``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y (UTF-8 text)."""
         return self.member.attribute_text(String("y_type_"))
+
+    def sparse_input_(self) raises -> Int:
+        """Whether the fit's y was a sparse matrix: always 0 (False); y is a dense label array (shape scalar, I64)."""
+        return self.member.attribute_int(String("sparse_input_"))
 
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
@@ -40416,6 +40537,10 @@ struct VarianceThreshold(MojolearnModel, Movable):
         """`transform`: X -> F32[n,k]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]. Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,k]."""
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
@@ -40492,6 +40617,10 @@ struct SelectKBest(MojolearnModel, Movable):
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`transform`: X -> F32[n,k]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]. Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,k]."""
@@ -42898,7 +43027,7 @@ struct StratifiedGroupKFold(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_splits: Int = 5, *, shuffle: Bool = False, random_state: Seed = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_splits: Int = 5, shuffle: Bool = False, random_state: Seed = None, *, device: Optional[String] = None) raises:
         """Stratified k-fold cross-validator that keeps each group in a single fold (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -43192,7 +43321,7 @@ struct GroupShuffleSplit(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_splits: Int = 10, *, test_size: Optional[Value] = None, train_size: Optional[Value] = None, random_state: Seed = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_splits: Int = 5, *, test_size: Optional[Value] = None, train_size: Optional[Value] = None, random_state: Seed = None, device: Optional[String] = None) raises:
         """Shuffle-split cross-validator over groups (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: test_size=None, train_size=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()

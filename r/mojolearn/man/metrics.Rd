@@ -32,9 +32,9 @@
 \item label_ranking_loss(y_true, y_score, ..., sample_weight = NULL, numeric_mode = NULL, device = NULL): Label ranking loss (scikit-learn's label_ranking_loss).
 \item auc(x, y, ..., device = NULL): Area under a curve by the trapezoid rule (scikit-learn's auc); x must be monotonic.
 \item roc_curve(y_true, y_score, ..., pos_label = NULL, sample_weight = NULL, drop_intermediate = TRUE, numeric_mode = NULL, device = NULL): Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the first +inf).
-\item det_curve(y_true, y_score, ..., pos_label = NULL, sample_weight = NULL, drop_intermediate = FALSE, numeric_mode = NULL, device = NULL): Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.
+\item det_curve(y_true, y_score, pos_label = NULL, sample_weight = NULL, drop_intermediate = FALSE, ..., numeric_mode = NULL, device = NULL): Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.
 \item ranking_report(y_true, y_score, ..., pos_label = NULL, sample_weight = NULL, include_curves = FALSE, numeric_mode = "identical", device = NULL): Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.
-\item log_loss(y_true, y_pred, ..., normalize = TRUE, sample_weight = NULL, labels = NULL, numeric_mode = NULL, device = NULL): Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+\item log_loss(y_true, y_proba, ..., normalize = TRUE, sample_weight = NULL, labels = NULL, numeric_mode = NULL, device = NULL): Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
 \item accuracy_score(y_true, y_pred, ..., normalize = TRUE, sample_weight = NULL, numeric_mode = NULL, device = NULL): Fraction (or count) of correct labels (scikit-learn's accuracy_score).
 \item confusion_matrix(y_true, y_pred, ..., labels = NULL, sample_weight = NULL, normalize = NULL, numeric_mode = NULL, device = NULL): Confusion matrix of the true and predicted labels (scikit-learn's confusion_matrix).
 \item precision_score(y_true, y_pred, ..., labels = NULL, pos_label = 1, average = "binary", sample_weight = NULL, zero_division = "warn", numeric_mode = NULL, device = NULL): Precision (scikit-learn's precision_score).
@@ -45,7 +45,7 @@
 \item adjusted_rand_score(labels_true, labels_pred, ..., device = NULL): Rand index adjusted for chance (scikit-learn's adjusted_rand_score).
 \item completeness_score(labels_true, labels_pred, ..., device = NULL): Completeness of a clustering (scikit-learn's completeness_score).
 \item entropy(clustering, ..., base = NULL, device = NULL): Entropy of a labeling (cuML's cluster entropy), in nats unless base is given.
-\item fowlkes_mallows_score(labels_true, labels_pred, ..., sparse = "deprecated", device = NULL): Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).
+\item fowlkes_mallows_score(labels_true, labels_pred, ..., device = NULL): Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).
 \item homogeneity_completeness_v_measure(labels_true, labels_pred, ..., beta = 1.0, device = NULL): Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).
 \item homogeneity_score(labels_true, labels_pred, ..., device = NULL): Homogeneity of a clustering (scikit-learn's homogeneity_score).
 \item kl_divergence(P, Q, ..., device = NULL): Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).
@@ -53,7 +53,6 @@
 \item rand_score(labels_true, labels_pred, ..., device = NULL): Rand index (scikit-learn's rand_score).
 \item silhouette_samples(X, labels, ..., metric = "euclidean", chunksize = NULL, device = NULL): Silhouette coefficient of each sample (scikit-learn's silhouette_samples).
 \item silhouette_score(X, labels, ..., metric = "euclidean", sample_size = NULL, random_state = NULL, chunksize = NULL, device = NULL): Mean silhouette coefficient (scikit-learn's silhouette_score).
-\item trustworthiness(X, X_embedded, ..., n_neighbors = 5, metric = "euclidean", batch_size = 512, device = NULL): How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
 \item v_measure_score(labels_true, labels_pred, ..., beta = 1.0, device = NULL): V-measure of a clustering (scikit-learn's v_measure_score).
 \item balanced_accuracy_score(y_true, y_pred, ..., sample_weight = NULL, adjusted = FALSE, numeric_mode = NULL, device = NULL): Balanced accuracy (scikit-learn's balanced_accuracy_score).
 \item class_likelihood_ratios(y_true, y_pred, ..., labels = NULL, sample_weight = NULL, replace_undefined_by = NaN, numeric_mode = NULL, device = NULL): Positive and negative likelihood ratios of a binary target (scikit-learn's class_likelihood_ratios).
@@ -78,6 +77,8 @@
 \item davies_bouldin_score(X, labels, ..., numeric_mode = NULL, device = NULL): Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).
 \item normalized_mutual_info_score(labels_true, labels_pred, ..., average_method = "arithmetic", numeric_mode = NULL, device = NULL): Normalized mutual information (scikit-learn's normalized_mutual_info_score).
 \item pair_confusion_matrix(labels_true, labels_pred, ..., numeric_mode = NULL, device = NULL): Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix).
+\item get_scorer_names(...): The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+\item get_scorer(scoring, ...): The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
 }}
 \value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{

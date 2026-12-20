@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1137722342685553102
+const schemaHash int64 = 55167587563820844
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -2715,7 +2715,6 @@ type ColumnTransformerParams struct {
 	TransformerWeights     Opt[Value]   `ml:"transformer_weights"`       // A weight per entry name multiplying that entry's output. Default: None.
 	Verbose                Opt[bool]    `ml:"verbose"`                   // Only False is accepted. Default: False.
 	VerboseFeatureNamesOut Opt[bool]    `ml:"verbose_feature_names_out"` // Prefix each output feature name with its entry's name (get_feature_names_out). Default: True.
-	ForceIntRemainderCols  Opt[bool]    `ml:"force_int_remainder_cols"`  // Taken for scikit-learn compatibility (it only changes how transformers_ lists the remainder's columns). Default: True.
 }
 type ColumnTransformerGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // The input feature names; None: feature_names_in_, else x0 .. x{n-1}. Default: None.
@@ -2742,6 +2741,11 @@ func (e *ColumnTransformer) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// SparseOutput returns the fitted attribute sparse_output_: Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block.
+func (e *ColumnTransformer) SparseOutput() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "sparse_output_")
+}
+
 // NamedTransformers returns the fitted attribute named_transformers_: The fitted transformers by name. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *ColumnTransformer) NamedTransformers() (Outputs, error) {
 	return modelOf(e).AttributeResult("named_transformers_")
@@ -2752,11 +2756,16 @@ func (e *ColumnTransformer) Transformers() (Outputs, error) {
 	return modelOf(e).AttributeResult("transformers_")
 }
 
+// OutputIndices returns the fitted attribute output_indices_: For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *ColumnTransformer) OutputIndices() (Outputs, error) {
+	return modelOf(e).AttributeResult("output_indices_")
+}
+
 var columnTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var columnTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var columnTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[ColumnTransformerGetFeatureNamesOutArgs]}
 
-var columnTransformerInfo = &estimatorInfo{name: "ColumnTransformer", params: paramsOf[ColumnTransformerParams], wrap: wrapAs[ColumnTransformer], fit: columnTransformerFitMethod, methods: []*methodInfo{columnTransformerFitMethod, columnTransformerTransformMethod, columnTransformerFitTransformMethod, columnTransformerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "named_transformers_", "transformers_"}}
+var columnTransformerInfo = &estimatorInfo{name: "ColumnTransformer", params: paramsOf[ColumnTransformerParams], wrap: wrapAs[ColumnTransformer], fit: columnTransformerFitMethod, methods: []*methodInfo{columnTransformerFitMethod, columnTransformerTransformMethod, columnTransformerFitTransformMethod, columnTransformerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "sparse_output_", "named_transformers_", "transformers_", "output_indices_"}}
 
 // TransformedTargetRegressor is Fit a regressor on a transformed target and predict on the original target's scale.
 //
@@ -6645,15 +6654,19 @@ var adaBoostRegressorInfo = &estimatorInfo{name: "AdaBoostRegressor", params: pa
 //
 // Make it with NewGridSearchCV; its parameters are the fields of GridSearchCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreGridSearchCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGridSearchCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGridSearchCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, PredictProba, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, PredictLogProba, ScoreSamples, InverseTransform, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GridSearchCV struct {
 	*Model
 	cloner[GridSearchCV]
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
+	sampleScorer[*Matrix[float64]]
+	inverseTransformer[*Matrix[float32]]
 	decider[*Matrix[float64]]
 	transformer[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 	classesAttr
 }
 type GridSearchCVParams struct {
@@ -6673,7 +6686,7 @@ type GridSearchCVFitArgs struct {
 }
 
 func (e *GridSearchCV) bind(m *Model) {
-	*e = GridSearchCV{m, cloner[GridSearchCV]{m}, predictor[*Matrix[float32]]{m, gridSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, gridSearchCVPredictProbaMethod}, decider[*Matrix[float64]]{m, gridSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, gridSearchCVTransformMethod}, scorerXY{m, gridSearchCVScoreMethod}, classesAttr{m}}
+	*e = GridSearchCV{m, cloner[GridSearchCV]{m}, predictor[*Matrix[float32]]{m, gridSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, gridSearchCVPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, gridSearchCVPredictLogProbaMethod}, sampleScorer[*Matrix[float64]]{m, gridSearchCVScoreSamplesMethod}, inverseTransformer[*Matrix[float32]]{m, gridSearchCVInverseTransformMethod}, decider[*Matrix[float64]]{m, gridSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, gridSearchCVTransformMethod}, scorerXY{m, gridSearchCVScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
 // NewGridSearchCV makes a GridSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -6735,6 +6748,11 @@ func (e *GridSearchCV) Multimetric() (Outputs, error) {
 	return modelOf(e).AttributeResult("multimetric_")
 }
 
+// RefitTime returns the fitted attribute refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *GridSearchCV) RefitTime() (Outputs, error) {
+	return modelOf(e).AttributeResult("refit_time_")
+}
+
 // BestEstimator returns the fitted attribute best_estimator_: The best candidate refit on the whole data. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *GridSearchCV) BestEstimator() (Outputs, error) {
 	return modelOf(e).AttributeResult("best_estimator_")
@@ -6745,25 +6763,32 @@ func (e *GridSearchCV) Scorer() (Outputs, error) { return modelOf(e).AttributeRe
 
 var gridSearchCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gridSearchCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var gridSearchCVPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
+var gridSearchCVScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var gridSearchCVInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gridSearchCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gridSearchCVTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gridSearchCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var gridSearchCVInfo = &estimatorInfo{name: "GridSearchCV", params: paramsOf[GridSearchCVParams], wrap: wrapAs[GridSearchCV], fit: gridSearchCVFitMethod, methods: []*methodInfo{gridSearchCVFitMethod, gridSearchCVPredictMethod, gridSearchCVPredictProbaMethod, gridSearchCVDecisionFunctionMethod, gridSearchCVTransformMethod, gridSearchCVScoreMethod}, attributes: []string{"classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "n_splits_", "multimetric_", "best_estimator_", "scorer_"}}
+var gridSearchCVInfo = &estimatorInfo{name: "GridSearchCV", params: paramsOf[GridSearchCVParams], wrap: wrapAs[GridSearchCV], fit: gridSearchCVFitMethod, methods: []*methodInfo{gridSearchCVFitMethod, gridSearchCVPredictMethod, gridSearchCVPredictProbaMethod, gridSearchCVPredictLogProbaMethod, gridSearchCVScoreSamplesMethod, gridSearchCVInverseTransformMethod, gridSearchCVDecisionFunctionMethod, gridSearchCVTransformMethod, gridSearchCVScoreMethod}, attributes: []string{"n_features_in_", "classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "n_splits_", "multimetric_", "refit_time_", "best_estimator_", "scorer_"}}
 
 // RandomizedSearchCV is Randomized search over parameter lists by cross-validation.
 //
 // Make it with NewRandomizedSearchCV; its parameters are the fields of RandomizedSearchCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreRandomizedSearchCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomizedSearchCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomizedSearchCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, PredictProba, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, PredictLogProba, ScoreSamples, InverseTransform, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomizedSearchCV struct {
 	*Model
 	cloner[RandomizedSearchCV]
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
+	sampleScorer[*Matrix[float64]]
+	inverseTransformer[*Matrix[float32]]
 	decider[*Matrix[float64]]
 	transformer[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 	classesAttr
 }
 type RandomizedSearchCVParams struct {
@@ -6785,7 +6810,7 @@ type RandomizedSearchCVFitArgs struct {
 }
 
 func (e *RandomizedSearchCV) bind(m *Model) {
-	*e = RandomizedSearchCV{m, cloner[RandomizedSearchCV]{m}, predictor[*Matrix[float32]]{m, randomizedSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, randomizedSearchCVPredictProbaMethod}, decider[*Matrix[float64]]{m, randomizedSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, randomizedSearchCVTransformMethod}, scorerXY{m, randomizedSearchCVScoreMethod}, classesAttr{m}}
+	*e = RandomizedSearchCV{m, cloner[RandomizedSearchCV]{m}, predictor[*Matrix[float32]]{m, randomizedSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, randomizedSearchCVPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, randomizedSearchCVPredictLogProbaMethod}, sampleScorer[*Matrix[float64]]{m, randomizedSearchCVScoreSamplesMethod}, inverseTransformer[*Matrix[float32]]{m, randomizedSearchCVInverseTransformMethod}, decider[*Matrix[float64]]{m, randomizedSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, randomizedSearchCVTransformMethod}, scorerXY{m, randomizedSearchCVScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
 // NewRandomizedSearchCV makes a RandomizedSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -6850,6 +6875,11 @@ func (e *RandomizedSearchCV) Multimetric() (Outputs, error) {
 	return modelOf(e).AttributeResult("multimetric_")
 }
 
+// RefitTime returns the fitted attribute refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *RandomizedSearchCV) RefitTime() (Outputs, error) {
+	return modelOf(e).AttributeResult("refit_time_")
+}
+
 // BestEstimator returns the fitted attribute best_estimator_: The best candidate refit on the whole data. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *RandomizedSearchCV) BestEstimator() (Outputs, error) {
 	return modelOf(e).AttributeResult("best_estimator_")
@@ -6862,25 +6892,32 @@ func (e *RandomizedSearchCV) Scorer() (Outputs, error) {
 
 var randomizedSearchCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomizedSearchCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var randomizedSearchCVPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
+var randomizedSearchCVScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var randomizedSearchCVInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomizedSearchCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomizedSearchCVTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomizedSearchCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var randomizedSearchCVInfo = &estimatorInfo{name: "RandomizedSearchCV", params: paramsOf[RandomizedSearchCVParams], wrap: wrapAs[RandomizedSearchCV], fit: randomizedSearchCVFitMethod, methods: []*methodInfo{randomizedSearchCVFitMethod, randomizedSearchCVPredictMethod, randomizedSearchCVPredictProbaMethod, randomizedSearchCVDecisionFunctionMethod, randomizedSearchCVTransformMethod, randomizedSearchCVScoreMethod}, attributes: []string{"classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "n_splits_", "multimetric_", "best_estimator_", "scorer_"}}
+var randomizedSearchCVInfo = &estimatorInfo{name: "RandomizedSearchCV", params: paramsOf[RandomizedSearchCVParams], wrap: wrapAs[RandomizedSearchCV], fit: randomizedSearchCVFitMethod, methods: []*methodInfo{randomizedSearchCVFitMethod, randomizedSearchCVPredictMethod, randomizedSearchCVPredictProbaMethod, randomizedSearchCVPredictLogProbaMethod, randomizedSearchCVScoreSamplesMethod, randomizedSearchCVInverseTransformMethod, randomizedSearchCVDecisionFunctionMethod, randomizedSearchCVTransformMethod, randomizedSearchCVScoreMethod}, attributes: []string{"n_features_in_", "classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "n_splits_", "multimetric_", "refit_time_", "best_estimator_", "scorer_"}}
 
 // HalvingGridSearchCV is Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more.
 //
 // Make it with NewHalvingGridSearchCV; its parameters are the fields of HalvingGridSearchCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreHalvingGridSearchCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHalvingGridSearchCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHalvingGridSearchCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, PredictProba, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, PredictLogProba, ScoreSamples, InverseTransform, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type HalvingGridSearchCV struct {
 	*Model
 	cloner[HalvingGridSearchCV]
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
+	sampleScorer[*Matrix[float64]]
+	inverseTransformer[*Matrix[float32]]
 	decider[*Matrix[float64]]
 	transformer[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 	classesAttr
 }
 type HalvingGridSearchCVParams struct {
@@ -6905,7 +6942,7 @@ type HalvingGridSearchCVFitArgs struct {
 }
 
 func (e *HalvingGridSearchCV) bind(m *Model) {
-	*e = HalvingGridSearchCV{m, cloner[HalvingGridSearchCV]{m}, predictor[*Matrix[float32]]{m, halvingGridSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, halvingGridSearchCVPredictProbaMethod}, decider[*Matrix[float64]]{m, halvingGridSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, halvingGridSearchCVTransformMethod}, scorerXY{m, halvingGridSearchCVScoreMethod}, classesAttr{m}}
+	*e = HalvingGridSearchCV{m, cloner[HalvingGridSearchCV]{m}, predictor[*Matrix[float32]]{m, halvingGridSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, halvingGridSearchCVPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, halvingGridSearchCVPredictLogProbaMethod}, sampleScorer[*Matrix[float64]]{m, halvingGridSearchCVScoreSamplesMethod}, inverseTransformer[*Matrix[float32]]{m, halvingGridSearchCVInverseTransformMethod}, decider[*Matrix[float64]]{m, halvingGridSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, halvingGridSearchCVTransformMethod}, scorerXY{m, halvingGridSearchCVScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
 // NewHalvingGridSearchCV makes a HalvingGridSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -6974,6 +7011,11 @@ func (e *HalvingGridSearchCV) Multimetric() (Outputs, error) {
 	return modelOf(e).AttributeResult("multimetric_")
 }
 
+// RefitTime returns the fitted attribute refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingGridSearchCV) RefitTime() (Outputs, error) {
+	return modelOf(e).AttributeResult("refit_time_")
+}
+
 // Scorer returns the fitted attribute scorer_: The scorer used. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *HalvingGridSearchCV) Scorer() (Outputs, error) {
 	return modelOf(e).AttributeResult("scorer_")
@@ -7021,25 +7063,32 @@ func (e *HalvingGridSearchCV) NIterations() (Outputs, error) {
 
 var halvingGridSearchCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var halvingGridSearchCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingGridSearchCVPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
+var halvingGridSearchCVScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingGridSearchCVInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var halvingGridSearchCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var halvingGridSearchCVTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var halvingGridSearchCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var halvingGridSearchCVInfo = &estimatorInfo{name: "HalvingGridSearchCV", params: paramsOf[HalvingGridSearchCVParams], wrap: wrapAs[HalvingGridSearchCV], fit: halvingGridSearchCVFitMethod, methods: []*methodInfo{halvingGridSearchCVFitMethod, halvingGridSearchCVPredictMethod, halvingGridSearchCVPredictProbaMethod, halvingGridSearchCVDecisionFunctionMethod, halvingGridSearchCVTransformMethod, halvingGridSearchCVScoreMethod}, attributes: []string{"classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "best_estimator_", "n_splits_", "multimetric_", "scorer_", "n_resources_", "n_candidates_", "n_remaining_candidates_", "max_resources_", "min_resources_", "n_possible_iterations_", "n_required_iterations_", "n_iterations_"}}
+var halvingGridSearchCVInfo = &estimatorInfo{name: "HalvingGridSearchCV", params: paramsOf[HalvingGridSearchCVParams], wrap: wrapAs[HalvingGridSearchCV], fit: halvingGridSearchCVFitMethod, methods: []*methodInfo{halvingGridSearchCVFitMethod, halvingGridSearchCVPredictMethod, halvingGridSearchCVPredictProbaMethod, halvingGridSearchCVPredictLogProbaMethod, halvingGridSearchCVScoreSamplesMethod, halvingGridSearchCVInverseTransformMethod, halvingGridSearchCVDecisionFunctionMethod, halvingGridSearchCVTransformMethod, halvingGridSearchCVScoreMethod}, attributes: []string{"n_features_in_", "classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "best_estimator_", "n_splits_", "multimetric_", "refit_time_", "scorer_", "n_resources_", "n_candidates_", "n_remaining_candidates_", "max_resources_", "min_resources_", "n_possible_iterations_", "n_required_iterations_", "n_iterations_"}}
 
 // HalvingRandomSearchCV is Search over parameter lists by successive halving of randomly drawn candidates.
 //
 // Make it with NewHalvingRandomSearchCV; its parameters are the fields of HalvingRandomSearchCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreHalvingRandomSearchCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHalvingRandomSearchCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHalvingRandomSearchCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, PredictProba, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, PredictLogProba, ScoreSamples, InverseTransform, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type HalvingRandomSearchCV struct {
 	*Model
 	cloner[HalvingRandomSearchCV]
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
+	sampleScorer[*Matrix[float64]]
+	inverseTransformer[*Matrix[float32]]
 	decider[*Matrix[float64]]
 	transformer[*Matrix[float32]]
 	scorerXY
+	nFeaturesInScalar[int64]
 	classesAttr
 }
 type HalvingRandomSearchCVParams struct {
@@ -7065,7 +7114,7 @@ type HalvingRandomSearchCVFitArgs struct {
 }
 
 func (e *HalvingRandomSearchCV) bind(m *Model) {
-	*e = HalvingRandomSearchCV{m, cloner[HalvingRandomSearchCV]{m}, predictor[*Matrix[float32]]{m, halvingRandomSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, halvingRandomSearchCVPredictProbaMethod}, decider[*Matrix[float64]]{m, halvingRandomSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, halvingRandomSearchCVTransformMethod}, scorerXY{m, halvingRandomSearchCVScoreMethod}, classesAttr{m}}
+	*e = HalvingRandomSearchCV{m, cloner[HalvingRandomSearchCV]{m}, predictor[*Matrix[float32]]{m, halvingRandomSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, halvingRandomSearchCVPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, halvingRandomSearchCVPredictLogProbaMethod}, sampleScorer[*Matrix[float64]]{m, halvingRandomSearchCVScoreSamplesMethod}, inverseTransformer[*Matrix[float32]]{m, halvingRandomSearchCVInverseTransformMethod}, decider[*Matrix[float64]]{m, halvingRandomSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, halvingRandomSearchCVTransformMethod}, scorerXY{m, halvingRandomSearchCVScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
 // NewHalvingRandomSearchCV makes a HalvingRandomSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -7133,6 +7182,11 @@ func (e *HalvingRandomSearchCV) Multimetric() (Outputs, error) {
 	return modelOf(e).AttributeResult("multimetric_")
 }
 
+// RefitTime returns the fitted attribute refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *HalvingRandomSearchCV) RefitTime() (Outputs, error) {
+	return modelOf(e).AttributeResult("refit_time_")
+}
+
 // Scorer returns the fitted attribute scorer_: The scorer used. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *HalvingRandomSearchCV) Scorer() (Outputs, error) {
 	return modelOf(e).AttributeResult("scorer_")
@@ -7180,27 +7234,33 @@ func (e *HalvingRandomSearchCV) NIterations() (Outputs, error) {
 
 var halvingRandomSearchCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var halvingRandomSearchCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingRandomSearchCVPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
+var halvingRandomSearchCVScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var halvingRandomSearchCVInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var halvingRandomSearchCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var halvingRandomSearchCVTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var halvingRandomSearchCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var halvingRandomSearchCVInfo = &estimatorInfo{name: "HalvingRandomSearchCV", params: paramsOf[HalvingRandomSearchCVParams], wrap: wrapAs[HalvingRandomSearchCV], fit: halvingRandomSearchCVFitMethod, methods: []*methodInfo{halvingRandomSearchCVFitMethod, halvingRandomSearchCVPredictMethod, halvingRandomSearchCVPredictProbaMethod, halvingRandomSearchCVDecisionFunctionMethod, halvingRandomSearchCVTransformMethod, halvingRandomSearchCVScoreMethod}, attributes: []string{"classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "best_estimator_", "n_splits_", "multimetric_", "scorer_", "n_resources_", "n_candidates_", "n_remaining_candidates_", "max_resources_", "min_resources_", "n_possible_iterations_", "n_required_iterations_", "n_iterations_"}}
+var halvingRandomSearchCVInfo = &estimatorInfo{name: "HalvingRandomSearchCV", params: paramsOf[HalvingRandomSearchCVParams], wrap: wrapAs[HalvingRandomSearchCV], fit: halvingRandomSearchCVFitMethod, methods: []*methodInfo{halvingRandomSearchCVFitMethod, halvingRandomSearchCVPredictMethod, halvingRandomSearchCVPredictProbaMethod, halvingRandomSearchCVPredictLogProbaMethod, halvingRandomSearchCVScoreSamplesMethod, halvingRandomSearchCVInverseTransformMethod, halvingRandomSearchCVDecisionFunctionMethod, halvingRandomSearchCVTransformMethod, halvingRandomSearchCVScoreMethod}, attributes: []string{"n_features_in_", "classes_", "cv_results_", "best_params_", "best_index_", "best_score_", "best_estimator_", "n_splits_", "multimetric_", "refit_time_", "scorer_", "n_resources_", "n_candidates_", "n_remaining_candidates_", "max_resources_", "min_resources_", "n_possible_iterations_", "n_required_iterations_", "n_iterations_"}}
 
 // RFE is Feature ranking with recursive feature elimination.
 //
 // Make it with NewRFE; its parameters are the fields of RFEParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreRFE makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRFE makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRFEFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's RFEGetFeatureNamesOutArgs.
 //
-// The X of Fit, Predict, PredictProba, DecisionFunction, Score, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, PredictLogProba, InverseTransform, DecisionFunction, Score, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RFE struct {
 	*Model
 	cloner[RFE]
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float32]]
+	logProbaPredictor[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
 	decider[*Matrix[float32]]
 	scorerXY
 	transformer[*Matrix[float32]]
 	namer
 	nFeaturesInScalar[int64]
+	classesAttr
 }
 type RFEParams struct {
 	NFeaturesToSelect Opt[Value]  `ml:"n_features_to_select"` // Number of features to keep, or a fraction of them when a float in ``(0, 1)``. None keeps half. Default: None.
@@ -7220,7 +7280,7 @@ type RFEGetFeatureNamesOutArgs struct {
 }
 
 func (e *RFE) bind(m *Model) {
-	*e = RFE{m, cloner[RFE]{m}, predictor[*Matrix[float32]]{m, rFEPredictMethod}, probaPredictor[*Matrix[float32]]{m, rFEPredictProbaMethod}, decider[*Matrix[float32]]{m, rFEDecisionFunctionMethod}, scorerXY{m, rFEScoreMethod}, transformer[*Matrix[float32]]{m, rFETransformMethod}, namer{m, rFEGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = RFE{m, cloner[RFE]{m}, predictor[*Matrix[float32]]{m, rFEPredictMethod}, probaPredictor[*Matrix[float32]]{m, rFEPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, rFEPredictLogProbaMethod}, inverseTransformer[*Matrix[float32]]{m, rFEInverseTransformMethod}, decider[*Matrix[float32]]{m, rFEDecisionFunctionMethod}, scorerXY{m, rFEScoreMethod}, transformer[*Matrix[float32]]{m, rFETransformMethod}, namer{m, rFEGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
 // NewRFE makes a RFE from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -7312,12 +7372,14 @@ func (e *RFE) NumericMode() (string, error) { return attributeText(modelOf(e), "
 
 var rFEPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var rFEPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var rFEPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
+var rFEInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var rFEDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var rFEScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var rFETransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var rFEGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RFEGetFeatureNamesOutArgs]}
 
-var rFEInfo = &estimatorInfo{name: "RFE", params: paramsOf[RFEParams], wrap: wrapAs[RFE], fit: rFEFitMethod, methods: []*methodInfo{rFEFitMethod, rFEPredictMethod, rFEPredictProbaMethod, rFEDecisionFunctionMethod, rFEScoreMethod, rFETransformMethod, rFEFitTransformMethod, rFEGetSupportMethod, rFEGetSupportIndicesMethod, rFEGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_features_", "support_", "ranking_", "estimator_", "numeric_mode_"}}
+var rFEInfo = &estimatorInfo{name: "RFE", params: paramsOf[RFEParams], wrap: wrapAs[RFE], fit: rFEFitMethod, methods: []*methodInfo{rFEFitMethod, rFEPredictMethod, rFEPredictProbaMethod, rFEPredictLogProbaMethod, rFEInverseTransformMethod, rFEDecisionFunctionMethod, rFEScoreMethod, rFETransformMethod, rFEFitTransformMethod, rFEGetSupportMethod, rFEGetSupportIndicesMethod, rFEGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "classes_", "n_features_", "support_", "ranking_", "estimator_", "numeric_mode_"}}
 
 // IterativeImputer is Impute missing values by modeling each feature from the others, round by round.
 //
@@ -46991,11 +47053,12 @@ var cCAInfo = &estimatorInfo{name: "CCA", params: paramsOf[CCAParams], wrap: wra
 //
 // Make it with NewRobustScaler; its parameters are the fields of RobustScalerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRobustScaler checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRobustScaler makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RobustScaler (no LoadRobustScaler): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's RobustScalerGetFeatureNamesOutArgs.
 //
-// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RobustScaler struct {
 	*Model
 	cloner[RobustScaler]
 	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	namer
 	nFeaturesInScalar[int64]
@@ -47014,7 +47077,7 @@ type RobustScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *RobustScaler) bind(m *Model) {
-	*e = RobustScaler{m, cloner[RobustScaler]{m}, transformer[*Matrix[float32]]{m, robustScalerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, robustScalerFitTransformMethod}, namer{m, robustScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = RobustScaler{m, cloner[RobustScaler]{m}, transformer[*Matrix[float32]]{m, robustScalerTransformMethod}, inverseTransformer[*Matrix[float32]]{m, robustScalerInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, robustScalerFitTransformMethod}, namer{m, robustScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRobustScaler = newOf[RobustScaler, RobustScalerParams](robustScalerInfo)
@@ -47044,26 +47107,30 @@ func (e *RobustScaler) Scale() ([]float32, error) {
 }
 
 var robustScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var robustScalerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var robustScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var robustScalerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RobustScalerGetFeatureNamesOutArgs]}
 
-var robustScalerInfo = &estimatorInfo{name: "RobustScaler", params: paramsOf[RobustScalerParams], wrap: wrapAs[RobustScaler], fit: robustScalerFitMethod, methods: []*methodInfo{robustScalerFitMethod, robustScalerTransformMethod, robustScalerFitTransformMethod, robustScalerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "center_", "scale_"}}
+var robustScalerInfo = &estimatorInfo{name: "RobustScaler", params: paramsOf[RobustScalerParams], wrap: wrapAs[RobustScaler], fit: robustScalerFitMethod, methods: []*methodInfo{robustScalerFitMethod, robustScalerTransformMethod, robustScalerInverseTransformMethod, robustScalerFitTransformMethod, robustScalerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "center_", "scale_"}}
 
 // MaxAbsScaler is Scale each feature by its maximum absolute value.
 //
 // Make it with NewMaxAbsScaler; its parameters are the fields of MaxAbsScalerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMaxAbsScaler checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMaxAbsScaler makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MaxAbsScaler (no LoadMaxAbsScaler): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's MaxAbsScalerGetFeatureNamesOutArgs.
 //
-// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Transform, InverseTransform, PartialFit, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MaxAbsScaler struct {
 	*Model
 	cloner[MaxAbsScaler]
 	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	partialFitXY
 	fitTransformerXY[*Matrix[float32]]
 	namer
 	nFeaturesInScalar[int64]
 }
 type MaxAbsScalerParams struct {
 	Copy        Opt[bool]   `ml:"copy"`         // Accepted for scikit-learn compatibility; transform always returns a new array. Default: True.
+	Clip        Opt[bool]   `ml:"clip"`         // Hold the transformed values of held-out data to [-1, 1]; inverse_transform then cannot recover the clipped values. Default: False.
 	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string] `ml:"device"`       // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -47072,7 +47139,7 @@ type MaxAbsScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *MaxAbsScaler) bind(m *Model) {
-	*e = MaxAbsScaler{m, cloner[MaxAbsScaler]{m}, transformer[*Matrix[float32]]{m, maxAbsScalerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, maxAbsScalerFitTransformMethod}, namer{m, maxAbsScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = MaxAbsScaler{m, cloner[MaxAbsScaler]{m}, transformer[*Matrix[float32]]{m, maxAbsScalerTransformMethod}, inverseTransformer[*Matrix[float32]]{m, maxAbsScalerInverseTransformMethod}, partialFitXY{m, maxAbsScalerPartialFitMethod}, fitTransformerXY[*Matrix[float32]]{m, maxAbsScalerFitTransformMethod}, namer{m, maxAbsScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMaxAbsScaler = newOf[MaxAbsScaler, MaxAbsScalerParams](maxAbsScalerInfo)
@@ -47107,10 +47174,12 @@ func (e *MaxAbsScaler) Scale() ([]float32, error) {
 }
 
 var maxAbsScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var maxAbsScalerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var maxAbsScalerPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var maxAbsScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var maxAbsScalerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[MaxAbsScalerGetFeatureNamesOutArgs]}
 
-var maxAbsScalerInfo = &estimatorInfo{name: "MaxAbsScaler", params: paramsOf[MaxAbsScalerParams], wrap: wrapAs[MaxAbsScaler], fit: maxAbsScalerFitMethod, methods: []*methodInfo{maxAbsScalerFitMethod, maxAbsScalerTransformMethod, maxAbsScalerFitTransformMethod, maxAbsScalerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "n_samples_seen_", "max_abs_", "scale_"}}
+var maxAbsScalerInfo = &estimatorInfo{name: "MaxAbsScaler", params: paramsOf[MaxAbsScalerParams], wrap: wrapAs[MaxAbsScaler], fit: maxAbsScalerFitMethod, methods: []*methodInfo{maxAbsScalerFitMethod, maxAbsScalerTransformMethod, maxAbsScalerInverseTransformMethod, maxAbsScalerPartialFitMethod, maxAbsScalerFitTransformMethod, maxAbsScalerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "n_samples_seen_", "max_abs_", "scale_"}}
 
 // Binarizer is Set feature values to 0 or 1 by a threshold.
 //
@@ -47428,11 +47497,12 @@ var powerTransformerInfo = &estimatorInfo{name: "PowerTransformer", params: para
 //
 // Make it with NewSimpleImputer; its parameters are the fields of SimpleImputerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSimpleImputer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSimpleImputer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SimpleImputer (no LoadSimpleImputer): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SimpleImputerGetFeatureNamesOutArgs.
 //
-// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SimpleImputer struct {
 	*Model
 	cloner[SimpleImputer]
 	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
 	nFeaturesInScalar[int64]
@@ -47451,7 +47521,7 @@ type SimpleImputerGetFeatureNamesOutArgs struct {
 }
 
 func (e *SimpleImputer) bind(m *Model) {
-	*e = SimpleImputer{m, cloner[SimpleImputer]{m}, transformer[*Matrix[float32]]{m, simpleImputerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, simpleImputerFitTransformMethod}, namer{m, simpleImputerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SimpleImputer{m, cloner[SimpleImputer]{m}, transformer[*Matrix[float32]]{m, simpleImputerTransformMethod}, inverseTransformer[*Matrix[float32]]{m, simpleImputerInverseTransformMethod}, fitTransformerX[*Matrix[float32]]{m, simpleImputerFitTransformMethod}, namer{m, simpleImputerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSimpleImputer = newOf[SimpleImputer, SimpleImputerParams](simpleImputerInfo)
@@ -47491,10 +47561,11 @@ func (e *SimpleImputer) IndicatorFeatures() ([]float32, error) {
 }
 
 var simpleImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var simpleImputerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var simpleImputerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var simpleImputerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SimpleImputerGetFeatureNamesOutArgs]}
 
-var simpleImputerInfo = &estimatorInfo{name: "SimpleImputer", params: paramsOf[SimpleImputerParams], wrap: wrapAs[SimpleImputer], fit: simpleImputerFitMethod, methods: []*methodInfo{simpleImputerFitMethod, simpleImputerTransformMethod, simpleImputerFitTransformMethod, simpleImputerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "statistics_", "fill_values_", "kept_features_", "indicator_features_"}}
+var simpleImputerInfo = &estimatorInfo{name: "SimpleImputer", params: paramsOf[SimpleImputerParams], wrap: wrapAs[SimpleImputer], fit: simpleImputerFitMethod, methods: []*methodInfo{simpleImputerFitMethod, simpleImputerTransformMethod, simpleImputerInverseTransformMethod, simpleImputerFitTransformMethod, simpleImputerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "statistics_", "fill_values_", "kept_features_", "indicator_features_"}}
 
 // KBinsDiscretizer is Bin continuous features into intervals.
 //
@@ -47678,6 +47749,11 @@ func (e *OrdinalEncoder) Categories() (Output, error) {
 	return attributeNested(modelOf(e), "categories_")
 }
 
+// InfrequentCategories returns the fitted attribute infrequent_categories_: The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *OrdinalEncoder) InfrequentCategories() (Output, error) {
+	return attributeNested(modelOf(e), "infrequent_categories_")
+}
+
 // InfrequentGroups returns the fitted attribute infrequent_groups_: The infrequent grouping of each column's categories, flat.
 func (e *OrdinalEncoder) InfrequentGroups() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "infrequent_groups_")
@@ -47693,7 +47769,7 @@ var ordinalEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: op
 var ordinalEncoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ordinalEncoderGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[OrdinalEncoderGetFeatureNamesOutArgs]}
 
-var ordinalEncoderInfo = &estimatorInfo{name: "OrdinalEncoder", params: paramsOf[OrdinalEncoderParams], wrap: wrapAs[OrdinalEncoder], fit: ordinalEncoderFitMethod, methods: []*methodInfo{ordinalEncoderFitMethod, ordinalEncoderTransformMethod, ordinalEncoderFitTransformMethod, ordinalEncoderInverseTransformMethod, ordinalEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "categories_", "infrequent_groups_", "infrequent_flags_"}}
+var ordinalEncoderInfo = &estimatorInfo{name: "OrdinalEncoder", params: paramsOf[OrdinalEncoderParams], wrap: wrapAs[OrdinalEncoder], fit: ordinalEncoderFitMethod, methods: []*methodInfo{ordinalEncoderFitMethod, ordinalEncoderTransformMethod, ordinalEncoderFitTransformMethod, ordinalEncoderInverseTransformMethod, ordinalEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "categories_", "infrequent_categories_", "infrequent_groups_", "infrequent_flags_"}}
 
 // OneHotEncoder is Encode numeric categorical features as one-hot columns.
 //
@@ -47749,6 +47825,11 @@ func (e *OneHotEncoder) Categories() (Output, error) {
 	return attributeNested(modelOf(e), "categories_")
 }
 
+// InfrequentCategories returns the fitted attribute infrequent_categories_: The infrequent categories of each column, float32: one array per column, empty for a column with none (scikit-learn's None), every one empty when min_frequency and max_categories are None. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *OneHotEncoder) InfrequentCategories() (Output, error) {
+	return attributeNested(modelOf(e), "infrequent_categories_")
+}
+
 // DropIdx returns the fitted attribute drop_idx_: Index into `categories_[j]` of the dropped category of each column (None for no drop). An entry Python holds as None is nil; an attribute that is None is nil.
 func (e *OneHotEncoder) DropIdx() ([]*int64, error) { return modelOf(e).OptionalItems("drop_idx_") }
 
@@ -47767,7 +47848,7 @@ var oneHotEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opF
 var oneHotEncoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var oneHotEncoderGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[OneHotEncoderGetFeatureNamesOutArgs]}
 
-var oneHotEncoderInfo = &estimatorInfo{name: "OneHotEncoder", params: paramsOf[OneHotEncoderParams], wrap: wrapAs[OneHotEncoder], fit: oneHotEncoderFitMethod, methods: []*methodInfo{oneHotEncoderFitMethod, oneHotEncoderTransformMethod, oneHotEncoderFitTransformMethod, oneHotEncoderInverseTransformMethod, oneHotEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "categories_", "drop_idx_", "infrequent_groups_", "infrequent_flags_"}}
+var oneHotEncoderInfo = &estimatorInfo{name: "OneHotEncoder", params: paramsOf[OneHotEncoderParams], wrap: wrapAs[OneHotEncoder], fit: oneHotEncoderFitMethod, methods: []*methodInfo{oneHotEncoderFitMethod, oneHotEncoderTransformMethod, oneHotEncoderFitTransformMethod, oneHotEncoderInverseTransformMethod, oneHotEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "categories_", "infrequent_categories_", "drop_idx_", "infrequent_groups_", "infrequent_flags_"}}
 
 // TargetEncoder is Encode numeric categorical features by the target mean of each category.
 //
@@ -48369,9 +48450,14 @@ func (e *LabelBinarizer) NumericMode() (string, error) {
 // YType returns the fitted attribute y_type_: `'binary'` for at most two classes, `'multiclass'` for more, `'multilabel-indicator'` for a 2-D indicator y.
 func (e *LabelBinarizer) YType() (string, error) { return attributeText(modelOf(e), "y_type_") }
 
+// SparseInput returns the fitted attribute sparse_input_: Whether the fit's y was a sparse matrix: always 0 (False); y is a dense label array.
+func (e *LabelBinarizer) SparseInput() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "sparse_input_")
+}
+
 var labelBinarizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[LabelBinarizerInverseTransformArgs]}
 
-var labelBinarizerInfo = &estimatorInfo{name: "LabelBinarizer", params: paramsOf[LabelBinarizerParams], wrap: wrapAs[LabelBinarizer], fit: labelBinarizerFitMethod, methods: []*methodInfo{labelBinarizerFitMethod, labelBinarizerTransformMethod, labelBinarizerFitTransformMethod, labelBinarizerInverseTransformMethod}, attributes: []string{"numeric_mode_", "classes_", "y_type_"}}
+var labelBinarizerInfo = &estimatorInfo{name: "LabelBinarizer", params: paramsOf[LabelBinarizerParams], wrap: wrapAs[LabelBinarizer], fit: labelBinarizerFitMethod, methods: []*methodInfo{labelBinarizerFitMethod, labelBinarizerTransformMethod, labelBinarizerFitTransformMethod, labelBinarizerInverseTransformMethod}, attributes: []string{"numeric_mode_", "classes_", "y_type_", "sparse_input_"}}
 
 // MultiLabelBinarizer is Convert sets of labels to a binary indicator matrix.
 //
@@ -49255,11 +49341,12 @@ var makeScorerInfo = &estimatorInfo{name: "make_scorer", params: paramsOf[MakeSc
 //
 // Make it with NewVarianceThreshold; its parameters are the fields of VarianceThresholdParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewVarianceThreshold checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreVarianceThreshold makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve VarianceThreshold (no LoadVarianceThreshold): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's VarianceThresholdGetFeatureNamesOutArgs.
 //
-// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type VarianceThreshold struct {
 	*Model
 	cloner[VarianceThreshold]
 	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
 	nFeaturesInScalar[int64]
@@ -49276,7 +49363,7 @@ type VarianceThresholdGetFeatureNamesOutArgs struct {
 }
 
 func (e *VarianceThreshold) bind(m *Model) {
-	*e = VarianceThreshold{m, cloner[VarianceThreshold]{m}, transformer[*Matrix[float32]]{m, varianceThresholdTransformMethod}, fitTransformerX[*Matrix[float32]]{m, varianceThresholdFitTransformMethod}, namer{m, varianceThresholdGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = VarianceThreshold{m, cloner[VarianceThreshold]{m}, transformer[*Matrix[float32]]{m, varianceThresholdTransformMethod}, inverseTransformer[*Matrix[float32]]{m, varianceThresholdInverseTransformMethod}, fitTransformerX[*Matrix[float32]]{m, varianceThresholdFitTransformMethod}, namer{m, varianceThresholdGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewVarianceThreshold = newOf[VarianceThreshold, VarianceThresholdParams](varianceThresholdInfo)
@@ -49318,20 +49405,22 @@ func (e *VarianceThreshold) Variances() ([]float32, error) {
 }
 
 var varianceThresholdTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var varianceThresholdInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var varianceThresholdFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var varianceThresholdGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[VarianceThresholdGetFeatureNamesOutArgs]}
 
-var varianceThresholdInfo = &estimatorInfo{name: "VarianceThreshold", params: paramsOf[VarianceThresholdParams], wrap: wrapAs[VarianceThreshold], fit: varianceThresholdFitMethod, methods: []*methodInfo{varianceThresholdFitMethod, varianceThresholdTransformMethod, varianceThresholdFitTransformMethod, varianceThresholdGetSupportMethod, varianceThresholdGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "variances_"}}
+var varianceThresholdInfo = &estimatorInfo{name: "VarianceThreshold", params: paramsOf[VarianceThresholdParams], wrap: wrapAs[VarianceThreshold], fit: varianceThresholdFitMethod, methods: []*methodInfo{varianceThresholdFitMethod, varianceThresholdTransformMethod, varianceThresholdInverseTransformMethod, varianceThresholdFitTransformMethod, varianceThresholdGetSupportMethod, varianceThresholdGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "variances_"}}
 
 // SelectKBest is Select the features with the `k` highest scores.
 //
 // Make it with NewSelectKBest; its parameters are the fields of SelectKBestParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSelectKBest checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSelectKBest makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SelectKBest (no LoadSelectKBest): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SelectKBestGetFeatureNamesOutArgs.
 //
-// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SelectKBest struct {
 	*Model
 	cloner[SelectKBest]
 	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	namer
 	nFeaturesInScalar[int64]
@@ -49349,7 +49438,7 @@ type SelectKBestGetFeatureNamesOutArgs struct {
 }
 
 func (e *SelectKBest) bind(m *Model) {
-	*e = SelectKBest{m, cloner[SelectKBest]{m}, transformer[*Matrix[float32]]{m, selectKBestTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectKBestFitTransformMethod}, namer{m, selectKBestGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SelectKBest{m, cloner[SelectKBest]{m}, transformer[*Matrix[float32]]{m, selectKBestTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectKBestInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectKBestFitTransformMethod}, namer{m, selectKBestGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSelectKBest = newOf[SelectKBest, SelectKBestParams](selectKBestInfo)
@@ -49401,10 +49490,11 @@ func (e *SelectKBest) SupportMask() ([]float32, error) {
 }
 
 var selectKBestTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selectKBestInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var selectKBestFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var selectKBestGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SelectKBestGetFeatureNamesOutArgs]}
 
-var selectKBestInfo = &estimatorInfo{name: "SelectKBest", params: paramsOf[SelectKBestParams], wrap: wrapAs[SelectKBest], fit: selectKBestFitMethod, methods: []*methodInfo{selectKBestFitMethod, selectKBestTransformMethod, selectKBestFitTransformMethod, selectKBestGetSupportMethod, selectKBestGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "scores_", "pvalues_", "_support_mask"}}
+var selectKBestInfo = &estimatorInfo{name: "SelectKBest", params: paramsOf[SelectKBestParams], wrap: wrapAs[SelectKBest], fit: selectKBestFitMethod, methods: []*methodInfo{selectKBestFitMethod, selectKBestTransformMethod, selectKBestInverseTransformMethod, selectKBestFitTransformMethod, selectKBestGetSupportMethod, selectKBestGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "scores_", "pvalues_", "_support_mask"}}
 
 // CategoricalHMM is Hidden Markov model with categorical (discrete) emissions.
 //
@@ -52907,7 +52997,7 @@ type GroupShuffleSplit struct {
 	cloner[GroupShuffleSplit]
 }
 type GroupShuffleSplitParams struct {
-	NSplits     Opt[int]    `ml:"n_splits"`     // Number of splits. Default: 10.
+	NSplits     Opt[int]    `ml:"n_splits"`     // Number of splits. Default: 5.
 	TestSize    Opt[Value]  `ml:"test_size"`    // Fraction or number of groups in the test set. None means the complement of train_size, or 0.2 when both are None. Default: None.
 	TrainSize   Opt[Value]  `ml:"train_size"`   // Fraction or number of groups in the training set. None means the complement of test_size. Default: None.
 	RandomState Opt[Value]  `ml:"random_state"` // Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. `None`: fresh randomness, a new split every call. `42`: the same split every call. `RandomStream(42)`: different splits in a reproducible sequence, the same on every device. Default: None.
@@ -60524,7 +60614,6 @@ type ColumnTransformerMakeColumnTransformerParams struct {
 	NJobs                  Opt[int]     `ml:"n_jobs"`                    // As ColumnTransformer's n_jobs. Default: None.
 	Verbose                Opt[bool]    `ml:"verbose"`                   // As ColumnTransformer's verbose (only False is accepted, at fit). Default: False.
 	VerboseFeatureNamesOut Opt[bool]    `ml:"verbose_feature_names_out"` // As ColumnTransformer's verbose_feature_names_out. Default: True.
-	ForceIntRemainderCols  Opt[bool]    `ml:"force_int_remainder_cols"`  // As ColumnTransformer's force_int_remainder_cols. Default: True.
 }
 
 // NewParallelByteLanguageModelTrainerFromCheckpoint is Python's ParallelByteLanguageModelTrainer.from_checkpoint(...): Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint. Its parameters are the fields of ParallelByteLanguageModelTrainerFromCheckpointParams.
