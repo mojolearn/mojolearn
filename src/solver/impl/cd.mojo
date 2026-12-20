@@ -28,9 +28,11 @@ so what is minimized is `n_rows` times scikit-learn's ElasticNet objective
 and the two libraries agree on `alpha` and `l1_ratio` exactly (scikit-learn
 `_cd_fast.pyx` uses the same `l1_reg = alpha l1_ratio n`, `l2_reg = alpha
 (1 - l1_ratio) n` in its coordinate update). Their docstring is off by the
-factor `n`; the code is what is implemented. Where they DIFFER is the stopping
-rule, the soft-threshold guard and `tol`'s default -- `solver/README.md`
-has the table.
+factor `n`; the code is what is implemented. The STOPPING RULE is
+scikit-learn's, not cuML's (lane w520-s1a: `cd_sweep_candidate`,
+`cd_gap_rows`, `cd_gap_gram` below): the coefficient test below only names a
+candidate sweep, at which the duality gap decides; `tol` defaults to 1e-4 as
+scikit-learn's. The soft-threshold guard is cuML's.
 
 THE PER-COORDINATE STEP (`cd.cuh:189-229`), five device operations and NO
 host read:
