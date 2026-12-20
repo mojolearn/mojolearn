@@ -122,7 +122,7 @@ struct PreparedNumericDataset(Movable):
             raise Error("min_split_gain requires Depthwise or Lossguide")
         _ = child_hessian_threshold(min_child_hessian, policy, score_function)
         var desc = make_loss_description(loss)
-        check_child_hessian_objective(min_child_hessian, desc.loss_function)
+        check_child_hessian_objective(min_child_hessian, desc.loss_function, score_function)
         var estimation = set_leaves_estimation_default(
             desc, method_override=leaf_estimation_method,
             iterations_override=leaf_estimation_iterations,

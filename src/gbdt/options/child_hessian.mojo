@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Validation for the optional scalar Newton child-Hessian growth guard."""
+"""Validation for the optional scalar child guard: a bound on the plane a candidate child's first score statistic
+reads, the weighted Hessian under a Newton score (NewtonL2, NewtonCosine) and the summed sample weight under a
+first-order score (Cosine, L2), which is the child's row count when the rows are unweighted (lane w520-s4a: the
+scikit-learn classes' min_samples_leaf, gbdt/gbdt_schema.mojo `_sk_learner`). The kernels' guard reads plane 0 as
+it stands in either case (gbdt/methods/greedy_subsets_searcher/kernel/compute_scores.mojo `hessian_guard`)."""
 from std.math import isfinite
 from std.memory import bitcast
 from gbdt.targets.ranking_options import is_lightgbm_ranking
@@ -14,8 +18,7 @@ def child_hessian_threshold(value: Float64, policy: Int, score: Int) raises -> F
         return -1.0
     if policy == GROW_SYMMETRIC:
         raise Error("min_child_hessian requires Depthwise or Lossguide")
-    if score != SCORE_FUNCTION_NEWTON_COSINE and score != SCORE_FUNCTION_NEWTON_L2:
-        raise Error("min_child_hessian requires NewtonL2 or NewtonCosine; first-order scores store weights, not Hessians")
+    _ = score  # either score kind: the guard bounds plane 0, Hessians or weights (module note)
     if value == 0:
         return Float32(0)
     # The accumulated score plane is Float32. Round the comparison threshold
@@ -26,6 +29,9 @@ def child_hessian_threshold(value: Float64, policy: Int, score: Int) raises -> F
         result = bitcast[DType.float32](bitcast[DType.uint32](result) + UInt32(1))
     return result
 
-def check_child_hessian_objective(value: Float64, objective: Int) raises:
-    if value >= 0 and objective != OBJECTIVE_RMSE and objective != OBJECTIVE_LOGLOSS and objective != OBJECTIVE_CROSSENTROPY and not is_lightgbm_ranking(objective):
+def check_child_hessian_objective(value: Float64, objective: Int, score: Int) raises:
+    """Under a Newton score plane 0 is the weighted Hessian, stored for these losses only; under a first-order score it
+    is the summed weight for every loss."""
+    var newton = score == SCORE_FUNCTION_NEWTON_COSINE or score == SCORE_FUNCTION_NEWTON_L2
+    if value >= 0 and newton and objective != OBJECTIVE_RMSE and objective != OBJECTIVE_LOGLOSS and objective != OBJECTIVE_CROSSENTROPY and not is_lightgbm_ranking(objective):
         raise Error("min_child_hessian supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")

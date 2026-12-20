@@ -1839,7 +1839,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         ch_objective = GBDT_OBJ_RMSE
     elif is_pointwise:
         ch_objective = pw_objective
-    check_child_hessian_objective(min_child_hessian, ch_objective)
+    check_child_hessian_objective(min_child_hessian, ch_objective, score_function)
     if not isfinite(min_split_gain) or (
         min_split_gain < 0 and min_split_gain != -1
     ):

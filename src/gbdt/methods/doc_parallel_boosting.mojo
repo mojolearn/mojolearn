@@ -4193,7 +4193,7 @@ def fit_with_test(
     var stat_count = 1 + approx_dim
 
     _ = child_hessian_threshold(min_child_hessian, grow_policy, score_function)
-    check_child_hessian_objective(min_child_hessian, objective)
+    check_child_hessian_objective(min_child_hessian, objective, score_function)
     if not isfinite(min_split_gain) or (min_split_gain < 0 and min_split_gain != -1):
         raise Error("min_split_gain must be -1 (disabled) or finite nonnegative")
     if min_split_gain >= 0 and grow_policy == GROW_SYMMETRIC:

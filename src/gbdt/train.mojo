@@ -2800,7 +2800,7 @@ def train(
         border=loss_border,
     )
     var objective = loss_desc.loss_function
-    check_child_hessian_objective(min_child_hessian, objective)
+    check_child_hessian_objective(min_child_hessian, objective, score_function)
 
     # ---- `AdjustBoostFromAverageDefaultValue` (`options_helper.cpp:
     # 353-374`), implemented 2026-08-22, completed 2026-09-19
