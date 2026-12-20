@@ -1270,10 +1270,10 @@ typedef struct mojolearn_device_array {
 #define MOJOLEARN_TREE_OTHER @mojo
 /* ABI 15 (lane adapters-thin, rows 7, 8): EXPLICIT FOLDS AS A TREE. A TREE value whose root is a non-empty LIST or
  * TUPLE of pairs, each a LIST or TUPLE whose items are LISTS or TUPLES of INT nodes (scikit-learn's cv given as
- * [(train, test), ...]), is read by the core as explicit folds: the core makes an `_IterableCV` splitter of them for a
- * `cv` parameter (a handle the caller never sees, freed exactly once by what keeps it: with the state for a
+ * [(train, test), ...]), is read by the core as explicit folds: the core makes an internal splitter of them
+ * for a `cv` parameter (a handle the caller never sees, freed exactly once by what keeps it: with the state for a
  * construction, set_params or a search's grid entry; with the RESULT for a call that keeps one, at
- * mojolearn_result_free; after the call otherwise, and at once on a refusal), or takes them as `_IterableCV`'s own cv;
+ * mojolearn_result_free; after the call otherwise, and at once on a refusal), or takes them as its own cv;
  * travels through the calls that take `handles`. A pair of other than two sides is refused in scikit-learn's words
  * ("each explicit fold must contain exactly train and test indices"). A function's "tree_structure" param (digest's
  * value) keeps its TREE: it is data there, never folds. MOJOLEARN_VALUE_BASE1 or-ed into the TREE kind: its rows count
