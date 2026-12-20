@@ -359,7 +359,8 @@
 
     {"lane": "identity.x-ridge-clf", "old_case": "linear.py:x-ridge-clf", "profile": "identity",
      "note": "RidgeClassifier(alpha=3.0); coef_ and intercept_ digested.",
-     "estimator": "RidgeClassifier", "construct": {"alpha": 3.0}, "fixture": "shared"},
+     "estimator": "RidgeClassifier", "construct": {"alpha": 3.0}, "fixture": "shared",
+   "digests": [{"lane": "identity.x-ridge-clf-score", "old_case": "tools/identity_lanes/m_score.py:x-ridge-clf-score", "note": "RidgeClassifier(alpha=3.0) (base x-ridge-clf) score(X, y).", "call": {"input":"xy","method":"score"}}]},
 
     {"lane": "identity.x-ridge-cv", "old_case": "linear.py:x-ridge-cv", "profile": "identity",
      "note": "RidgeCV(alphas=(0.01, 0.3, 3.0, 30.0)): the efficient leave-one-out choice of alpha; coef_, intercept_, alpha_ and best_score_ digested.",
