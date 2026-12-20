@@ -19,7 +19,6 @@
     "estimator:ARIMA": "425f61b3376a7aed18dc40553e86329edf70f627ab93a59efc0b7d4734b631ed",
     "estimator:AutoTheta": "299560dd4d90e1a254bbee954c637f4d777fa4b65eb4e384ab341a38026ddc65",
     "estimator:CNNClassifier": "d6c72811d329dbe6e904e299084cbba5931c26b49ec9bdc930bbd2a1d948817b",
-    "estimator:DampedETS": "b655ae25bbc2a01cb8bed539bc6b80819d4faed43ec4a9fefc3eb93c021e71b6",
     "estimator:DynamicOptimizedTheta": "0c625eeb5e9eefabe5de78a1a18c7ed88d843768fc323e5ef9af8f5c2844be71",
     "estimator:DynamicTheta": "76f9f170b023a081d42972f45b3567b3738602bc25597343cbf7fa9acf42d673",
     "estimator:ETS": "1118acef0daab30fe44323d6644b513ba158db24653ef7c46a6659c1195501e7",
