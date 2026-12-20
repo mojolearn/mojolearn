@@ -7,7 +7,8 @@
 # the C library, never the old Python package or a Python door).
 #
 #   env CAPI_SHA      the 40-hex source commit (tools/cpu_central.sh build seeds it into $BASE/src)
-#       CAPI_TARGETS  comma list of host, sm_80, sm_89, gfx942 (default all four)
+#       CAPI_TARGETS  comma list of host and the Linux GPU targets of tools/ops/release_targets.py (default: all of
+#                     them: host, sm_75, sm_80, sm_89, gfx942)
 #       CAPI_MODES    comma list of identical, fast (default both; the host column is identical only)
 #       CAPI_VERSION  the release version the wheels must carry (default: the adapter's, checked against it)
 #       CAPI_PACK     1 (default) packs, audits and smokes the wheels once every library is built; 0 builds only
@@ -45,8 +46,8 @@
 #
 # 1. one worktree of the sha, `pixi install`, the generated sources written ONCE (tools/ops/capi_build.sh then runs
 #    with --no-generate);
-# 2. every column x mode of the release (tools/ops/capi_wheel.py MODES_OF: host and sm_89 identical; sm_80 and gfx942
-#    in each mode: six libraries, NVIDIA's `fast` one being sm_80's PTX for every card) built as the split library
+# 2. every column x mode of the release (tools/ops/release_targets.py TARGETS: host and sm_89 identical; sm_75, sm_80
+#    and gfx942 in each mode: eight libraries, NVIDIA's `fast` ones being PTX for every card) built as the split library
 #    (CAPI_FORM=split, the default): each library's front and family units are separate compiles of one thread each
 #    (AGENTS.md "Compiles", -j 1), side by side up to the box's memory inside tools/ops/capi_split.py (its MemoryGate).
 #    THE LIBRARIES SIDE BY SIDE (2026-12-16; release build cpc1-0019 built its seven libraries one after another: mean
