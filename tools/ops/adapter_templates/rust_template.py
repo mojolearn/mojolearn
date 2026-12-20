@@ -1049,7 +1049,6 @@ def attribute_type(a):
 def rust_estimator_reason(e):
     """offer.estimator_reason with the Rust fit forms (lane A3-RUST): a fit without X (a forecaster's fit(y), a label
     transformer's) and a fit of a rank-3 X are offered; the shared rules otherwise."""
-    # (lane parity29: a PUBLIC alias is judged as its target is, offer.estimator_reason)
     if e.get("c_pending") or not e.get("routed", True):
         return e["reason"]
     if e.get("role") in ("spec", "splitter"):

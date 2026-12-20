@@ -222,15 +222,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := CrossVendorOrderedFold(nil, typedArray(1, 0))
 			return err
 		}, []typedLine{{"function cross_vendor.ordered_fold", nil}, {"array prefix", []string{"rank=1", "shape=3", "sum=6"}}}},
-		{"cross_vendor.trainer_state_hash", func() error {
-			state_, err := NewKMeans(KMeansParams{})
-			if err != nil {
-				return err
-			}
-			defer state_.Release()
-			_, err = CrossVendorTrainerStateHash(CrossVendorTrainerStateHashTrainer(state_))
+		{"cross_vendor.state_hash", func() error {
+			_, err := CrossVendorStateHash(nil)
 			return err
-		}, []typedLine{{"function cross_vendor.trainer_state_hash", nil}, {"value trainer", []string{"kind=ESTIMATOR"}}}},
+		}, []typedLine{{"function cross_vendor.state_hash", nil}}},
 		{"lstsq", func() error {
 			_, err := Lstsq(typedArray(2, 0), typedArray(1, 10), LstsqRcond(0.5))
 			return err
@@ -247,6 +242,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := EnsembleCatboostAutoLearningRate(EnsembleCatboostAutoLearningRateLoss("a"), EnsembleCatboostAutoLearningRateNRows(Float(0.5)), EnsembleCatboostAutoLearningRateIterations(Float(0.5)), EnsembleCatboostAutoLearningRateUseBestModel(true), EnsembleCatboostAutoLearningRateBoostFromAverage(true))
 			return err
 		}, []typedLine{{"function ensemble.catboost_auto_learning_rate", nil}, {"value loss", []string{"kind=TEXT", "text=a"}}, {"value n_rows", []string{"kind=FLOAT", "number=0.5"}}, {"value iterations", []string{"kind=FLOAT", "number=0.5"}}, {"value use_best_model", []string{"kind=BOOL", "number=1"}}, {"value boost_from_average", []string{"kind=BOOL", "number=1"}}}},
+		{"feature_selection.mutual_info_classif", func() error {
+			_, err := FeatureSelectionMutualInfoClassif(typedArray(2, 0), typedArray(1, 10), FeatureSelectionMutualInfoClassifCopy(false), FeatureSelectionMutualInfoClassifNJobs(2))
+			return err
+		}, []typedLine{{"function feature_selection.mutual_info_classif", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array y", []string{"rank=1", "shape=3", "sum=36"}}, {"value copy", []string{"kind=BOOL", "number=0"}}, {"value n_jobs", []string{"kind=INT", "integer=2"}}}},
 		{"fft.fft", func() error {
 			_, err := FftFft(typedArray(1, 0), typedArray(1, 10), FftFftN(2), FftFftNorm("backward"), FftFftPairs(true))
 			return err
@@ -299,10 +298,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := ImageSplineFilter(typedArray(1, 0), ImageSplineFilterOrder(2))
 			return err
 		}, []typedLine{{"function image.spline_filter", nil}, {"array input", []string{"rank=1", "shape=3", "sum=6"}}, {"value order", []string{"kind=INT", "integer=2"}}}},
-		{"linalg.numeric_mode", func() error {
-			_, err := LinalgNumericMode()
-			return err
-		}, []typedLine{{"function linalg.numeric_mode", nil}}},
 		{"linalg.profile", func() error {
 			_, err := LinalgProfile()
 			return err

@@ -97,7 +97,7 @@ def ordered_fold(grads):
 
 # ------------------------------------------------------------ the fixed problem
 def build_problem(ml, args):
-    shape = ml.ByteLanguageModelConfig(batch=args.batch, length=args.length, d_model=args.d_model,
+    shape = ml.LanguageModelConfig(batch=args.batch, length=args.length, d_model=args.d_model,
                                        n_heads=args.heads, n_kv=args.kv, head_dim=args.d_model // args.heads,
                                        intermediate=args.ff, n_layers=args.layers, vocab_size=args.vocab)
     named = {}
@@ -112,7 +112,7 @@ def build_problem(ml, args):
     count = args.steps * args.shards * args.batch * (args.length + 1)
     ids = (np.frombuffer(_shake(f"par-lm-xvendor:{args.seed}:ids", 4 * count), dtype="<u4") % args.vocab)
     ids = ids.astype(np.int32).reshape(args.steps, args.shards, args.batch, args.length + 1)
-    seed = ml.SmallByteLanguageModelTrainer(named, data_schedule={"dataset": "par-lm-xvendor", "order": "sequential"},
+    seed = ml.LanguageModelTrainer(named, data_schedule={"dataset": "par-lm-xvendor", "order": "sequential"},
                                             shape=shape)
     return shape, seed.state_dict(), ids
 

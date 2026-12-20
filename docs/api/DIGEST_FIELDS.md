@@ -81,7 +81,6 @@ private fields a row names), under the class name followed by `#training`.
 | `DARTRegressor` | public fitted attributes | every public fitted attribute; plus `_bag_at`, `_KIND` |
 | `DBSCAN` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `metric`, `algorithm`, `components`, `core_sample_indices`, `core_labels`, `labels`, `eps`, `meta` |
 | `DRLearner` | public fitted attributes | every public fitted attribute |
-| `DampedETS` | public fitted attributes | every public fitted attribute; plus `_one`, `_y`, `_season` |
 | `DecisionTreeClassifier` | digest schema | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)`, `splitter` (when present) |
 | `DecisionTreeRegressor` | digest schema | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)`, `splitter` (when present) |
 | `DictionaryLearning` | public fitted attributes | every public fitted attribute; parameters `transform_algorithm`, `transform_n_nonzero_coefs`, `transform_alpha`, `split_sign`, `positive_code`, `transform_max_iter` |
@@ -240,7 +239,7 @@ private fields a row names), under the class name followed by `#training`.
 | `Sequential` | public fitted attributes | every public fitted attribute; plus `_layers`, `_sample_shape`, `_fit_loss`, `_y_1d`; `training_digest_` also `_fit_state`, `_curve`, `_fit_batch`, `_fit_shuffle`, `_target`, `_param_groups` |
 | `SimpleImputer` | public fitted attributes | every public fitted attribute; plus `_fill`, `_keep`, `_indicator` |
 | `SkewedChi2Sampler` | public fitted attributes | every public fitted attribute; plus `_random_weights`; parameters `skewedness` |
-| `SmallByteLanguageModelTrainer` | own walk | `parameters` (float32) and `shape` (the nine model dimensions and the chunked-head word), the same for a trainer and a model made by `for_inference`; training_digest_ (a trainer only): `completed_steps`, `m`, `v` |
+| `LanguageModelTrainer` | own walk | `parameters` (float32) and `shape` (the nine model dimensions and the chunked-head word), the same for a trainer and a model made by `for_inference`; training_digest_ (a trainer only): `completed_steps`, `m`, `v` |
 | `SparseCoder` | public fitted attributes | every public fitted attribute; parameters `transform_algorithm`, `transform_n_nonzero_coefs`, `transform_alpha`, `split_sign`, `positive_code`, `transform_max_iter` |
 | `SparsePCA` | public fitted attributes | every public fitted attribute; parameters `ridge_alpha` |
 | `SparseRandomProjection` | public fitted attributes | every public fitted attribute; plus `_rp_components` |

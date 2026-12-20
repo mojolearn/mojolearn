@@ -8,7 +8,7 @@ consumed, and a later freeze of the same version takes it when its key is equal,
 freeze's. `--redo <step>` and `--record-all` take nothing.
 
     part                   its key (what it consumed)                              carried when
-    column cuda, ptx, hip  column_key: the column's library set in the Linux       the key equals an earlier green
+    column cuda, hip       column_key: the column's library set in the Linux       the key equals an earlier green
     and metal              wheels by SHIPPED BYTES (its front, its units, every    freeze's, the kept evidence still
                            other file of mojolearn/lib/ of every wheel by wheel:   hashes the same, it ran on the gate's
                            sha256 each), its rows of columns.json and units.json,  GPU model with no owed lane
@@ -211,6 +211,14 @@ class Carry:
                     raise Failed("%s ships the packed set %s with no row in columns.json" % (platform, base))
                 for m in row.get("members") or []:
                     files[m["file"]] = m["sha256"]
+                    # THE TWO LAYERS for a packed library too (lane w521, 2026-12-20: the `identical` sets are packed
+                    # now, and a verification is bound to the library's CONTENT IDENTITY, tools/ops/
+                    # content_identity.py): the row carries each member's content identity, written at pack time from
+                    # the member's bytes and read back from the bytes by the wheel audit (capi_wheel.py pack_problems:
+                    # "content identity ... is not that of its bytes"), so a repack that changes only an identifier
+                    # moves no key, exactly as for a library shipped as a plain file
+                    if m.get("identity"):
+                        loaded[m["file"]] = m["identity"]
         cache[platform] = (stamp, files, (columns, units))
         return files, (columns, units)
 

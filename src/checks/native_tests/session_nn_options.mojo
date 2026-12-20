@@ -28,7 +28,7 @@ written out here in float64, forward and gradient:
  10 cross_entropy without ignore_index (code 28) and its weighted form (95): the code -100 refused, named with its
     position; then codes (0, 2, 1) with reduction='none' and the caller's own mean of the three losses:
     loss_i = -log_softmax(z)[i, c_i], dz = (softmax(z) - onehot(c)) / 3.
- 11 multi_head_attention with a value that is not the key (self-attention, one head, E = 2, no bias):
+ 11 multihead_attention with a value that is not the key (self-attention, one head, E = 2, no bias):
     Q = q Wq, K = q Wk, V = value Wv (the columns of in_proj_weight), P = softmax(Q K^T / sqrt(2)), y = P V Wo;
     the gradient of sum(y) with respect to value is P^T (1 Wo^T) Wv^T. Planted fault
     MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE[_HOST] (the key projected in place of the value) moves both.
@@ -459,9 +459,9 @@ def _case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: Int) rais
                     var dv = (P[u] + P[2 + u]) * dctx
                     dvalue[u * 2 + i] += dv * Wv[i * 2 + j]
         var got = values(s, y, d122)
-        _close(got, want, "multi_head_attention with a separate value")
+        _close(got, want, "multihead_attention with a separate value")
         var gv = gradient(s, hv, d122)
-        _close(gv, dvalue, "multi_head_attention: the gradient of the value")
+        _close(gv, dvalue, "multihead_attention: the gradient of the value")
         out.extend(got.copy())
         out.extend(gv.copy())
     return out^

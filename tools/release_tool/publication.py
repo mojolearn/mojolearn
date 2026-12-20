@@ -192,7 +192,7 @@ class Publication:
             raise Failed("the release ledger blocks publication: " + "; ".join(reasons)[:600])
         # THE RELEASE GATE over every device column (tools/ops/verdict_table.py release_gate): the evidence table of
         # exactly the frozen commit, with every native check, the C program's replay of every case, the nine
-        # languages' forms rows, every unit's verify on the CPU and the admitted columns cpu, metal, cuda, ptx and hip
+        # languages' forms rows, every unit's verify on the CPU and the admitted columns cpu, metal, cuda and hip
         # passed, and each language's install check of this release's package executed at the frozen commit over these
         # very wheels (verdict_table.install_gate with the digest of dist/linux/SHA256SUMS; AGENTS.md part 2 "One
         # install check per language at the release"; build-linux wrote the rows), the brew row of the macOS wheel
@@ -555,10 +555,10 @@ class Publication:
         return "main fast-forwarded to %s (the evidence commit of %s)" % (tip[:12], branch)
 
     def record_and_tag(self):
-        # THE RELEASE EVIDENCE SET (tools/release_evidence_set.py): the core records of the one verification (every
+        # THE RELEASE RECORD (tools/ops/verdict_table.py, docs/tests/latest/release/): the core records of the one verification (every
         # column's evidence document, the admission, the ledger, the references' summary), the audit, the sums and
         # the steps, at the one fixed directory, written only when the records still pass the ledger
-        import release_evidence_set as ES
+        import verdict_table as ES   # THE RELEASE RECORD (tools/ops is on sys.path: base)
         # (lane w501) in THE FROZEN TREE, on the freeze branch: the evidence commit's parent is the frozen commit, and a
         # commit on the release checkout's branch meanwhile changes nothing here; step_record then fast-forwards main to
         # this evidence commit (move_main)
@@ -632,8 +632,8 @@ class Publication:
             " (the records commit on the frozen %s)" % self.commit[:12] if target != self.commit else "")
 
     def evidence_context(self):
-        """tools/release_evidence_set.py's view of this release: the core records and what the steps left."""
-        import release_evidence_set as ES
+        """THE RELEASE RECORD's (tools/ops/verdict_table.py) view of this release: the core records and what the steps left."""
+        import verdict_table as ES   # THE RELEASE RECORD (tools/ops is on sys.path: base)
         refs_text = git("show", "%s:src/core/verify_references.json" % self.commit, check=False)
         refs = None
         if refs_text:

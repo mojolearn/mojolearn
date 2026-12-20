@@ -12,8 +12,7 @@ function varargout = permutation_test_score(varargin)
 %     random_state: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default 0).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     scoring: None, one scorer name, or a make_scorer specification (str|estimator|None, default null).
-%     fit_params: Accepted for compatibility; not passed to fit (dict|None, default null).
-%     params: Accepted for compatibility; not passed to fit (dict|None, default null).
+%     params: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (dict|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: score, permutation_scores, pvalue
 %

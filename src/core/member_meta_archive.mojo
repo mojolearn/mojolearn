@@ -2553,7 +2553,7 @@ def _put_value(mut s: _Settings, key: String, var value: SchemaValue):
 
 
 def _no_device_refused(s: _Settings) raises:
-    """Lane w90a-forward (L40S run 4: MCMC holding a NUTS, LanguageModelInference holding a ByteLanguageModelConfig,
+    """Lane w90a-forward (L40S run 4: MCMC holding a NUTS, LanguageModelInference holding a LanguageModelConfig,
     restored with MOJOLEARN_DEVICE_CPU): a load asked for a device of a class that takes no `device` parameter is
     refused in the plain format's words (core/archive_load_state.mojo `archive_load_state`: "takes no device; load it
     with MOJOLEARN_DEVICE_DEFAULT"), its nested states freed; was a `device` value put into its construction, refused as

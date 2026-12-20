@@ -2583,7 +2583,7 @@
    "fixture": "test_parity_device_words.py:74-92 (archive) metrics.trustworthiness, arguments None (checks-fn 955, 956)",
    "calls": [
     {
-     "function": "metrics.trustworthiness",
+     "function": "manifold.trustworthiness",
      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "X_embedded", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0.5, 5, 5.5]}],
      "values": [
       {
@@ -2597,7 +2597,7 @@
      }
     },
     {
-     "function": "metrics.trustworthiness",
+     "function": "manifold.trustworthiness",
      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "X_embedded", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0.5, 5, 5.5]}],
      "values": [
       {
@@ -2611,7 +2611,7 @@
      }
     },
     {
-     "function": "metrics.trustworthiness",
+     "function": "manifold.trustworthiness",
      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "X_embedded", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0.5, 5, 5.5]}],
      "values": [
       {
@@ -8943,11 +8943,11 @@
    ]
   },
   {
-   "name": "fn942_cross_vendor_fold_pair_device_words",
-   "fixture": "test_parity_device_words.py:250-326 (archive) cross_vendor.fold_pair(ones (2,) float32 x2) device words (checks-fn 942, 944)",
+   "name": "fn942_cross_vendor_ordered_fold_device_words",
+   "fixture": "test_parity_device_words.py:250-326 (archive) cross_vendor.ordered_fold([ones (2,) float32] x2) device words (was fold_pair, deleted by lane w520-d1) (checks-fn 942, 944)",
    "calls": [
     {
-     "function": "cross_vendor.fold_pair",
+     "function": "cross_vendor.ordered_fold",
      "values": [
       {
        "key": "device",
@@ -8957,7 +8957,7 @@
      ],
      "arrays": [
       {
-       "key": "total",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -8968,7 +8968,7 @@
        ]
       },
       {
-       "key": "shard",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -8984,7 +8984,7 @@
      }
     },
     {
-     "function": "cross_vendor.fold_pair",
+     "function": "cross_vendor.ordered_fold",
      "values": [
       {
        "key": "device",
@@ -8994,7 +8994,7 @@
      ],
      "arrays": [
       {
-       "key": "total",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9005,7 +9005,7 @@
        ]
       },
       {
-       "key": "shard",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9021,7 +9021,7 @@
      }
     },
     {
-     "function": "cross_vendor.fold_pair",
+     "function": "cross_vendor.ordered_fold",
      "values": [
       {
        "key": "device",
@@ -9031,7 +9031,7 @@
      ],
      "arrays": [
       {
-       "key": "total",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9042,7 +9042,7 @@
        ]
       },
       {
-       "key": "shard",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9058,7 +9058,7 @@
      }
     },
     {
-     "function": "cross_vendor.fold_pair",
+     "function": "cross_vendor.ordered_fold",
      "values": [
       {
        "key": "device",
@@ -9068,7 +9068,7 @@
      ],
      "arrays": [
       {
-       "key": "total",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9079,7 +9079,7 @@
        ]
       },
       {
-       "key": "shard",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9106,21 +9106,8 @@
   },
   {
    "name": "fn943_cross_vendor_digests_take_no_device",
-   "fixture": "test_parity_device_words.py:306-308 (archive) test_cross_vendor_digests_take_no_device: cross_vendor.state_hash and trainer_state_hash have no device keyword, so a device word given to them is refused (the C form of 'not in the signature') (checks-fn 943)",
+   "fixture": "test_parity_device_words.py:306-308 (archive) test_cross_vendor_digests_take_no_device: cross_vendor.state_hash has no device keyword (trainer_state_hash, its trainer form, was deleted by lane w520-d1), so a device word given to them is refused (the C form of 'not in the signature') (checks-fn 943)",
    "calls": [
-    {
-     "function": "cross_vendor.trainer_state_hash",
-     "values": [
-      {
-       "key": "device",
-       "kind": "str",
-       "text": "cpu"
-      }
-     ],
-     "refusal": {
-      "any": true
-     }
-    },
     {
      "function": "cross_vendor.state_hash",
      "values": [
@@ -12382,7 +12369,7 @@
      "as": "$r"
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",
@@ -12431,7 +12418,7 @@
      }
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",
@@ -12480,7 +12467,7 @@
      }
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",
@@ -13893,7 +13880,7 @@
      "as": "$r"
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",
@@ -13945,7 +13932,7 @@
   },
   {
    "name": "fn972_bpe_unknown_device_in_the_shared_words",
-   "fixture": "test_parity_device_words.py:509-545 (archive) test_bpe_unknown_device_is_refused_in_the_shared_words (identical libraries): BpeTokenizer(MISSING_FILE), BpeTokenizer.from_ranks_file(MISSING_FILE), BpeTokenizer.from_files(MISSING_FILE, MISSING_FILE) and BpeVocabularyTrainer(vocab_size=300) with device 'tpu' / 0 refused 'device must be ..., got ' (the from_token_bytes and trained.tokenizer arms pass a list of 256 byte strings: FORM NEEDED in the lane RESULT) (checks-fn 972)",
+   "fixture": "test_parity_device_words.py:509-545 (archive) test_bpe_unknown_device_is_refused_in_the_shared_words (identical libraries): BpeTokenizer(MISSING_FILE), BpeTokenizer.from_files(MISSING_FILE, MISSING_FILE) and BpeVocabularyTrainer(vocab_size=300) with device 'tpu' / 0 refused 'device must be ..., got ' (the from_token_bytes and trained.tokenizer arms pass a list of 256 byte strings: FORM NEEDED in the lane RESULT) (checks-fn 972)",
    "column": "identical",
    "calls": [
     {
@@ -13986,48 +13973,6 @@
       ]
      },
      "as": "$b",
-     "refusal": {
-      "contains": "device must be 'gpu', 'cpu' or None, got "
-     }
-    },
-    {
-     "make": {
-      "estimator": "BpeTokenizer.from_ranks_file",
-      "construct": [
-       {
-        "param": "path",
-        "kind": "str",
-        "value": "vdf-parallel-no-such-checkpoint.ckpt"
-       },
-       {
-        "param": "device",
-        "kind": "str",
-        "value": "tpu"
-       }
-      ]
-     },
-     "as": "$c",
-     "refusal": {
-      "contains": "device must be 'gpu', 'cpu' or None, got "
-     }
-    },
-    {
-     "make": {
-      "estimator": "BpeTokenizer.from_ranks_file",
-      "construct": [
-       {
-        "param": "path",
-        "kind": "str",
-        "value": "vdf-parallel-no-such-checkpoint.ckpt"
-       },
-       {
-        "param": "device",
-        "kind": "int",
-        "value": 0
-       }
-      ]
-     },
-     "as": "$d",
      "refusal": {
       "contains": "device must be 'gpu', 'cpu' or None, got "
      }
@@ -27700,7 +27645,7 @@
    "fixture": "test_parity_pmx_c6.py:46-60 (archive) test_expm_stack_and_limits: pharmacometrics.expm of a 17 x 17 zero matrix is admitted (the largest size; 18 x 18 is refused 'up to 17') (checks-fn 344; the stack, 18 x 18, square and NaN rows are function_conformance_parity_pmx.json's)",
    "calls": [
     {
-     "function": "pharmacometrics.expm",
+     "function": "linalg.expm",
      "arrays": [
       {
        "key": "A",
@@ -46668,11 +46613,11 @@
   },
   {
    "name": "py153_language_model_refusals_without_parameters",
-   "fixture": "test_parity_language_model.py:15-19, 70-79 (archive) test_refusals, the rows that need no parameter vector: LanguageModel(ByteLanguageModelConfig(batch=4, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32, n_layers=2, vocab_size=32)) with betas=0.9 ValueError; with parameters of 3 values ValueError (lane fix-convc: in C the vector travels by load_registry, the construction's second call, its DICT naming 'parameters': the schema's delivered form; the array at the make is refused by design); with no parameters, evaluate ValueError (no parameters yet). The old ids were a numpy draw: lcg ids in [0, 32) here. The dict config (TypeError) is the Python adapter's; a dict of named parameters and the next_tokens length rows need a parameter vector of config.n_total values: RUN OWED in the lane RESULT (checks-a missing-python 153)",
+   "fixture": "test_parity_language_model.py:15-19, 70-79 (archive) test_refusals, the rows that need no parameter vector: LanguageModel(LanguageModelConfig(batch=4, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32, n_layers=2, vocab_size=32)) with betas=0.9 ValueError; with parameters of 3 values ValueError (lane fix-convc: in C the vector travels by load_registry, the construction's second call, its DICT naming 'parameters': the schema's delivered form; the array at the make is refused by design); with no parameters, evaluate ValueError (no parameters yet). The old ids were a numpy draw: lcg ids in [0, 32) here. The dict config (TypeError) is the Python adapter's; a dict of named parameters and the next_tokens length rows need a parameter vector of config.n_total values: RUN OWED in the lane RESULT (checks-a missing-python 153)",
    "calls": [
     {
      "make": {
-      "estimator": "ByteLanguageModelConfig",
+      "estimator": "LanguageModelConfig",
       "construct": [
        {
         "param": "batch",

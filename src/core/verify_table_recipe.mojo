@@ -19,7 +19,7 @@ from core.verify_ask import verify_ask_at, verify_put_packed, verify_no_row, ver
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
 comptime VERIFY_RECIPE_LANE_COUNT = 0
 #: the rows' layout (core/verify_lane_decode.mojo VERIFY_LANE_LAYOUT: first in every row)
-comptime VERIFY_RECIPE_LANE_LAYOUT = 1557817123
+comptime VERIFY_RECIPE_LANE_LAYOUT = 2746358408
 comptime _P0: StaticString = ""
 
 

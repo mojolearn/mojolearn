@@ -103,15 +103,6 @@ const _F_causal_perfect_uplift_curve = _Function("causal.perfect_uplift_curve")
 const _F_causal_perfect_qini_curve = _Function("causal.perfect_qini_curve")
 const _F_causal_uplift_auc_score = _Function("causal.uplift_auc_score")
 const _F_causal_qini_auc_score = _Function("causal.qini_auc_score")
-const _F_compute_propensity_score = _Function("compute_propensity_score"; handles = Dict{String,Tuple{Int64,String}}("p_model" => (54, "p_model")))
-const _F_trim_propensity = _Function("trim_propensity")
-const _F_overlap_diagnostics = _Function("overlap_diagnostics")
-const _F_uplift_curve = _Function("uplift_curve")
-const _F_qini_curve = _Function("qini_curve")
-const _F_perfect_uplift_curve = _Function("perfect_uplift_curve")
-const _F_perfect_qini_curve = _Function("perfect_qini_curve")
-const _F_uplift_auc_score = _Function("uplift_auc_score")
-const _F_qini_auc_score = _Function("qini_auc_score")
 const _F_check = _Function("check"; lists = String["fit"])
 const _F_recipe = _Function("recipe")
 const _F_verification_check_model = _Function("verification.check_model")
@@ -141,9 +132,7 @@ const _F_covariance_ledoit_wolf_shrinkage = _Function("covariance.ledoit_wolf_sh
 const _F_covariance_oas = _Function("covariance.oas")
 const _F_covariance_log_likelihood = _Function("covariance.log_likelihood")
 const _F_cross_vendor_ordered_fold = _Function("cross_vendor.ordered_fold"; lists = String["gradients"])
-const _F_cross_vendor_fold_pair = _Function("cross_vendor.fold_pair")
 const _F_cross_vendor_state_hash = _Function("cross_vendor.state_hash"; lists = String["state"], named = String["state"])
-const _F_cross_vendor_trainer_state_hash = _Function("cross_vendor.trainer_state_hash")
 const _F_lu_factor = _Function("lu_factor")
 const _F_lu_solve = _Function("lu_solve")
 const _F_solve = _Function("solve")
@@ -155,6 +144,12 @@ const _F_diagnostics_activity_begin = _Function("diagnostics.activity_begin")
 const _F_diagnostics_activity_end = _Function("diagnostics.activity_end")
 const _F_diagnostics_mode_policy_mask = _Function("diagnostics.mode_policy_mask")
 const _F_ensemble_catboost_auto_learning_rate = _Function("ensemble.catboost_auto_learning_rate")
+const _F_feature_selection_f_classif = _Function("feature_selection.f_classif")
+const _F_feature_selection_chi2 = _Function("feature_selection.chi2")
+const _F_feature_selection_f_regression = _Function("feature_selection.f_regression")
+const _F_feature_selection_r_regression = _Function("feature_selection.r_regression")
+const _F_feature_selection_mutual_info_classif = _Function("feature_selection.mutual_info_classif"; position_params = String["discrete_features"])
+const _F_feature_selection_mutual_info_regression = _Function("feature_selection.mutual_info_regression"; position_params = String["discrete_features"])
 const _F_fft_fft = _Function("fft.fft")
 const _F_fft_ifft = _Function("fft.ifft")
 const _F_fft_rfft = _Function("fft.rfft")
@@ -196,7 +191,6 @@ const _F_image_spline_filter = _Function("image.spline_filter")
 const _F_image_spline_filter1d = _Function("image.spline_filter1d")
 const _F_image_resample_to_spacing = _Function("image.resample_to_spacing")
 const _F_linalg_matmul = _Function("linalg.matmul"; dst_of = Dict{String,String}("out" => "product"))
-const _F_linalg_numeric_mode = _Function("linalg.numeric_mode")
 const _F_linalg_profile = _Function("linalg.profile")
 const _F_linalg_require_identical = _Function("linalg.require_identical")
 const _F_linalg_to_bf16 = _Function("linalg.to_bf16")
@@ -218,8 +212,6 @@ const _F_linalg_fast_has_bf16 = _Function("linalg_fast.has_bf16")
 const _F_linalg_fast_to_bf16 = _Function("linalg_fast.to_bf16")
 const _F_linalg_fast_from_bf16 = _Function("linalg_fast.from_bf16")
 const _F_linalg_fast_matmul_bf16 = _Function("linalg_fast.matmul_bf16"; dst_of = Dict{String,String}("out" => "product"))
-const _F_matmul = _Function("matmul"; dst_of = Dict{String,String}("out" => "product"))
-const _F_SmallByteLanguageModelTrainer_parameter_registry = _Function("SmallByteLanguageModelTrainer.parameter_registry")
 const _F_LanguageModelTrainer_parameter_registry = _Function("LanguageModelTrainer.parameter_registry")
 const _F_lm_corpus_prepare = _Function("lm_corpus.prepare"; handles = Dict{String,Tuple{Int64,String}}("corpus" => (70, "")))
 const _F_lm_corpus_require_vocabulary = _Function("lm_corpus.require_vocabulary"; handles = Dict{String,Tuple{Int64,String}}("tokenizer" => (70, "tokenizer")))
@@ -231,7 +223,6 @@ const _F_models_tokenizer_pattern_name = _Function("models.tokenizer.pattern_nam
 const _F_models_tokenizer_pretokenize = _Function("models.tokenizer.pretokenize")
 const _F_lowbit_pack = _Function("lowbit.pack"; lists = String["weights"], named = String["weights"])
 const _F_lowbit_unpack = _Function("lowbit.unpack"; lists = String["weights"], named = String["weights"])
-const _F_lowbit_materialize = _Function("lowbit.materialize"; lists = String["weights"], named = String["weights"])
 const _F_lowbit_format_of = _Function("lowbit.format_of"; lists = String["weights"], named = String["weights"])
 const _F_lowbit_is_packed = _Function("lowbit.is_packed")
 const _F_lowbit_pack_one = _Function("lowbit.pack_one")
@@ -241,6 +232,7 @@ const _F_lowbit_BF16Weight = _Function("lowbit.BF16Weight")
 const _F_lowbit_Int8Weight = _Function("lowbit.Int8Weight")
 const _F_manifold_spectral_embedding = _Function("manifold.spectral_embedding")
 const _F_manifold_diffusion_pseudotime = _Function("manifold.diffusion_pseudotime"; position_params = String["root"])
+const _F_manifold_trustworthiness = _Function("manifold.trustworthiness")
 const _F_mcrisk_black_scholes = _Function("mcrisk.black_scholes")
 const _F_mcrisk_black_scholes_merton = _Function("mcrisk.black_scholes_merton")
 const _F_mcrisk_delta = _Function("mcrisk.delta")
@@ -335,7 +327,6 @@ const _F_metrics_mutual_info_score = _Function("metrics.mutual_info_score")
 const _F_metrics_rand_score = _Function("metrics.rand_score")
 const _F_metrics_silhouette_samples = _Function("metrics.silhouette_samples")
 const _F_metrics_silhouette_score = _Function("metrics.silhouette_score")
-const _F_metrics_trustworthiness = _Function("metrics.trustworthiness")
 const _F_metrics_v_measure_score = _Function("metrics.v_measure_score")
 const _F_metrics_balanced_accuracy_score = _Function("metrics.balanced_accuracy_score")
 const _F_metrics_class_likelihood_ratios = _Function("metrics.class_likelihood_ratios")
@@ -360,19 +351,19 @@ const _F_metrics_contingency_matrix = _Function("metrics.contingency_matrix")
 const _F_metrics_davies_bouldin_score = _Function("metrics.davies_bouldin_score")
 const _F_metrics_normalized_mutual_info_score = _Function("metrics.normalized_mutual_info_score")
 const _F_metrics_pair_confusion_matrix = _Function("metrics.pair_confusion_matrix")
+const _F_metrics_get_scorer_names = _Function("metrics.get_scorer_names")
+const _F_metrics_get_scorer = _Function("metrics.get_scorer"; handles = Dict{String,Tuple{Int64,String}}("scorer" => (57, "scoring")))
 const _F_model_selection_split_descriptor = _Function("model_selection.split_descriptor")
 const _F_model_selection_default_folds = _Function("model_selection.default_folds"; positions = String["train", "test"], sizes = String["test_ends", "train_ends"])
 const _F_model_selection_check_cv = _Function("model_selection.check_cv"; handles = Dict{String,Tuple{Int64,String}}("cv" => (57, "cv")))
 const _F_model_selection_train_test_split = _Function("model_selection.train_test_split"; lists = String["arrays"])
-const _F_model_selection_get_scorer_names = _Function("model_selection.get_scorer_names")
-const _F_model_selection_get_scorer = _Function("model_selection.get_scorer"; handles = Dict{String,Tuple{Int64,String}}("scorer" => (57, "scoring")))
 const _F_model_selection_scorer_call = _Function("model_selection.scorer_call")
+const _F_model_selection_cross_val_score = _Function("model_selection.cross_val_score")
 const _F_model_selection_cross_validate = _Function("model_selection.cross_validate"; positions = String["indices_train", "indices_test"], sizes = String["estimator_family", "indices_test_ends", "indices_train_ends"], state_rows = String["estimator"])
 const _F_model_selection_cross_val_predict = _Function("model_selection.cross_val_predict")
 const _F_model_selection_validation_curve = _Function("model_selection.validation_curve")
 const _F_model_selection_learning_curve = _Function("model_selection.learning_curve")
 const _F_model_selection_permutation_test_score = _Function("model_selection.permutation_test_score")
-const _F_cross_val_score = _Function("cross_val_score")
 const _F_verification_model = _Function("verification.model")
 const _F_neuralops_gcn_conv = _Function("neuralops.gcn_conv")
 const _F_neuralops_gcn_conv_backward = _Function("neuralops.gcn_conv_backward")
@@ -408,8 +399,6 @@ const _F_training_chunked_lm_head_loss = _Function("training.chunked_lm_head_los
 const _F_training_mlp_inference_sessions = _Function("training.mlp_inference_sessions"; lists = String["inputs"])
 const _F_training_residual_dropout = _Function("training.residual_dropout")
 const _F_training_residual_dropout_backward = _Function("training.residual_dropout_backward")
-const _F_training_numeric_mode_used = _Function("training.numeric_mode_used")
-const _F_training_vendor_used = _Function("training.vendor_used")
 const _F_clip_grad_norm_ = _Function("clip_grad_norm_"; lists = String["grads"])
 const _F_cross_entropy = _Function("cross_entropy")
 const _F_layer_norm_forward = _Function("layer_norm_forward")
@@ -468,8 +457,6 @@ const _F_pde_spectral_burgers = _Function("pde.spectral_burgers")
 const _F_pharmacometrics_simulate = _Function("pharmacometrics.simulate")
 const _F_pharmacometrics_vpc = _Function("pharmacometrics.vpc")
 const _F_pharmacometrics_npde = _Function("pharmacometrics.npde")
-const _F_pharmacometrics_expm = _Function("pharmacometrics.expm")
-const _F_pharmacometrics_expm_multiply = _Function("pharmacometrics.expm_multiply")
 const _F_pharmacometrics_read_nmtran = _Function("pharmacometrics.read_nmtran")
 const _F_pharmadev_nca = _Function("pharmadev.nca")
 const _F_pharmadev_bioequivalence = _Function("pharmadev.bioequivalence")
@@ -483,14 +470,18 @@ const _F_portfolio_min_cvar = _Function("portfolio.min_cvar")
 const _F_portfolio_cvar_efficient_return = _Function("portfolio.cvar_efficient_return")
 const _F_portfolio_cvar_efficient_risk = _Function("portfolio.cvar_efficient_risk")
 const _F_portfolio_cvar_efficient_frontier = _Function("portfolio.cvar_efficient_frontier")
-const _F_f_classif = _Function("f_classif")
-const _F_chi2 = _Function("chi2")
-const _F_f_regression = _Function("f_regression")
-const _F_r_regression = _Function("r_regression")
-const _F_mutual_info_classif = _Function("mutual_info_classif"; position_params = String["discrete_features"])
-const _F_mutual_info_regression = _Function("mutual_info_regression"; position_params = String["discrete_features"])
 const _F_rankdata = _Function("rankdata")
 const _F_rank_genes_groups = _Function("rank_genes_groups")
+const _F_preprocessing_scale = _Function("preprocessing.scale")
+const _F_preprocessing_minmax_scale = _Function("preprocessing.minmax_scale")
+const _F_preprocessing_maxabs_scale = _Function("preprocessing.maxabs_scale")
+const _F_preprocessing_robust_scale = _Function("preprocessing.robust_scale")
+const _F_preprocessing_normalize = _Function("preprocessing.normalize")
+const _F_preprocessing_binarize = _Function("preprocessing.binarize")
+const _F_preprocessing_power_transform = _Function("preprocessing.power_transform")
+const _F_preprocessing_quantile_transform = _Function("preprocessing.quantile_transform")
+const _F_preprocessing_label_binarize = _Function("preprocessing.label_binarize")
+const _F_preprocessing_add_dummy_feature = _Function("preprocessing.add_dummy_feature")
 const _F_verification_recipe = _Function("verification.recipe")
 const _F_resample_bootstrap = _Function("resample.bootstrap"; lists = String["data"])
 const _F_resample_permutation_test = _Function("resample.permutation_test")
@@ -606,7 +597,7 @@ const _F_verification_distributed_program = _Function("verification.distributed_
 const _F_verification_partitioned_program = _Function("verification.partitioned_program")
 const _F_verification_show_paths = _Function("verification.show_paths")
 # every function slot, found once by __init__ (src/Mojolearn.jl)
-const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_compute_propensity_score, _F_trim_propensity, _F_overlap_diagnostics, _F_uplift_curve, _F_qini_curve, _F_perfect_uplift_curve, _F_perfect_qini_curve, _F_uplift_auc_score, _F_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_fold_pair, _F_cross_vendor_state_hash, _F_cross_vendor_trainer_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_SmallByteLanguageModelTrainer_parameter_registry, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_scorer_call, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_verification_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_training_numeric_mode_used, _F_training_vendor_used, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths]
+const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths]
 
 """
     refine(dataset, queries, candidates; k, numeric_mode, metric, device, kwargs...)
@@ -669,154 +660,6 @@ Returns its output, or a NamedTuple of its outputs by name (distances, connectiv
 neighbors_graph(X; n_neighbors = Mojolearn._UNSET, method = Mojolearn._UNSET, n_lists = Mojolearn._UNSET, n_probes = Mojolearn._UNSET, random_state = Mojolearn._UNSET, set_op_mix_ratio = Mojolearn._UNSET, local_connectivity = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neighbors_graph, (X = X,), (n_neighbors = n_neighbors, method = method, n_lists = n_lists, n_probes = n_probes, random_state = random_state, set_op_mix_ratio = set_op_mix_ratio, local_connectivity = local_connectivity, numeric_mode = numeric_mode, device = device), kwargs)
 
 export neighbors_graph
-
-"""
-    compute_propensity_score(X, treatment; p_model, X_pred, treatment_pred, calibrate_p, clip_bounds, device, kwargs...)
-
-Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
-
-- `X`: an array (F32).
-- `treatment`: an array (F64).
-- `X_pred`: an array (F32), optional.
-- `treatment_pred`: an array (F32/F64/I32/I64), optional.
-- `p_model` (default `nothing`): The model to fit (a LogisticRegressionPropensityModel); None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds).
-- `calibrate_p` (default `false`): Must be False: True (an isotonic calibration) is refused.
-- `clip_bounds` (default `[0.001, 0.999]`): Bounds of the default model's scores, 0 < lower <= upper < 1.
-- `device` (default `nothing`): Where the model is fitted and scored: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (p, coef_, intercept_, n_iter_, n_features_in_, p_model).
-"""
-compute_propensity_score(X, treatment; p_model = Mojolearn._UNSET, X_pred = nothing, treatment_pred = nothing, calibrate_p = Mojolearn._UNSET, clip_bounds = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_compute_propensity_score, (X = X, treatment = treatment, X_pred = X_pred, treatment_pred = treatment_pred), (p_model = p_model, calibrate_p = calibrate_p, clip_bounds = clip_bounds, device = device), kwargs)
-
-export compute_propensity_score
-
-"""
-    trim_propensity(propensity; method, bounds, device, kwargs...)
-
-Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
-
-- `propensity`: an array (F64).
-- `method` (default `"crump"`): 'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`).
-- `bounds` (default `[0.1, 0.9]`): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds').
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (keep, band).
-"""
-trim_propensity(propensity; method = Mojolearn._UNSET, bounds = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_trim_propensity, (propensity = propensity,), (method = method, bounds = bounds, device = device), kwargs)
-
-export trim_propensity
-
-"""
-    overlap_diagnostics(treatment, propensity; X, device, kwargs...)
-
-Overlap and balance diagnostics of a propensity score, as an OverlapResult.
-
-- `X`: an array (F32), optional.
-- `treatment`: an array (F64).
-- `propensity`: an array (F64).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (propensity_min, propensity_max, propensity_mean, common_support, n_outside_support, effective_sample_size, smd_unweighted, smd_weighted).
-"""
-overlap_diagnostics(treatment, propensity; X = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_overlap_diagnostics, (X = X, treatment = treatment, propensity = propensity), (device = device,), kwargs)
-
-export overlap_diagnostics
-
-"""
-    uplift_curve(y_true, uplift, treatment; device, kwargs...)
-
-The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
-
-- `y_true`: an array (F64).
-- `uplift`: an array (F64).
-- `treatment`: an array (F64).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (x, y).
-"""
-uplift_curve(y_true, uplift, treatment; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_uplift_curve, (y_true = y_true, uplift = uplift, treatment = treatment), (device = device,), kwargs)
-
-export uplift_curve
-
-"""
-    qini_curve(y_true, uplift, treatment; device, kwargs...)
-
-The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
-
-- `y_true`: an array (F64).
-- `uplift`: an array (F64).
-- `treatment`: an array (F64).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (x, y).
-"""
-qini_curve(y_true, uplift, treatment; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_qini_curve, (y_true = y_true, uplift = uplift, treatment = treatment), (device = device,), kwargs)
-
-export qini_curve
-
-"""
-    perfect_uplift_curve(y_true, treatment; device, kwargs...)
-
-The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
-
-- `y_true`: an array (F64).
-- `treatment`: an array (F64).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (x, y).
-"""
-perfect_uplift_curve(y_true, treatment; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_perfect_uplift_curve, (y_true = y_true, treatment = treatment), (device = device,), kwargs)
-
-export perfect_uplift_curve
-
-"""
-    perfect_qini_curve(y_true, treatment; negative_effect, device, kwargs...)
-
-The Qini curve of the perfect ranking.
-
-- `y_true`: an array (F64).
-- `treatment`: an array (F64).
-- `negative_effect` (default `true`): Whether the perfect ranking allows negative effects (any truthy value counts as True).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (x, y).
-"""
-perfect_qini_curve(y_true, treatment; negative_effect = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_perfect_qini_curve, (y_true = y_true, treatment = treatment), (negative_effect = negative_effect, device = device), kwargs)
-
-export perfect_qini_curve
-
-"""
-    uplift_auc_score(y_true, uplift, treatment; device, kwargs...)
-
-The area under the uplift curve, normalized by the perfect curve's.
-
-- `y_true`: an array (F64).
-- `uplift`: an array (F64).
-- `treatment`: an array (F64).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (score).
-"""
-uplift_auc_score(y_true, uplift, treatment; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_uplift_auc_score, (y_true = y_true, uplift = uplift, treatment = treatment), (device = device,), kwargs)
-
-export uplift_auc_score
-
-"""
-    qini_auc_score(y_true, uplift, treatment; negative_effect, device, kwargs...)
-
-The area under the Qini curve, normalized by the perfect Qini curve's.
-
-- `y_true`: an array (F64).
-- `uplift`: an array (F64).
-- `treatment`: an array (F64).
-- `negative_effect` (default `true`): Whether the perfect Qini ranking allows negative effects (Python's truthiness).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (score).
-"""
-qini_auc_score(y_true, uplift, treatment; negative_effect = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_qini_auc_score, (y_true = y_true, uplift = uplift, treatment = treatment), (negative_effect = negative_effect, device = device), kwargs)
-
-export qini_auc_score
 
 """
     check(X; estimator, method, fit, fit_both, max_rows, library, result_class, kwargs...)
@@ -1338,41 +1181,9 @@ co_occurrence(coords, clusters; interval = Mojolearn._UNSET, n_splits = Mojolear
 export co_occurrence
 
 """
-    matmul(a, b; transpose_a, transpose_b, out, identical, device, kwargs...)
-
-Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
-
-- `a`: an array (F32/I32/I64/BF16/I8).
-- `b`: an array (F32/I32/I64/BF16/I8).
-- `transpose_a` (default `false`): The stored a is the transpose of the left operand (OP_TN).
-- `transpose_b` (default `false`): The stored b is the transpose of the right operand (OP_NT); both flags together are refused.
-- `out` (default `nothing`): The destination buffer the product is written into.
-- `identical` (default `true`): Require the identical build (refused in another); False uses this library's build with no identity claim.
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (product).
-"""
-matmul(a, b; transpose_a = Mojolearn._UNSET, transpose_b = Mojolearn._UNSET, out = nothing, identical = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_matmul, (a = a, b = b), (transpose_a = transpose_a, transpose_b = transpose_b, out = out, identical = identical, device = device), kwargs)
-
-export matmul
-
-"""
-    SmallByteLanguageModelTrainer_parameter_registry(; shape, kwargs...)
-
-Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor. Its core name is `SmallByteLanguageModelTrainer.parameter_registry`.
-
-- `shape` (default `nothing`): Model dimensions (a ByteLanguageModelConfig); None uses the defaults.
-
-Returns its output, or a NamedTuple of its outputs by name (registry).
-"""
-SmallByteLanguageModelTrainer_parameter_registry(; shape = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_SmallByteLanguageModelTrainer_parameter_registry, NamedTuple(), (shape = shape,), kwargs)
-
-export SmallByteLanguageModelTrainer_parameter_registry
-
-"""
     LanguageModelTrainer_parameter_registry(; shape, kwargs...)
 
-Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry). Its core name is `LanguageModelTrainer.parameter_registry`.
+Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor. Its core name is `LanguageModelTrainer.parameter_registry`.
 
 - `shape` (default `nothing`): Model dimensions (a LanguageModelConfig); None uses the defaults.
 
@@ -1381,27 +1192,6 @@ Returns its output, or a NamedTuple of its outputs by name (registry).
 LanguageModelTrainer_parameter_registry(; shape = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_LanguageModelTrainer_parameter_registry, NamedTuple(), (shape = shape,), kwargs)
 
 export LanguageModelTrainer_parameter_registry
-
-"""
-    cross_val_score(X, y; estimator, cv, scoring, groups, n_jobs, error_score, device, kwargs...)
-
-Evaluate an estimator by cross-validation and return one score per fold.
-
-- `X`: an array (F32).
-- `y`: an array (labels).
-- `groups`: an array (F32/F64/I32/I64), optional.
-- `estimator` (required): An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted).
-- `cv` (default `nothing`): None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state handle).
-- `scoring` (default `nothing`): None (the estimator's score), a scorer name, or a make_scorer specification (a state handle).
-- `n_jobs` (default `nothing`): The most fits that run at once; None uses every core. The results do not depend on it.
-- `error_score` (default `"raise"`): 'raise' propagates a fit or score error; a number is recorded as that fold's score.
-- `device` (default `nothing`): Where the computation runs: None uses this library's column (the estimator's fits run where its own device says).
-
-Returns its output, or a NamedTuple of its outputs by name (scores).
-"""
-cross_val_score(X, y; estimator, cv = Mojolearn._UNSET, scoring = Mojolearn._UNSET, groups = nothing, n_jobs = Mojolearn._UNSET, error_score = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cross_val_score, (X = X, y = y, groups = groups), (estimator = estimator, cv = cv, scoring = scoring, n_jobs = n_jobs, error_score = error_score, device = device), kwargs)
-
-export cross_val_score
 
 """
     import_model(; source, shapes, numeric_mode, device, kwargs...)
@@ -1500,110 +1290,6 @@ Returns its output, or a NamedTuple of its outputs by name (dx, dweight, dbias).
 layer_norm_backward(dy, x; normalized_shape = Mojolearn._UNSET, weight = nothing, bias = nothing, eps = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_layer_norm_backward, (dy = dy, x = x, weight = weight, bias = bias), (normalized_shape = normalized_shape, eps = eps, numeric_mode = numeric_mode, device = device), kwargs)
 
 export layer_norm_backward
-
-"""
-    f_classif(X, y; device, kwargs...)
-
-ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
-
-- `X`: an array (F32).
-- `y`: an array (labels/text).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (f_statistic, p_values).
-"""
-f_classif(X, y; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_f_classif, (X = X, y = y), (device = device,), kwargs)
-
-export f_classif
-
-"""
-    chi2(X, y; device, kwargs...)
-
-Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
-
-- `X`: an array (F32).
-- `y`: an array (labels/text).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (chi2, p_values).
-"""
-chi2(X, y; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chi2, (X = X, y = y), (device = device,), kwargs)
-
-export chi2
-
-"""
-    f_regression(X, y; center, force_finite, device, kwargs...)
-
-F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
-
-- `X`: an array (F32).
-- `y`: an array (F32).
-- `center` (default `true`): Center X and y before computing the correlation (any value, by its truth).
-- `force_finite` (default `true`): Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0.
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (f_statistic, p_values).
-"""
-f_regression(X, y; center = Mojolearn._UNSET, force_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_f_regression, (X = X, y = y), (center = center, force_finite = force_finite, device = device), kwargs)
-
-export f_regression
-
-"""
-    r_regression(X, y; center, force_finite, device, kwargs...)
-
-Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
-
-- `X`: an array (F32).
-- `y`: an array (F32).
-- `center` (default `true`): Center X and y before computing the correlation.
-- `force_finite` (default `true`): A constant feature or target gives a correlation of 0; with False it gives NaN.
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (correlation).
-"""
-r_regression(X, y; center = Mojolearn._UNSET, force_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_r_regression, (X = X, y = y), (center = center, force_finite = force_finite, device = device), kwargs)
-
-export r_regression
-
-"""
-    mutual_info_classif(X, y; discrete_features, n_neighbors, copy, random_state, n_jobs, device, kwargs...)
-
-Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
-
-- `X`: an array (F32).
-- `y`: an array (labels/text).
-- `discrete_features` (default `"auto"`): 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries).
-- `n_neighbors` (default `3`): Number of neighbors of the continuous estimator, 1 to 32 (int() of the value).
-- `copy` (default `true`): Accepted for scikit-learn compatibility (X is never modified).
-- `random_state` (default `nothing`): Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility (every core of the device is used).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (mi).
-"""
-mutual_info_classif(X, y; discrete_features = Mojolearn._UNSET, n_neighbors = Mojolearn._UNSET, copy = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mutual_info_classif, (X = X, y = y), (discrete_features = discrete_features, n_neighbors = n_neighbors, copy = copy, random_state = random_state, n_jobs = n_jobs, device = device), kwargs)
-
-export mutual_info_classif
-
-"""
-    mutual_info_regression(X, y; discrete_features, n_neighbors, copy, random_state, n_jobs, device, kwargs...)
-
-Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
-
-- `X`: an array (F32).
-- `y`: an array (F32).
-- `discrete_features` (default `"auto"`): 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries).
-- `n_neighbors` (default `3`): Number of neighbors, 1 to 32 (int() of the value).
-- `copy` (default `true`): Accepted for scikit-learn compatibility (X is never modified).
-- `random_state` (default `nothing`): Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility.
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (mi).
-"""
-mutual_info_regression(X, y; discrete_features = Mojolearn._UNSET, n_neighbors = Mojolearn._UNSET, copy = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mutual_info_regression, (X = X, y = y), (discrete_features = discrete_features, n_neighbors = n_neighbors, copy = copy, random_state = random_state, n_jobs = n_jobs, device = device), kwargs)
-
-export mutual_info_regression
 
 """
     rankdata(a; method, axis, nan_policy, device, kwargs...)
@@ -4038,39 +3724,16 @@ Returns its output, or a NamedTuple of its outputs by name (total).
 ordered_fold(; gradients = nothing, prefix = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cross_vendor_ordered_fold, (gradients = gradients, prefix = prefix), (device = device,), kwargs)
 
 """
-    fold_pair(total, shard; device, kwargs...)
+    state_hash(; state, trainer, kwargs...)
 
-Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
+SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
 
-- `total`: an array (F32).
-- `shard`: an array (F32).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column; every column returns the same bits.
-
-Returns its output, or a NamedTuple of its outputs by name (total).
-"""
-fold_pair(total, shard; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cross_vendor_fold_pair, (total = total, shard = shard), (device = device,), kwargs)
-
-"""
-    state_hash(state; kwargs...)
-
-SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
-
-- `state`: a list of arrays (F32/F64/I32/I64/U8).
+- `state`: a list of arrays (F32/F64/I32/I64/U8), optional.
+- `trainer` (default `nothing`): The trainer whose current state is hashed instead of a state dict (its session opens if it has not yet); give state or trainer, not both.
 
 Returns its output, or a NamedTuple of its outputs by name (sha256).
 """
-state_hash(state; kwargs...) = Mojolearn._function_call(Mojolearn._F_cross_vendor_state_hash, (state = state,), NamedTuple(), kwargs)
-
-"""
-    trainer_state_hash(; trainer, kwargs...)
-
-SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
-
-- `trainer` (required): The trainer whose state is hashed (its session opens if it has not yet).
-
-Returns its output, or a NamedTuple of its outputs by name (sha256).
-"""
-trainer_state_hash(; trainer, kwargs...) = Mojolearn._function_call(Mojolearn._F_cross_vendor_trainer_state_hash, NamedTuple(), (trainer = trainer,), kwargs)
+state_hash(; state = nothing, trainer = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cross_vendor_state_hash, (state = state,), (trainer = trainer,), kwargs)
 
 end # @eval CrossVendor
 
@@ -4127,6 +3790,102 @@ Returns its output, or a NamedTuple of its outputs by name (learning_rate, has_r
 catboost_auto_learning_rate(; loss, n_rows, iterations, use_best_model, boost_from_average, table = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ensemble_catboost_auto_learning_rate, NamedTuple(), (loss = loss, n_rows = n_rows, iterations = iterations, use_best_model = use_best_model, boost_from_average = boost_from_average, table = table), kwargs)
 
 end # @eval Ensemble
+
+@eval FeatureSelection begin
+
+"""
+    f_classif(X, y; device, kwargs...)
+
+ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
+
+- `X`: an array (F32).
+- `y`: an array (labels/text).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (f_statistic, p_values).
+"""
+f_classif(X, y; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_feature_selection_f_classif, (X = X, y = y), (device = device,), kwargs)
+
+"""
+    chi2(X, y; device, kwargs...)
+
+Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
+
+- `X`: an array (F32).
+- `y`: an array (labels/text).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (chi2, p_values).
+"""
+chi2(X, y; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_feature_selection_chi2, (X = X, y = y), (device = device,), kwargs)
+
+"""
+    f_regression(X, y; center, force_finite, device, kwargs...)
+
+F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
+
+- `X`: an array (F32).
+- `y`: an array (F32).
+- `center` (default `true`): Center X and y before computing the correlation (any value, by its truth).
+- `force_finite` (default `true`): Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (f_statistic, p_values).
+"""
+f_regression(X, y; center = Mojolearn._UNSET, force_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_feature_selection_f_regression, (X = X, y = y), (center = center, force_finite = force_finite, device = device), kwargs)
+
+"""
+    r_regression(X, y; center, force_finite, device, kwargs...)
+
+Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
+
+- `X`: an array (F32).
+- `y`: an array (F32).
+- `center` (default `true`): Center X and y before computing the correlation.
+- `force_finite` (default `true`): A constant feature or target gives a correlation of 0; with False it gives NaN.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (correlation).
+"""
+r_regression(X, y; center = Mojolearn._UNSET, force_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_feature_selection_r_regression, (X = X, y = y), (center = center, force_finite = force_finite, device = device), kwargs)
+
+"""
+    mutual_info_classif(X, y; discrete_features, n_neighbors, copy, random_state, n_jobs, device, kwargs...)
+
+Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
+
+- `X`: an array (F32).
+- `y`: an array (labels/text).
+- `discrete_features` (default `"auto"`): 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries).
+- `n_neighbors` (default `3`): Number of neighbors of the continuous estimator, 1 to 32 (int() of the value).
+- `copy` (default `true`): Accepted for scikit-learn compatibility (X is never modified).
+- `random_state` (default `nothing`): Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility (every core of the device is used).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (mi).
+"""
+mutual_info_classif(X, y; discrete_features = Mojolearn._UNSET, n_neighbors = Mojolearn._UNSET, copy = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_feature_selection_mutual_info_classif, (X = X, y = y), (discrete_features = discrete_features, n_neighbors = n_neighbors, copy = copy, random_state = random_state, n_jobs = n_jobs, device = device), kwargs)
+
+"""
+    mutual_info_regression(X, y; discrete_features, n_neighbors, copy, random_state, n_jobs, device, kwargs...)
+
+Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
+
+- `X`: an array (F32).
+- `y`: an array (F32).
+- `discrete_features` (default `"auto"`): 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries).
+- `n_neighbors` (default `3`): Number of neighbors, 1 to 32 (int() of the value).
+- `copy` (default `true`): Accepted for scikit-learn compatibility (X is never modified).
+- `random_state` (default `nothing`): Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (mi).
+"""
+mutual_info_regression(X, y; discrete_features = Mojolearn._UNSET, n_neighbors = Mojolearn._UNSET, copy = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_feature_selection_mutual_info_regression, (X = X, y = y), (discrete_features = discrete_features, n_neighbors = n_neighbors, copy = copy, random_state = random_state, n_jobs = n_jobs, device = device), kwargs)
+
+end # @eval FeatureSelection
 
 @eval Fft begin
 
@@ -4602,16 +4361,6 @@ Returns its output, or a NamedTuple of its outputs by name (product).
 matmul(a, b; transpose_a = Mojolearn._UNSET, transpose_b = Mojolearn._UNSET, out = nothing, identical = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_matmul, (a = a, b = b), (transpose_a = transpose_a, transpose_b = transpose_b, out = out, identical = identical, device = device), kwargs)
 
 """
-    numeric_mode(; kwargs...)
-
-The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
-
-
-Returns its output, or a NamedTuple of its outputs by name (numeric_mode).
-"""
-numeric_mode(; kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_numeric_mode, NamedTuple(), NamedTuple(), kwargs)
-
-"""
     profile(; kwargs...)
 
 The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
@@ -5036,19 +4785,6 @@ Returns its output, or a NamedTuple of its outputs by name (weights, format).
 unpack(; weights = nothing, what = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_unpack, (weights = weights,), (what = what, device = device), kwargs)
 
 """
-    materialize(; weights, what, device, kwargs...)
-
-lowbit.unpack under its other name (the same function).
-
-- `weights`: a list of arrays (F32/F64/I32/I64/U8/BF16/I8), optional.
-- `what` (default `"weights"`): A name for error messages (Python reads none here).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (weights, format).
-"""
-materialize(; weights = nothing, what = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_materialize, (weights = weights,), (what = what, device = device), kwargs)
-
-"""
     format_of(; weights, kwargs...)
 
 The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
@@ -5168,6 +4904,22 @@ Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (
 Returns its output, or a NamedTuple of its outputs by name (pseudotime).
 """
 diffusion_pseudotime(; diffmap, root, n_dcs = Mojolearn._UNSET, n_branchings = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_diffusion_pseudotime, NamedTuple(), (diffmap = diffmap, root = root, n_dcs = n_dcs, n_branchings = n_branchings, device = device), kwargs)
+
+"""
+    trustworthiness(X, X_embedded; n_neighbors, metric, batch_size, device, kwargs...)
+
+How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
+
+- `X`: an array (F32).
+- `X_embedded`: an array (F32).
+- `n_neighbors` (default `5`): The neighbourhood size.
+- `metric` (default `"euclidean"`): 'euclidean' only.
+- `batch_size` (default `512`): Rows per k-NN batch (at least 1).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (score).
+"""
+trustworthiness(X, X_embedded; n_neighbors = Mojolearn._UNSET, metric = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_trustworthiness, (X = X, X_embedded = X_embedded), (n_neighbors = n_neighbors, metric = metric, batch_size = batch_size, device = device), kwargs)
 
 end # @eval Manifold
 
@@ -6466,12 +6218,12 @@ Returns its output, or a NamedTuple of its outputs by name (roc_auc, average_pre
 ranking_report(y_true, y_score; pos_label = Mojolearn._UNSET, sample_weight = nothing, include_curves = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_ranking_report, (y_true = y_true, y_score = y_score, sample_weight = sample_weight), (pos_label = pos_label, include_curves = include_curves, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
-    log_loss(y_true, y_pred; normalize, sample_weight, labels, numeric_mode, device, kwargs...)
+    log_loss(y_true, y_proba; normalize, sample_weight, labels, numeric_mode, device, kwargs...)
 
 Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
 
 - `y_true`: an array (labels).
-- `y_pred`: an array (F32).
+- `y_proba`: an array (F32).
 - `labels`: an array (labels), optional.
 - `sample_weight`: an array (F32), optional.
 - `normalize` (default `true`): True: the mean loss per sample; False: the sum (a bool only).
@@ -6480,7 +6232,7 @@ Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for
 
 Returns its output, or a NamedTuple of its outputs by name (loss).
 """
-log_loss(y_true, y_pred; normalize = Mojolearn._UNSET, sample_weight = nothing, labels = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_log_loss, (y_true = y_true, y_pred = y_pred, labels = labels, sample_weight = sample_weight), (normalize = normalize, numeric_mode = numeric_mode, device = device), kwargs)
+log_loss(y_true, y_proba; normalize = Mojolearn._UNSET, sample_weight = nothing, labels = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_log_loss, (y_true = y_true, y_proba = y_proba, labels = labels, sample_weight = sample_weight), (normalize = normalize, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     accuracy_score(y_true, y_pred; normalize, sample_weight, numeric_mode, device, kwargs...)
@@ -6648,18 +6400,17 @@ Returns its output, or a NamedTuple of its outputs by name (score).
 entropy(clustering; base = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_entropy, (clustering = clustering,), (base = base, device = device), kwargs)
 
 """
-    fowlkes_mallows_score(labels_true, labels_pred; sparse, device, kwargs...)
+    fowlkes_mallows_score(labels_true, labels_pred; device, kwargs...)
 
 Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).
 
 - `labels_true`: an array (labels).
 - `labels_pred`: an array (labels).
-- `sparse` (default `"deprecated"`): Deprecated in scikit-learn; anything but 'deprecated' is refused.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (score).
 """
-fowlkes_mallows_score(labels_true, labels_pred; sparse = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_fowlkes_mallows_score, (labels_true = labels_true, labels_pred = labels_pred), (sparse = sparse, device = device), kwargs)
+fowlkes_mallows_score(labels_true, labels_pred; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_fowlkes_mallows_score, (labels_true = labels_true, labels_pred = labels_pred), (device = device,), kwargs)
 
 """
     homogeneity_completeness_v_measure(labels_true, labels_pred; beta, device, kwargs...)
@@ -6759,22 +6510,6 @@ Mean silhouette coefficient (scikit-learn's silhouette_score).
 Returns its output, or a NamedTuple of its outputs by name (score).
 """
 silhouette_score(X, labels; metric = Mojolearn._UNSET, sample_size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, chunksize = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_silhouette_score, (X = X, labels = labels), (metric = metric, sample_size = sample_size, random_state = random_state, chunksize = chunksize, device = device), kwargs)
-
-"""
-    trustworthiness(X, X_embedded; n_neighbors, metric, batch_size, device, kwargs...)
-
-How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
-
-- `X`: an array (F32).
-- `X_embedded`: an array (F32).
-- `n_neighbors` (default `5`): The neighbourhood size.
-- `metric` (default `"euclidean"`): 'euclidean' only.
-- `batch_size` (default `512`): Rows per k-NN batch (at least 1).
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (score).
-"""
-trustworthiness(X, X_embedded; n_neighbors = Mojolearn._UNSET, metric = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_trustworthiness, (X = X, X_embedded = X_embedded), (n_neighbors = n_neighbors, metric = metric, batch_size = batch_size, device = device), kwargs)
 
 """
     v_measure_score(labels_true, labels_pred; beta, device, kwargs...)
@@ -7175,6 +6910,27 @@ Returns its output, or a NamedTuple of its outputs by name (matrix).
 """
 pair_confusion_matrix(labels_true, labels_pred; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_pair_confusion_matrix, (labels_true = labels_true, labels_pred = labels_pred), (numeric_mode = numeric_mode, device = device), kwargs)
 
+"""
+    get_scorer_names(; kwargs...)
+
+The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+
+
+Returns its output, or a NamedTuple of its outputs by name (names).
+"""
+get_scorer_names(; kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_get_scorer_names, NamedTuple(), NamedTuple(), kwargs)
+
+"""
+    get_scorer(; scoring, kwargs...)
+
+The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
+
+- `scoring` (required): A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score).
+
+Returns its output, or a NamedTuple of its outputs by name (scorer).
+"""
+get_scorer(; scoring, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_get_scorer, NamedTuple(), (scoring = scoring,), kwargs)
+
 end # @eval Metrics
 
 @eval ModelSelection begin
@@ -7243,27 +6999,6 @@ Returns its output, or a NamedTuple of its outputs by name (train, test).
 train_test_split(arrays; test_size = Mojolearn._UNSET, train_size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, shuffle = Mojolearn._UNSET, stratify = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_train_test_split, (arrays = arrays, stratify = stratify), (test_size = test_size, train_size = train_size, random_state = random_state, shuffle = shuffle, device = device), kwargs)
 
 """
-    get_scorer_names(; kwargs...)
-
-The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
-
-
-Returns its output, or a NamedTuple of its outputs by name (names).
-"""
-get_scorer_names(; kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_get_scorer_names, NamedTuple(), NamedTuple(), kwargs)
-
-"""
-    get_scorer(; scoring, kwargs...)
-
-The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
-
-- `scoring` (required): A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score).
-
-Returns its output, or a NamedTuple of its outputs by name (scorer).
-"""
-get_scorer(; scoring, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_get_scorer, NamedTuple(), (scoring = scoring,), kwargs)
-
-"""
     scorer_call(X, y; scoring, estimator, sample_weight, device, kwargs...)
 
 Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
@@ -7280,7 +7015,29 @@ Returns its output, or a NamedTuple of its outputs by name (score).
 scorer_call(X, y; scoring, estimator, sample_weight = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_scorer_call, (X = X, y = y, sample_weight = sample_weight), (scoring = scoring, estimator = estimator, device = device), kwargs)
 
 """
-    cross_validate(X; estimator, y, groups, scoring, cv, n_jobs, return_train_score, return_estimator, return_indices, error_score, device, kwargs...)
+    cross_val_score(X, y; estimator, groups, scoring, cv, n_jobs, verbose, params, pre_dispatch, error_score, device, kwargs...)
+
+Evaluate an estimator by cross-validation and return one score per fold.
+
+- `X`: an array (F32).
+- `y`: an array (labels).
+- `groups`: an array (F32/F64/I32/I64), optional.
+- `estimator` (required): An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted).
+- `scoring` (default `nothing`): None (the estimator's score), a scorer name, or a make_scorer specification (a state handle).
+- `cv` (default `nothing`): None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state handle).
+- `n_jobs` (default `nothing`): The most fits that run at once; None uses every core. The results do not depend on it.
+- `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
+- `params` (default `nothing`): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+- `pre_dispatch` (default `"2*n_jobs"`): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
+- `error_score` (default `nothing`): 'raise' propagates a fit or score error; a number is recorded as that fold's score; not given: nan (scikit-learn's default).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column (the estimator's fits run where its own device says).
+
+Returns its output, or a NamedTuple of its outputs by name (scores).
+"""
+cross_val_score(X, y; estimator, groups = nothing, scoring = Mojolearn._UNSET, cv = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, verbose = Mojolearn._UNSET, params = Mojolearn._UNSET, pre_dispatch = Mojolearn._UNSET, error_score = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_cross_val_score, (X = X, y = y, groups = groups), (estimator = estimator, scoring = scoring, cv = cv, n_jobs = n_jobs, verbose = verbose, params = params, pre_dispatch = pre_dispatch, error_score = error_score, device = device), kwargs)
+
+"""
+    cross_validate(X; estimator, y, groups, scoring, cv, n_jobs, verbose, params, pre_dispatch, return_train_score, return_estimator, return_indices, error_score, device, kwargs...)
 
 Evaluate one or more scores by cross-validation, with fit and score times.
 
@@ -7291,6 +7048,9 @@ Evaluate one or more scores by cross-validation, with fit and score times.
 - `scoring` (default `nothing`): None, a scorer name, several names joined by chr(31) (Python's list of names: fields test_<name>), or a make_scorer specification.
 - `cv` (default `nothing`): None (five folds), an int, or a splitter (a state handle).
 - `n_jobs` (default `nothing`): The most fits that run at once; None uses every core.
+- `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
+- `params` (default `nothing`): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+- `pre_dispatch` (default `"2*n_jobs"`): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
 - `return_train_score` (default `false`): Also score each fold's training rows (train_<name>).
 - `return_estimator` (default `false`): Return each fold's fitted estimator (field estimator: state handles the caller owns, 0 for a failed fit; estimator_family their family).
 - `return_indices` (default `false`): Return each fold's train and test rows (indices_train / indices_test end to end, with each fold's end).
@@ -7299,10 +7059,10 @@ Evaluate one or more scores by cross-validation, with fit and score times.
 
 Returns its output, or a NamedTuple of its outputs by name (fit_time, score_time, test_score, train_score, estimator, indices_train, indices_test).
 """
-cross_validate(X; estimator, y = nothing, groups = nothing, scoring = Mojolearn._UNSET, cv = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, return_train_score = Mojolearn._UNSET, return_estimator = Mojolearn._UNSET, return_indices = Mojolearn._UNSET, error_score = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_cross_validate, (X = X, y = y, groups = groups), (estimator = estimator, scoring = scoring, cv = cv, n_jobs = n_jobs, return_train_score = return_train_score, return_estimator = return_estimator, return_indices = return_indices, error_score = error_score, device = device), kwargs)
+cross_validate(X; estimator, y = nothing, groups = nothing, scoring = Mojolearn._UNSET, cv = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, verbose = Mojolearn._UNSET, params = Mojolearn._UNSET, pre_dispatch = Mojolearn._UNSET, return_train_score = Mojolearn._UNSET, return_estimator = Mojolearn._UNSET, return_indices = Mojolearn._UNSET, error_score = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_cross_validate, (X = X, y = y, groups = groups), (estimator = estimator, scoring = scoring, cv = cv, n_jobs = n_jobs, verbose = verbose, params = params, pre_dispatch = pre_dispatch, return_train_score = return_train_score, return_estimator = return_estimator, return_indices = return_indices, error_score = error_score, device = device), kwargs)
 
 """
-    cross_val_predict(X; estimator, y, groups, cv, n_jobs, method, device, kwargs...)
+    cross_val_predict(X; estimator, y, groups, cv, n_jobs, verbose, params, pre_dispatch, method, device, kwargs...)
 
 Return each row's prediction from the fold that held it out.
 
@@ -7312,15 +7072,18 @@ Return each row's prediction from the fold that held it out.
 - `estimator` (required): An unfitted estimator providing the requested method, by its state handle.
 - `cv` (default `nothing`): None (five folds), an int, or a splitter that holds out every row once.
 - `n_jobs` (default `nothing`): The most fits that run at once; None uses every core.
+- `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
+- `params` (default `nothing`): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+- `pre_dispatch` (default `"2*n_jobs"`): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
 - `method` (default `"predict"`): The prediction method called on each fold's held-out rows.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (predictions).
 """
-cross_val_predict(X; estimator, y = nothing, groups = nothing, cv = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_cross_val_predict, (X = X, y = y, groups = groups), (estimator = estimator, cv = cv, n_jobs = n_jobs, method = method, device = device), kwargs)
+cross_val_predict(X; estimator, y = nothing, groups = nothing, cv = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, verbose = Mojolearn._UNSET, params = Mojolearn._UNSET, pre_dispatch = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_cross_val_predict, (X = X, y = y, groups = groups), (estimator = estimator, cv = cv, n_jobs = n_jobs, verbose = verbose, params = params, pre_dispatch = pre_dispatch, method = method, device = device), kwargs)
 
 """
-    validation_curve(X, y; estimator, param_name, param_range, groups, cv, scoring, n_jobs, error_score, device, kwargs...)
+    validation_curve(X, y; estimator, param_name, param_range, groups, cv, scoring, n_jobs, pre_dispatch, verbose, error_score, params, device, kwargs...)
 
 Training and test scores for each value of one parameter.
 
@@ -7333,15 +7096,18 @@ Training and test scores for each value of one parameter.
 - `cv` (default `nothing`): None (five folds), an int, or a splitter (a state handle).
 - `scoring` (default `nothing`): None, one scorer name, or a make_scorer specification.
 - `n_jobs` (default `nothing`): The most fits that run at once; None uses every core.
+- `pre_dispatch` (default `"all"`): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
+- `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
 - `error_score` (default `nothing`): 'raise', or a number recorded as a failed fit's score; not given: nan.
+- `params` (default `nothing`): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (train_scores, test_scores).
 """
-validation_curve(X, y; estimator, param_name, param_range, groups = nothing, cv = Mojolearn._UNSET, scoring = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, error_score = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_validation_curve, (X = X, y = y, groups = groups), (estimator = estimator, param_name = param_name, param_range = param_range, cv = cv, scoring = scoring, n_jobs = n_jobs, error_score = error_score, device = device), kwargs)
+validation_curve(X, y; estimator, param_name, param_range, groups = nothing, cv = Mojolearn._UNSET, scoring = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, pre_dispatch = Mojolearn._UNSET, verbose = Mojolearn._UNSET, error_score = Mojolearn._UNSET, params = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_validation_curve, (X = X, y = y, groups = groups), (estimator = estimator, param_name = param_name, param_range = param_range, cv = cv, scoring = scoring, n_jobs = n_jobs, pre_dispatch = pre_dispatch, verbose = verbose, error_score = error_score, params = params, device = device), kwargs)
 
 """
-    learning_curve(X, y; estimator, groups, train_sizes, cv, scoring, n_jobs, shuffle, random_state, error_score, return_times, device, kwargs...)
+    learning_curve(X, y; estimator, groups, train_sizes, cv, scoring, exploit_incremental_learning, n_jobs, pre_dispatch, verbose, shuffle, random_state, error_score, return_times, params, device, kwargs...)
 
 Training and test scores for growing training-set sizes.
 
@@ -7352,19 +7118,23 @@ Training and test scores for growing training-set sizes.
 - `train_sizes` (default `[0.1, 0.325, 0.55, 0.775, 1.0]`): Integers (an INTEGERS value) are absolute row counts; floats are fractions of the first fold's training rows, as Python reads an int list and a float list.
 - `cv` (default `nothing`): None (five folds), an int, or a splitter (a state handle).
 - `scoring` (default `nothing`): None, one scorer name, or a make_scorer specification.
+- `exploit_incremental_learning` (default `false`): scikit-learn fits growing training sets with partial_fit when True. Not supported: True is refused; every training size is fitted from scratch.
 - `n_jobs` (default `nothing`): The most fits that run at once; None uses every core.
+- `pre_dispatch` (default `"all"`): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
+- `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
 - `shuffle` (default `false`): Shuffle each fold's training rows before taking the first size of them.
 - `random_state` (default `nothing`): The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `error_score` (default `nothing`): 'raise', or a number recorded as a failed fit's score; not given: nan.
 - `return_times` (default `false`): Also return the fits' and the test scores' seconds.
+- `params` (default `nothing`): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (train_sizes_abs, train_scores, test_scores, fit_times, score_times).
 """
-learning_curve(X, y; estimator, groups = nothing, train_sizes = Mojolearn._UNSET, cv = Mojolearn._UNSET, scoring = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, shuffle = Mojolearn._UNSET, random_state = Mojolearn._UNSET, error_score = Mojolearn._UNSET, return_times = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_learning_curve, (X = X, y = y, groups = groups), (estimator = estimator, train_sizes = train_sizes, cv = cv, scoring = scoring, n_jobs = n_jobs, shuffle = shuffle, random_state = random_state, error_score = error_score, return_times = return_times, device = device), kwargs)
+learning_curve(X, y; estimator, groups = nothing, train_sizes = Mojolearn._UNSET, cv = Mojolearn._UNSET, scoring = Mojolearn._UNSET, exploit_incremental_learning = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, pre_dispatch = Mojolearn._UNSET, verbose = Mojolearn._UNSET, shuffle = Mojolearn._UNSET, random_state = Mojolearn._UNSET, error_score = Mojolearn._UNSET, return_times = Mojolearn._UNSET, params = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_learning_curve, (X = X, y = y, groups = groups), (estimator = estimator, train_sizes = train_sizes, cv = cv, scoring = scoring, exploit_incremental_learning = exploit_incremental_learning, n_jobs = n_jobs, pre_dispatch = pre_dispatch, verbose = verbose, shuffle = shuffle, random_state = random_state, error_score = error_score, return_times = return_times, params = params, device = device), kwargs)
 
 """
-    permutation_test_score(X, y; estimator, groups, cv, n_permutations, n_jobs, random_state, verbose, scoring, fit_params, params, device, kwargs...)
+    permutation_test_score(X, y; estimator, groups, cv, n_permutations, n_jobs, random_state, verbose, scoring, params, device, kwargs...)
 
 Test the significance of a cross-validated score by permuting y.
 
@@ -7378,13 +7148,12 @@ Test the significance of a cross-validated score by permuting y.
 - `random_state` (default `0`): The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
 - `scoring` (default `nothing`): None, one scorer name, or a make_scorer specification.
-- `fit_params` (default `nothing`): Accepted for compatibility; not passed to fit.
-- `params` (default `nothing`): Accepted for compatibility; not passed to fit.
+- `params` (default `nothing`): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (score, permutation_scores, pvalue).
 """
-permutation_test_score(X, y; estimator, groups = nothing, cv = Mojolearn._UNSET, n_permutations = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, random_state = Mojolearn._UNSET, verbose = Mojolearn._UNSET, scoring = Mojolearn._UNSET, fit_params = Mojolearn._UNSET, params = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_permutation_test_score, (X = X, y = y, groups = groups), (estimator = estimator, cv = cv, n_permutations = n_permutations, n_jobs = n_jobs, random_state = random_state, verbose = verbose, scoring = scoring, fit_params = fit_params, params = params, device = device), kwargs)
+permutation_test_score(X, y; estimator, groups = nothing, cv = Mojolearn._UNSET, n_permutations = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, random_state = Mojolearn._UNSET, verbose = Mojolearn._UNSET, scoring = Mojolearn._UNSET, params = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_permutation_test_score, (X = X, y = y, groups = groups), (estimator = estimator, cv = cv, n_permutations = n_permutations, n_jobs = n_jobs, random_state = random_state, verbose = verbose, scoring = scoring, params = params, device = device), kwargs)
 
 end # @eval ModelSelection
 
@@ -7936,28 +7705,6 @@ residual_dropout(values, residual; p = Mojolearn._UNSET, seed = Mojolearn._UNSET
 Returns its output, or a NamedTuple of its outputs by name (d_values, d_residual).
 """
 residual_dropout_backward(gradient; p = Mojolearn._UNSET, seed = Mojolearn._UNSET, stream = Mojolearn._UNSET, offset = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_residual_dropout_backward, (gradient = gradient,), (p = p, seed = seed, stream = stream, offset = offset, device = device), kwargs)
-
-"""
-    numeric_mode_used(; numeric_mode, kwargs...)
-
-The numeric mode the training functions of this library run in ('identical' or 'fast').
-
-- `numeric_mode` (default `nothing`): Numeric mode asked: None or this library's own.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-numeric_mode_used(; numeric_mode = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_numeric_mode_used, NamedTuple(), (numeric_mode = numeric_mode,), kwargs)
-
-"""
-    vendor_used(; numeric_mode, kwargs...)
-
-The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.
-
-- `numeric_mode` (default `nothing`): Numeric mode asked: None or this library's own.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-vendor_used(; numeric_mode = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_vendor_used, NamedTuple(), (numeric_mode = numeric_mode,), kwargs)
 
 end # @eval Training
 
@@ -8896,40 +8643,6 @@ Returns its output, or a NamedTuple of its outputs by name (npde, npd, pde, pd, 
 npde(observed, simulated, ids; decorr_method = Mojolearn._UNSET, lloq = Mojolearn._UNSET, cens_method = Mojolearn._UNSET, ties = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmacometrics_npde, (observed = observed, simulated = simulated, ids = ids), (decorr_method = decorr_method, lloq = lloq, cens_method = cens_method, ties = ties, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
-    expm(A; numeric_mode, device, kwargs...)
-
-Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
-
-- `A`: an array (F32).
-- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (expm).
-"""
-expm(A; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmacometrics_expm, (A = A,), (numeric_mode = numeric_mode, device = device), kwargs)
-
-"""
-    expm_multiply(A, B; start, stop, num, endpoint, traceA, t, u, numeric_mode, device, kwargs...)
-
-The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
-
-- `A`: an array (F32).
-- `B`: an array (F32).
-- `u`: an array (F32), optional.
-- `start` (default `nothing`): The first time of an evenly spaced grid.
-- `stop` (default `nothing`): The last time of the grid.
-- `num` (default `nothing`): The number of grid times.
-- `endpoint` (default `nothing`): Whether stop is a grid time (None: True).
-- `traceA` (default `nothing`): Accepted for SciPy's signature; the result does not depend on it.
-- `t` (default `nothing`): The time, or a 1-D array of times, when no grid is given (None: 1).
-- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (values).
-"""
-expm_multiply(A, B; start = Mojolearn._UNSET, stop = Mojolearn._UNSET, num = Mojolearn._UNSET, endpoint = Mojolearn._UNSET, traceA = Mojolearn._UNSET, t = Mojolearn._UNSET, u = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmacometrics_expm_multiply, (A = A, B = B, u = u), (start = start, stop = stop, num = num, endpoint = endpoint, traceA = traceA, t = t, numeric_mode = numeric_mode, device = device), kwargs)
-
-"""
     read_nmtran(; control_stream, kwargs...)
 
 Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.
@@ -9224,6 +8937,166 @@ Returns its output, or a NamedTuple of its outputs by name (weights, expected_re
 cvar_efficient_frontier(returns, mu, target_returns; beta = Mojolearn._UNSET, weight_bounds = Mojolearn._UNSET, budget = Mojolearn._UNSET, market_neutral = Mojolearn._UNSET, A_ub = nothing, b_ub = nothing, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_portfolio_cvar_efficient_frontier, (returns = returns, mu = mu, target_returns = target_returns, A_ub = A_ub, b_ub = b_ub), (beta = beta, weight_bounds = weight_bounds, budget = budget, market_neutral = market_neutral, eps_abs = eps_abs, eps_rel = eps_rel, max_iter = max_iter), kwargs)
 
 end # @eval Portfolio
+
+@eval Preprocessing begin
+
+"""
+    scale(X; axis, with_mean, with_std, copy, device, kwargs...)
+
+Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale), float32. The body of StandardScaler().fit_transform(X).
+
+- `X`: an array (F32).
+- `axis` (default `0`): 0: standardize each feature. Another axis is refused (scale the transpose instead).
+- `with_mean` (default `true`): Center the data before scaling.
+- `with_std` (default `true`): Scale the data to unit variance.
+- `copy` (default `true`): Accepted for scikit-learn compatibility; a new array is always returned.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (X_tr).
+"""
+scale(X; axis = Mojolearn._UNSET, with_mean = Mojolearn._UNSET, with_std = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_preprocessing_scale, (X = X,), (axis = axis, with_mean = with_mean, with_std = with_std, copy = copy, device = device), kwargs)
+
+"""
+    minmax_scale(X; feature_range, axis, copy, device, kwargs...)
+
+Scale each feature to the range feature_range (scikit-learn's minmax_scale), float32. The body of MinMaxScaler(feature_range).fit_transform(X).
+
+- `X`: an array (F32).
+- `feature_range` (default `[0.0, 1.0]`): (min, max) of the transformed data; MinMaxScaler refuses min >= max.
+- `axis` (default `0`): 0: scale each feature. Another axis is refused (scale the transpose instead).
+- `copy` (default `true`): Accepted for scikit-learn compatibility; a new array is always returned.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (X_tr).
+"""
+minmax_scale(X; feature_range = Mojolearn._UNSET, axis = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_preprocessing_minmax_scale, (X = X,), (feature_range = feature_range, axis = axis, copy = copy, device = device), kwargs)
+
+"""
+    maxabs_scale(X; axis, copy, device, kwargs...)
+
+Scale each feature by its maximum absolute value (scikit-learn's maxabs_scale), float32. The body of MaxAbsScaler().fit_transform(X).
+
+- `X`: an array (F32).
+- `axis` (default `0`): 0: scale each feature. Another axis is refused (scale the transpose instead).
+- `copy` (default `true`): Accepted for scikit-learn compatibility; a new array is always returned.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (X_tr).
+"""
+maxabs_scale(X; axis = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_preprocessing_maxabs_scale, (X = X,), (axis = axis, copy = copy, device = device), kwargs)
+
+"""
+    robust_scale(X; axis, with_centering, with_scaling, quantile_range, copy, unit_variance, device, kwargs...)
+
+Scale each feature by its median and interquantile range (scikit-learn's robust_scale), float32. The body of RobustScaler(...).fit_transform(X).
+
+- `X`: an array (F32).
+- `axis` (default `0`): 0: scale each feature. Another axis is refused (scale the transpose instead).
+- `with_centering` (default `true`): Subtract the median before scaling.
+- `with_scaling` (default `true`): Divide by the interquantile range.
+- `quantile_range` (default `[25.0, 75.0]`): (q_min, q_max) percentiles, with 0 <= q_min <= q_max <= 100 (RobustScaler refuses others).
+- `copy` (default `true`): Accepted for scikit-learn compatibility; a new array is always returned.
+- `unit_variance` (default `false`): Also divide by norm.ppf(q_max) - norm.ppf(q_min), so normally distributed data ends with unit variance.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (X_tr).
+"""
+robust_scale(X; axis = Mojolearn._UNSET, with_centering = Mojolearn._UNSET, with_scaling = Mojolearn._UNSET, quantile_range = Mojolearn._UNSET, copy = Mojolearn._UNSET, unit_variance = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_preprocessing_robust_scale, (X = X,), (axis = axis, with_centering = with_centering, with_scaling = with_scaling, quantile_range = quantile_range, copy = copy, unit_variance = unit_variance, device = device), kwargs)
+
+"""
+    normalize(X; norm, axis, copy, return_norm, device, kwargs...)
+
+Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
+
+- `X`: an array (F32).
+- `norm` (default `"l2"`): The norm each sample is divided by: 'l1', 'l2' or 'max'.
+- `axis` (default `1`): 1: normalize each sample. Another axis is refused (normalize the transpose instead).
+- `copy` (default `true`): Accepted for scikit-learn compatibility; a new array is always returned.
+- `return_norm` (default `false`): False only: the norms are not returned (True is refused).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (X_tr).
+"""
+normalize(X; norm = Mojolearn._UNSET, axis = Mojolearn._UNSET, copy = Mojolearn._UNSET, return_norm = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_preprocessing_normalize, (X = X,), (norm = norm, axis = axis, copy = copy, return_norm = return_norm, device = device), kwargs)
+
+"""
+    binarize(X; threshold, copy, device, kwargs...)
+
+Set each value to 1 above threshold and 0 otherwise (scikit-learn's binarize), float32. The body of Binarizer(threshold=threshold).fit_transform(X).
+
+- `X`: an array (F32).
+- `threshold` (default `0.0`): Values above it become 1, the others 0.
+- `copy` (default `true`): Accepted for scikit-learn compatibility; a new array is always returned.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (X_tr).
+"""
+binarize(X; threshold = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_preprocessing_binarize, (X = X,), (threshold = threshold, copy = copy, device = device), kwargs)
+
+"""
+    power_transform(X; method, standardize, copy, device, kwargs...)
+
+Map each feature towards a normal distribution with a Yeo-Johnson or Box-Cox power transform (scikit-learn's power_transform), float32. The body of PowerTransformer(method, standardize).fit_transform(X).
+
+- `X`: an array (F32).
+- `method` (default `"yeo-johnson"`): 'yeo-johnson' (any values) or 'box-cox' (strictly positive values).
+- `standardize` (default `true`): Give the transformed features zero mean and unit variance.
+- `copy` (default `true`): Accepted for scikit-learn compatibility; a new array is always returned.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (X_tr).
+"""
+power_transform(X; method = Mojolearn._UNSET, standardize = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_preprocessing_power_transform, (X = X,), (method = method, standardize = standardize, copy = copy, device = device), kwargs)
+
+"""
+    quantile_transform(X; axis, n_quantiles, output_distribution, ignore_implicit_zeros, subsample, random_state, copy, device, kwargs...)
+
+Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform), float32. The body of QuantileTransformer(...).fit_transform(X).
+
+- `X`: an array (F32).
+- `axis` (default `0`): 0: map each feature. Another axis is refused (transform the transpose instead).
+- `n_quantiles` (default `1000`): Number of quantiles (capped at the number of rows, as scikit-learn caps it).
+- `output_distribution` (default `"uniform"`): 'uniform' or 'normal'.
+- `ignore_implicit_zeros` (default `false`): Only for sparse X in scikit-learn; passed to QuantileTransformer, which reads it for dense X as scikit-learn does (no effect).
+- `subsample` (default `100000`): Rows drawn to estimate the quantiles when X has more; None uses every row.
+- `random_state` (default `nothing`): Seed of the row draw when X has more rows than subsample; None is a fixed seed, so a call gives the same result on every run (scikit-learn draws a new one). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `copy` (default `true`): Accepted for scikit-learn compatibility; a new array is always returned.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (X_tr).
+"""
+quantile_transform(X; axis = Mojolearn._UNSET, n_quantiles = Mojolearn._UNSET, output_distribution = Mojolearn._UNSET, ignore_implicit_zeros = Mojolearn._UNSET, subsample = Mojolearn._UNSET, random_state = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_preprocessing_quantile_transform, (X = X,), (axis = axis, n_quantiles = n_quantiles, output_distribution = output_distribution, ignore_implicit_zeros = ignore_implicit_zeros, subsample = subsample, random_state = random_state, copy = copy, device = device), kwargs)
+
+"""
+    label_binarize(y, classes; neg_label, pos_label, sparse_output, device, kwargs...)
+
+Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels).
+
+- `y`: an array (F32).
+- `classes`: an array (F32).
+- `neg_label` (default `0`): The value of the other entries; must be below pos_label.
+- `pos_label` (default `1`): The value where a row's label is the column's class.
+- `sparse_output` (default `false`): False only: the result is a dense int32 array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (Y).
+"""
+label_binarize(y, classes; neg_label = Mojolearn._UNSET, pos_label = Mojolearn._UNSET, sparse_output = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_preprocessing_label_binarize, (y = y, classes = classes), (neg_label = neg_label, pos_label = pos_label, sparse_output = sparse_output, device = device), kwargs)
+
+"""
+    add_dummy_feature(X; value, device, kwargs...)
+
+Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1).
+
+- `X`: an array (F32).
+- `value` (default `1.0`): The value of the added first column.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (X).
+"""
+add_dummy_feature(X; value = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_preprocessing_add_dummy_feature, (X = X,), (value = value, device = device), kwargs)
+
+end # @eval Preprocessing
 
 @eval Resample begin
 

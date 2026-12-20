@@ -57,7 +57,7 @@ classdef TrainedBpeVocabulary < mojolearn.Model
         end
 
         function varargout = render_ranks(obj, varargin)
-            %RENDER_RANKS  The Python method render_ranks. The vocabulary as rank-file text, one line per token in rank order: the rank, a tab, and the token's bytes in hex. BpeTokenizer.from_ranks_file reads this format. Returns a str.
+            %RENDER_RANKS  The Python method render_ranks. The vocabulary as rank-file text, one line per token in rank order: the rank, a tab, and the token's bytes in hex. BpeTokenizer(ranks_file) reads this format. Returns a str.
             %   Returns text: The vocabulary as rank-file text: rank<TAB>hex_of_token_bytes per line.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('render_ranks', varargin{:});
         end

@@ -15,7 +15,7 @@ lane of every column (the union of the taken cells and the new ones). This modul
         OUT/library-form, OUT/unit-keys.json (only when bound) and the taken units' OUT/units/<unit>/ (marked `reused`).
     python3 tools/release_changed.py changed --lib-dir D --name N [--column C] [--prior P]... [--json FILE]
         the same decision, written nowhere but FILE and stdout: for the build of a commit (its library and keys) and
-        the last recorded release (the tree's bench/results/release_evidence/core-verify/<column>.record.json.gz, and
+        the last recorded release (the tree's docs/tests/latest/release/core-verify/<column>.record.json.gz, and
         the column records kept on this machine), the units CHANGED and the lanes they hold.
     python3 tools/release_changed.py pack OUT DEST         a column's run as one record file (what a later run reuses)
     python3 tools/release_changed.py store OUT --column C  pack it into this machine's record store
@@ -64,7 +64,7 @@ CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md sec
   6. SAME HARNESS, SAME FORM. The prior's library-form line (split / single, the library name and the harness digest:
      the verify runner python_capi/mojolearn_capi, the merge, the column script and this module) equals the run's.
   7. RECORD ALL. No prior (core_verify_column.sh without --reuse-unchanged; tools/release_capi.py --record-all,
-     tools/record_identity_column.sh --record-all) runs every unit.
+     tools/release_core_columns.py record --record-all) runs every unit.
 
 THE VERSION (audit changed-only, 2026-12-10, D1). The version's one literal is core/package_version.mojo, compiled
 into the C root (the split FRONT) only; every other reader asks core/package_version_read.mojo at run time, so a split
@@ -80,7 +80,7 @@ tools/ops/core_verify_probe.py says why a run-time word and not a probe build), 
 run. `probe-fact` compares each lane's digest with the column's own run: equal is `free`, moved is `bearing`, anything
 else (no digest on a side, a refused or failed probe, a probe document that does not carry the probe word) `unknown`.
 The fact, per unit with its key and its source key (capi_split.py `source_key`), is OUT/version-probe.json; `pack`
-stores it in the column's record, so it is kept with the release's records (tools/release_evidence_set.py commits
+stores it in the column's record, so it is kept with the release's records (THE RELEASE RECORD, tools/ops/verdict_table.py, commits
 core-verify/cpu.record.json.gz) and read from there. A unit taken from a prior carries the prior's fact for the same
 key (OUT/units/<unit>/version-fact.json, written by `plan`): content that was probed is never probed again.
 THE DECIDER reads the fact (`_version_fact`): across a version a unit is taken only when both keys keyed the front
@@ -143,9 +143,9 @@ FACT_FORMAT = "mojolearn.verify-version-probe.v1"
 PROBE_SUFFIX = "+versionprobe"
 FACTS_COLUMN = "cpu"
 FREE, BEARING, UNKNOWN = "free", "bearing", "unknown"
-#: the last recorded release's column records, in the tree (tools/release_evidence_set.py writes them; the release
+#: the last recorded release's column records, in the tree (THE RELEASE RECORD of tools/ops/verdict_table.py writes them; the release
 #: tag's commit holds them, so a box's worktree of a later commit reads them without a download)
-TREE_RECORDS = "bench/results/release_evidence/core-verify"
+TREE_RECORDS = "docs/tests/latest/release/core-verify"
 #: this machine's own column records (a box keeps its columns across jobs; the laptop its Apple column)
 STORE = Path(os.environ.get("MOJOLEARN_COLUMN_RECORDS", str(Path.home() / "mojolearn-column-records")))
 #: the verify harness a verdict is reused under (invariant 6)

@@ -1044,7 +1044,7 @@ def _unfitted_and_selectors() raises:
     var arrays = List[FunctionArray]()
     arrays.append(FunctionArray.f32(neg^, 10, 2))
     arrays.append(FunctionArray.f64(labels^, 10, 0))
-    var problem = call_refusal(String("chi2"), List[String](), List[SchemaValue](), ak, arrays)
+    var problem = call_refusal(String("feature_selection.chi2"), List[String](), List[SchemaValue](), ak, arrays)
     expect_words(problem, "ValueError", "chi2 of a negative X")
     _ = ridge.handle
 

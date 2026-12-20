@@ -3,12 +3,13 @@
 # tools/ops/capi_build.sh -- THE CORE AS A PLAIN C LIBRARY (lane CAPI, 2026-12-05; modelled on
 # tools/ops/core_only_build.sh; one library per column and mode: lane CAPI-DEVICES, ABI 7).
 #
-#   tools/ops/capi_build.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast] [--print-flags]
+#   tools/ops/capi_build.sh [--target host|metal|<a GPU target of tools/ops/release_targets.py: sm_75, sm_80, sm_89,
+#                           gfx942, ...>] [--mode identical|fast] [--print-flags]
 #                           [--compile-check] [--no-generate] [--define NAME[=VALUE]]... [--out-dir DIR]
 #
 #   target host (default): the CPU column, identical only (-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1),
 #       build/capi/libmojolearn_core.{dylib,so}
-#   target metal (macOS) | sm_80 | sm_89 | gfx942 (Linux): one GPU column, in one mode (identical: -D
+#   target metal (macOS) | an NVIDIA sm_<NN> or AMD gfx<NNN> target of the list (Linux): one GPU column, in one mode (identical: -D
 #       MOJOLEARN_NUMERIC_IDENTICAL=1; fast: no mode define), build/capi/libmojolearn_core_<target>_<mode>.{dylib,so}:
 #       the flags the old merged-group build (deleted) gave a GPU tier set (one --target-accelerator; the Linux CPU pinned to
 #       x86-64-v3 with its features, so the host bytes do not follow the runner; macOS --target-cpu apple-m1 and
@@ -59,7 +60,7 @@ split=0
 split_args=""
 while [ $# -gt 0 ]; do
     case "$1" in
-        --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
+        --target) target=${2:?--target needs host, metal or a GPU target of tools/ops/release_targets.py}; shift 2 ;;
         --mode) mode=${2:?--mode needs identical or fast}; shift 2 ;;
         --define)
             d=${2:?--define needs NAME or NAME=VALUE}
@@ -91,6 +92,11 @@ case "$target" in
         case "$(uname -s)/$(uname -m)" in
             Darwin/*) flags="--target-cpu apple-m1 $flags" ;;
             Linux/x86_64) flags="--target-cpu ${MOJOLEARN_LINUX_CPU:-x86-64-v3} --target-features ${MOJOLEARN_LINUX_CPU_FEATURES:-+avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave} $flags" ;;
+            # LINUX ON ARM (lane w521, 2026-12-20: Graviton, Ampere, Jetson Orin, DGX Spark): pinned like every other
+            # host, to the Neoverse N1 (ARMv8.2-A: Graviton2, Ampere Altra, and every newer server core), so a build
+            # on a Graviton4 does not carry SVE2 a Graviton2 lacks. No aarch64 wheel has been built yet: the first build
+            # confirms the name with the pinned compiler (docs/plans/WHEEL_SIZE_AND_DEVICES_2026-12-20.md)
+            Linux/aarch64) flags="--target-cpu ${MOJOLEARN_LINUX_ARM_CPU:-neoverse-n1} $flags" ;;
         esac
         name=libmojolearn_core ;;
     metal)
@@ -122,15 +128,21 @@ case "$target" in
         sdk=$(xcrun --sdk macosx --show-sdk-version)
         flags="$flags -Xlinker -platform_version -Xlinker macos -Xlinker 11.0 -Xlinker $sdk"
         name=libmojolearn_core_metal_$mode ;;
-    sm_80|sm_89|gfx942)
+    sm_[0-9]*|gfx[0-9]*)
+        # ANY NVIDIA OR AMD TARGET OF THE ONE LIST (tools/ops/release_targets.py TARGETS; lane w521, 2026-12-20): a new
+        # architecture is a row there, and this script builds it with no edit. `device_code` is the form of its device
+        # code (ptx, cubin, hip): what decides the NATIVE CUBIN stage below
         [ "$plat" = linux ] || { echo "capi_build: --target $target builds on Linux" >&2; exit 2; }
+        device_code=$(python3 "$(dirname "$0")/release_targets.py" code "$target") \
+            || { echo "capi_build: --target $target is no GPU target of the release (tools/ops/release_targets.py TARGETS)" >&2; exit 2; }
         case "$(uname -m)" in
             x86_64) flags="--target-cpu ${MOJOLEARN_LINUX_CPU:-x86-64-v3} --target-features ${MOJOLEARN_LINUX_CPU_FEATURES:-+avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave}" ;;
+            aarch64) flags="--target-cpu ${MOJOLEARN_LINUX_ARM_CPU:-neoverse-n1}" ;;  # (LINUX ON ARM, the host case above)
             *) flags="" ;;
         esac
         flags="$flags --target-accelerator $target"
         name=libmojolearn_core_${target}_$mode ;;
-    *) echo "capi_build: --target is host, metal, sm_80, sm_89 or gfx942, got '$target'" >&2; exit 2 ;;
+    *) echo "capi_build: --target is host, metal or a GPU target of tools/ops/release_targets.py ($(python3 "$(dirname "$0")/release_targets.py" list --platform linux 2> /dev/null)), got '$target'" >&2; exit 2 ;;
 esac
 if [ "$target" = host ] && [ "$plat" = darwin ]; then
     # the host library on macOS: the wheel's minimum macOS too (MACOS_FLOOR, as the deleted merged-group build linked)
@@ -282,7 +294,7 @@ pixi run bash -c 'cd "$1" && mojo build -j "$5" --emit shared-lib $4 -I . -o "$2
 # rewritten and the AUDIT alone runs: an `identical` NVIDIA library whose PTX carries a contractable op then FAILS the
 # build here, never ships unprotected. `fast` libraries are never rewritten. The split build runs the same stage per
 # library in tools/ops/capi_split.py.
-if [ "$target" = sm_80 ] || [ "$target" = sm_89 ]; then
+if [ "${target#sm_}" != "$target" ]; then  # every NVIDIA target (ptx_contract.pinned)
     if [ "$mode" = identical ]; then
         if [ "${MOJOLEARN_PTX_RN_PIN:-1}" != 0 ]; then ptx_step=pin; else ptx_step=audit; fi  # on unless 0, as ptx_contract.py and capi_split.py read it
         python3 tools/ops/ptx_contract.py "$ptx_step" --defines="$flags" "$out" > "$out_dir/$name.ptx.json" \
@@ -309,8 +321,10 @@ esac
 # (the Mojo runtime hands the embedded bytes to cuModuleLoadDataEx); tools/ops/cubin_contract.py compiles every module
 # HERE with the pinned ptxas 12.5.82 (--fmad=false), writes a compressed fatbin over the PTX in place (or into freed
 # padding with its lea references repointed, each cross-checked by objdump), and audits that the driver has nothing
-# left to JIT. sm_89 identical only (sm_80 is the PTX column); AFTER the read-back above, which reads the PTX's target.
-if [ "$target" = sm_89 ] && [ "$mode" = identical ]; then
+# left to JIT. Only the `identical` library of a target whose device code is `cubin` in the one list
+# (tools/ops/release_targets.py: sm_89; the PTX targets ship their pinned PTX, as tools/ops/cubin_contract.py `pinned`
+# decides for the split build); AFTER the read-back above, which reads the PTX's target.
+if [ "${device_code:-}" = cubin ] && [ "$mode" = identical ]; then
     cuda_tools=$(python3 tools/ops/cubin_contract.py tools) \
         || { echo "capi_build: REFUSING $out: the pinned CUDA tools (ptxas + fatbinary 12.5.82) are not available (tools/ops/cubin_contract.py tools)"; exit 1; }
     python3 tools/ops/cubin_contract.py patch --arch "$target" --ptxas "$cuda_tools/bin/ptxas" \

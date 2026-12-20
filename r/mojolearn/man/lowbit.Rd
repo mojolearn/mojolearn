@@ -9,7 +9,6 @@
 \itemize{
 \item pack(weights = NULL, fmt, ..., device = NULL): Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
 \item unpack(weights = NULL, what = "weights", ..., device = NULL): Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
-\item materialize(weights = NULL, what = "weights", ..., device = NULL): lowbit.unpack under its other name (the same function).
 \item format_of(weights = NULL, ...): The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
 \item is_packed(value, ...): Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
 \item pack_one(value, fmt, name = "weight", ..., device = NULL): Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).

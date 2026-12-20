@@ -5,7 +5,7 @@
     VENV/bin/python tools/check_max_adapter.py --out DIR
 
 Run with the interpreter of a venv that holds the installed wheel and MAX (`pip install max`), from outside any
-checkout (tools/adapter_wheel_smoke.py phase `max` and the box smoke's adapters step do both). It imports
+checkout (the verify smoke's adapters step, pool adapters-max, does both). It imports
 `mojolearn.adapters.max` from the installed package and checks (lane interchange: arrays cross through DLPack, read by
 the core; audit interchange: to_array / to_buffer kept as thin forwards):
 

@@ -1345,7 +1345,7 @@
     {"name": "p3lm1_tokenizer_no_vocabulary",
      "fixture": "capi/tests/smoke_p3lm1.h:284-288 lm1_tokenizer: BpeTokenizer() refused at construction (`_bpe_init` :854-860)",
      "estimator": "BpeTokenizer",
-     "refusal": {"text": "ValueError: BpeTokenizer needs a vocabulary; mojolearn ships none. Use from_ranks_file, from_files or from_token_bytes"}},
+     "refusal": {"text": "ValueError: BpeTokenizer needs a vocabulary; mojolearn ships none. Pass ranks_file, or use from_files or from_token_bytes"}},
 
     {"name": "p3lm1_tokenizer_missing_ranks_file",
      "fixture": "capi/tests/smoke_p3lm1.h:289-298 lm1_tokenizer: BpeTokenizer(ranks_file='/no/such/dir/ranks.tsv') refused at construction",
@@ -1375,8 +1375,8 @@
      ]},
 
     {"name": "p3lm2_config",
-     "fixture": "capi/tests/smoke_p3lm2.h:394-418 smoke_p3lm2 (via lm2_config :46-59): ByteLanguageModelConfig(batch=1, length=4, d_model=4, n_heads=2, n_kv=1, head_dim=2, intermediate=4, n_layers=1, vocab_size=8): n_total 168, n_tensors 11, parameter_registry's offsets 0, 32, 36, 52, 60, 68, 84, 88, 104, 120, 136 (bindings/byte_lm_metadata_pyapi_door.mojo `_Shape.shapes`)",
-     "estimator": "ByteLanguageModelConfig",
+     "fixture": "capi/tests/smoke_p3lm2.h:394-418 smoke_p3lm2 (via lm2_config :46-59): LanguageModelConfig(batch=1, length=4, d_model=4, n_heads=2, n_kv=1, head_dim=2, intermediate=4, n_layers=1, vocab_size=8): n_total 168, n_tensors 11, parameter_registry's offsets 0, 32, 36, 52, 60, 68, 84, 88, 104, 120, 136 (bindings/byte_lm_metadata_pyapi_door.mojo `_Shape.shapes`)",
+     "estimator": "LanguageModelConfig",
      "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4},
                    {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2},
                    {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}],
@@ -1387,8 +1387,8 @@
      ]},
 
     {"name": "p3lm2_config_d_model_five",
-     "fixture": "capi/tests/smoke_p3lm2.h:419-422 smoke_p3lm2: ByteLanguageModelConfig with d_model 5 (!= n_heads * head_dim) refused at construction",
-     "estimator": "ByteLanguageModelConfig",
+     "fixture": "capi/tests/smoke_p3lm2.h:419-422 smoke_p3lm2: LanguageModelConfig with d_model 5 (!= n_heads * head_dim) refused at construction",
+     "estimator": "LanguageModelConfig",
      "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 5},
                    {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2},
                    {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}],

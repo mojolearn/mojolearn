@@ -120,6 +120,8 @@ from core.verify_lanes import verify_lanes_answer
 # lane verify-parts (2026-12-09): the lane RUN, in the front (the unit builds the lane only)
 from core.verify_run import verify_run_lane, verify_run_refused
 from core.verify_run import verify_run_roundtrip  # lane w110f: a pool lane's model round trip, after the pool
+from core.verify_run import VerifyRiders  # lane w520-v1 (B3): an owner's riders, handed over with it
+from core.verify_table import verify_lane_owner  # lane w520-v1 (B3): a rider's owner, from the index
 from core.verify_types import VERIFY_FLAG_ACTIVITY  # lane verify-in-core round 3: the activity record run
 from core.verify_types import VERIFY_FLAGS_KNOWN  # audit verify-parts: the one set of known flags
 from core.verify_types import VERIFY_FLAG_TAMPER_ANSWER  # 2026-12-14: the answer tamper (a lane's expectation moved)
@@ -280,7 +282,59 @@ def _ask(which: Int, op: Int, tamper: Bool, bump: Int, made: Int, trace: Bool, m
         verify_run_refused(error, ask, answer)
         return
     lane.tamper_answer = tamper_answer
-    verify_run_lane(lane^, ask, answer, extra)
+    var none = List[Int]()  # (lane w520-v1: a lane asked alone carries no riders)
+    _run_built(lane^, ask, answer, extra, tamper_answer, none)
+
+
+def _ask_riders(which: Int, op: Int, tamper: Bool, bump: Int, made: Int, trace: Bool, mut answer: VerifyAnswer,
+                tamper_answer: Bool, riders: List[Int]) raises:
+    """`_ask` (RUN or POOL) of owner lane `which` with its RIDERS (lane w520-v1, B3: core/verify_run.mojo THE RIDERS):
+    the lanes `riders` (index numbers whose owner in the index, `verify_lane_owner`, is this lane, selected in the
+    same run) are built here and
+    handed over, so the owner's one fit serves every rider's call; their outcomes come back in `answer.more`, in the
+    order of `riders`. With no riders, exactly `_ask`."""
+    var ask = VerifyAsk(op, which, verify_lane_at(which), tamper, bump, made, trace, verify_lane_expected(which))
+    var lane = VerifyLane(String(""), VERIFY_KIND_ESTIMATOR, String(""), False)
+    try:
+        lane = _built(which, ask.at)
+    except error:
+        verify_run_refused(error, ask, answer)
+        return
+    lane.tamper_answer = tamper_answer
+    _run_built(lane^, ask, answer, 0, tamper_answer, riders)
+
+
+def _run_built(var lane: VerifyLane, ask: VerifyAsk, mut answer: VerifyAnswer, extra: Int, tamper_answer: Bool,
+               riders: List[Int]) raises:
+    """The built lane run (core/verify_run.mojo `verify_run_lane`) with its riders built from their rows (each its own
+    reference and answer tamper); a rider whose row cannot be built is REFUSED in its words, in its place among the
+    riders' outcomes, and the others still ride. Once per lane per run."""
+    var held = VerifyRiders()
+    var unbuilt = List[String]()
+    for r in range(len(riders)):  # small-loop(the owner's riders: a few)
+        try:
+            var rider = _built(riders[r], verify_lane_at(riders[r]))
+            rider.expected = verify_lane_expected(riders[r])
+            rider.tamper_answer = tamper_answer
+            held.lanes.append(rider^)
+            unbuilt.append(String(""))
+        except error:
+            unbuilt.append(String(error))
+    verify_run_lane(lane^, ask, answer, extra, held)
+    if len(held.lanes) == len(riders) or answer.deferred:
+        return
+    var merged = List[VerifyOutcome](capacity=len(riders))
+    var j = 0
+    for r in range(len(riders)):  # small-loop(the owner's riders: a few)
+        if unbuilt[r].byte_length() > 0:
+            merged.append(VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), verify_lane_expected(riders[r]),
+                                        unbuilt[r].copy()))
+        elif j < len(answer.more):
+            merged.append(answer.more[j].copy())
+            j += 1
+        else:
+            merged.append(VerifyOutcome())
+    answer.more = merged^
 
 
 def verify_lane(which: Int) raises -> VerifyLane:
@@ -412,7 +466,10 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
     outcome per selected lane, in `selected`'s order. `bump`: the tamper's units (lane core-verify-commands). Lane
     core-verify-commands: was the body of `verify_outcomes` over every lane; the same split for any selection (the
     pool spans the selected ESTIMATOR lanes only, as it spanned 0 .. VERIFY_ESTIMATOR_LANES). Sub-lane split-verify:
-    each lane is asked of its table (`_ask`), which builds and runs it; the split and the order are unchanged."""
+    each lane is asked of its table (`_ask`), which builds and runs it; the split and the order are unchanged.
+    THE RIDERS (lane w520-v1, B3; core/verify_run.mojo): a selected rider whose owner is selected too is not run on its
+    own: the owner's run takes it (one fit, the rider's call on it) and its outcome is the one that run answered for it
+    (`riders_of`, `rides`); a rider selected without its owner runs whole, as the lane it is."""
     var n = len(selected)
     var out = List[VerifyOutcome](length=n, fill=VerifyOutcome())
     var later = List[Int](length=n, fill=1)
@@ -421,10 +478,32 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
     # each run lane's VerifyLane.same_as, read from the lane its run built (audit-move-b: `_same_as_pass` built every
     # lane of the run a second time, fixtures included, to read this one word; empty Strings hold no heap)
     var sames = List[String](length=n, fill=String(""))
+    # lane w520-v1 (B3): per position, the riders its lane carries in this run (lane indexes) and the outcomes its run
+    # answered for them; per rider position, its owner's position (-1: not a rider here) and its place among the riders
+    var riders_of = List[List[Int]](length=n, fill=List[Int]())
+    var mores = List[List[VerifyOutcome]](length=n, fill=List[VerifyOutcome]())
+    var rides = List[Int](length=n, fill=-1)
+    var parts = List[Int](length=n, fill=-1)
+    var first_at = Dict[Int, Int]()
+    for i in range(n):  # small-loop(the selected lanes, once per run)
+        if selected[i] not in first_at:
+            first_at[selected[i]] = i
+    for i in range(n):  # small-loop(the selected lanes, once per run)
+        var k = selected[i]
+        if k < 0 or k >= VERIFY_LANE_COUNT:
+            continue
+        var owner = verify_lane_owner(k)
+        if owner >= 0 and owner in first_at:
+            var p = first_at[owner]
+            if p != i:
+                rides[i] = p
+                parts[i] = len(riders_of[p])
+                riders_of[p].append(k)
+                later[i] = 0  # (filled from its owner's run below)
     # the positions (in `selected`) of the estimator lanes: the pool's units
     var pooled = List[Int](capacity=n)
     for i in range(n):  # small-loop(the selected lanes, once per run)
-        if selected[i] >= 0 and selected[i] < VERIFY_ESTIMATOR_LANES:
+        if selected[i] >= 0 and selected[i] < VERIFY_ESTIMATOR_LANES and rides[i] < 0:
             pooled.append(i)
     var out_at = Int(out.unsafe_ptr())
     var later_at = Int(later.unsafe_ptr())
@@ -432,18 +511,21 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
     var pooled_at = Int(pooled.unsafe_ptr())
     var selected_at = Int(selected.unsafe_ptr())
     var sames_at = Int(sames.unsafe_ptr())
+    var riders_at = Int(riders_of.unsafe_ptr())
+    var mores_at = Int(mores.unsafe_ptr())
     # lane rt2: the run's trace switch, read once per run (module note of `_trace_lane`); no product decision reads it
     var trace = String(getenv("MOJOLEARN_VERIFY_TRACE", "")) == "1"
     if trace:
         print("mojolearn verify trace: pool of", len(pooled), "estimator lanes,", n, "selected", flush=True)
 
     def task(u: Int) {imm out_at, imm later_at, imm made_at, imm pooled_at, imm selected_at, imm sames_at, imm tamper,
-                      imm bump, imm trace, imm tamper_answer}:
+                      imm bump, imm trace, imm tamper_answer, imm riders_at, imm mores_at}:
         var i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pooled_at)[u]
         var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=selected_at)[i]
         var answer = VerifyAnswer()
         try:
-            _ask(k, VERIFY_ASK_POOL, tamper, bump, 0, trace, answer, 0, tamper_answer)
+            _ask_riders(k, VERIFY_ASK_POOL, tamper, bump, 0, trace, answer, tamper_answer,
+                        MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=riders_at)[i])
         except:
             # the lane's table could not be asked: the serial pass asks again and reports it (deferred, nothing made)
             answer = VerifyAnswer()
@@ -455,6 +537,9 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
             var got = VerifyOutcome()
             swap(got, answer.outcome)
             MutPointer[VerifyOutcome, MutUntrackedOrigin](unsafe_from_address=out_at)[i] = got^
+            var more = List[VerifyOutcome]()
+            swap(more, answer.more)
+            MutPointer[List[VerifyOutcome], MutUntrackedOrigin](unsafe_from_address=mores_at)[i] = more^
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=later_at)[i] = 0
 
     # the estimator lanes only: a function lane is never GIL_FREE (module note)
@@ -469,13 +554,17 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
             try:
                 # the table builds the lane and runs it; a lane it cannot build is REFUSED in its words and the state
                 # made for it freed there (core/verify_run.mojo `verify_serve_refused`)
-                _ask(selected[i], VERIFY_ASK_RUN, tamper, bump, made[i], False, answer, 0, tamper_answer)
+                _ask_riders(selected[i], VERIFY_ASK_RUN, tamper, bump, made[i], False, answer, tamper_answer,
+                            riders_of[i])
                 var same = String("")
                 swap(same, answer.same_as)
                 sames[i] = same^
                 var got = VerifyOutcome()
                 swap(got, answer.outcome)
                 out[i] = got^
+                var more = List[VerifyOutcome]()
+                swap(more, answer.more)
+                mores[i] = more^
             except error:
                 # the lane's table could not be asked (no table holds it, or its unit could not be loaded)
                 out[i] = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), String(""), String(error))
@@ -505,6 +594,20 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
     _ = len(pooled)  # read through pooled_at by the tasks
     _ = len(selected)  # read through selected_at by the tasks
     _ = len(sames)  # written through sames_at by the tasks
+    _ = len(riders_of)  # read through riders_at by the tasks
+    _ = len(mores)  # written through mores_at by the tasks
+    # lane w520-v1 (B3): each rider's outcome, the one its owner's run answered for it (in its owner's riders' order)
+    for i in range(n):  # small-loop(the selected lanes, once per run)
+        if rides[i] < 0:
+            continue
+        var p = rides[i]
+        if parts[i] < len(mores[p]):
+            out[i] = mores[p][parts[i]].copy()
+        else:
+            out[i] = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), verify_lane_expected(selected[i]),
+                                   String("RuntimeError: ") + _WORDS + "its owner lane's run answered nothing for "
+                                   + "this rider: " + out[p].text)
+        out[i].fit_of = selected[p]  # audit w520-v1a: the evidence cell names the owner whose run answered
     if trace:
         print("mojolearn verify trace: serial pass done", flush=True)
     if not tamper:

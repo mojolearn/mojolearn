@@ -853,7 +853,9 @@ def drop_libraries(out_dir: Path, target: str, mode: str, names) -> None:
     rows, fronts = read_units(out_dir)
     kept = [r for r in rows if not (r.get("front") == front_name and r.get("unit") in names)]
     if "front" in names and "sha256" in (fronts.get(front_name) or {}):
-        fronts[front_name] = {k: v for k, v in fronts[front_name].items() if k not in ("sha256", "code_sha256")}
+        # ("program": the removed front's device program, capi_split.py build; a fetched front gets none, place_rows)
+        fronts[front_name] = {k: v for k, v in fronts[front_name].items()
+                              if k not in ("sha256", "code_sha256", "program")}
     elif len(kept) == len(rows):
         return
     write_units(out_dir, kept, fronts)

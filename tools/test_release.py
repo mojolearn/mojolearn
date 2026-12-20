@@ -93,14 +93,14 @@ def test_a_differs_unstable_or_refused_column_fails(tmp_path, outcome, code):
 
 
 @pytest.mark.parametrize("doc,why", [
-    (evidence("ptx", version="0.9.1"), "version 0.9.1, not 0.9.2"),
-    (evidence("ptx", vendor="hip"), "vendor 'hip', not 'cuda'"),
-    (evidence("ptx", tamper=True), "a tampered run"),
-    (evidence("ptx", quick=True), "a partial run"),
+    (evidence("cuda", version="0.9.1"), "version 0.9.1, not 0.9.2"),
+    (evidence("cuda", vendor="hip"), "vendor 'hip', not 'cuda'"),
+    (evidence("cuda", tamper=True), "a tampered run"),
+    (evidence("cuda", quick=True), "a partial run"),
     ({"format": "something else"}, "is not the core verify's evidence document"),
 ])
 def test_a_document_that_is_not_this_columns_full_run_is_blocked(tmp_path, doc, why):
-    row = CC.evidence_row("ptx", put(tmp_path / "c.json", doc), VERSION)
+    row = CC.evidence_row("cuda", put(tmp_path / "c.json", doc), VERSION)
     assert row["status"] == "blocked-provenance" and why in row["reasons"][0]
 
 
@@ -123,7 +123,7 @@ def test_the_ledger_passes_when_every_column_and_the_admission_pass(tmp_path):
 
 
 def test_release_py_column_names_map_to_the_admit_words(tmp_path):
-    names = {"cpu": "cpu", "apple": "metal", "nvidia": "cuda", "ptx": "ptx", "amd": "hip"}
+    names = {"cpu": "cpu", "apple": "metal", "nvidia": "cuda", "amd": "hip"}   # one column per vendor
     reports, admit = admitted(tmp_path, {w: evidence(w) for w in names.values()})
     rows = CC.ledger(VERSION, {n: reports[w] for n, w in names.items()}, admit, required=tuple(names))
     assert CC.ready(rows)[0]
@@ -1325,8 +1325,7 @@ def test_the_admitted_columns_join_the_verdict_table_and_the_publish_gate_reads_
     r.step_freeze_commit()
     reports = {c: put(r.rel / "reports" / ("%s.json" % c), evidence(c)) for c in RC.COLUMNS}
     ok, problems = RC.VT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS))
-    assert not ok and sorted(p.split(":")[0] for p in problems) == ["verify cuda", "verify hip", "verify metal",
-                                                                     "verify ptx"]
+    assert not ok and sorted(p.split(":")[0] for p in problems) == ["verify cuda", "verify hip", "verify metal"]
     rc, _ = RC.VT.add_columns(RC.ROOT, reports, COMMIT)
     assert rc == 0 and RC.VT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS)) == (True, [])
     assert RC.VT.release_gate(RC.ROOT, "e" * 40, ("cpu",))[1][0].startswith("the evidence table is of cccc")
@@ -1716,11 +1715,14 @@ def _zput(z, name, data):
     z.writestr(zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0)), data)
 
 
-def _linux_dist(r, unit89=b"unit-89", shared=b"math", fast80=b"fast-80", nv_runtime=None, row89=None, units=None):
+def _linux_dist(r, unit89=b"unit-89", shared=b"math", fast80=b"fast-80", nv_runtime=None, row89=None, units=None,
+                unit80=b"unit-80", row80=None):
     """The Linux wheels of R's freeze in dist/linux/ with their SHA256SUMS; columns.json (in the core wheel, as a
     release ships it) names every front with its sha256. (audit w501a) NV_RUNTIME: a runtime library of the core
-    wheel's name shipped by the NVIDIA wheel too; ROW89: more fields of the sm_89 front's columns.json row; UNITS:
-    units.json's rows in the core wheel."""
+    wheel's name shipped by the NVIDIA wheel too; ROW89 / ROW80: more fields of the sm_89 / sm_80 identical front's
+    columns.json row; UNITS: units.json's rows in the core wheel. NVIDIA's ONE verified library (the column `cuda`) is
+    sm_80's (tools/ops/release_targets.py VERIFY): UNIT80 is a unit of it, UNIT89 a unit of a library no column
+    verifies (the gate machine's own GPU's)."""
     import hashlib
     import shutil
     libs = {CORE_W: {"libmojolearn_core.so": b"cpu", "libmojolearn_unit_trees.so": b"unit-cpu",
@@ -1728,14 +1730,14 @@ def _linux_dist(r, unit89=b"unit-89", shared=b"math", fast80=b"fast-80", nv_runt
             NV_W: {"libmojolearn_core_sm_89_identical.so": b"front-89",
                    "libmojolearn_unit_trees_sm_89_identical.so": unit89,
                    "libmojolearn_core_sm_80_identical.so": b"front-80",
-                   "libmojolearn_unit_trees_sm_80_identical.so": b"unit-80",
+                   "libmojolearn_unit_trees_sm_80_identical.so": unit80,
                    "libmojolearn_core_sm_80_fast.so": fast80},
             AMD_W: {"libmojolearn_core_gfx942_identical.so": b"front-942",
                     "libmojolearn_core_gfx942_fast.so": b"fast-942"}}
     if nv_runtime is not None:
         libs[NV_W]["libMojolearnMath.so"] = nv_runtime
     columns = [dict({"library": f[3:].rsplit(".", 1)[0], "file": f, "sha256": hashlib.sha256(d).hexdigest()},
-                    **((row89 or {}) if "sm_89" in f else {}))
+                    **((row89 or {}) if "sm_89" in f else (row80 or {}) if "sm_80_identical" in f else {}))
                for files in libs.values() for f, d in sorted(files.items()) if capi_wheel.LIB_RE.match(f)]
     out = r.dist("linux")
     if out.exists():
@@ -1878,12 +1880,13 @@ def test_a_refreeze_with_equal_library_shas_carries_the_columns_and_submits_no_g
     description changed) carries every part: no box job, the columns' evidence documents are the earlier ones."""
     r = _gate_release(tmp_path, monkeypatch)
     box = _fake_box(r, monkeypatch)
-    with pytest.raises(RC.Owed, match="runs: cuda, ptx, smoke"):
+    with pytest.raises(RC.Owed, match="runs: cuda, smoke"):
         r.gate("nvidia")
-    assert box["submitted"][0][0]["CORE_COLUMNS"] == "cuda,ptx" and "CAPI_SMOKE" not in box["submitted"][0][0]
+    # ONE VERIFICATION PER VENDOR: NVIDIA's gate verifies one column, whatever number of NVIDIA libraries ships
+    assert box["submitted"][0][0]["CORE_COLUMNS"] == "cuda" and "CAPI_SMOKE" not in box["submitted"][0][0]
     assert r.gate("nvidia").startswith("green (tag-nvc1-1)")
     carry = r.state["carry"]
-    assert set(carry) == {"column:cuda", "column:ptx", "smoke:nvidia"}
+    assert set(carry) == {"column:cuda", "smoke:nvidia"}
     assert all(e["version"] == VERSION and e["commit"] == COMMIT for e in carry.values())
     # --refreeze at another commit, same bytes
     r.refreeze()
@@ -1895,7 +1898,6 @@ def test_a_refreeze_with_equal_library_shas_carries_the_columns_and_submits_no_g
     assert line.startswith("carried, no box job") and "from the freeze at %s" % COMMIT[:12] in line
     assert len(box["submitted"]) == 1                                        # no gate submitted
     assert json.loads((r.rel / "reports" / "cuda.json").read_text()) == evidence("cuda")
-    assert (r.rel / "reports" / "ptx.json").is_file()
     assert r.state["steps"]["gate-nvidia"]["inputs"] == r.state["linux_sums_sha256"]
     # --plan says so, and runs nothing
     plan = "\n".join(r.carry_plan())
@@ -1904,13 +1906,15 @@ def test_a_refreeze_with_equal_library_shas_carries_the_columns_and_submits_no_g
     r.args.redo = "gate-nvidia"
     with pytest.raises(RC.Owed, match="submitted"):
         r.gate("nvidia")
-    assert box["submitted"][1][0]["CORE_COLUMNS"] == "cuda,ptx" and "CAPI_INSTALL_LINKED" in box["submitted"][1][0]
+    assert box["submitted"][1][0]["CORE_COLUMNS"] == "cuda" and "CAPI_INSTALL_LINKED" in box["submitted"][1][0]
 
 
 def test_a_refreeze_with_other_library_shas_runs_only_what_changed(tmp_path, monkeypatch):
-    """Unequal keys run: a unit of the sm_89 library changed -> cuda runs and ptx is carried; the wheels changed ->
-    the smoke runs; a shared library changed -> both columns run. The linked rows run whenever the evidence table
-    lacks them for the commit, as the gate job alone when every column is carried (CAPI_SMOKE=carried)."""
+    """Unequal keys run. A unit of ANOTHER NVIDIA library than the verified one changed (sm_89's: no column verifies
+    it) -> NVIDIA's column is carried and only the smoke runs (the wheels changed): a library added or changed for
+    another architecture re-verifies nothing. A unit of the verified library (sm_80's) changed -> cuda runs. A shared
+    library changed -> the column runs. The linked rows run whenever the evidence table lacks them for the commit, as
+    the gate job alone when the column is carried (CAPI_SMOKE=carried)."""
     r = _gate_release(tmp_path, monkeypatch)
     box = _fake_box(r, monkeypatch)
     with pytest.raises(RC.Owed):
@@ -1919,24 +1923,33 @@ def test_a_refreeze_with_other_library_shas_runs_only_what_changed(tmp_path, mon
     r.refreeze()
     r.state["commit"] = "d" * 40
     _freeze_files(r, unit89=b"unit-89 changed")
-    with pytest.raises(RC.Owed, match="runs: cuda, smoke; carried: ptx carried from the freeze at cccccccccccc"):
+    with pytest.raises(RC.Owed, match="runs: smoke; carried: cuda carried from the freeze at cccccccccccc"):
+        r.gate("nvidia")
+    envs, script = box["submitted"][-1]
+    assert "CORE_COLUMNS" not in envs and "CAPI_SMOKE" not in envs and script == RC.GATE_JOB
+    assert "; carried: cuda carried from the freeze at cccccccccccc" in r.gate("nvidia")
+    assert (r.rel / "reports" / "cuda.json").is_file()
+    r.refreeze()
+    r.state["commit"] = "e" * 40
+    _freeze_files(r, unit89=b"unit-89 changed", unit80=b"unit-80 changed")
+    with pytest.raises(RC.Owed, match="runs: cuda, smoke"):
         r.gate("nvidia")
     envs, script = box["submitted"][-1]
     assert envs["CORE_COLUMNS"] == "cuda" and "CAPI_SMOKE" not in envs and script == RC.COLUMN_JOB
-    assert "; carried: ptx carried from the freeze at cccccccccccc" in r.gate("nvidia")
-    assert (r.rel / "reports" / "ptx.json").is_file() and r.state["carry"]["column:cuda"]["commit"] == "d" * 40
+    r.gate("nvidia")
+    assert r.state["carry"]["column:cuda"]["commit"] == "e" * 40
     r.refreeze()
-    r.state["commit"] = "e" * 40
-    _freeze_files(r, unit89=b"unit-89 changed", shared=b"math changed")
-    with pytest.raises(RC.Owed, match="runs: cuda, ptx, smoke"):
+    r.state["commit"] = "1" * 40
+    _freeze_files(r, unit89=b"unit-89 changed", unit80=b"unit-80 changed", shared=b"math changed")
+    with pytest.raises(RC.Owed, match="runs: cuda, smoke"):
         r.gate("nvidia")
     r.gate("nvidia")
     # the same bytes again, the linked rows owed for the new commit: the gate job alone, its smoke carried
     r.refreeze()
     r.state["commit"] = "f" * 40
-    _freeze_files(r, unit89=b"unit-89 changed", shared=b"math changed")
+    _freeze_files(r, unit89=b"unit-89 changed", unit80=b"unit-80 changed", shared=b"math changed")
     monkeypatch.setattr(RC.Release, "linked_owed", lambda self, vendor: ["install go-cuda: executed at e, not f"])
-    with pytest.raises(RC.Owed, match="runs: linked; carried: cuda .*; ptx .*; the installed smoke carried"):
+    with pytest.raises(RC.Owed, match="runs: linked; carried: cuda .*; the installed smoke carried"):
         r.gate("nvidia")
     envs, script = box["submitted"][-1]
     assert script == RC.GATE_JOB and "CORE_COLUMNS" not in envs and envs["CAPI_SMOKE"] == "carried"
@@ -1950,14 +1963,14 @@ def test_a_red_part_is_never_carried_and_a_green_part_of_a_red_job_is(tmp_path, 
         r.gate("nvidia")
     with pytest.raises(RC.Failed, match="gate-nvidia: red: cuda rc 1"):
         r.gate("nvidia")
-    assert "column:cuda" not in r.state["carry"] and "column:ptx" in r.state["carry"]
+    assert "column:cuda" not in r.state["carry"]
     assert "smoke:nvidia" in r.state["carry"]
 
 
 def test_the_carry_is_never_across_versions_and_names_why_a_part_runs(tmp_path, monkeypatch):
     r = _gate_release(tmp_path, monkeypatch)
     key = r.column_key("cuda")
-    assert key and key != r.column_key("ptx") and r.column_key("metal") == ""
+    assert key and key != r.column_key("hip") and r.column_key("metal") == ""
     assert r.carried("column:cuda", key, "gate-nvidia") == (None, "no green column:cuda in a freeze of %s yet" % VERSION)
     kept = put(tmp_path / "kept-cuda.json", evidence("cuda"))
     r.state["carry"] = {"column:cuda": dict(key=key, version="0.9.1", commit=COMMIT, report=str(kept),
@@ -1968,11 +1981,14 @@ def test_the_carry_is_never_across_versions_and_names_why_a_part_runs(tmp_path, 
     assert r.carried("column:cuda", key, "gate-nvidia")[0] is not None
     r.args.record_all = True
     assert r.carried("column:cuda", key, "gate-nvidia") == (None, "--record-all")
-    # the key covers the column's own units and the shared libraries, not another column's
+    # the key covers the column's own units and the shared libraries, not another library's (sm_89's units are of a
+    # library no column verifies: one verification per vendor)
     r.args.record_all = False
-    ptx = r.column_key("ptx")
+    hip = r.column_key("hip")
     _linux_dist(r, unit89=b"other")
-    assert r.column_key("cuda") != key and r.column_key("ptx") == ptx
+    assert r.column_key("cuda") == key and r.column_key("hip") == hip
+    _linux_dist(r, unit80=b"other")
+    assert r.column_key("cuda") != key and r.column_key("hip") == hip
 
 
 def test_admit_refuses_a_gated_wheel_whose_sha_differs_from_the_candidates(tmp_path, monkeypatch):
@@ -2090,9 +2106,9 @@ def test_the_frozen_tree_is_the_frozen_commit_whatever_the_checkout_does(tmp_pat
     # (audit w505a) the record step's evidence commit on this freeze's tree (a record retried after its commit) is
     # kept: never moved back to the frozen commit and reseeded, which dropped the admitted columns from the table
     put(tree / RC.LATEST_DIR / "verdicts.tsv", "# + the admitted columns\n")
-    put(tree / "bench" / "results" / "release_evidence" / "manifest.json", "{}\n")
+    put(tree / RC.LATEST_DIR / "release" / "manifest.json", "{}\n")   # THE RELEASE RECORD (verdict_table.py)
     gt = ["git", "-C", str(tree), "-c", "user.name=t", "-c", "user.email=t@t"]
-    subprocess.run(gt + ["add", "-A", RC.LATEST_DIR, "bench"], check=True, capture_output=True)
+    subprocess.run(gt + ["add", "-A", RC.LATEST_DIR], check=True, capture_output=True)
     subprocess.run(gt + ["commit", "-q", "-m", "Release evidence"], check=True, capture_output=True)
     evidence_commit = r.repo_git("rev-parse", "HEAD")
     assert evidence_commit != frozen
@@ -2138,7 +2154,7 @@ def test_each_carry_key_moves_with_every_input_it_reads(tmp_path, monkeypatch):
     root = _fake_root(tmp_path, monkeypatch)
 
     def keys():
-        return dict(cuda=r.column_key("cuda"), ptx=r.column_key("ptx"), smoke=r.smoke_key("nvidia"),
+        return dict(cuda=r.column_key("cuda"), hip=r.column_key("hip"), smoke=r.smoke_key("nvidia"),
                     fast=r.fast_key("nvidia"), amd_fast=r.fast_key("amd"))
     base = keys()
     assert all(base.values()) and len(set(base.values())) == len(base)
@@ -2149,21 +2165,24 @@ def test_each_carry_key_moves_with_every_input_it_reads(tmp_path, monkeypatch):
         _freeze_files(r)
         assert keys() == base
         return {k for k in base if now[k] != base[k]}
-    assert moved(unit89=b"u2") == {"cuda", "smoke"}                         # its own unit; the wheels' bytes
+    assert moved(unit80=b"u2") == {"cuda", "smoke"}                         # its own unit; the wheels' bytes
+    # a unit of ANOTHER NVIDIA library (sm_89's, which no column verifies): the wheels' bytes only. A library of
+    # another architecture moves no verify key (one verification per vendor, AGENTS.md)
+    assert moved(unit89=b"u2") == {"smoke"}
     assert moved(fast80=b"f2") == {"fast", "smoke"}                         # the fast library: never an identical key
     assert moved(shared=b"m2") == set(base)                                 # a shared runtime library: every part
     assert moved(nv_runtime=b"m-nv") == set(base)                           # one name shipped by two wheels: both seen
-    assert moved(row89={"serves": "other"}) == {"cuda", "smoke"}            # what columns.json says of the front
-    assert moved(units=[{"unit": "trees", "file": "libmojolearn_unit_trees_sm_89_identical.so",
-                         "front": "libmojolearn_core_sm_89_identical.so", "serves": ["x"]}]) == {"cuda", "smoke"}
+    assert moved(row80={"serves": "other"}) == {"cuda", "smoke"}            # what columns.json says of the front
+    assert moved(units=[{"unit": "trees", "file": "libmojolearn_unit_trees_sm_80_identical.so",
+                         "front": "libmojolearn_core_sm_80_identical.so", "serves": ["x"]}]) == {"cuda", "smoke"}
 
     def touched(f):
         put(root / f, "v2 " + f)
         now = keys()
         put(root / f, "v1 " + f)
         return {k for k in base if now[k] != base[k]}
-    assert touched("src/core/verify_references/a.json") == {"cuda", "ptx"}   # the references the column compares to
-    assert touched("python_capi/mojolearn_capi/models/m.onnx") == {"cuda", "ptx"}   # the catalog model (not a .py)
+    assert touched("src/core/verify_references/a.json") == {"cuda", "hip"}   # the references the column compares to
+    assert touched("python_capi/mojolearn_capi/models/m.onnx") == {"cuda", "hip"}   # the catalog model (not a .py)
     assert touched("tools/release_core_columns.py") == set(base)            # the box job and the unpack
     assert touched("tools/ops/capi_gpu_gate_job.sh") == {"smoke", "fast", "amd_fast"}
     assert touched("tools/ops/native_checks_gpu_job.sh") == {"fast", "amd_fast"}
@@ -2206,7 +2225,7 @@ def test_kept_evidence_that_changed_or_ran_on_another_gpu_is_never_carried(tmp_p
     r.state["commit"] = "d" * 40
     _freeze_files(r)
     assert r.gate("nvidia").startswith("carried, no box job")
-    assert set(r.state["carried"]) == {"cuda", "ptx", "smoke:nvidia"} and r.carried_problems() == []
+    assert set(r.state["carried"]) == {"cuda", "smoke:nvidia"} and r.carried_problems() == []
     (r.rel / "reports" / "cuda.json").write_text("{}")
     assert r.carried_problems() == ["cuda: reports/cuda.json is not the carried evidence"]
     r.take_carried("cuda", r.state["carry"]["column:cuda"], key)
@@ -2236,14 +2255,15 @@ def test_a_gate_job_of_other_inputs_keeps_nothing_and_another_gpu_refuses_a_carr
     assert not r.state.get("carry")
     box.pop("inputs")
     r.gate("nvidia")
-    # a later freeze carries ptx (its unit unchanged) into a job on the same pod after a driver update: refused
+    # a later freeze carries cuda (its units unchanged: the changed unit is of another NVIDIA library) into a job on
+    # the same pod after a driver update: refused
     r.refreeze()
     r.state["commit"] = "d" * 40
     _freeze_files(r, unit89=b"u2")
-    with pytest.raises(RC.Owed, match="runs: cuda, smoke; carried: ptx"):
+    with pytest.raises(RC.Owed, match="runs: smoke; carried: cuda"):
         r.gate("nvidia")
     box["gpu"] = "NVIDIA L40S, 560.10\nhost pod-2\n"
-    with pytest.raises(RC.Failed, match="the ptx column was carried from a run on NVIDIA L40S, 550.54, but this "
+    with pytest.raises(RC.Failed, match="the cuda column was carried from a run on NVIDIA L40S, 550.54, but this "
                                         "freeze's job ran on NVIDIA L40S, 560.10"):
         r.gate("nvidia")
     job = (RC.ROOT / "tools" / "ops" / "capi_gpu_gate_job.sh").read_text()
@@ -2266,7 +2286,7 @@ def test_a_red_run_drops_the_green_of_its_key_and_the_linux_files_must_be_the_st
     r.args.redo = ""
     with pytest.raises(RC.Failed, match="red: cuda rc 1"):
         r.gate("nvidia")
-    assert "column:cuda" not in r.state["carry"] and "column:ptx" in r.state["carry"]
+    assert "column:cuda" not in r.state["carry"]
     # the Linux files changed on disk after stage-linux: no gate keys one set and runs another
     r.state["steps"].pop("gate-nvidia")
     _linux_dist(r, unit89=b"rebuilt")
@@ -2491,7 +2511,7 @@ def test_the_gate_hands_the_records_map_of_the_columns_that_run_and_never_a_url_
             assert maps[-1].is_file()                                       # there while the submit runs
         return inner(cmd, log, **kw)
     monkeypatch.setattr(RC, "run", spy)
-    for vendor, cols in (("nvidia", ["cuda", "ptx"]), ("amd", ["hip"])):
+    for vendor, cols in (("nvidia", ["cuda"]), ("amd", ["hip"])):
         with pytest.raises(RC.Owed, match="submitted"):
             r.gate(vendor)
         assert asked[-1] == (cols, {c: r.library_sha(RC.COLUMNS[c][1]) for c in cols})
@@ -2527,12 +2547,12 @@ def test_a_gate_whose_carried_parts_ran_on_two_drivers_runs_every_part(tmp_path,
     r.refreeze()
     r.state["commit"] = "e" * 40
     _freeze_files(r)
-    r.state["carry"]["column:ptx"]["gpu"] = "NVIDIA L40S, 560.10"
-    with pytest.raises(RC.Owed, match=r"runs: cuda, ptx, smoke, linked, fast, devices; carried: nothing: the carried parts ran "
+    r.state["carry"]["smoke:nvidia"]["gpu"] = "NVIDIA L40S, 560.10"
+    with pytest.raises(RC.Owed, match=r"runs: cuda, smoke, linked, fast, devices; carried: nothing: the carried parts ran "
                                       r"on 2 GPUs or drivers"):
         r.gate("nvidia")
     envs = box["submitted"][-1][0]
-    assert envs["CORE_COLUMNS"] == "cuda,ptx" and "CAPI_SMOKE" not in envs and envs["CAPI_INSTALL_LINKED"] == "1"
+    assert envs["CORE_COLUMNS"] == "cuda" and "CAPI_SMOKE" not in envs and envs["CAPI_INSTALL_LINKED"] == "1"
 
 
 def test_the_verify_smoke_is_dispatched_on_the_freeze_branch_never_a_detached_head(tmp_path, monkeypatch):
@@ -2959,7 +2979,12 @@ def test_the_gate_env_words_and_what_the_gates_fast_part_may_start_from(tmp_path
     plain = re.compile(r"^[A-Z_][A-Z0-9_]*=[A-Za-z0-9_.,:/@+=%-]*$")     # tools/nvidia_central.sh env_kv_ok
     assert all(plain.match(w) for w in env), env
     words = dict(w.split("=", 1) for w in env)
-    assert words["CORE_COLUMNS"] == "cuda,ptx" and words["CAPI_INSTALL_LINKED"] == "1"
+    assert words["CORE_COLUMNS"] == "cuda" and words["CAPI_INSTALL_LINKED"] == "1"
+    # the gate machine's libraries: its own GPU's identical library FIRST (what the install must choose there), the
+    # vendor's ONE verified library, the vendor's one fast library LAST; they do not grow with the targets
+    assert words["CAPI_COLUMNS"] == ("mojolearn_core_sm_89_identical,mojolearn_core_sm_80_identical,"
+                                     "mojolearn_core_sm_80_fast")
+    assert words["CAPI_EXPECT_AUTO"] == "mojolearn_core_sm_89_identical"
     assert words["CAPI_FAST_CHECKS"] == COMMIT and words["CAPI_FAST_CARRY"] == "0"
     # the rows of a pre-freeze pass never count at a gate (they ran beside other bytes): the store-key carry is gone
     assert not hasattr(RC.Release, "fast_carry_ok") and not hasattr(RC.Release, "fast_pass_store_keys")
@@ -2999,11 +3024,11 @@ def test_one_red_fast_check_keeps_the_rest_and_the_next_gate_is_offered_them_per
         r.gate("nvidia")
     said = str(e.value)
     assert e.value.kind == "test" and "the fast checks on this GPU" in said
-    assert "cuda column" in said and "ptx column" in said and "the installed smoke" in said
+    assert "cuda column" in said and "the installed smoke" in said
     assert "the linked rows are written" in said and "2 of 3 fast rows passed and are kept" in said
     assert written == [("nvidia", "tag-nvc1-1")]
     carry = r.state["carry"]
-    assert set(carry) == {"column:cuda", "column:ptx", "smoke:nvidia", "linked:nvidia", "fastrows:nvidia"}
+    assert set(carry) == {"column:cuda", "smoke:nvidia", "linked:nvidia", "fastrows:nvidia"}
     entry = carry["fastrows:nvidia"]
     assert (entry["passed"], entry["rows"], entry["commit"], entry["key"]) == (2, 3, COMMIT, key)
     assert "L40S" in entry["gpu"] and (Path(entry["table"]) / "table" / "verdicts.tsv").is_file()
@@ -3109,11 +3134,13 @@ def test_the_reason_a_column_is_not_carried_names_what_moved(tmp_path, monkeypat
                                                              "version"}
     r.refreeze()
     r.state["commit"] = "d" * 40
-    _freeze_files(r, unit89=b"unit-89-other")
+    _freeze_files(r, unit80=b"unit-80-other")
     _entry, why = r.carried("column:cuda", r.column_key("cuda"), "gate-nvidia")
     assert why == ("its inputs changed since the green run at cccccccccccc: 1 libraries whose content changed "
-                   "(libmojolearn_unit_trees_sm_89_identical.so)")
-    assert r.carried("column:ptx", r.column_key("ptx"), "gate-nvidia")[0] is not None
+                   "(libmojolearn_unit_trees_sm_80_identical.so)")
+    # a unit of another NVIDIA library than the verified one moves nothing of the column: it is carried
+    _freeze_files(r, unit89=b"unit-89-other")
+    assert r.carried("column:cuda", r.column_key("cuda"), "gate-nvidia")[0] is not None
     assert RC.inputs_changed(None, {}) == "" and RC.inputs_changed({"harness": "a"}, {"harness": "b"}) == \
         ": the verify harness"
     assert RC.kind_of_gate("red: the downloads: x") == "infrastructure" and RC.kind_of_gate("") == "infrastructure"

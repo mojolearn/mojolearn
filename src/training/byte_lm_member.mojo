@@ -5,10 +5,10 @@
 71 LM_BYTE; core/member_abi.mojo): the byte-level decoder language model served through the C library's member calls,
 one entry `byte_lm_member_v2` for every kind:
 
-  kind 0  SmallByteLanguageModelTrainer (alias LanguageModelTrainer)   training/byte_lm_trainer_core.mojo
-  kind 1  SmallByteLanguageModelTrainer.for_inference (both columns;  CPU: training/byte_lm_host_dispatch.mojo bodies;
+  kind 0  LanguageModelTrainer   training/byte_lm_trainer_core.mojo
+  kind 1  LanguageModelTrainer.for_inference (both columns;  CPU: training/byte_lm_host_dispatch.mojo bodies;
           was LanguageModelInference)                                  GPU: the column's trainer dispatch, no moments
-  kind 2  ByteLanguageModelConfig (alias LanguageModelConfig), a SPEC  training/byte_lm_checkpoint_codec.mojo ByteShape
+  kind 2  LanguageModelConfig, a SPEC  training/byte_lm_checkpoint_codec.mojo ByteShape
 
 The family number is MEMBER_FAMILY_LM_BYTE = 71 (core/member_families.mojo; the wiring lane writes it: WIRING of
 ~/mojolearn-evidence/briefs-20261207/lm2-RESULT.md). Schema core/schema/lm_byte.json, route rows
@@ -74,7 +74,7 @@ lengths form at [2] / [3] / [4 ..].
   24     TRANSFORM  1     parameters_sha256()          sha256 (text)
   30     TRANSFORM  2     to_dict()                    the ten fields
   31     TRANSFORM  2     parameter_registry()         names (text), offsets, sizes, shapes (flat), shape_ends
-  (`SmallByteLanguageModelTrainer.parameter_registry(shape)` is query 31 of the config `shape`: module note of
+  (`LanguageModelTrainer.parameter_registry(shape)` is query 31 of the config `shape`: module note of
   core/schema/lm_byte.json)
 
 EXPORT BLOCKS (MEMBER_BLOCK_SCALARS and MEMBER_BLOCK_FAMILY + k; each a view the cell owns until its next call or
@@ -237,7 +237,7 @@ comptime LM_B_SHAPE_ENDS = 26
 comptime LM_B_SPEC = 27
 comptime LM_B_PARAMETERS_ATTR = 28
 #: the config's `offsets` attribute (parity-main G07): every tensor's start PLUS the total, n_tensors + 1 values, as
-#: origin/main's ByteLanguageModelConfig.offsets (python/mojolearn/_byte_lm_config.py:122, "plus the total");
+#: origin/main's LanguageModelConfig.offsets (python/mojolearn/_byte_lm_config.py:122, "plus the total");
 #: parameter_registry's offsets column (FAMILY + 23) stays the per-tensor starts
 comptime LM_B_OFFSETS_ATTR = 29
 #: to_dict's ten fields: FAMILY + 30 .. 38 the nine dimensions, FAMILY + 39 chunked_lm_head_v2
@@ -386,7 +386,7 @@ struct LmTrainerCell(Movable):
 
 
 struct LmInferenceCell(Movable):
-    """A model made by SmallByteLanguageModelTrainer.for_inference (2026-12-17; was LanguageModelInference): its
+    """A model made by LanguageModelTrainer.for_inference (2026-12-17; was LanguageModelInference): its
     parameters and shape, no optimizer state. The CPU column runs the host inference dispatch over them (threaded,
     threads); a GPU column runs the column's trainer dispatch (`entries`) over the same parameters, uploaded once
     per model and kept on the device (`device`: training/byte_lm_inference.mojo, freed with the model): logits,
@@ -555,10 +555,10 @@ def _free(state: Int):
 
 def _name(kind: Int) -> String:
     if kind == LM_KIND_TRAINER:
-        return String("SmallByteLanguageModelTrainer")
+        return String("LanguageModelTrainer")
     if kind == LM_KIND_INFERENCE:
-        return String("SmallByteLanguageModelTrainer")  # made by for_inference (was LanguageModelInference)
-    return String("ByteLanguageModelConfig")
+        return String("LanguageModelTrainer")  # made by for_inference (was LanguageModelInference)
+    return String("LanguageModelConfig")
 
 
 # ================================================================ construction
@@ -575,7 +575,7 @@ def _spec_shape(words: _F64P, count: Int, first: Int) raises -> ByteShape:
     if count == 0:
         return byte_shape_default()
     if count != LM_SPEC_WORDS or Int(words[first]) != LM_KIND_CONFIG:
-        raise Error("TypeError: shape must be a ByteLanguageModelConfig")
+        raise Error("TypeError: shape must be a LanguageModelConfig")
     var shape_words = List[Int](capacity=10)
     for i in range(10):  # small-loop(the ten shape words)
         shape_words.append(Int(words[first + 1 + i]))
@@ -695,17 +695,17 @@ def _gpu_thread_options(threaded: Int, threads: Int) raises:
 
 
 def _new_inference(call: _CallPtr) raises -> Int:
-    """SmallByteLanguageModelTrainer.for_inference (NEW kind word 1; was LanguageModelInference, the CPU library
+    """LanguageModelTrainer.for_inference (NEW kind word 1; was LanguageModelInference, the CPU library
     only): a model with its parameters and no optimizer state, on this library's column (CPU or GPU)."""
     var count = call[].param_count
     if count < LM_INFERENCE_WORDS:
-        raise Error("member ABI: SmallByteLanguageModelTrainer.for_inference takes " + String(LM_INFERENCE_WORDS)
+        raise Error("member ABI: LanguageModelTrainer.for_inference takes " + String(LM_INFERENCE_WORDS)
             + " NEW words")
     var w = _words(call)
     var threaded = Int(w[1])
     var threads = Int(w[2])
     if Int(w[3]) == -1:
-        # SmallByteLanguageModelTrainer.for_inference_from_checkpoint(path) (grammar C56; NEW word 3 = -1): word 4
+        # LanguageModelTrainer.for_inference_from_checkpoint(path) (grammar C56; NEW word 3 = -1): word 4
         # the path's byte count. threaded / threads are checked after the file is read (the old door's order); their
         # words come from training/byte_lm_schema.mojo `byte_lm_late_option_hook`
         return byte_lm_inference_from_checkpoint(_source(w, count, LM_INFERENCE_WORDS, Int(w[4])), threaded, threads,
@@ -721,7 +721,7 @@ def _new_inference(call: _CallPtr) raises -> Int:
     var awaiting = n == -1
     var slots = 0 if awaiting else member_words_f32_slots(n)
     if shape_count < 0 or n < -1 or count != LM_INFERENCE_WORDS + shape_count + slots:
-        raise Error("member ABI: SmallByteLanguageModelTrainer.for_inference NEW tails do not add up to its words")
+        raise Error("member ABI: LanguageModelTrainer.for_inference NEW tails do not add up to its words")
     var shape = _spec_shape(w, shape_count, LM_INFERENCE_WORDS)
     var total = shape.n_total()
     if n != total and not awaiting:
@@ -749,7 +749,7 @@ def _host_profile(shape: ByteShape) raises -> String:
 
 def _new_config(call: _CallPtr) raises -> Int:
     if call[].param_count != LM_CONFIG_WORDS:
-        raise Error("member ABI: a ByteLanguageModelConfig member takes " + String(LM_CONFIG_WORDS) + " NEW words")
+        raise Error("member ABI: a LanguageModelConfig member takes " + String(LM_CONFIG_WORDS) + " NEW words")
     var w = _words(call)
     var words = List[Int](capacity=10)
     for i in range(10):  # small-loop(the ten shape words)
@@ -1404,7 +1404,7 @@ def _trainer_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=call[].result_sink)[].append(
             ResultArray(String("sha256"), MEMBER_U8, 1, count, 0, bytes^))
     else:
-        raise Error("AttributeError: SmallByteLanguageModelTrainer has no query " + String(query))
+        raise Error("AttributeError: LanguageModelTrainer has no query " + String(query))
     return 0.0
 
 
@@ -1576,7 +1576,7 @@ def _count(dims: List[Int]) -> Int:
 
 
 def byte_lm_trainer_load_parameters(state: Int, call: _CallPtr) raises:
-    """SmallByteLanguageModelTrainer(parameters={name: tensor}) in C (module note above): the door's checks
+    """LanguageModelTrainer(parameters={name: tensor}) in C (module note above): the door's checks
     (bindings/byte_lm_trainer_native_door.mojo:748-760), each tensor admitted straight into the state's buffer at its
     registry offset (exact float32, its shape, finite: `training_words32_into`'s words with the tensor's name)."""
     var c = _trainer(state)
@@ -1639,7 +1639,7 @@ def _py_repr_list(items: List[String]) -> String:
 
 
 def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
-    """SmallByteLanguageModelTrainer.for_inference(parameters={name: tensor or packed tensor}) in C (module note above): the door's
+    """LanguageModelTrainer.for_inference(parameters={name: tensor or packed tensor}) in C (module note above): the door's
     `_inference_parameters` (bindings/byte_lm_host_trainer_native_door.mojo:133-204) in its order: the key sets
     (missing in registry order, unknown in the order given), the packed formats (one per model), then each tensor
     expanded exactly (bfloat16 widened, int8 as codes * 2**exponent: the linalg kernels' host bodies
@@ -1683,14 +1683,14 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
         if first[i] < 0:
             missing.append(names[i])
     if len(missing) != 0 or len(unknown) != 0:
-        raise Error("ValueError: mojolearn.SmallByteLanguageModelTrainer.for_inference: parameter dict mismatch; missing "
+        raise Error("ValueError: mojolearn.LanguageModelTrainer.for_inference: parameter dict mismatch; missing "
                     + _py_repr_list(missing) + ", unknown " + _py_repr_list(unknown))
     # the formats (the door's packed-class loop), before anything is allocated
     var tags = List[Int](length=len(names), fill=0)
     var format = 0
     for i in range(len(names)):  # driver-loop: over packed storage tags before allocating model state
         if extra[i] != 0:
-            raise Error("TypeError: mojolearn core C API: SmallByteLanguageModelTrainer.load_parameters: '" + names[i]
+            raise Error("TypeError: mojolearn core C API: LanguageModelTrainer.load_parameters: '" + names[i]
                         + "' is given more than twice (an Int8Weight is two arrays under its name: codes, then "
                         + "exponents)")
         var j = first[i]
@@ -1766,8 +1766,8 @@ def _require_given(state: Int) raises:
 
 # ================================================================ a model made by for_inference (was LanguageModelInference)
 
-comptime _NO_OPTIMIZER = (" needs a trainer: this SmallByteLanguageModelTrainer was made by for_inference and holds no "
-    + "optimizer state (make it with SmallByteLanguageModelTrainer(...) or from_checkpoint to train)")
+comptime _NO_OPTIMIZER = (" needs a trainer: this LanguageModelTrainer was made by for_inference and holds no "
+    + "optimizer state (make it with LanguageModelTrainer(...) or from_checkpoint to train)")
 
 
 def _inference_method(state: Int, call: _CallPtr, query: Int) raises -> Float64:
@@ -1970,7 +1970,7 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     return result  # (each column's branch above has answered)
 
 
-# ================================================================ ByteLanguageModelConfig
+# ================================================================ LanguageModelConfig
 
 def _config_query(state: Int, call: _CallPtr, query: Int) raises:
     var cell = _cell(state)
@@ -1984,16 +1984,16 @@ def _config_query(state: Int, call: _CallPtr, query: Int) raises:
     if query == LM_Q_CONFIG_REGISTRY:
         _registry_blocks(c[].blocks, shape)
         return
-    raise Error("AttributeError: ByteLanguageModelConfig has no query " + String(query))
+    raise Error("AttributeError: LanguageModelConfig has no query " + String(query))
 
 
 def byte_lm_config_shape(state: Int) raises -> ByteShape:
-    """The shape of a ByteLanguageModelConfig state word (lane lm2b: the function
-    SmallByteLanguageModelTrainer.parameter_registry(shape), training/byte_lm_fn_entry.mojo); another kind is refused
+    """The shape of a LanguageModelConfig state word (lane lm2b: the function
+    LanguageModelTrainer.parameter_registry(shape), training/byte_lm_fn_entry.mojo); another kind is refused
     in the door's words (`_shape_argument`)."""
     var cell = _cell(state)
     if cell[].kind != LM_KIND_CONFIG:
-        raise Error("TypeError: shape must be a ByteLanguageModelConfig")
+        raise Error("TypeError: shape must be a LanguageModelConfig")
     return _ConfigPtr(unsafe_from_address=cell[].address)[].shape.copy()
 
 
@@ -2101,7 +2101,7 @@ def _attribute_blocks(state: Int, block: Int) raises:
             _host_copy(Int(c[].parameters.unsafe_ptr()), n, base, "parameters")
             return
         if block == LM_B_SCHEDULE:
-            raise Error("AttributeError: this SmallByteLanguageModelTrainer was made by for_inference and holds no "
+            raise Error("AttributeError: this LanguageModelTrainer was made by for_inference and holds no "
                 + "data_schedule")
         if block == LM_B_WEIGHT_FORMAT:
             # lane lm2b: the format of the tensors given (text_codes float32 / bfloat16 / int8), as the door's
@@ -2261,11 +2261,11 @@ def byte_lm_member_digest(state: Int, training: Bool) raises -> String:
     var cell = _cell(state)
     if cell[].kind == LM_KIND_INFERENCE:
         if training:
-            raise Error("AttributeError: this SmallByteLanguageModelTrainer was made by for_inference and has no training_digest_ (it holds no optimizer state)")
+            raise Error("AttributeError: this LanguageModelTrainer was made by for_inference and has no training_digest_ (it holds no optimizer state)")
         var c = _InferencePtr(unsafe_from_address=cell[].address)
         return byte_model_digest(Int(c[].parameters.unsafe_ptr()), len(c[].parameters), c[].shape.words())
     if cell[].kind != LM_KIND_TRAINER:
-        raise Error("AttributeError: 'ByteLanguageModelConfig' object has no attribute 'digest_'")
+        raise Error("AttributeError: 'LanguageModelConfig' object has no attribute 'digest_'")
     var c = _TrainerPtr(unsafe_from_address=cell[].address)
     if c[].core.data.mode != 1:
         raise Error("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so a "
@@ -2402,7 +2402,7 @@ def byte_lm_trainer_load_state(state: Int, metadata: String, p: MemberMatrix, m:
 
 
 def byte_lm_inference_from_checkpoint(path: String, threaded: Int, threads: Int, route: DeviceRoute) raises -> Int:
-    """`SmallByteLanguageModelTrainer.for_inference_from_checkpoint(path, threaded=, threads=, device=)` (was
+    """`LanguageModelTrainer.for_inference_from_checkpoint(path, threaded=, threads=, device=)` (was
     LanguageModelInference.from_checkpoint, the CPU library only): the trainer's JSON checkpoint with the trainer's
     own integrity checks (the whole state validated), then the parameters alone, on `route`'s column."""
     var data = byte_json_checkpoint_read_path(path, 1)

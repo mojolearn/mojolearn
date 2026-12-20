@@ -111,13 +111,14 @@ def test_an_r2_record_of_another_version_or_column_is_refused(tree, tmp_path, ca
     old = packed(tmp_path, lib, rewrite=lambda d: d["keys"].update(version="0.9.1"))
     good = packed(tmp_path, lib, name="run2")
     env, getter = r2_world(tmp_path, [("cpu", old, old, NAME_R2),
-                                      ("ptx", good, good, "20261218T101600Z-d4e5f6-unbuilt.record.json.gz")])
+                                      ("cuda", good, good, "20261218T101600Z-d4e5f6-unbuilt.record.json.gz")])
     store = tmp_path / "s"
     assert CR.priors("cpu", store=store, root=tmp_path / "t", environ=env, getter=getter) == []
-    assert CR.priors("ptx", store=store, root=tmp_path / "t", environ=env, getter=getter) == []
+    assert CR.priors("cuda", store=store, root=tmp_path / "t", environ=env, getter=getter) == []
     err = capsys.readouterr().err
     assert "is refused: it is a record of version 0.9.1, not %s (the map's); it takes no part" % VERSION in err
-    assert "is refused: it is a record of host identical, not the ptx column's sm_80 identical" in err
+    # (NVIDIA's one column runs the library release_targets.py VERIFY names: sm_80's)
+    assert "is refused: it is a record of host identical, not the cuda column's sm_80 identical" in err
     assert not list((store / "cpu" / CR.R2_CACHE).iterdir())     # a refused record is not kept
     plan = decide(lib, [])
     assert plan["changed"] == UNITS and "record all" in plan["units"]["a"]["why"][0]
@@ -156,18 +157,18 @@ def test_the_map_names_the_exact_bytes_first_then_the_newest_and_is_a_0600_file(
              100 + i) for i in range(6)]
     objs.append((prefix + "20261201T000000Z-aaaaaa-%s.record.json.gz" % sha[:16], when - datetime.timedelta(days=9), 99))
     objs.append((prefix + "notes.txt", when + datetime.timedelta(hours=1), 5))
-    text = CR.map_text("0.9.2", ["cuda", "ptx"], {"cuda": sha}, newest=4, signer=Signer(),
+    text = CR.map_text("0.9.2", ["cuda", "hip"], {"cuda": sha}, newest=4, signer=Signer(),
                        lister=lambda p: objs if p == prefix else [], now=when)
     path = CR.write_map(tmp_path / "secret" / "map.tsv", text)
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     with pytest.raises(FileExistsError):
         CR.write_map(path, text)                            # never over an existing file
     got, problems = CR.read_map({CR.R2_VAR: str(path)})
-    assert problems == [] and got["version"] == "0.9.2" and "ptx" not in got["get"]
+    assert problems == [] and got["version"] == "0.9.2" and "hip" not in got["get"]
     assert [(size, name[:16]) for size, _u, name in got["get"]["cuda"]] == [
         (99, "20261201T000000Z"), (105, "20261218T100500Z"), (104, "20261218T100400Z"), (103, "20261218T100300Z")]
-    assert sorted(got["put"]) == sorted(got["chk"]) == ["cuda", "ptx"]
-    assert ("-%s.record.json.gz?" % sha[:16]) in got["put"]["cuda"] and "-unbuilt.record.json.gz?" in got["put"]["ptx"]
+    assert sorted(got["put"]) == sorted(got["chk"]) == ["cuda", "hip"]
+    assert ("-%s.record.json.gz?" % sha[:16]) in got["put"]["cuda"] and "-unbuilt.record.json.gz?" in got["put"]["hip"]
     assert got["put"]["cuda"].split("?")[0] == got["chk"]["cuda"].split("?")[0]   # the check reads the put's own name
     with pytest.raises(ValueError):
         CR.map_text("0.9.2 x", ["cuda"], signer=Signer(), lister=lambda p: [])

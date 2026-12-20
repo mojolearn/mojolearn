@@ -14,10 +14,15 @@ relative to the Mojo import root, src/; printed paths are too), read into a priv
 the patch must apply with no fuzz (git apply never fuzzes; an offset is allowed, as `git apply` would apply it).
 And every such patch must be NAMED by something that runs it (lane patch-recut follow-up, 2026-11-23: 93 patches
 applied but nothing ran them, so they proved nothing): the patch column of an arm in
-`tools/identity_lanes/coverage_sabotage.tsv` (run by tools/ops/core_fault_runner.py) or a non-comment line of a
-`tools/identity_lanes/*.checks` file (a seam check driver and its patch, run by tools/ops/native_fault_runner.py;
-the old runners, tools/coverage_sabotage.py and tools/algos_lane_check.py, are deleted with the old Python verify). A patch
-named by neither prints `SABPATCH ORPHAN <patch>` and fails the check.
+`tools/identity_lanes/coverage_sabotage.tsv` (its verify-lane arms) or a non-comment line of a
+`tools/identity_lanes/*.checks` file (a seam check driver and its patch); both are run by the one fault runner,
+tools/ops/native_fault_runner.py (lane w520-c1, 2026-12-20: tools/ops/core_fault_runner.py and
+tools/ops/gpu_fault_gate.py folded into it; the old runners, tools/coverage_sabotage.py and tools/algos_lane_check.py,
+are deleted with the old Python verify). A patch named by neither prints `SABPATCH ORPHAN <patch>` and fails the check.
+And every pixi.toml task `check-*-sabotage` that is one `mojo run -D MOJOLEARN_<X>_SABOTAGE=1 <driver>` must have its
+define arm row (`<driver>\\t-D MOJOLEARN_<X>_SABOTAGE=1`) in a `.checks` listing: the task is the by-hand command of
+that row, never a second list of arms; one without its row prints `SABPATCH NOROW <task> <driver> -D <define>` and
+fails the check.
 And the runner must exist (lane arms-reapply, 2026-12-02: 49 .checks lines named five seam drivers deleted as dead
 code on 2026-11-21, and 221 arm rows sat in side tables the runner never reads): a `.checks` line whose driver is not
 in the commit prints `SABPATCH NODRIVER <file>:<line> <driver>`, an arm row whose patch is not in the commit prints
@@ -43,6 +48,7 @@ usage or git error.
 import argparse
 import fnmatch
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -111,6 +117,46 @@ def named_patches(root, commit, paths, missing=None, tree_paths=frozenset()):
     return named
 
 
+def define_rows(root, commit, paths):
+    """{(driver, define)} of every define arm of the commit's `tools/identity_lanes/*.checks` files
+    (`<driver>\\t-D MOJOLEARN_<X>=1`, tools/ops/native_fault_runner.py _DEFINE_ARM)."""
+    rows = set()
+    for path in paths:
+        if not fnmatch.fnmatch(path, CHECKS_GLOB):
+            continue
+        r = git(root, "show", f"{commit}:{path}")
+        for line in (r.stdout.decode(errors="replace") if r.returncode == 0 else "").splitlines():
+            words = line.split("#", 1)[0].split()
+            if len(words) == 3 and words[1] == "-D":
+                rows.add((words[0], words[2]))
+            elif len(words) == 2 and words[1].startswith("-D"):
+                rows.add((words[0], words[1][2:]))
+    return rows
+
+
+def unlisted_define_tasks(root, commit, rows):
+    """`NOROW <task> <driver> <define>` for every pixi.toml task `check-*-sabotage = "mojo run ... -D MOJOLEARN_<X>=1
+    ... src/<driver>.mojo"` whose sabotage define has no define arm row (lane w520-c1, 2026-12-20: C5 of
+    docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md; the one arm table is the .checks listings, run by
+    tools/ops/native_fault_runner.py, and a pixi task is only the by-hand command for one of its rows, so a task with no
+    row is an arm nothing runs). A task that is not one `mojo run` (a generation step first, a Python oracle, a shell
+    arm) has no driver the runner could build and is not read here."""
+    r = git(root, "show", f"{commit}:pixi.toml")
+    out = []
+    for line in (r.stdout.decode(errors="replace") if r.returncode == 0 else "").splitlines():
+        m = re.match(r'^(check-[a-z0-9-]*sabotage[a-z0-9-]*)\s*=\s*"mojo run (.*)"\s*$', line)
+        if not m:
+            continue
+        words = m.group(2).split()
+        drivers = [w[len(SRC_PREFIX):] if w.startswith(SRC_PREFIX) else w for w in words if w.endswith(".mojo")]
+        defines = [words[i + 1] for i, w in enumerate(words[:-1]) if w == "-D" and "SABOTAGE" in words[i + 1]]
+        for driver in drivers[:1]:
+            for define in defines:
+                if (driver, define) not in rows:
+                    out.append(f"NOROW {m.group(1)} {driver} -D {define}")
+    return out
+
+
 def check_one(root, commit, env, patch):
     """None when PATCH (import-root-relative) applies to the commit's tree, else git's first line of complaint."""
     blob = git(root, "show", f"{commit}:{SRC_PREFIX}{patch}")
@@ -146,6 +192,7 @@ def main(argv=None):
                            .splitlines())
     missing = []
     named = named_patches(a.root, sha, tree, missing, all_paths)
+    missing += unlisted_define_tasks(a.root, sha, define_rows(a.root, sha, tree))
     orphans = [p for p in checked if p not in named]
 
     with tempfile.TemporaryDirectory(prefix="sabpatch-") as tmp:

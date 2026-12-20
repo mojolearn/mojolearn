@@ -14,12 +14,14 @@
  *      mojolearn_core_sm_80_fast. It must be a library of columns.json; otherwise an error naming the installed ones.
  *   2. ELSE THE INSTALLED GPU LIBRARY OF THE ASKED MODE WHOSE DEVICE IS PRESENT (the mode: MOJOLEARN_NUMERIC_MODE,
  *      identical when unset; MOJOLEARN_VENDOR=cuda|hip|metal limits it to that vendor, =cpu skips it), in this order:
- *        cuda   the library built for the device's compute capability (sm_<major><minor>), else the PTX library
- *               (sm_80) when the device's capability is 8.0 or newer. A release ships sm_89 `identical` (cubins) and
- *               sm_80 in both modes (PTX), so an sm_89 card asking `identical` gets sm_89_identical and asking `fast`
- *               gets sm_80_fast, the one `fast` library of every NVIDIA card (tools/ops/capi_wheel.py MODES_OF: the
- *               sm_89 fast set was the same PTX); below 8.0 no NVIDIA library answers (identical: the CPU library;
- *               fast: refused)
+ *        cuda   the library built for the device's compute capability (sm_<major><minor>), else the PTX library of the
+ *               highest target at or below that capability (a row whose "code" is "ptx", tools/ops/
+ *               release_targets.py DEVICE CODE: the driver compiles PTX for the card it is on, so a PTX library
+ *               built for sm_NN serves that capability and every newer one). A release ships sm_89 `identical`
+ *               (cubins) and PTX libraries in both modes (sm_80, sm_75), so an sm_89 card asking `identical` gets
+ *               sm_89_identical and asking `fast` gets sm_80_fast (the sm_89 fast set was the same PTX), an sm_86 or
+ *               sm_90 card gets the sm_80 libraries and an sm_75 card the sm_75 ones; below the lowest PTX target no
+ *               NVIDIA library answers (identical: the CPU library; fast: refused)
  *        hip    the library built for the device's architecture (gfx<...> of the kernel driver's topology)
  *        metal  on Apple silicon
  *   3. ELSE THE CPU LIBRARY (mojolearn_core).
@@ -69,14 +71,15 @@
 #include <string.h>
 #include <strings.h> /* strcasecmp (the ROCm switch's words) */
 
-#define SEL_MAX 32
+#define SEL_MAX 64 /* the columns of one platform: the CPU library and every (target, mode) of release_targets.py */
 #define SEL_TEXT 128
 
 typedef struct {
     char library[SEL_TEXT]; /* mojolearn_core or mojolearn_core_<target>_<mode> */
-    char target[SEL_TEXT];  /* host, sm_80, sm_89, gfx942, metal */
+    char target[SEL_TEXT];  /* host, sm_75, sm_80, sm_89, gfx942, metal */
     char vendor[SEL_TEXT];  /* cpu, cuda, hip, metal */
     char mode[SEL_TEXT];    /* identical, fast */
+    char code[SEL_TEXT];    /* the form of a GPU library's device code: ptx, cubin, hip, metallib ("" for the CPU) */
 } sel_column;
 
 /* one field of one columns.json line ("key": "value"): the writer puts each column on its own line */
@@ -111,11 +114,12 @@ static int sel_read(const char *libdir, sel_column *cols, char *err, size_t cap)
             !sel_field(line, "target", c.target) || !sel_field(line, "vendor", c.vendor) ||
             !sel_field(line, "numeric_mode", c.mode))
             continue;
+        if (!sel_field(line, "code", c.code)) c.code[0] = 0;
         snprintf(path, sizeof path, "%s/%s", libdir, file);
         FILE *g = fopen(path, "rb");
-        /* a PACKED set (tools/ops/packed_sets.py): its front travels in one archive beside the libraries, named by the
-         * row's "packed" field, and the adapter unpacks it at its first use; the column is installed when the archive
-         * is (python_capi/mojolearn_capi/_packed.py) */
+        /* a PACKED set (tools/ops/packed_sets.py): its front travels in its vendor's archive beside the libraries,
+         * named by the row's "packed" field, and the Python adapter unpacks the set at its first use; the column is
+         * installed when the archive is (python_capi/mojolearn_capi/_packed.py) */
         char packed[SEL_TEXT];
         if (!g && sel_field(line, "packed", packed)) {
             snprintf(path, sizeof path, "%s/%s", libdir, packed);
@@ -295,10 +299,17 @@ static int64_t sel_choose(const char *libdir, const char *explicit_name, char *o
         for (int i = 0; i < n; i++)
             if (!strcmp(cols[i].mode, want_mode) && !strcmp(cols[i].target, native)) {
                 snprintf(out, c, "%s", cols[i].library); return 0; }
-        if (cc >= 80)
-            for (int i = 0; i < n; i++)
-                if (!strcmp(cols[i].mode, want_mode) && !strcmp(cols[i].target, "sm_80")) {
-                    snprintf(out, c, "%s", cols[i].library); return 0; }
+        /* no library of the card's own target: the PTX library of the highest target at or below its capability
+         * (the driver compiles PTX for the card it is on; a cubin library serves its own target only) */
+        int best = -1, best_cc = 0;
+        for (int i = 0; i < n; i++) {
+            if (strcmp(cols[i].mode, want_mode) || strcmp(cols[i].vendor, "cuda") || strcmp(cols[i].code, "ptx") ||
+                strncmp(cols[i].target, "sm_", 3))
+                continue;
+            int built_for = atoi(cols[i].target + 3);
+            if (built_for > 0 && built_for <= cc && built_for > best_cc) { best = i; best_cc = built_for; }
+        }
+        if (best >= 0) { snprintf(out, c, "%s", cols[best].library); return 0; }
     }
     if (any_hip) {
         sel_hip_arch(arch, sizeof arch, hip_seen, sizeof hip_seen);

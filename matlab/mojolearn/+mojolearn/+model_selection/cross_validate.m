@@ -9,6 +9,9 @@ function varargout = cross_validate(varargin)
 %     scoring: None, a scorer name, several names joined by chr(31) (Python's list of names: fields test_<name>), or a make_scorer specification (str|estimator|None, default null).
 %     cv: None (five folds), an int, or a splitter (a state handle) (int|estimator|None, default null).
 %     n_jobs: The most fits that run at once; None uses every core (int|None, default null).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
+%     params: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (dict|None, default null).
+%     pre_dispatch: Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (str|int, default "2*n_jobs").
 %     return_train_score: Also score each fold's training rows (train_<name>) (bool, default false).
 %     return_estimator: Return each fold's fitted estimator (field estimator: state handles the caller owns, 0 for a failed fit; estimator_family their family) (bool, default false).
 %     return_indices: Return each fold's train and test rows (indices_train / indices_test end to end, with each fold's end) (bool, default false).

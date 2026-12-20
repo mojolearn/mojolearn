@@ -504,7 +504,7 @@ def _adopt(var handle: BpeHandle, source: String) raises -> TokSlot:
 
 
 def tok_tokenizer_from_ranks(path_given: String) raises -> TokSlot:
-    """BpeTokenizer(ranks_file) / from_ranks_file(path) (`_bpe_init` :854-863): the absolute path, its existence (the
+    """BpeTokenizer(ranks_file) (`_bpe_init` :854-863): the absolute path, its existence (the
     door's FileNotFoundError words), the rank file parsed once."""
     var source = _absolute(path_given)
     var probe = 0
@@ -1363,7 +1363,7 @@ def _new(call: _CallPtr) raises:
         var na = w.text_len(TOK_W_PATH_A)
         var nb = w.text_len(TOK_W_PATH_B)
         if form == TOK_FORM_NONE or na == 0:
-            raise Error("ValueError: BpeTokenizer needs a vocabulary; mojolearn ships none. Use from_ranks_file, "
+            raise Error("ValueError: BpeTokenizer needs a vocabulary; mojolearn ships none. Pass ranks_file, or use "
                 + "from_files or from_token_bytes")
         var a = w.text_at(TOK_TOKENIZER_WORDS, na)
         if form == TOK_FORM_FILES:

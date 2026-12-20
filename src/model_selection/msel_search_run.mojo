@@ -455,6 +455,9 @@ struct MselSearchResult(Movable):
     # failed score's words (MEMBER_NOTICE_SCORE_FAILED's index).
     var fit_failed: List[String]
     var score_failed: List[String]
+    # lane w520-s5a: scikit-learn's refit_time_, the seconds of the refit's one fit wave (0 with refit=False); a
+    # timing beside the result, never part of its bits
+    var refit_seconds: Float64
 
     def __init__(out self):
         self.n_splits = 0
@@ -481,6 +484,7 @@ struct MselSearchResult(Movable):
         self.fold_test = List[List[Int32]]()
         self.fit_failed = List[String]()
         self.score_failed = List[String]()
+        self.refit_seconds = 0.0
 
 
 def msel_fit_failures_summary(errors: List[String]) -> String:
@@ -2463,7 +2467,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         if resident_refit:
             run.pin_tokens[0] = plan.pin  # every row: the whole X, the resident base
             run.y_pin_tokens[0] = plan.y_pin  # THE PER-INPUT PINS: the whole target
+        # lane w520-s5a: refit_time_ is the refit's fit (scikit-learn times `best_estimator_.fit` alone); two clock
+        # reads once per search fit, outside every loop
+        var refit_started = perf_counter_ns()
         _fit_wave(run)
+        res.refit_seconds = Float64(perf_counter_ns() - refit_started) / 1e9
         if resident_refit and run.pin_tokens[0] == 0:
             _note_kept(plan)
         if run.y_taken[0] != UInt8(0):

@@ -1,6 +1,10 @@
 # Ops tools (copies; git is the source of truth)
 lq and compile_slot.sh were lost when ~/mojolearn-evidence top-level files were wiped (2026-10-05 ~23:46) and restored from the T9 backup.
-Live copies: ~/mojolearn-evidence/lq/lq and ~/mojolearn-ops/. compile_slot.sh now lives at tools/compile_slot.sh (2026-10-28); tools/ops/compile_slot.sh and ~/mojolearn-evidence/compile_slot.sh forward to it. Never keep the only copy of a script in a logs or evidence folder.
+lq runs from the checkout only: `tools/ops/lq` is the one copy, and every tool in the repository calls that path
+(C13 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md). Copies outside the repository (`~/mojolearn-evidence/lq/lq`,
+`~/mojolearn-ops/lq`) are not kept in step and are not read by any tool here. compile_slot.sh lives at
+tools/compile_slot.sh (2026-10-28); `~/mojolearn-evidence/compile_slot.sh` forwards to it. Never keep the only copy of a
+script in a logs or evidence folder.
 
 `lq` is retired for releases (plan POST_0863_RELEASE_TOOLING (git history) item 4): the release runs the core
 verify's columns (`tools/release_core_columns.py`'s column job, admitted by `tools/ops/core_verify_admit.py`); the
@@ -56,9 +60,9 @@ The originals stay in place; edit the repo copy first.
 
 | Repo path | Origin | Purpose |
 |---|---|---|
-| `tools/compile_slot.sh` | `~/mojolearn-evidence/compile_slot.sh` | Mac compile semaphore: 4 machine-wide slots (mkdir locks under `~/mojolearn-evidence/compile-slots`), `nice -n 19`; refuses dedicated Apple `fast` builds unless `MOJOLEARN_INTEG_BUILD=1`. The origin path is now a shim that execs the main checkout's copy (falling back to `~/mojolearn-evidence/compile_slot.legacy-20261028.sh` until this lands on main). `tools/ops/compile_slot.sh` forwards to it. |
+| `tools/compile_slot.sh` | `~/mojolearn-evidence/compile_slot.sh` | Mac compile semaphore: 4 machine-wide slots (mkdir locks under `~/mojolearn-evidence/compile-slots`), `nice -n 19`; refuses dedicated Apple `fast` builds unless `MOJOLEARN_INTEG_BUILD=1`. The origin path is now a shim that execs the main checkout's copy (falling back to `~/mojolearn-evidence/compile_slot.legacy-20261028.sh` until this lands on main). |
 | `tools/ops/archive_all_boxes.sh` | `~/mojolearn-evidence/archive_all_boxes.sh` | Archives every live rented box (from `devpods/*/state.env` and `do-amd-steward/state.env`) through `tools/box_archive.sh`, then prunes R2-confirmed local copies to 3 per box. Named in `tools/box_archive.sh`. Its launchd job is not installed at present. |
-| `tools/ops/lq` | `~/mojolearn-ops/lq` (refreshed 2026-10-28 from the 2026-10-24 live copy) | Box job queue CLI named in AGENTS.md. `~/mojolearn-ops/lq` stays the live copy. |
+| `tools/ops/lq` | `~/mojolearn-ops/lq` (refreshed 2026-10-28 from the 2026-10-24 live copy) | Box job queue CLI named in AGENTS.md. This repo copy is the one copy; run it from the checkout. |
 | `tools/apple_fast_ops/apple_watch.sh`, `tools/apple_fast_ops/m2_bq.sh` | `~/mojolearn-evidence/` | Already versioned, byte-identical; nothing copied. |
 
 ### Not adopted (one-off)

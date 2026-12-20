@@ -639,7 +639,8 @@ def test_the_repository_copy_is_written_only_all_green_and_names_every_row_that_
     assert VT.main(["--repo", str(repo), "write", "--run", str(_job(tmp_path, tier="affected", name="aff"))]) == 1
     assert not (repo / "docs/tests").exists()
     # all green: written whole, every row naming the sha that proved it, logs cleaned
-    stale = repo / "docs/tests/latest/release/old.txt"                 # an older layout: gone with the rewrite
+    stale = repo / "docs/tests/latest/older-layout/old.txt"            # an older layout: gone with the rewrite
+        # (docs/tests/latest/release/ is the release's record and is KEPT by the CPU write since lane w520-c1)
     stale.parent.mkdir(parents=True)
     stale.write_text("old\n")
     good = _job(tmp_path, name="good")
@@ -813,7 +814,7 @@ def test_device_columns_join_the_table_admitted_at_the_commit(tmp_path):
     good = {"exit": 0, "cells": [{"outcome": "MATCHED"}, {"outcome": "NOT_ON_COLUMN"}]}
     bad = {"exit": 1, "cells": [{"outcome": "MATCHED"}, {"outcome": "DIFFERS"}]}
     reports = {}
-    for column, doc in (("cpu", good), ("metal", good), ("cuda", good), ("ptx", good), ("hip", bad)):
+    for column, doc in (("cpu", good), ("metal", good), ("cuda", good), ("hip", bad)):
         reports[column] = tmp_path / f"{column}.json"
         reports[column].write_text(json.dumps(doc))
     assert VT.add_columns(repo, reports, SHA)[0] == 0
@@ -845,10 +846,10 @@ def test_the_release_checks_on_the_gpu_columns_are_gated_and_none_needs_a_specia
     device("sm_89", SHA, na)
     device("gfx942", SHA, na)
     # NOT ASSERTED passes on every GPU column: passes, no machine of a kind asked for, no stopgap list
-    assert VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip")) == []
+    assert VT.release_device_gate(repo, SHA, ("cuda", "hip")) == []
     assert not hasattr(VT, "NOT_A_RELEASE_ASSERTION")
     device("sm_89", SHA, "")
-    assert VT.release_device_gate(repo, SHA, ("cuda", "ptx", "hip")) == []
+    assert VT.release_device_gate(repo, SHA, ("cuda", "hip")) == []
     device("gfx942", SHA, na, "failed")
     assert VT.release_device_gate(repo, SHA, ("cuda", "hip")) == ["native rt on gfx942: failed (0000000000)"]
     device("gfx942", OLD, na)                                                      # a table of another commit

@@ -800,7 +800,7 @@ def sequential_compile_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValu
 # SEQ_LM_FORM, SEQ_LM_DIMS, SEQ_LM_WORDS: autograd/sequential_compile_words.mojo (lane untangle3, moved unchanged).
 #: LanguageModelConfig's limit on the sequence length (training/byte_lm_config.mojo validate; the door's LM_MAX_LENGTH)
 comptime SEQ_LM_MAX_LENGTH = 8192
-#: LM_BYTE's config specification (lane LM2: core/schema/lm_byte.json ByteLanguageModelConfig / LanguageModelConfig):
+#: LM_BYTE's config specification (lane LM2: core/schema/lm_byte.json LanguageModelConfig):
 #: its NEW word 0 is 2.0, words 1 .. 10 batch .. vocab_size, chunked_lm_head_v2
 comptime _LM_CONFIG_KIND_WORD = 2.0
 

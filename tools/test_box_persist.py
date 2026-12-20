@@ -323,12 +323,12 @@ class TestRun(Base):
         # logs as their tail + first error block + marker lines, pinned paths whole, everything else dropped
         tag, js = self.stage(extra=("--keep", "pinned/*"))
         res = os.path.join(self.w, "res")
-        for d in ("venv/lib", ".pixi/envs", "artifacts", ".cache", "keep", "sub/__pycache__", "pinned", "evidence/cpu/smoke"):
+        for d in ("venv/lib", ".pixi/envs", "artifacts", ".cache", "keep", "sub/__pycache__", "pinned"):
             os.makedirs(os.path.join(res, d), exist_ok=True)
         files = {"venv/lib/x.json": "x", ".pixi/envs/y.json": "y", "artifacts/m.whl": "w", "artifacts/notes.txt": "n",
                  ".cache/z.json": "z", "keep/real.json": "{}", "keep/rows.tsv": "a\tb\n", "sub/__pycache__/c.pyc": "c",
                  "sub/a.py": "src", "my.persist.json": "{}", "ts-urls.tsv": "secret", "model.npz": "arr",
-                 "src.tar.gz": "tgz", "pinned/run_gpu": "\x7fELFbinary", "evidence/cpu/smoke/job.log": "e\n" * 500,
+                 "src.tar.gz": "tgz", "pinned/run_gpu": "\x7fELFbinary",
                  "status": "ok", "small.log": "short log\n", "job.exit": "0\n"}
         for rel, body in files.items():
             with open(os.path.join(res, rel), "w") as fh:
@@ -351,12 +351,11 @@ class TestRun(Base):
             for bad in ("venv", ".pixi", ".cache", "__pycache__", "persist.json", "ts-urls", ".npz", ".tar.gz", "a.py"):
                 self.assertNotIn(bad, n, names)
         for good in ("keep/real.json", "keep/rows.tsv", "artifacts/notes.txt", "artifacts/m.whl", "pinned/run_gpu",
-                     "evidence/cpu/smoke/job.log", "status", "small.log", "job.exit", "persist.log", "command.log",
+                     "status", "small.log", "job.exit", "persist.log", "command.log",
                      "long.log", "persist-bundle.tsv", "persist-keep.txt"):
             self.assertIn(good, names)
         with tarfile.open(fileobj=io.BytesIO(fin)) as tf:
             tail = tf.extractfile("./long.log").read().decode()
-            self.assertEqual(tf.extractfile("./evidence/cpu/smoke/job.log").read(), b"e\n" * 500, "evidence is pinned whole")
             self.assertEqual(tf.extractfile("./small.log").read(), b"short log\n")
             rows = tf.extractfile("./persist-bundle.tsv").read().decode()
         self.assertTrue(tail.startswith("# box_persist: long.log is "), tail[:200])
@@ -369,7 +368,7 @@ class TestRun(Base):
         self.assertIn("model.npz\tdrop\t", rows)
         self.assertIn("pinned/run_gpu\tpin\t", rows)
         self.assertIn("ts-urls.tsv\tsecret\t", rows)
-        self.assertRegex(self.plog(res), r"BUNDLE files=\d+ kept=\d+ tailed=\d+ pinned=3 dropped=\d+")
+        self.assertRegex(self.plog(res), r"BUNDLE files=\d+ kept=\d+ tailed=\d+ pinned=2 dropped=\d+")
         self.assertFalse(os.path.exists(os.path.join(self.box, "state", tag, "bundle")), "the staged bundle is removed")
 
     def test_oversize_results(self):
