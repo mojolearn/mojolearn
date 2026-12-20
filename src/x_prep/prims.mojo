@@ -15,6 +15,7 @@ from std.memory import bitcast
 from std.sys.info import is_gpu
 from checks.numerics import ftz, identical_mul, identical_div, identical_sqrt, identical_exp, identical_log
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan, key, heap_sort, X_PREP_HOST_SABOTAGE, RUN, run_block
+from core.lse_line import lse_line_max, lse_line_expsum, lse_finish
 
 #: float32 machine epsilon; `_handle_zeros_in_scale` maps scale < 10 * eps to 1.
 comptime F32_EPS = Float32(1.1920929e-07)
@@ -443,11 +444,9 @@ def row_softmax_unit(t: Int, f: FP, q: IP):
     A row whose maximum is -inf (every class impossible) is uniform, never NaN."""
     var K = p(q, 2)
     var S = p(q, 0) + t * K
-    var m = ld(f, S)
-    for k in range(1, K):
-        var v = ld(f, S + k)
-        if v > m:
-            m = v
+    # the maximum, the shifted sum and the log-sum-exp: core/lse_line.mojo, the one body (lane w530-t5: the sum was
+    # serial ascending, now the fold32 order; bits change on every column)
+    var m = lse_line_max(f, S, 1, K)
     var neg_inf = bitcast[DType.float32](UInt32(0xFF800000))
     if m == neg_inf:
         for k in range(K):
@@ -456,10 +455,7 @@ def row_softmax_unit(t: Int, f: FP, q: IP):
             if p(q, 4) >= 0:
                 st(f, p(q, 4) + t * K + k, div(Float32(1), Float32(K)))
         return
-    var s = Float32(0)
-    for k in range(K):
-        s = add(s, expf(sub(ld(f, S + k), m)))
-    var lse = add(m, logf(s))
+    var lse = lse_finish(m, lse_line_expsum(f, S, 1, K, m))
     for k in range(K):
         var lp = sub(ld(f, S + k), lse)
         if p(q, 3) >= 0:
