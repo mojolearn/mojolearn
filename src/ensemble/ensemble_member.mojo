@@ -525,6 +525,9 @@ comptime META_ADA_WORDS = 12
 #: deviations, m ranks, and with the train flag m x folds train scores and
 #: m train means. The best index and score are the refit scorer's.
 comptime META_BLOCK_SEARCH = MEMBER_BLOCK_FAMILY + 7
+#: Lane w520-s5a: a refitted search's refit_time_ (scikit-learn's: the seconds of the refit of the best on every row),
+#: float64 1 x 1 (0 x 0 with refit=False); export and import (the restore walk keeps it after META_BLOCK_SEARCH).
+comptime META_BLOCK_REFIT_TIME = MEMBER_BLOCK_FAMILY + 25
 #: Lane w28-compose: a ColumnTransformer's entry words as its fit left them (its columns by name resolved from the fit's
 #: feature names, ensemble/meta_union_run.mojo UNION_SEL_NAMES), float64 1 x words; export and import (the restore
 #: walk), so a loaded state takes the columns its fit resolved. Its IMPORT replaces words of the same length only.
@@ -2013,6 +2016,9 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # candidate). THE MULTI-OUTPUT KIND: each output's class count.
     var metric: MetricRoute
     var search_words: List[Float64]
+    # lane w520-s5a: scikit-learn's refit_time_, the refit's seconds (one word; empty with refit=False), exported as
+    # META_BLOCK_REFIT_TIME and kept by a save (`_walk_blocks`)
+    var search_refit: List[Float64]
     # LANE w3f3-b: the search's failed fits' and failed scores' words under a
     # numeric error_score (`MselSearchResult.fit_failed` / `score_failed`),
     # handed to its PACK once (`meta_state_search_failures`).
@@ -2189,6 +2195,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ada_xcm = List[Float32]()
         self.metric = MetricRoute(entry_ref_unresolved().call, False, False)
         self.search_words = List[Float64]()
+        self.search_refit = List[Float64]()
         self.search_fit_failed = List[String]()
         self.search_score_failed = List[String]()
         self.target_fits = List[Int]()
@@ -2396,6 +2403,7 @@ def _drop_states(slot: _SlotPtr):
     slot[].ada_errors = List[Float64]()
     slot[].ada_words = List[Float64]()
     slot[].search_words = List[Float64]()
+    slot[].search_refit = List[Float64]()
     slot[].out_classes = List[Int]()
     slot[].rfe_support = List[Float32]()
     slot[].rfe_ranking = List[Float32]()
@@ -5840,6 +5848,10 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             w.append(Float64(rows_cand[r]))
             w.append(Float64(rows_iter[r]))
     slot[].search_words = w^
+    # lane w520-s5a: refit_time_ (the RUN timed the refit's one fit wave; nothing with refit=False)
+    slot[].search_refit = List[Float64]()
+    if plan.refit:
+        slot[].search_refit.append(res.refit_seconds)
     # THE TARGETS (lane typed-core-L8 wave 5): permutation_test_score's permuted targets, each searched by the
     # same candidates after this search (its tables above are the base target's), one entry each for the PACK.
     # A call without the descriptor (every other search and cv tool) reads one word here.
@@ -8778,6 +8790,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].dst = MemberMatrix(Int(slot[].feature_iota.unsafe_ptr()), 1, slot[].features, MEMBER_I32)
     elif block == META_BLOCK_SEARCH and _search_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].search_words.unsafe_ptr()), 1, len(slot[].search_words), MEMBER_F64)
+    elif block == META_BLOCK_REFIT_TIME and _search_kind(slot[].kind):
+        # lane w520-s5a: refit_time_ (0 x 0 with refit=False: scikit-learn's search then has no such attribute)
+        var held = len(slot[].search_refit)
+        call[].dst = MemberMatrix(Int(slot[].search_refit.unsafe_ptr()), 1 if held > 0 else 0, held, MEMBER_F64)
     elif block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
         # lane w28-compose: the entry words with the fit's resolved columns by name
         call[].dst = MemberMatrix(Int(slot[].words.unsafe_ptr()), 1, len(slot[].words), MEMBER_F64)
@@ -8832,6 +8848,8 @@ def _walk_blocks(slot: _SlotPtr) -> List[Int]:
     var names: List[Int] = [META_BLOCK_NESTED]
     if _search_kind(kind):
         names.append(META_BLOCK_SEARCH)
+        if len(slot[].search_refit) > 0:
+            names.append(META_BLOCK_REFIT_TIME)  # lane w520-s5a: refit_time_ of a refitted search
     elif _rfe_kind(kind):
         names.append(META_BLOCK_RFE)
     elif not _unit_kind(kind):
@@ -9067,6 +9085,12 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
             raise Error("member ABI: a search member imports its words as float64 words")
         _import_search(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
+    elif call[].block == META_BLOCK_REFIT_TIME and _search_kind(slot[].kind):
+        # lane w520-s5a: the saved refit_time_ (one float64 word)
+        if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or call[].x.rows * call[].x.cols != 1:
+            raise Error("member ABI: a search member imports its refit_time_ as one float64 word")
+        slot[].search_refit = List[Float64]()
+        slot[].search_refit.append(_F64P(unsafe_from_address=call[].x.data)[0])
     elif call[].block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
         # lane w28-compose: the saved entry words (the fit's resolved columns by name), of the admitted words' length
         var count = call[].x.rows * call[].x.cols

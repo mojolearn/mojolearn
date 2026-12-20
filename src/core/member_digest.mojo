@@ -190,7 +190,10 @@ def _run_names() -> String:
         # audit post091a (2026-12-17): GradientBoosting's n_classes_ (moved from HostGBDT, SCALARS word 2) is the loss
         # and the model text's (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll, two for a binary
         # loss), both already hashed: by class, since n_classes_ is a fitted answer of other classes (trees, GP, ...)
-        + "|GradientBoosting.n_classes_|")
+        + "|GradientBoosting.n_classes_|"
+        # lane w520-s5a: the searches' refit_time_ (scikit-learn's: the seconds the refit took) is a clock reading, which
+        # differs on every run; neither digest hashes it
+        + "|refit_time_|")
 
 
 def _query_names() -> String:
