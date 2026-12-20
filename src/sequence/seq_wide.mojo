@@ -2606,9 +2606,9 @@ def wide_host[S: DType, A: DType, OP: Int](a: WArgs, n: Int, work: Int):
 def _launch_coded[S: DType, A: DType, OP: Int, DEV: Bool](mut rt: WideRun[DEV], a: WArgs, code: Int, n: Int,
                                                           work: Int = 0) raises:
     """Operation OP (W_ACT2_FWD / W_ACT2_BWD, W_LOSS2, W_OPT2) whose run-time code is `code`: on W64 (the Apple
-    column) the kernel of that one formula (the note above `_wide_coded`), chosen here once per launch; on every other
-    word type the plain OP, which reads the code from its arguments. A code outside the lists below (none reaches
-    here today) takes the plain OP on W64 too: the same body, its formula chosen at run time."""
+    column) the kernel of that one formula (the note above `_wide_coded`), chosen here once per launch (one compare
+    per code on the host, outside every element loop); on every other word type the plain OP, which reads the code
+    from its arguments, as before."""
     comptime if A == W64:
         comptime if OP == W_ACT2_FWD or OP == W_ACT2_BWD:
             if code == LAYER_GELU:
@@ -2680,7 +2680,12 @@ def _launch_coded[S: DType, A: DType, OP: Int, DEV: Bool](mut rt: WideRun[DEV], 
             if code == 13:
                 rt.launch[S, A, OP + _W_CODED * 14](a, n, work)
                 return
-    rt.launch[S, A, OP](a, n, work)
+        # the lists hold every code the member admits (sequential_member.mojo, the wide config: the five activations
+        # of `_forward2`, the ten losses past mse / l1 / cross_entropy, the seven optimizers past sgd / adam / adamw),
+        # so the many-formula W64 kernel is never instantiated
+        raise Error("seq_wide: no compile-time formula for code " + String(code) + " of operation " + String(OP))
+    else:
+        rt.launch[S, A, OP](a, n, work)
 
 
 # ---------------------------------------------------------------- the run: one arena, launches, copies
