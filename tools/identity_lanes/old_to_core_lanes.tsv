@@ -1326,7 +1326,7 @@ _verify_api_estimators.py	mojolearn.LatentDirichletAllocation	fit_transform	Late
 _verify_api_estimators.py	mojolearn.LatentDirichletAllocation.partial_fit	online update	identity.api.LatentDirichletAllocation.partial_fit	NEW	fit_output form with method partial_fit on the counts rows
 _verify_api_estimators.py	mojolearn.LinearDiscriminantAnalysis	score (n_components=1)	LinearDiscriminantAnalysis	EXISTING	with two classes n_components is 1 whatever the construct
 _verify_api_estimators.py	mojolearn.LinearDiscriminantAnalysis.predict_log_proba	log posteriors	identity.x-prep-lda-methods.log_proba	EXISTING	call lane
-_verify_api_estimators.py	mojolearn.LinearDiscriminantAnalysis.predict_joint_log_proba	joint log likelihood	identity.api.LinearDiscriminantAnalysis.predict_joint_log_proba	NEW	call lane
+_verify_api_estimators.py	mojolearn.LinearDiscriminantAnalysis.predict_joint_log_proba	joint log likelihood	identity.x-prep-lda-methods.joint	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.LinearRegression	score	LinearRegression	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.LinearSVC	score (max_iter=2)	LinearSVC	EXISTING	max_iter is a light knob, same path
 _verify_api_estimators.py	mojolearn.LinearSVR	score (max_iter=2)	LinearSVR	EXISTING	as LinearSVC
