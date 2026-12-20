@@ -172,7 +172,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from gbdt.trees_gbdt_metadata import gbdt_tree_metadata
+from gbdt.trees_gbdt_metadata import gbdt_tree_metadata, gbdt_text_tree_count, gbdt_text_first_trees
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
@@ -2421,11 +2421,38 @@ def _fast_codes(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
     _ = len(wide)
 
 
+def _classifier_classes(slot: _SlotPtr) -> Int:
+    """GradientBoostingClassifier's class count: 2 (Logloss), or the MultiClass fit's (lane w520-s4)."""
+    return slot[].classes if slot[].classes > 2 else 2
+
+
+def _multi_codes(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
+    """A MultiClass GradientBoostingClassifier's int32 class codes (lane w520-s4): the first-max argmax of its
+    softmax probabilities (the same route `predict_proba` takes), rows split over the host workers by the helpers."""
+    var rows = call[].x.rows
+    if rows == 0:
+        return
+    var classes = slot[].classes
+    var proba = List[Float32](length=rows * classes, fill=0.0)
+    var width = _apply(slot, call, _PREDICT_SOFTMAX, Int(proba.unsafe_ptr()))
+    if width != classes:
+        raise Error("RuntimeError: mojolearn: predict_proba wrote width " + String(width) + ", expected "
+                    + String(classes))
+    var wide = List[Int64](length=rows, fill=0)
+    _argmax_into(Int(proba.unsafe_ptr()), False, rows, classes, Int(wide.unsafe_ptr()))
+    _narrow_codes(Int(wide.unsafe_ptr()), dst, rows)
+    _ = len(proba)
+    _ = len(wide)
+
+
 def _class_codes(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
     """GradientBoostingClassifier's int32 class codes (`_binary_output(X,
     False)`): FAST (the route's tier word 0) the learner's class kernels,
-    else the margins through the image's XG_BINARY transform."""
-    if call[].route.mode == 0:
+    else the margins through the image's XG_BINARY transform; a MultiClass
+    fit's (lane w520-s4) the argmax of its softmax, in either mode."""
+    if _multi_output(slot[].config.loss):
+        _multi_codes(slot, call, dst)
+    elif call[].route.mode == 0:
         _fast_codes(slot, call, dst)
     else:
         _binary_out(slot, call, False, dst)
@@ -2433,38 +2460,231 @@ def _class_codes(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
 
 def _classify(slot: _SlotPtr, call: _CallPtr, probabilities: Bool) raises:
     """GradientBoostingClassifier's `predict` (int32 codes, rows x 1) and
-    `predict_proba` (float32 rows x 2)."""
+    `predict_proba` (float32 rows x classes: the binary [1 - p, p], or a
+    MultiClass fit's softmax, lane w520-s4)."""
     _require_fitted(slot, String("predict_proba()") if probabilities else String("predict()"))
     _x(slot, call)
+    var classes = _classifier_classes(slot)
     if probabilities:
         _dense(call[].dst, MEMBER_F32, "the predict_proba output")
-        if call[].dst.rows != call[].x.rows or call[].dst.cols != 2:
-            raise Error("TypeError: a GradientBoostingClassifier member predict_proba writes rows x 2 float32")
+        if call[].dst.rows != call[].x.rows or call[].dst.cols != classes:
+            raise Error("TypeError: a GradientBoostingClassifier member predict_proba writes rows x "
+                        + String(classes) + " float32")
     else:
         _dense(call[].dst, MEMBER_I32, "the predict output (class codes)")
         if call[].dst.rows != call[].x.rows or call[].dst.cols != 1:
             raise Error("TypeError: a GradientBoostingClassifier member predict writes rows x 1 int32 codes")
     if probabilities:
-        _binary_out(slot, call, True, call[].dst.data)
+        if _multi_output(slot[].config.loss):
+            if call[].x.rows == 0:
+                return
+            var width = _apply(slot, call, _PREDICT_SOFTMAX, call[].dst.data)
+            if width != classes:
+                raise Error("RuntimeError: mojolearn: predict_proba wrote width " + String(width) + ", expected "
+                            + String(classes))
+        else:
+            _binary_out(slot, call, True, call[].dst.data)
     else:
         _class_codes(slot, call, call[].dst.data)
 
 
+def _log_proba(slot: _SlotPtr, call: _CallPtr) raises:
+    """GradientBoostingClassifier's `predict_log_proba` (GB_QUERY_LOG_PROBA, lane w520-s4): `predict_proba`'s own
+    route into the caller's float32 rows x classes, then the natural logarithm in place (-inf for an exact 0), the
+    rows split over the host workers."""
+    if slot[].kind != _KIND_CLASSIFIER:
+        raise Error("member ABI: a " + _name(slot[].kind) + " member has no query " + String(GB_QUERY_LOG_PROBA))
+    _classify(slot, call, True)
+    var count = call[].x.rows * _classifier_classes(slot)
+    if count == 0:
+        return
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+    var values = _F32P(unsafe_from_address=call[].dst.data)
+
+    def task(unit: Int) {imm values, imm chunk, imm count}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one host task's values)
+            values[i] = log(values[i])
+
+    host_parallelize(task, tasks)
+
+
+def _expand_pinned(src: Int, dst: Int, rows: Int, dim: Int):
+    """A MultiClass model's raw scores (rows x dim, one per class but the last) as scikit-learn's decision (rows x
+    (dim + 1)): the last class's score, which MultiClass fixes at zero, appended to each row; rows split over the host
+    workers (lane w520-s4)."""
+    var tasks = host_predict_task_count_work(rows, rows * (dim + 1))
+    var chunk = host_predict_chunk(rows, tasks)
+    var source = _F32P(unsafe_from_address=src)
+    var target = _F32P(unsafe_from_address=dst)
+
+    def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm dim}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            for c in range(dim):  # small-loop(the model's raw columns)
+                target[r * (dim + 1) + c] = source[r * dim + c]
+            target[r * (dim + 1) + dim] = Float32(0.0)
+
+    host_parallelize(task, tasks)
+
+
 def _decision(slot: _SlotPtr, call: _CallPtr) raises:
     """GradientBoostingClassifier's `decision_function`: the learner's raw
-    float32 margin, rows x 1 (one column: a binary decision)."""
+    float32 margin, rows x 1 (one column: a binary decision); a MultiClass
+    fit's (lane w520-s4) raw scores, rows x classes (`_expand_pinned`)."""
     if slot[].kind != _KIND_CLASSIFIER:
         member_unsupported(_name(slot[].kind), MEMBER_OP_DECISION)
     _require_fitted(slot, "decision_function()")
     _x(slot, call)
     _dense(call[].dst, MEMBER_F32, "the decision output")
-    if call[].dst.rows != call[].x.rows or call[].dst.cols != 1:
-        raise Error("TypeError: a GradientBoostingClassifier member decision_function writes rows x 1 float32")
-    if call[].x.rows == 0:
+    var multi = _multi_output(slot[].config.loss)
+    var width_out = slot[].classes if multi else 1
+    if call[].dst.rows != call[].x.rows or call[].dst.cols != width_out:
+        raise Error("TypeError: a GradientBoostingClassifier member decision_function writes rows x "
+                    + String(width_out) + " float32")
+    var rows = call[].x.rows
+    if rows == 0:
+        return
+    if multi:
+        var dim = slot[].dim
+        var raw = List[Float32](length=rows * dim, fill=0.0)
+        var wrote = _apply(slot, call, _PREDICT_RAW, Int(raw.unsafe_ptr()))
+        if wrote != dim:
+            raise Error("RuntimeError: mojolearn: predict wrote width " + String(wrote) + ", expected " + String(dim))
+        _expand_pinned(Int(raw.unsafe_ptr()), call[].dst.data, rows, dim)
+        _ = len(raw)
         return
     var width = _apply(slot, call, _PREDICT_RAW, call[].dst.data)
     if width != 1:
         raise Error("RuntimeError: mojolearn: a binary GBDT model wrote width " + String(width))
+
+
+# ---- STAGED (lane w520-s4): GradientBoostingClassifier's staged_predict / staged_predict_proba /
+# staged_decision_function and GradientBoostingRegressor's staged_predict (GB_QUERY_STAGED*). Stage k is the answer of
+# the model's first k trees (`gbdt_text_first_trees`), through the image's own per-call predict entry (the route
+# `_apply_text` takes; the last stage is the per-call parse's answer of the whole model), written as columns
+# [(k - 1) * width, k * width) of the caller's rows x (n_estimators * width) buffer. A fit that stopped early has
+# fewer trees than n_estimators: its later stages repeat the last (computed once). Each stage predicts its k trees
+# afresh, so the call costs n_estimators (n_estimators + 1) / 2 tree evaluations against predict's n_estimators: the
+# kernels expose no per-tree output to accumulate (gbdt/fit_calls.mojo has whole-model predicts only); only callers
+# of the staged methods pay it.
+
+
+def _staged_width(slot: _SlotPtr, which: Int) -> Int:
+    """The columns one stage writes: 1 for staged_predict (a class code or a value), the class count for
+    staged_predict_proba, 1 (two classes) or the class count (a MultiClass fit) for staged_decision_function."""
+    if which == GB_QUERY_STAGED_PROBA:
+        return _classifier_classes(slot)
+    if which == GB_QUERY_STAGED_DECISION:
+        return slot[].classes if _multi_output(slot[].config.loss) else 1
+    return 1
+
+
+def _text_raw(entry: EntryRef, text: String, dim: Int, cm: Int, rows: Int, dst: Int) raises:
+    """The raw scores of the model `text` over the column-major X at `cm` (float32 rows x dim into `dst`): the
+    image's per-call parse, `_apply_text`'s predict over another text."""
+    var addr = Int(text.unsafe_ptr())
+    var nbytes = text.byte_length()
+    if dim == 1:
+        var wrote = xg_predict(entry, addr, nbytes, cm, rows, dst)
+        if wrote != rows:
+            raise Error("RuntimeError: mojolearn: predict wrote " + String(wrote) + " of " + String(rows) + " rows")
+        return
+    var width = xg_predict_multi(entry, addr, nbytes, cm, rows, dst, _PREDICT_RAW)
+    if width != dim:
+        raise Error("RuntimeError: mojolearn: predict wrote width " + String(width) + ", expected " + String(dim))
+
+
+def _stage_answer(entry: EntryRef, text: String, which: Int, classifier: Bool, multi: Bool, classes: Int, dim: Int,
+                  cm: Int, rows: Int, raw: Int, stage: Int, wide: Int) raises:
+    """One stage's answer of the model `text` into `stage` (4-byte words, rows x the stage's width): the regressor's
+    values; a binary classifier's margins, their [1 - p, p] or their codes through the image's XG_BINARY (as
+    `_binary_out`); a MultiClass classifier's raw scores with the pinned class (`_expand_pinned`), its softmax, or the
+    argmax of its softmax (as `_multi_codes`). `raw` holds rows x dim words, `wide` rows int64 words."""
+    if not classifier:
+        _text_raw(entry, text, dim, cm, rows, stage)
+        return
+    if multi:
+        if which == GB_QUERY_STAGED_DECISION:
+            _text_raw(entry, text, dim, cm, rows, raw)
+            _expand_pinned(raw, stage, rows, dim)
+            return
+        var width = xg_predict_multi(entry, Int(text.unsafe_ptr()), text.byte_length(), cm, rows, stage,
+                                     _PREDICT_SOFTMAX)
+        if width != classes:
+            raise Error("RuntimeError: mojolearn: predict_proba wrote width " + String(width) + ", expected "
+                        + String(classes))
+        if which == GB_QUERY_STAGED:
+            _argmax_into(stage, False, rows, classes, wide)
+            _narrow_codes(wide, stage, rows)
+        return
+    _text_raw(entry, text, 1, cm, rows, raw)
+    if which == GB_QUERY_STAGED_DECISION:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=stage), src=_F32P(unsafe_from_address=raw), count=rows)
+        return
+    if not trees_finite_f32(raw, rows):
+        raise Error("Classifier margins must be finite scalar Float32 values")
+    var probabilities = which == GB_QUERY_STAGED_PROBA
+    var wrote = xg_binary(entry, probabilities, raw, stage, rows)
+    if wrote != (2 * rows if probabilities else rows):
+        raise Error("RuntimeError: GBDT binary output returned an unexpected row count")
+
+
+def _scatter_stage(src: Int, dst: Int, rows: Int, width: Int, row_words: Int, col: Int):
+    """One stage's rows x width 4-byte words into columns [col, col + width) of the rows x row_words buffer at `dst`,
+    rows split over the host workers."""
+    var tasks = host_predict_task_count_work(rows, rows * width)
+    var chunk = host_predict_chunk(rows, tasks)
+    var source = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
+    var target = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst)
+
+    def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm width, imm row_words, imm col}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            for c in range(width):  # small-loop(one stage's columns)
+                target[r * row_words + col + c] = source[r * width + c]
+
+    host_parallelize(task, tasks)
+
+
+def _staged(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
+    """GB_QUERY_STAGED / _PROBA / _DECISION (the section note): int32 class codes (the classifier's staged_predict)
+    or float32 rows x (n_estimators x width) into `call.dst`."""
+    _require_fitted(slot, "staged_predict()")
+    _x(slot, call)
+    var rows = call[].x.rows
+    var classifier = slot[].kind == _KIND_CLASSIFIER
+    var multi = _multi_output(slot[].config.loss)
+    var classes = _classifier_classes(slot)
+    var codes = classifier and which == GB_QUERY_STAGED
+    var width = _staged_width(slot, which)
+    var stages = max(slot[].config.n_estimators, 1)
+    _dense(call[].dst, MEMBER_I32 if codes else MEMBER_F32, "the staged buffer")
+    if call[].dst.rows != rows or call[].dst.cols != stages * width:
+        raise Error("ValueError: the staged buffer holds rows x (n_estimators * " + String(width) + ") values")
+    if rows == 0:
+        return
+    var entry = entry_ref_gil_free(call[].route.entry)
+    var cm = _column_major(call[].x.data, rows, call[].x.cols)
+    if len(slot[].cat_map) > 0:
+        _category_apply(slot, Int(cm.unsafe_ptr()), rows, call[].cat_keys)
+    var full = gbdt_string_at(_text_address(slot), _text_bytes(slot))
+    var trees = gbdt_text_tree_count(full)
+    var dim = slot[].dim
+    var raw = List[Float32](length=rows * dim, fill=0.0)
+    var stage = List[Float32](length=rows * max(width, classes), fill=0.0)
+    var wide = List[Int64](length=rows, fill=0)
+    var made = -1
+    for k in range(1, stages + 1):  # driver-loop: over boosting stages
+        var used = min(k, trees)
+        if used != made:
+            var text = gbdt_text_first_trees(full, used)
+            _stage_answer(entry, text, which, classifier, multi, classes, dim, Int(cm.unsafe_ptr()), rows,
+                          Int(raw.unsafe_ptr()), Int(stage.unsafe_ptr()), Int(wide.unsafe_ptr()))
+            made = used
+        _scatter_stage(Int(stage.unsafe_ptr()), call[].dst.data, rows, width, stages * width, (k - 1) * width)
+    _ = len(cm)  # the column-major X, the raw scores, the stage and the codes are read through their addresses
+    _ = len(raw)
+    _ = len(stage)
+    _ = len(wide)
 
 
 def _score(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2661,6 +2881,11 @@ def _query(slot: _SlotPtr, call: _CallPtr) raises:
         # changed `_require_fitted`'s class to NotFittedError and missed this sizing site): one refusal, one class
         _require_fitted(slot, "tree inspection")
         return
+    if (which == GB_QUERY_STAGED or which == GB_QUERY_STAGED_PROBA or which == GB_QUERY_STAGED_DECISION) and (
+            kind == _KIND_CLASSIFIER or (kind == _KIND_REGRESSOR and which == GB_QUERY_STAGED)):
+        # the scikit-learn classes' staged_* (lane w520-s4)
+        _staged(slot, call, which)
+        return
     raise Error("member ABI: a " + _name(kind) + " member has no query " + String(which))
 
 
@@ -2724,6 +2949,9 @@ def _proba(slot: _SlotPtr, call: _CallPtr) raises:
     classifier's: `_classify`; the regressor has none). A model made by from_text is the booster itself and runs it over its saved
     model, so its answers are GradientBoosting's own bits for the same model text (a MultiClass /
     MultiClassOneVsAll model included: before, it refused those through a flag no caller set)."""
+    if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == GB_QUERY_LOG_PROBA:
+        _log_proba(slot, call)  # predict_log_proba, the scikit-learn classifier's query (lane w520-s4)
+        return
     if slot[].kind == _KIND_CLASSIFIER:
         _classify(slot, call, True)
         return
@@ -2849,6 +3077,12 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         unsafe_memcpy(dest=into_q, src=from_q, count=nhex)
         _ = digest.byte_length()  # read through `from_q` above
         call[].dst = MemberMatrix(Int(slot[].x_query.unsafe_ptr()), 1, nhex + 1, MEMBER_U8)
+    elif block == GB_BLOCK_MAX_FEATURES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # `max_features_` (lane w520-s4), by name only: the count the last fit resolved, in the query words
+        if slot[].max_features < 1:
+            raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'max_features_'")
+        slot[].x_query = List[UInt64](length=1, fill=bitcast[DType.uint64](Float64(slot[].max_features)))
+        call[].dst = MemberMatrix(Int(slot[].x_query.unsafe_ptr()), 1, 1, MEMBER_F64)
     else:
         raise Error("member ABI: a Gbdt member has no fitted block " + String(block))
     call[].block = block
@@ -2961,7 +3195,22 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if len(slot[].imp) != 0 and len(slot[].imp) != slot[].features:
         raise Error("member ABI: the Gbdt feature importances block holds " + String(len(slot[].imp))
                     + " values for " + String(slot[].features) + " features")
-    if slot[].kind != _KIND_BOOSTER and slot[].dim != 1:
+    if slot[].kind == _KIND_CLASSIFIER:
+        # (lane w520-s4) a GradientBoostingClassifier of more than two classes is a MultiClass model of classes - 1
+        # raw columns; of two, a Logloss model of one: its working config takes the loss its saved scalars say
+        slot[].config = slot[].base_config.copy()
+        if slot[].classes > 2:
+            if slot[].dim != slot[].classes - 1:
+                raise Error("member ABI: a GradientBoostingClassifier state of " + String(slot[].classes)
+                            + " classes has " + String(slot[].classes - 1) + " model dimensions")
+            slot[].config.loss = String("MultiClass")
+            slot[].config.grow_code = _GROW_SYMMETRIC
+            slot[].config.grow_symmetric = True
+        elif slot[].dim != 1:
+            raise Error("member ABI: a GradientBoostingClassifier state of two classes has one model dimension")
+        else:
+            slot[].classes = 2
+    elif slot[].kind != _KIND_BOOSTER and slot[].dim != 1:
         raise Error("member ABI: a " + _name(slot[].kind) + " state has one model dimension")
     # A CTR model without its category map (a file saved without one) is imported as GradientBoosting's own
     # predict serves it: its columns read as numbers (wave 4f; the import refused it before).
@@ -3105,20 +3354,36 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             # has no predict_proba"): they inherit GradientBoosting.predict_proba, whose RMSE fit is refused in
             # `_proba`'s words; the sizing refuses in the same words before any buffer is made
             raise Error(_proba_loss_refusal(loss))
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and (kind == _KIND_CLASSIFIER or kind == _KIND_REGRESSOR) and (
+                call[].block == GB_QUERY_STAGED or call[].block == GB_QUERY_STAGED_PROBA
+                or call[].block == GB_QUERY_STAGED_DECISION):
+            # the scikit-learn classes' staged_* (lane w520-s4), sized from the fitted state as `_staged` checks it:
+            # rows X's, n_estimators stages of `_staged_width` columns, int32 class codes or float32
+            if call[].state == 0:
+                raise Error("NotFittedError: mojolearn: staged_predict() before fit(): this member is not fitted yet")
+            var asked = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+            _require_fitted(asked, "staged_predict()")
+            call[].dst.rows = call[].x.rows
+            call[].out_cols = max(asked[].config.n_estimators, 1) * _staged_width(asked, call[].block)
+            call[].out_dtype = MEMBER_I32 if (kind == _KIND_CLASSIFIER and call[].block == GB_QUERY_STAGED) else MEMBER_F32
+            call[].classes = classes
+            return 0
         if kind == _KIND_CLASSIFIER:
-            # Two classes, one model dimension, before and after a fit.
+            # One model dimension and two classes (Logloss), or a MultiClass fit's classes (lane w520-s4: the
+            # fitted state's; before a fit the caller's class count, two when it gives none).
+            var k = classes if classes >= 2 else (call[].classes if call[].classes >= 2 else 2)
             if call[].flags == MEMBER_OP_PREDICT:
                 call[].out_cols = 1
                 call[].out_dtype = MEMBER_I32
             elif call[].flags == MEMBER_OP_PREDICT_PROBA:
-                call[].out_cols = 2
+                call[].out_cols = k
                 call[].out_dtype = MEMBER_F32
             elif call[].flags == MEMBER_OP_DECISION:
-                call[].out_cols = 1
+                call[].out_cols = 1 if k == 2 else k
                 call[].out_dtype = MEMBER_F32
             else:
                 member_unsupported(_name(kind), call[].flags)
-            call[].classes = 2
+            call[].classes = k
             return 0
         if kind == _KIND_REGRESSOR or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED:
             if call[].flags != MEMBER_OP_PREDICT:
