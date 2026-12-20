@@ -1,10 +1,10 @@
 {
-  "module": "",
+  "module": "verification",
   "source": "lane custom-evidence (2026-12-07; Andrew: everything behind the C interface; the paper's custom-model evidence regenerated from the core): `python -m mojolearn verify-model MODEL` (bindings/mojolearn/_verify_model.py verify, compare, cmd_verify_model) as ONE core body for every adapter, autograd/model_verify_entry.mojo, routed by autograd/function_rows_custom_evidence.mojo (table mojolearn.model_verify.v1). The run is the save's own probe and replay (autograd/program_save.mojo program_verify_report, sequence/sequential_member.mojo sequential_file_report), the report the one writer of every sidecar and the comparison the one body Python's verify-model now calls (core/model_verify_report.mojo).",
   "note": "The answer is ONE JSON text: Python's --json payload (format, install, model, input_source, seed, inputs, outputs, graph when the model has graph layers) and, with an expected report (expect=, else the <model>.verify.json sidecar unless no_sidecar), comparison {expected, verdict MATCH or DIFFER, outputs [{name, digest, expected, verdict}], notes}. A C library is one column and one mode: Python's --device and --numeric-mode are the library loaded (the CPU column's library checks the CPU against a report a GPU wrote).",
   "functions": [
     {
-      "name": "verify_model", "command": "python -m mojolearn verify-model",
+      "name": "model", "command": "python -m mojolearn verify-model",
       "note": "leftovers (2026-12-07): the keywords are Python's verify(path, *, inputs, expect, numeric_mode, device); no_sidecar is the C side's addition (Python's cmd_verify_model --no-sidecar), marked c_only so the signature check reads the defining file. expect is a report's path here (Python's verify takes the report dict its CLI read from that path).",
       "doc": "Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.",
       "signature": ["path", "*", "inputs", "expect", "numeric_mode", "device", "no_sidecar"],
@@ -14,13 +14,13 @@
       "arrays": [],
       "params": [
         {"name": "path", "type": "ignored", "required": true, "default": null, "path": "read",
-         "kind_texts": ["TypeError: verify_model: path is the path of a saved model (str)", "TypeError: verify_model: path is the path of a saved model (str)", "TypeError: verify_model: path is the path of a saved model (str)", "", "TypeError: verify_model: path is the path of a saved model (str)"],
+         "kind_texts": ["TypeError: verification.model: path is the path of a saved model (str)", "TypeError: verification.model: path is the path of a saved model (str)", "TypeError: verification.model: path is the path of a saved model (str)", "", "TypeError: verification.model: path is the path of a saved model (str)"],
          "stage": "construct", "value": "str", "doc": "The saved model file: a Program file, a Sequential checkpoint or a Sequential export."},
         {"name": "inputs", "type": "ignored", "default": null, "path": "read",
-         "kind_texts": ["TypeError: verify_model: inputs is the path of an .npz file (str) or None", "TypeError: verify_model: inputs is the path of an .npz file (str) or None", "TypeError: verify_model: inputs is the path of an .npz file (str) or None", "", ""],
+         "kind_texts": ["TypeError: verification.model: inputs is the path of an .npz file (str) or None", "TypeError: verification.model: inputs is the path of an .npz file (str) or None", "TypeError: verification.model: inputs is the path of an .npz file (str) or None", "", ""],
          "stage": "construct", "value": "str|None", "doc": "An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0)."},
         {"name": "expect", "type": "ignored", "default": null, "path": "read",
-         "kind_texts": ["TypeError: verify_model: expect is the path of a report (str) or None", "TypeError: verify_model: expect is the path of a report (str) or None", "TypeError: verify_model: expect is the path of a report (str) or None", "", ""],
+         "kind_texts": ["TypeError: verification.model: expect is the path of a report (str) or None", "TypeError: verification.model: expect is the path of a report (str) or None", "TypeError: verification.model: expect is the path of a report (str) or None", "", ""],
          "stage": "construct", "value": "str|None", "doc": "A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present."},
         {"name": "numeric_mode", "type": "mode", "default": null, "stage": "construct", "value": "str|None", "doc": "None or this library's own mode."},
         {"name": "device", "type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the model runs: None on this library's column."},

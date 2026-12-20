@@ -889,54 +889,33 @@ impl<'a> Recipe<'a> {
 
 static F_RECIPE: FunctionCell = FunctionCell::new(c"recipe");
 
-/// Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+/// Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
 ///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyCheckModel`].
-pub fn verify_check_model<'a>(path: &str) -> VerifyCheckModel<'a> {
+/// Its outputs: `value` (data). Optional arguments through [`ConformanceExport`].
+pub fn conformance_export<'a>(out: &str) -> ConformanceExport<'a> {
     let mut call = FunctionCall::new();
-    call.value(c"path", Value::Text(path.to_owned()));
-    VerifyCheckModel { call }
+    call.value(c"out", Value::Text(out.to_owned()));
+    ConformanceExport { call }
 }
 
-/// The call of [`verify_check_model`]: its optional arguments, then [`VerifyCheckModel::call`].
+/// The call of [`conformance_export`]: its optional arguments, then [`ConformanceExport::call`].
 #[must_use]
-pub struct VerifyCheckModel<'a> {
+pub struct ConformanceExport<'a> {
     call: FunctionCall<'a>,
 }
 
-impl<'a> VerifyCheckModel<'a> {
-    /// The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first (default `None`).
-    pub fn inputs(mut self, inputs: Option<&str>) -> Self {
+impl<'a> ConformanceExport<'a> {
+    /// Assemble from this evidence document instead of running the lanes (default `None`).
+    pub fn from_card(mut self, from_card: Option<&str>) -> Self {
         let call = &mut self.call;
-        call.value(c"inputs", match inputs { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        call.value(c"from_card", match from_card { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         self
     }
 
-    /// The method to check. Default: predict when the model has it, else transform (default `None`).
-    pub fn method(mut self, method: Option<&str>) -> Self {
+    /// Write into a non-empty directory (default `False`).
+    pub fn force(mut self, force: bool) -> Self {
         let call = &mut self.call;
-        call.value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class (default `None`).
-    pub fn estimator(mut self, estimator: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"estimator", match estimator { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names (default `None`).
-    pub fn library(mut self, library: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"library", match library { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED (default `None`).
-    pub fn sha256(mut self, sha256: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"sha256", match sha256 { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        call.value(c"force", Value::Bool(force));
         self
     }
 
@@ -948,11 +927,99 @@ impl<'a> VerifyCheckModel<'a> {
 
     /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
     pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_CHECK_MODEL)
+        self.call.run(&F_CONFORMANCE_EXPORT)
     }
 }
 
-static F_VERIFY_CHECK_MODEL: FunctionCell = FunctionCell::new(c"verify_check_model");
+static F_CONFORMANCE_EXPORT: FunctionCell = FunctionCell::new(c"conformance_export");
+
+/// Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
+///
+/// Its outputs: `value` (data). Optional arguments through [`ConformanceValidate`].
+pub fn conformance_validate<'a>(bundle: &str) -> ConformanceValidate<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"bundle", Value::Text(bundle.to_owned()));
+    ConformanceValidate { call }
+}
+
+/// The call of [`conformance_validate`]: its optional arguments, then [`ConformanceValidate::call`].
+#[must_use]
+pub struct ConformanceValidate<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ConformanceValidate<'a> {
+    /// An external implementation's report to grade (default `None`).
+    pub fn report(mut self, report: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"report", match report { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_CONFORMANCE_VALIDATE)
+    }
+}
+
+static F_CONFORMANCE_VALIDATE: FunctionCell = FunctionCell::new(c"conformance_validate");
+
+/// Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+///
+/// Its outputs: `value` (data). Optional arguments through [`ConformanceDiff`].
+pub fn conformance_diff<'a>(bundle: &str) -> ConformanceDiff<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"bundle", Value::Text(bundle.to_owned()));
+    ConformanceDiff { call }
+}
+
+/// The call of [`conformance_diff`]: its optional arguments, then [`ConformanceDiff::call`].
+#[must_use]
+pub struct ConformanceDiff<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ConformanceDiff<'a> {
+    /// The implementation's report (default `None`).
+    pub fn report(mut self, report: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"report", match report { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Diff the bundle's run digests against its references (the corruption witness) (default `False`).
+    pub fn self_check(mut self, self_check: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"self_check", Value::Bool(self_check));
+        self
+    }
+
+    /// List every divergent lane, not only the first (default `False`).
+    pub fn all_lanes(mut self, all_lanes: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"all_lanes", Value::Bool(all_lanes));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_CONFORMANCE_DIFF)
+    }
+}
+
+static F_CONFORMANCE_DIFF: FunctionCell = FunctionCell::new(c"conformance_diff");
 
 /// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
 ///
@@ -2850,71 +2917,6 @@ impl<'a> CrossValScore<'a> {
 
 static F_CROSS_VAL_SCORE: FunctionCell = FunctionCell::new(c"cross_val_score");
 
-/// Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyModel`].
-pub fn verify_model<'a>(path: &str) -> VerifyModel<'a> {
-    let mut call = FunctionCall::new();
-    call.value(c"path", Value::Text(path.to_owned()));
-    VerifyModel { call }
-}
-
-/// The call of [`verify_model`]: its optional arguments, then [`VerifyModel::call`].
-#[must_use]
-pub struct VerifyModel<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyModel<'a> {
-    /// An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0) (default `None`).
-    pub fn inputs(mut self, inputs: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"inputs", match inputs { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present (default `None`).
-    pub fn expect(mut self, expect: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// None or this library's own mode (default `None`).
-    pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Where the model runs: None on this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Do not compare against <path>.verify.json (default `False`).
-    pub fn no_sidecar(mut self, no_sidecar: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"no_sidecar", Value::Bool(no_sidecar));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_MODEL)
-    }
-}
-
-static F_VERIFY_MODEL: FunctionCell = FunctionCell::new(c"verify_model");
-
 /// Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
 ///
 /// Its outputs: `program` (state). Optional arguments through [`ImportModel`].
@@ -3763,78 +3765,6 @@ impl<'a> RankGenesGroups<'a> {
 
 static F_RANK_GENES_GROUPS: FunctionCell = FunctionCell::new(c"rank_genes_groups");
 
-/// Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyRecipe`].
-pub fn verify_recipe<'a>(recipe: &str) -> VerifyRecipe<'a> {
-    let mut call = FunctionCall::new();
-    call.value(c"recipe", Value::Text(recipe.to_owned()));
-    VerifyRecipe { call }
-}
-
-/// The call of [`verify_recipe`]: its optional arguments, then [`VerifyRecipe::call`].
-#[must_use]
-pub struct VerifyRecipe<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyRecipe<'a> {
-    /// A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version (default `None`).
-    pub fn against(mut self, against: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"against", match against { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text) (default `None`).
-    pub fn record_out(mut self, record_out: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"record_out", match record_out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused (default `False`).
-    pub fn tamper_test(mut self, tamper_test: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"tamper_test", Value::Bool(tamper_test));
-        self
-    }
-
-    /// Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file (default `None`).
-    pub fn save(mut self, save: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"save", match save { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library (default `None`).
-    pub fn library(mut self, library: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"library", match library { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Answer this column's result record alone (no record written, nothing compared) (default `False`).
-    pub fn result_only(mut self, result_only: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"result_only", Value::Bool(result_only));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_RECIPE)
-    }
-}
-
-static F_VERIFY_RECIPE: FunctionCell = FunctionCell::new(c"verify_recipe");
-
 /// The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
 ///
 /// Its outputs: `value` (data). Optional arguments through [`NumericMode`].
@@ -4183,64 +4113,6 @@ impl<'a> SetNumericMode<'a> {
 
 static F_SET_NUMERIC_MODE: FunctionCell = FunctionCell::new(c"set_numeric_mode");
 
-/// Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
-///
-/// Its outputs: `value` (data). Optional arguments through [`ActivityBegin`].
-pub fn activity_begin<'a>() -> ActivityBegin<'a> {
-    let call = FunctionCall::new();
-    ActivityBegin { call }
-}
-
-/// The call of [`activity_begin`]: its optional arguments, then [`ActivityBegin::call`].
-#[must_use]
-pub struct ActivityBegin<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> ActivityBegin<'a> {
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_ACTIVITY_BEGIN)
-    }
-}
-
-static F_ACTIVITY_BEGIN: FunctionCell = FunctionCell::new(c"activity_begin");
-
-/// Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
-///
-/// Its outputs: `value` (data). Optional arguments through [`ActivityEnd`].
-pub fn activity_end<'a>() -> ActivityEnd<'a> {
-    let call = FunctionCall::new();
-    ActivityEnd { call }
-}
-
-/// The call of [`activity_end`]: its optional arguments, then [`ActivityEnd::call`].
-#[must_use]
-pub struct ActivityEnd<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> ActivityEnd<'a> {
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_ACTIVITY_END)
-    }
-}
-
-static F_ACTIVITY_END: FunctionCell = FunctionCell::new(c"activity_end");
-
 /// The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
 ///
 /// Its outputs: `value` (data). Optional arguments through [`CheckVerdict`].
@@ -4283,35 +4155,6 @@ impl<'a> CheckVerdict<'a> {
 }
 
 static F_CHECK_VERDICT: FunctionCell = FunctionCell::new(c"check_verdict");
-
-/// The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
-///
-/// Its outputs: `value` (data). Optional arguments through [`ModePolicyMask`].
-pub fn mode_policy_mask<'a>() -> ModePolicyMask<'a> {
-    let call = FunctionCall::new();
-    ModePolicyMask { call }
-}
-
-/// The call of [`mode_policy_mask`]: its optional arguments, then [`ModePolicyMask::call`].
-#[must_use]
-pub struct ModePolicyMask<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> ModePolicyMask<'a> {
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_MODE_POLICY_MASK)
-    }
-}
-
-static F_MODE_POLICY_MASK: FunctionCell = FunctionCell::new(c"mode_policy_mask");
 
 /// How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
 ///
@@ -6542,977 +6385,6 @@ impl<'a> SelectD<'a> {
 }
 
 static F_SELECT_D: FunctionCell = FunctionCell::new(c"select_d");
-
-/// Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyLanes`].
-pub fn verify_lanes<'a>() -> VerifyLanes<'a> {
-    let call = FunctionCall::new();
-    VerifyLanes { call }
-}
-
-/// The call of [`verify_lanes`]: its optional arguments, then [`VerifyLanes::call`].
-#[must_use]
-pub struct VerifyLanes<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyLanes<'a> {
-    /// The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's) (default `None`).
-    pub fn lanes(mut self, lanes: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Run the lanes whose name starts with this prefix (graph., distributed., partitioned.) (default `None`).
-    pub fn profile(mut self, profile: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"profile", match profile { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// One lane per estimator family and per function module (default `False`).
-    pub fn quick(mut self, quick: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"quick", Value::Bool(quick));
-        self
-    }
-
-    /// Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine (default `1`).
-    pub fn repeats(mut self, repeats: i64) -> Self {
-        let call = &mut self.call;
-        call.value(c"repeats", Value::Int(repeats));
-        self
-    }
-
-    /// Move each lane's first input word one unit in its last place: every lane must then differ from its reference (default `False`).
-    pub fn tamper(mut self, tamper: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"tamper", Value::Bool(tamper));
-        self
-    }
-
-    /// Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified (default `False`).
-    pub fn smoke(mut self, smoke: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"smoke", Value::Bool(smoke));
-        self
-    }
-
-    /// Write the evidence document there (default `None`).
-    pub fn out(mut self, out: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"out", match out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Print the evidence document instead of the human report (default `False`).
-    pub fn as_json(mut self, as_json: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"as_json", Value::Bool(as_json));
-        self
-    }
-
-    /// Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both (default `None`).
-    pub fn units(mut self, units: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"units", match units { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_LANES)
-    }
-}
-
-static F_VERIFY_LANES: FunctionCell = FunctionCell::new(c"verify_lanes");
-
-/// Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyTamperTest`].
-pub fn verify_tamper_test<'a>() -> VerifyTamperTest<'a> {
-    let call = FunctionCall::new();
-    VerifyTamperTest { call }
-}
-
-/// The call of [`verify_tamper_test`]: its optional arguments, then [`VerifyTamperTest::call`].
-#[must_use]
-pub struct VerifyTamperTest<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyTamperTest<'a> {
-    /// The lanes to test, comma-separated. Default: the first lane (default `None`).
-    pub fn lanes(mut self, lanes: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Print the report as JSON (default `False`).
-    pub fn as_json(mut self, as_json: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"as_json", Value::Bool(as_json));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_TAMPER_TEST)
-    }
-}
-
-static F_VERIFY_TAMPER_TEST: FunctionCell = FunctionCell::new(c"verify_tamper_test");
-
-/// Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyCrossCheck`].
-pub fn verify_cross_check<'a>() -> VerifyCrossCheck<'a> {
-    let call = FunctionCall::new();
-    VerifyCrossCheck { call }
-}
-
-/// The call of [`verify_cross_check`]: its optional arguments, then [`VerifyCrossCheck::call`].
-#[must_use]
-pub struct VerifyCrossCheck<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyCrossCheck<'a> {
-    /// quick, default or all (default `'default'`).
-    pub fn scope(mut self, scope: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"scope", Value::Text(scope.to_owned()));
-        self
-    }
-
-    /// The lanes to compare, comma-separated (instead of the scope) (default `None`).
-    pub fn lanes(mut self, lanes: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR) (default `None`).
-    pub fn library(mut self, library: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"library", match library { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Print the report as JSON (default `False`).
-    pub fn as_json(mut self, as_json: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"as_json", Value::Bool(as_json));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_CROSS_CHECK)
-    }
-}
-
-static F_VERIFY_CROSS_CHECK: FunctionCell = FunctionCell::new(c"verify_cross_check");
-
-/// Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyCompare`].
-pub fn verify_compare<'a>(a: &str, b: &str) -> VerifyCompare<'a> {
-    let mut call = FunctionCall::new();
-    call.value(c"a", Value::Text(a.to_owned()));
-    call.value(c"b", Value::Text(b.to_owned()));
-    VerifyCompare { call }
-}
-
-/// The call of [`verify_compare`]: its optional arguments, then [`VerifyCompare::call`].
-#[must_use]
-pub struct VerifyCompare<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyCompare<'a> {
-    /// The commitment published for the first document before the exchange (default `None`).
-    pub fn commitment_a(mut self, commitment_a: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"commitment_a", match commitment_a { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// The same, for the second document (default `None`).
-    pub fn commitment_b(mut self, commitment_b: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"commitment_b", match commitment_b { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// The second line the first party published, over its challenge response (default `None`).
-    pub fn challenge_commitment_a(mut self, challenge_commitment_a: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"challenge_commitment_a", match challenge_commitment_a { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// The same, for the second party (default `None`).
-    pub fn challenge_commitment_b(mut self, challenge_commitment_b: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"challenge_commitment_b", match challenge_commitment_b { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Print the comparison as JSON (default `False`).
-    pub fn as_json(mut self, as_json: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"as_json", Value::Bool(as_json));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_COMPARE)
-    }
-}
-
-static F_VERIFY_COMPARE: FunctionCell = FunctionCell::new(c"verify_compare");
-
-/// Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyCommitment`].
-pub fn verify_commitment<'a>(doc: &str) -> VerifyCommitment<'a> {
-    let mut call = FunctionCall::new();
-    call.value(c"doc", Value::Text(doc.to_owned()));
-    VerifyCommitment { call }
-}
-
-/// The call of [`verify_commitment`]: its optional arguments, then [`VerifyCommitment::call`].
-#[must_use]
-pub struct VerifyCommitment<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyCommitment<'a> {
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_COMMITMENT)
-    }
-}
-
-static F_VERIFY_COMMITMENT: FunctionCell = FunctionCell::new(c"verify_commitment");
-
-/// Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyChallenge`].
-pub fn verify_challenge<'a>(doc: &str, challenge_from_a: &str, challenge_from_b: &str) -> VerifyChallenge<'a> {
-    let mut call = FunctionCall::new();
-    call.value(c"doc", Value::Text(doc.to_owned()));
-    call.value(c"challenge_from_a", Value::Text(challenge_from_a.to_owned()));
-    call.value(c"challenge_from_b", Value::Text(challenge_from_b.to_owned()));
-    VerifyChallenge { call }
-}
-
-/// The call of [`verify_challenge`]: its optional arguments, then [`VerifyChallenge::call`].
-#[must_use]
-pub struct VerifyChallenge<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyChallenge<'a> {
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_CHALLENGE)
-    }
-}
-
-static F_VERIFY_CHALLENGE: FunctionCell = FunctionCell::new(c"verify_challenge");
-
-/// The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyReport`].
-pub fn verify_report<'a>() -> VerifyReport<'a> {
-    let call = FunctionCall::new();
-    VerifyReport { call }
-}
-
-/// The call of [`verify_report`]: its optional arguments, then [`VerifyReport::call`].
-#[must_use]
-pub struct VerifyReport<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyReport<'a> {
-    /// Print the report as JSON (default `False`).
-    pub fn as_json(mut self, as_json: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"as_json", Value::Bool(as_json));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_REPORT)
-    }
-}
-
-static F_VERIFY_REPORT: FunctionCell = FunctionCell::new(c"verify_report");
-
-/// What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyEnv`].
-pub fn verify_env<'a>() -> VerifyEnv<'a> {
-    let call = FunctionCall::new();
-    VerifyEnv { call }
-}
-
-/// The call of [`verify_env`]: its optional arguments, then [`VerifyEnv::call`].
-#[must_use]
-pub struct VerifyEnv<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyEnv<'a> {
-    /// Print the block as JSON (default `False`).
-    pub fn as_json(mut self, as_json: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"as_json", Value::Bool(as_json));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_ENV)
-    }
-}
-
-static F_VERIFY_ENV: FunctionCell = FunctionCell::new(c"verify_env");
-
-/// Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyCheckFixture`].
-pub fn verify_check_fixture<'a>() -> VerifyCheckFixture<'a> {
-    let call = FunctionCall::new();
-    VerifyCheckFixture { call }
-}
-
-/// The call of [`verify_check_fixture`]: its optional arguments, then [`VerifyCheckFixture::call`].
-#[must_use]
-pub struct VerifyCheckFixture<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyCheckFixture<'a> {
-    /// Another installation's check-fixture answer to compare with (default `None`).
-    pub fn expect(mut self, expect: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Print the hashes as JSON (default `False`).
-    pub fn as_json(mut self, as_json: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"as_json", Value::Bool(as_json));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_CHECK_FIXTURE)
-    }
-}
-
-static F_VERIFY_CHECK_FIXTURE: FunctionCell = FunctionCell::new(c"verify_check_fixture");
-
-/// Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyInstallReference`].
-pub fn verify_install_reference<'a>(produced: &str, confirmed: &str, out: &str) -> VerifyInstallReference<'a> {
-    let mut call = FunctionCall::new();
-    call.value(c"produced", Value::Text(produced.to_owned()));
-    call.value(c"confirmed", Value::Text(confirmed.to_owned()));
-    call.value(c"out", Value::Text(out.to_owned()));
-    VerifyInstallReference { call }
-}
-
-/// The call of [`verify_install_reference`]: its optional arguments, then [`VerifyInstallReference::call`].
-#[must_use]
-pub struct VerifyInstallReference<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyInstallReference<'a> {
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_INSTALL_REFERENCE)
-    }
-}
-
-static F_VERIFY_INSTALL_REFERENCE: FunctionCell = FunctionCell::new(c"verify_install_reference");
-
-/// Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyIdentity`].
-pub fn verify_identity<'a>() -> VerifyIdentity<'a> {
-    let call = FunctionCall::new();
-    VerifyIdentity { call }
-}
-
-/// The call of [`verify_identity`]: its optional arguments, then [`VerifyIdentity::call`].
-#[must_use]
-pub struct VerifyIdentity<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyIdentity<'a> {
-    /// The lanes to run, comma-separated. Default: every lane (default `None`).
-    pub fn lanes(mut self, lanes: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Write the local column (the evidence document) there (default `None`).
-    pub fn keep(mut self, keep: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"keep", match keep { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Runs per lane, 1 to 8 (default `1`).
-    pub fn repeats(mut self, repeats: i64) -> Self {
-        let call = &mut self.call;
-        call.value(c"repeats", Value::Int(repeats));
-        self
-    }
-
-    /// Resolve the verify table and its references and run nothing (default `False`).
-    pub fn check(mut self, check: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"check", Value::Bool(check));
-        self
-    }
-
-    /// Print the verdict as JSON (default `False`).
-    pub fn as_json(mut self, as_json: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"as_json", Value::Bool(as_json));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_IDENTITY)
-    }
-}
-
-static F_VERIFY_IDENTITY: FunctionCell = FunctionCell::new(c"verify_identity");
-
-/// Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyGeneration`].
-pub fn verify_generation<'a>(out: &str) -> VerifyGeneration<'a> {
-    let mut call = FunctionCall::new();
-    call.value(c"out", Value::Text(out.to_owned()));
-    VerifyGeneration { call }
-}
-
-/// The call of [`verify_generation`]: its optional arguments, then [`VerifyGeneration::call`].
-#[must_use]
-pub struct VerifyGeneration<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyGeneration<'a> {
-    /// 'cpu' or 'gpu': this library's column (None: the column) (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Another capture to compare byte for byte (default `None`).
-    pub fn expect(mut self, expect: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_GENERATION)
-    }
-}
-
-static F_VERIFY_GENERATION: FunctionCell = FunctionCell::new(c"verify_generation");
-
-/// Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyCausalLm`].
-pub fn verify_causal_lm<'a>() -> VerifyCausalLm<'a> {
-    let call = FunctionCall::new();
-    VerifyCausalLm { call }
-}
-
-/// The call of [`verify_causal_lm`]: its optional arguments, then [`VerifyCausalLm::call`].
-#[must_use]
-pub struct VerifyCausalLm<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyCausalLm<'a> {
-    /// 'cpu' or 'gpu': this library's column (None: the column) (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// float32, bfloat16 and int8, comma-separated (None: all three) (default `None`).
-    pub fn formats(mut self, formats: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"formats", match formats { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Where a fresh capture is written (it must not exist) (default `None`).
-    pub fn output(mut self, output: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"output", match output { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// With compare_right: compare two captures instead of capturing (default `None`).
-    pub fn compare_left(mut self, compare_left: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"compare_left", match compare_left { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// The second capture (default `None`).
-    pub fn compare_right(mut self, compare_right: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"compare_right", match compare_right { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_CAUSAL_LM)
-    }
-}
-
-static F_VERIFY_CAUSAL_LM: FunctionCell = FunctionCell::new(c"verify_causal_lm");
-
-/// Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyGraph`].
-pub fn verify_graph<'a>() -> VerifyGraph<'a> {
-    let call = FunctionCall::new();
-    VerifyGraph { call }
-}
-
-/// The call of [`verify_graph`]: its optional arguments, then [`VerifyGraph::call`].
-#[must_use]
-pub struct VerifyGraph<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyGraph<'a> {
-    /// This library's vendor (checked); None: this library's (default `None`).
-    pub fn vendor(mut self, vendor: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"vendor", match vendor { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Another vendor's report to compare every output with (default `None`).
-    pub fn expect(mut self, expect: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Write the complete report there (default `None`).
-    pub fn out(mut self, out: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"out", match out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Print the report as JSON (default `False`).
-    pub fn as_json(mut self, as_json: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"as_json", Value::Bool(as_json));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_GRAPH)
-    }
-}
-
-static F_VERIFY_GRAPH: FunctionCell = FunctionCell::new(c"verify_graph");
-
-/// Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyDistributedProgram`].
-pub fn verify_distributed_program<'a>() -> VerifyDistributedProgram<'a> {
-    let call = FunctionCall::new();
-    VerifyDistributedProgram { call }
-}
-
-/// The call of [`verify_distributed_program`]: its optional arguments, then [`VerifyDistributedProgram::call`].
-#[must_use]
-pub struct VerifyDistributedProgram<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyDistributedProgram<'a> {
-    /// A report from another install to compare each case's digest with (default `None`).
-    pub fn compare(mut self, compare: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"compare", match compare { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Where the complete report is written (required) (default `None`).
-    pub fn output(mut self, output: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"output", match output { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_DISTRIBUTED_PROGRAM)
-    }
-}
-
-static F_VERIFY_DISTRIBUTED_PROGRAM: FunctionCell = FunctionCell::new(c"verify_distributed_program");
-
-/// Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyPartitionedProgram`].
-pub fn verify_partitioned_program<'a>() -> VerifyPartitionedProgram<'a> {
-    let call = FunctionCall::new();
-    VerifyPartitionedProgram { call }
-}
-
-/// The call of [`verify_partitioned_program`]: its optional arguments, then [`VerifyPartitionedProgram::call`].
-#[must_use]
-pub struct VerifyPartitionedProgram<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyPartitionedProgram<'a> {
-    /// A report from another install to compare each case's digest with (default `None`).
-    pub fn compare(mut self, compare: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"compare", match compare { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Where the complete report is written (required) (default `None`).
-    pub fn output(mut self, output: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"output", match output { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_PARTITIONED_PROGRAM)
-    }
-}
-
-static F_VERIFY_PARTITIONED_PROGRAM: FunctionCell = FunctionCell::new(c"verify_partitioned_program");
-
-/// Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
-///
-/// Its outputs: `value` (data). Optional arguments through [`ConformanceExport`].
-pub fn conformance_export<'a>(out: &str) -> ConformanceExport<'a> {
-    let mut call = FunctionCall::new();
-    call.value(c"out", Value::Text(out.to_owned()));
-    ConformanceExport { call }
-}
-
-/// The call of [`conformance_export`]: its optional arguments, then [`ConformanceExport::call`].
-#[must_use]
-pub struct ConformanceExport<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> ConformanceExport<'a> {
-    /// Assemble from this evidence document instead of running the lanes (default `None`).
-    pub fn from_card(mut self, from_card: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"from_card", match from_card { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Write into a non-empty directory (default `False`).
-    pub fn force(mut self, force: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"force", Value::Bool(force));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_CONFORMANCE_EXPORT)
-    }
-}
-
-static F_CONFORMANCE_EXPORT: FunctionCell = FunctionCell::new(c"conformance_export");
-
-/// Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
-///
-/// Its outputs: `value` (data). Optional arguments through [`ConformanceValidate`].
-pub fn conformance_validate<'a>(bundle: &str) -> ConformanceValidate<'a> {
-    let mut call = FunctionCall::new();
-    call.value(c"bundle", Value::Text(bundle.to_owned()));
-    ConformanceValidate { call }
-}
-
-/// The call of [`conformance_validate`]: its optional arguments, then [`ConformanceValidate::call`].
-#[must_use]
-pub struct ConformanceValidate<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> ConformanceValidate<'a> {
-    /// An external implementation's report to grade (default `None`).
-    pub fn report(mut self, report: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"report", match report { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_CONFORMANCE_VALIDATE)
-    }
-}
-
-static F_CONFORMANCE_VALIDATE: FunctionCell = FunctionCell::new(c"conformance_validate");
-
-/// Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
-///
-/// Its outputs: `value` (data). Optional arguments through [`ConformanceDiff`].
-pub fn conformance_diff<'a>(bundle: &str) -> ConformanceDiff<'a> {
-    let mut call = FunctionCall::new();
-    call.value(c"bundle", Value::Text(bundle.to_owned()));
-    ConformanceDiff { call }
-}
-
-/// The call of [`conformance_diff`]: its optional arguments, then [`ConformanceDiff::call`].
-#[must_use]
-pub struct ConformanceDiff<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> ConformanceDiff<'a> {
-    /// The implementation's report (default `None`).
-    pub fn report(mut self, report: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"report", match report { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Diff the bundle's run digests against its references (the corruption witness) (default `False`).
-    pub fn self_check(mut self, self_check: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"self_check", Value::Bool(self_check));
-        self
-    }
-
-    /// List every divergent lane, not only the first (default `False`).
-    pub fn all_lanes(mut self, all_lanes: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"all_lanes", Value::Bool(all_lanes));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_CONFORMANCE_DIFF)
-    }
-}
-
-static F_CONFORMANCE_DIFF: FunctionCell = FunctionCell::new(c"conformance_diff");
-
-/// Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
-///
-/// Its outputs: `value` (data). Optional arguments through [`VerifyShowPaths`].
-pub fn verify_show_paths<'a>() -> VerifyShowPaths<'a> {
-    let call = FunctionCall::new();
-    VerifyShowPaths { call }
-}
-
-/// The call of [`verify_show_paths`]: its optional arguments, then [`VerifyShowPaths::call`].
-#[must_use]
-pub struct VerifyShowPaths<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> VerifyShowPaths<'a> {
-    /// The lanes, comma-separated; None runs every lane (default `None`).
-    pub fn lanes(mut self, lanes: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Where to write the evidence document with each lane's record (default `None`).
-    pub fn out(mut self, out: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"out", match out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// A saved evidence document whose records are printed instead of running the lanes (default `None`).
-    pub fn from_doc(mut self, from_doc: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"from_doc", match from_doc { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Print the evidence document as JSON (default `False`).
-    pub fn as_json(mut self, as_json: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"as_json", Value::Bool(as_json));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_VERIFY_SHOW_PATHS)
-    }
-}
-
-static F_VERIFY_SHOW_PATHS: FunctionCell = FunctionCell::new(c"verify_show_paths");
 
 /// The public module `astro`.
 pub mod astro {
@@ -10671,6 +9543,1058 @@ pub mod causal {
 
 }
 
+/// The public module `verification`.
+pub mod verification {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`CheckModel`].
+    pub fn check_model<'a>(path: &str) -> CheckModel<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"path", Value::Text(path.to_owned()));
+        CheckModel { call }
+    }
+
+    /// The call of [`check_model`]: its optional arguments, then [`CheckModel::call`].
+    #[must_use]
+    pub struct CheckModel<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CheckModel<'a> {
+        /// The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first (default `None`).
+        pub fn inputs(mut self, inputs: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"inputs", match inputs { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The method to check. Default: predict when the model has it, else transform (default `None`).
+        pub fn method(mut self, method: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class (default `None`).
+        pub fn estimator(mut self, estimator: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"estimator", match estimator { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names (default `None`).
+        pub fn library(mut self, library: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"library", match library { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED (default `None`).
+        pub fn sha256(mut self, sha256: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"sha256", match sha256 { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHECK_MODEL)
+        }
+    }
+
+    static F_CHECK_MODEL: FunctionCell = FunctionCell::new(c"verification.check_model");
+
+    /// Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Model`].
+    pub fn model<'a>(path: &str) -> Model<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"path", Value::Text(path.to_owned()));
+        Model { call }
+    }
+
+    /// The call of [`model`]: its optional arguments, then [`Model::call`].
+    #[must_use]
+    pub struct Model<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Model<'a> {
+        /// An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0) (default `None`).
+        pub fn inputs(mut self, inputs: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"inputs", match inputs { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present (default `None`).
+        pub fn expect(mut self, expect: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// None or this library's own mode (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the model runs: None on this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Do not compare against <path>.verify.json (default `False`).
+        pub fn no_sidecar(mut self, no_sidecar: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"no_sidecar", Value::Bool(no_sidecar));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MODEL)
+        }
+    }
+
+    static F_MODEL: FunctionCell = FunctionCell::new(c"verification.model");
+
+    /// Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Recipe`].
+    pub fn recipe<'a>(recipe: &str) -> Recipe<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"recipe", Value::Text(recipe.to_owned()));
+        Recipe { call }
+    }
+
+    /// The call of [`recipe`]: its optional arguments, then [`Recipe::call`].
+    #[must_use]
+    pub struct Recipe<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Recipe<'a> {
+        /// A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version (default `None`).
+        pub fn against(mut self, against: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"against", match against { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text) (default `None`).
+        pub fn record_out(mut self, record_out: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"record_out", match record_out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused (default `False`).
+        pub fn tamper_test(mut self, tamper_test: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"tamper_test", Value::Bool(tamper_test));
+            self
+        }
+
+        /// Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file (default `None`).
+        pub fn save(mut self, save: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"save", match save { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library (default `None`).
+        pub fn library(mut self, library: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"library", match library { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Answer this column's result record alone (no record written, nothing compared) (default `False`).
+        pub fn result_only(mut self, result_only: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"result_only", Value::Bool(result_only));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RECIPE)
+        }
+    }
+
+    static F_RECIPE: FunctionCell = FunctionCell::new(c"verification.recipe");
+
+    /// Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Lanes`].
+    pub fn lanes<'a>() -> Lanes<'a> {
+        let call = FunctionCall::new();
+        Lanes { call }
+    }
+
+    /// The call of [`lanes`]: its optional arguments, then [`Lanes::call`].
+    #[must_use]
+    pub struct Lanes<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Lanes<'a> {
+        /// The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's) (default `None`).
+        pub fn lanes(mut self, lanes: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Run the lanes whose name starts with this prefix (graph., distributed., partitioned.) (default `None`).
+        pub fn profile(mut self, profile: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"profile", match profile { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// One lane per estimator family and per function module (default `False`).
+        pub fn quick(mut self, quick: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"quick", Value::Bool(quick));
+            self
+        }
+
+        /// Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine (default `1`).
+        pub fn repeats(mut self, repeats: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"repeats", Value::Int(repeats));
+            self
+        }
+
+        /// Move each lane's first input word one unit in its last place: every lane must then differ from its reference (default `False`).
+        pub fn tamper(mut self, tamper: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"tamper", Value::Bool(tamper));
+            self
+        }
+
+        /// Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified (default `False`).
+        pub fn smoke(mut self, smoke: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"smoke", Value::Bool(smoke));
+            self
+        }
+
+        /// Write the evidence document there (default `None`).
+        pub fn out(mut self, out: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", match out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Print the evidence document instead of the human report (default `False`).
+        pub fn as_json(mut self, as_json: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"as_json", Value::Bool(as_json));
+            self
+        }
+
+        /// Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both (default `None`).
+        pub fn units(mut self, units: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"units", match units { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LANES)
+        }
+    }
+
+    static F_LANES: FunctionCell = FunctionCell::new(c"verification.lanes");
+
+    /// Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`TamperTest`].
+    pub fn tamper_test<'a>() -> TamperTest<'a> {
+        let call = FunctionCall::new();
+        TamperTest { call }
+    }
+
+    /// The call of [`tamper_test`]: its optional arguments, then [`TamperTest::call`].
+    #[must_use]
+    pub struct TamperTest<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> TamperTest<'a> {
+        /// The lanes to test, comma-separated. Default: the first lane (default `None`).
+        pub fn lanes(mut self, lanes: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Print the report as JSON (default `False`).
+        pub fn as_json(mut self, as_json: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"as_json", Value::Bool(as_json));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_TAMPER_TEST)
+        }
+    }
+
+    static F_TAMPER_TEST: FunctionCell = FunctionCell::new(c"verification.tamper_test");
+
+    /// Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`CrossCheck`].
+    pub fn cross_check<'a>() -> CrossCheck<'a> {
+        let call = FunctionCall::new();
+        CrossCheck { call }
+    }
+
+    /// The call of [`cross_check`]: its optional arguments, then [`CrossCheck::call`].
+    #[must_use]
+    pub struct CrossCheck<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CrossCheck<'a> {
+        /// quick, default or all (default `'default'`).
+        pub fn scope(mut self, scope: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"scope", Value::Text(scope.to_owned()));
+            self
+        }
+
+        /// The lanes to compare, comma-separated (instead of the scope) (default `None`).
+        pub fn lanes(mut self, lanes: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR) (default `None`).
+        pub fn library(mut self, library: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"library", match library { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Print the report as JSON (default `False`).
+        pub fn as_json(mut self, as_json: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"as_json", Value::Bool(as_json));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CROSS_CHECK)
+        }
+    }
+
+    static F_CROSS_CHECK: FunctionCell = FunctionCell::new(c"verification.cross_check");
+
+    /// Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Compare`].
+    pub fn compare<'a>(a: &str, b: &str) -> Compare<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"a", Value::Text(a.to_owned()));
+        call.value(c"b", Value::Text(b.to_owned()));
+        Compare { call }
+    }
+
+    /// The call of [`compare`]: its optional arguments, then [`Compare::call`].
+    #[must_use]
+    pub struct Compare<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Compare<'a> {
+        /// The commitment published for the first document before the exchange (default `None`).
+        pub fn commitment_a(mut self, commitment_a: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"commitment_a", match commitment_a { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The same, for the second document (default `None`).
+        pub fn commitment_b(mut self, commitment_b: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"commitment_b", match commitment_b { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The second line the first party published, over its challenge response (default `None`).
+        pub fn challenge_commitment_a(mut self, challenge_commitment_a: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"challenge_commitment_a", match challenge_commitment_a { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The same, for the second party (default `None`).
+        pub fn challenge_commitment_b(mut self, challenge_commitment_b: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"challenge_commitment_b", match challenge_commitment_b { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Print the comparison as JSON (default `False`).
+        pub fn as_json(mut self, as_json: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"as_json", Value::Bool(as_json));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_COMPARE)
+        }
+    }
+
+    static F_COMPARE: FunctionCell = FunctionCell::new(c"verification.compare");
+
+    /// Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Commitment`].
+    pub fn commitment<'a>(doc: &str) -> Commitment<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"doc", Value::Text(doc.to_owned()));
+        Commitment { call }
+    }
+
+    /// The call of [`commitment`]: its optional arguments, then [`Commitment::call`].
+    #[must_use]
+    pub struct Commitment<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Commitment<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_COMMITMENT)
+        }
+    }
+
+    static F_COMMITMENT: FunctionCell = FunctionCell::new(c"verification.commitment");
+
+    /// Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Challenge`].
+    pub fn challenge<'a>(doc: &str, challenge_from_a: &str, challenge_from_b: &str) -> Challenge<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"doc", Value::Text(doc.to_owned()));
+        call.value(c"challenge_from_a", Value::Text(challenge_from_a.to_owned()));
+        call.value(c"challenge_from_b", Value::Text(challenge_from_b.to_owned()));
+        Challenge { call }
+    }
+
+    /// The call of [`challenge`]: its optional arguments, then [`Challenge::call`].
+    #[must_use]
+    pub struct Challenge<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Challenge<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHALLENGE)
+        }
+    }
+
+    static F_CHALLENGE: FunctionCell = FunctionCell::new(c"verification.challenge");
+
+    /// The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Report`].
+    pub fn report<'a>() -> Report<'a> {
+        let call = FunctionCall::new();
+        Report { call }
+    }
+
+    /// The call of [`report`]: its optional arguments, then [`Report::call`].
+    #[must_use]
+    pub struct Report<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Report<'a> {
+        /// Print the report as JSON (default `False`).
+        pub fn as_json(mut self, as_json: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"as_json", Value::Bool(as_json));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_REPORT)
+        }
+    }
+
+    static F_REPORT: FunctionCell = FunctionCell::new(c"verification.report");
+
+    /// What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Env`].
+    pub fn env<'a>() -> Env<'a> {
+        let call = FunctionCall::new();
+        Env { call }
+    }
+
+    /// The call of [`env`]: its optional arguments, then [`Env::call`].
+    #[must_use]
+    pub struct Env<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Env<'a> {
+        /// Print the block as JSON (default `False`).
+        pub fn as_json(mut self, as_json: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"as_json", Value::Bool(as_json));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ENV)
+        }
+    }
+
+    static F_ENV: FunctionCell = FunctionCell::new(c"verification.env");
+
+    /// Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`CheckFixture`].
+    pub fn check_fixture<'a>() -> CheckFixture<'a> {
+        let call = FunctionCall::new();
+        CheckFixture { call }
+    }
+
+    /// The call of [`check_fixture`]: its optional arguments, then [`CheckFixture::call`].
+    #[must_use]
+    pub struct CheckFixture<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CheckFixture<'a> {
+        /// Another installation's check-fixture answer to compare with (default `None`).
+        pub fn expect(mut self, expect: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Print the hashes as JSON (default `False`).
+        pub fn as_json(mut self, as_json: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"as_json", Value::Bool(as_json));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHECK_FIXTURE)
+        }
+    }
+
+    static F_CHECK_FIXTURE: FunctionCell = FunctionCell::new(c"verification.check_fixture");
+
+    /// Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`InstallReference`].
+    pub fn install_reference<'a>(produced: &str, confirmed: &str, out: &str) -> InstallReference<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"produced", Value::Text(produced.to_owned()));
+        call.value(c"confirmed", Value::Text(confirmed.to_owned()));
+        call.value(c"out", Value::Text(out.to_owned()));
+        InstallReference { call }
+    }
+
+    /// The call of [`install_reference`]: its optional arguments, then [`InstallReference::call`].
+    #[must_use]
+    pub struct InstallReference<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> InstallReference<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_INSTALL_REFERENCE)
+        }
+    }
+
+    static F_INSTALL_REFERENCE: FunctionCell = FunctionCell::new(c"verification.install_reference");
+
+    /// Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Identity`].
+    pub fn identity<'a>() -> Identity<'a> {
+        let call = FunctionCall::new();
+        Identity { call }
+    }
+
+    /// The call of [`identity`]: its optional arguments, then [`Identity::call`].
+    #[must_use]
+    pub struct Identity<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Identity<'a> {
+        /// The lanes to run, comma-separated. Default: every lane (default `None`).
+        pub fn lanes(mut self, lanes: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Write the local column (the evidence document) there (default `None`).
+        pub fn keep(mut self, keep: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"keep", match keep { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Runs per lane, 1 to 8 (default `1`).
+        pub fn repeats(mut self, repeats: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"repeats", Value::Int(repeats));
+            self
+        }
+
+        /// Resolve the verify table and its references and run nothing (default `False`).
+        pub fn check(mut self, check: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check", Value::Bool(check));
+            self
+        }
+
+        /// Print the verdict as JSON (default `False`).
+        pub fn as_json(mut self, as_json: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"as_json", Value::Bool(as_json));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_IDENTITY)
+        }
+    }
+
+    static F_IDENTITY: FunctionCell = FunctionCell::new(c"verification.identity");
+
+    /// Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Generation`].
+    pub fn generation<'a>(out: &str) -> Generation<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"out", Value::Text(out.to_owned()));
+        Generation { call }
+    }
+
+    /// The call of [`generation`]: its optional arguments, then [`Generation::call`].
+    #[must_use]
+    pub struct Generation<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Generation<'a> {
+        /// 'cpu' or 'gpu': this library's column (None: the column) (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Another capture to compare byte for byte (default `None`).
+        pub fn expect(mut self, expect: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_GENERATION)
+        }
+    }
+
+    static F_GENERATION: FunctionCell = FunctionCell::new(c"verification.generation");
+
+    /// Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`CausalLm`].
+    pub fn causal_lm<'a>() -> CausalLm<'a> {
+        let call = FunctionCall::new();
+        CausalLm { call }
+    }
+
+    /// The call of [`causal_lm`]: its optional arguments, then [`CausalLm::call`].
+    #[must_use]
+    pub struct CausalLm<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CausalLm<'a> {
+        /// 'cpu' or 'gpu': this library's column (None: the column) (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// float32, bfloat16 and int8, comma-separated (None: all three) (default `None`).
+        pub fn formats(mut self, formats: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"formats", match formats { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where a fresh capture is written (it must not exist) (default `None`).
+        pub fn output(mut self, output: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"output", match output { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// With compare_right: compare two captures instead of capturing (default `None`).
+        pub fn compare_left(mut self, compare_left: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"compare_left", match compare_left { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The second capture (default `None`).
+        pub fn compare_right(mut self, compare_right: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"compare_right", match compare_right { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CAUSAL_LM)
+        }
+    }
+
+    static F_CAUSAL_LM: FunctionCell = FunctionCell::new(c"verification.causal_lm");
+
+    /// Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Graph`].
+    pub fn graph<'a>() -> Graph<'a> {
+        let call = FunctionCall::new();
+        Graph { call }
+    }
+
+    /// The call of [`graph`]: its optional arguments, then [`Graph::call`].
+    #[must_use]
+    pub struct Graph<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Graph<'a> {
+        /// This library's vendor (checked); None: this library's (default `None`).
+        pub fn vendor(mut self, vendor: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"vendor", match vendor { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Another vendor's report to compare every output with (default `None`).
+        pub fn expect(mut self, expect: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"expect", match expect { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Write the complete report there (default `None`).
+        pub fn out(mut self, out: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", match out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Print the report as JSON (default `False`).
+        pub fn as_json(mut self, as_json: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"as_json", Value::Bool(as_json));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_GRAPH)
+        }
+    }
+
+    static F_GRAPH: FunctionCell = FunctionCell::new(c"verification.graph");
+
+    /// Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`DistributedProgram`].
+    pub fn distributed_program<'a>() -> DistributedProgram<'a> {
+        let call = FunctionCall::new();
+        DistributedProgram { call }
+    }
+
+    /// The call of [`distributed_program`]: its optional arguments, then [`DistributedProgram::call`].
+    #[must_use]
+    pub struct DistributedProgram<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> DistributedProgram<'a> {
+        /// A report from another install to compare each case's digest with (default `None`).
+        pub fn compare(mut self, compare: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"compare", match compare { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the complete report is written (required) (default `None`).
+        pub fn output(mut self, output: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"output", match output { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_DISTRIBUTED_PROGRAM)
+        }
+    }
+
+    static F_DISTRIBUTED_PROGRAM: FunctionCell = FunctionCell::new(c"verification.distributed_program");
+
+    /// Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`PartitionedProgram`].
+    pub fn partitioned_program<'a>() -> PartitionedProgram<'a> {
+        let call = FunctionCall::new();
+        PartitionedProgram { call }
+    }
+
+    /// The call of [`partitioned_program`]: its optional arguments, then [`PartitionedProgram::call`].
+    #[must_use]
+    pub struct PartitionedProgram<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PartitionedProgram<'a> {
+        /// A report from another install to compare each case's digest with (default `None`).
+        pub fn compare(mut self, compare: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"compare", match compare { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the complete report is written (required) (default `None`).
+        pub fn output(mut self, output: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"output", match output { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PARTITIONED_PROGRAM)
+        }
+    }
+
+    static F_PARTITIONED_PROGRAM: FunctionCell = FunctionCell::new(c"verification.partitioned_program");
+
+    /// Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`ShowPaths`].
+    pub fn show_paths<'a>() -> ShowPaths<'a> {
+        let call = FunctionCall::new();
+        ShowPaths { call }
+    }
+
+    /// The call of [`show_paths`]: its optional arguments, then [`ShowPaths::call`].
+    #[must_use]
+    pub struct ShowPaths<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ShowPaths<'a> {
+        /// The lanes, comma-separated; None runs every lane (default `None`).
+        pub fn lanes(mut self, lanes: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where to write the evidence document with each lane's record (default `None`).
+        pub fn out(mut self, out: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", match out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// A saved evidence document whose records are printed instead of running the lanes (default `None`).
+        pub fn from_doc(mut self, from_doc: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"from_doc", match from_doc { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Print the evidence document as JSON (default `False`).
+        pub fn as_json(mut self, as_json: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"as_json", Value::Bool(as_json));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SHOW_PATHS)
+        }
+    }
+
+    static F_SHOW_PATHS: FunctionCell = FunctionCell::new(c"verification.show_paths");
+
+}
+
 /// The public module `chem`.
 pub mod chem {
     #[allow(unused_imports)]
@@ -12003,6 +11927,104 @@ pub mod cross_vendor {
     }
 
     static F_TRAINER_STATE_HASH: FunctionCell = FunctionCell::new(c"cross_vendor.trainer_state_hash");
+
+}
+
+/// The public module `diagnostics`.
+pub mod diagnostics {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`ActivityBegin`].
+    pub fn activity_begin<'a>() -> ActivityBegin<'a> {
+        let call = FunctionCall::new();
+        ActivityBegin { call }
+    }
+
+    /// The call of [`activity_begin`]: its optional arguments, then [`ActivityBegin::call`].
+    #[must_use]
+    pub struct ActivityBegin<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ActivityBegin<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ACTIVITY_BEGIN)
+        }
+    }
+
+    static F_ACTIVITY_BEGIN: FunctionCell = FunctionCell::new(c"diagnostics.activity_begin");
+
+    /// Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`ActivityEnd`].
+    pub fn activity_end<'a>() -> ActivityEnd<'a> {
+        let call = FunctionCall::new();
+        ActivityEnd { call }
+    }
+
+    /// The call of [`activity_end`]: its optional arguments, then [`ActivityEnd::call`].
+    #[must_use]
+    pub struct ActivityEnd<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ActivityEnd<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ACTIVITY_END)
+        }
+    }
+
+    static F_ACTIVITY_END: FunctionCell = FunctionCell::new(c"diagnostics.activity_end");
+
+    /// The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`ModePolicyMask`].
+    pub fn mode_policy_mask<'a>() -> ModePolicyMask<'a> {
+        let call = FunctionCall::new();
+        ModePolicyMask { call }
+    }
+
+    /// The call of [`mode_policy_mask`]: its optional arguments, then [`ModePolicyMask::call`].
+    #[must_use]
+    pub struct ModePolicyMask<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ModePolicyMask<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MODE_POLICY_MASK)
+        }
+    }
+
+    static F_MODE_POLICY_MASK: FunctionCell = FunctionCell::new(c"diagnostics.mode_policy_mask");
 
 }
 

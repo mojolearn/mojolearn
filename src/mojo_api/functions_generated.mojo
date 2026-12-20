@@ -172,7 +172,7 @@ comptime FN_CHECK = "check"
 #: Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.
 comptime FN_RECIPE = "recipe"
 #: Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
-comptime FN_VERIFY_CHECK_MODEL = "verify_check_model"
+comptime FN_VERIFICATION_CHECK_MODEL = "verification.check_model"
 #: Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
 comptime FN_CHEM_READ_SMILES = "chem.read_smiles"
 #: Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
@@ -210,6 +210,12 @@ comptime FN_CONFORMAL_CROSS_CONFORMAL_INTERVAL = "conformal.cross_conformal_inte
 comptime FN_CONFORMAL_CONFORMALIZED_QUANTILE_INTERVAL = "conformal.conformalized_quantile_interval"
 #: Adaptive conformal inference (ACI) for a time series of predictions.
 comptime FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL = "conformal.adaptive_conformal_interval"
+#: Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
+comptime FN_CONFORMANCE_EXPORT = "conformance_export"
+#: Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
+comptime FN_CONFORMANCE_VALIDATE = "conformance_validate"
+#: Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
+comptime FN_CONFORMANCE_DIFF = "conformance_diff"
 #: Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.
 comptime FN_COVARIANCE_EMPIRICAL_COVARIANCE = "covariance.empirical_covariance"
 #: Shrink a covariance towards a scaled identity: (1 - shrinkage) emp_cov + shrinkage trace(emp_cov) / d I.
@@ -244,6 +250,12 @@ comptime FN_RANDOMIZED_SVD = "randomized_svd"
 comptime FN_SPARSE_ENCODE = "sparse_encode"
 #: Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
 comptime FN_JOHNSON_LINDENSTRAUSS_MIN_DIM = "johnson_lindenstrauss_min_dim"
+#: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
+comptime FN_DIAGNOSTICS_ACTIVITY_BEGIN = "diagnostics.activity_begin"
+#: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
+comptime FN_DIAGNOSTICS_ACTIVITY_END = "diagnostics.activity_end"
+#: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
+comptime FN_DIAGNOSTICS_MODE_POLICY_MASK = "diagnostics.mode_policy_mask"
 #: The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
 comptime FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE = "ensemble.catboost_auto_learning_rate"
 #: One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).
@@ -723,7 +735,7 @@ comptime FN_MODEL_SELECTION_PERMUTATION_TEST_SCORE = "model_selection.permutatio
 #: Evaluate an estimator by cross-validation and return one score per fold.
 comptime FN_CROSS_VAL_SCORE = "cross_val_score"
 #: Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
-comptime FN_VERIFY_MODEL = "verify_model"
+comptime FN_VERIFICATION_MODEL = "verification.model"
 #: Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
 comptime FN_NEURALOPS_GCN_CONV = "neuralops.gcn_conv"
 #: The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).
@@ -976,7 +988,7 @@ comptime FN_RANKDATA = "rankdata"
 #: Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
 comptime FN_RANK_GENES_GROUPS = "rank_genes_groups"
 #: Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
-comptime FN_VERIFY_RECIPE = "verify_recipe"
+comptime FN_VERIFICATION_RECIPE = "verification.recipe"
 #: Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
 comptime FN_RESAMPLE_BOOTSTRAP = "resample.bootstrap"
 #: Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
@@ -1010,14 +1022,8 @@ comptime FN_NUMERIC_PROFILE_MEASURED = "numeric_profile_measured"
 comptime FN_DIGEST = "digest"
 #: Set the default numeric mode ('identical' or 'fast'; None keeps it) and return the previous one, as JSON text. A C library is one column and one mode, so its default is its own mode: the mode it serves is accepted ('fast' of an identical library is answered by its identical kernels), 'identical' asked of a fast library is refused naming the identical one, and the previous default returned is this library's mode.
 comptime FN_SET_NUMERIC_MODE = "set_numeric_mode"
-#: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
-comptime FN_ACTIVITY_BEGIN = "activity_begin"
-#: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
-comptime FN_ACTIVITY_END = "activity_end"
 #: The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
 comptime FN_CHECK_VERDICT = "check_verdict"
-#: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
-comptime FN_MODE_POLICY_MASK = "mode_policy_mask"
 #: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
 comptime FN_CITE = "cite"
 #: Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing.
@@ -1185,45 +1191,39 @@ comptime FN_KPSS_TEST = "kpss_test"
 #: Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.
 comptime FN_SELECT_D = "select_d"
 #: Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-comptime FN_VERIFY_LANES = "verify_lanes"
+comptime FN_VERIFICATION_LANES = "verification.lanes"
 #: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
-comptime FN_VERIFY_TAMPER_TEST = "verify_tamper_test"
+comptime FN_VERIFICATION_TAMPER_TEST = "verification.tamper_test"
 #: Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
-comptime FN_VERIFY_CROSS_CHECK = "verify_cross_check"
+comptime FN_VERIFICATION_CROSS_CHECK = "verification.cross_check"
 #: Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
-comptime FN_VERIFY_COMPARE = "verify_compare"
+comptime FN_VERIFICATION_COMPARE = "verification.compare"
 #: Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
-comptime FN_VERIFY_COMMITMENT = "verify_commitment"
+comptime FN_VERIFICATION_COMMITMENT = "verification.commitment"
 #: Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
-comptime FN_VERIFY_CHALLENGE = "verify_challenge"
+comptime FN_VERIFICATION_CHALLENGE = "verification.challenge"
 #: The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
-comptime FN_VERIFY_REPORT = "verify_report"
+comptime FN_VERIFICATION_REPORT = "verification.report"
 #: What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
-comptime FN_VERIFY_ENV = "verify_env"
+comptime FN_VERIFICATION_ENV = "verification.env"
 #: Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
-comptime FN_VERIFY_CHECK_FIXTURE = "verify_check_fixture"
+comptime FN_VERIFICATION_CHECK_FIXTURE = "verification.check_fixture"
 #: Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
-comptime FN_VERIFY_INSTALL_REFERENCE = "verify_install_reference"
+comptime FN_VERIFICATION_INSTALL_REFERENCE = "verification.install_reference"
 #: Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
-comptime FN_VERIFY_IDENTITY = "verify_identity"
+comptime FN_VERIFICATION_IDENTITY = "verification.identity"
 #: Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
-comptime FN_VERIFY_GENERATION = "verify_generation"
+comptime FN_VERIFICATION_GENERATION = "verification.generation"
 #: Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
-comptime FN_VERIFY_CAUSAL_LM = "verify_causal_lm"
+comptime FN_VERIFICATION_CAUSAL_LM = "verification.causal_lm"
 #: Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
-comptime FN_VERIFY_GRAPH = "verify_graph"
+comptime FN_VERIFICATION_GRAPH = "verification.graph"
 #: Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
-comptime FN_VERIFY_DISTRIBUTED_PROGRAM = "verify_distributed_program"
+comptime FN_VERIFICATION_DISTRIBUTED_PROGRAM = "verification.distributed_program"
 #: Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
-comptime FN_VERIFY_PARTITIONED_PROGRAM = "verify_partitioned_program"
-#: Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
-comptime FN_CONFORMANCE_EXPORT = "conformance_export"
-#: Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
-comptime FN_CONFORMANCE_VALIDATE = "conformance_validate"
-#: Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
-comptime FN_CONFORMANCE_DIFF = "conformance_diff"
+comptime FN_VERIFICATION_PARTITIONED_PROGRAM = "verification.partitioned_program"
 #: Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
-comptime FN_VERIFY_SHOW_PATHS = "verify_show_paths"
+comptime FN_VERIFICATION_SHOW_PATHS = "verification.show_paths"
 #: The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84).
 comptime ASTRO_GM_EARTH: Float64 = 398600441800000.0
 #: The Earth's second zonal harmonic (EGM96, unnormalised).

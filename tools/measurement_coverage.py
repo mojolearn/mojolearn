@@ -220,7 +220,8 @@ API_NOT_MEASURED = (
     ("mojolearn.*ExponentialLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
     ("mojolearn.*OneCycleLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
     # (the `mojolearn.*Inference` row left 2026-12-17: LanguageModelInference was deleted; one name per feature)
-    ("mojolearn.verify*", "the verify command's own entries (a testing tool, never product work to time)"),
+    ("mojolearn.verification.*", "the verify functions (the module verification): a testing tool, never product work "
+     "to time"),
     ("mojolearn.conformance_*", "the cross-language conformance tooling; no compute"),
     ("mojolearn.check_verdict", "a verdict getter of the check tooling; no compute"),
     ("mojolearn.resident_*", "the caller-held device scope's open / close / stats: handles, no compute of their own; "
@@ -236,10 +237,10 @@ API_NOT_MEASURED = (
     ("mojolearn.models.safetensors.widen_f16", "the safetensors loader's float16 -> float32 widening of one tensor, "
                                               "timed inside every safetensors model load lane; alone it is a copy "
                                               "with no library opponent (numpy astype is not a race)"),
-    ("mojolearn.activity_*", "an activity marker pair; no compute"),
+    ("mojolearn.diagnostics.activity_*", "an activity marker pair; no compute"),
     ("mojolearn.*numeric_profile*", "getter or setter of the numeric profile; no compute"),
     ("mojolearn.set_numeric_mode", "a setter; no compute"),
-    ("mojolearn.mode_policy_mask", "getter of the library's compiled mode policy; no compute"),
+    ("mojolearn.diagnostics.mode_policy_mask", "getter of the library's compiled mode policy; no compute"),
     ("mojolearn.cite", "the citation text of the installed library; no compute"),
     ("mojolearn.model_selection.scorer_call", "a scorer applied to an already fitted estimator: one predict and one "
      "metric, each measured on its own row"),
@@ -262,7 +263,6 @@ API_NOT_MEASURED = (
     ("mojolearn.*ShuffleSplit", "a splitter: returns fold row indices, no model compute"),
     ("mojolearn.TimeSeriesSplit", "a splitter: returns fold row indices, no model compute"),
     ("mojolearn.PredefinedSplit", "a splitter: returns fold row indices, no model compute"),
-    ("mojolearn._IterableCV", "a splitter wrapper; no compute"),
     ("mojolearn.ParameterGrid", "enumerates parameter combinations; no compute"),
     ("mojolearn.conformal.conformal_folds", "returns the fold of every row (a counter-based shuffle); no model "
                                             "compute (the cross-conformal lanes time the fits that use it)"),

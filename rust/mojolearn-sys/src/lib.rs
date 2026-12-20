@@ -1056,7 +1056,7 @@ pub const MOJOLEARN_FUNCTION_RANK_LEAD: i64 = 15;
 pub const MOJOLEARN_FUNCTION_SIZE_WORDS: i64 = 10;
 /// A bit of mojolearn_function_describe's *flags beside MOJOLEARN_GIL_FREE (ABI 11 amended, lane fnfix): the function
 /// reads or writes PROCESS STATE, so two equal calls may answer differently by design (set_numeric_profile returns the
-/// default it replaces; activity_begin / activity_end start and read the activity record). Its schema says so.
+/// default it replaces; diagnostics.activity_begin / _end start and read the activity record). Its schema says so.
 pub const MOJOLEARN_FUNCTION_PROCESS_STATE: i64 = 536870912;
 /// ZERO WIDTH (ABI 15, lane parity-api): *out_cols MOJOLEARN_COLS_ZERO_WIDTH says the output has *out_rows rows and NO
 /// column (scikit-learn's (n, 0): LinearDiscriminantAnalysis.transform of a fit whose projection has rank 0, alone or
@@ -1393,7 +1393,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_OWED: i64 = 2;
 pub const MOJOLEARN_VERIFY_OUTCOME_REFUSED: i64 = 3;
 /// `#define MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN` of the header.
 pub const MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN: i64 = 4;
-/// two runs of the lane on this column gave two digests (a selected run's repeats: the verify_lanes function)
+/// two runs of the lane on this column gave two digests (a selected run's repeats: the function verification.lanes)
 pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER` of the header.
 pub const MOJOLEARN_VERIFY_FLAG_TAMPER_ANSWER: i64 = 4;
@@ -1406,9 +1406,9 @@ pub const MOJOLEARN_VERIFY_ANSWER_WRONG: i64 = 2;
 /// an expectation does not hold: a FAIL, its words in "answer_text"
 pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 443;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 442;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 674415047302512821;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 1066316515275757985;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -5815,18 +5815,6 @@ pub const MOJOLEARN_EST_PREDEFINEDSPLIT_PARAMS: i64 = 2;
 pub const MOJOLEARN_EST_PREDEFINEDSPLIT_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_PREDEFINEDSPLIT_MODES` of the header.
 pub const MOJOLEARN_EST_PREDEFINEDSPLIT_MODES: i64 = 3;
-/// `#define MOJOLEARN_EST_ITERABLECV` of the header.
-pub const MOJOLEARN_EST_ITERABLECV: &CStr = c"_IterableCV";
-/// `#define MOJOLEARN_EST_ITERABLECV_FAMILY` of the header.
-pub const MOJOLEARN_EST_ITERABLECV_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
-/// `#define MOJOLEARN_EST_ITERABLECV_KIND` of the header.
-pub const MOJOLEARN_EST_ITERABLECV_KIND: i64 = 16;
-/// `#define MOJOLEARN_EST_ITERABLECV_PARAMS` of the header.
-pub const MOJOLEARN_EST_ITERABLECV_PARAMS: i64 = 2;
-/// `#define MOJOLEARN_EST_ITERABLECV_DEVICES` of the header.
-pub const MOJOLEARN_EST_ITERABLECV_DEVICES: i64 = 3;
-/// `#define MOJOLEARN_EST_ITERABLECV_MODES` of the header.
-pub const MOJOLEARN_EST_ITERABLECV_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_SHUFFLESPLIT` of the header.
 pub const MOJOLEARN_EST_SHUFFLESPLIT: &CStr = c"ShuffleSplit";
 /// `#define MOJOLEARN_EST_SHUFFLESPLIT_FAMILY` of the header.
@@ -7333,7 +7321,7 @@ extern "C" {
     /// transformed width, 1 for labels), *classes (a classifier's class count, else 0). Refused for an unfitted
     /// state, in the member's words.
     pub fn mojolearn_member_shape(family: i64, state: i64, features: *mut i64, outputs: *mut i64, classes: *mut i64) -> i64;
-    /// The number of estimators the library describes.
+    /// The number of estimators the library describes (its public classes: MOJOLEARN_ESTIMATOR_COUNT).
     pub fn mojolearn_estimator_count() -> i64;
     /// The name of estimator `index` (0 .. count-1) into buf (NUL-terminated, at most cap-1 bytes); *length its
     /// full length in bytes.

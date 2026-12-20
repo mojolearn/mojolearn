@@ -13,7 +13,7 @@ ATOL, RTOL = 1e-6, 1e-5
 
 
 def _package(numeric_mode, mask=None):
-    # the shipped adapter's column (mojolearn_capi.column()) and the core's mode_policy_mask()
+    # the shipped adapter's column (mojolearn_capi.column()) and the core's diagnostics.mode_policy_mask()
     column = {"device": "gpu", "vendor": "cuda", "numeric_mode": numeric_mode, "library": "fake_core"}
     calls = []
 
@@ -23,7 +23,8 @@ def _package(numeric_mode, mask=None):
             raise AssertionError("an identical column must not ask the core for its mask")
         return mask
     return types.SimpleNamespace(__name__="fake_mojolearn_capi", column=lambda: dict(column),
-                                 mode_policy_mask=mode_policy_mask, calls=calls)
+                                 diagnostics=types.SimpleNamespace(mode_policy_mask=mode_policy_mask),
+                                 calls=calls)
 
 
 def test_an_identical_column_relaxes_no_row():

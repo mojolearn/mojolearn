@@ -1890,7 +1890,7 @@
      ]},
     {"name": "cases2_recipe_tiny", "fixture": "capi/tests/smoke_recipe.h:16-74 (7346f9a9e9) smoke_recipe: verify_recipe(recipe_tiny.json as JSON text: Ridge on 24 + 6 rows of the regression generator, digest, parameters, predict on the test rows, score; tamper_test True): the report's value holds exit 0, verdict IDENTICAL, 'TAMPER-TEST PASS: 4 of 4 controls', a digest row and parameter rows on an identical library; exit 3 on a fast one (as the old command refuses the fast binaries) (lane cases2, version 2 function call + contains)",
      "calls": [
-       {"function": "verify_recipe",
+       {"function": "verification.recipe",
         "values": [{"key": "recipe", "kind": "str", "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {\"alpha\": 1.0}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"regression\", \"args\": {\"rows\": 24, \"features\": 3, \"test_rows\": 6, \"seed\": 0}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": true}}"},
                    {"key": "tamper_test", "kind": "bool", "integer": 1}],
         "expect": [{"of": "value", "column": "identical", "contains": ["\"exit\": 0", "\"verdict\": \"IDENTICAL\"", "TAMPER-TEST PASS: 4 of 4 controls", "\"name\": \"digest\"", "\"name\": \"param:"]},
@@ -1898,7 +1898,7 @@
      ]},
     {"name": "cases2_recipe_tiny_seq", "fixture": "capi/tests/smoke_recipe.h:24-74 (7346f9a9e9) smoke_recipe: verify_recipe(recipe_tiny_seq.json: a four-layer Sequential trained two epochs on the sequence generator; tamper_test True): as cases2_recipe_tiny (lane cases2)",
      "calls": [
-       {"function": "verify_recipe",
+       {"function": "verification.recipe",
         "values": [{"key": "recipe", "kind": "str", "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"sequential\": {\"numeric_mode\": \"identical\", \"input_shape\": [4, 3], \"layers\": [[\"linear\", 6], [\"tanh\"], [\"flatten\"], [\"linear\", 1]], \"compile\": {\"loss\": \"mse\", \"optimizer\": \"sgd\", \"lr\": 0.01}}}, \"seed\": 0, \"fit\": {\"epochs\": 2, \"batch_size\": 8, \"shuffle\": false}, \"data\": {\"generator\": \"sequence\", \"args\": {\"rows\": 16, \"test_rows\": 4, \"shape\": [4, 3], \"seed\": 7}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": false}}"},
                    {"key": "tamper_test", "kind": "bool", "integer": 1}],
         "expect": [{"of": "value", "column": "identical", "contains": ["\"exit\": 0", "\"verdict\": \"IDENTICAL\"", "TAMPER-TEST PASS: 4 of 4 controls", "\"name\": \"digest\"", "\"name\": \"param:"]},
@@ -1906,7 +1906,7 @@
      ]},
     {"name": "cases2_recipe_unknown_shipped", "fixture": "capi/tests/smoke_recipe.h:66-74 (7346f9a9e9) smoke_recipe: verify_recipe('example:no-such') is answered (not refused as a call) with exit 3 and the old words 'no shipped recipe 'no-such'; they are ridge, logistic' (lane cases2)",
      "calls": [
-       {"function": "verify_recipe", "values": [{"key": "recipe", "kind": "str", "text": "example:no-such"}, {"key": "tamper_test", "kind": "bool", "integer": 0}],
+       {"function": "verification.recipe", "values": [{"key": "recipe", "kind": "str", "text": "example:no-such"}, {"key": "tamper_test", "kind": "bool", "integer": 0}],
         "expect": [{"of": "value", "contains": ["\"exit\": 3", "no shipped recipe 'no-such'; they are ridge, logistic"]}]}
      ]},
     {"name": "cases2_seq_dtypes_float16_adam_eps",
