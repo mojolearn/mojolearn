@@ -330,17 +330,10 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
         _no_weights(call, name)
         _coop_fit(entry, r, devices, _DIRECT, False)
     elif name == "ARIMA":
-        # the mode rule (fast-refusals 2026-12-07: a `fast` library admits its own word; every series is fitted by
-        # its own owner, so the split runs in `fast` too); then THE SERIES SPLIT over several devices, else the fit
-        # under the plan
-        var mode = _param(entry, "numeric_mode")
-        comptime if MEMBER_ROUTE_MODE != 1:
-            from parallel.parallel_devices_fast import _fast_word
-            _fast_word(mode, "parallel ARIMA requires IDENTICAL numeric mode")
-        else:
-            if mode.kind != SCHEMA_VALUE_NONE and (mode.kind != SCHEMA_VALUE_TEXT or not plan_mode_admitted(
-                    mode.text, MODE_FAMILY_TSA)):
-                raise Error("ValueError: parallel ARIMA requires IDENTICAL numeric mode")
+        # the mode rule (`_answered_word` of the TSA door: fast-refusals 2026-12-07, a `fast` library admits its own
+        # word; every series is fitted by its own owner, so the split runs in `fast` too); then THE SERIES SPLIT over
+        # several devices, else the fit under the plan
+        _answered_word(entry, "parallel ARIMA requires IDENTICAL numeric mode", MODE_FAMILY_TSA)
         _no_weights(call, name)
         if len(devices) > 1 and devices_fit_arima_split(entry, call, devices):
             return
