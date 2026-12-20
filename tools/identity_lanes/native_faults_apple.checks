@@ -19,7 +19,8 @@ checks/native_tests/bf16_linalg.mojo	gemm/sabotage/lfast_bf16_operand_ulp_gpu.pa
 
 # faults-soft-f64-truncate: core/soft_f64.mojo:146 `_round_pack` truncates instead of rounding to nearest even (lane
 # w524, 2026-12-20). A float64 Sequential model computes in core/soft_f64.mojo's integer binary64 only on the Apple GPU
-# (sequence/seq_wide.mojo W64; the host, NVIDIA and AMD use the hardware double for every operation it reaches), so only
-# there does seq_wide_check test_seq_wide_ties_by_hand read 1 - 2^-53 for the hand-derived 1 (the fma's exact tie).
+# (sequence/seq_wide.mojo W64; the host and NVIDIA use the hardware double throughout, AMD for all but sqrt), so only
+# there does seq_wide_check test_seq_wide_ties_by_hand read a word below the hand-derived 1 (1 - 2^-52: the truncated
+# tie, then the tie rule clears its last bit).
 # Verify: Sequential.float64 / Sequential.float64.conv1d read WRONG on the Apple column against their references.
 checks/native_tests/seq_wide_check.mojo	core/sabotage/soft_f64_truncate.patch	# column: gpu
