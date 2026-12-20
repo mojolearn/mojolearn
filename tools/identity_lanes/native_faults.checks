@@ -576,8 +576,8 @@ checks/native_tests/runtime_misc_b2.mojo	core/sabotage/misc_b2_digest_item_count
 checks/native_tests/runtime_misc_b2.mojo	core/sabotage/misc_b2_recipe_indent.patch
 # ---- p1c cross_vendor (lane P1c, 2026-12-07: the C library's cross_vendor functions and its CROSS_VENDOR members)
 # p1c-fold-skip-last: training/cross_vendor_fn_entry.mojo:170 `_fold` folds every gradient but the last (both columns);
-# ordered_fold, fold_pair. Caught by cross_vendor_c_check cases 0 and 1 (1.75 -> 1.5; 14 -> 11). C smoke:
-# function_conformance_p1c.json ordered_fold cases 1-3 and fold_pair case 1 catch it (exact expectations).
+# ordered_fold. Caught by cross_vendor_c_check cases 0, 1 and 2 (1.75 -> 1.5; 14 -> 11; [1.5, 0] -> [1, -2]). C smoke:
+# function_conformance_p1c.json ordered_fold cases 1-3 and its [total, shard] case (was fold_pair's) catch it (exact).
 checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_fold_skip_last.patch
 # p1c-state-hash-order: training/cross_vendor_fn_entry.mojo:191 `_state_hash` hashes m before parameters; state_hash.
 # Caught by cross_vendor_c_check case 3 (FIPS 180-2 B.2 digest). C smoke: function_conformance_p1c.json state_hash
