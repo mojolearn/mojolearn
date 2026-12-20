@@ -558,6 +558,7 @@ def _forest_under_search() raises:
     _ = forest.handle
     _ = forest2.handle
     _ = search.handle
+    _ = folds.member.handle
 
 
 def _weighted_forest() raises:

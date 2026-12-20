@@ -204,6 +204,7 @@ def _accuracy_splits() raises:
         var want = Float64(right) / Float64(len(tests[f]))
         require(abs(_split(s, f, 0) - want) <= 1e-6 * abs(want), "split " + String(f) + " is not the fold's accuracy")
     _ = knn.handle
+    _ = folds.member.handle
 
 
 def _cvp_mixture() raises:
@@ -238,6 +239,7 @@ def _cvp_mixture() raises:
                 require(abs(a - b) <= 1e-7 + 1e-5 * abs(b), "row " + String(tests[f][i]) + " column " + String(c)
                         + " is not the fold's own predict_proba")
     _ = gm.handle
+    _ = folds.member.handle
 
 
 def _regression(n: Int, seed: Int) -> Tuple[List[Float32], List[Float64]]:
@@ -319,6 +321,7 @@ def _none_classifiers() raises:
     vc.append(named_float(1e-6))
     _none_equals_own(String("GaussianNB"), List[String](), List[SchemaValue](), String("var_smoothing"),
                      grid_reals(String("var_smoothing"), vs), vc, data[0], y, 40, folds.value(), tests)
+    _ = folds.member.handle
 
 
 def _none_envelope() raises:
@@ -346,6 +349,7 @@ def _none_envelope() raises:
     cc.append(named_float(0.2))
     _none_equals_own(String("EllipticEnvelope"), one_key("random_state"), one_value(named_int(0)), String("contamination"),
                      grid_reals(String("contamination"), cs), cc, data[0], y, 40, folds.value(), tests)
+    _ = folds.member.handle
 
 
 def _all_fits_failed() raises:
@@ -434,6 +438,7 @@ def _nested_once(regressor: Bool, keep_base: Bool) raises:
     _ = sss.handle
     _ = inner.handle
     _ = base.handle  # `alone`'s base (and, with keep_base, the inner's): alive to the end in both forms
+    _ = folds.member.handle
 
 
 def _nested_searches() raises:
@@ -477,6 +482,7 @@ def _cvp_bool_multi() raises:
             require(got[i * 2 + j] == want[i], "row " + String(i) + " output " + String(j)
                     + " differs from the per-column cross_val_predict")
     _ = knc.handle
+    _ = folds.member.handle
 
 
 def _scorer(func: String, response: String, greater: Bool) raises -> Member:
@@ -507,6 +513,7 @@ def _r9d_search(scorer: Member, x: List[Float32], y: List[Float64]) raises -> Me
     var s = _search(lr, grid_reals(String("C"), cs), folds.value(), scorer.estimator_value(), False, True)
     fit_y(s, x, 12, 2, y, 12, 1)
     _ = lr.handle
+    _ = folds.member.handle
     return s^
 
 
@@ -624,6 +631,7 @@ def _tier_scorer() raises:
                         + String(f) + " is not r2 of the fold's own predict")
         _ = scorer.handle
         _ = knr.handle
+        _ = folds.member.handle
 
 
 def _gaps_data() -> Tuple[List[Float32], List[Float64]]:
@@ -743,6 +751,7 @@ def _learning_curve() raises:
             require(abs(test_scores[at] - wte) <= 2e-6 + 2e-5 * abs(wte), "test score " + String(at) + " differs")
             at += 1
     _ = ridge.handle
+    _ = folds.member.handle
 
 
 def _randomized(estimator: Member, grid: SchemaValue, refit: Bool, scoring: SchemaValue) raises -> Member:

@@ -139,13 +139,9 @@ def adapter_own_forms(mut failures: Int) raises:
     tests.append(b.copy())
     trains.append(b.copy())
     tests.append(a.copy())
-    # (lane w513: FoldPairs holds the TREE and makes no state of its own, `_IterableCV` being no public name: its value
-    # is sent as the `cv` of a call, here the stub's echo, whose record shows it)
-    var cv_key: List[String] = ["cv"]
     var folds = FoldPairs(trains, tests)
-    var folds_values = List[SchemaValue]()
-    folds_values.append(folds.value())
-    check(failures, has(record_line(echo(cv_key, folds_values, List[String](), List[FunctionArray]()), "value cv"),
+    _ = folds.value()
+    check(failures, has(record_line(last_member(), "value cv"),
                         "nodes=L2,T2,L3,i0,i1,i2,L2,i3,i4,T2,L2,i3,i4,L3,i0,i1,i2"), "explicit folds as one TREE")
     # a fold of one side: the CORE refuses it (core/member_param_tree.mojo tree_fold_words, scikit-learn's words; the
     # C program's member case core_forms_fold_of_one_side_refused); the adapter hands the pair over as it is, a
@@ -153,10 +149,8 @@ def adapter_own_forms(mut failures: Int) raises:
     var one = List[List[Int]]()
     one.append(a.copy())
     var one_sided = FoldPairs(one, List[List[Int]]())
-    var one_values = List[SchemaValue]()
-    one_values.append(one_sided.value())
-    check(failures, has(record_line(echo(cv_key, one_values, List[String](), List[FunctionArray]()), "value cv"),
-                        "nodes=L1,T1,L3,i0,i1,i2"),
+    _ = one_sided.value()
+    check(failures, has(record_line(last_member(), "value cv"), "nodes=L1,T1,L3,i0,i1,i2"),
           "a fold of one side handed over as a tuple of one side")
     var pins = List[ArcPointer[List[Float32]]]()
     var small: List[Float32] = [1.0, 2.0]

@@ -107,6 +107,9 @@ from mojo_api.capi_pack import dir_has, dir_size, dir_f64, dir_i64, dir_bytes, d
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
 #: capi/mojolearn_core.h MOJOLEARN_PRESENT_NONE (an attribute whose value is Python's None)
 comptime _PRESENT_NONE = CAPI_PRESENT_NONE
+#: the core's INTERNAL explicit-folds splitter (core/schema/split.json, marked "internal": no public name); `FoldPairs`
+#: makes its one state by this name (audit w513a)
+comptime _FOLDS_SPLITTER = "_IterableCV"
 
 
 def mojo_api_error(text: String) -> Error:
@@ -3034,15 +3037,22 @@ struct Windows(Movable):
 
 struct FoldPairs(Movable):
     """EXPLICIT CROSS-VALIDATION FOLDS, a `cv` given as (train, test) row-index pairs counted from 0. The folds are laid
-    out as any nested value (`TreeValue`: a list of (train, test) tuples, each side a list of ints) and handed over as
-    the `cv` itself: the core reads explicit folds from that TREE and makes its own splitter of them (capi
-    `_c_named_into` / `_folds_splitter`, core/member_param_tree.mojo `tree_fold_words`; a pair of other than two sides
-    refused in scikit-learn's words), as every other adapter sends them. Pass `value()` as the `cv` of a function call,
-    or `Value(folds.value())` to a constructor's `cv`. (Lane mojo-over-c: the in-process `tree_fold_words` call and its
-    NUMBERS value are gone. Lane w513: the splitter is no longer made here BY NAME, `_IterableCV`, which is no public
-    name; this value holds the TREE and makes no C call.)"""
+    out as any nested value (`TreeValue`: a list of (train, test) tuples, each side a list of ints) and handed, once, as
+    the `cv` of the core's explicit-folds splitter, which reads the folds from it (capi `_c_named_into`,
+    core/member_param_tree.mojo `tree_fold_words`; a pair of other than two sides refused in scikit-learn's words). The
+    splitter is made ONCE, here, owned by this value: `value()` hands over its
+    table handle, so every call that takes these folds reuses one state. Pass `value()` as the `cv` of a function call,
+    or `Value(folds.value())` to a constructor's `cv`; keep this value alive past the call. (Lane mojo-over-c: the
+    in-process `tree_fold_words` call and its NUMBERS value are gone.)"""
 
-    var tree: TreeValue
+    # audit w513a (AGENTS.md "No refactor adds cost on a hot path"): lane w513 had this value hold the TREE only, so
+    # the core made one splitter state per CALL that took `value()` (capi `_folds_splitter`: a state construction, the
+    # folds decoded from the TREE, a free after the call), where the old code made ONE per FoldPairs at construction. A
+    # search, cross_validate or learning_curve given these folds, and every call of a test loop reusing them, paid it
+    # each time. Restored: one state per FoldPairs. The class is the core's INTERNAL splitter (split.json "internal":
+    # no public name, in no manifest, header, package or doc); its name is this module's private constant, never an
+    # adapter-visible type.
+    var member: Member
 
     def __init__(out self, trains: List[List[Int]], tests: List[List[Int]]) raises:
         # (one pair per fold of EITHER list, a missing side left out, so a trains / tests length mismatch is a pair of
@@ -3060,12 +3070,15 @@ struct FoldPairs(Movable):
                 tree.list(len(tests[k]))
                 for j in range(len(tests[k])):  # small-loop(one side's row indices)
                     tree.integer(tests[k][j])
-        self.tree = tree^
+        var keys: List[String] = ["cv"]
+        var values = List[SchemaValue]()
+        values.append(tree.value())
+        self.member = Member(String(_FOLDS_SPLITTER), keys^, values^)
 
-    def value(self) raises -> SchemaValue:
-        """The folds as the `cv` value: ONE TREE (TreeValue.value, one copy of the node words), from which the core
-        makes its splitter for the call or the state that takes it."""
-        return self.tree.value()
+    def value(self) -> SchemaValue:
+        """The splitter as an ESTIMATOR value (Member.estimator_value: its table handle; no C call, no copy of the
+        folds)."""
+        return self.member.estimator_value()
 
 
 def _kept_apply[dt: DType](mut member: Member, operation: Int, view: MemberMatrix, rows: Int, cols: Int,

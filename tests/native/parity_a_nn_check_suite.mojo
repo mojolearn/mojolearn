@@ -153,6 +153,7 @@ def _search_device() raises:
     require(member_used_vendor_name(best.used()[1]) == member_used_vendor_name(search.used()[1]),
             "the search's vendor_used is not best_estimator_'s")
     _ = ridge.handle
+    _ = folds.member.handle
 
 
 def _endog() -> SchemaValue:
