@@ -9,7 +9,7 @@
       "kind": 0,
       "role": "classifier",
       "doc": "Logistic regression classifier, solved by a quasi-Newton method.",
-      "signature": ["penalty", "*", "tol", "C", "fit_intercept", "class_weight", "max_iter", "linesearch_max_iter", "l1_ratio", "solver", "numeric_mode", "device"],
+      "signature": ["penalty", "*", "C", "l1_ratio", "dual", "tol", "fit_intercept", "intercept_scaling", "class_weight", "random_state", "solver", "max_iter", "verbose", "warm_start", "n_jobs", "linesearch_max_iter", "numeric_mode", "device"],
       "words": 14,
       "finish": "core/seam_schema_finish.mojo seam_glm_logistic_schema_finish",
       "fixed": {"0": 0.0, "6": 5.0, "7": 1.0},
@@ -21,18 +21,55 @@
           "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."
         },
         {
-          "name": "penalty", "type": "enum", "default": "l2", "pack": {"word": 11},
-          "spellings": {"l1": 1, "l2": 2, "elasticnet": 3},
+          "name": "penalty", "type": "enum", "default": "deprecated", "pack": {"word": 11},
+          "spellings": {"l1": 1, "l2": 2, "elasticnet": 3, "deprecated": 4},
           "enum_text": "`penalty` {repr} not supported.",
           "kind_texts": ["`penalty` {repr} not supported.", "`penalty` {repr} not supported.", "`penalty` {repr} not supported.", "", ""],
-          "stage": "fit", "value": "str|None", "doc": "The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only."
+          "note": "lane w520-s1: scikit-learn 1.9's default 'deprecated' (code 4) leaves the penalty to l1_ratio and C, derived by glm/logistic_schema.mojo `logistic_schema_penalty`; None packs 0 (no penalty)",
+          "stage": "fit", "value": "str|None", "doc": "The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. An l1 or elastic-net penalty is fitted by OWL-QN and is available for two classes only."
         },
         {
-          "name": "solver", "type": "enum", "default": "qn",
-          "spellings": {"qn": 0},
-          "enum_text": "Only quasi-newton `qn` solver is supported, not {str}",
-          "kind_texts": ["Only quasi-newton `qn` solver is supported, not {str}", "Only quasi-newton `qn` solver is supported, not {str}", "Only quasi-newton `qn` solver is supported, not {str}", "", "Only quasi-newton `qn` solver is supported, not {str}"],
-          "stage": "fit", "value": "str", "doc": "Only 'qn' is supported; any other value raises `ValueError`."
+          "name": "solver", "type": "enum", "default": "lbfgs",
+          "spellings": {"lbfgs": 0},
+          "refused": {
+            "liblinear": "NotImplementedError: mojolearn LogisticRegression: solver='liblinear' is not implemented; pass solver='lbfgs' (the default)",
+            "newton-cg": "NotImplementedError: mojolearn LogisticRegression: solver='newton-cg' is not implemented; pass solver='lbfgs' (the default)",
+            "newton-cholesky": "NotImplementedError: mojolearn LogisticRegression: solver='newton-cholesky' is not implemented; pass solver='lbfgs' (the default)",
+            "sag": "NotImplementedError: mojolearn LogisticRegression: solver='sag' is not implemented; pass solver='lbfgs' (the default)",
+            "saga": "NotImplementedError: mojolearn LogisticRegression: solver='saga' is not implemented; pass solver='lbfgs' (the default)"
+          },
+          "enum_text": "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.",
+          "kind_texts": ["ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.", "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.", "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.", "", "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead."],
+          "note": "lane w520-s1: scikit-learn's default name; the one body is cuML's quasi-Newton solver (its 'qn': L-BFGS, OWL-QN for an l1 part), whose old name 'qn' is gone (no second spelling)",
+          "stage": "fit", "value": "str", "doc": "'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError."
+        },
+        {
+          "name": "dual", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+          "refuse_text": "NotImplementedError: mojolearn LogisticRegression: dual=True is the 'liblinear' dual formulation, which is not implemented; pass dual=False",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool", "doc": "Only False (the primal problem) is supported; True raises NotImplementedError."
+        },
+        {
+          "name": "intercept_scaling", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "float", "doc": "Read by scikit-learn's 'liblinear' solver only; with solver='lbfgs' it has no effect, as in scikit-learn."
+        },
+        {
+          "name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|None", "doc": "Read by scikit-learn's 'sag', 'saga' and 'liblinear' solvers only; the 'lbfgs' fit draws no random numbers, so it has no effect."
+        },
+        {
+          "name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."
+        },
+        {
+          "name": "warm_start", "type": "truthy", "default": false, "pack": {"fit_option": 0},
+          "kind_texts": ["", "", "", "", ""],
+          "note": "lane w520-s1: the fit option word 0, read by glm/logistic_member.mojo `_warm_start_option` (THE WARM START, QnFitRequest.warm)",
+          "stage": "fit", "value": "bool", "doc": "When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros."
+        },
+        {
+          "name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device."
         },
         {
           "name": "C", "type": "number", "default": 1.0, "pack": {"word": 10},
@@ -41,14 +78,18 @@
           "stage": "fit", "value": "float", "doc": "Inverse regularization strength, > 0; otherwise `ValueError`."
         },
         {
-          "name": "l1_ratio", "type": "number", "default": null, "pack": {"word": 12},
+          "name": "l1_ratio", "type": "number", "default": 0.0, "pack": {"word": 12},
           "when": [{"if": {"param": "penalty", "in": ["elasticnet"]},
                     "none_text": "l1_ratio has to be specified for loss='elasticnet'",
                     "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'float'", ""],
                     "min": {"value": 0.0, "inclusive": true, "text": "l1_ratio value has to be between 0.0 and 1.0"},
+                    "max": {"value": 1.0, "inclusive": true, "text": "l1_ratio value has to be between 0.0 and 1.0"}},
+                   {"if": {"param": "penalty", "in": ["deprecated"]},
+                    "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'float'", ""],
+                    "min": {"value": 0.0, "inclusive": true, "text": "l1_ratio value has to be between 0.0 and 1.0"},
                     "max": {"value": 1.0, "inclusive": true, "text": "l1_ratio value has to be between 0.0 and 1.0"}}],
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "float|None", "doc": "The l1 share of the elastic-net penalty, in [0, 1]; required with penalty='elasticnet' and ignored otherwise."
+          "stage": "fit", "value": "float|None", "doc": "The elastic-net mixing, in [0, 1]: 0 a pure l2 penalty, 1 a pure l1 penalty, between them both. With the default penalty it chooses the penalty; with penalty='elasticnet' it is required; with penalty 'l1', 'l2' or None it is not read."
         },
         {
           "name": "class_weight", "type": "union", "default": null, "pack": {"word": 13},
@@ -74,14 +115,14 @@
           "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."
         },
         {
-          "name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 4},
+          "name": "max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 4},
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
-          "stage": "fit_data", "value": "int", "doc": "Maximum number of L-BFGS iterations."
+          "stage": "fit_data", "value": "int", "doc": "Maximum number of solver iterations."
         },
         {
           "name": "linesearch_max_iter", "type": "number", "truncate": true, "default": 50, "pack": {"word": 5},
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
-          "stage": "fit_data", "value": "int", "doc": "Maximum number of line-search steps per iteration."
+          "stage": "fit_data", "value": "int", "doc": "A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration."
         },
         {
           "name": "device", "type": "device", "default": null,
@@ -217,5 +258,5 @@
       ]
     }
   ],
-  "stages": "LogisticRegression: device at construct; numeric_mode (the route), penalty, solver, C, l1_ratio (elasticnet only) at fit before X; class_weight after the sample weights, then fit_intercept, tol, max_iter, linesearch_max_iter as the words are read (fit_data). QNRegressor: loss, warm_start, the strengths, delta, tol, the three integers and device at construct (`_qn_initialize`); numeric_mode (the route) at fit before X; fit_intercept and penalty_normalized as the words are read after the weights (fit_data)."
+  "stages": "LogisticRegression: device at construct; numeric_mode (the route), penalty, solver, dual, C, l1_ratio (elasticnet and the default deprecated penalty) and warm_start (fit option word 0, lane w520-s1) at fit before X; class_weight after the sample weights, then fit_intercept, tol, max_iter, linesearch_max_iter as the words are read (fit_data). QNRegressor: loss, warm_start, the strengths, delta, tol, the three integers and device at construct (`_qn_initialize`); numeric_mode (the route) at fit before X; fit_intercept and penalty_normalized as the words are read after the weights (fit_data)."
 }
