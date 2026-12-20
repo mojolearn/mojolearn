@@ -5252,7 +5252,8 @@ def _outcome_lane(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kep
                                        judged, riders)
         kept = fitted
         if not tamper and _multi_driver_lane(lane):
-            _multi_driver_check(lane, digest, riders)   # THE MULTI-DRIVER CHECK (lane w507): two ranks on this one device
+            # THE MULTI-DRIVER CHECK (lane w507): two ranks on this one device (an owner's riders ride it too)
+            _multi_driver_check(lane, digest, riders)
         if not tamper and _cpu_rerun_here(lane):
             _cpu_rerun_check(lane, digest)   # THE CPU ROUTE RERUN (lane w520-v1, B2): device='cpu', the same digest
         if not tamper and judged.answer == VERIFY_ANSWER_UNJUDGED and lane.states_answer():
@@ -5392,7 +5393,8 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
         deferred = False
         if trace:
             _trace_lane(which, lane.name, "pool fit and digest")
-        var got = _outcome_of(lane, tamper, handle, True, kept, riders)  # `kept`: its fitted state, for the round trip
+        # `kept`: its fitted state, for the round trip
+        var got = _outcome_of(lane, tamper, handle, True, kept, riders)
         if trace:
             _trace_lane(which, lane.name, "pool done")
         return got^
