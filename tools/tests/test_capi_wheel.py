@@ -358,22 +358,61 @@ def test_every_front_of_a_split_set_holds_every_unit():
 # 262,144,000): no sm_89 `fast` set, every Linux library stripped as it is packed, each wheel's share of its limit
 
 def test_the_release_builds_no_sm_89_fast_library(capsys):
-    assert W.release_libraries("linux") == [("sm_80", "identical"), ("sm_80", "fast"), ("sm_89", "identical"),
+    # THE ONE LIST (tools/ops/release_targets.py TARGETS; lane w521, 2026-12-20: sm_75's PTX libraries join it)
+    assert W.release_libraries("linux") == [("sm_75", "identical"), ("sm_75", "fast"), ("sm_80", "identical"),
+                                            ("sm_80", "fast"), ("sm_89", "identical"),
                                             ("gfx942", "identical"), ("gfx942", "fast")]
-    assert W.release_libraries("linux", ("fast",)) == [("sm_80", "fast"), ("gfx942", "fast")]
+    assert W.release_libraries("linux", ("fast",)) == [("sm_75", "fast"), ("sm_80", "fast"), ("gfx942", "fast")]
     assert W.release_libraries("macos") == [("metal", "identical"), ("metal", "fast")]
+    # the projects carry their vendor's targets, and the lists this file's readers use are the one list's
+    assert dict((p, t) for p, _r, t in W.PROJECTS["linux"]) == {
+        "mojolearn-core": ("host",), "mojolearn-nvidia": ("sm_75", "sm_80", "sm_89"), "mojolearn-amd": ("gfx942",),
+        "mojolearn": ()}
+    assert W.PROJECTS["macos"] == (("mojolearn", "full", ("host", "metal")),)
+    assert W.RT.problems() == []
+    # ONE VERIFICATION PER VENDOR: the verify columns do not grow with the targets
+    assert W.RT.verify_columns() == {"cpu": ("host", "mojolearn_core"), "metal": ("metal", "mojolearn_core_metal_identical"),
+                                     "cuda": ("sm_80", "mojolearn_core_sm_80_identical"),
+                                     "hip": ("gfx942", "mojolearn_core_gfx942_identical")}
+    assert W.RT.gate_libraries("cuda") == ("mojolearn_core_sm_89_identical", "mojolearn_core_sm_80_identical",
+                                           "mojolearn_core_sm_80_fast")
+    assert W.RT.gate_libraries("hip") == ("mojolearn_core_gfx942_identical", "mojolearn_core_gfx942_fast")
+    assert W.RT.fast_gate_targets("linux") == ("sm_80", "gfx942")
     # what the release build job asks before it queues a library (tools/ops/capi_release_build_job.sh)
-    for target, want in (("sm_89", "identical"), ("sm_80", "identical,fast"), ("gfx942", "identical,fast"),
-                         ("host", "identical")):
+    for target, want in (("sm_89", "identical"), ("sm_80", "identical,fast"), ("sm_75", "identical,fast"),
+                         ("gfx942", "identical,fast"), ("host", "identical")):
         assert W.main(["modes", target]) == 0
         assert capsys.readouterr().out.strip() == want
-    assert W.main(["modes", "sm_75"]) == 2  # PLANTED: an unknown target is refused
+        assert W.RT.main(["modes", target]) == 0
+        assert capsys.readouterr().out.strip() == want
+    assert W.main(["modes", "sm_61"]) == 2  # PLANTED: an unknown target is refused
+    assert W.RT.main(["modes", "sm_61"]) == 2
+    capsys.readouterr()
+    assert W.RT.main(["list", "--platform", "linux", "--host"]) == 0
+    assert capsys.readouterr().out.strip() == "host,sm_75,sm_80,sm_89,gfx942"
+    # the form of each target's device code, and what the native cubin stage and the build keys read of it
+    assert [W.RT.device_code(t) for t in ("sm_75", "sm_80", "sm_89", "gfx942", "metal", "host")] == [
+        "ptx", "ptx", "cubin", "hip", "metallib", "none"]
+    assert W.RT.device_code("sm_90a") == "cubin" and W.RT.device_code("gfx90a") == "hip"   # (a build by hand)
+    # a GPU front's row of columns.json names it (the selector's PTX rule reads it); the Linux tag follows the machine
+    assert W.LIB_RE.match("libmojolearn_core_gfx90a_identical.so") and W.UNIT_RE.match(
+        "libmojolearn_unit_linear_gfx90a_fast.so")
+    import struct
+    assert W.linux_tag(b"\x7fELF" + bytes(14) + struct.pack("<H", 62)) == "manylinux_2_35_x86_64"
+    assert W.linux_tag(b"\x7fELF" + bytes(14) + struct.pack("<H", 183)) == "manylinux_2_35_aarch64"
+    try:
+        W.linux_tag(b"\x7fELF" + bytes(14) + struct.pack("<H", 243))   # PLANTED: RISC-V: no tag
+    except SystemExit as e:
+        assert "no Linux wheel tag" in str(e)
+    else:
+        raise AssertionError("a machine with no wheel tag was packed")
 
 
 def test_pack_takes_no_sm_89_fast_library_and_wants_every_release_one(tmp_path, capsys):
     libs = tmp_path / "libs"
     libs.mkdir()
     for n in ("libmojolearn_core.so", "libmojolearn_core_sm_80_identical.so", "libmojolearn_core_sm_80_fast.so",
+              "libmojolearn_core_sm_75_identical.so", "libmojolearn_core_sm_75_fast.so",
               "libmojolearn_core_sm_89_identical.so", "libmojolearn_core_sm_89_fast.so",
               "libmojolearn_core_gfx942_identical.so", "libmojolearn_core_gfx942_fast.so"):
         (libs / n).write_bytes(b"\x7fELF")
@@ -479,3 +518,51 @@ def test_the_audit_says_each_wheels_size_and_share_warns_at_90_and_fails_over(tm
     assert W.audit(args) == 1
     out = capsys.readouterr().out
     assert "OVER the limit" in out and "over PyPI's %d for mojolearn" % (size - 1) in out
+
+
+def test_planted_an_unverified_nvidia_library_of_another_device_program_is_refused():
+    """(audit w521a) ONE VERIFICATION PER VENDOR, HELD BY THE BYTES: every NVIDIA `identical` library the release does
+    not verify (another PTX target's, read from its bytes; the native one's, from the record its build wrote before
+    the cubin stage) is the device program of the one library the release verifies, unit for unit, or the release is
+    refused."""
+    from test_cubin_contract import fake_fatbin
+    from test_ptx_contract import PTX_EXACT, blob
+    import ptx_contract as pc
+    verified = W.RT.verify_target("cuda")
+    assert verified == "sm_80" and W.RT.device_code("sm_75") == "ptx" and W.RT.device_code("sm_89") == "cubin"
+
+    def names(target, mode="identical"):
+        return ("libmojolearn_core_%s_%s.so" % (target, mode), "libmojolearn_unit_linear_%s_%s.so" % (target, mode))
+    (f80, u80), (f75, u75), (f89, u89) = names("sm_80"), names("sm_75"), names("sm_89")
+    p80 = PTX_EXACT.replace(b".target sm_90a", b".target sm_80")
+    p75 = p80.replace(b".target sm_80", b".target sm_75").replace(b".version 8.5", b".version 6.4")
+    front, native = b"\x7fELF" + b"\0" * 60 + b"a front with no kernel\0", b"\x7fELF" + b"\0" * 60 + fake_fatbin(89)
+    shipped = {f80: front, u80: blob(p80), f75: front, u75: blob(p75), f89: front, u89: native}
+    program = pc.program_digest(shipped[u80])
+    assert program and W.same_program_problems(shipped, {u89: program}) == []
+    # PLANTED: a kernel of the sm_75 library is not the verified library's (its operands exchanged)
+    other = blob(p75.replace(b"%r4, %r2, %r3", b"%r4, %r3, %r2", 1))
+    said = W.same_program_problems(dict(shipped, **{u75: other}), {u89: program})
+    assert len(said) == 1 and said[0].startswith("same program: %s is not the device program of %s" % (u75, u80))
+    assert "tools/ops/release_targets.py" in said[0]
+    # PLANTED: the native library's machine code was made from another program; and from nobody knows what
+    said = W.same_program_problems(shipped, {u89: pc.PROGRAM_FORM + ":" + "0" * 64})
+    assert len(said) == 1 and said[0].startswith("same program: %s is not the device program of %s" % (u89, u80))
+    said = W.same_program_problems(shipped, {})
+    assert said == ["same program: %s has no record of the PTX its machine code was made from (units.json "
+                    "\"program\", written by tools/ops/capi_split.py build): build it again, not from an older store"
+                    % u89]
+    # PLANTED: machine code in a native library whose verified twin holds no kernel
+    said = W.same_program_problems(dict(shipped, **{f89: native}), {u89: program})
+    assert len(said) == 1 and f89 in said[0] and "has no record" in said[0]
+    # PLANTED: a verified unit with no kernel beside a PTX twin that has one
+    said = W.same_program_problems(dict(shipped, **{u80: front}), {u89: ""})
+    assert len(said) == 1 and u75 in said[0] and "verified no PTX" in said[0]
+    # `fast` libraries are not compared (nothing promises their bits), nor anything without the verified library
+    f80f, u80f = names("sm_80", "fast")
+    f75f, u75f = names("sm_75", "fast")
+    assert W.same_program_problems({f80f: front, u80f: blob(p80), f75f: front, u75f: other}, {}) == []
+    assert W.same_program_problems({f89: native, u89: native, f75: front, u75: other}, {}) == []
+    # AMD and Apple: one target each, nothing to compare
+    assert W.same_program_problems({"libmojolearn_core_gfx942_identical.so": front,
+                                    "libmojolearn_core_metal_identical.dylib": front}, {}) == []

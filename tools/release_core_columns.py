@@ -15,7 +15,8 @@ exec "$p" "$0" "$@"
 #
 # One module for every column door: the release (tools/release_capi.py, the command) and the by-hand column (`record`):
 #
-#   THE COLUMNS   cpu (the Linux host library), metal (Apple), cuda (sm_89), ptx (sm_80), hip (gfx942): the word
+#   THE COLUMNS   cpu (the Linux host library) and ONE per vendor: metal (Apple), cuda (NVIDIA: the library
+#                 tools/ops/release_targets.py VERIFY names, sm_80's PTX), hip (AMD: gfx942): the word
 #                 tools/ops/core_verify_admit.py takes, the release.py column name, the capi_build.sh target and the
 #                 library each one verifies (COLUMNS).
 #   THE LEDGER    the requirement rows of a release over the NEW records: one row per column (the core verify's
@@ -65,20 +66,22 @@ sys.path.insert(0, str(ROOT / "tools"))
 import release_changed as RC  # noqa: E402  (THE ONE DECISION of what changed: the priors and the column records)
 import column_records as CR  # noqa: E402  (the priors with the records of this version in R2; the store and the put)
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
-import packed_sets as PS  # noqa: E402  (THE PACKED SETS: a fast set's archive is unpacked into its members)
+import packed_sets as PS  # noqa: E402  (THE PACKED SETS: a vendor's archive is unpacked into its members)
+import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: the ONE verified library of each vendor)
 EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
 ADMIT_FORMAT = "mojolearn.core-verify-admit.v1"
 ADMIT_TOOL = "tools/ops/core_verify_admit.py"
 COLUMN_TOOL = "tools/ops/core_verify_column.sh"
 
+#: ONE VERIFICATION PER VENDOR (AGENTS.md, Andrew 2026-12-20: "WE ONLY VERIFY NVIDIA ONCE NO MATTER HOW MANY DEVICES WE
+#: SUPPORT and same for AMD"): the columns are `cpu` and one word per vendor, the vendor's word, each with the ONE
+#: library tools/ops/release_targets.py VERIFY names for it. A target added to that list adds no column here. (Until
+#: lane w521 NVIDIA had two, `cuda` for sm_89 and `ptx` for sm_80: the second verification of one vendor is gone; the
+#: vendor's one column runs the library VERIFY names, the PTX one, which most NVIDIA cards run.)
 #: admit word -> (release.py column, capi_build.sh target, library, the vendor word of its provenance)
-COLUMNS = {
-    "cpu": ("cpu", "host", "mojolearn_core", "cpu"),
-    "metal": ("apple", "metal", "mojolearn_core_metal_identical", "metal"),
-    "cuda": ("nvidia", "sm_89", "mojolearn_core_sm_89_identical", "cuda"),
-    "ptx": ("ptx", "sm_80", "mojolearn_core_sm_80_identical", "cuda"),
-    "hip": ("amd", "gfx942", "mojolearn_core_gfx942_identical", "hip"),
-}
+RELEASE_NAME = {"cpu": "cpu", "metal": "apple", "cuda": "nvidia", "hip": "amd"}
+COLUMNS = {word: (RELEASE_NAME[word], target, library, word)
+           for word, (target, library) in RT.verify_columns().items()}
 #: release.py's column name -> the admit word
 FROM_RELEASE = {v[0]: k for k, v in COLUMNS.items()}
 
@@ -353,7 +356,7 @@ def job(argv):
     ap.add_argument("--candidate-tag", default=os.environ.get("CAPI_CANDIDATE_TAG", ""))
     ap.add_argument("--repo", default=os.environ.get("CAPI_REPO", "mojolearn/mojolearn"))
     ap.add_argument("--columns", default=os.environ.get("CORE_COLUMNS", ""),
-                    help="comma list of GPU columns (cuda, ptx, hip; or release.py's nvidia, ptx, amd)")
+                    help="comma list of GPU columns (cuda, hip; or release.py's nvidia, amd)")
     ap.add_argument("--out", default=os.environ.get("MOJOLEARN_RESULTS_DIR", ""))
     ap.add_argument("--then-gate", action="store_true", default=os.environ.get("CORE_THEN_GATE") == "1",
                     help="then tools/ops/capi_gpu_gate_job.sh (installed wheels; CAPI_VERIFY=quick)")

@@ -19,12 +19,15 @@ import column_records as CR   # tools/ is on sys.path (release_core_columns.py, 
 from release_core_columns import COLUMN_TOOL, COLUMNS, ROOT, target
 
 #: the labels: the first matching rule names the column's admit word
-LABELS = (("cpu", "cpu"), ("apple", "metal"), ("metal", "metal"), ("*ptx*", "ptx"), ("nvidia", "cuda"), ("amd", "hip"))
+#: (ONE VERIFICATION PER VENDOR, AGENTS.md, Andrew 2026-12-20: a vendor's label names its ONE column, whose library is
+#: the one tools/ops/release_targets.py VERIFY names; the `*ptx*` label of NVIDIA's second column went with it)
+LABELS = (("cpu", "cpu"), ("apple", "metal"), ("metal", "metal"), ("nvidia", "cuda"), ("amd", "hip"))
 
 
 def label_column(label, target_word=""):
-    """The admit word of a by-hand LABEL (cpu* -> cpu, apple* / metal* -> metal, *ptx* -> ptx, nvidia* -> cuda, amd* ->
-    hip), or of TARGET_WORD (a capi_build.sh target: host, metal, sm_80, sm_89, gfx942) when given; ValueError else."""
+    """The admit word of a by-hand LABEL (cpu* -> cpu, apple* / metal* -> metal, nvidia* -> cuda, amd* -> hip), or of
+    TARGET_WORD (the capi_build.sh target of a column's ONE verified library: host, metal, sm_80, gfx942) when given;
+    ValueError else."""
     if target_word:
         for w, row in COLUMNS.items():
             if row[1] == target_word:
@@ -33,7 +36,7 @@ def label_column(label, target_word=""):
     for prefix, w in LABELS:
         if (prefix.strip("*") in label) if prefix.startswith("*") else label.startswith(prefix):
             return w
-    raise ValueError("label %r names no column (cpu*, apple*, metal*, *ptx*, nvidia*, amd*); or set TARGET" % label)
+    raise ValueError("label %r names no column (cpu*, apple*, metal*, nvidia*, amd*); or set TARGET" % label)
 
 
 def record(argv, environ=None, run=subprocess.run):

@@ -77,6 +77,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import release_changed as RC  # noqa: E402  (THE ONE DECISION, the record format and this machine's store)
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: the ONE verified library of each vendor)
 
 #: the job's environment value: the PATH of the staged 0600 map file on the box (never the map, never a URL)
 R2_VAR = "CORE_RECORDS_R2"
@@ -89,8 +91,8 @@ R2_NEWEST = 4                   # the newest records of a column a map hands a j
 R2_EXPIRES = 2 * 24 * 3600      # the URLs' lifetime (a gate may queue; the SigV4 limit is 7 days)
 #: the column word -> (target, mode) of its library (tools/release_core_columns.py COLUMNS: the same words and targets;
 #: tools/tests/test_release_changed.py holds the two equal)
-COLUMN_TARGETS = {"cpu": ("host", "identical"), "metal": ("metal", "identical"), "cuda": ("sm_89", "identical"),
-                  "ptx": ("sm_80", "identical"), "hip": ("gfx942", "identical")}
+#: (lane w521, 2026-12-20: read from THE ONE LIST, tools/ops/release_targets.py VERIFY: `cpu` and one column per vendor)
+COLUMN_TARGETS = {word: (target, "identical") for word, (target, _library) in RT.verify_columns().items()}
 _VERSION_RE = re.compile(r"^[0-9A-Za-z.+-]+$")
 _NAME_RE = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}-([0-9a-f]{16}|unbuilt)\.record\.json\.gz$")
 

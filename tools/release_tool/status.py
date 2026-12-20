@@ -388,7 +388,7 @@ def rows(release):
     one("GITHUB", "wheels audit and the verify smoke", "audit")
     one("GITHUB", "candidate sealed", "candidate")
     one("GITHUB", "MATLAB toolbox", "toolbox")
-    one("ALL", "one verification across cpu, metal, cuda, ptx, hip", "admit")
+    one("ALL", "one verification across %s" % ", ".join(RC.COLUMNS), "admit")
     one("PUBLISH", "PyPI", "publish", asked=asked_publish)
     one("PUBLISH", "check of the published packages", "published", asked=asked_publish)
     one("PUBLISH", "crates.io", "crates", asked=bool(getattr(release.args, "crates", False)))

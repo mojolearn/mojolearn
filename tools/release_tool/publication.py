@@ -192,7 +192,7 @@ class Publication:
             raise Failed("the release ledger blocks publication: " + "; ".join(reasons)[:600])
         # THE RELEASE GATE over every device column (tools/ops/verdict_table.py release_gate): the evidence table of
         # exactly the frozen commit, with every native check, the C program's replay of every case, the nine
-        # languages' forms rows, every unit's verify on the CPU and the admitted columns cpu, metal, cuda, ptx and hip
+        # languages' forms rows, every unit's verify on the CPU and the admitted columns cpu, metal, cuda and hip
         # passed, and each language's install check of this release's package executed at the frozen commit over these
         # very wheels (verdict_table.install_gate with the digest of dist/linux/SHA256SUMS; AGENTS.md part 2 "One
         # install check per language at the release"; build-linux wrote the rows), the brew row of the macOS wheel

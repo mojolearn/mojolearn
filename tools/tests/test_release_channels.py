@@ -553,7 +553,7 @@ def _all_carried():
     return dict(shipped_inputs=[], compared="none of 3 changed paths feeds a shipped file",
                 linux_compiled=0, linux_from="6 libraries: 412 units fetched from the store, 0 compiled",
                 macos_compiled=0, macos_from="140 units reused, 0 compiled", relinked=[],
-                lanes={c: (0, "carried from the freeze at cccccccccccc") for c in ("cpu", "cuda", "ptx", "hip", "metal")},
+                lanes={c: (0, "carried from the freeze at cccccccccccc") for c in ("cpu", "cuda", "hip", "metal")},
                 fast={v: (0, "carried") for v in ("nvidia", "amd")}, devices={v: (0, "carried") for v in ("nvidia", "amd")},
                 box_jobs=[], uploads=(0, "every file is on its release with its sha256"))
 

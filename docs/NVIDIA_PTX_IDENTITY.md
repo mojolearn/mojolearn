@@ -4,8 +4,10 @@ Andrew 2026-10-10: PTX is a normal target; no flag.
 
 ## Distribution layout
 
-`mojolearn-nvidia` carries the C library's two NVIDIA columns: `libmojolearn_core_sm_89_identical` (native cubins,
-Ada: L40S, L40, RTX 4090, RTX 6000 Ada) and `libmojolearn_core_sm_80_<mode>` in both modes (the PTX column). There
+`mojolearn-nvidia` carries the C library's NVIDIA libraries (the list is `tools/ops/release_targets.py`):
+`libmojolearn_core_sm_89_identical` (native cubins, Ada: L40S, L40, RTX 4090, RTX 6000 Ada) and the PTX libraries
+`libmojolearn_core_sm_80_<mode>` and `libmojolearn_core_sm_75_<mode>` in both modes; all of them travel in one
+compressed archive (`tools/ops/packed_sets.py`). There
 is one `fast` library for every NVIDIA GPU of sm_80 or newer, the sm_80 one: the sm_89 `fast` set held PTX only, and
 every module of it equalled one of the sm_80 `fast` set byte for byte once the `.target` line was masked (release build
 cpc1-0020, 2026-12-16), so the driver compiles the same code for the card either way; it was 84 MB of a wheel over
@@ -18,23 +20,53 @@ Every adapter asks one selector which library to open, `adapters/select/mojolear
 
 1. An explicit choice wins: the adapter's argument, else `MOJOLEARN_LIB_NAME` (for example
    `mojolearn_core_sm_80_identical`). It must be a library `columns.json` lists.
-2. Else, on an NVIDIA device, the `identical` library built for the device's compute capability
-   (`sm_<major><minor>`), else the PTX library (`sm_80`) when the capability is 8.0 or newer (A100 sm_80, A10/A40
-   sm_86, H100/H200 sm_90, Blackwell sm_100/sm_120, ...). With `MOJOLEARN_NUMERIC_MODE=fast` the same rule over
-   the `fast` libraries answers `mojolearn_core_sm_80_fast` on every such card, an sm_89 card included (there is no
-   sm_89 `fast` library); `identical` on an sm_89 card is still `mojolearn_core_sm_89_identical`. Below 8.0 no NVIDIA
+2. Else, on an NVIDIA device, the library built for the device's own compute capability (`sm_<major><minor>`) in the
+   asked mode, else the PTX library of the highest target at or below that capability (a row of `columns.json` whose
+   `code` is `ptx`; the driver compiles PTX for the card it is on, so a PTX library built for `sm_NN` serves that
+   capability and every newer one; a cubin library serves its own target only). So `identical` on an Ada card
+   (sm_89) is `mojolearn_core_sm_89_identical`, and on an A100 (sm_80), an A10 or A40 (sm_86), an H100 or H200
+   (sm_90) or a Blackwell card (sm_100, sm_120) it is `mojolearn_core_sm_80_identical`. With
+   `MOJOLEARN_NUMERIC_MODE=fast` the same rule over the `fast` libraries answers `mojolearn_core_sm_80_fast` on every
+   such card, an sm_89 card included (there is no sm_89 `fast` library). Below the lowest PTX target no NVIDIA
    library answers: `identical` takes the CPU library and `fast` is refused (`tools/tests/test_select_choice.py`).
 3. Else the CPU library (`mojolearn_core`).
 
 The probe asks the driver only (`libcuda.so.1`: the device count and compute capability) and loads no Mojolearn
 code. There is no flag, no admission record and no local qualification step.
 
-## Identity: the PTX column
+## Identity: one NVIDIA verification, and why it stands for every NVIDIA library
 
-The PTX library is a column of the core verify like every other (`tools/ops/core_verify_column.sh --target sm_80`).
-In `identical` mode it must give the same digest as every other column for every lane; the references are recorded
-from the CPU column (`python3 tools/ops/gen_verify_table.py --record`). A mismatch is a bug to fix in the PTX code
-generation, never a reason to rerun and never a reason for a separate qualification step.
+AGENTS.md "One verification per vendor, however many devices it supports" (Andrew, 2026-12-20). NVIDIA's one column of
+the release's verification, `cuda`, runs the library `tools/ops/release_targets.py` `VERIFY` names:
+`libmojolearn_core_sm_80_identical`, the PTX library, because it is the file every NVIDIA card but an Ada one loads
+(Andrew, 2026-11-05: PTX is what most NVIDIA cards run). It is a column of the core verify like every other
+(`tools/ops/core_verify_column.sh --target sm_80`): in `identical` mode it must give the same digest as every other
+column for every lane; the references are recorded from the CPU column (`python3 tools/ops/gen_verify_table.py
+--record`). A mismatch is a bug to fix in the PTX code generation, never a reason to rerun.
+
+The other NVIDIA `identical` libraries get no verification. What makes the one stand for them is checked from the
+bytes of every release, not argued:
+
+- **The same device program.** `tools/ops/ptx_contract.py` `program_digest` is the digest of a library's PTX modules
+  with their `.version` and `.target` lines masked (the two directives that say what a module was compiled for, never
+  an instruction of it). `tools/ops/capi_wheel.py` `same_program_problems` refuses to pack, and the wheel audit
+  refuses, a release in which a unit of an unverified NVIDIA `identical` library is not the device program of the
+  same unit of the verified library. A PTX library's program (sm_75) is read from its shipped bytes. The native
+  library's (sm_89) is read by its build, in `tools/ops/capi_split.py`, after the `.rn` pin and before the cubin stage
+  writes machine code over the PTX, and recorded in the unit's row of `units.json`, which ships.
+- **A PTX library on another card** (the verified file itself on an A100 or an H100; the sm_75 file on a T4): the
+  user's driver compiles the same instructions. Every float `mul` / `add` / `sub` in them carries `.rn` and no
+  approximate instruction is admitted (`tools/ops/ptx_contract.py`: `rewrite_ptx`, and the audit `errors_of`, which
+  fails the build), so no assembler may contract or approximate them (items 1 and 3 below).
+- **The native sm_89 library on an Ada card**: its machine code is made from that same program by the pinned ptxas
+  12.5.82 with `--fmad=false` (`tools/ops/cubin_contract.py` `PTXAS_FLAGS`), and its audit refuses a library that
+  leaves the driver anything to compile (`audit_bytes`, `set_errors`).
+
+The verification machine is an L40S, an Ada card: with no library named it loads the sm_89 library. The gate requires
+exactly that choice of the installed package (`CAPI_EXPECT_AUTO`), runs the quick verify of that library in the
+installed smoke and runs the device column's native checks beside it (`tools/ops/capi_gpu_gate_job.sh`). The one
+verification names the sm_80 library (`MOJOLEARN_LIB_NAME`), and its evidence document records the library and the
+card.
 
 ## Where PTX codegen can differ from the native libraries
 
@@ -73,16 +105,18 @@ that would replace it: a compiler option that emits the explicit rounding modifi
    between the ptxas that built the native library and the user's driver, and between driver versions. `identical`
    kernels must use the IEEE-rounded forms (`div.rn`, `sqrt.rn`, `rcp.rn`) or the owned math library; an approximate
    instruction in an `identical` kernel is the first suspect for a divergent part.
-4. **Target differences.** The PTX targets sm_80; the native library targets sm_89. Code paths keyed on the
-   architecture at compile time (warp-level or tensor-core instructions, `__nanosleep`, async copies) can take a
-   different branch, and a different fold order changes bits. `identical` kernels must not key their arithmetic on
-   the architecture.
+4. **Target differences.** The PTX libraries target sm_80 and sm_75; the native library targets sm_89. Code paths
+   keyed on the architecture at compile time (warp-level or tensor-core instructions, `__nanosleep`, async copies)
+   can take a different branch, and a different fold order changes bits. `identical` kernels must not key their
+   arithmetic on the architecture, and the build holds them to it: a library whose device program is not the
+   verified library's is refused at pack (`same_program_problems`, above).
 
 ## Build, pack, release
 
-- The release builds the PTX column like any target, with the core's C library: `tools/ops/capi_build.sh --target
-  sm_80 --mode identical|fast` (the release build on the CPU box, `tools/ops/capi_release_build_job.sh`, builds sm_80
-  beside host, sm_89 `identical` and gfx942). It needs no GPU.
+- The release builds every NVIDIA target of `tools/ops/release_targets.py` like any target, with the core's C
+  library: `tools/ops/capi_build.sh --target sm_80 --mode identical|fast` (the release build on the CPU box,
+  `tools/ops/capi_release_build_job.sh`, builds the list: host, sm_75, sm_80, sm_89 `identical` and gfx942). It needs
+  no GPU.
 - `tools/ops/capi_wheel.py pack` puts `libmojolearn_core_sm_80_<mode>` into `mojolearn-nvidia` beside the native
   sm_89 `identical` library, each stripped (`strip --strip-unneeded`, before `patchelf`); `columns.json` names each
   library's column, and the adapter's selector loads the sm_80 library on an NVIDIA GPU with no native library of its
@@ -91,12 +125,15 @@ that would replace it: a compiler option that emits the explicit rounding modifi
 
 ## Installed artifact qualification
 
-The PTX column of the release's one verification is `ptx`: on the held NVIDIA pod, `bash
-tools/release_core_columns.py job` runs `tools/ops/core_verify_column.sh` over `libmojolearn_core_sm_80_identical`
-from the candidate's wheels after the native `cuda` column (docs/RELEASE_CHECKLIST.md, "The release's one
-verification"). Every lane, its tamper test and the per-lane budget run; a missing, refused, divergent or timed-out
-lane is a failure. The selected library (`sm_80`) and the physical device are recorded separately in the column's
-evidence document.
+NVIDIA has ONE column in the release's one verification, `cuda` (AGENTS.md "One verification per vendor, however
+many devices it supports", 2026-12-20), and it runs the PTX library, the one most NVIDIA cards run: the library
+`tools/ops/release_targets.py` VERIFY names, `libmojolearn_core_sm_80_identical`. On the held NVIDIA pod, `bash
+tools/release_core_columns.py job` runs `tools/ops/core_verify_column.sh` over it from the candidate's wheels
+(docs/RELEASE_CHECKLIST.md, "The release's one verification"). Every lane, its tamper test and the per-lane budget
+run; a missing, refused, divergent or timed-out lane is a failure. The selected library (`sm_80`) and the physical
+device are recorded separately in the column's evidence document. The other NVIDIA libraries (the native sm_89 one,
+the sm_75 PTX one) are built from the same source and get no verification of their own; the gate imports the pod's
+own library (sm_89) and runs a quick verify of it as part of the installed smoke.
 
 (The old package's installed qualifier, `tools/release_installed_checks.sh qualify-identity` and its PTX selection
 receipts, went with the old package and the old release graph: lane leftovers-tools, 2026-12-09; recoverable at

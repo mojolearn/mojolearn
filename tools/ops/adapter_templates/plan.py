@@ -39,7 +39,8 @@ COLUMN_CHOICE = {
     "rule": ("an explicit choice wins: the adapter's argument, else MOJOLEARN_LIB_NAME",
              "else the installed GPU library of MOJOLEARN_NUMERIC_MODE's mode (identical when unset), of "
              "MOJOLEARN_VENDOR's vendor when set (cpu: none), whose device is present (NVIDIA: the library of the device's "
-             "compute capability, else the sm_80 PTX library; AMD: the library of the device's gfx architecture; "
+             "compute capability, else the PTX library of the highest target at or below it; AMD: the library of the "
+             "device's gfx architecture; "
              "Apple silicon: Metal)",
              "else the CPU library, mojolearn_core",
              "else an error: a GPU library is installed, its device is absent, and no CPU library is installed"),

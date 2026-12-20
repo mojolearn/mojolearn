@@ -33,7 +33,7 @@ def fake(calls, column_rc=0, record_rc=0):
 
 def test_labels_name_the_columns():
     assert [CC.label_column(x) for x in ("cpu-linux", "apple-m2", "metal", "nvidia-ptx", "nvidia-l40s", "amd-mi300x")] \
-        == ["cpu", "metal", "metal", "ptx", "cuda", "hip"]
+        == ["cpu", "metal", "metal", "cuda", "cuda", "hip"]   # one column per vendor: every NVIDIA label is cuda
     assert CC.label_column("anything", "gfx942") == "hip" and CC.label_column("x", "host") == "cpu"
     with pytest.raises(ValueError):
         CC.label_column("intel")

@@ -36,9 +36,9 @@ The core library, `libmojolearn_core`, serves 435 estimators and 562 functions t
 | `libmojolearn_core_sm_89_identical` | NVIDIA GPU, compute capability 8.9 | `identical` |
 | `libmojolearn_core_gfx942_*` | AMD GPU (MI300X, MI325X) | `identical`, `fast` |
 
-In the Python wheels, the NVIDIA and Apple `fast` libraries ship compressed in one archive and are unpacked the
-first time a `fast` library is loaded ([Install](docs-site/install.md#the-fast-libraries)). The native archives for
-the other languages carry them unpacked.
+In the Python wheels, the GPU libraries of each vendor ship compressed in one archive, and the files of the library
+chosen for your GPU are unpacked the first time it is loaded
+([Install](docs-site/install.md#the-gpu-libraries)). The native archives for the other languages carry them unpacked.
 
 | Language | Package | Minimum version |
 |---|---|---|
