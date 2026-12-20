@@ -41,8 +41,9 @@ Module state: none.
 """
 from std.memory import bitcast
 from bayes.common import (
-    F32P, I64P, add, sub, mul, div, ex, lg, sq, lse, wdot4, copyv, zerov, pinf, ninf, finite,
+    F32P, I64P, add, sub, mul, div, ex, lg, sq, wdot4, copyv, zerov, pinf, ninf, finite,
 )
+from core.lse_line import lse_pair
 from bayes.stream import (
     bayes_unit, bayes_normal, BAYES_P_INIT_POS, BAYES_P_MOMENTUM, BAYES_P_DIRECTION, BAYES_P_SUBTREE, BAYES_P_TOP,
     BAYES_P_PROPOSAL, BAYES_P_ACCEPT, BAYES_P_STEP_SEARCH,
@@ -501,7 +502,7 @@ def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
                 slp = wlp
                 sub_w = lw
             else:
-                var nw = lse(sub_w, lw)
+                var nw = lse_pair(sub_w, lw)
                 var u = bayes_unit(pl.seed_lo, pl.seed_hi, c, it, BAYES_P_SUBTREE, leaps - 1)
                 if u < ex(sub(lw, nw)):  # H5
                     copyv(subp, wth, d)
@@ -543,7 +544,7 @@ def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) 
             copyv(prop, subp, d)
             copyv(propg, subg, d)
             plp = slp
-        log_w = lse(log_w, sub_w)
+        log_w = lse_pair(log_w, sub_w)
         for j in range(d):
             rho[j] = add(rho[j], srho[j])
         depth += 1
