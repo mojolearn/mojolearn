@@ -21,6 +21,10 @@ Routes (the entry's "route"):
 - "hf-causal-lm": the pinned Hugging Face revision's config.json and model.safetensors loaded with
   transformers.AutoModelForCausalLM.from_pretrained(<sources dir>, torch_dtype=float32), the logits of input_ids
   exported the same way at the entry's input shape (use_cache=False). Needs torch and transformers.
+- "hf-encoder" (lane w526): a Hugging Face encoder (BERT-Tiny of the packaged verify models,
+  tools/ops/prepare_verify_models.py, which calls `export` below): transformers.AutoModel with the plain attention, its
+  last hidden state and pooled output for (input_ids, attention_mask), the inputs and outputs named. Needs torch and
+  transformers.
 
 The export input is zeros of the entry's shape and dtype (the export traces shapes, not values). Prints ONE JSON line
 last: {"sha256", "bytes", "opset", "ops": {op_type: count}, "versions": {package: version}}; the driver pins or checks
@@ -63,11 +67,14 @@ def _onnx(entry, sources, out):
     onnx.save(model, out)
 
 
-def _torch_export(module, example, out):
+def _torch_export(module, examples, out, input_names=None, output_names=None):
+    """The one export of every torch route: `examples` the tuple of example inputs, fixed options (opset 17, the dynamo
+    exporter, the weights inside the file), names given only by a route that names its inputs and outputs."""
     import torch
     module.eval()
     with torch.no_grad():
-        torch.onnx.export(module, (example,), out, opset_version=17, dynamo=True, external_data=False)
+        torch.onnx.export(module, tuple(examples), out, opset_version=17, dynamo=True, external_data=False,
+                          input_names=input_names, output_names=output_names)
 
 
 def _example(entry):
@@ -83,7 +90,7 @@ def _torchvision(entry, sources, out):
     model = getattr(torchvision.models, entry["prepare"]["arch"])(weights=None)
     state = torch.load(os.path.join(sources, entry["files"][0]["name"]), map_location="cpu", weights_only=True)
     model.load_state_dict(state)
-    _torch_export(model, _example(entry), out)
+    _torch_export(model, (_example(entry),), out)
 
 
 def _hf_causal_lm(entry, sources, out):
@@ -100,10 +107,60 @@ def _hf_causal_lm(entry, sources, out):
         def forward(self, input_ids):
             return self.inner(input_ids=input_ids, use_cache=False).logits
 
-    _torch_export(Logits(lm), _example(entry), out)
+    _torch_export(Logits(lm), (_example(entry),), out)
 
 
-ROUTES = {"onnx": _onnx, "torchvision": _torchvision, "hf-causal-lm": _hf_causal_lm}
+def _hf_encoder(entry, sources, out):
+    """lane w526 (2026-12-21): a Hugging Face ENCODER (BERT-Tiny, tools/ops/prepare_verify_models.py): the pinned
+    revision's config.json and weights loaded with transformers.AutoModel.from_pretrained(<sources dir>,
+    torch_dtype=float32, attn_implementation="eager") (the plain attention, written as matrix products and a softmax),
+    its last hidden state and pooled output exported for (input_ids, attention_mask) of the entry's input shape. The
+    example inputs are the entry's "examples" (the verify test's own ids and mask, so nothing the export traces is
+    specialised on other values), else zeros and ones."""
+    import torch
+    import transformers
+
+    enc = transformers.AutoModel.from_pretrained(sources, torch_dtype=torch.float32, attn_implementation="eager")
+
+    class Encoder(torch.nn.Module):
+        def __init__(self, inner):
+            super().__init__()
+            self.inner = inner
+
+        def forward(self, input_ids, attention_mask):
+            o = self.inner(input_ids=input_ids, attention_mask=attention_mask, return_dict=True)
+            return o.last_hidden_state, o.pooler_output
+
+    shape = entry["input_shape"]
+    given = entry.get("examples")
+    if given:
+        examples = tuple(torch.tensor(v, dtype=torch.int64).reshape(shape) for v in given)
+    else:
+        examples = (torch.zeros(shape, dtype=torch.int64), torch.ones(shape, dtype=torch.int64))
+    _torch_export(Encoder(enc), examples, out, input_names=["input_ids", "attention_mask"],
+                  output_names=["last_hidden_state", "pooler_output"])
+
+
+ROUTES = {"onnx": _onnx, "torchvision": _torchvision, "hf-causal-lm": _hf_causal_lm, "hf-encoder": _hf_encoder}
+
+
+def summary(out):
+    """The prepared file's {"sha256", "bytes", "opset", "ops": {op_type: count}, "versions": {package: version}}."""
+    import onnx
+    model = onnx.load(out, load_external_data=False)
+    opset = next((o.version for o in model.opset_import if o.domain in ("", "ai.onnx")), None)
+    ops = Counter(n.op_type if n.domain in ("", "ai.onnx") else "%s.%s" % (n.domain, n.op_type)
+                  for n in model.graph.node)
+    versions = {p: _version(p) for p in ("onnx", "torch", "torchvision", "transformers")}
+    return dict(sha256=_sha256(out), bytes=os.path.getsize(out), opset=opset, ops=dict(sorted(ops.items())),
+                versions=versions)
+
+
+def export(entry, sources, out):
+    """One entry's route into `out`, then its `summary` (the one export body: this file's command line and
+    tools/ops/prepare_verify_models.py call it)."""
+    ROUTES[entry["route"]](entry, sources, out)
+    return summary(out)
 
 
 def main(argv):
@@ -113,15 +170,7 @@ def main(argv):
     cases, mid, sources, out = argv[1:]
     with open(cases) as f:
         entry = json.load(f)["pretrained"][mid]
-    ROUTES[entry["route"]](entry, sources, out)
-    import onnx
-    model = onnx.load(out, load_external_data=False)
-    opset = next((o.version for o in model.opset_import if o.domain in ("", "ai.onnx")), None)
-    ops = Counter(n.op_type if n.domain in ("", "ai.onnx") else "%s.%s" % (n.domain, n.op_type)
-                  for n in model.graph.node)
-    versions = {p: _version(p) for p in ("onnx", "torch", "torchvision", "transformers")}
-    print(json.dumps(dict(sha256=_sha256(out), bytes=os.path.getsize(out), opset=opset,
-                          ops=dict(sorted(ops.items())), versions=versions), sort_keys=True))
+    print(json.dumps(export(entry, sources, out), sort_keys=True))
     return 0
 
 
