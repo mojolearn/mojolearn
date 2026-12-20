@@ -237,6 +237,57 @@ def test_row_four_and_the_second_mac_run():
     assert "centroids.enqueue_copy_to(sc)" not in kmeans and "centroid_norm.enqueue_copy_to(scn)" not in kmeans
 
 
+def test_every_split_row_four_names_has_a_lane_over_it():
+    """Row 4 leaves the functions' six small lanes un-rerun for their stated reasons; each of the splits those
+    reasons name has a driver lane built OVER the split, so the check runs two ranks through it."""
+    lanes = {x["lane"]: x for x in json.loads(
+        (SCHEMA / "verify_lanes.d" / "multi_gpu_drivers.json").read_text())["lanes"]}
+
+    def x_of(lane):
+        return next(a for a in lane["verify"]["arrays"] if a["key"] == "X")
+    # 4a: at least two packed feature groups under every packing (32, 8 or 4 features a group)
+    for name, function in (("distributed.driver_ordered_rmse", "parallel_ensemble.fit_ordered_rmse"),
+                           ("distributed.driver_feature_freq", "parallel_ensemble.fit_feature_freq")):
+        lane = lanes[name]
+        assert lane["function"] == function and -(-x_of(lane)["shape"][1] // 32) >= RANKS, name
+    assert -(-x_of(lanes["distributed.driver_boosting"])["shape"][1] // 4) >= RANKS
+    perm = next(a for a in lanes["distributed.driver_ordered_rmse"]["verify"]["arrays"] if a["key"] == "permutation")
+    assert sorted(perm["data"]) == list(range(64)) and perm["rows"] == 64          # a bijection of the row ids
+    # 4b: the forest is fitted THROUGH the driver (no plain fit of the make), then scored
+    score = lanes["distributed.driver_isolation_forest_score"]["verify"]
+    assert lanes["distributed.driver_isolation_forest_score"]["function"] == "parallel_ensemble.score_isolation_forest"
+    assert not score["makes"][0].get("fit")
+    assert [c["function"] for c in score["calls"]] == ["parallel_ensemble.fit_isolation_forest"]
+    assert any(v["key"] == "devices" for v in score["calls"][0]["values"])
+    assert score["makes"][0]["construct"]["n_estimators"] >= RANKS                 # a tree for every rank
+    # 4c: the single-linkage route, at least a row for every rank
+    graph = lanes["distributed.driver_graph_single"]["verify"]
+    assert graph["makes"][0]["estimator"] == "AgglomerativeClustering"
+    assert graph["makes"][0]["construct"]["linkage"] == "single" and x_of(lanes["distributed.driver_graph_single"])[
+        "shape"][0] >= RANKS
+    # 4d: new rows (not the fitted ones), at least a query row for every rank
+    umap = lanes["distributed.driver_umap_transform"]["verify"]
+    fitted = umap["makes"][0]["fit_arrays"][0]
+    asked = x_of(lanes["distributed.driver_umap_transform"])
+    assert umap["makes"][0]["fit"] is True and (fitted["shape"], fitted["gen"]) != (asked["shape"], asked["gen"])
+    assert asked["shape"][0] >= RANKS and asked["shape"][1] == fitted["shape"][1]
+    # light: under the fixture budget of tools/ops/verify_fixture_cost.py (4096 values a lane)
+    for name in ("distributed.driver_graph_single", "distributed.driver_umap_transform",
+                 "distributed.driver_isolation_forest_score", "distributed.driver_ordered_rmse",
+                 "distributed.driver_feature_freq"):
+        v = lanes[name]["verify"]
+        arrays = list(v["arrays"]) + [a for m in v["makes"] for a in m.get("fit_arrays", [])] + [
+            a for c in v.get("calls", []) for a in c.get("arrays", [])]
+        total = 0
+        for a in arrays:
+            n = 1
+            for e in a.get("shape") or [a["rows"]]:
+                n *= e
+            total += n
+        assert total <= 4096, (name, total)
+        assert all(val["integers"] == [0] for val in v["values"] if val["key"] == "devices"), name
+
+
 def test_a_command_is_stopped_at_its_deadline_without_gnu_timeout(tmp_path):
     tool = str(ROOT / "tools" / "ops" / "run_with_timeout.py")
 
