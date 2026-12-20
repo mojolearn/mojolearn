@@ -1902,7 +1902,7 @@ def _partial_fit_maxabs(slot: _Slot, call: _Call) raises:
     if len(old_max) == d and len(slot[].center) == d and len(slot[].scale) == d:
         for j in range(d):  # driver-loop: over the fitted columns (the merge, once per batch)
             var m = slot[].center[j]
-            if old_max[j] > m:
+            if old_max[j] != old_max[j] or old_max[j] > m:  # np.maximum: a NaN maximum stays NaN (lane w520-s5a)
                 m = old_max[j]
             slot[].center[j] = m
             slot[].scale[j] = Float32(1) if m == Float32(0) else m
