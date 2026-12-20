@@ -93,6 +93,9 @@ from core.member_host_door import (
 # it from its own module, not through another module's import
 from core.member_host_surface import member_host_shape
 from core.member_state_table import member_state_find, member_state_find_held
+# lane w520-d2a: the estimator's `devices` resolved again where set_params changes the named values
+from core.member_devices import member_devices_class, member_devices_resolve
+from core.member_schema_types import SCHEMA_PACK_NONE
 from core.meta_kept_copy import meta_kept_copy  # lane w60-live-state: the set_params remake's gone nested handles
 # lane core-params
 from core.member_schema_types import (
@@ -517,6 +520,17 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
         # made again (a loaded model keeps its weights, an open stream reads the new value at its next read)
         _set_live(plan, state, record, keys, values)
         return
+    if _placement_only(record, keys):
+        # lane w520-d2a (item 3): `devices` and its shard widths pack nothing into the member (the drivers read them
+        # from the record at each call): the record's values change in place, checked by the constructor's rules, and
+        # the resolved `devices` with them, so an ALREADY fitted model predicts, transforms and scores over the new
+        # devices at once. No state is made again and no fit is carried (it was the whole export / import walk per
+        # set_params, and a member that refused the carry left the new devices WAITING for a refit)
+        var placement_refusal = member_host_set_params_refusal(record)
+        if placement_refusal.byte_length() > 0:
+            raise Error(placement_refusal)
+        _set_placement(record, keys, values)
+        return
     var spec_refusal = member_host_set_params_refusal(record)
     if spec_refusal.byte_length() > 0:
         raise Error(spec_refusal)
@@ -614,6 +628,78 @@ def _settable_only(record: MemberSchemaRecord, keys: List[String]) raises -> Boo
         if not found:
             return False
     return True
+
+
+def _placement_key(name: String) -> Bool:
+    """`devices` and the shard widths the multi-device drivers read beside it (parallel/parallel_devices_shard.mojo)."""
+    return (name == "devices" or name == "trees_per_shard" or name == "columns_per_shard" or name == "rows_per_shard"
+            or name == "series_per_shard")
+
+
+def _placement_only(record: MemberSchemaRecord, keys: List[String]) raises -> Bool:
+    """Every given key is `devices` or a shard width of a class with the drivers' `devices` (core/member_devices.mojo
+    `member_devices_class`), each a param of the class that packs nothing: set_params is then `_set_placement`. Lane
+    w520-d2a. A few compares for any other set_params (its first key is not one of the five names)."""
+    if len(keys) == 0 or not record.named():
+        return False
+    for k in range(len(keys)):  # small-loop(the given keys, once per set_params)
+        if not _placement_key(keys[k]):
+            return False
+    if not member_devices_class(record.index):
+        return False
+    ref e = schema_estimator_ref(record.index)[]
+    for k in range(len(keys)):  # small-loop(the given keys, once per set_params)
+        var found = False
+        for j in range(len(e.params)):  # small-loop(the class's params)
+            if e.params[j].name == keys[k]:
+                found = e.params[j].pack == SCHEMA_PACK_NONE
+                break
+        if not found:
+            return False
+    return True
+
+
+def _placed_values(record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue],
+                   mut merged_keys: List[String], mut merged_values: List[SchemaValue]):
+    """The record's named values with the given ones replacing or joining them."""
+    merged_keys = record.keys.copy()
+    merged_values = record.values.copy()
+    for k in range(len(keys)):  # small-loop(the given keys, once per set_params)
+        var at = _at(merged_keys, keys[k])
+        if at >= 0:
+            merged_values[at] = values[k].copy()
+        else:
+            merged_keys.append(keys[k].copy())
+            merged_values.append(values[k].copy())
+
+
+def _set_placement(mut record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue]) raises:
+    """set_params of `devices` and the shard widths (lane w520-d2a, item 3; `_placement_only`): the merged values checked
+    by the class's constructor rules (core/member_schema.mojo `schema_check_stage`, the construct stage: a bad device
+    list is refused in its words and nothing changes), then written into the record in place and `devices` resolved
+    again (core/member_devices.mojo), so the next call of a FITTED state already runs over the new devices: its fit and
+    its fitted device twins stay as built (twins are keyed by device: core/par_twin_cache.mojo). A replacement WAITING
+    for the next fit takes the same values, so the refit keeps them. A fitted state names the keys for its blob's own
+    tail (`MemberSchemaRecord.set_keys`), as `_set_plain` does. Once per set_params."""
+    var merged_keys = List[String]()
+    var merged_values = List[SchemaValue]()
+    _placed_values(record, keys, values, merged_keys, merged_values)
+    schema_check_on(schema_estimator_ref(record.index)[], merged_keys, merged_values, SCHEMA_STAGE_CONSTRUCT, True)
+    if record.pending != 0:
+        var waiting = member_state_find(record.pending)
+        var waiting_keys = List[String]()
+        var waiting_values = List[SchemaValue]()
+        _placed_values(waiting[].record, keys, values, waiting_keys, waiting_values)
+        swap(waiting[].record.keys, waiting_keys)
+        swap(waiting[].record.values, waiting_values)
+        member_devices_resolve(waiting[].record)
+    swap(record.keys, merged_keys)
+    swap(record.values, merged_values)
+    member_devices_resolve(record)
+    if record.fitted:
+        for i in range(len(keys)):  # small-loop(the given parameters, once per call)
+            if _at(record.set_keys, keys[i]) < 0:
+                record.set_keys.append(keys[i].copy())
 
 
 def _live_class(record: MemberSchemaRecord) raises -> Int:
@@ -1053,6 +1139,14 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             merged_keys.append(given_keys[i].copy())
             merged_values.append(given_values[i].copy())
     var made = _made_with_grids(record, merged_keys, merged_values, grid_keys, grid_values)
+    # lane w520-d2a: the remade record's `devices` (its own, or its nested estimators': a Pipeline step's set by
+    # `step__devices`) resolved once here, before it takes the owner's place; a refusal frees the new state and leaves
+    # the caller's state as it was
+    try:
+        member_devices_resolve(made.record)
+    except error:
+        _free_made(made)
+        raise error^
     if fitted or held_walk:
         # the fit goes with the state: the new state imports every fitted block of the old one. Where the member refuses
         # the carry (the values change what its blocks mean), the new state WAITS for the next fit and the old one keeps
