@@ -40,8 +40,10 @@
 #
 # systemd service (Restart=always, so it survives a reboot) that DELETEs its
 # own droplet when the deadline passes or its deadline file is missing or
-# unreadable (fail safe). On the Mac a nohup'd loop DELETEs the droplet by
-# id and by name when the Mac deadline (droplet deadline + 10 min) passes.
+# unreadable (fail safe). On the Mac the one dead-man timer (tools/deadman_lib.sh)
+# runs this tool's kill script, which DELETEs the droplet by id and by name, when
+# the Mac deadline (droplet deadline + 10 min) passes. Both are the shared
+# mechanism every rent tool uses; tools/deadman.sh lists and moves them.
 # The allocator (~/mojolearn-evidence/devpods/amd_allocator.sh) calls
 # `extend 120` hourly; a steward nobody renews ends by itself.
 #

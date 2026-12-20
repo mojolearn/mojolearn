@@ -59,7 +59,8 @@
 # .so digests. A lane check on a fresh AMD box is a cold build: its verdict is
 # about the numbers, and the AMD bytes that ship come from the release's cache.
 #
-# The safety path is tools/runpod_pod_lib.sh + tools/runpod_guard.sh: the Mac dead-man is armed BEFORE the
+# The safety path is tools/runpod_pod_lib.sh + tools/runpod_guard.sh + tools/deadman_lib.sh (the one Mac timer of
+# every rented box; tools/deadman.sh lists and moves them): the Mac dead-man is armed BEFORE the
 # create, the on-box watchdog is armed before any work, and `down` must see
 # the box gone from the API. A box whose lane stops calling `extend` ends by
 # itself. A lane's worktree is its own, so the sync is a tar of that
