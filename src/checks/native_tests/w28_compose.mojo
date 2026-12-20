@@ -56,6 +56,12 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
               HalvingGridSearchCV with factor=0.5 refused at admission (n_iterations_ = -1, worked by hand).
       case 13 an IterativeImputer(Pipeline) plan taken as a nested plan (a search candidate's) owns its own copy of the
               Pipeline's entry, named by its word 1 and the nested word 1; over the built-in ridge it owns nothing.
+      case 14 (lane w520-s5) make_column_transformer((StandardScaler(), [0]), (StandardScaler(), [1]), (MinMaxScaler(),
+              [2]), remainder='passthrough') on four columns: entries named 'standardscaler-1', 'standardscaler-2',
+              'minmaxscaler' (scikit-learn's `_name_estimators` by hand), each keeping its column run; transform equals
+              each scaler fitted alone on its column then column 3 as it is; get_feature_names_out
+              standardscaler-1__x0 standardscaler-2__x1 minmaxscaler__x2 remainder__x3; the same ColumnTransformer
+              named explicitly transforms to the same words.
     (Already in src/checks/native_tests/w25_pipeline.mojo: a Pipeline inside GridSearchCV with a `step__param` grid.)
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
@@ -1088,8 +1094,118 @@ def _case_iterimp_nested_plan() raises -> Bool:
     return ok
 
 
+comptime _COLS4 = 4
+
+
+def _x4() -> List[Float32]:
+    """_x()'s three columns and a fourth, (r % 4) - 1.5 (exact float32 values): the remainder's column of case 14."""
+    var x = _x()
+    var out = List[Float32](capacity=_ROWS * _COLS4)
+    for r in range(_ROWS):  # small-loop(the rows)
+        for j in range(_COLS):  # small-loop(three columns)
+            out.append(x[r * _COLS + j])
+        out.append(Float32(Float64(r % 4) - 1.5))
+    return out^
+
+
+def _column_of(x: List[Float32], cols: Int, j: Int) -> List[Float32]:
+    """Column j of a row-major rows x cols matrix as a rows x 1 matrix."""
+    var out = List[Float32](capacity=_ROWS)
+    for r in range(_ROWS):  # small-loop(the rows)
+        out.append(x[r * cols + j])
+    return out^
+
+
+def _alone_column(name: String, x: List[Float32], j: Int) raises -> List[Float64]:
+    """Transformer `name` fitted alone on column j of the 4-column X, its transform of that column (by hand)."""
+    var col = _column_of(x, _COLS4, j)
+    var est = pb_new0(name)
+    var out = List[Float64]()
+    try:
+        pb_fit(est, col, _ROWS, 1, List[Float32]())
+        out = f64s(pb_call(est, String("transform"), col, _ROWS, 1)[0])
+    finally:
+        pb_free(est)
+    return out^
+
+
+def _entries(handles: List[Int], names: List[String]) raises -> SchemaValue:
+    """The transformers value of three entries over columns [0], [1], [2] (one index run each, as an adapter sends
+    them after `meta_columns_value`), the entries named `names` (none: make_column_transformer's unnamed entries)."""
+    var words = List[Int64](capacity=len(handles))
+    for i in range(len(handles)):  # small-loop(the entries)
+        words.append(Int64(handles[i]))
+    var listed = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, words^, names.copy())
+    for i in range(len(handles)):  # small-loop(the entries)
+        var entry = member_state_find(handles[i])
+        listed.nested.append(member_host_nested(entry[].plan, entry[].state, entry[].record, handles[i]))
+    listed.numbers = [1.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0]
+    return listed^
+
+
+def _case_make_column_transformer() raises -> Bool:
+    """make_column_transformer((StandardScaler(), [0]), (StandardScaler(), [1]), (MinMaxScaler(), [2]),
+    remainder='passthrough') on a 4-column X (lane w520-s5; the naming and conversion no verify lane runs). By hand,
+    scikit-learn's `_name_estimators`: each entry its class name in lower case, a name held twice numbered in entry
+    order, so 'standardscaler-1', 'standardscaler-2', 'minmaxscaler'; each entry keeps its own columns (the runs [1, 1,
+    0], [1, 1, 1], [1, 1, 2]); transform is StandardScaler fitted alone on column 0, StandardScaler alone on column 1,
+    MinMaxScaler alone on column 2, then column 3 as it is (the remainder); get_feature_names_out is
+    standardscaler-1__x0, standardscaler-2__x1, minmaxscaler__x2, remainder__x3; and the same ColumnTransformer built
+    with those names explicitly transforms to the same words."""
+    var x = _x4()
+    var c0 = _alone_column(String("StandardScaler"), x, 0)
+    var c1 = _alone_column(String("StandardScaler"), x, 1)
+    var c2 = _alone_column(String("MinMaxScaler"), x, 2)
+    var expected = List[Float64](capacity=_ROWS * _COLS4)
+    for r in range(_ROWS):  # small-loop(the rows: three entries, then the remainder's column)
+        expected.append(c0[r])
+        expected.append(c1[r])
+        expected.append(c2[r])
+        expected.append(Float64(x[r * _COLS4 + 3]))
+    var s1 = pb_new0(String("StandardScaler"))
+    var s2 = pb_new0(String("StandardScaler"))
+    var mm = pb_new0(String("MinMaxScaler"))
+    var made = 0
+    var ct = 0
+    var ok = False
+    try:
+        var handles: List[Int] = [s1, s2, mm]
+        var kw = Kw()
+        kw.keys.append(String("transformers"))
+        kw.values.append(_entries(handles, List[String]()))
+        kw.put_text(String("remainder"), String("passthrough"))
+        made = pb_new(String("make_column_transformer"), kw)
+        var given = pb_param(made, String("transformers"))
+        var want: List[String] = [String("standardscaler-1"), String("standardscaler-2"), String("minmaxscaler")]
+        ok = _same_texts(given.keys, want)
+        var runs: List[Float64] = [1.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0]
+        ok = ok and _same(given.numbers, runs)
+        pb_fit(made, x, _ROWS, _COLS4, List[Float32]())
+        var got = f64s(pb_call(made, String("transform"), x, _ROWS, _COLS4)[0])
+        ok = ok and _same(got, expected)
+        var want_names: List[String] = [String("standardscaler-1__x0"), String("standardscaler-2__x1"),
+                                        String("minmaxscaler__x2"), String("remainder__x3")]
+        ok = ok and _same_texts(_names(made), want_names)
+        var ckw = Kw()
+        ckw.keys.append(String("transformers"))
+        ckw.values.append(_entries(handles, want))
+        ckw.put_text(String("remainder"), String("passthrough"))
+        ct = pb_new(String("ColumnTransformer"), ckw)
+        pb_fit(ct, x, _ROWS, _COLS4, List[Float32]())
+        ok = ok and _same(f64s(pb_call(ct, String("transform"), x, _ROWS, _COLS4)[0]), got)
+    finally:
+        if ct != 0:
+            pb_free(ct)
+        if made != 0:
+            pb_free(made)
+        pb_free(mm)
+        pb_free(s2)
+        pb_free(s1)
+    return ok
+
+
 def test_compose_cases() raises:
-    comptime cases = 14
+    comptime cases = 15
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
     # w51-native (job 0105: case 4 failed "verdict 2" with its cause swallowed): a raising case keeps its error's
@@ -1127,8 +1243,10 @@ def test_compose_cases() raises:
                 ok = _case_carriers()
             elif c == 12:
                 ok = _case_audit_refusals()
-            else:
+            elif c == 13:
                 ok = _case_iterimp_nested_plan()
+            else:
+                ok = _case_make_column_transformer()
             if not ok:
                 verdict = UInt8(1)
         except problem:
@@ -1161,6 +1279,9 @@ def test_compose_cases() raises:
                + "their causes"),
         String("an IterativeImputer plan over a Pipeline is taken as a nested plan with its own copy of the Pipeline's "
                + "entry"),
+        String("make_column_transformer names its entries as scikit-learn does (class name in lower case, -1 / -2 for "
+               + "a shared name), keeps each entry's columns, names its outputs with the remainder last and transforms "
+               + "as the entries by hand and as the same ColumnTransformer named explicitly"),
     ]
     var failures = String("")
     var failing = 0
