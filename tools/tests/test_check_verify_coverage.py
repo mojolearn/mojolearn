@@ -232,3 +232,100 @@ def test_a_lane_made_with_device_cpu_runs_on_every_gpu_column():
         assert "no column runs it" in str(e)
     else:
         raise AssertionError("a gpu_only lane made with device='cpu' is refused")
+
+
+# ---- lane w509 (2026-12-20): ColumnTransformer and the three named constructors get lanes; the check is a merge check
+
+
+def _schema_gen():
+    spec = importlib.util.spec_from_file_location("gen_member_schema_w509", ROOT / "tools" / "ops" /
+                                                  "gen_member_schema.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_ref_with_columns_is_read_and_a_bad_one_refused():
+    # the REF form {names (optional), makes, columns}: one list of column indices per make; any other columns refused
+    # (planted fault: a reader that drops "columns" gives the record without it; one that takes a short list passes
+    # the third case)
+    s = _schema_gen()
+    target = {"name": "ColumnTransformer", "params": [
+        {"name": "transformers", "type": "estimator_list"}, {"name": "remainder", "type": "ignored",
+                                                             "value": "str|estimator"}]}
+    del s._PROBLEMS[:]
+    got = s._verify_refs(target, {"transformers": {"names": ["a", "b"], "makes": [0, 1], "columns": [[0], [1, 2]]},
+                                  "remainder": 2}, 3, "w")
+    assert s._PROBLEMS == []
+    assert got == [{"param": "transformers", "list": True, "makes": [0, 1], "names": ["a", "b"],
+                    "columns": [[0], [1, 2]]},
+                   {"param": "remainder", "list": False, "makes": [2], "names": []}]
+    got = s._verify_refs(target, {"transformers": {"makes": [0, 1], "columns": [[0, 2], []]}}, 2, "w")
+    assert s._PROBLEMS == [] and got[0]["names"] == [] and got[0]["columns"] == [[0, 2], []]
+    for bad in ({"makes": [0, 1], "columns": [[0]]}, {"makes": [0, 1], "columns": [[0], [-1]]},
+                {"makes": [0, 1], "columns": [[0], [True]]}, {"makes": [0], "columns": [[0]], "extra": 1}):
+        del s._PROBLEMS[:]
+        assert s._verify_refs(target, {"transformers": bad}, 2, "w") == [], bad
+        assert len(s._PROBLEMS) == 1, bad
+    # a REF without columns keeps its record as before (no "columns" key: the other lanes' records do not change)
+    del s._PROBLEMS[:]
+    assert s._verify_refs(target, {"transformers": {"names": ["a"], "makes": [0]}}, 1, "w") == [
+        {"param": "transformers", "list": True, "makes": [0], "names": ["a"]}]
+
+
+def test_a_ref_with_columns_is_written_as_its_columns_words():
+    # VerifyRef's fifth argument: per entry its count then its indices (core VerifyRef.columns, `_columns_tree`); a
+    # REF without columns keeps its four arguments, and its packed cell is the empty list
+    g = _gen()
+    assert g.ref_columns_words([[0], [1, 2], []]) == [1, 0, 2, 1, 2, 0]
+    with_columns = g.ref_lines("lane", {"param": "transformers", "list": True, "makes": [0, 1], "names": ["a", "b"],
+                                        "columns": [[0], [1, 2]]})
+    assert with_columns == ['    lane.refs.append(VerifyRef(String("transformers"), True, _ints([0, 1]), '
+                            '_texts([String("a"), String("b")]), _ints([1, 0, 2, 1, 2])))']
+    plain = g.ref_lines("lane", {"param": "steps", "list": True, "makes": [0, 1], "names": []})
+    assert plain == ['    lane.refs.append(VerifyRef(String("steps"), True, _ints([0, 1]), List[String]()))']
+
+
+def test_a_named_constructor_lane_executes_the_maker_and_its_class():
+    # identity.make-union.std-minmax's form: the lane's state is made by make_union (C56) and the calls run on it, so
+    # make_union, FeatureUnion (the class it constructs) and the makes are executed; ColumnTransformer's own form
+    # with a columns REF executes it and its three makes
+    g = _gen()
+    est_rows = {"make_union": {"name": "make_union", "constructs": "FeatureUnion", "methods": []},
+                "FeatureUnion": {"name": "FeatureUnion", "methods": []},
+                "ColumnTransformer": {"name": "ColumnTransformer", "methods": []},
+                "StandardScaler": {"name": "StandardScaler", "methods": []},
+                "MinMaxScaler": {"name": "MinMaxScaler", "methods": []},
+                "MaxAbsScaler": {"name": "MaxAbsScaler", "methods": []}}
+    form = {"estimator": "make_union", "fit_method": "", "call": None, "grid": [],
+            "makes": [{"estimator": "StandardScaler"}, {"estimator": "MinMaxScaler"}],
+            "refs": [{"param": "transformers", "list": True, "makes": [0, 1], "names": []}],
+            "calls": [{"method": "fit"}, {"method": "transform", "digest": True}]}
+    lane = {"kind": 0, "own": "", "src": form, "lines": [], "gpu_only": False}
+    est, _fns = g.lane_executes(lane, est_rows, {})
+    assert est == {"make_union", "FeatureUnion", "StandardScaler", "MinMaxScaler"}
+    form = {"estimator": "ColumnTransformer", "fit_method": "fit", "call": {"method": "transform"}, "grid": [],
+            "makes": [{"estimator": "StandardScaler"}, {"estimator": "MinMaxScaler"}, {"estimator": "MaxAbsScaler"}],
+            "refs": [{"param": "transformers", "list": True, "makes": [0, 1], "names": ["std", "minmax"],
+                      "columns": [[0], [1]]}, {"param": "remainder", "list": False, "makes": [2], "names": []}]}
+    lane = {"kind": 0, "own": "", "src": form, "lines": [], "gpu_only": False}
+    est, _fns = g.lane_executes(lane, est_rows, {})
+    assert est == {"ColumnTransformer", "StandardScaler", "MinMaxScaler", "MaxAbsScaler"}
+
+
+def test_the_coverage_check_is_a_merge_check():
+    # tools/ops/merge_checks.sh runs it as its own check (read, not run: running it starts every merge check), after
+    # the verify table is compared with its inputs, and counts the lines this checker prints
+    script = (ROOT / "tools" / "ops" / "merge_checks.sh").read_text()
+    import re
+    names = re.search(r"^names=\(([^)]*)\)$", script, re.M).group(1).split()
+    assert "vcover" in names and len(names) == len(set(names))
+    assert "        vcover) echo tools/ops/check_verify_coverage.py ;;\n" in script
+    assert ("        vcover) python3 tools/ops/gen_verify_table.py --check && "
+            "python3 tools/ops/check_verify_coverage.py ;;\n") in script
+    assert "        vcover) count=$(grep -c -E '^VERIFY_(UNCOVERED|EXEMPT_[A-Z]+) |^VERIFY TABLE ' \"$log\") ;;\n" in script
+    # every prefix the count reads is one this checker (or the table's --check) prints
+    for prefix in ("VERIFY_UNCOVERED", "VERIFY_EXEMPT_STALE", "VERIFY_EXEMPT_UNKNOWN", "VERIFY_EXEMPT_DANGLING",
+                   "VERIFY_EXEMPT_BAD"):
+        assert prefix in (ROOT / "tools" / "ops" / "check_verify_coverage.py").read_text(), prefix
+    assert "VERIFY TABLE %s differs" in (ROOT / "tools" / "ops" / "gen_verify_table.py").read_text()
