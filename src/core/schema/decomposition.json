@@ -150,7 +150,7 @@
           "doc": "Only 0.0 is accepted (it is ARPACK's tolerance)."
         },
         {
-          "name": "algorithm", "type": "enum", "default": "covariance_eigh", "pack": {"word": 4},
+          "name": "algorithm", "type": "enum", "default": "randomized", "pack": {"word": 4},
           "spellings": {"covariance_eigh": 0, "jacobi": 0, "randomized": 2},
           "enum_text": "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver",
           "kind_texts": [
@@ -161,7 +161,8 @@
             "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver"
           ],
           "stage": "fit", "value": "str",
-          "doc": "'covariance_eigh' and 'jacobi' run the exact solver; 'randomized' runs the randomized SVD."
+          "doc": "'randomized' (the default, as scikit-learn's) runs the randomized SVD of Halko et al. with n_iter power iterations and n_oversamples extra vectors; 'covariance_eigh' (also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X. scikit-learn's 'arpack' is a different algorithm and is refused.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's default 'randomized' (sklearn/decomposition/_truncated_svd.py); was 'covariance_eigh'. Bits change for a default-constructed TruncatedSVD (the randomized solver is the default now)"
         },
         {
           "name": "numeric_mode", "type": "mode", "default": null,
