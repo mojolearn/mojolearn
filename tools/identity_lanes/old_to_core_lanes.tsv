@@ -1302,7 +1302,7 @@ _verify_api_estimators.py	mojolearn.IncrementalPCA.partial_fit	incremental updat
 _verify_api_estimators.py	mojolearn.IsolationForest	fit_predict, __getstate__ (apply/predict_proba/predict_with_leaves/score/staged_predict ABSENT)	IsolationForest	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.IsolationForest.decision_function	anomaly scores minus offset	identity.iforest-decision-function	EXISTING	call lane
 _verify_api_estimators.py	mojolearn.Isomap	fit	Isomap	EXISTING	fitted embedding
-_verify_api_estimators.py	mojolearn.Isomap.reconstruction_error	reconstruction error	identity.api.Isomap.reconstruction_error	NEW	call lane, no input
+_verify_api_estimators.py	mojolearn.Isomap.reconstruction_error	reconstruction error	identity.m-isomap-reconstruction-error	EXISTING	call lane, no input
 _verify_api_estimators.py	mojolearn.IsotonicRegression	fit_transform, score, transform (X one column)	IsotonicRegression	EXISTING	one_feature fixture
 _verify_api_estimators.py	mojolearn.IterativeImputer	fit	IterativeImputer	EXISTING	fitted state
 _verify_api_estimators.py	mojolearn.KBinsDiscretizer	fit_transform	KBinsDiscretizer	EXISTING	fitted edges
