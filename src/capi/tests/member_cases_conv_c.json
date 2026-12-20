@@ -31009,7 +31009,7 @@
    "calls": [
     {
      "make": {
-      "estimator": "RadiusNeighbors",
+      "estimator": "NearestNeighbors",
       "construct": [
        {
         "param": "radius",
@@ -44896,7 +44896,7 @@
    "calls": [
     {
      "make": {
-      "estimator": "RadiusNeighbors",
+      "estimator": "NearestNeighbors",
       "construct": [
        {
         "param": "radius",
@@ -45010,7 +45010,7 @@
     },
     {
      "make": {
-      "estimator": "RadiusNeighbors",
+      "estimator": "NearestNeighbors",
       "construct": [
        {
         "param": "radius",
