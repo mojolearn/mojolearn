@@ -1180,63 +1180,23 @@ def _kneighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
     var d = q[2]
     var k = q[3]
     var include_self = q[6] != 0
-    # scikit-learn's X=None query (include_self=False): each row's own entry left out of its k neighbours, so the search
-    # asks k + 1 and drops it; the reference's words when that is more than the rows
-    if not include_self and k >= n:
-        raise Error("ValueError: Expected n_neighbors < n_samples_fit, but n_neighbors = " + String(k)
-            + ", n_samples_fit = " + String(n) + ", n_samples = " + String(n))
-    var asked = k if include_self else k + 1
     var held = List[Float32]()
     var x = _x_dense(a, q, who, held)
-    var plan = _nn_plan(asked, q[5], _f(ff, 0), 1.0)
+    var plan = _nn_plan(k, q[5], _f(ff, 0), 1.0)
     var state = _nn_state(plan, x, n, d)
     var call = member_call_of(plan, state)
     try:
-        var options: List[Float64] = [Float64(asked), Float64(q[4])]
-        _nn_graph_query(plan, state, 10, x, n, d, options^)  # NB_QUERY_KNEIGHBORS_GRAPH
+        # include_self=True queries X itself (each row its own nearest neighbour); False is the method's X=None, the
+        # fitted rows each left out of its own neighbours by the member's one rule (w520-s2-audit: scikit-learn's
+        # `dup_gr_nbrs` rule and its n_neighbors < n_samples_fit refusal, cluster/neighbors_member.mojo
+        # `_member_kneighbors_self`; this function kept a copy of that drop, which left out the farthest entry where
+        # scikit-learn leaves out the first)
+        var options: List[Float64] = [Float64(k), Float64(q[4])]
+        _nn_graph_query(plan, state, 10, x if include_self else 0, n, d, options^)  # NB_QUERY_KNEIGHBORS_GRAPH
         var starts = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 6)
         var cols = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 7)
         var vals = _nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 8)
-        if include_self:
-            _keep_csr(a, String("graph"), starts.data, n, n, cols.data, vals.data, n * k)
-        else:
-            # one parallel pass over the rows: row i keeps its k + 1 neighbours but its own id (the farthest when the
-            # row is not among them: a tie at distance 0 with another row), in order
-            var indptr = List[Int32](length=n + 1, fill=Int32(0))
-            var kept_cols = List[Int32](length=max(n * k, 1), fill=Int32(0))
-            var kept_vals = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
-            var ip = _I32P(unsafe_from_address=Int(indptr.unsafe_ptr()))
-            var kc = _I32P(unsafe_from_address=Int(kept_cols.unsafe_ptr()))
-            var kv = _F32P(unsafe_from_address=Int(kept_vals.unsafe_ptr()))
-            var sc = _I32P(unsafe_from_address=cols.data)
-            var sv = _F32P(unsafe_from_address=vals.data)
-            var tasks = max(host_predict_task_count_work(n, n * asked), 1)
-            var chunk = host_predict_chunk(n, tasks)
-
-            def _drop(t: Int) {imm ip, imm kc, imm kv, imm sc, imm sv, imm n, imm k, imm asked, imm chunk}:
-                var lo = t * chunk
-                var hi = min(lo + chunk, n)
-                for i in range(lo, hi):  # graph function: this task's rows
-                    ip.unsafe_store(i + 1, Int32((i + 1) * k))
-                    var skip = asked - 1
-                    for j in range(asked):  # graph function: the row's k + 1 neighbours, nearest first
-                        if Int(sc.unsafe_load(i * asked + j)) == i:
-                            skip = j
-                            break
-                    var w = i * k
-                    for j in range(asked):  # graph function: the row's neighbours but its own
-                        if j != skip:
-                            kc.unsafe_store(w, sc.unsafe_load(i * asked + j))
-                            kv.unsafe_store(w, sv.unsafe_load(i * asked + j))
-                            w += 1
-
-            if tasks <= 1:
-                _drop(0)
-            else:
-                host_parallelize(_drop, tasks)
-            _keep_csr(a, String("graph"), Int(indptr.unsafe_ptr()), n, n, Int(kept_cols.unsafe_ptr()),
-                      Int(kept_vals.unsafe_ptr()), n * k)
-            _ = len(indptr) + len(kept_cols) + len(kept_vals)
+        _keep_csr(a, String("graph"), starts.data, n, n, cols.data, vals.data, n * k)
     finally:
         member_free(plan, call)
     _ = len(held)  # X, read by the state until its free above

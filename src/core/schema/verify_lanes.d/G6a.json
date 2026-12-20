@@ -635,7 +635,7 @@
    "function": "knn_graph", "values": [{"key": "n_neighbors", "kind": "int", "integer": 3}, {"key": "method", "kind": "str", "text": "exact"}],
    "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75, 1.25, 0.5, -1.5, -0.5, 1.75, 0.375, 2.0, -0.75, 0.625, -1.25, 0.25, 1.5]}]},
   {"lane": "identity.neighbors.kneighbors-graph-fn", "profile": "identity",
-   "note": "w520-s2: neighbors.kneighbors_graph(X, 3, mode='distance') (include_self=False, scikit-learn's default): the NearestNeighbors member's kneighbors_graph query of n_neighbors + 1 with each row's own entry dropped (x_neighbors/graph_fn_entry.mojo op 15); covers NearestNeighbors.kneighbors_graph's body.",
+   "note": "w520-s2: neighbors.kneighbors_graph(X, 3, mode='distance') (include_self=False, scikit-learn's default): the NearestNeighbors member's kneighbors_graph(X=None) (x_neighbors/graph_fn_entry.mojo op 15): the fitted rows searched for n_neighbors + 1, each row's own entry left out by scikit-learn's rule (w520-s2-audit); covers NearestNeighbors.kneighbors_graph's body and its X=None form.",
    "function": "kneighbors_graph", "values": [{"key": "n_neighbors", "kind": "int", "integer": 3}, {"key": "mode", "kind": "str", "text": "distance"}],
    "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75, 1.25, 0.5, -1.5, -0.5, 1.75, 0.375, 2.0, -0.75, 0.625, -1.25, 0.25, 1.5]}]},
   {"lane": "identity.neighbors.radius-neighbors-graph-fn", "profile": "identity",
