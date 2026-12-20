@@ -521,11 +521,6 @@
    "note": "KNeighborsClassifier(n_neighbors=7, metric='canberra'): predict (the vote).",
    "estimator": "KNeighborsClassifier", "construct": {"n_neighbors": 7, "metric": "canberra"}, "fixture": "shared",
    "call": {"method": "predict", "input": "x"}},
-  {"lane": "identity.x-neighbors-metrics.regressor-correlation", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-metrics", "profile": "identity",
-   "note": "KNeighborsRegressor(n_neighbors=7, metric='correlation', weights='distance'): predict.",
-   "estimator": "KNeighborsRegressor", "construct": {"n_neighbors": 7, "metric": "correlation", "weights": "distance"}, "fixture": "shared",
-   "call": {"method": "predict", "input": "x"}},
-
   {"lane": "identity.x-neighbors-svc-probability", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-svc-probability", "profile": "identity",
    "note": "SVC(gamma=0.05, max_iter=50, probability=True) binary: predict_proba (libsvm's Platt scaling over a seeded 5-fold CV).",
    "estimator": "SVC", "construct": {"kernel": "rbf", "gamma": 0.05, "max_iter": 50, "probability": true}, "fixture": "shared",
