@@ -27180,3 +27180,22 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move (no kernel or ordinary class changed). The two schema lanes became
   identity.cover2.{standard,minmax}-scaler.save-load and their `.cpu` twins.
 - Recoverable at: `3bbc008275` (the branch base). No patch: not an experiment.
+
+## PARAMETER SPELLINGS removed for scikit-learn 1.9 (2026-12-20, lane w520-s1)
+
+- What they were: keyword values and keywords of the linear models that scikit-learn 1.9 does not have, or that named
+  the same body twice: `Ridge(normalize=)` (always refused; scikit-learn removed it in 1.2) and `Ridge(solver='eig')`
+  (a second spelling of the default 'auto'); `LogisticRegression(solver='qn')` (cuML's name of the one solver, now
+  'lbfgs'); `ElasticNet(solver=)` and `Lasso(solver=)` (cuML's keyword: 'auto' and 'cd' both chose coordinate
+  descent, 'qn' was refused); `LassoCV(n_alphas=)` and `ElasticNetCV(n_alphas=)` (removed by scikit-learn 1.9:
+  `alphas` takes the count); the `Y` spelling of `y` in `PLSRegression.fit`, `transform` and `inverse_transform`
+  and in `PLSCanonical` / `CCA` (`fit(X, y)` in scikit-learn 1.9); and `LogisticRegressionCV(solver='newton-cg' /
+  'newton-cholesky')`, which ran L-BFGS under those names (now refused by name).
+- Why removed (Andrew, 2026-12-20: "I DO NOT WANT DUPLICATES"; "Parameters are what people expect"): one spelling per
+  setting, scikit-learn's; a parameter is never silently replaced by another algorithm.
+- What replaces each: `Ridge(solver='auto')` (the default); `LogisticRegression(solver='lbfgs')` (the default);
+  `ElasticNet` / `Lasso` without `solver` (coordinate descent, as before); `LassoCV(alphas=<count>)`;
+  `PLS*.fit(X, y)`; `LogisticRegressionCV(solver='lbfgs')`.
+- Bits: none of these spellings changed a kernel. The defaults that changed with them do (LogisticRegression
+  max_iter 100 and its penalty taken from l1_ratio, ElasticNet / Lasso tol 1e-4): every column changes together.
+- Recoverable at: `064887f131` (the branch base). No patch: not an experiment.
