@@ -173,7 +173,7 @@ def test_the_publish_gate_wants_the_fast_files_covered_on_both_gpus_by_any_check
     def table(column, *names, sha=SHA, verdict="passed"):
         VT.write_table(dest, {("native", n): _row(n, verdict) for n in names}, VT.column_table(column), sha=sha,
                        column=column, gpu="g", driver="d")
-    gate = lambda cols=("cpu", "cuda", "ptx", "hip"): VT.release_fast_gate(tmp_path, SHA, cols, tier)  # noqa: E731
+    gate = lambda cols=("cpu", "cuda", "hip"): VT.release_fast_gate(tmp_path, SHA, cols, tier)  # noqa: E731
     assert [p.split(":")[0] for p in gate()] == ["device sm_80_fast", "device gfx942_fast"]
     assert "gate-nvidia" in gate()[0] and "gate-amd" in gate()[1]
     assert gate(("cpu", "metal")) == []                 # neither GPU vendor named
