@@ -27214,7 +27214,7 @@ each marker now live. Nothing here was deleted or rewritten.
   not pass on is refused in words; ARIMA's predict with regressors runs on one device (the function refused it).
 - Verify: the 23 driver lanes of src/core/schema/verify_lanes.d/multi_gpu_drivers.json became the estimators' own
   calls with `devices` set, and a lane was added for every function that had only its own function lane (the
-  predictions, the shard drivers, cross-validation): 46 lanes, each rerun by the multi-driver check with two ranks.
+  predictions, the shard drivers, cross-validation): 42 lanes, each rerun by the multi-driver check with two ranks.
   identity.psd-boosting-reg (a duplicate) was deleted and identity.psd-gram-pca became distributed.driver_gram_pca.
   The three fault arms of the deleted entries were re-aimed at the new drivers.
 - Bits: the same drivers, partitions and join orders; a merged name gives the bits the deleted name gave on the same
