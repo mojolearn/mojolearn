@@ -185,7 +185,7 @@ def positional_keywords(m):
 
 def constructor_of(e):
     """(class name, method name) of a named constructor (C56: manifest "constructs" / "constructor"; the entry
-    "BpeTokenizer.from_ranks_file" makes a BpeTokenizer), or None: a template emits it as the class's static
+    "BpeTokenizer.from_files" makes a BpeTokenizer), or None: a template emits it as the class's static
     constructor (Python a classmethod) that makes the state by the ENTRY's name and wraps it as the class."""
     if not e.get("constructs"):
         return None

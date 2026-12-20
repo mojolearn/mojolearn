@@ -450,16 +450,17 @@ def test_admit_output_of_an_unknown_kind_is_left():
 
 
 def test_named_constructor_is_a_classmethod_of_its_class():
-    tok = estimator("BpeTokenizer", role="spec", methods=[])
-    ctor = estimator("BpeTokenizer.from_ranks_file", role="spec", constructs="BpeTokenizer",
-                     constructor="from_ranks_file", methods=[],
+    trainer = estimator("LanguageModelTrainer", role="spec", methods=[])
+    ctor = estimator("LanguageModelTrainer.from_checkpoint", role="spec", constructs="LanguageModelTrainer",
+                     constructor="from_checkpoint", methods=[],
                      params=[param("path", None, value="str", required=True, path="read")])
-    text = estimators_text(manifest(tok, ctor))
-    assert "    @classmethod\n    def from_ranks_file(cls, path):" in text
-    assert ("return cls._construct_named(b'BpeTokenizer.from_ranks_file', (path,), _C_BpeTokenizer_from_ranks_fileD, "
-            "_C_BpeTokenizer_from_ranks_fileS)") in text
-    assert "_C_BpeTokenizer_from_ranks_fileS = ((b'path', '', 'path'),)" in text
-    assert "'BpeTokenizer.from_ranks_file'" not in text.split("ESTIMATORS = ")[1].split("\n")[0]
+    text = estimators_text(manifest(trainer, ctor))
+    assert "    @classmethod\n    def from_checkpoint(cls, path):" in text
+    assert ("return cls._construct_named(b'LanguageModelTrainer.from_checkpoint', (path,), "
+            "_C_LanguageModelTrainer_from_checkpointD, "
+            "_C_LanguageModelTrainer_from_checkpointS)") in text
+    assert "_C_LanguageModelTrainer_from_checkpointS = ((b'path', '', 'path'),)" in text
+    assert "'LanguageModelTrainer.from_checkpoint'" not in text.split("ESTIMATORS = ")[1].split("\n")[0]
 
 
 def test_python_flags_call_the_flag_method_in_pythons_order():

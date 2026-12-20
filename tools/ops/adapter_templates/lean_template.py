@@ -58,7 +58,7 @@ plan.build_plans; this template reads no manifest entry itself), including
   - THE CORE FORMS (lane adapters-thin, plan.py): the list form of a method, a container attribute, a function output
     the core cuts or lists and digest(value) as one TREE are answered / sent through the runtime's one nested RESULT
     reader and one tree packer; this template emits no cut, no container and no structure encoder;
-  - named constructors (C56: `BpeTokenizer.fromRanksFile`, in Generated/Constructors.lean);
+  - named constructors (C56: `BpeTokenizer.fromFiles`, in Generated/Constructors.lean);
   - Python's protocol methods: `size` (__len__), `items` (__iter__), `get` (__getitem__), `contains`, `call`, and a
     `ForIn IO` instance over `get` where the manifest marks both __len__ and __getitem__;
   - scalar method arguments (steps / h / start / end) as keywords by name (capi/mojolearn_core.h: "scalars travel as
@@ -526,7 +526,7 @@ def lean_offered(plans):
         why = lean_estimator_reason(e)
         name = e["name"]
         if why is None and e["constructs"]:
-            # C56: a named constructor ("BpeTokenizer.from_ranks_file") is no type of its own: a static constructor
+            # C56: a named constructor ("BpeTokenizer.from_files") is no type of its own: a static constructor
             # of its class (`constructors_text`, Generated/Constructors.lean), judged there against the class
             try:
                 cls, ctor = e["constructs"]
@@ -1195,8 +1195,8 @@ def part_header(what):
 
 def constructors_text(estimators, eparts):
     """(Generated/Constructors.lean, left): every named constructor (C56) as a static constructor in its class's
-    namespace (`BpeTokenizer.fromRanksFile`): its own `<Name>Params` and ONE construction by the entry's name
-    ("BpeTokenizer.from_ranks_file"), wrapped as the class. A constructor of a class Lean does not offer, or whose name
+    namespace (`BpeTokenizer.fromFiles`): its own `<Name>Params` and ONE construction by the entry's name
+    ("BpeTokenizer.from_files"), wrapped as the class. A constructor of a class Lean does not offer, or whose name
     meets a name of the class's namespace, is left out with its reason."""
     classes = {e["name"]: e for e in estimators if not e.get("named_ctor")}
     out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,

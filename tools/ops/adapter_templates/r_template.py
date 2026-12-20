@@ -474,7 +474,7 @@ def default_doc(p):
 
 def constructor_name(e):
     """The R function of an estimator: its snake name; a named constructor (C56, offer.constructor_of:
-    BpeTokenizer.from_ranks_file) is `<class>_<method>` (bpe_tokenizer_from_ranks_file), R's form of a static
+    BpeTokenizer.from_files) is `<class>_<method>` (bpe_tokenizer_from_files), R's form of a static
     constructor."""
     named = e["constructs"]
     if named:

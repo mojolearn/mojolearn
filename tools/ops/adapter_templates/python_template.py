@@ -915,7 +915,7 @@ def python_offered(plans):
                 raise Refused("it makes a %s, which this package does not offer" % cls_name)
             check_signature(c["params"])
             if "." in c["name"]:
-                # "<Class>.<method>": a classmethod of the class (BpeTokenizer.from_ranks_file)
+                # "<Class>.<method>": a classmethod of the class (BpeTokenizer.from_files)
                 identifier(method, "the constructor")
                 if method in {def_name(m) for m in target["offered_methods"]} or (
                         method in RUNTIME_METHODS and method != "load"

@@ -560,7 +560,7 @@ def julia_offered(plans):
         named = e["constructs"]
         if named:
             # lane wire-gen (C56): a named constructor ("BpeTokenizer.from_files") is no type of its own: the
-            # generic `from_ranks_file(::Type{BpeTokenizer}; ...)` (`named_constructor`); its Julia name by the name
+            # generic `from_files(::Type{BpeTokenizer}; ...)` (`named_constructor`); its Julia name by the name
             # rule (named_core: the core's)
             ctor = identifier(named[1], "method")
             try:
