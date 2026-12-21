@@ -1,18 +1,27 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE IMPURITY IMPORTANCES FROM THE EXPORTED SPLIT GAINS (lane w520-s4a): the forest and tree members'
-feature_importances_, computed at the first read from the arrays every fit already exports (ensemble/
-forest_member_run.mojo `_lazy_importances`), so no fit pays for them: the export's node loop writes each split node's
-`gain` (the soft binary64 bits of its best metric times its instance count, `forest_export_gain`, in the loop that
-writes colid and the counts), and this body folds them per tree and over the forest.
+"""THE IMPURITY IMPORTANCES, ONE BODY (lane w520-s4a; one body for every column and caller since lane w610a): the
+forest and tree members' feature_importances_, the fit-time importance pass of the host column (ensemble/host/
+importance.mojo `rf_host_importance`) and of the device column (ensemble/randomforest.mojo
+`compute_feature_importances_host`) all fold through the helpers below, so the arithmetic is written once and every
+column computes the same words.
 
-THE ARITHMETIC is `compute_feature_importances_host` (ensemble/randomforest.mojo, `randomforest.cu:799-860`) and its
-host twin `rf_host_importance` (ensemble/host/importance.mojo), statement for statement, over the exported arrays in
-place of the fit's sparse trees: per tree a finite and an infinite accumulator (a node's positive finite contribution,
-or a count of +inf contributions; any +inf in the tree makes the infinite one the tree's), the tree's vector
-normalized to sum 1 and added to the forest's, a tree with no nodes or a non-positive root count skipped, the forest's
-vector normalized (all zeros when its total is not positive). Soft binary64 throughout, so every column computes the
-same words. GPU-free and allocation-light: one pass over the nodes, once per model (the member keeps the answer)."""
+THE ARITHMETIC is `compute_feature_importances_host` (`randomforest.cu:799-860`): a split node's contribution is its
+`gain` (`forest_export_gain`: the soft binary64 product of its best metric and its instance count); per tree a finite
+and an infinite accumulator (a node's positive finite contribution, or a count of +inf contributions; any +inf in the
+tree makes the infinite one the tree's: `importance_node_add`), the tree's vector normalized to sum 1 and added to the
+forest's (`importance_tree_close`), a tree with no nodes or a non-positive root count skipped, the forest's vector
+normalized, all zeros when its total is not positive (`importance_forest_word`). Soft binary64 throughout. This is
+scikit-learn's definition (`_tree.pyx` `compute_feature_importances`: each split's weighted impurity decrease
+`w_n imp_n - w_l imp_l - w_r imp_r`, summed per feature, normalized per tree, averaged over the forest and normalized),
+since a node's best metric is its impurity decrease `imp_n - (w_l / w_n) imp_l - (w_r / w_n) imp_r` and the
+contribution multiplies it back by the node's count.
+
+THE MEMBER's feature_importances_ (`forest_importances_from_gains`) is computed at the first read from the arrays
+every fit already exports (ensemble/forest_member_run.mojo `_lazy_importances`): the export's node loop writes each
+split node's gain in the loop that writes colid and the counts; this body folds them. GPU-free and allocation-light:
+one pass over the nodes, once per model (the member keeps the answer)."""
+from std.memory import bitcast
 from core.soft_f64 import (
     SF64_INF, SF64_ONE, sf64_add, sf64_div, sf64_from_f32, sf64_from_int, sf64_gt, sf64_mul, sf64_to_f32,
 )
@@ -21,8 +30,82 @@ from core.soft_f64 import (
 @always_inline
 def forest_export_gain(metric: Float32, instance_count: Int) -> UInt64:
     """A split node's contribution, `BestMetric() * InstanceCount()` as `compute_feature_importances_host` forms it
-    (`:832`): the export writes it in its node loop, 0 for a leaf."""
+    (`:832`): the export writes it in its node loop, 0 for a leaf; the fit-time passes form it in theirs."""
     return sf64_mul(sf64_from_f32(metric), sf64_from_int(instance_count))
+
+
+@always_inline
+def forest_export_gain_of[dtype: DType](metric: Scalar[dtype], instance_count: Int) -> UInt64:
+    """`forest_export_gain` for a node whose metric is held as `dtype` (the device column's sparse tree nodes):
+    a float32 metric exactly as the export forms it, a float64 one by its bits."""
+    comptime if dtype == DType.float32:
+        return forest_export_gain(Float32(metric), instance_count)
+    else:
+        return sf64_mul(bitcast[DType.uint64](Float64(metric)), sf64_from_int(instance_count))
+
+
+@always_inline
+def importance_node_add(mut finite: List[UInt64], mut infinite: List[UInt64], c: Int, contribution: UInt64) -> Bool:
+    """One split node's contribution to its tree's accumulators (`randomforest.cu:820-837`): a +inf contribution
+    counts one in `infinite` and returns True; a positive finite one is added to `finite`; anything else (zero,
+    negative, NaN, -inf) adds nothing."""
+    if contribution == SF64_INF:
+        infinite[c] = sf64_add(infinite[c], SF64_ONE)
+        return True
+    if (contribution & SF64_INF) != SF64_INF and sf64_gt(contribution, UInt64(0)):
+        finite[c] = sf64_add(finite[c], contribution)
+    return False
+
+
+@always_inline
+def importance_tree_reset(mut finite: List[UInt64], mut infinite: List[UInt64], features: Int):
+    """A tree's accumulators zeroed (`randomforest.cu:806-808`), reused across the trees: no allocation a tree."""
+    for c in range(features):  # small-loop(the features)
+        finite[c] = UInt64(0)
+        infinite[c] = UInt64(0)
+
+
+@always_inline
+def importance_tree_close(
+    finite: List[UInt64], infinite: List[UInt64], has_infinite: Bool, features: Int,
+    mut accumulated: List[UInt64], mut share: List[UInt64],
+) -> Bool:
+    """The tree's chosen vector normalized to sum 1 into `share` and added to the forest's `accumulated`
+    (`randomforest.cu:838-850`); False (nothing added, `share` untouched) when its total is not positive."""
+    var total = UInt64(0)
+    for c in range(features):  # small-loop(the features)
+        total = sf64_add(total, infinite[c] if has_infinite else finite[c])
+    if not sf64_gt(total, UInt64(0)):
+        return False
+    for c in range(features):  # small-loop(the features)
+        share[c] = sf64_div(infinite[c] if has_infinite else finite[c], total)
+        accumulated[c] = sf64_add(accumulated[c], share[c])
+    return True
+
+
+@always_inline
+def importance_forest_total(accumulated: List[UInt64], features: Int) -> UInt64:
+    """The forest accumulator's sum (`randomforest.cu:853-857`)."""
+    var total = UInt64(0)
+    for c in range(features):  # small-loop(the features)
+        total = sf64_add(total, accumulated[c])
+    return total
+
+
+@always_inline
+def importance_forest_word(accumulated: List[UInt64], c: Int, total: UInt64) -> UInt64:
+    """Feature `c`'s normalized importance word, 0 when the forest's total is not positive (`:858-866`)."""
+    return sf64_div(accumulated[c], total) if sf64_gt(total, UInt64(0)) else UInt64(0)
+
+
+@always_inline
+def importance_narrow[dtype: DType](word: UInt64) -> Scalar[dtype]:
+    """A soft binary64 importance word as the caller's float type: float32 by the soft rounding every column uses
+    (`sf64_to_f32`), float64 by its bits."""
+    comptime if dtype == DType.float32:
+        return Scalar[dtype](sf64_to_f32(word))
+    else:
+        return Scalar[dtype](bitcast[DType.float64](word))
 
 
 def forest_importances_from_gains(
@@ -39,14 +122,13 @@ def forest_importances_from_gains(
     var accumulated = List[UInt64](length=features, fill=UInt64(0))
     var finite = List[UInt64](length=features, fill=UInt64(0))
     var infinite = List[UInt64](length=features, fill=UInt64(0))
+    var share = List[UInt64](length=features, fill=UInt64(0))
     for t in range(trees):  # driver-loop: over the fitted trees
         var lo = Int(offsets[t])
         var hi = Int(offsets[t + 1])
         if lo == hi or counts[lo] <= 0:
             continue
-        for c in range(features):  # small-loop(the features: the tree's accumulators zeroed)
-            finite[c] = UInt64(0)
-            infinite[c] = UInt64(0)
+        importance_tree_reset(finite, infinite, features)
         var has_infinite = False
         for j in range(lo, hi):  # small-loop(the tree's nodes)
             if left[j] == -1:
@@ -55,23 +137,11 @@ def forest_importances_from_gains(
             if c < 0 or c >= features:
                 raise Error("RuntimeError: mojolearn: a split node names column " + String(c) + " of "
                     + String(features))
-            var contribution = gains[j]
-            if contribution == SF64_INF:
-                infinite[c] = sf64_add(infinite[c], SF64_ONE)
+            if importance_node_add(finite, infinite, c, gains[j]):
                 has_infinite = True
-            elif (contribution & SF64_INF) != SF64_INF and sf64_gt(contribution, UInt64(0)):
-                finite[c] = sf64_add(finite[c], contribution)
-        var total = UInt64(0)
-        for c in range(features):  # small-loop(the features)
-            total = sf64_add(total, infinite[c] if has_infinite else finite[c])
-        if sf64_gt(total, UInt64(0)):
-            for c in range(features):  # small-loop(the features)
-                accumulated[c] = sf64_add(accumulated[c], sf64_div(infinite[c] if has_infinite else finite[c], total))
-    var total = UInt64(0)
-    for c in range(features):  # small-loop(the features)
-        total = sf64_add(total, accumulated[c])
+        _ = importance_tree_close(finite, infinite, has_infinite, features, accumulated, share)
+    var total = importance_forest_total(accumulated, features)
     var out = List[Float32](length=features, fill=Float32(0))
-    if sf64_gt(total, UInt64(0)):
-        for c in range(features):  # small-loop(the features)
-            out[c] = sf64_to_f32(sf64_div(accumulated[c], total))
+    for c in range(features):  # small-loop(the features)
+        out[c] = sf64_to_f32(importance_forest_word(accumulated, c, total))
     return out^
