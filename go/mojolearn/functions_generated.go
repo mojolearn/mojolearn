@@ -9014,6 +9014,102 @@ func VerificationModelDeviceNone() Option { return With("device", None()) }
 // VerificationModelNoSidecar sets no_sidecar: Do not compare against <path>.verify.json. Default: False.
 func VerificationModelNoSidecar(v bool) Option { return With("no_sidecar", Bool(v)) }
 
+var fnNeighborsKneighborsGraph = &function{path: "neighbors.kneighbors_graph"}
+
+// NeighborsKneighborsGraph is neighbors.kneighbors_graph: The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
+// Its arrays: x (F32, or a *CSR).
+// Its options: NeighborsKneighborsGraphNNeighbors, NeighborsKneighborsGraphMode, NeighborsKneighborsGraphMetric, NeighborsKneighborsGraphP, NeighborsKneighborsGraphMetricParams, NeighborsKneighborsGraphIncludeSelf, NeighborsKneighborsGraphNJobs, NeighborsKneighborsGraphNumericMode, NeighborsKneighborsGraphDevice.
+// It returns the function's outputs by name: graph (data).
+func NeighborsKneighborsGraph(x Array, opts ...Option) (Outputs, error) {
+	return fnNeighborsKneighborsGraph.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// NeighborsKneighborsGraphNNeighbors sets n_neighbors: Neighbors per row; below the number of rows when include_self is False. Required.
+func NeighborsKneighborsGraphNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+
+// NeighborsKneighborsGraphMode sets mode: 'connectivity' stores 1.0 for every neighbour, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'connectivity'.
+func NeighborsKneighborsGraphMode(v string) Option { return With("mode", Str(v)) }
+
+// NeighborsKneighborsGraphMetric sets metric: Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product'. Default: 'minkowski'.
+func NeighborsKneighborsGraphMetric(v string) Option { return With("metric", Str(v)) }
+
+// NeighborsKneighborsGraphP sets p: Minkowski exponent, read by metric='minkowski' (or 'lp'). Default: 2.0.
+func NeighborsKneighborsGraphP(v float64) Option { return With("p", Float(v)) }
+
+// NeighborsKneighborsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility: None or an empty dict. Default: None.
+func NeighborsKneighborsGraphMetricParams(v Value) Option { return With("metric_params", v) }
+
+// NeighborsKneighborsGraphIncludeSelf sets include_self: Whether each row is its own first neighbour (at distance 0). Default: False.
+func NeighborsKneighborsGraphIncludeSelf(v bool) Option { return With("include_self", Bool(v)) }
+
+// NeighborsKneighborsGraphNJobs sets n_jobs: Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says. Default: None.
+func NeighborsKneighborsGraphNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// NeighborsKneighborsGraphNJobsNone sets n_jobs to None.
+func NeighborsKneighborsGraphNJobsNone() Option { return With("n_jobs", None()) }
+
+// NeighborsKneighborsGraphNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func NeighborsKneighborsGraphNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// NeighborsKneighborsGraphNumericModeNone sets numeric_mode to None.
+func NeighborsKneighborsGraphNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// NeighborsKneighborsGraphDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NeighborsKneighborsGraphDevice(v string) Option { return With("device", Str(v)) }
+
+// NeighborsKneighborsGraphDeviceNone sets device to None.
+func NeighborsKneighborsGraphDeviceNone() Option { return With("device", None()) }
+
+var fnNeighborsRadiusNeighborsGraph = &function{path: "neighbors.radius_neighbors_graph"}
+
+// NeighborsRadiusNeighborsGraph is neighbors.radius_neighbors_graph: The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
+// Its arrays: x (F32, or a *CSR).
+// Its options: NeighborsRadiusNeighborsGraphRadius, NeighborsRadiusNeighborsGraphMode, NeighborsRadiusNeighborsGraphMetric, NeighborsRadiusNeighborsGraphP, NeighborsRadiusNeighborsGraphMetricParams, NeighborsRadiusNeighborsGraphIncludeSelf, NeighborsRadiusNeighborsGraphNJobs, NeighborsRadiusNeighborsGraphNumericMode, NeighborsRadiusNeighborsGraphDevice.
+// It returns the function's outputs by name: graph (data).
+func NeighborsRadiusNeighborsGraph(x Array, opts ...Option) (Outputs, error) {
+	return fnNeighborsRadiusNeighborsGraph.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// NeighborsRadiusNeighborsGraphRadius sets radius: Largest distance kept; positive and finite. Required.
+func NeighborsRadiusNeighborsGraphRadius(v float64) Option { return With("radius", Float(v)) }
+
+// NeighborsRadiusNeighborsGraphMode sets mode: 'connectivity' stores 1.0 for every neighbour, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'connectivity'.
+func NeighborsRadiusNeighborsGraphMode(v string) Option { return With("mode", Str(v)) }
+
+// NeighborsRadiusNeighborsGraphMetric sets metric: Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp'. Default: 'minkowski'.
+func NeighborsRadiusNeighborsGraphMetric(v string) Option { return With("metric", Str(v)) }
+
+// NeighborsRadiusNeighborsGraphP sets p: Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1. Default: 2.0.
+func NeighborsRadiusNeighborsGraphP(v float64) Option { return With("p", Float(v)) }
+
+// NeighborsRadiusNeighborsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility: None or an empty dict. Default: None.
+func NeighborsRadiusNeighborsGraphMetricParams(v Value) Option { return With("metric_params", v) }
+
+// NeighborsRadiusNeighborsGraphIncludeSelf sets include_self: Whether each row is its own neighbour (at distance 0). Default: False.
+func NeighborsRadiusNeighborsGraphIncludeSelf(v bool) Option {
+	return With("include_self", Bool(v))
+}
+
+// NeighborsRadiusNeighborsGraphNJobs sets n_jobs: Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says. Default: None.
+func NeighborsRadiusNeighborsGraphNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// NeighborsRadiusNeighborsGraphNJobsNone sets n_jobs to None.
+func NeighborsRadiusNeighborsGraphNJobsNone() Option { return With("n_jobs", None()) }
+
+// NeighborsRadiusNeighborsGraphNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func NeighborsRadiusNeighborsGraphNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// NeighborsRadiusNeighborsGraphNumericModeNone sets numeric_mode to None.
+func NeighborsRadiusNeighborsGraphNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// NeighborsRadiusNeighborsGraphDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NeighborsRadiusNeighborsGraphDevice(v string) Option { return With("device", Str(v)) }
+
+// NeighborsRadiusNeighborsGraphDeviceNone sets device to None.
+func NeighborsRadiusNeighborsGraphDeviceNone() Option { return With("device", None()) }
+
 var fnNeuralopsGcnConv = &function{path: "neuralops.gcn_conv"}
 
 // NeuralopsGcnConv is neuralops.gcn_conv: Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.

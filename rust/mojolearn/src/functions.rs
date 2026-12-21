@@ -23762,6 +23762,191 @@ pub mod model_selection {
 
 }
 
+/// The public module `neighbors`.
+pub mod neighbors {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
+    ///
+    /// Its outputs: `graph` (data). Optional arguments through [`KneighborsGraph`].
+    pub fn kneighbors_graph<'a>(x: impl Into<ArrayRef<'a>>, n_neighbors: i64) -> KneighborsGraph<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.value(c"n_neighbors", Value::Int(n_neighbors));
+        KneighborsGraph { call }
+    }
+
+    /// The call of [`kneighbors_graph`]: its optional arguments, then [`KneighborsGraph::call`].
+    #[must_use]
+    pub struct KneighborsGraph<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> KneighborsGraph<'a> {
+        /// 'connectivity' stores 1.0 for every neighbour, 'distance' its distance (default `'connectivity'`).
+        pub fn mode(mut self, mode: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"mode", Value::Text(mode.to_owned()));
+            self
+        }
+
+        /// Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance (default `'minkowski'`).
+        pub fn metric(mut self, metric: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"metric", Value::Text(metric.to_owned()));
+            self
+        }
+
+        /// Minkowski exponent, read by metric='minkowski' (or 'lp') (default `2.0`).
+        pub fn p(mut self, p: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"p", Value::Float(p));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility: None or an empty dict (default `None`).
+        pub fn metric_params(mut self, metric_params: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"metric_params", metric_params.into());
+            self
+        }
+
+        /// Whether each row is its own first neighbour (at distance 0) (default `False`).
+        pub fn include_self(mut self, include_self: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"include_self", Value::Bool(include_self));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says (default `None`).
+        pub fn n_jobs(mut self, n_jobs: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KNEIGHBORS_GRAPH)
+        }
+    }
+
+    static F_KNEIGHBORS_GRAPH: FunctionCell = FunctionCell::new(c"neighbors.kneighbors_graph");
+
+    /// The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
+    ///
+    /// Its outputs: `graph` (data). Optional arguments through [`RadiusNeighborsGraph`].
+    pub fn radius_neighbors_graph<'a>(x: impl Into<ArrayRef<'a>>, radius: f64) -> RadiusNeighborsGraph<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.value(c"radius", Value::Float(radius));
+        RadiusNeighborsGraph { call }
+    }
+
+    /// The call of [`radius_neighbors_graph`]: its optional arguments, then [`RadiusNeighborsGraph::call`].
+    #[must_use]
+    pub struct RadiusNeighborsGraph<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RadiusNeighborsGraph<'a> {
+        /// 'connectivity' stores 1.0 for every neighbour, 'distance' its distance (default `'connectivity'`).
+        pub fn mode(mut self, mode: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"mode", Value::Text(mode.to_owned()));
+            self
+        }
+
+        /// Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance (default `'minkowski'`).
+        pub fn metric(mut self, metric: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"metric", Value::Text(metric.to_owned()));
+            self
+        }
+
+        /// Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1 (default `2.0`).
+        pub fn p(mut self, p: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"p", Value::Float(p));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility: None or an empty dict (default `None`).
+        pub fn metric_params(mut self, metric_params: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"metric_params", metric_params.into());
+            self
+        }
+
+        /// Whether each row is its own neighbour (at distance 0) (default `False`).
+        pub fn include_self(mut self, include_self: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"include_self", Value::Bool(include_self));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says (default `None`).
+        pub fn n_jobs(mut self, n_jobs: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RADIUS_NEIGHBORS_GRAPH)
+        }
+    }
+
+    static F_RADIUS_NEIGHBORS_GRAPH: FunctionCell = FunctionCell::new(c"neighbors.radius_neighbors_graph");
+
+}
+
 /// The public module `neuralops`.
 pub mod neuralops {
     #[allow(unused_imports)]

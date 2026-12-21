@@ -9,7 +9,7 @@ from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
     NativeArchivePlan, ArchiveClass, archive_count, archive_f64, archive_i64, archive_text_points, archive_text,
     archive_lower, archive_shape_saved, archive_dims, archive_ancestry, archive_mode, _archive_words_i64,
-    archive_exact, archive_rank,
+    archive_exact, archive_rank, archive_has,
 )
 from core.host_finite_scan import host_finite_status
 from core.host_archive_impl import host_archive_unique_i32
@@ -69,6 +69,14 @@ def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     plan.reals = [p]
     plan.blocks = [index, -1]
     if kind == 0:
+        # w520-s2: NearestNeighbors' radius (radius_neighbors' default), reals[1] when the file holds it (files of
+        # before have none: the loaded model keeps the constructor's default)
+        if archive_has(members, "radius"):
+            var saved_radius = archive_count(members, "radius", "<f8", 1)
+            var r = archive_f64(members[saved_radius], 0)
+            if not isfinite(r) or not (r > 0.0):
+                raise Error("saved NearestNeighbors radius must be positive and finite")
+            plan.reals.append(r)
         return plan^
     var outputs = plan.ints[5]
     var y = archive_shape_saved(members, "y_cols", "<i4" if kind == 1 else "<f4", archive_dims(outputs, n))

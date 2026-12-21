@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(55167587563820844LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(776765880862964402LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -7930,6 +7930,66 @@ inline std::string model(const model_params &params = model_params(), const Keyw
 }
 
 } // namespace verification
+
+namespace neighbors {
+
+/// The parameters of kneighbors_graph (Python's names); a field left unset is not sent: the core's default applies.
+struct kneighbors_graph_params {
+    std::optional<Value> n_neighbors;  ///< int, required: Neighbors per row; below the number of rows when include_self is False.
+    std::optional<Value> mode;  ///< str, default 'connectivity': 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
+    std::optional<Value> metric;  ///< str, default 'minkowski': Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance.
+    std::optional<Value> p;  ///< float, default 2.0: Minkowski exponent, read by metric='minkowski' (or 'lp').
+    std::optional<Value> metric_params;  ///< dict or None, default None: Accepted for scikit-learn compatibility: None or an empty dict.
+    std::optional<Value> include_self;  ///< bool, default False: Whether each row is its own first neighbour (at distance 0).
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kneighbors_graph_params>(*this, false, {{"n_neighbors", &kneighbors_graph_params::n_neighbors}, {"mode", &kneighbors_graph_params::mode}, {"metric", &kneighbors_graph_params::metric}, {"p", &kneighbors_graph_params::p}, {"metric_params", &kneighbors_graph_params::metric_params}, {"include_self", &kneighbors_graph_params::include_self}, {"n_jobs", &kneighbors_graph_params::n_jobs}, {"numeric_mode", &kneighbors_graph_params::numeric_mode}, {"device", &kneighbors_graph_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
+/// Python: kneighbors_graph(X, n_neighbors, *, mode='connectivity', metric='minkowski', p=2.0, metric_params=None, include_self=False, n_jobs=None, numeric_mode=None, device=None). Returns the outputs by name: graph (data).
+inline Outputs kneighbors_graph(const Input &X, const kneighbors_graph_params &params = kneighbors_graph_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("neighbors.kneighbors_graph");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace neighbors
+
+namespace neighbors {
+
+/// The parameters of radius_neighbors_graph (Python's names); a field left unset is not sent: the core's default applies.
+struct radius_neighbors_graph_params {
+    std::optional<Value> radius;  ///< float, required: Largest distance kept; positive and finite.
+    std::optional<Value> mode;  ///< str, default 'connectivity': 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
+    std::optional<Value> metric;  ///< str, default 'minkowski': Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance.
+    std::optional<Value> p;  ///< float, default 2.0: Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1.
+    std::optional<Value> metric_params;  ///< dict or None, default None: Accepted for scikit-learn compatibility: None or an empty dict.
+    std::optional<Value> include_self;  ///< bool, default False: Whether each row is its own neighbour (at distance 0).
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<radius_neighbors_graph_params>(*this, false, {{"radius", &radius_neighbors_graph_params::radius}, {"mode", &radius_neighbors_graph_params::mode}, {"metric", &radius_neighbors_graph_params::metric}, {"p", &radius_neighbors_graph_params::p}, {"metric_params", &radius_neighbors_graph_params::metric_params}, {"include_self", &radius_neighbors_graph_params::include_self}, {"n_jobs", &radius_neighbors_graph_params::n_jobs}, {"numeric_mode", &radius_neighbors_graph_params::numeric_mode}, {"device", &radius_neighbors_graph_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
+/// Python: radius_neighbors_graph(X, radius, *, mode='connectivity', metric='minkowski', p=2.0, metric_params=None, include_self=False, n_jobs=None, numeric_mode=None, device=None). Returns the outputs by name: graph (data).
+inline Outputs radius_neighbors_graph(const Input &X, const radius_neighbors_graph_params &params = radius_neighbors_graph_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("neighbors.radius_neighbors_graph");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace neighbors
 
 namespace neuralops {
 

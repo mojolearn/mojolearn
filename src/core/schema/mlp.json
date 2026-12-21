@@ -11,7 +11,7 @@
       "role": "regressor",
       "doc": "Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`.",
       "signature": [
-        "hidden_layer_sizes", "activation", "*", "solver", "alpha", "batch_size", "learning_rate",
+        "loss", "hidden_layer_sizes", "activation", "*", "solver", "alpha", "batch_size", "learning_rate",
         "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start",
         "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon",
         "n_iter_no_change", "max_fun", "numeric_mode", "device"
@@ -21,6 +21,16 @@
       "words": 21,
       "fixed": {"0": 0.0},
       "params": [
+        {
+          "name": "loss", "type": "enum", "default": "squared_error",
+          "spellings": {"squared_error": 0},
+          "refused": {"poisson": "NotImplementedError: mojolearn MLPRegressor: loss='poisson' is not implemented: the training minimizes the squared error; use loss='squared_error'"},
+          "enum_text": "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.",
+          "kind_texts": ["ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.", "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.", "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead.", "", "ValueError: The 'loss' parameter of MLPRegressor must be a str among {'poisson', 'squared_error'}. Got {repr} instead."],
+          "note": "w520-s2 (scikit-learn 1.9's MLPRegressor loss): the squared error is the one loss the training minimizes; 'poisson' is refused by name",
+          "stage": "fit", "value": "str",
+          "doc": "The loss minimized: 'squared_error' (the only one implemented; 'poisson' is refused)."
+        },
         {
           "name": "device",
           "type": "device",
@@ -422,7 +432,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self", "note": "w520-s2 (scikit-learn 1.9's fit(X, y, sample_weight=None)): a given sample_weight is refused in words by the member (training/mlp_member.mojo `_train`: the training weighs every row alike)"},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64"}
@@ -431,6 +441,8 @@
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of epochs run."},
         {"name": "loss_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Loss of the last epoch."},
         {"name": "best_loss_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lowest loss seen."},
+        {"name": "validation_scores_", "none": true, "shape": "scalar", "dtype": "F64", "note": "w520-s2 (scikit-learn alignment): scikit-learn sets it only with early_stopping=True, which this class refuses, so it is always None there too", "doc": "The validation score of every epoch with early stopping; None, since early_stopping is False."},
+        {"name": "best_validation_score_", "none": true, "shape": "scalar", "dtype": "F64", "note": "w520-s2 (scikit-learn alignment): as validation_scores_", "doc": "The best validation score with early stopping; None, since early_stopping is False."},
         {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of training samples seen."},
         {"name": "loss_curve_", "container": "list", "item_types": ["float"], "block": "FAMILY+9", "shape": "[i]", "dtype": "F32", "note": "lane P3 M-MLPSEQ: the member's history block (training/mlp_member.mojo _BLOCK_HISTORY), as Python keeps loss_curve_: the fit's curve, then one loss more per continued partial_fit (block FAMILY+2 holds this call's losses only: the door appends them to its own list)", "doc": "Loss of every epoch."},
         {"name": "coefs_", "block": "FAMILY+16", "list": {"count_at": 8, "step": 2}, "note": "lane P3 M-MLPSEQ: item l is the member's view of layer l's weights (training/mlp_member.mojo _BLOCK_LAYERS + 2 l), n_in x n_out; the count is SCALARS[8], the weight-layer count", "shape": "[a,b]", "dtype": "F32", "doc": "Weight matrix of each layer, (n_in, n_out)."},
@@ -860,10 +872,11 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self", "note": "w520-s2 (scikit-learn 1.9's fit(X, y, sample_weight=None)): a given sample_weight is refused in words by the member (training/mlp_member.mojo `_train`)"},
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts","inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "size_as": "predict_proba", "doc": "The natural log of predict_proba(X): float32 of shape (n_samples, n_classes), columns in the order of classes_; -inf where a probability is 0. Raises NotFittedError before fit.", "note": "w520-s2 (scikit-learn's MLPClassifier.predict_log_proba): query 1 is training/mlp_member.mojo MLP_QUERY_LOG_PROBA, the forward's probabilities then the core's soft-float log (`_log_in_place`)"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
@@ -871,6 +884,8 @@
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of epochs run."},
         {"name": "loss_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Loss of the last epoch."},
         {"name": "best_loss_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lowest loss seen."},
+        {"name": "validation_scores_", "none": true, "shape": "scalar", "dtype": "F64", "note": "w520-s2 (scikit-learn alignment): scikit-learn sets it only with early_stopping=True, which this class refuses, so it is always None there too", "doc": "The validation score of every epoch with early stopping; None, since early_stopping is False."},
+        {"name": "best_validation_score_", "none": true, "shape": "scalar", "dtype": "F64", "note": "w520-s2 (scikit-learn alignment): as validation_scores_", "doc": "The best validation score with early stopping; None, since early_stopping is False."},
         {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of training samples seen."},
         {"name": "loss_curve_", "container": "list", "item_types": ["float"], "block": "FAMILY+9", "shape": "[i]", "dtype": "F32", "note": "lane P3 M-MLPSEQ: the member's history block (training/mlp_member.mojo _BLOCK_HISTORY), as Python keeps loss_curve_: the fit's curve, then one loss more per continued partial_fit (block FAMILY+2 holds this call's losses only: the door appends them to its own list)", "doc": "Loss of every epoch."},
         {"name": "coefs_", "block": "FAMILY+16", "list": {"count_at": 8, "step": 2}, "note": "lane P3 M-MLPSEQ: item l is the member's view of layer l's weights (training/mlp_member.mojo _BLOCK_LAYERS + 2 l), n_in x n_out; the count is SCALARS[8], the weight-layer count", "shape": "[a,b]", "dtype": "F32", "doc": "Weight matrix of each layer, (n_in, n_out)."},

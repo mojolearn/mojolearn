@@ -241,15 +241,17 @@
 # LEFT: MixedGLM.predict: Python's positional keywords (exog, offset, exposure) are given by name in R
 # LEFT: GaussianMixture.sample: Python's positional keywords (n_samples) are given by name in R
 # LEFT: NearestNeighbors.kneighbors: Python's positional keywords (n_neighbors, return_distance) are given by name in R
+# LEFT: NearestNeighbors.kneighbors_graph: Python's positional keywords (n_neighbors, mode) are given by name in R
 # LEFT: NearestNeighbors.radius_neighbors: Python's positional keywords (radius, return_distance, sort_results) are given by name in R
 # LEFT: NearestNeighbors.radius_neighbors_graph: Python's positional keywords (radius, mode, sort_results) are given by name in R
 # LEFT: KNeighborsClassifier.kneighbors: Python's positional keywords (n_neighbors, return_distance) are given by name in R
+# LEFT: KNeighborsClassifier.kneighbors_graph: Python's positional keywords (n_neighbors, mode) are given by name in R
 # LEFT: KNeighborsClassifier.radius_neighbors: Python's positional keywords (radius, return_distance, sort_results) are given by name in R
 # LEFT: KNeighborsClassifier.radius_neighbors_graph: Python's positional keywords (radius, mode, sort_results) are given by name in R
 # LEFT: KNeighborsRegressor.kneighbors: Python's positional keywords (n_neighbors, return_distance) are given by name in R
+# LEFT: KNeighborsRegressor.kneighbors_graph: Python's positional keywords (n_neighbors, mode) are given by name in R
 # LEFT: KNeighborsRegressor.radius_neighbors: Python's positional keywords (radius, return_distance, sort_results) are given by name in R
 # LEFT: KNeighborsRegressor.radius_neighbors_graph: Python's positional keywords (radius, mode, sort_results) are given by name in R
-# LEFT: RadiusNeighbors.radius_neighbors: Python's positional keywords (radius, return_distance, sort_results) are given by name in R
 # LEFT: RadiusNeighborsClassifier.radius_neighbors: Python's positional keywords (radius, return_distance, sort_results) are given by name in R
 # LEFT: RadiusNeighborsClassifier.radius_neighbors_graph: Python's positional keywords (radius, mode, sort_results) are given by name in R
 # LEFT: RadiusNeighborsRegressor.radius_neighbors: Python's positional keywords (radius, return_distance, sort_results) are given by name in R
@@ -693,6 +695,8 @@
 # LEFT: AlternatingLeastSquares.similar_items: Python's positional keywords (itemid, N) are given by name in R
 # LEFT: BayesianRidge.predict: Python's positional keywords (return_std) are given by name in R
 # LEFT: IsotonicRegression.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
+# LEFT: LocalOutlierFactor.kneighbors: Python's positional keywords (n_neighbors, return_distance) are given by name in R
+# LEFT: LocalOutlierFactor.kneighbors_graph: Python's positional keywords (n_neighbors, mode) are given by name in R
 # LEFT: KernelPCA.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: PolynomialCountSketch.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: AdditiveChi2Sampler.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
@@ -700,7 +704,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "55167587563820844"
+.ml_schema_hash <- "776765880862964402"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -926,7 +930,7 @@
     attributes = c("input_copied_", "components_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "n_components_", "n_features_in_")),
   KernelDensity = list(r_class = "mojolearn_kernel_density", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "DENSITY",
     methods = list(fit = list(output = "self", shape = NULL), score_samples = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), sample = list(output = "rows", shape = "[s,d]", query = 70L, call = "result")),
-    attributes = c("n_samples_fit_", "_fit_X", "_sample_weight", "n_features_in_")),
+    attributes = c("n_samples_fit_", "_fit_X", "_sample_weight", "n_features_in_", "bandwidth_")),
   DBSCAN = list(r_class = "mojolearn_dbscan", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "DENSITY",
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
     attributes = c("labels_", "core_sample_indices_", "components_", "n_iter_", "n_samples_fit_", "n_features_in_")),
@@ -1008,22 +1012,22 @@
     readings = c(estimators = "estimator_list", final_estimator = "estimator", cv = "cv"),
     results = c("estimators_", "named_estimators_", "final_estimator_")),
   OneVsRestClassifier = list(r_class = "mojolearn_one_vs_rest_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("classes_", "n_features_in_", "estimators_"),
+    methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), decision_function = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "n_classes_", "multilabel_", "label_binarizer_", "n_features_in_", "estimators_"),
     readings = c(estimator = "estimator"),
-    results = c("estimators_")),
+    results = c("label_binarizer_", "estimators_")),
   CalibratedClassifierCV = list(r_class = "mojolearn_calibrated_classifier_cv", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("classes_", "n_features_in_", "calibrated_classifiers_", "calibrators_"),
     readings = c(estimator = "estimator", cv = "cv"),
     results = c("calibrated_classifiers_")),
   MultiOutputRegressor = list(r_class = "mojolearn_multi_output_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("n_features_in_", "estimators_"),
     readings = c(estimator = "estimator"),
     results = c("estimators_")),
   MultiOutputClassifier = list(r_class = "mojolearn_multi_output_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), predict_proba = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), predict_proba = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("n_features_in_", "classes_", "estimators_", "n_classes_per_output_"),
     readings = c(estimator = "estimator"),
     results = c("classes_", "estimators_")),
@@ -1230,10 +1234,10 @@
     attributes = c("dual_coef_", "X_fit_", "info_", "n_features_in_", "n_targets_")),
   SVC = list(r_class = "mojolearn_svc", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "KERNEL_SVM",
     methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,c]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 4L), score = list(output = "scalar", shape = NULL)),
-    attributes = c("classes_", "support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "probA_", "probB_", "_gamma", "n_features_in_")),
+    attributes = c("classes_", "support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "probA_", "probB_", "_gamma", "fit_status_", "shape_fit_", "class_weight_", "n_features_in_")),
   SVR = list(r_class = "mojolearn_svr", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "KERNEL_SVM",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "_gamma", "n_features_in_")),
+    attributes = c("support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "_gamma", "fit_status_", "shape_fit_", "n_features_in_")),
   KMeans = list(r_class = "mojolearn_k_means", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "KMEANS",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), fit_predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("cluster_centers_", "labels_", "inertia_", "n_iter_", "fit_loop_", "sum_scale_", "weight_scale_", "n_features_in_")),
@@ -1396,13 +1400,13 @@
     attributes = c()),
   GaussianMixture = list(r_class = "mojolearn_gaussian_mixture", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXTURE",
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score_samples = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), bic = list(output = "scalar", shape = NULL, query = 71L), aic = list(output = "scalar", shape = NULL, query = 72L), sample = list(output = "rows", shape = "[s,d]", query = 70L, call = "result")),
-    attributes = c("weights_", "means_", "covariances_", "precisions_cholesky_", "log_det_chol_", "log_constants_", "n_iter_", "converged_", "lower_bound_", "n_features_in_")),
+    attributes = c("weights_", "means_", "covariances_", "precisions_cholesky_", "precisions_", "log_det_chol_", "log_constants_", "n_iter_", "converged_", "lower_bound_", "lower_bounds_", "n_features_in_")),
   MLPRegressor = list(r_class = "mojolearn_mlp_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MLP",
     methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("n_iter_", "loss_", "best_loss_", "t_", "loss_curve_", "coefs_", "intercepts_", "n_layers_", "out_activation_", "fit_loop_", "n_outputs_", "n_features_in_")),
+    attributes = c("n_iter_", "loss_", "best_loss_", "validation_scores_", "best_validation_score_", "t_", "loss_curve_", "coefs_", "intercepts_", "n_layers_", "out_activation_", "fit_loop_", "n_outputs_", "n_features_in_")),
   MLPClassifier = list(r_class = "mojolearn_mlp_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MLP",
-    methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("classes_", "n_iter_", "loss_", "best_loss_", "t_", "loss_curve_", "coefs_", "intercepts_", "n_layers_", "out_activation_", "fit_loop_", "n_outputs_", "n_features_in_")),
+    methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 1L), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "n_iter_", "loss_", "best_loss_", "validation_scores_", "best_validation_score_", "t_", "loss_curve_", "coefs_", "intercepts_", "n_layers_", "out_activation_", "fit_loop_", "n_outputs_", "n_features_in_")),
   GaussianNB = list(r_class = "mojolearn_gaussian_nb", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NAIVE_BAYES",
     methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), score = list(output = "scalar", shape = NULL)),
     attributes = c("classes_", "class_count_", "class_prior_", "theta_", "var_", "_const", "epsilon_", "n_features_in_", "numeric_mode_")),
@@ -1419,17 +1423,14 @@
     methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), score = list(output = "scalar", shape = NULL)),
     attributes = c("classes_", "class_count_", "class_log_prior_", "category_count_", "feature_log_prob_", "n_categories_", "n_features_in_", "numeric_mode_")),
   NearestNeighbors = list(r_class = "mojolearn_nearest_neighbors", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
-    methods = list(fit = list(output = "self", shape = NULL), kneighbors = list(output = "rows", shape = "[n,k]", query = 1L, call = "result"), radius_neighbors = list(output = "result", shape = NULL, query = 8L, call = "result"), radius_neighbors_graph = list(output = "result", shape = NULL, query = 9L, call = "result")),
-    attributes = c("n_samples_fit_", "_fit_X", "n_features_in_", "used_query_tile_", "n_candidate_distances_")),
+    methods = list(fit = list(output = "self", shape = NULL), kneighbors = list(output = "rows", shape = "[n,k]", query = 1L, call = "result"), kneighbors_graph = list(output = "result", shape = NULL, query = 10L, call = "result"), radius_neighbors = list(output = "result", shape = NULL, query = 8L, call = "result"), radius_neighbors_graph = list(output = "result", shape = NULL, query = 9L, call = "result")),
+    attributes = c("n_samples_fit_", "_fit_X", "n_features_in_", "used_query_tile_", "effective_metric_", "effective_metric_params_", "n_candidate_distances_")),
   KNeighborsClassifier = list(r_class = "mojolearn_k_neighbors_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), kneighbors = list(output = "rows", shape = "[n,k]", query = 1L, call = "result"), radius_neighbors = list(output = "result", shape = NULL, query = 8L, call = "result"), radius_neighbors_graph = list(output = "result", shape = NULL, query = 9L, call = "result")),
-    attributes = c("classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "used_query_tile_", "n_candidate_distances_", "outputs_2d_", "n_classes_per_output_")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), kneighbors = list(output = "rows", shape = "[n,k]", query = 1L, call = "result"), kneighbors_graph = list(output = "result", shape = NULL, query = 10L, call = "result"), radius_neighbors = list(output = "result", shape = NULL, query = 8L, call = "result"), radius_neighbors_graph = list(output = "result", shape = NULL, query = 9L, call = "result")),
+    attributes = c("classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "used_query_tile_", "effective_metric_", "effective_metric_params_", "n_candidate_distances_", "outputs_2d_", "n_classes_per_output_")),
   KNeighborsRegressor = list(r_class = "mojolearn_k_neighbors_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), kneighbors = list(output = "rows", shape = "[n,k]", query = 1L, call = "result"), radius_neighbors = list(output = "result", shape = NULL, query = 8L, call = "result"), radius_neighbors_graph = list(output = "result", shape = NULL, query = 9L, call = "result")),
-    attributes = c("n_samples_fit_", "_fit_X", "_y", "n_features_in_", "used_query_tile_", "n_candidate_distances_", "outputs_2d_")),
-  RadiusNeighbors = list(r_class = "mojolearn_radius_neighbors", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
-    methods = list(fit = list(output = "self", shape = NULL), radius_neighbors = list(output = "result", shape = NULL, query = 8L, call = "result")),
-    attributes = c("n_samples_fit_", "_fit_X", "n_features_in_")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), kneighbors = list(output = "rows", shape = "[n,k]", query = 1L, call = "result"), kneighbors_graph = list(output = "result", shape = NULL, query = 10L, call = "result"), radius_neighbors = list(output = "result", shape = NULL, query = 8L, call = "result"), radius_neighbors_graph = list(output = "result", shape = NULL, query = 9L, call = "result")),
+    attributes = c("n_samples_fit_", "_fit_X", "_y", "n_features_in_", "used_query_tile_", "effective_metric_", "effective_metric_params_", "n_candidate_distances_", "outputs_2d_")),
   RadiusNeighborsClassifier = list(r_class = "mojolearn_radius_neighbors_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), radius_neighbors = list(output = "result", shape = NULL, query = 8L, call = "result"), radius_neighbors_graph = list(output = "result", shape = NULL, query = 9L, call = "result")),
     attributes = c("classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_", "n_classes_per_output_", "outlier_label_")),
@@ -2061,7 +2062,7 @@
     attributes = c("cluster_centers_", "cluster_centers_indices_", "labels_", "affinity_matrix_", "message_diag_", "n_iter_", "n_features_in_")),
   BayesianGaussianMixture = list(r_class = "mojolearn_bayesian_gaussian_mixture", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XCLUSTER",
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score_samples = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), sample = list(output = "rows", shape = "[s,d]", query = 70L, call = "result")),
-    attributes = c("weights_", "means_", "mean_precision_", "log_constants_", "mean_prior_", "weight_concentration_prior_", "mean_precision_prior_", "degrees_of_freedom_prior_", "covariances_", "precisions_cholesky_", "weight_concentration_", "degrees_of_freedom_", "covariance_prior_", "lower_bound_", "n_iter_", "converged_", "labels_", "n_features_in_")),
+    attributes = c("weights_", "means_", "mean_precision_", "log_constants_", "mean_prior_", "weight_concentration_prior_", "mean_precision_prior_", "degrees_of_freedom_prior_", "covariances_", "precisions_", "precisions_cholesky_", "weight_concentration_", "degrees_of_freedom_", "covariance_prior_", "lower_bound_", "lower_bounds_", "n_iter_", "converged_", "labels_", "n_features_in_")),
   Harmony = list(r_class = "mojolearn_harmony", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XCLUSTER",
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,d]")),
     attributes = c("embedding_", "R_", "cluster_centers_", "objective_", "n_iter_", "converged_", "n_clusters_", "n_features_in_")),
@@ -2181,11 +2182,11 @@
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n,c]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 104L), score = list(output = "scalar", shape = NULL)),
     attributes = c("classes_", "centroids_", "deviations_", "within_class_std_dev_", "class_prior_", "n_features_in_")),
   LocalOutlierFactor = list(r_class = "mojolearn_local_outlier_factor", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
-    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n]"), score_samples = list(output = "rows", shape = "[n]")),
-    attributes = c("negative_outlier_factor_", "_fit_X", "_distances_fit_X_", "_lrd", "offset_", "n_neighbors_", "n_samples_fit_", "n_features_in_")),
+    methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n]"), kneighbors = list(output = "rows", shape = "[n,k]", query = 120L, call = "result"), kneighbors_graph = list(output = "result", shape = NULL, query = 121L, call = "result"), score_samples = list(output = "rows", shape = "[n]")),
+    attributes = c("negative_outlier_factor_", "effective_metric_", "effective_metric_params_", "_fit_X", "_distances_fit_X_", "_lrd", "offset_", "n_neighbors_", "n_samples_fit_", "n_features_in_")),
   OneClassSVM = list(r_class = "mojolearn_one_class_svm", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n]"), score_samples = list(output = "rows", shape = "[n]")),
-    attributes = c("support_", "support_vectors_", "dual_coef_", "intercept_", "offset_", "_gamma", "n_iter_", "fit_status_", "n_features_in_")),
+    attributes = c("support_", "support_vectors_", "dual_coef_", "intercept_", "offset_", "_gamma", "n_iter_", "fit_status_", "coef_", "n_support_", "shape_fit_", "n_features_in_")),
   KernelPCA = list(r_class = "mojolearn_kernel_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "dual_coef_", "X_transformed_fit_", "n_features_in_")),
@@ -2821,7 +2822,7 @@ ordinary_kriging3_d <- function(x, y, z, val, variogram_model = "spherical", var
 }
 
 # gaussian_process_regressor: Exact Gaussian process regression on the GPU. (man/gaussian_process_regressor.Rd)
-gaussian_process_regressor <- function(kernel = NULL, ..., alpha = 9.5367431640625e-07, optimizer = NULL, n_restarts_optimizer = 0, normalize_y = FALSE, copy_X_train = TRUE, n_targets = NULL, random_state = NULL, numeric_mode = NULL, device = NULL) {
+gaussian_process_regressor <- function(kernel = NULL, ..., alpha = 9.5367431640625e-07, optimizer = "fmin_l_bfgs_b", n_restarts_optimizer = 0, normalize_y = FALSE, copy_X_train = TRUE, n_targets = NULL, random_state = NULL, numeric_mode = NULL, device = NULL) {
   .ml_model("GaussianProcessRegressor", c(list(kernel = kernel, alpha = alpha, optimizer = optimizer, n_restarts_optimizer = n_restarts_optimizer, normalize_y = normalize_y, copy_X_train = copy_X_train, n_targets = n_targets, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(kernel), !missing(alpha), !missing(optimizer), !missing(n_restarts_optimizer), !missing(normalize_y), !missing(copy_X_train), !missing(n_targets), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("gaussian_process_regressor", 1L, ...)))
 }
 
@@ -2926,13 +2927,13 @@ kernel_ridge <- function(alpha = 1.0, kernel = "linear", gamma = NULL, degree = 
 }
 
 # svc: C-support vector classification. (man/svc.Rd)
-svc <- function(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001, cache_size = 1024.0, max_iter = -1, nochange_steps = 1000, verbose = FALSE, output_type = NULL, random_state = NULL, class_weight = NULL, decision_function_shape = "ovr", probability = FALSE, break_ties = FALSE, numeric_mode = NULL) {
-  .ml_model("SVC", c(list(C = C, kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, cache_size = cache_size, max_iter = max_iter, nochange_steps = nochange_steps, verbose = verbose, output_type = output_type, random_state = random_state, class_weight = class_weight, decision_function_shape = decision_function_shape, probability = probability, break_ties = break_ties, numeric_mode = numeric_mode)[c(!missing(C), !missing(kernel), !missing(degree), !missing(gamma), !missing(coef0), !missing(tol), !missing(cache_size), !missing(max_iter), !missing(nochange_steps), !missing(verbose), !missing(output_type), !missing(random_state), !missing(class_weight), !missing(decision_function_shape), !missing(probability), !missing(break_ties), !missing(numeric_mode))], .ml_extra("svc", 0L, ...)))
+svc <- function(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, shrinking = TRUE, probability = FALSE, tol = 0.001, cache_size = 1024.0, class_weight = NULL, verbose = FALSE, max_iter = -1, decision_function_shape = "ovr", break_ties = FALSE, random_state = NULL, nochange_steps = 1000, output_type = NULL, numeric_mode = NULL) {
+  .ml_model("SVC", c(list(C = C, kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, shrinking = shrinking, probability = probability, tol = tol, cache_size = cache_size, class_weight = class_weight, verbose = verbose, max_iter = max_iter, decision_function_shape = decision_function_shape, break_ties = break_ties, random_state = random_state, nochange_steps = nochange_steps, output_type = output_type, numeric_mode = numeric_mode)[c(!missing(C), !missing(kernel), !missing(degree), !missing(gamma), !missing(coef0), !missing(shrinking), !missing(probability), !missing(tol), !missing(cache_size), !missing(class_weight), !missing(verbose), !missing(max_iter), !missing(decision_function_shape), !missing(break_ties), !missing(random_state), !missing(nochange_steps), !missing(output_type), !missing(numeric_mode))], .ml_extra("svc", 0L, ...)))
 }
 
 # svr: Epsilon-support vector regression. (man/svr.Rd)
-svr <- function(..., kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001, C = 1.0, epsilon = 0.1, cache_size = 1024.0, verbose = FALSE, max_iter = -1, nochange_steps = 1000, output_type = NULL, numeric_mode = NULL) {
-  .ml_model("SVR", c(list(kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, C = C, epsilon = epsilon, cache_size = cache_size, verbose = verbose, max_iter = max_iter, nochange_steps = nochange_steps, output_type = output_type, numeric_mode = numeric_mode)[c(!missing(kernel), !missing(degree), !missing(gamma), !missing(coef0), !missing(tol), !missing(C), !missing(epsilon), !missing(cache_size), !missing(verbose), !missing(max_iter), !missing(nochange_steps), !missing(output_type), !missing(numeric_mode))], .ml_extra("svr", 0L, ...)))
+svr <- function(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol = 0.001, C = 1.0, epsilon = 0.1, shrinking = TRUE, cache_size = 1024.0, verbose = FALSE, max_iter = -1, nochange_steps = 1000, output_type = NULL, numeric_mode = NULL) {
+  .ml_model("SVR", c(list(kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, C = C, epsilon = epsilon, shrinking = shrinking, cache_size = cache_size, verbose = verbose, max_iter = max_iter, nochange_steps = nochange_steps, output_type = output_type, numeric_mode = numeric_mode)[c(!missing(kernel), !missing(degree), !missing(gamma), !missing(coef0), !missing(tol), !missing(C), !missing(epsilon), !missing(shrinking), !missing(cache_size), !missing(verbose), !missing(max_iter), !missing(nochange_steps), !missing(output_type), !missing(numeric_mode))], .ml_extra("svr", 0L, ...)))
 }
 
 # k_means: K-means clustering. (man/k_means.Rd)
@@ -2951,13 +2952,13 @@ ridge <- function(alpha = 1.0, ..., solver = "auto", fit_intercept = TRUE, norma
 }
 
 # linear_svc: Linear support vector classification. (man/linear_svc.Rd)
-linear_svc <- function(penalty = "l2", loss = "squared_hinge", ..., C = 1.0, fit_intercept = TRUE, penalized_intercept = FALSE, class_weight = NULL, tol = 0.0001, max_iter = 1000, linesearch_max_iter = 100, lbfgs_memory = 5, multi_class = "ovr", verbose = 0, numeric_mode = NULL) {
-  .ml_model("LinearSVC", c(list(penalty = penalty, loss = loss, C = C, fit_intercept = fit_intercept, penalized_intercept = penalized_intercept, class_weight = class_weight, tol = tol, max_iter = max_iter, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, multi_class = multi_class, verbose = verbose, numeric_mode = numeric_mode)[c(!missing(penalty), !missing(loss), !missing(C), !missing(fit_intercept), !missing(penalized_intercept), !missing(class_weight), !missing(tol), !missing(max_iter), !missing(linesearch_max_iter), !missing(lbfgs_memory), !missing(multi_class), !missing(verbose), !missing(numeric_mode))], .ml_extra("linear_svc", 2L, ...)))
+linear_svc <- function(penalty = "l2", loss = "squared_hinge", ..., dual = "auto", tol = 0.0001, C = 1.0, multi_class = "ovr", fit_intercept = TRUE, intercept_scaling = 1.0, class_weight = NULL, verbose = 0, random_state = NULL, max_iter = 1000, penalized_intercept = FALSE, linesearch_max_iter = 100, lbfgs_memory = 5, numeric_mode = NULL) {
+  .ml_model("LinearSVC", c(list(penalty = penalty, loss = loss, dual = dual, tol = tol, C = C, multi_class = multi_class, fit_intercept = fit_intercept, intercept_scaling = intercept_scaling, class_weight = class_weight, verbose = verbose, random_state = random_state, max_iter = max_iter, penalized_intercept = penalized_intercept, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, numeric_mode = numeric_mode)[c(!missing(penalty), !missing(loss), !missing(dual), !missing(tol), !missing(C), !missing(multi_class), !missing(fit_intercept), !missing(intercept_scaling), !missing(class_weight), !missing(verbose), !missing(random_state), !missing(max_iter), !missing(penalized_intercept), !missing(linesearch_max_iter), !missing(lbfgs_memory), !missing(numeric_mode))], .ml_extra("linear_svc", 2L, ...)))
 }
 
 # linear_svr: Linear support vector regression. (man/linear_svr.Rd)
-linear_svr <- function(..., epsilon = 0.0, penalty = "l1", loss = "epsilon_insensitive", C = 1.0, fit_intercept = TRUE, penalized_intercept = FALSE, tol = 0.0001, max_iter = 1000, linesearch_max_iter = 100, lbfgs_memory = 5, verbose = 0, random_state = NULL, numeric_mode = NULL) {
-  .ml_model("LinearSVR", c(list(epsilon = epsilon, penalty = penalty, loss = loss, C = C, fit_intercept = fit_intercept, penalized_intercept = penalized_intercept, tol = tol, max_iter = max_iter, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, verbose = verbose, random_state = random_state, numeric_mode = numeric_mode)[c(!missing(epsilon), !missing(penalty), !missing(loss), !missing(C), !missing(fit_intercept), !missing(penalized_intercept), !missing(tol), !missing(max_iter), !missing(linesearch_max_iter), !missing(lbfgs_memory), !missing(verbose), !missing(random_state), !missing(numeric_mode))], .ml_extra("linear_svr", 0L, ...)))
+linear_svr <- function(..., epsilon = 0.0, tol = 0.0001, C = 1.0, loss = "epsilon_insensitive", fit_intercept = TRUE, intercept_scaling = 1.0, dual = "auto", verbose = 0, random_state = NULL, max_iter = 1000, penalty = "l2", penalized_intercept = FALSE, linesearch_max_iter = 100, lbfgs_memory = 5, numeric_mode = NULL) {
+  .ml_model("LinearSVR", c(list(epsilon = epsilon, tol = tol, C = C, loss = loss, fit_intercept = fit_intercept, intercept_scaling = intercept_scaling, dual = dual, verbose = verbose, random_state = random_state, max_iter = max_iter, penalty = penalty, penalized_intercept = penalized_intercept, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, numeric_mode = numeric_mode)[c(!missing(epsilon), !missing(tol), !missing(C), !missing(loss), !missing(fit_intercept), !missing(intercept_scaling), !missing(dual), !missing(verbose), !missing(random_state), !missing(max_iter), !missing(penalty), !missing(penalized_intercept), !missing(linesearch_max_iter), !missing(lbfgs_memory), !missing(numeric_mode))], .ml_extra("linear_svr", 0L, ...)))
 }
 
 # language_model_config: Dimensions of the decoder language model: batch, sequence, layers, vocabulary. (man/language_model_config.Rd)
@@ -3166,13 +3167,13 @@ autoregressive <- function(grid = TRUE) {
 }
 
 # gaussian_mixture: Gaussian mixture model fitted by expectation-maximization. (man/gaussian_mixture.Rd)
-gaussian_mixture <- function(n_components = 1, covariance_type = "full", tol = 0.001, reg_covar = 1e-06, max_iter = 100, init_params = "kmeans", random_state = NULL, n_init = 1, warm_start = FALSE, means_init = NULL, weights_init = NULL, precisions_init = NULL, ..., numeric_mode = NULL, device = NULL) {
-  .ml_model("GaussianMixture", c(list(n_components = n_components, covariance_type = covariance_type, tol = tol, reg_covar = reg_covar, max_iter = max_iter, init_params = init_params, random_state = random_state, n_init = n_init, warm_start = warm_start, means_init = means_init, weights_init = weights_init, precisions_init = precisions_init, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(covariance_type), !missing(tol), !missing(reg_covar), !missing(max_iter), !missing(init_params), !missing(random_state), !missing(n_init), !missing(warm_start), !missing(means_init), !missing(weights_init), !missing(precisions_init), !missing(numeric_mode), !missing(device))], .ml_extra("gaussian_mixture", 12L, ...)))
+gaussian_mixture <- function(n_components = 1, ..., covariance_type = "full", tol = 0.001, reg_covar = 1e-06, max_iter = 100, n_init = 1, init_params = "kmeans", weights_init = NULL, means_init = NULL, precisions_init = NULL, random_state = NULL, warm_start = FALSE, verbose = 0, verbose_interval = 10, numeric_mode = NULL, device = NULL) {
+  .ml_model("GaussianMixture", c(list(n_components = n_components, covariance_type = covariance_type, tol = tol, reg_covar = reg_covar, max_iter = max_iter, n_init = n_init, init_params = init_params, weights_init = weights_init, means_init = means_init, precisions_init = precisions_init, random_state = random_state, warm_start = warm_start, verbose = verbose, verbose_interval = verbose_interval, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(covariance_type), !missing(tol), !missing(reg_covar), !missing(max_iter), !missing(n_init), !missing(init_params), !missing(weights_init), !missing(means_init), !missing(precisions_init), !missing(random_state), !missing(warm_start), !missing(verbose), !missing(verbose_interval), !missing(numeric_mode), !missing(device))], .ml_extra("gaussian_mixture", 1L, ...)))
 }
 
 # mlp_regressor: Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`. (man/mlp_regressor.Rd)
-mlp_regressor <- function(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver = "adam", alpha = 0.0001, batch_size = "auto", learning_rate = "constant", learning_rate_init = 0.001, power_t = 0.5, max_iter = 200, shuffle = TRUE, random_state = NULL, tol = 0.0001, verbose = FALSE, warm_start = FALSE, momentum = 0.9, nesterovs_momentum = TRUE, early_stopping = FALSE, validation_fraction = 0.1, beta_1 = 0.9, beta_2 = 0.999, epsilon = 1e-08, n_iter_no_change = 10, max_fun = 15000, numeric_mode = NULL, device = NULL) {
-  .ml_model("MLPRegressor", c(list(hidden_layer_sizes = hidden_layer_sizes, activation = activation, solver = solver, alpha = alpha, batch_size = batch_size, learning_rate = learning_rate, learning_rate_init = learning_rate_init, power_t = power_t, max_iter = max_iter, shuffle = shuffle, random_state = random_state, tol = tol, verbose = verbose, warm_start = warm_start, momentum = momentum, nesterovs_momentum = nesterovs_momentum, early_stopping = early_stopping, validation_fraction = validation_fraction, beta_1 = beta_1, beta_2 = beta_2, epsilon = epsilon, n_iter_no_change = n_iter_no_change, max_fun = max_fun, numeric_mode = numeric_mode, device = device)[c(!missing(hidden_layer_sizes), !missing(activation), !missing(solver), !missing(alpha), !missing(batch_size), !missing(learning_rate), !missing(learning_rate_init), !missing(power_t), !missing(max_iter), !missing(shuffle), !missing(random_state), !missing(tol), !missing(verbose), !missing(warm_start), !missing(momentum), !missing(nesterovs_momentum), !missing(early_stopping), !missing(validation_fraction), !missing(beta_1), !missing(beta_2), !missing(epsilon), !missing(n_iter_no_change), !missing(max_fun), !missing(numeric_mode), !missing(device))], .ml_extra("mlp_regressor", 2L, ...)))
+mlp_regressor <- function(loss = "squared_error", hidden_layer_sizes = c(100.0), activation = "relu", ..., solver = "adam", alpha = 0.0001, batch_size = "auto", learning_rate = "constant", learning_rate_init = 0.001, power_t = 0.5, max_iter = 200, shuffle = TRUE, random_state = NULL, tol = 0.0001, verbose = FALSE, warm_start = FALSE, momentum = 0.9, nesterovs_momentum = TRUE, early_stopping = FALSE, validation_fraction = 0.1, beta_1 = 0.9, beta_2 = 0.999, epsilon = 1e-08, n_iter_no_change = 10, max_fun = 15000, numeric_mode = NULL, device = NULL) {
+  .ml_model("MLPRegressor", c(list(loss = loss, hidden_layer_sizes = hidden_layer_sizes, activation = activation, solver = solver, alpha = alpha, batch_size = batch_size, learning_rate = learning_rate, learning_rate_init = learning_rate_init, power_t = power_t, max_iter = max_iter, shuffle = shuffle, random_state = random_state, tol = tol, verbose = verbose, warm_start = warm_start, momentum = momentum, nesterovs_momentum = nesterovs_momentum, early_stopping = early_stopping, validation_fraction = validation_fraction, beta_1 = beta_1, beta_2 = beta_2, epsilon = epsilon, n_iter_no_change = n_iter_no_change, max_fun = max_fun, numeric_mode = numeric_mode, device = device)[c(!missing(loss), !missing(hidden_layer_sizes), !missing(activation), !missing(solver), !missing(alpha), !missing(batch_size), !missing(learning_rate), !missing(learning_rate_init), !missing(power_t), !missing(max_iter), !missing(shuffle), !missing(random_state), !missing(tol), !missing(verbose), !missing(warm_start), !missing(momentum), !missing(nesterovs_momentum), !missing(early_stopping), !missing(validation_fraction), !missing(beta_1), !missing(beta_2), !missing(epsilon), !missing(n_iter_no_change), !missing(max_fun), !missing(numeric_mode), !missing(device))], .ml_extra("mlp_regressor", 3L, ...)))
 }
 
 # mlp_classifier: Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`. (man/mlp_classifier.Rd)
@@ -3206,24 +3207,19 @@ categorical_nb <- function(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRU
 }
 
 # nearest_neighbors: Exact k-nearest-neighbor search. (man/nearest_neighbors.Rd)
-nearest_neighbors <- function(n_neighbors = 5, query_tile = 0, ..., radius = 1.0, metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL, device = NULL) {
-  .ml_model("NearestNeighbors", c(list(n_neighbors = n_neighbors, query_tile = query_tile, radius = radius, metric = metric, algorithm = algorithm, p = p, leaf_size = leaf_size, n_jobs = n_jobs, device = device)[c(!missing(n_neighbors), !missing(query_tile), !missing(radius), !missing(metric), !missing(algorithm), !missing(p), !missing(leaf_size), !missing(n_jobs), !missing(device))], .ml_extra("nearest_neighbors", 2L, ...)))
+nearest_neighbors <- function(..., n_neighbors = 5, radius = 1.0, algorithm = "auto", leaf_size = 30, metric = "minkowski", p = 2, metric_params = NULL, n_jobs = NULL, query_tile = 0, device = NULL) {
+  .ml_model("NearestNeighbors", c(list(n_neighbors = n_neighbors, radius = radius, algorithm = algorithm, leaf_size = leaf_size, metric = metric, p = p, metric_params = metric_params, n_jobs = n_jobs, query_tile = query_tile, device = device)[c(!missing(n_neighbors), !missing(radius), !missing(algorithm), !missing(leaf_size), !missing(metric), !missing(p), !missing(metric_params), !missing(n_jobs), !missing(query_tile), !missing(device))], .ml_extra("nearest_neighbors", 0L, ...)))
 }
 
 # k_neighbors_classifier: Classifier that votes among the k nearest training points. (man/k_neighbors_classifier.Rd)
 #' @details predict_proba(): When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
-k_neighbors_classifier <- function(n_neighbors = 5, query_tile = 0, ..., weights = "uniform", metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL, device = NULL) {
-  .ml_model("KNeighborsClassifier", c(list(n_neighbors = n_neighbors, query_tile = query_tile, weights = weights, metric = metric, algorithm = algorithm, p = p, leaf_size = leaf_size, n_jobs = n_jobs, device = device)[c(!missing(n_neighbors), !missing(query_tile), !missing(weights), !missing(metric), !missing(algorithm), !missing(p), !missing(leaf_size), !missing(n_jobs), !missing(device))], .ml_extra("k_neighbors_classifier", 2L, ...)))
+k_neighbors_classifier <- function(n_neighbors = 5, ..., weights = "uniform", algorithm = "auto", leaf_size = 30, p = 2, metric = "minkowski", metric_params = NULL, n_jobs = NULL, query_tile = 0, device = NULL) {
+  .ml_model("KNeighborsClassifier", c(list(n_neighbors = n_neighbors, weights = weights, algorithm = algorithm, leaf_size = leaf_size, p = p, metric = metric, metric_params = metric_params, n_jobs = n_jobs, query_tile = query_tile, device = device)[c(!missing(n_neighbors), !missing(weights), !missing(algorithm), !missing(leaf_size), !missing(p), !missing(metric), !missing(metric_params), !missing(n_jobs), !missing(query_tile), !missing(device))], .ml_extra("k_neighbors_classifier", 1L, ...)))
 }
 
 # k_neighbors_regressor: Regressor that averages the targets of the k nearest training points. (man/k_neighbors_regressor.Rd)
-k_neighbors_regressor <- function(n_neighbors = 5, query_tile = 0, ..., weights = "uniform", metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL, device = NULL) {
-  .ml_model("KNeighborsRegressor", c(list(n_neighbors = n_neighbors, query_tile = query_tile, weights = weights, metric = metric, algorithm = algorithm, p = p, leaf_size = leaf_size, n_jobs = n_jobs, device = device)[c(!missing(n_neighbors), !missing(query_tile), !missing(weights), !missing(metric), !missing(algorithm), !missing(p), !missing(leaf_size), !missing(n_jobs), !missing(device))], .ml_extra("k_neighbors_regressor", 2L, ...)))
-}
-
-# radius_neighbors: Find every fitted point within a radius of each query. (man/radius_neighbors.Rd)
-radius_neighbors <- function(radius = 1.0, ..., metric = "euclidean", algorithm = "auto", p = 2, device = NULL) {
-  .ml_model("RadiusNeighbors", c(list(radius = radius, metric = metric, algorithm = algorithm, p = p, device = device)[c(!missing(radius), !missing(metric), !missing(algorithm), !missing(p), !missing(device))], .ml_extra("radius_neighbors", 1L, ...)))
+k_neighbors_regressor <- function(n_neighbors = 5, ..., weights = "uniform", algorithm = "auto", leaf_size = 30, p = 2, metric = "minkowski", metric_params = NULL, n_jobs = NULL, query_tile = 0, device = NULL) {
+  .ml_model("KNeighborsRegressor", c(list(n_neighbors = n_neighbors, weights = weights, algorithm = algorithm, leaf_size = leaf_size, p = p, metric = metric, metric_params = metric_params, n_jobs = n_jobs, query_tile = query_tile, device = device)[c(!missing(n_neighbors), !missing(weights), !missing(algorithm), !missing(leaf_size), !missing(p), !missing(metric), !missing(metric_params), !missing(n_jobs), !missing(query_tile), !missing(device))], .ml_extra("k_neighbors_regressor", 1L, ...)))
 }
 
 # radius_neighbors_classifier: Classifier that votes among the training points within a radius. (man/radius_neighbors_classifier.Rd)
@@ -5122,10 +5118,15 @@ kneighbors <- function(.model, ...) UseMethod("kneighbors")
 
 kneighbors.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "kneighbors", ...)
 
-#' radius_neighbors_method of a model (the Python method `radius_neighbors`) Its core name is `radius_neighbors`.
-radius_neighbors_method <- function(.model, ...) UseMethod("radius_neighbors_method")
+#' kneighbors_graph of a model (the Python method `kneighbors_graph`)
+kneighbors_graph <- function(.model, ...) UseMethod("kneighbors_graph")
 
-radius_neighbors_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "radius_neighbors", ...)
+kneighbors_graph.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "kneighbors_graph", ...)
+
+#' radius_neighbors of a model (the Python method `radius_neighbors`)
+radius_neighbors <- function(.model, ...) UseMethod("radius_neighbors")
+
+radius_neighbors.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "radius_neighbors", ...)
 
 #' radius_neighbors_graph of a model (the Python method `radius_neighbors_graph`)
 radius_neighbors_graph <- function(.model, ...) UseMethod("radius_neighbors_graph")
@@ -7640,6 +7641,8 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "model_selection.learning_curve" = list(arrays = c("X", "y", "groups"), outputs = c(train_sizes_abs = "data", train_scores = "data", test_scores = "data", fit_times = "data", score_times = "data")),
   "model_selection.permutation_test_score" = list(arrays = c("X", "y", "groups"), outputs = c(score = "data", permutation_scores = "data", pvalue = "data")),
   "verification.model" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "neighbors.kneighbors_graph" = list(arrays = c("X"), outputs = c(graph = "data")),
+  "neighbors.radius_neighbors_graph" = list(arrays = c("X"), outputs = c(graph = "data")),
   "neuralops.gcn_conv" = list(arrays = c("x", "edge_index", "weight", "bias", "edge_weight"), outputs = c(y = "data")),
   "neuralops.gcn_conv_backward" = list(arrays = c("grad_out", "x", "edge_index", "weight", "edge_weight"), outputs = c(grad_x = "data", grad_weight = "data", grad_bias = "data")),
   "neuralops.sage_conv" = list(arrays = c("x", "edge_index", "lin_l_weight", "lin_l_bias", "lin_r_weight"), outputs = c(y = "data")),
@@ -7901,6 +7904,7 @@ adapters_medimage <- new.env(parent = emptyenv())
 medimg <- new.env(parent = emptyenv())
 metrics <- new.env(parent = emptyenv())
 model_selection <- new.env(parent = emptyenv())
+neighbors <- new.env(parent = emptyenv())
 neuralops <- new.env(parent = emptyenv())
 exporters_onnx <- new.env(parent = emptyenv())
 importers <- new.env(parent = emptyenv())
@@ -8884,6 +8888,12 @@ model_selection$permutation_test_score <- function(estimator, X, y, ..., groups 
 # Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
 verification$model <- function(path, ..., inputs = NULL, expect = NULL, numeric_mode = NULL, device = NULL, no_sidecar = FALSE) .ml_function_call("verification.model", list(), list(path = path, inputs = inputs, expect = expect, numeric_mode = numeric_mode, device = device, no_sidecar = no_sidecar)[c(!missing(path), !missing(inputs), !missing(expect), !missing(numeric_mode), !missing(device), !missing(no_sidecar))], list(...))
 
+# The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
+neighbors$kneighbors_graph <- function(X, n_neighbors, ..., mode = "connectivity", metric = "minkowski", p = 2.0, metric_params = NULL, include_self = FALSE, n_jobs = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("neighbors.kneighbors_graph", list(X = X), list(n_neighbors = n_neighbors, mode = mode, metric = metric, p = p, metric_params = metric_params, include_self = include_self, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device)[c(!missing(n_neighbors), !missing(mode), !missing(metric), !missing(p), !missing(metric_params), !missing(include_self), !missing(n_jobs), !missing(numeric_mode), !missing(device))], list(...))
+
+# The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
+neighbors$radius_neighbors_graph <- function(X, radius, ..., mode = "connectivity", metric = "minkowski", p = 2.0, metric_params = NULL, include_self = FALSE, n_jobs = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("neighbors.radius_neighbors_graph", list(X = X), list(radius = radius, mode = mode, metric = metric, p = p, metric_params = metric_params, include_self = include_self, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device)[c(!missing(radius), !missing(mode), !missing(metric), !missing(p), !missing(metric_params), !missing(include_self), !missing(n_jobs), !missing(numeric_mode), !missing(device))], list(...))
+
 # Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters. Positions count from 1 as R counts (given: edge_index); 0 and negative positions are refused.
 neuralops$gcn_conv <- function(x, edge_index, weight, bias = NULL, ..., edge_weight = NULL, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, device = NULL) .ml_function_call("neuralops.gcn_conv", list(x = x, edge_index = edge_index, weight = weight, bias = bias, edge_weight = edge_weight), list(improved = improved, add_self_loops = add_self_loops, normalize = normalize, device = device)[c(!missing(improved), !missing(add_self_loops), !missing(normalize), !missing(device))], list(...))
 
@@ -9658,6 +9668,7 @@ lockEnvironment(adapters_medimage, bindings = TRUE)
 lockEnvironment(medimg, bindings = TRUE)
 lockEnvironment(metrics, bindings = TRUE)
 lockEnvironment(model_selection, bindings = TRUE)
+lockEnvironment(neighbors, bindings = TRUE)
 lockEnvironment(neuralops, bindings = TRUE)
 lockEnvironment(exporters_onnx, bindings = TRUE)
 lockEnvironment(importers, bindings = TRUE)

@@ -183,8 +183,8 @@ from core.member_state_entry import MemberStatePtr, member_state_find
 from core.member_digest import result_digest_hex, member_settings_digest_hex
 # lane verify-parts: `_roundtrip_check`'s compare (INTERNAL: no public function answers a model file's digest)
 from core.member_digest import member_file_digest, MemberFileDigest
-from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR
-from core.device_route import DEVICE_CPU, VENDOR_METAL
+from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE
+from core.device_route import DEVICE_CPU
 from core.function_route import function_find, function_plan_at
 from core.function_call import FUNCTION_OUTPUT_SCALAR
 # lane integ2 (misc-a2 W-VERIFY-SAVE, lm1b W-V2): the verify's scratch files
@@ -4895,12 +4895,6 @@ def _asks_device_cpu(keys: List[String], values: List[SchemaValue]) -> Bool:
     return False
 
 
-def _needs_float64_here(lane: VerifyLane) -> Bool:
-    """genfix5: a float64 lane (VerifyLane.needs_float64) on the Apple GPU column, which has no float64 (one compile-time
-    compare and one Bool a lane)."""
-    return lane.needs_float64 and MEMBER_ROUTE_VENDOR == VENDOR_METAL
-
-
 def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     """A lane's digest, run whole on the calling thread (its model round trip with it: _ROUNDTRIP_NOW): the form the
     multi-GPU evidence (core/multi_gpu_evidence.mojo) and a lane run outside the pool take. `made`: an estimator
@@ -5283,10 +5277,6 @@ def _outcome_lane(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kep
         _free_handle(pending)
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
                              String("its refusal is the CPU column's; a GPU column serves the call"))
-    if _needs_float64_here(lane):
-        _free_handle(pending)
-        return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
-                             String("it computes in float64, and the Apple GPU column has no float64"))
     var fitted = 0  # a pool lane's fitted state, kept for its round trip (0 none)
     var judged = VerifyJudged()  # THE ANSWER of the run that gives the digest (UNJUDGED until a check runs)
     var base_riders = riders.twin()  # lane w520-v1: the riders' untampered digests of a tamper run's baseline
@@ -5401,8 +5391,7 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
     kept = 0
     try:
         if (lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane) or _is_cpu_repeat_here(lane)
-                or _is_cpu_forward_here(lane) or _needs_float64_here(lane) or lane.builds() or lane.resident
-                or _cpu_rerun_here(lane)):
+                or _is_cpu_forward_here(lane) or lane.builds() or lane.resident or _cpu_rerun_here(lane)):
             # lane VERIFY-COVER: a lane that makes other states first (or gives a grid) runs on the calling thread; a
             # resident lane runs whole inside its scope on the calling thread (its round trip with it); a lane whose
             # states the CPU column's library makes (THE CPU ROUTE on a GPU column: that library's locks, not this

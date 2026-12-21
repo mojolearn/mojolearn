@@ -83,7 +83,7 @@
   {"kind": "method_missing", "name": "predict_log_proba", "reason": "Not exposed: it needs a native log of the probability output (a PACK addition), not a Python log on the result."},
   {"kind": "method_missing", "name": ["decision_path", "cost_complexity_pruning_path"], "reason": "Node-path and pruning-path outputs are not produced by the native trees (kernel work)."},
   {"kind": "method_missing", "name": "path", "reason": "The regularization path is not exposed as a method; the CV classes fit it natively and keep the chosen model."},
-  {"kind": "method_missing", "name": ["kneighbors_graph", "radius_neighbors", "radius_neighbors_graph", "kneighbors"], "reason": "Sparse neighbor graphs and radius queries on this class are not implemented natively (kernel and sparse PACK work); kneighbors on NearestNeighbors and RadiusNeighbors cover the queries."},
+  {"kind": "method_missing", "name": ["kneighbors_graph", "radius_neighbors", "radius_neighbors_graph", "kneighbors"], "reason": "Sparse neighbor graphs and radius queries on this class are not implemented natively (kernel and sparse PACK work); kneighbors, kneighbors_graph and radius_neighbors on NearestNeighbors cover the queries."},
   {"kind": "method_missing", "name": "inverse_transform", "reason": "The native transformer has no inverse kernel yet (kernel work)."},
   {"kind": "method_missing", "name": "decision_function", "reason": "The meta-estimator does not expose its members' decision function natively (kernel work)."},
   {"kind": "method_missing", "name": ["correct_covariance", "reweight_covariance", "error_norm"], "reason": "The robust covariance fit runs these steps inside the native fit; they are not exposed as separate methods."},

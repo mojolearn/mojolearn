@@ -324,7 +324,7 @@ actually executed. A passing same-vendor replay gate is not a three-vendor card.
 ### Neighbors and density queries
 
 `ParallelQueries` in `mojolearn.parallel_neighbors` accepts fitted
-`NearestNeighbors`, `RadiusNeighbors`, `KNeighborsClassifier`,
+`NearestNeighbors` (its `kneighbors` and `radius_neighbors`), `KNeighborsClassifier`,
 `KNeighborsRegressor`, and `KernelDensity` instances in IDENTICAL mode.
 These estimators store reference data during fit; GPU work occurs at query time.
 

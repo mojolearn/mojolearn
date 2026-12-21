@@ -1308,12 +1308,12 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = to(obj, varargin)
-            %TO  The Python method to (keywords: device, dtype, non_blocking, copy). Accepted as torch's `Module.to` is: `device` None or this installation's device keeps the model where it is, another device raises; `dtype` 'float32', 'float64' (not on an Apple GPU) or 'float16' (torch's names and aliases also) converts the fitted parameters once, and later fits and predictions run in it; the optimizer state is dropped, so a following fit with resume=True raises. The model itself is returned.
+            %TO  The Python method to (keywords: device, dtype, non_blocking, copy). Accepted as torch's `Module.to` is: `device` None or this installation's device keeps the model where it is, another device raises; `dtype` 'float32', 'float64' or 'float16' (torch's names and aliases also) converts the fitted parameters once, and later fits and predictions run in it; the optimizer state is dropped, so a following fit with resume=True raises. The model itself is returned.
             %   device: The library's own device (or None) keeps the model; another column's is refused naming the
             %     library that serves it (str|None, default null).
-            %   dtype: None or 'float32' keeps the model; 'float64' (torch.float64, double; refused on the Apple GPU
-            %     column, which has no float64) or 'float16' (torch.float16, half) converts the parameters once, as
-            %     Module.to(dtype), and later fits and predicts run in that dtype (str|None, default null).
+            %   dtype: None or 'float32' keeps the model; 'float64' (torch.float64, double) or 'float16' (torch.float16,
+            %     half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype
+            %     (str|None, default null).
             %   non_blocking: Accepted as torch takes it; the move is synchronous (bool, default false).
             %   copy: Accepted as torch takes it; the model itself is returned (bool, default false).
             %   Returns self: The model itself, so calls can be chained.

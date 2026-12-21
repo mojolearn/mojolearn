@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 550
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 55167587563820844LL
+#define MOJOLEARN_FUNCTION_COUNT 552
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 776765880862964402LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4243,6 +4243,38 @@
  *   value  device               device                 construct default null
  *   value  no_sidecar           truthy                 construct default false
  *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_NEIGHBORS_KNEIGHBORS_GRAPH "neighbors.kneighbors_graph"
+/* neighbors.kneighbors_graph: The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  n_neighbors          number                 construct default null
+ *   value  mode                 enum                   construct default "connectivity"
+ *   value  metric               enum                   construct default "minkowski"
+ *   value  p                    number                 construct default 2.0
+ *   value  metric_params        refuse_unless_default  construct default null
+ *   value  include_self         truthy                 construct default false
+ *   value  n_jobs               ignored                construct default null
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output graph                data   F32 [n,n]
+ */
+
+#define MOJOLEARN_FN_NEIGHBORS_RADIUS_NEIGHBORS_GRAPH "neighbors.radius_neighbors_graph"
+/* neighbors.radius_neighbors_graph: The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  radius               number                 construct default null
+ *   value  mode                 enum                   construct default "connectivity"
+ *   value  metric               enum                   construct default "minkowski"
+ *   value  p                    number                 construct default 2.0
+ *   value  metric_params        refuse_unless_default  construct default null
+ *   value  include_self         truthy                 construct default false
+ *   value  n_jobs               ignored                construct default null
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output graph                data   F32 [n,n]
  */
 
 #define MOJOLEARN_FN_NEURALOPS_GCN_CONV "neuralops.gcn_conv"

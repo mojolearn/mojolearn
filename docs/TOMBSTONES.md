@@ -27201,6 +27201,27 @@ each marker now live. Nothing here was deleted or rewritten.
   max_iter 100 and its penalty taken from l1_ratio, ElasticNet / Lasso tol 1e-4): every column changes together.
 - Recoverable at: `064887f131` (the branch base). No patch: not an experiment.
 
+## PUBLIC NAME merged: RadiusNeighbors into NearestNeighbors (2026-12-20, lane w520-s2, plan P10)
+
+- What it was: `RadiusNeighbors(radius=1.0, *, metric, algorithm, p, device)` with one method, `radius_neighbors`
+  (core/schema/neighbors.json, member kind 3 of cluster/neighbors_member.mojo). scikit-learn has no such class.
+- Why merged (Andrew, 2026-12-20: "I DO NOT WANT DUPLICATES"): `NearestNeighbors(radius=r).radius_neighbors(X)` runs
+  the same body: both went through `_member_radius` -> `_radius_csr` (the exact random ball cover; the brute-force
+  fingerprint search for 'tanimoto', 'jaccard', 'minmax'), with the same cover metric codes. The differences were
+  RadiusNeighbors' own sort-check words and its X=None answer, which kept each row among its own neighbours where
+  scikit-learn (and NearestNeighbors) leave it out. The spelling now is `NearestNeighbors(radius=r, metric=...)`.
+- Also deleted as unnecessary with it: the member's kind 3 (refused at NEW), its save (`archive_save_radius`) and
+  the writer `native_archive_radius_members`; ParallelQueries answers `radius_neighbors` for NearestNeighbors.
+  A saved `mojolearn-radius-1` file still loads, as a NearestNeighbors (neighbors/archive_member_neighbors.mojo
+  `archive_load_radius`); NearestNeighbors' own file (`mojolearn-knn-1`) now keeps its radius.
+- Verify: its five lanes (identity.radius, identity.radius-manhattan, -chebyshev, -minkowski-p3,
+  identity.x-neighbors-fingerprint-knn.radius-minmax) and ParallelQueries.radius_self run NearestNeighbors(radius=...)
+  with the same arguments; the native check tests/native/parity_a_tail4_check_suite.mojo case 5 saves and loads a
+  NearestNeighbors(radius=1.5).
+- Bits: the radius search is unchanged; radius_neighbors(X=None) of what was a RadiusNeighbors now leaves self out.
+- Recoverable at: `064887f131` (the lane's base). Restore: `experiments/removed/RadiusNeighbors.patch`
+  (the code files the merge touched, reversed to the base).
+
 ## SECOND PATHS deleted: the top-level causal functions, matmul, lowbit.materialize, pharmacometrics.expm / expm_multiply, the language-model and tokenizer aliases, the mode and vendor twins, fold_pair, trainer_state_hash, DampedETS, BpeTokenizer.from_ranks_file, Session.multi_head_attention, three verify switches (2026-12-20, lane w520-d1)
 
 - What they were (docs/plans/NO_DUPLICATES_2026-12-20.md table 1.1, Wave 1): second public names for work another

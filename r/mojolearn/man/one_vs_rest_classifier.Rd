@@ -16,6 +16,12 @@ one_vs_rest_classifier(estimator, ..., n_jobs = NULL, verbose = 0, numeric_mode 
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{partial_fit()}}{Fit one more batch: every binary classifier's own partial_fit on its class's indicator (one classifier for two classes). The first call needs `classes`, every class y will hold; the estimator must have partial_fit. Returns the estimator.}
+\item{\code{decision_function()}}{Each class's binary classifier's decision_function for the rows of X: float64 of shape (n_samples, n_classes), one column per class in the order of classes_; with two classes the one classifier's, of length n_samples. The estimator must have decision_function. Raises NotFittedError before fit.}
+}
+}
 \examples{
 print(args(one_vs_rest_classifier))
 }

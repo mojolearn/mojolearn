@@ -4,19 +4,20 @@
 \title{Epsilon-support vector regression}
 \description{Epsilon-support vector regression. The estimator SVR of the mojolearn core. Positions count from 1 as R counts: support_.}
 \usage{
-svr(..., kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001, C = 1.0,
-    epsilon = 0.1, cache_size = 1024.0, verbose = FALSE, max_iter = -1,
+svr(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol = 0.001, C = 1.0,
+    epsilon = 0.1, shrinking = TRUE, cache_size = 1024.0, verbose = FALSE, max_iter = -1,
     nochange_steps = 1000, output_type = NULL, numeric_mode = NULL)
 }
 \arguments{
 \item{kernel}{The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit) (default "rbf").}
 \item{degree}{Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted (default 3).}
-\item{gamma}{Kernel coefficient: 'auto' is 1 / n_features, 'scale' is 1 / (n_features * X.var()), or a non-negative float (default "auto").}
+\item{gamma}{Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float (default "scale").}
 \item{coef0}{Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted (default 0.0).}
-\item{tol}{Tolerance of the stopping criterion, positive and finite (default 0.001).}
+\item{tol}{Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol (default 0.001).}
 \item{C}{Regularization: the penalty of a row outside the epsilon tube, positive and finite (default 1.0).}
 \item{epsilon}{Half-width of the tube within which a prediction costs nothing (default 0.1).}
-\item{cache_size}{The prediction buffer in MiB; it does not affect training (default 1024.0).}
+\item{shrinking}{Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step (default TRUE).}
+\item{cache_size}{The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large (default 1024.0).}
 \item{verbose}{Only False is accepted (default FALSE).}
 \item{max_iter}{A positive cap on the solver's iterations, or -1 for no limit (default -1).}
 \item{nochange_steps}{Stop when the objective has not changed for this many steps (default 1000).}

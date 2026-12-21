@@ -58,7 +58,7 @@ def test_the_cpu_column_records_and_a_gpu_column_only_runs(tmp_path, monkeypatch
     calls.clear()
     assert CC.record(["--record-all", "nvidia-l40s", str(tmp_path)], environ=env, run=fake(calls, column_rc=1)) == 1
     assert len(calls) == 1 and "--reuse-unchanged" not in calls[0][0] and "--allow-owed" not in calls[0][0]
-    assert calls[0][0][3] == "sm_89"
+    assert calls[0][0][3] == "sm_80"  # lane w521: NVIDIA's one column runs the sm_80 PTX library
 
 
 def test_a_new_version_needs_its_explained_lanes(tmp_path):

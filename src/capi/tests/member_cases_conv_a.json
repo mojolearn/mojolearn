@@ -614,7 +614,7 @@
      ]},
     {"name": "p1b_radius_queries", "fixture": "capi/tests/smoke_p1b.h:233-277 (5962180d95) p1b_radius: RadiusNeighbors(radius 3.0) fitted on the 6 x 3 rows; ParallelQueries(estimator = it, devices (0,), rows_per_shard 2).query(method 'radius_neighbors') (blocks of 2 query rows, joined) answers the estimator's own CSR: the same row starts (indptr) and indices (version 2 construct ref)",
      "calls": [
-       {"make": {"estimator": "RadiusNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 3.0}]}, "as": "$rn"},
+       {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 3.0}]}, "as": "$rn"},
        {"method": "fit", "on": "$rn", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}]},
        {"method": "radius_neighbors", "on": "$rn", "as": "$r0", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}]},
        {"make": {"estimator": "ParallelQueries", "construct": [{"param": "estimator", "ref": "$rn"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "rows_per_shard", "kind": "int", "value": 2}]}, "as": "$h"},
