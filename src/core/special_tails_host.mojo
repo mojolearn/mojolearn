@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE PUBLIC TAIL FUNCTIONS ON THE CPU COLUMN (lane w530-t2, 2026-12-20): the companion entry
-`special_tails_host_v1` the route row names on a CPU library (core/function_rows_special_tails.mojo), called once per
+`special_tails_host_v1` the route row names on a CPU library (metricsfn/function_rows_special_tails.mojo), called once per
 public call by core/special_tails_entry.mojo with the plan it made.
 
 THE REQUEST (a `NativeDescriptorCall`, borrowed until return): operation the table's operation code

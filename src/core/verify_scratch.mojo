@@ -76,7 +76,7 @@ def verify_models_path(name: String) raises -> String:
             up = _parent(up)
     raise Error("RuntimeError: verify: the packaged model " + name + " is not in the package's models directory ("
         + (tried if tried.byte_length() > 0 else String("this library's own file could not be located"))
-        + "; a checkout's python_capi/mojolearn_capi/models above it holds none either): reinstall the package, or "
+        + "; no checkout's packaged models directory above it holds it either): reinstall the package, or "
         + "set MOJOLEARN_MODELS_DIR to the directory that holds it")
 
 

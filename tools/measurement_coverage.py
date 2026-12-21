@@ -128,7 +128,7 @@ INDIRECT = {
                                   "'int8' LIN_OP_QUANTIZE_INT8 (algos/lowbit-quantize-int8)"),
     "mojolearn.lowbit.pack": ("algos/lowbit-to-bf16", "pack_one over each 2-D tensor of the dict: LIN_OP_TO_BF16 "
                               "(this lane) or LIN_OP_QUANTIZE_INT8 (algos/lowbit-quantize-int8)"),
-    "mojolearn.sparse_encode": ("algos/sparse-coder", "the encoder SparseCoder.transform runs, raced as "
+    "mojolearn.decomposition.sparse_encode": ("algos/sparse-coder", "the encoder SparseCoder.transform runs, raced as "
                                                       "algos/sparse-coder (bench_board_algos.NOT_RACED)"),
     "mojolearn.linalg.lu_solve": ("algos/lu-factor", "the lane times lu_factor(A) then lu_solve(., B)"),
     # lane w530-t6: scipy.linalg's triangular solve and Cholesky functions run the Cholesky estimator's kernels
@@ -281,7 +281,28 @@ NOT_MEASURED = (
     ("mojolearn.select_features_by_iv", "a model-sized read of a fitted binning's d totals (one thread per "
                                         "feature); no array compute"),
     ("mojolearn.digest", "a digest of the caller's arrays (a hashing helper of the verification tooling); not a race"),
-    ("mojolearn.johnson_lindenstrauss_min_dim", "a closed-form bound on a few scalars; no array compute"),
+    ("mojolearn.random_projection.johnson_lindenstrauss_min_dim", "a closed-form bound on a few scalars; no array compute"),
+    # lane w520-s3: scikit-learn's function forms; each runs its estimator's one body, which that estimator's lane times
+    ("mojolearn.cluster.affinity_propagation", "scikit-learn's function form of AffinityPropagation: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.cluster_optics_dbscan", "scikit-learn's function form of OPTICS (its DBSCAN extraction): one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.cluster_optics_xi", "scikit-learn's function form of OPTICS (its xi extraction): one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.compute_optics_graph", "scikit-learn's function form of OPTICS (its reachability graph): one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.dbscan", "scikit-learn's function form of DBSCAN: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.estimate_bandwidth", "scikit-learn's function form of MeanShift (its bandwidth estimate): one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.get_bin_seeds", "scikit-learn's function form of MeanShift (its bin seeding): one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.k_means", "scikit-learn's function form of KMeans: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.kmeans_plusplus", "scikit-learn's function form of KMeans (its seeding): one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.linkage_tree", "scikit-learn's function form of AgglomerativeClustering (its merge tree): one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.mean_shift", "scikit-learn's function form of MeanShift: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.spectral_clustering", "scikit-learn's function form of SpectralClustering: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.cluster.ward_tree", "scikit-learn's function form of AgglomerativeClustering (ward): one run of that estimator's body, timed by its lane"),
+    ("mojolearn.covariance.fast_mcd", "scikit-learn's function form of MinCovDet: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.decomposition.dict_learning", "scikit-learn's function form of DictionaryLearning: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.decomposition.dict_learning_online", "scikit-learn's function form of MiniBatchDictionaryLearning: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.decomposition.fastica", "scikit-learn's function form of FastICA: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.decomposition.non_negative_factorization", "scikit-learn's function form of NMF: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.manifold.locally_linear_embedding", "scikit-learn's function form of LocallyLinearEmbedding: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.manifold.smacof", "scikit-learn's function form of MDS: one run of that estimator's body, timed by its lane"),
     # lane w530-t3 (audit w530-t3a): the pairwise distance functions (spatial.json, metrics_pairwise*.json); their
     # arithmetic is the one distance body the timed estimator lanes run
     ("mojolearn.spatial.distance.cdist", "SciPy's cdist on the one pairwise distance body (distance_cells.mojo), "

@@ -130,6 +130,7 @@
  "stacks": [
   {"dir": "x_decomp", "unit": "linalg", "all_leaves": false,
    "leaves": [
+    {"module": "x_decomp/graph_cells.mojo", "reason": "the graph cells (transpose, symmetrise) that x_decomp's device ops and sparse.csgraph (x_neighbors/csgraph_run.mojo) share; imports only the floor's numerics and the leaf x_decomp/cells.mojo"},
     {"module": "x_decomp/als_run.mojo", "reason": "a typed RUN piece, request words or solver body the Decomposition, XDecomp and PLS members (decomposition/*_member.mojo) call once per operation on buffers they hold, through the kit entry their route carries (split-stack-linalg: a leaf); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "x_decomp/archive_member_decomp.mojo", "reason": "model-file words (archive layout, saved scalar state) an archive unit reads once per save / load; no stack or family import beyond leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "x_decomp/cells.mojo", "reason": "the eigen / SVD kernel cells, the inner loops of every decomposition body; imports only the floor, checks/ and the leaf neighbors/impl/distance/detail/distance_cells.mojo (the one distance body, lane w530-t3)"},
@@ -239,6 +240,7 @@
    ]},
   {"dir": "neighbors", "dirs": ["neighbors", "x_neighbors", "x_ann", "ivf"], "unit": "nbr", "all_leaves": false,
    "leaves": [
+    {"module": "x_neighbors/csgraph_run.mojo", "reason": "the typed RUN of sparse.csgraph and utils.graph (laplacian, shortest paths, minimum spanning tree, connected components): the decomposition unit's graph function entry calls it once per operation; imports only the floor and leaves"},
     {"module": "ivf/impl/neighbors/ivf_common.mojo", "reason": "words and host bodies of the IVF searches (out-of-bounds record, id narrowing, chunk indices, the distance postprocess); imports checks/ and the cluster leaf kmeans_params. Under ivf/index_arrays_impl.mojo, which the Parallel member names (lane untangle3, 2026-12-09)"},
     {"module": "ivf/index_arrays_impl.mojo", "reason": "the IVF index arrays' typed host bodies (id and distance postprocess over the caller's arrays, once per call); imports the floor and the leaves ivf_common and x_ann/switches. The Parallel member's IVF shard join names it (lane untangle3, 2026-12-09; untangle2-meta-RESULT OWED)"},
     {"module": "ivf/ivf_entry_table.mojo", "reason": "words: the IVF-Flat operations table's ids, request layouts and the typed calls through an entry the caller already holds; imports only the floor (lane untangle2-map: ivf/ is the nbr stack's; the index kinds' member form calls through the route's entry once per fit / search)"},
@@ -432,6 +434,10 @@
    "note": "KernelSvm, KernelRidge, KernelApprox, NaiveBayes, Discriminant, Gp"},
   {"family": "cluster", "units": ["cluster"], "dirs": ["cluster", "x_cluster", "spectral", "hdbscan", "hierarchy", "dbscan", "mixture", "kde"],
    "leaves": [
+    {"module": "spectral/lap_cells.mojo", "reason": "the Laplacian's cells (degree, square root with zero sent to one, scaling): the one body of spectral, LabelSpreading (x_neighbors) and sparse.csgraph.laplacian; imports only the floor's numerics and the leaf spectral/spmv_order.mojo"},
+    {"module": "hierarchy/checks/edge_order.mojo", "reason": "words: the minimum-spanning-tree edge order (weight key, triple_less) that single linkage, HDBSCAN and sparse.csgraph.minimum_spanning_tree share; imports nothing of the library"},
+    {"module": "hierarchy/impl/sparse/solver/mst_solver.mojo", "reason": "the Boruvka minimum-spanning-tree solver on the device, called by sparse.csgraph.minimum_spanning_tree (x_neighbors/csgraph_run.mojo) inside its GPU branch only; imports only the floor, the edge order and its own kernels"},
+    {"module": "hierarchy/impl/sparse/solver/detail/mst_kernels.mojo", "reason": "the kernels of the Boruvka solver above; import only the floor and the edge order"},
     {"module": "cluster/archive_member_cluster.mojo", "reason": "model-file words (archive layout, saved scalar state) an archive unit reads once per save / load; no stack or family import beyond leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "cluster/checks/reduce_by_key.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "cluster/host/kmeans_oracle.mojo", "reason": "the spectral embedding steps (graph Laplacian, Lanczos eigen-solve, symmetrize, the host oracle column) UMAP's spectral init runs on its own context and buffers a fixed number of times per UMAP fit, each a whole step with its loops inside; imports only the floor, checks/, gemm/, the neighbor seam and leaves (lane untangle-classical, 2026-12-09)"},
@@ -534,7 +540,6 @@
     {"module": "sequence/execution_profile.mojo", "reason": "the executor: runs every op of every forward, backward and step (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/fit_loop_words.mojo", "reason": "words: the fit loop's marks and its per-epoch publish; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "sequence/fit_team.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
-    {"module": "sequence/fold32.mojo", "reason": "the executor: runs every op of every forward, backward and step (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/forecast_x_words.mojo", "reason": "words: ForecastX's series-split block codes and series-fit flag (split out of forecast_x_member.mojo unchanged) the parallel drivers name; imports only core/member_abi.mojo (lane untangle-nn, 2026-12-09)"},
     {"module": "sequence/garch.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/garch_sim.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
