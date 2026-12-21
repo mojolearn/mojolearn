@@ -10,9 +10,10 @@ their own machines and compare with us absent. Read it even if you only ever run
 The claim under test: in `identical` mode, every lane of the core verify (one per public estimator and one per public
 function with a conformance case, plus the lanes for paths those do not reach) gives the same digest on every
 column: the CPU, Apple, NVIDIA and AMD GPUs. A lane's digest covers the fitted state an estimator keeps, or the result
-a call or function returns. The lanes, their inputs and their references are compiled into the library you install
-(`src/core/verify_table.mojo`, generated from `src/core/schema/` and `src/core/verify_references/`); a configuration no lane
-runs is not inside the claim.
+a call or function returns. The lanes, their inputs and their references ship in the package you install, as data
+files beside its models (`verify_index.rows`, `verify_table_<unit>.rows`), generated from `src/core/schema/` and
+`src/core/verify_references/`; a release compiles the index's sha256 into the library, which refuses tables changed
+after it. A configuration no lane runs is not inside the claim.
 
 ## Recipe 1, no GPU, free: your CPU against the recorded references
 
