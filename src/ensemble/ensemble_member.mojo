@@ -9270,7 +9270,7 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var weighted = call[].weights.rows > 0
         if classifier:
             var y = _F32P(unsafe_from_address=call[].y.data)
-            var w = _F32P(unsafe_from_address=call[].weights.data) if weighted else _F32P(unsafe_from_address=0)
+            var w = _F32P(unsafe_from_address=call[].weights.data if weighted else 0)  # (w570: no literal null pointer)
             var right = Float64(0.0)
             var total = Float64(0.0)
             for r in range(n):  # native data loop (the rows in order: subset accuracy)
