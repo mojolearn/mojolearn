@@ -6,10 +6,13 @@
   test is run once per release on each column, against the same references, and one digest per test across all of
   them is admitted (`tools/ops/core_verify_admit.py`):
   - `cpu`: the CPU library on x86-64 Linux, on the release's CPU box. The references are recorded from this column.
-  - `cpu-arm64-macos`: the macOS package's CPU library on Apple Arm, on GitHub's free standard Apple silicon runner
-    (`.github/workflows/cpu-column.yml`, the release step `cpu-runners`): the sealed package installed as a user
-    installs it, checked against the same references and recording none. A test whose Arm digest differs is a failure
-    that names the test.
+  - `cpu-arm64-macos`: the macOS package's CPU library on Apple Arm macOS, on GitHub's free standard Apple silicon
+    runner (`.github/workflows/cpu-column.yml`, the release step `cpu-runners`): the sealed package installed as a
+    user installs it, checked against the same references and recording none. A test whose Arm digest differs is a
+    failure that names the test and both digests.
+
+  Both CPU columns read the three pretrained networks from the shipped package's own `models` directory (the core
+  wheel's on x86-64 Linux, the installed macOS package's on Arm); a missing file fails the column.
   - `metal`, `cuda`, `hip`: one GPU of each vendor (Apple, NVIDIA, AMD).
 
   Each column's evidence document is written to `docs/tests/latest/release/core-verify/<column>.json.gz` by the
