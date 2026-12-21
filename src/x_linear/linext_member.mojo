@@ -323,7 +323,7 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
                 + String(n) + ").")
         if n >= d:
             if n_dim > m:
-                var plus = "+1" if intercept else ""
+                var plus = String("+1") if intercept else String("")
                 raise Error("ValueError: Invalid parameter since n_features" + plus + " > n_subsamples ("
                     + String(n_dim) + " > " + String(m) + ").")
         elif m != n:
