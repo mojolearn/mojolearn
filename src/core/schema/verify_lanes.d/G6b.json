@@ -1736,7 +1736,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [1, 15]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$bhh"},
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [8.0, 5.0, 3.0, 6.0]}], "as": "$len"},
                {"method": "gru", "values": [{"key": "x", "ref": "$xc"}, {"key": "weight_ih", "ref": "$wih"}, {"key": "weight_hh", "ref": "$whh"}, {"key": "bias_ih", "ref": "$bih"}, {"key": "bias_hh", "ref": "$bhh"}, {"key": "lengths", "ref": "$len"}], "as": "$h"},
-               {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 1]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$wo"},
+               {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [1, 5]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$wo"},
                {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [1, 1]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$bo"},
                {"method": "linear", "values": [{"key": "x", "ref": "$h"}, {"key": "weight", "ref": "$wo"}, {"key": "bias", "ref": "$bo"}], "as": "$logits"},
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [8, 4, 1], "data": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]}], "as": "$y"},
