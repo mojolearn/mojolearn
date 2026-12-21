@@ -179,7 +179,7 @@ INDIRECT = {
     "mojolearn.feature_selection.SelectFpr": ("algos/select-f-classif", "SelectKBest's scoring program, then one "
                                               "compare of the d p-values"),
     "mojolearn.feature_selection.SelectFdr": ("algos/select-f-classif", "SelectKBest's scoring program, then the "
-                                              "Benjamini-Hochberg correction of the d p-values"),
+                                              "Benjamini-Hochberg step-up cut of the d p-values"),
     "mojolearn.feature_selection.SelectFwe": ("algos/select-f-classif", "SelectKBest's scoring program, then one "
                                               "compare of the d p-values"),
     "mojolearn.feature_selection.GenericUnivariateSelect": ("algos/select-f-classif", "SelectKBest's scoring program "
