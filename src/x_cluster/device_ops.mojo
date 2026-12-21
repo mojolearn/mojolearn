@@ -26,7 +26,9 @@ from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, lib_smem_page_fits
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_sqrt
 
 from cluster.plus_plus_cells import sq_dist_rows, sqdist_cell  # lane w520-s3a: the cluster leaf (was x_cluster/bodies.mojo)
-from x_cluster.kpp_device import sqdist_enqueue, gather_rows_enqueue, ff_fold_enqueue, kpp_search_enqueue
+from x_cluster.kpp_device import (
+    sqdist_enqueue, gather_rows_enqueue, ff_fold_enqueue, kpp_pot0_enqueue, kpp_draw_search_enqueue, kpp_choose_enqueue,
+)
 from x_cluster.bodies import (
     FPtr,
     IPtr,
@@ -146,8 +148,6 @@ from x_cluster.device_post import (
     ff_cols_chunk_kernel,
     fill_i_kernel,
     first_equal_kernel,
-    kpp_search_kernel,
-    kpp_take_kernel,
     lowest_part_kernel,
     max_part_kernel,
     ms_last_kernel,
@@ -3399,35 +3399,30 @@ struct DeviceOps(ClusterOps):
         self.ctx.enqueue_function[rand_resp_kernel](self._fp(dst), Int32(n), Int32(kc), state, grid_dim=pgrid(n), block_dim=PTPB)
         self._ph1("rand_resp")
 
-    def kpp_search(mut self, closest: Int, w: Int, m: Int, vs: List[Float64], ids: Int) raises:
+    # lane w520-s3a: the k-means++ seeding's three steps (x_cluster/kpp_device.mojo, the rule's cells in
+    # cluster/plus_plus_cells.mojo): the potential, the candidates and the picks stay on the device, no read-back per
+    # pick (the tuned no-sync form KMeans's KMEANS_FAST_PP_NOSYNC won)
+    def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
         self._ph0()
         var pc = self._fp(closest)
-        # lane w520-s3a: x_cluster/kpp_device.mojo `kpp_search_enqueue`, the schedule KMeans's k-means++ runs too
-        kpp_search_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, vs, self._ip(ids), self.f,
-                           self.pend_f)
-        self._ph1("kpp_search")
+        kpp_pot0_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(pot), self.f)
+        self._ph1("kpp_pot0")
 
-    def kpp_pots(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int) raises -> List[Float64]:
+    def kpp_draw_search(mut self, closest: Int, w: Int, m: Int, us: Int, pick: Int, nt: Int, pot: Int,
+                        ids: Int) raises:
         self._ph0()
-        var o = self.zeros(2 * nt)
-        var po = self._fp(o)
         var pc = self._fp(closest)
-        var pw = self._fp(w if w >= 0 else closest)
-        for t in range(nt):
-            self._fold(FM_WMIN if w >= 0 else FM_MIN, self._fp(dc) + t * m, pc, pw, m, po, po + nt, t)
-        var h = self.get(o, 2 * nt)
-        var out = List[Float64](capacity=nt)
-        for t in range(nt):  # small-loop(nt: candidate potentials): 2 + log(k) words per kmeans++ pick
-            out.append(Float64(h[t]) + Float64(h[nt + t]))
-        self._ph1("kpp_pots")
-        return out^
+        kpp_draw_search_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(us), pick, nt,
+                                self._fp(pot), self._ip(ids), self.f)
+        self._ph1("kpp_draw_search")
 
-    def kpp_take(mut self, dc: Int, closest: Int, best: Int, m: Int) raises:
+    def kpp_choose(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int, ids: Int, pot: Int, picks: Int,
+                   c: Int) raises:
         self._ph0()
-        self.ctx.enqueue_function[kpp_take_kernel](
-            self._fp(dc) + best * m, self._fp(closest), Int32(m), grid_dim=pgrid(m), block_dim=PTPB,
-        )
-        self._ph1("kpp_take")
+        var pc = self._fp(closest)
+        kpp_choose_enqueue(self.ctx, self._fp(dc), pc, self._fp(w) if w >= 0 else pc, w >= 0, nt, m, self._ip(ids),
+                           self._fp(pot), self._ip(picks), c, self.f, self.i)
+        self._ph1("kpp_choose")
 
 
 

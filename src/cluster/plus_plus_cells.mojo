@@ -28,7 +28,7 @@ Nothing here imports a GPU module; imports only the floor (checks/), the decompo
 x_decomp/host_cells.mojo, and the cluster leaf cluster/impl/detail/host_rng.mojo.
 """
 from checks.numerics import ftz, identical_mul, identical_sqrt, identical_log64
-from x_decomp.ff import FF, ff_add, ff_div, ff_f32, two_prod
+from x_decomp.ff import FF, ff_add, ff_div, ff_f32, ff_mul, two_prod
 from x_decomp.host_cells import host_cells
 from cluster.impl.detail.host_rng import HostRng
 
@@ -329,52 +329,115 @@ def kpp_search_cell(
     return end - 1
 
 
-# ---- the seeding's host primitives (lane w520-s3a): x_cluster/host/host_ops.mojo's HostOps and KMeans's host column
-# (`KmeansPlusPlusHostOps`) both run these, so the two host columns and the device's kernels read the same cells
+# ---- THE RULE'S CELLS (lane w520-s3a): scikit-learn's `_kmeans_plusplus` step by step, one body each, inlined by the
+# device kernels (x_cluster/kpp_device.mojo) and run by the host columns (below)
 
 
-def kpp_search_host(closest: FPtr, w: FPtr, weighted: Bool, m: Int, vs: List[Float64], ids: IPtr):
-    """ids[t] = `kpp_search_cell` of vs[t] over the running table of `closest` (times `w` when weighted): the chunk
-    totals first (`ff_chunk_host`, the device's first stage), then each draw's walk. Once per pick."""
+@always_inline
+def kpp_draw_cell(u_hi: Float32, u_lo: Float32, pot_hi: Float32, pot_lo: Float32) -> FF:
+    """One candidate's target `u * pot` (scikit-learn: `random_state.uniform(size=n_local_trials) * current_pot`):
+    the uniform (a double of the splitmix64 stream, carried as float-float) times the current potential, in
+    float-float, so the device needs no double and the host column computes the same words."""
+    return ff_mul(FF(u_hi, u_lo), FF(pot_hi, pot_lo))
+
+
+@always_inline
+def kpp_less(x: FF, y: FF) -> Bool:
+    """x < y on normalized float-float values ((hi, lo) lexicographic: the exact sums' order)."""
+    return not ff_ge(x, y)
+
+
+@always_inline
+def kpp_best_cell(ph: FPtr, pl: FPtr, nt: Int) -> Int:
+    """scikit-learn's `best_candidate = np.argmin(candidates_pot)`: the FIRST strictly smallest candidate potential."""
+    var best = 0
+    for t in range(1, nt):
+        if kpp_less(FF(ph[t], pl[t]), FF(ph[best], pl[best])):
+            best = t
+    return best
+
+
+@always_inline
+def kpp_take_cell(dc_best: FPtr, closest: FPtr, j: Int):
+    """`closest_dist_sq = np.minimum(closest_dist_sq, distance_to_candidates[best_candidate])` for row j."""
+    var v = dc_best[j]
+    if v < closest[j]:
+        closest[j] = v
+
+
+@always_inline
+def kpp_uniforms(k: Int, n_trials: Int, mut rng: HostRng) -> List[Float32]:
+    """Every pick's uniforms drawn up front, in the stream's order (the picks draw nothing else), each double carried
+    as float-float: (k - 1) * n_trials pairs (hi, lo). Once per seeding."""
+    var us = List[Float32](capacity=2 * max(k - 1, 0) * n_trials)
+    for _q in range(max(k - 1, 0) * n_trials):  # small-loop((k - 1) x (2 + log k) host draws)
+        var u = ff_of_f64(rng.next_unit())
+        us.append(u.hi)
+        us.append(u.lo)
+    return us^
+
+
+# ---- the host column's primitives (x_cluster/host/host_ops.mojo's HostOps and `KmeansPlusPlusHostOps` run these)
+
+
+def kpp_draw_search_host(closest: FPtr, w: FPtr, weighted: Bool, m: Int, us: FPtr, pick: Int, nt: Int, pot: FPtr,
+                         ids: IPtr):
+    """ids[t] = `kpp_search_cell` of `kpp_draw_cell(us[pick, t], pot)` over the running table of `closest` (times `w`
+    when weighted): the chunk totals first (`ff_chunk_host`, the device's first stage), then each draw's walk."""
     var mode = FM_PROD if weighted else FM_VAL
     var nch = (m + FOLD_CHUNK - 1) // FOLD_CHUNK
-    var th = List[Float32](length=nch, fill=Float32(0))
-    var tl = List[Float32](length=nch, fill=Float32(0))
+    var th = List[Float32](length=max(nch, 1), fill=Float32(0))
+    var tl = List[Float32](length=max(nch, 1), fill=Float32(0))
     for q in range(nch):  # small-loop(the fold's chunks: m / 1024)
         var v = ff_chunk_host(mode, closest, w, closest, q * FOLD_CHUNK, min(m, (q + 1) * FOLD_CHUNK))
         th[q] = v.hi
         tl[q] = v.lo
     var pth = th.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ptl = tl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    for t in range(len(vs)):  # small-loop(the pick's 2 + log(k) draws)
-        var v = ff_of_f64(vs[t])
+    for t in range(nt):  # small-loop(the pick's 2 + log(k) draws)
+        var at = 2 * (pick * nt + t)
+        var v = kpp_draw_cell(us[at], us[at + 1], pot[0], pot[1])
         ids[t] = Int32(kpp_search_cell(mode, closest, w, pth, ptl, m, v.hi, v.lo))
     _ = th^  # read through their addresses above (AGENTS.md part 6)
     _ = tl^
 
 
-def kpp_pots_host(dc: FPtr, closest: FPtr, w: FPtr, weighted: Bool, nt: Int, m: Int) -> List[Float64]:
-    """Each candidate row t of `dc` (nt x m): the fold of min(dc, closest) (times `w` when weighted)."""
-    var out = List[Float64](capacity=nt)
+def kpp_choose_host(dc: FPtr, closest: FPtr, w: FPtr, weighted: Bool, nt: Int, m: Int, ids: IPtr, pot: FPtr,
+                    picks: IPtr, c: Int):
+    """Each candidate's potential (the fold of min(dc, closest), times `w` when weighted), the first strict minimum,
+    then pot = its potential, picks[c] = its row, closest = min(closest, its distances)."""
+    var ph = List[Float32](length=nt, fill=Float32(0))
+    var pl = List[Float32](length=nt, fill=Float32(0))
     for t in range(nt):  # small-loop(the pick's candidates)
-        out.append(ff_to_f64(ff_fold_host(FM_WMIN if weighted else FM_MIN, dc + t * m, closest, w, m)))
-    return out^
-
-
-def kpp_take_host(dc_best: FPtr, closest: FPtr, m: Int):
-    """closest = min(closest, the chosen candidate's row of distances)."""
+        var v = ff_fold_host(FM_WMIN if weighted else FM_MIN, dc + t * m, closest, w, m)
+        ph[t] = v.hi
+        pl[t] = v.lo
+    var pph = ph.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ppl = pl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var best = kpp_best_cell(pph, ppl, nt)
+    pot[0] = ph[best]
+    pot[1] = pl[best]
+    picks[c] = ids[best]
     for j in range(m):  # small-loop(m: one compare per row, once per pick; the host column)
-        var v = dc_best[j]
-        if v < closest[j]:
-            closest[j] = v
+        kpp_take_cell(dc + best * m, closest, j)
+    _ = ph^
+    _ = pl^
+
+
+def kpp_pot0_host(closest: FPtr, w: FPtr, weighted: Bool, m: Int, pot: FPtr):
+    """The first potential: the fold of closest (times `w` when weighted) into pot[0], pot[1]."""
+    var v = ff_fold_host(FM_PROD if weighted else FM_VAL, closest, w, closest, m)
+    pot[0] = v.hi
+    pot[1] = v.lo
 
 
 # ---- the one body
 
 
 trait KmeansPlusPlusOps(Movable):
-    """The primitives `kmeans_plusplus_indices` runs, over numbered float / int SLOTS (x_cluster/ops.mojo's model:
-    a slot stays where the column keeps it, on the device or the host)."""
+    """The primitives `kmeans_plusplus_slots` runs, over numbered float / int SLOTS (x_cluster/ops.mojo's model: a slot
+    stays where the column keeps it, on the device or the host). Nothing here reads a slot back to the host: the
+    loop's state (the potential, the candidates, the picks) stays in the column."""
 
     def put(mut self, v: List[Float32]) raises -> Int:
         """A new float slot holding `v`."""
@@ -404,91 +467,91 @@ trait KmeansPlusPlusOps(Movable):
         """out[i, j] = squared distance of a[i] and b[j] (`sqdist_cell`)."""
         ...
 
-    def sum_ff(mut self, a: Int, b: Int, c: Int, n: Int, mode: Int) raises -> Float64:
-        """The float-float fold of n elements of `mode` over
-        slots a, b, c (-1 when unused), as a double."""
+    def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
+        """pot[0..1] = the fold of closest (times w when w >= 0): `kpp_pot0_host`'s words."""
         ...
 
-    def kpp_search(mut self, closest: Int, w: Int, m: Int, vs: List[Float64], ids: Int) raises:
-        """ids[t] = `kpp_search_cell` of vs[t] over the running
-        table of closest (times w when w >= 0)."""
+    def kpp_draw_search(mut self, closest: Int, w: Int, m: Int, us: Int, pick: Int, nt: Int, pot: Int,
+                        ids: Int) raises:
+        """ids[t] = the row the pick's draw t lands on (`kpp_draw_search_host`'s words)."""
         ...
 
-    def kpp_pots(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int) raises -> List[Float64]:
-        """Each candidate row t of dc (nt x m): the fold of min(dc, closest)
-        (times w when w >= 0)."""
-        ...
-
-    def kpp_take(mut self, dc: Int, closest: Int, best: Int, m: Int) raises:
-        """closest = min(closest, dc row best)."""
+    def kpp_choose(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int, ids: Int, pot: Int, picks: Int,
+                   c: Int) raises:
+        """The pick's best candidate taken (`kpp_choose_host`'s words): pot, picks[c] and closest updated in place."""
         ...
 
 
-def kmeans_plusplus_indices[O: KmeansPlusPlusOps](
+def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
     mut ops: O, xs: Int, m: Int, d: Int, k: Int, mut rng: HostRng, w: List[Float32] = List[Float32](),
-) raises -> List[Int]:
-    """scikit-learn's `_kmeans_plusplus` over the m x d float32 rows already in slot `xs` (module note): the indices of
-    the k picked rows, in pick order. `w`: the sample weights (empty: unit). `rng`: the splitmix64 stream the caller
-    draws from (x_cluster's SplitMix64 and KMeans's HostRng are the same generator; the caller hands its state in and
-    takes it back). Everything n-sized is the column's (the distances, the potentials' float-float fold, the search of
-    the cumulative table, the closest distances); the host draws the uniforms and keeps the k-sized picks.
+) raises -> Int:
+    """scikit-learn's `_kmeans_plusplus` over the m x d float32 rows already in slot `xs` (module note): the int slot
+    holding the k picked row indices, in pick order, left where the column keeps it. `w`: the sample weights (empty:
+    unit). `rng`: the splitmix64 stream the caller draws from (x_cluster's SplitMix64 and KMeans's HostRng are the same
+    generator; the caller hands its state in and takes it back): the first index, then every pick's 2 + log(k)
+    uniforms, drawn up front in that order.
 
-    CARE: per pick one gather of 2 + log(k) rows, one (2 + log(k)) x m distance block, one fold per candidate and one
-    take; the uniforms and the argmin over the candidates on the host (2 + log(k) values). Serial by nature over the
-    k picks (each pick's potentials read the previous pick's closest distances); parallel inside each primitive."""
+    CARE: before the loop one upload of the uniforms ((k - 1)(2 + log k) float-float pairs) and the first row; per pick
+    one search launch per draw set, one gather of 2 + log(k) rows, one (2 + log(k)) x m distance block, one fold per
+    candidate and one choose-and-take: NO read-back inside the loop (the potential, the candidates' rows and the picks
+    stay in the column; the tuned no-sync form of lane/gap-nv-classical2). Serial by nature over the k picks (each
+    reads the previous pick's closest distances); parallel inside each primitive."""
     var weighted = len(w) > 0
     # audit w95a-census-ab (2026-12-14): the owned binary64 log, not the stdlib's (whose polynomial the default build
-    # fused on its own)
+    # fused on its own); scikit-learn: n_local_trials = 2 + int(np.log(n_clusters))
     var n_trials = 2 + Int(identical_log64(Float64(k)))
     var ws = ops.put(w) if weighted else -1
-    var picks = List[Int](capacity=k)
     var first = rng.next_index(m)
-    picks.append(first)
+    var us = ops.put(kpp_uniforms(k, n_trials, rng))
+    var picks = ops.zeros_i(k)
+    ops.set_i(picks, [Int32(first)])
     var ids = ops.zeros_i(n_trials)
     ops.set_i(ids, [Int32(first)])
     var cslot = ops.alloc(n_trials * d)
     ops.gather_rows(xs, d, ids, 1, cslot)
     var closest = ops.alloc(m)
     ops.sqdist(cslot, 1, xs, m, d, closest)
-    var pot = ops.sum_ff(closest, ws, -1, m, FM_PROD if weighted else FM_VAL)
+    var pot = ops.alloc(2)
+    ops.kpp_pot0(closest, ws, m, pot)
     var dc_s = ops.alloc(n_trials * m)
-    for _c in range(1, k):  # driver-loop: over the k picks (serial by nature: each reads the last pick's distances)
-        var vs = List[Float64](capacity=n_trials)
-        for _t in range(n_trials):  # small-loop(n_trials: the pick's uniforms)
-            vs.append(rng.next_unit() * pot)
-        ops.kpp_search(closest, ws, m, vs, ids)
+    for c in range(1, k):  # driver-loop: over the k picks (serial by nature: each reads the last pick's distances)
+        ops.kpp_draw_search(closest, ws, m, us, c - 1, n_trials, pot, ids)
         ops.gather_rows(xs, d, ids, n_trials, cslot)
         # TOMBSTONE: MOJOLEARN_XCLUSTER_KPP_DISTINCT (dropped, EXP:1517) deleted 2026-11-15 by lane/expdel2-14-cluster (non-owner; owner expdel2-05-base); code recoverable at 8abbc66aef.
         # Restore: git apply experiments/removed/MOJOLEARN_XCLUSTER_KPP_DISTINCT.expdel2-14-cluster.patch; record in docs/TOMBSTONES.md.
         # TOMBSTONE: MOJOLEARN_XCLUSTER_KPP_DISTINCT (dropped / unmeasured arm; non-owner site) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 59bcf4d7c7.
         # Restore: git apply experiments/removed/MOJOLEARN_XCLUSTER_KPP_DISTINCT.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
         ops.sqdist(cslot, n_trials, xs, m, d, dc_s)
-        var pots = ops.kpp_pots(dc_s, closest, ws, n_trials, m)
-        var best = 0
-        for t in range(1, n_trials):  # small-loop(n_trials: the candidates' potentials)
-            if pots[t] < pots[best]:
-                best = t
-        ops.kpp_take(dc_s, closest, best, m)
-        pot = pots[best]
-        picks.append(Int(ops.get_i(ids, n_trials)[best]))
-    return picks^
+        ops.kpp_choose(dc_s, closest, ws, n_trials, m, ids, pot, picks, c)
+    return picks
+
+
+def kmeans_plusplus_indices[O: KmeansPlusPlusOps](
+    mut ops: O, xs: Int, m: Int, d: Int, k: Int, mut rng: HostRng, w: List[Float32] = List[Float32](),
+) raises -> List[Int]:
+    """`kmeans_plusplus_slots` with the k indices read back ONCE, after the loop (for a caller that needs them on the
+    host: MiniBatchKMeans' candidates, BGMM's init, the kmeans_plusplus function)."""
+    var picks = kmeans_plusplus_slots(ops, xs, m, d, k, rng, w)
+    var got = ops.get_i(picks, k)
+    var out = List[Int](capacity=k)
+    for c in range(k):  # small-loop(k: the picked ids, widened once)
+        out.append(Int(got[c]))
+    return out^
 
 
 struct KmeansPlusPlusHostOps(KmeansPlusPlusOps):
     """The seeding's host primitives for a column that has no x_cluster HostOps (KMeans's host column, a leaf other
     groups import): slot 0 is the caller's m x d rows LENT by address (never copied), every other float slot owned.
-    Each primitive is the host body x_cluster's HostOps runs (`kpp_search_host`, `kpp_pots_host`, `kpp_take_host`,
-    `ff_fold_host`, `sqdist_cell` over the host's cores), so the picks are the device's."""
+    Each primitive is the host body x_cluster's HostOps runs (`kpp_draw_search_host`, `kpp_choose_host`,
+    `kpp_pot0_host`, `sqdist_cell` over the host's cores), so the picks are the device's."""
     var lent: Int
-    var lent_n: Int
     var f: List[List[Float32]]
     var i: List[List[Int32]]
 
-    def __init__(out self, x: FPtr, n: Int):
-        """Slot 0: the caller's `n` float32 words at `x`, read in place (the caller keeps them alive and unchanged
-        while this value lives)."""
+    def __init__(out self, x: FPtr):
+        """Slot 0: the caller's float32 words at `x`, read in place (the caller keeps them alive and unchanged while
+        this value lives)."""
         self.lent = Int(x)
-        self.lent_n = n
         self.f = List[List[Float32]]()
         self.f.append(List[Float32]())
         self.i = List[List[Int32]]()
@@ -523,7 +586,7 @@ struct KmeansPlusPlusHostOps(KmeansPlusPlusOps):
         if n > len(self.i[slot]):
             raise Error("k-means++ host: get_i of " + String(n) + " values from a slot of " + String(len(self.i[slot])))
         var out = List[Int32](capacity=n)
-        for t in range(n):  # small-loop(n: the pick's candidate ids)
+        for t in range(n):  # small-loop(n: the picked ids)
             out.append(self.i[slot][t])
         return out^
 
@@ -553,23 +616,24 @@ struct KmeansPlusPlusHostOps(KmeansPlusPlusOps):
 
         host_cells(body, na * nb, 3 * d)
 
-    def sum_ff(mut self, a: Int, b: Int, c: Int, n: Int, mode: Int) raises -> Float64:
-        return ff_to_f64(ff_fold_host(mode, self._fp(a), self._fp_or(b), self._fp_or(c), n))
+    def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
+        kpp_pot0_host(self._fp(closest), self._fp_or(w), w >= 0, m, self._fp(pot))
 
-    def kpp_search(mut self, closest: Int, w: Int, m: Int, vs: List[Float64], ids: Int) raises:
-        kpp_search_host(self._fp(closest), self._fp_or(w), w >= 0, m, vs, self._ip(ids))
+    def kpp_draw_search(mut self, closest: Int, w: Int, m: Int, us: Int, pick: Int, nt: Int, pot: Int,
+                        ids: Int) raises:
+        kpp_draw_search_host(self._fp(closest), self._fp_or(w), w >= 0, m, self._fp(us), pick, nt, self._fp(pot),
+                             self._ip(ids))
 
-    def kpp_pots(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int) raises -> List[Float64]:
-        return kpp_pots_host(self._fp(dc), self._fp(closest), self._fp_or(w), w >= 0, nt, m)
-
-    def kpp_take(mut self, dc: Int, closest: Int, best: Int, m: Int) raises:
-        kpp_take_host(self._fp(dc) + best * m, self._fp(closest), m)
+    def kpp_choose(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int, ids: Int, pot: Int, picks: Int,
+                   c: Int) raises:
+        kpp_choose_host(self._fp(dc), self._fp(closest), self._fp_or(w), w >= 0, nt, m, self._ip(ids),
+                        self._fp(pot), self._ip(picks), c)
 
 
 def kmeans_plusplus_host_centers(x: FPtr, n: Int, d: Int, k: Int, mut rng: HostRng, centers: FPtr) raises:
     """KMeans's host column: `kmeans_plusplus_indices` over the n x d rows at `x` (read in place), the k picked rows
     written to `centers` (k x d). Once per seeding."""
-    var ops = KmeansPlusPlusHostOps(x, n * d)
+    var ops = KmeansPlusPlusHostOps(x)
     var picks = kmeans_plusplus_indices(ops, 0, n, d, k, rng)
     for c in range(k):  # small-loop(k: the picked rows' copy)
         for f in range(d):

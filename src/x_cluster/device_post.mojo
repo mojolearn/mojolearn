@@ -23,7 +23,7 @@ from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr
 from cluster.plus_plus_cells import (  # lane w520-s3a: the float-float fold's cells (was x_cluster/post_bodies.mojo)
-    FOLD_CHUNK, FOLD_LANES, center_cell, ff_lane, ff_mean_cell, ff_strided_lane, kpp_search_cell,
+    FOLD_CHUNK, FOLD_LANES, center_cell, ff_lane, ff_mean_cell, ff_strided_lane,
 )
 from x_cluster.post_bodies import (
     KEY_NONE,
@@ -206,18 +206,8 @@ def center_cols_kernel(x: FPtr, total: Int64, d: Int32, mean: FPtr, dst: FPtr):
         dst[i] = center_cell(x[i], mean[i % Int(d)])
 
 
-def kpp_search_kernel(mode: Int32, a: FPtr, b: FPtr, th: FPtr, tl: FPtr, n: Int32, v: FPtr, nt: Int32, ids: IPtr):
-    var t = _tid()
-    if t < Int(nt):
-        ids[t] = Int32(kpp_search_cell(Int(mode), a, b, th, tl, Int(n), v[2 * t], v[2 * t + 1]))
-
-
-def kpp_take_kernel(dc: FPtr, closest: FPtr, m: Int32):
-    var j = _tid()
-    if j < Int(m):
-        var v = dc[j]
-        if v < closest[j]:
-            closest[j] = v
+# lane w520-s3a: kpp_search_kernel and kpp_take_kernel went to x_cluster/kpp_device.mojo (the seeding's draw-and-search,
+# choose and take kernels on the rule's cells, picks kept on the device)
 
 
 # ------------------------------------------------------------- small maps

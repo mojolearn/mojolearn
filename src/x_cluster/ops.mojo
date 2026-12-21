@@ -17,8 +17,13 @@ from cluster.plus_plus_cells import KmeansPlusPlusOps
 
 trait ClusterOps(KmeansPlusPlusOps):
     # lane w520-s3a: the k-means++ seeding's primitives (put, zeros_i, alloc, get_i, set_i, gather_rows, sqdist,
-    # sum_ff, kpp_search, kpp_pots, kpp_take) are declared by KmeansPlusPlusOps (cluster/plus_plus_cells.mojo, the one
-    # seeding body KMeans, MiniBatchKMeans, BisectingKMeans and kmeans_plusplus run), which this trait refines
+    # kpp_pot0, kpp_draw_search, kpp_choose) are declared by KmeansPlusPlusOps (cluster/plus_plus_cells.mojo, the one
+    # seeding body KMeans, MiniBatchKMeans, BisectingKMeans, BGMM and kmeans_plusplus run), which this trait refines
+    def sum_ff(mut self, a: Int, b: Int, c: Int, n: Int, mode: Int) raises -> Float64:
+        """The float-float fold (cluster/plus_plus_cells.mojo) of n elements of `mode` over
+        slots a, b, c (-1 when unused), as a double."""
+        ...
+
     def put_i(mut self, v: List[Int32]) raises -> Int:
         ...
 

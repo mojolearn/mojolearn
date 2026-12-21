@@ -13,8 +13,9 @@ one DeviceOps runs, because both call the functions of this module:
   gather_rows_enqueue a block per row (moved likewise)
   ff_fold_enqueue     the float-float fold's chunk passes (`ff_chunk_kernel` until one value is left), was DeviceOps
                       `_fold`
-  kpp_search_enqueue  the cumulative table's chunk totals, then one search per draw (`kpp_search_kernel`), was
-                      DeviceOps `kpp_search`
+  kpp_pot0_enqueue, kpp_draw_search_enqueue, kpp_choose_enqueue   the seeding's three steps on the rule's cells
+                      (cluster/plus_plus_cells.mojo), with the picks, the potential and the chosen candidate left
+                      on the device: the tuned no-sync form (lane/gap-nv-classical2, KMEANS_FAST_PP_NOSYNC's A/B)
 
 Imports no module that imports the KMeans fit (x_cluster/device_post.mojo, x_cluster/bodies.mojo, the cluster leaf).
 """
@@ -26,10 +27,11 @@ from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from checks.numerics import ftz, identical_mul
 from cluster.plus_plus_cells import (
-    KmeansPlusPlusOps, sqdist_cell, ff_of_f64, FM_FF, FM_MIN, FM_PROD, FM_VAL, FM_WMIN, FOLD_CHUNK,
+    KmeansPlusPlusOps, sqdist_cell, FM_FF, FM_MIN, FM_PROD, FM_VAL, FM_WMIN, FOLD_CHUNK, kpp_search_cell,
+    kpp_draw_cell, kpp_best_cell, kpp_take_cell,
 )
 from x_cluster.bodies import FPtr, IPtr
-from x_cluster.device_post import ff_chunk_kernel, kpp_search_kernel, kpp_take_kernel, pgrid, PTPB, RTPB
+from x_cluster.device_post import ff_chunk_kernel, pgrid, PTPB, RTPB
 
 comptime KPP_TPB = 128
 
@@ -188,12 +190,45 @@ def ff_fold_enqueue(ctx: DeviceContext, mode: Int, pa: FPtr, pb: FPtr, pc: FPtr,
         nch = (nch + FOLD_CHUNK - 1) // FOLD_CHUNK
 
 
-def kpp_search_enqueue(ctx: DeviceContext, pc: FPtr, pw: FPtr, weighted: Bool, m: Int, vs: List[Float64],
-                       pids: IPtr, mut scratch: List[DeviceBuffer[DType.float32]],
-                       mut pend: List[List[Float32]]) raises:
-    """ids[t] = `kpp_search_cell` of vs[t] over the running table of `pc` (times `pw` when weighted), enqueued: the
-    chunk totals, then one thread per draw. The draws' float-float words are uploaded from a copy kept in `pend` until
-    the caller's next synchronize."""
+def _kpp_draw_search_kernel(mode: Int32, a: FPtr, b: FPtr, th: FPtr, tl: FPtr, n: Int32, us: FPtr, pick: Int32,
+                            nt: Int32, pot: FPtr, ids: IPtr):
+    """Draw t of the pick: `kpp_draw_cell` (u * pot, float-float) then `kpp_search_cell` over the running table."""
+    var t = _tid()
+    if t < Int(nt):
+        var at = 2 * (Int(pick) * Int(nt) + t)
+        var v = kpp_draw_cell(us[at], us[at + 1], pot[0], pot[1])
+        ids[t] = Int32(kpp_search_cell(Int(mode), a, b, th, tl, Int(n), v.hi, v.lo))
+
+
+def _kpp_choose_kernel(ph: FPtr, pl: FPtr, nt: Int32, ids: IPtr, pot: FPtr, picks: IPtr, c: Int32, best: IPtr):
+    """One thread: `kpp_best_cell` (the first strict minimum), then pot, picks[c] and the chosen candidate's index
+    for the take, all on the device (the tuned no-sync form: no read-back per pick)."""
+    if _tid() != 0:
+        return
+    var b = kpp_best_cell(ph, pl, Int(nt))
+    pot[0] = ph[b]
+    pot[1] = pl[b]
+    picks[Int(c)] = ids[b]
+    best[0] = Int32(b)
+
+
+def _kpp_take_kernel(dc: FPtr, closest: FPtr, m: Int32, best: IPtr):
+    """Row j: `kpp_take_cell` of the chosen candidate's distances (its index read on the device)."""
+    var j = _tid()
+    if j < Int(m):
+        kpp_take_cell(dc + Int(best[0]) * Int(m), closest, j)
+
+
+def kpp_pot0_enqueue(ctx: DeviceContext, pc: FPtr, pw: FPtr, weighted: Bool, m: Int, pot: FPtr,
+                     mut scratch: List[DeviceBuffer[DType.float32]]) raises:
+    """pot[0..1] = the fold of closest (times pw when weighted), enqueued (`kpp_pot0_host`'s words)."""
+    ff_fold_enqueue(ctx, FM_PROD if weighted else FM_VAL, pc, pw, pc, m, pot, pot + 1, 0, scratch)
+
+
+def kpp_draw_search_enqueue(ctx: DeviceContext, pc: FPtr, pw: FPtr, weighted: Bool, m: Int, us: FPtr, pick: Int,
+                            nt: Int, pot: FPtr, pids: IPtr, mut scratch: List[DeviceBuffer[DType.float32]]) raises:
+    """ids[t] = the row draw t of pick `pick` lands on, enqueued: the chunk totals (`ff_chunk_kernel`), then one thread
+    per draw (`kpp_draw_search_host`'s words). Nothing read back."""
     var mode = FM_PROD if weighted else FM_VAL
     var nch = (m + FOLD_CHUNK - 1) // FOLD_CHUNK
     scratch.append(ctx.enqueue_create_buffer[DType.float32](max(nch, 1)))
@@ -203,19 +238,27 @@ def kpp_search_enqueue(ctx: DeviceContext, pc: FPtr, pw: FPtr, weighted: Bool, m
     ctx.enqueue_function[ff_chunk_kernel](
         Int32(mode), pc, pw, pc, Int32(m), th, tl, Int32(0), grid_dim=nch, block_dim=RTPB,
     )
-    var vh = List[Float32](capacity=2 * len(vs))
-    for t in range(len(vs)):  # small-loop(vs: candidate uniforms): 2 + log(k) values per kmeans++ pick
-        var v = ff_of_f64(vs[t])
-        vh.append(v.hi)
-        vh.append(v.lo)
-    scratch.append(ctx.enqueue_create_buffer[DType.float32](max(len(vh), 1)))
-    pend.append(vh^)
-    if len(vs) > 0:
-        ctx.enqueue_copy(dst_buf=scratch[len(scratch) - 1], src_ptr=pend[len(pend) - 1].unsafe_ptr())
-    var pv = scratch[len(scratch) - 1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    ctx.enqueue_function[kpp_search_kernel](
-        Int32(mode), pc, pw, th, tl, Int32(m), pv, Int32(len(vs)), pids, grid_dim=pgrid(len(vs)), block_dim=PTPB,
+    ctx.enqueue_function[_kpp_draw_search_kernel](  # small-launch(nt: the pick's 2 + log(k) draws, one thread each)
+        Int32(mode), pc, pw, th, tl, Int32(m), us, Int32(pick), Int32(nt), pot, pids,
+        grid_dim=pgrid(nt), block_dim=PTPB,
     )
+
+
+def kpp_choose_enqueue(ctx: DeviceContext, dc: FPtr, pc: FPtr, pw: FPtr, weighted: Bool, nt: Int, m: Int,
+                       pids: IPtr, pot: FPtr, picks: IPtr, c: Int, mut scratch: List[DeviceBuffer[DType.float32]],
+                       mut iscratch: List[DeviceBuffer[DType.int32]]) raises:
+    """The pick's candidates' potentials (one fold each), the first strict minimum chosen, taken and recorded, all
+    enqueued (`kpp_choose_host`'s words). Nothing read back."""
+    scratch.append(ctx.enqueue_create_buffer[DType.float32](2 * max(nt, 1)))
+    var ph = scratch[len(scratch) - 1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    for t in range(nt):  # small-loop(nt: the pick's candidates, one fold launch each)
+        ff_fold_enqueue(ctx, FM_WMIN if weighted else FM_MIN, dc + t * m, pc, pw, m, ph, ph + nt, t, scratch)
+    iscratch.append(ctx.enqueue_create_buffer[DType.int32](1))
+    var best = iscratch[len(iscratch) - 1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    ctx.enqueue_function[_kpp_choose_kernel](  # small-launch(1: the argmin over 2 + log(k) potentials)
+        ph, ph + nt, Int32(nt), pids, pot, picks, Int32(c), best, grid_dim=1, block_dim=32,
+    )
+    ctx.enqueue_function[_kpp_take_kernel](dc, pc, Int32(m), best, grid_dim=pgrid(m), block_dim=PTPB)
 
 
 struct KmeansPlusPlusDeviceOps(KmeansPlusPlusOps):
@@ -226,6 +269,7 @@ struct KmeansPlusPlusDeviceOps(KmeansPlusPlusOps):
     var f: List[DeviceBuffer[DType.float32]]
     var i: List[DeviceBuffer[DType.int32]]
     var scratch: List[DeviceBuffer[DType.float32]]
+    var iscratch: List[DeviceBuffer[DType.int32]]
     var pend: List[List[Float32]]
     var pend_i: List[List[Int32]]
 
@@ -234,6 +278,7 @@ struct KmeansPlusPlusDeviceOps(KmeansPlusPlusOps):
         self.f = List[DeviceBuffer[DType.float32]]()
         self.i = List[DeviceBuffer[DType.int32]]()
         self.scratch = List[DeviceBuffer[DType.float32]]()
+        self.iscratch = List[DeviceBuffer[DType.int32]]()
         self.pend = List[List[Float32]]()
         self.pend_i = List[List[Int32]]()
 
@@ -246,6 +291,7 @@ struct KmeansPlusPlusDeviceOps(KmeansPlusPlusOps):
     def _sync(mut self) raises:
         self.ctx.synchronize()
         self.scratch = List[DeviceBuffer[DType.float32]]()
+        self.iscratch = List[DeviceBuffer[DType.int32]]()
         self.pend = List[List[Float32]]()
         self.pend_i = List[List[Int32]]()
 
@@ -308,40 +354,18 @@ struct KmeansPlusPlusDeviceOps(KmeansPlusPlusOps):
     def sqdist(mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, dst: Int) raises:
         sqdist_enqueue(self.ctx, self._fp(a), na, self._fp(b), nb, d, self._fp(dst))
 
-    def _read_ff(mut self, o: Int, nt: Int) raises -> List[Float64]:
-        var h = List[Float32](length=2 * nt, fill=Float32(0))
-        self.ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=self.f[o].create_sub_buffer[DType.float32](0, 2 * nt))
-        self._sync()
-        var out = List[Float64](capacity=nt)
-        for t in range(nt):  # small-loop(nt: the folds' float-float words)
-            out.append(Float64(h[t]) + Float64(h[nt + t]))
-        return out^
-
-    def sum_ff(mut self, a: Int, b: Int, c: Int, n: Int, mode: Int) raises -> Float64:
-        var o = self.alloc(2)
-        self.ctx.enqueue_memset(self.f[o], Float32(0))
-        var po = self._fp(o)
-        ff_fold_enqueue(self.ctx, mode, self._fp(a), self._fp(b if b >= 0 else a), self._fp(c if c >= 0 else a), n,
-                        po, po + 1, 0, self.scratch)
-        return self._read_ff(o, 1)[0]
-
-    def kpp_search(mut self, closest: Int, w: Int, m: Int, vs: List[Float64], ids: Int) raises:
+    def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
         var pc = self._fp(closest)
-        kpp_search_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, vs, self._ip(ids), self.scratch,
-                           self.pend)
+        kpp_pot0_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(pot), self.scratch)
 
-    def kpp_pots(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int) raises -> List[Float64]:
-        var o = self.alloc(2 * nt)
-        self.ctx.enqueue_memset(self.f[o], Float32(0))
-        var po = self._fp(o)
+    def kpp_draw_search(mut self, closest: Int, w: Int, m: Int, us: Int, pick: Int, nt: Int, pot: Int,
+                        ids: Int) raises:
         var pc = self._fp(closest)
-        var pw = self._fp(w) if w >= 0 else pc
-        for t in range(nt):  # small-loop(nt: the pick's candidates, one fold each)
-            ff_fold_enqueue(self.ctx, FM_WMIN if w >= 0 else FM_MIN, self._fp(dc) + t * m, pc, pw, m, po, po + nt, t,
-                            self.scratch)
-        return self._read_ff(o, nt)
+        kpp_draw_search_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(us), pick, nt,
+                                self._fp(pot), self._ip(ids), self.scratch)
 
-    def kpp_take(mut self, dc: Int, closest: Int, best: Int, m: Int) raises:
-        self.ctx.enqueue_function[kpp_take_kernel](
-            self._fp(dc) + best * m, self._fp(closest), Int32(m), grid_dim=pgrid(m), block_dim=PTPB,
-        )
+    def kpp_choose(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int, ids: Int, pot: Int, picks: Int,
+                   c: Int) raises:
+        var pc = self._fp(closest)
+        kpp_choose_enqueue(self.ctx, self._fp(dc), pc, self._fp(w) if w >= 0 else pc, w >= 0, nt, m, self._ip(ids),
+                           self._fp(pot), self._ip(picks), c, self.scratch, self.iscratch)

@@ -68,7 +68,7 @@ from std.math import ceil
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from x_cluster.kpp_device import KmeansPlusPlusDeviceOps  # lane w520-s3a: the one k-means++ body on this context
-from cluster.plus_plus_cells import kmeans_plusplus_indices
+from cluster.plus_plus_cells import kmeans_plusplus_slots
 from cluster.checks.plus_plus import (
     PLUS_PLUS_TPB,
     chunk_sums_kernel,
@@ -371,10 +371,11 @@ def init_random(
     ctx.synchronize()
 
 
-# lane w520-s3a: KMEANS_FAST_PP_NOSYNC (the device argmin of cuVS's k-means++ port: pp_best_kernel, pp_adopt_dev_kernel,
-# pp_copy_best_kernel) went with that port: k-means++ is the one seeding body now (`kmeans_plus_plus` below). The
-# no-sync schedule it won (lane/gap-nv-classical2: the IVF coarse quantizer's k - 1 picks without a readback) is owed
-# an NVIDIA A/B against the one body's two readbacks per pick (the IVF builds, k = 1024 lists).
+# lane w520-s3a: KMEANS_FAST_PP_NOSYNC (lane/gap-nv-classical2, kept on its A/B: the IVF coarse quantizer's k - 1 picks
+# without a read-back) is the seeding's only device form now, re-expressed on scikit-learn's rule: its kernels
+# pp_best_kernel / pp_adopt_dev_kernel / pp_copy_best_kernel are x_cluster/kpp_device.mojo's _kpp_choose_kernel /
+# _kpp_take_kernel and the device gather, over the rule's cells (cluster/plus_plus_cells.mojo). The compile-time
+# switch had no other arm left (its _OFF arm was deleted 2026-11-15), so the name stays as this record and the guard.
 # TOMBSTONE: MOJOLEARN_KMEANS_PP_NOSYNC_APPLE_ONLY (unmeasured opt-in Apple-only gate) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 879a63ceab.
 # Restore: git apply experiments/removed/MOJOLEARN_KMEANS_PP_NOSYNC_APPLE_ONLY.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_KMEANS_FAST_PP_NOSYNC_OFF (old path, EXP:1517 default kept) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at af1f49acbe.
@@ -399,20 +400,20 @@ def kmeans_plus_plus(
     step 8): THE ONE SEEDING BODY (cluster/plus_plus_cells.mojo `kmeans_plusplus_indices`, scikit-learn's
     `_kmeans_plusplus`: `2 + int(log(k))` candidates, the float-float potentials, the first strict minimum), run on
     this fit's context (x_cluster/kpp_device.mojo, DeviceOps's launch schedules) over the fit's own X (a view), the rows
-    gathered into `centroids` on the device. Lane w520-s3a: this replaces cuVS's `kmeansPlusPlus` port (`2 +
-    ceil(log(k))` trials, Float32 block sums, the KMEANS_FAST_PP_NOSYNC device argmin), so KMeans, MiniBatchKMeans,
-    BisectingKMeans and the kmeans_plusplus function seed with one body: bits change on every column (the host column
-    is cluster/host/kmeans_oracle.mojo `host_kmeans_plus_plus`, the same body over the same cells)."""
+    gathered into `centroids` on the device. Lane w520-s3a: the tuned form KMEANS_FAST_PP_NOSYNC won its A/B with
+    (every pick's uniforms drawn up front, the best candidate chosen, taken and recorded on the device, no read-back per
+    pick) is this driver, re-expressed on scikit-learn's rule (cuVS's `2 + ceil(log(k))` trials and Float32 block
+    sums are gone: one rule). It runs in both modes; `fast` runs exactly this, the tuned no-sync form, as before.
+    Bits change on every column together (the host column is cluster/host/kmeans_oracle.mojo `host_kmeans_plus_plus`,
+    the same body on the same cells)."""
     var k = params.n_clusters
     var ops = KmeansPlusPlusDeviceOps(ctx)
     var xs = ops.adopt(x, n_samples * n_features)
-    var picks = kmeans_plusplus_indices(ops, xs, n_samples, n_features, k, rng)
-    var ids = List[Int32](capacity=k)
-    for c in range(k):  # small-loop(k: the picked row ids, widened once)
-        ids.append(Int32(picks[c]))
-    var islot = ops.put_i(ids)
+    # the picks stay on the device (`kmeans_plusplus_slots`): no read-back in the seeding, as KMEANS_FAST_PP_NOSYNC's
+    # tuned form had none; the picked rows are gathered into the centers there too
+    var picks = kmeans_plusplus_slots(ops, xs, n_samples, n_features, k, rng)
     var cs = ops.adopt(centroids, k * n_features)
-    ops.gather_rows(xs, n_features, islot, k, cs)
+    ops.gather_rows(xs, n_features, picks, k, cs)
     ctx.synchronize()
     _ = ops^  # its views of X and the centers end here, after the gather drained (AGENTS.md part 6)
 
