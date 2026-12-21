@@ -25,6 +25,8 @@ from core.native_descriptor_call import native_descriptor_words
 from autograd.route_ops import moe_backward_addrs
 from sequence.exec_trait import Exec
 from sequence.ops_impl import layer_norm_impl, moe_forward_impl
+from sequence.neural_model_ops import SEQ_CROSS_ENTROPY
+from autograd.ce_classes_call import ce_classes_descriptor
 from sequence.neural_model_dispatch import (
     SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_TENSOR_ALLOC, SEQ_TENSOR_COPY,
     SEQ_LAYER_NORM_DEV, SEQ_LAYER_NORM_DEV_ALLOC, SEQ_MOE_FORWARD_DEV, SEQ_MOE_FORWARD_DEV_ALLOC,
@@ -33,8 +35,8 @@ from sequence.neural_model_dispatch import (
 
 
 def sequence_ops_operation(op: Int) -> Bool:
-    """True for the fourteen sequence operations of the descriptor."""
-    return op >= SEQ_LAYER_NORM and op <= SEQ_MOE_WEIGHTS_FREE
+    """True for the fourteen sequence operations of the descriptor, and SEQ_CROSS_ENTROPY (lane w601a)."""
+    return (op >= SEQ_LAYER_NORM and op <= SEQ_MOE_WEIGHTS_FREE) or op == SEQ_CROSS_ENTROPY
 
 
 def sequence_ops_floats(ff: Int, nf: Int) raises -> List[Float64]:
@@ -54,6 +56,10 @@ def sequence_ops_execute[E: Exec](mut ex: E, op: Int, aa: Int, na: Int, pp: Int,
     var ints = native_descriptor_words(pp, np)
     if op == SEQ_LAYER_NORM:
         return layer_norm_impl(ex, addresses, ints, sequence_ops_floats(ff, nf))
+    if op == SEQ_CROSS_ENTROPY:
+        # lane w601a: the top-level mojolearn.cross_entropy, sent by the training functions' entry across the units
+        # (its arrays by address, no copy): the Session's one class-code body on this executor
+        return ce_classes_descriptor(ex, addresses, ints, sequence_ops_floats(ff, nf))
     if nf != 0:
         raise Error("native sequence: the MoE operations take no scalar descriptors")
     if op == SEQ_MOE_FORWARD:
@@ -69,7 +75,7 @@ def sequence_ops_host_refusal(op: Int, np: Int, pp: Int) raises:
     Each is refused in the words the doors used when the entry was absent.
     Returns without raising for the three operations the host image serves
     (a resident weight handle on the MoE operations is refused here too)."""
-    if op == SEQ_LAYER_NORM:
+    if op == SEQ_LAYER_NORM or op == SEQ_CROSS_ENTROPY:
         return
     if op == SEQ_MOE_FORWARD or op == SEQ_MOE_BACKWARD:
         if np == 7 and native_descriptor_words(pp, np)[6] > 0:

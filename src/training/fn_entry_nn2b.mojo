@@ -69,7 +69,6 @@ from training.samba_entry_table import (
     SAMBA_PRIM_EMBEDDING_FORWARD, SAMBA_PRIM_EMBEDDING_BACKWARD, SAMBA_PRIM_RMS_NORM_FORWARD,
     SAMBA_PRIM_RMS_NORM_BACKWARD, SAMBA_PRIM_LINEAR_FORWARD, SAMBA_PRIM_LINEAR_BACKWARD,
 )
-from autograd.ce_classes_call import ce_classes_call  # lane w601a: cross_entropy's one body
 from training.optimizer_native_api import (
     OPT_NATIVE_CLIP, OPT_NATIVE_ACCUMULATE, OPT_NATIVE_RESIDUAL_DROPOUT, OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD,
     OPT_NATIVE_LM_HEAD_LOSS, OPT_NATIVE_LM_HEAD_TRAIN, OPT_NATIVE_MLP_SESSIONS, OptimizerClipCall,
@@ -77,7 +76,7 @@ from training.optimizer_native_api import (
 )
 from training.training_linear_run import linear_dimensions
 from training.checks.optimizer_contract import microbatch_split_is_identical
-from sequence.neural_model_ops import SEQ_LAYER_NORM  # the leaf (split-stack-nn)
+from sequence.neural_model_ops import SEQ_LAYER_NORM, SEQ_CROSS_ENTROPY  # the leaf (split-stack-nn)
 from core.import_formats_table import IMPORT_ONNX_ROWS, import_onnx_op, import_onnx_subset, import_onnx_listed
 
 # the table's words: moved unchanged to the leaf training/fn_entry_nn2b_words.mojo (sub-lane split-stack-nn: the route
@@ -468,19 +467,14 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raise
         gradient = r.alloc(1, [rows, vocab])
     # this entry's words: reduction 0 none, 1 sum, 2 mean; the body's: losses.REDUCTION_NONE 3, _SUM 1, _MEAN 0
     var body_reduction = 3 if reduction == 0 else (1 if reduction == 1 else 0)
-    # each column's executor imported in its own branch (capi/split/unit_nntrain.mojo ONE COLUMN'S FORMS)
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        from sequence.exec import HostExec
-        var host_ex = HostExec()
-        ce_classes_call(host_ex, logits.address, targets.address, weight.address, rows, vocab, q[_Q_IGNORE],
-                        body_reduction, num_items, Float32(f[_F_SMOOTHING]), want_grad, Int(loss.unsafe_ptr()),
-                        rows_address, gradient)
-    else:
-        from sequence.exec_device import DeviceExec
-        var device_ex = DeviceExec()
-        ce_classes_call(device_ex, logits.address, targets.address, weight.address, rows, vocab, q[_Q_IGNORE],
-                        body_reduction, num_items, Float32(f[_F_SMOOTHING]), want_grad, Int(loss.unsafe_ptr()),
-                        rows_address, gradient)
+    # the body is the Session's, compiled in the unit of the sequence table this entry is lent (address 6, as
+    # layer_norm's): one call of that table per cross_entropy call, the arrays by address (no copy), so this unit
+    # compiles no tape (autograd/ce_classes_call.mojo ce_classes_descriptor)
+    var ce_ints: List[Int] = [rows, vocab, q[_Q_IGNORE], body_reduction, num_items, 1 if want_grad else 0]
+    var ce_floats: List[Float64] = [f[_F_SMOOTHING]]
+    _ = fn_table_call(a[_A_SEQ], SEQ_CROSS_ENTROPY,
+                      [logits.address, targets.address, weight.address, Int(loss.unsafe_ptr()), rows_address,
+                       gradient], ce_ints, ce_floats)
     if reduction != 0:
         var at = r.alloc(0, List[Int]())
         MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[] = Float64(loss[0])

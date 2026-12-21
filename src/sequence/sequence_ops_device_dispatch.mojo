@@ -58,6 +58,7 @@ from sequence.layernorm_dev import layer_norm_dev
 from sequence.moe_dev import moe_forward_dev
 from sequence.moe_weights import moe_weights_put, moe_weights_ptrs, moe_weights_free
 from sequence.sequence_ops_dispatch import sequence_ops_execute, sequence_ops_floats
+from sequence.neural_model_ops import SEQ_CROSS_ENTROPY
 from sequence.neural_model_dispatch import (
     SEQ_LAYER_NORM, SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_TENSOR_ALLOC, SEQ_TENSOR_FREE,
     SEQ_TENSOR_UPLOAD, SEQ_TENSOR_DOWNLOAD, SEQ_TENSOR_COPY, SEQ_LAYER_NORM_DEV,
@@ -84,7 +85,7 @@ def _seq_handles_out(address: Int, handles: List[Int]) raises:
 
 
 def sequence_ops_device_execute(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:
-    if op == SEQ_LAYER_NORM:
+    if op == SEQ_LAYER_NORM or op == SEQ_CROSS_ENTROPY:
         var norm_ex = DeviceExec()
         return sequence_ops_execute(norm_ex, op, aa, na, pp, np, ff, nf)
     var addresses = native_descriptor_words(aa, na)
