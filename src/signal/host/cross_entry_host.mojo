@@ -210,7 +210,9 @@ def cross_jackknife_host(c: CrossCall, result: Int) raises:
                     + " (raise bandwidth or set low_bias=False)")
     var lam = List[Float32]()
     _ = cross_lambdas(rt, kk, lam)
-    var q = Float32(student_ppf(1.0 - c.alpha / 2.0, Float64(kk - 1)))  # once per call, rounded once to float32
+    # the upper alpha/2 point as minus the lower one (Student is symmetric): the tail probability is never formed as
+    # 1 - alpha/2; once per call, rounded once to float32
+    var q = Float32(-student_ppf(c.alpha / 2.0, Float64(kk - 1)))
     var yp = _fp(spec)
     var lp = _fp(lam)
     var psd = FP(unsafe_from_address=c.out)

@@ -288,7 +288,9 @@ def cross_jackknife_device(ctx: DeviceContext, c: CrossCall, result: Int) raises
                     + " (raise bandwidth or set low_bias=False)")
     var lam = List[Float32]()
     _ = cross_lambdas(rt, kk, lam)
-    var q = Float32(student_ppf(1.0 - c.alpha / 2.0, Float64(kk - 1)))  # once per call, rounded once to float32
+    # the upper alpha/2 point as minus the lower one (Student is symmetric): the tail probability is never formed as
+    # 1 - alpha/2; once per call, rounded once to float32
+    var q = Float32(-student_ppf(c.alpha / 2.0, Float64(kk - 1)))
     var cells = signals * nf
     var dl = _up(ctx, lam)
     var djv = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
