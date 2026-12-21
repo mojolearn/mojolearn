@@ -1998,7 +1998,6 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
     label_scale: Float32,
     tree_start: Int = 0,
     weights: List[Float32] = List[Float32](),
-    retain_importance: Bool = False,
     min_weight_leaf: Float32 = Float32(0),
     notices_to_stderr: Bool = True,
     mo_outputs: Int = 0,
@@ -2029,6 +2028,11 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
 
     `min_weight_leaf` is scikit-learn's least summed weight per child on
     the weighted objective (`fit_forest`'s keyword); 0 checks nothing.
+
+    Every fit keeps each node's split metric (`RfHostForest.metrics`, one
+    word a node, 0 for a leaf), as the device node keeps `BestMetric`: the
+    export's split gains (feature_importances_ at its first read) and the
+    importance pass read it, so every host forest answers them.
 
     `x` is COLUMN-major float32 (the GPU binding's stage), `labels_i` the
     int32 class codes (classification) and `labels_f` the float32 targets
@@ -2192,7 +2196,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
                 weighted_rows, weighted_obj, wscale, n_rows, n_cols,
                 n_unique_labels, n_classes, classification, p, criterion,
                 label_scale, tree_start, n_sampled, original_cols, max_rounds,
-                weight_qcdf=weight_qcdf, retain_importance=retain_importance,
+                weight_qcdf=weight_qcdf,
                 min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes, mo_scales=mo_scales,
             )
     else:
@@ -2200,7 +2204,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
         var failed = List[Bool](length=tree_tasks, fill=False)
         var messages = List[String](length=tree_tasks, fill=String(""))
         var n_trees = p.n_trees
-        def _tree_task(task: Int) {mut trees, mut failed, mut messages, imm x, imm q, imm labels_i, imm labels_f, imm weights, imm weight_cdf, imm weight_qcdf, imm weighted_rows, imm weighted_obj, imm wscale, imm n_rows, imm n_cols, imm n_unique_labels, imm n_classes, imm classification, imm p, imm criterion, imm label_scale, imm tree_start, imm n_sampled, imm original_cols, imm max_rounds, imm tree_chunk, imm n_trees, imm retain_importance, imm min_weight_leaf, imm mo_outputs, imm mo_stride, imm mo_codes, imm mo_scales}:
+        def _tree_task(task: Int) {mut trees, mut failed, mut messages, imm x, imm q, imm labels_i, imm labels_f, imm weights, imm weight_cdf, imm weight_qcdf, imm weighted_rows, imm weighted_obj, imm wscale, imm n_rows, imm n_cols, imm n_unique_labels, imm n_classes, imm classification, imm p, imm criterion, imm label_scale, imm tree_start, imm n_sampled, imm original_cols, imm max_rounds, imm tree_chunk, imm n_trees, imm min_weight_leaf, imm mo_outputs, imm mo_stride, imm mo_codes, imm mo_scales}:
             var lo = task * tree_chunk
             var hi = min(lo + tree_chunk, n_trees)
             try:
@@ -2211,7 +2215,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
                         n_unique_labels, n_classes, classification, p,
                         criterion, label_scale, tree_start, n_sampled,
                         original_cols, max_rounds,
-                        weight_qcdf=weight_qcdf, retain_importance=retain_importance,
+                        weight_qcdf=weight_qcdf,
                         min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes, mo_scales=mo_scales,
                     )
             except e:
@@ -2231,8 +2235,9 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
             forest.quesval.append(tr.quesval[node])
             forest.left_child.append(tr.left_child[node])
             forest.counts.append(tr.counts[node])  # every fit (THE NODE COUNTS, `_rf_host_tree`)
-            if retain_importance:
-                forest.metrics.append(tr.metrics[node])
+            # every fit (lane w610): the split metric the export's gains and the importance pass read; a fit that
+            # kept it only when the caller asked for importances crashed the export of every other fit
+            forest.metrics.append(tr.metrics[node])
         for v in range(len(tr.leaves)):
             forest.leaves.append(tr.leaves[v])
         forest.offsets.append(Int32(len(forest.colid)))
@@ -2404,7 +2409,6 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
     original_cols: Int,
     max_rounds: Int,
     weight_qcdf: List[UInt64] = List[UInt64](),
-    retain_importance: Bool = False,
     min_weight_leaf: Float32 = Float32(0),
     mo_outputs: Int = 0,
     mo_stride: Int = 0,
@@ -2442,8 +2446,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
     t_quesval.append(Float32(0.0))
     t_left.append(Int32(-1))
     t_count.append(Int32(n_root))
-    if retain_importance:
-        t_metric.append(Float32(0))
+    t_metric.append(Float32(0))  # every fit (lane w610): the device node's BestMetric, one word a node
     r_begin.append(0)
     r_count.append(n_root)
     var work = List[HostWorkItem]()
@@ -2587,16 +2590,14 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
             t_quesval[it.idx] = s.quesval
             t_left[it.idx] = Int32(left_child_id)
             t_count[it.idx] = Int32(parent_count)
-            if retain_importance:
-                t_metric[it.idx] = s.best_metric_val
+            t_metric[it.idx] = s.best_metric_val
             leaf_counter += 1
             var left_count = Int(Int32(Int(s.global_n_left)))
             t_colid.append(Int32(0))
             t_quesval.append(Float32(0.0))
             t_left.append(Int32(-1))
             t_count.append(Int32(left_count))
-            if retain_importance:
-                t_metric.append(Float32(0))
+            t_metric.append(Float32(0))
             r_begin.append(parent_begin)
             r_count.append(local_left_count)
             # best-first: a child is searched only while this tree's budget lasts (`NodeQueue.bestfirst_expand`)
@@ -2611,8 +2612,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
             t_quesval.append(Float32(0.0))
             t_left.append(Int32(-1))
             t_count.append(Int32(right_count))
-            if retain_importance:
-                t_metric.append(Float32(0))
+            t_metric.append(Float32(0))
             r_begin.append(parent_begin + local_left_count)
             r_count.append(parent_count - local_left_count)
             if _is_expandable(right_count, it.depth + 1, leaf_counter, p):

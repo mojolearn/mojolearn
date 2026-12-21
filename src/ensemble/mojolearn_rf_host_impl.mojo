@@ -223,6 +223,15 @@ def rf_host_export_into(
     from ensemble.forest_export_binding_impl import forest_export_tree_covers
     from ensemble.forest_importance_body import forest_export_gain  # (lane w520-s4a) the split gains
     from ensemble.forest_export_binding_impl import forest_export_node_moments  # (lane w520-s4a) tree_
+    # (lane w610) the node loop below reads `metrics` (the gains) and `counts` (gains and moments) by node: once per
+    # export, a forest that holds fewer words is refused in words, never indexed past its end
+    if (gains_addr != 0 or moments_addr != 0) and len(model.counts) != model.n_nodes():
+        raise Error("RuntimeError: mojolearn: the fitted forest holds no training node counts for its export")
+    if gains_addr != 0 and len(model.metrics) != model.n_nodes():
+        raise Error("RuntimeError: mojolearn: the fitted forest holds no split gains for its feature importances")
+    if moments_addr != 0 and ((len(model.leaf_moments) > 0 and len(model.leaf_moments) != 2 * model.n_nodes())
+            or (len(model.leaf_units) > 0 and len(model.leaf_units) != model.n_nodes())):
+        raise Error("RuntimeError: mojolearn: the fitted forest's node moments differ from its export dimensions")
     for t in range(len(model.offsets)):
         op[t] = model.offsets[t]
     for i in range(model.n_nodes()):
