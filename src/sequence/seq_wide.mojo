@@ -37,7 +37,8 @@ mul, div, fma and sqrt in round-to-nearest-even, every product is pinned on the 
 step is an explicit fma on both, so each operation gives the same word on every column; the bodies never use a raw
 arithmetic operator, comparison, negation or literal on a compute word (each is a seam: `_add`, `_lt_w`, `_neg_w`,
 `_one_w`, `_k`, `_fi` ...), which is what makes the W64 instantiation compute binary64 and not integers. Speed on
-Apple: one soft operation is some tens of integer instructions (a multiply about 40, an fma about 80, a division about 200 with its loop): slow is not broken.
+Apple: one soft operation is some tens of integer instructions (a multiply about 40, an fma about 80, a division
+about 200 with its loop): slow is not broken.
 
 SCOPE (the layers PyTorch's dense stack is made of; every other layer kind is refused by name in `seq_wide_plan`,
 with the alternative): linear, relu, sigmoid, tanh, softmax (last axis), layer_norm (last axis), dropout, residual,
