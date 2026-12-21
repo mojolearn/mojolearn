@@ -22,8 +22,8 @@ nf-montecarlo, 2026-12-01), against hand values and a sort done here. No externa
      so a word moves by ulps and `fast` does not promise the host's bits. There the VaR words, which are SELECTED
      words, stay equal; the ES words are held within the fold bound (`_fast_var_words`); the Monte Carlo VaR and ES
      pass the closed forms and the Student t ordering of 3 on the device's own words (the t mixing draw is the gamma
-     sampler's accept / reject step, mcrisk/sampling.mojo:40, which an ulp can flip, so no word bound holds for it);
-     the stress P&L passes 4's hand values.
+     sampler's accept / reject step, randstreams/stream.mojo `rs_gamma_parts`, which an ulp can flip, so no word
+     bound holds for it); the stress P&L passes 4's hand values.
 """
 from std.math import exp, sqrt
 from std.memory import bitcast

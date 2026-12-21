@@ -173,11 +173,12 @@ def omp_rows_run[E: Exec](pg: F32Ptr, pq: F32Ptr, pw: F32Ptr, pn: F32Ptr, n: Int
 
 
 def rand_gamma_run[E: Exec](po: F32Ptr, count: Int, seed: Int, stream: Int, a: Float32) raises:
-    """`rand_gamma_py`'s typed entry: seed and stream mod 2^32, shape >= 1."""
+    """`rand_gamma_py`'s typed entry: seed and stream mod 2^32, shape > 0 (randstreams' gamma sampler takes every
+    positive shape; the bound >= 1 of the folded copy went with it, lane w530-t18)."""
     var s = UInt32(seed & 0xFFFFFFFF)
     var st = UInt32(stream & 0xFFFFFFFF)
-    if not (a >= Float32(1)):
-        raise Error("x_decomp: the gamma sampler takes shape >= 1")
+    if not (a > Float32(0)):
+        raise Error("x_decomp: the gamma sampler takes shape > 0")
     E.rand_gamma(po, count, s, st, a)
 
 

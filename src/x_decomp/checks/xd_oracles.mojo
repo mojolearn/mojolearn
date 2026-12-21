@@ -390,14 +390,20 @@ def oracle_rand(i: Int, seed: UInt32, stream: UInt32, kind: Int, alt: Int = 0) -
 
 
 def oracle_gamma(i: Int, seed: UInt32, stream: UInt32, shape: Float32, alt: Int = 0) -> Float32:
-    """Marsaglia-Tsang restated; alt 1 takes the first proposal unexamined."""
+    """Marsaglia-Tsang restated (shape >= 1) as LatentDirichletAllocation's gamma_cell now draws it, written apart from
+    the body it checks (randstreams/stream.mojo rs_gamma_parts; audit w530-t18a: this oracle still restated the folded
+    copy's layout, counter (i, stream, j, 0x6A33) and 64 attempts, so fold_ew_check's 5306 gamma rows could only
+    fail): attempt j reads Philox block i * 256 + j of the stream whose counter is (block low, block high, stream,
+    0x6A33) and key (seed, 0x5EED); the squeeze, then the logarithmic test; at most 256 attempts, then d. alt 1 takes
+    the first proposal unexamined."""
     var d = o_sub(shape, Float32(0.3333333333333333))
     var c = o_div0(Float32(1), o_sqrt0(o_mul(Float32(9), d)))
     var g = Float32(5.9604644775390625e-08)
     var last = d
-    for j in range(64):
+    for j in range(256):
+        var block = (UInt64(i) << UInt64(8)) + UInt64(j)
         var r = philox4x32_10(
-            SIMD[DType.uint32, 4](UInt32(i & 0xFFFFFFFF), stream, UInt32(j), UInt32(0x6A33)),
+            SIMD[DType.uint32, 4](UInt32(block & 0xFFFFFFFF), UInt32(block >> 32), stream, UInt32(0x6A33)),
             SIMD[DType.uint32, 2](seed, UInt32(0x5EED)),
         )
         var u1 = o_mul(Float32((r[0] >> 8) + 1), g)
@@ -417,7 +423,7 @@ def oracle_gamma(i: Int, seed: UInt32, stream: UInt32, shape: Float32, alt: Int 
         var rhs = o_add(o_mul(Float32(0.5), x2), o_mul(d, o_add(o_sub(Float32(1), v), o_logf(v, Float32(0)))))
         if o_logf(u, Float32(0)) < rhs:
             return last
-    return last
+    return d  # the pinned value past the attempt cap (randstreams' rule; the copy returned the last proposal)
 
 
 # ------------------------------------------------------------ dense factorizations (5307-5309)

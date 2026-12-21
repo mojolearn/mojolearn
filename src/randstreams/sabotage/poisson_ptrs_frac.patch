@@ -1,0 +1,12 @@
+diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
+--- a/randstreams/stream.mojo
++++ b/randstreams/stream.mojo
+@@ -506,7 +506,7 @@
+         var us = _rs(Float32(0.5), abs(uu))
+         if not (us > Float32(0.0)):
+             continue
+-        var ft = floor(_ra(_ra(_rm(_ra(_rd(two_a, us), b), uu), frac), Float32(0.43)))
++        var ft = floor(_ra(_rm(_ra(_rd(two_a, us), b), uu), Float32(0.43)))  # SABOTAGE randstreams-poisson: frac(lam) dropped
+         var kk = Int64(Int(fl)) + Int64(Int(ft))
+         if us >= Float32(0.07) and vv <= vr:
+             return kk

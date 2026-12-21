@@ -1095,8 +1095,8 @@ struct DKit(Movable):
         if cnt == 0:
             return out^
         var a = Float32(shape)
-        if not (a >= Float32(1)):
-            raise Error("x_decomp: the gamma sampler takes shape >= 1")
+        if not (a > Float32(0)):  # lane w530-t18: randstreams' gamma sampler takes every positive shape
+            raise Error("x_decomp: the gamma sampler takes shape > 0")
         self.ctx.enqueue_function[gamma_kernel](
             out.p(), Int32(cnt), UInt32(seed & 0xFFFFFFFF), UInt32(stream & 0xFFFFFFFF), a,
             grid_dim=_blocks(cnt), block_dim=TPB,
