@@ -5612,9 +5612,9 @@ def verify_run_roundtrip(name: String, handle: Int, mut ns: Int) -> String:
 
 def verify_run_lane(var lane: VerifyLane, ask: VerifyAsk, mut answer: VerifyAnswer, extra: Int,
                     mut riders: VerifyRiders) raises:
-    """The front's run of `lane` for `ask` (core/split_verify.mojo THE REQUEST), the lane BUILT by the table that holds
-    it (its unit in a split library: core/split_verify.mojo `verify_serve`, VERIFY_ASK_LANE, the only ask a unit
-    answers). Once per lane per verify run (or per index question of a document). RUN and POOL never raise: their
+    """The front's run of `lane` for `ask` (core/split_verify.mojo THE REQUEST), the lane decoded by the front from its
+    table's row (core/verify_data.mojo `verify_table_row`; audit w591a: was built by the unit holding the table through
+    `verify_serve`, retired with SPLIT_OP_VERIFY). Once per lane per verify run (or per index question of a document). RUN and POOL never raise: their
     refusals are the outcome's, as before; LANE and INPUT raise to the caller in their words.
       RUN    the serial pass's lane (core/core_verify.mojo `_outcomes_of`'s serial body, `verify_outcomes`' one lane
              and the same-run pass's named lane): its bump and reference set, `_outcome_of` with the made state

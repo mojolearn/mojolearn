@@ -307,8 +307,8 @@ def _run_built(var lane: VerifyLane, ask: VerifyAsk, mut answer: VerifyAnswer, e
 
 
 def verify_lane(which: Int) raises -> VerifyLane:
-    """Lane `which` (0 .. VERIFY_LANE_COUNT - 1) with its inputs and its reference, built fresh (its own lists) by the
-    table that holds it (VERIFY_ASK_LANE), its reference from the front's index. For the documents and the evidence
+    """Lane `which` (0 .. the index's lane count - 1) with its inputs and its reference, built fresh (its own lists)
+    from its table's row (VERIFY_ASK_LANE; core/verify_data.mojo), its reference from the index. For the documents and the evidence
     tests that read a lane (was core/verify_table.mojo `verify_lane`); a verify run never builds a lane here."""
     _ = verify_lane_kind(which)  # the range check, in its words
     var lane = _built(which, verify_lane_at(which))
@@ -435,7 +435,7 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
     estimator lanes among them on the host's pool first, every lane the pool left on the calling thread after; one
     outcome per selected lane, in `selected`'s order. `bump`: the tamper's units (lane core-verify-commands). Lane
     core-verify-commands: was the body of `verify_outcomes` over every lane; the same split for any selection (the
-    pool spans the selected ESTIMATOR lanes only, as it spanned 0 .. VERIFY_ESTIMATOR_LANES). Sub-lane split-verify:
+    pool spans the selected ESTIMATOR lanes only, as it spanned 0 .. the index's estimator lanes). Sub-lane split-verify:
     each lane is asked of its table (`_ask`), which builds and runs it; the split and the order are unchanged.
     THE RIDERS (lane w520-v1, B3; core/verify_run.mojo): a selected rider whose owner is selected too is not run on its
     own: the owner's run takes it (one fit, the rider's call on it) and its outcome is the one that run answered for it
