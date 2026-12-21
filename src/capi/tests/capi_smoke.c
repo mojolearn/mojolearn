@@ -2101,7 +2101,7 @@ static void restore_case(void) {
 #include "smoke_p3nn1b.h"    /* lane nn1b: load_weights, load_control, GraphIR */
 #include "smoke_p3nn2b2.h"   /* lane nn2b2: the optimizers (66), ParamGroup, import_model, onnx.read */
 #include "smoke_p3lm3c.h"    /* lane lm3c: checkpoint Python form, holds, CausalLMState, blocks, profile dict */
-#include "smoke_p1c2.h"      /* lane p1c2: CausalLM.load(devices=...) (was ParallelCausalLM, lane w540-p4) */
+#include "smoke_p1c2.h"      /* lane p1c2: CausalLM.load(devices=...) (was the retired layer-placed causal LM class, lane w540-p4) */
 #include "smoke_p3nngraph2.h" /* lane nn-graph2: device tensors (session ids), Embedding model file, MoE weight check */
 #include "smoke_sparse2.h"   /* lane sparse2: sparse RESULT, sparse keyword arrays */
 #include "smoke_misca2.h"    /* lane misc-a2: the conformal classes and the explainers (55, 56) */

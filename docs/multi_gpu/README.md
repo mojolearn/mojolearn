@@ -114,7 +114,7 @@ configuration and data bytes must agree. The logical shard count is a setting of
 the trainer; physical GPU count does not change the result. The caller owns data
 scheduling and must supply the next logical window. The training state is placed
 on the devices once, at the first step, and kept; `close()` releases it.
-(Until 2026-12-20 this was the class `ParallelByteLanguageModelTrainer(state, ...)`
+(Until 2026-12-20 this was the class `the retired multi-device byte LM trainer class(state, ...)`
 with its own checkpoint envelope; it is now `LanguageModelTrainer(devices=...)`,
 whose checkpoints are the ordinary trainer's.)
 

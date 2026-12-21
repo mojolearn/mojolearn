@@ -2645,7 +2645,7 @@ def ctor_slot_lines(c):
             "%sS = (%s%s)" % (slot, ", ".join("(%r, %r, %r)" % (p["name"].encode("utf-8"), types.get(p["name"], ""),
                                                                 # parity-par W-PAR2: JSON text, encoded once (lane
                                                                 # parity29: before "path": a param taking a dict OR a
-                                                                # file, ParallelByteLanguageModelTrainer.from_checkpoint;
+                                                                # file, the retired multi-device byte LM trainer class.from_checkpoint;
                                                                 # a path-like value is still os.fspath'd by _pack_value)
                                                                 p.get("reading") or ("json_text" if p.get("json_text")
                                                                                      else "path" if p.get("path")

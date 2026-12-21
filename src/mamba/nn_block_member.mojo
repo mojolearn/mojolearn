@@ -371,7 +371,7 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     var grads: List[List[Float32]]
     var reports: List[List[Float32]]     # h_last_, k_last_, v_last_, theta_last_
     var device_session: Int              # a GPU column's Transformer block session word (0: none yet)
-    # lane P1c2 (ParallelCausalLM): the physical device the block's session opens on (-1: the process's device), set
+    # lane P1c2 (the retired layer-placed causal LM class): the physical device the block's session opens on (-1: the process's device), set
     # once before its first session; the session keeps its context for its life (per-device state placed once)
     var device: Int
     var parts: Int                      # TransformerBlock numeric_profile='fixed15_v1': the block's parts mask (0: fp32)
@@ -642,7 +642,7 @@ def _transformer_session(blk: _SlotPtr) raises -> Int:
         var none: Array[Int, 0] = []
         var no_floats: Array[Float64, 0] = []
         if blk[].device >= 0:
-            # lane P1c2: a ParallelCausalLM layer's session on its owner device (native_block_dispatch's one word)
+            # lane P1c2: a the retired layer-placed causal LM class layer's session on its owner device (native_block_dispatch's one word)
             var on: Array[Int, 1] = [blk[].device]
             blk[].device_session = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_SESSION_CREATE, none, on,
                                                   no_floats)

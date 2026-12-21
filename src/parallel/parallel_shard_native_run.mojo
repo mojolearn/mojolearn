@@ -209,7 +209,7 @@ def forest_offsets_admit(dtype: String) raises:
 
 # ------------------------------------------------------------ reference shards
 def query_ranges_nonempty(mut ranges: List[Int]):
-    """A ParallelQueries call over zero rows still sends one empty block."""
+    """A the retired parallel query holder call over zero rows still sends one empty block."""
     if len(ranges) == 0:
         ranges.append(0)
         ranges.append(0)

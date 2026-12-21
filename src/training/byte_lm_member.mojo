@@ -95,7 +95,7 @@ was LanguageModelInference, the CPU library only) runs on either column since 20
 the CPU column, the column's trainer dispatch (its stateless forward and evaluation) on a GPU column. `device="cpu"` on a GPU library and `"gpu"` on the CPU library are the route's refusals (capi/mojolearn_core.h
 LIFETIME: a state belongs to its library).
 
-THE DEVICES (lane w540-p4, NO_DUPLICATES P4, 2026-12-20; the class ParallelByteLanguageModelTrainer is gone, no
+THE DEVICES (lane w540-p4, NO_DUPLICATES P4, 2026-12-20; the class the retired multi-device byte LM trainer class is gone, no
 alias). A trainer made with `devices` (a list of device indices; with logical_shards, pool_optimizer and schedule, the
 old class's settings) trains on those devices through ONE training cell (training/cross_vendor_trainer_member.mojo
 `CrossTrainerCell`: the cooperative session that places every device's replica, layer owners and optimizer ranges
@@ -251,7 +251,7 @@ comptime LM_Q_INF_SHA256 = 24
 comptime LM_Q_CONFIG_DICT = 30
 comptime LM_Q_CONFIG_REGISTRY = 31
 #: lane w540-p4 (NO_DUPLICATES P4): the devices-only methods of a trainer made with `devices`, numbered as the training
-#: cell numbers them (training/cross_vendor_trainer_member.mojo; was ParallelByteLanguageModelTrainer's): 41
+#: cell numbers them (training/cross_vendor_trainer_member.mojo; was the retired multi-device byte LM trainer class's): 41
 #: train_step_from (gathered by the cell, stepped here), 44 set_lr, 46 shard_gradient, 47 apply_gradient, 48
 #: fold_reset, 49 shard_gradient_fold, 50 fold_add, 51 fold_export, 52 optimizer_ownership, 53 model_ownership
 comptime LM_Q_TRAIN_STEP_FROM = 41
@@ -585,7 +585,7 @@ def byte_lm_trainer_state_copy(state_word: Int) raises -> ByteCoreData:
     `cross_lm_state_copy`'s body, moved here word for word (it read this module's cell through `_trainer`, which made
     the CrossVendor family's unit compile this whole member); that function now asks for it through
     training/seam_byte_lm_state.mojo, once per devices training cell (lane w540-p4: was a
-    ParallelByteLanguageModelTrainer) or Worker built from a trainer state. A trainer made with devices answers the
+    the retired multi-device byte LM trainer class) or Worker built from a trainer state. A trainer made with devices answers the
     cell's committed state (`_parallel_sync` first)."""
     var c = _trainer(state_word)
     if c[].parallel != 0:
@@ -1075,7 +1075,7 @@ def _parallel_cell(c: _TrainerPtr) raises -> Int:
 
 def byte_lm_parallel_cell_of(state: Int) raises -> Int:
     """The training cell of a trainer made with devices (training/seam_byte_lm_state.mojo `byte_lm_parallel_cell`: a
-    cross_vendor.Worker's `trainer`, state_hash(trainer=); was a ParallelByteLanguageModelTrainer's cell)."""
+    cross_vendor.Worker's `trainer`, state_hash(trainer=); was a the retired multi-device byte LM trainer class's cell)."""
     var c = _trainer(state)
     if c[].parallel == 0:
         raise Error("ValueError: cross_vendor: trainer must be a LanguageModelTrainer made with devices; Python "

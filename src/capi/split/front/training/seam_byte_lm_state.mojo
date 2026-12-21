@@ -4,7 +4,7 @@
 tools/ops/capi_split.py, overlay "training/seam_byte_lm_state.mojo", for the front and every unit): the same name, one
 call of the lmbyte unit (capi/split/unit_lmbyte.mojo answers SEAM_BYTE_LM_STATE_COPY with
 training/byte_lm_member.mojo `byte_lm_trainer_state_copy`, assigned to the caller's value by address). Once per
-LanguageModelTrainer(devices=) training cell (lane w540-p4: was a ParallelByteLanguageModelTrainer) or
+LanguageModelTrainer(devices=) training cell (lane w540-p4: was a the retired multi-device byte LM trainer class) or
 cross_vendor.Worker built from a LanguageModelTrainer state (the single form's note). Imports no family or stack module: the state travels by address."""
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_LMBYTE

@@ -278,7 +278,7 @@ struct TransformerSession(Movable, Writable):
     block, made once at its construction and never exposed or written, so
     unlike a caller's float32 array their address is their version."""
     var ctx: Optional[DeviceContext]
-    # lane P1c2: the physical device the context opens on (-1: the process's device, `neural_ctx`); a ParallelCausalLM
+    # lane P1c2: the physical device the context opens on (-1: the process's device, `neural_ctx`); a the retired layer-placed causal LM class
     # layer's owner, set once at create (transformer/native_block_dispatch.mojo), the context kept for the session's life
     var device: Int
     var arm15: Optional[AttnStepArm]
@@ -366,7 +366,7 @@ comptime _TRANSFORMER_SESSION_ENV = SharedSlot[_TransformerSessionEnv, "Mojolear
 
 
 #: lane P1c2: the slot of the layer-owner contexts (one process-lifetime context per physical device and per device of
-#: the opening thread's device-work record, shared by every ParallelCausalLM whose sessions open under that record:
+#: the opening thread's device-work record, shared by every the retired layer-placed causal LM class whose sessions open under that record:
 #: core/driver_device_ctx.mojo `driver_process_ctx`, lane driver-ctx; before, one per device for every caller, so two
 #: models driven under records 0 and 1 used one layer-owner context at once)
 comptime _LAYER_OWNER_CTX = (
@@ -376,7 +376,7 @@ comptime _LAYER_OWNER_CTX = (
 
 def transformer_session_ctx(device: Int) raises -> DeviceContext:
     """The context a block session opens on, once per session: its owner device's process-lifetime context (lane
-    P1c2, ParallelCausalLM's layer owners), else the process's device as before (`neural_ctx`). Same kernels, same
+    P1c2, the retired layer-placed causal LM class's layer owners), else the process's device as before (`neural_ctx`). Same kernels, same
     launches: no bit moves."""
     if device >= 0:
         return driver_process_ctx[_LAYER_OWNER_CTX](device)

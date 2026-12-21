@@ -1721,7 +1721,7 @@ def _fit_outputs(calls, k):
 
 def _constructed(e, by_class):
     """Manifest estimator `e`, or for a CONSTRUCTOR entry ("BpeTokenizer.from_token_bytes", "HFConfig.from_json",
-    "DistributedIVFIndex.from_index": no methods or attributes of its own, "constructs" naming its class) the class it
+    "the retired distributed IVF holder.from_index": no methods or attributes of its own, "constructs" naming its class) the class it
     makes, whose methods and attributes the made state has (core/schema/*.json "constructs"). None stays None."""
     if e is not None and e.get("constructs") and not e.get("methods"):
         return by_class.get(e["constructs"]) or e

@@ -608,7 +608,7 @@ checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_rate_step.patch
 checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_feed_shard.patch
 # ---- p1c2 cross_vendor trainer kinds (lane P1c2, 2026-12-07: Worker, the multi-device trainer, and the
 # distributed / partitioned Program states and the layer placement of lane P1c2; lane w540-p4, NO_DUPLICATES P4: the
-# classes ParallelByteLanguageModelTrainer and ParallelCausalLM are LanguageModelTrainer(devices=) and CausalLM(devices=))
+# classes the retired multi-device byte LM trainer class and the retired layer-placed causal LM class are LanguageModelTrainer(devices=) and CausalLM(devices=))
 # p1c2-trainer-lr-double: training/cross_vendor_trainer_member.mojo:445 `_validate_state` keeps each admitted optimizer
 # scalar doubled; LanguageModelTrainer(devices=)'s training cell (every step's update reads lr; its verify lanes
 # identity.lm-trainer-devices.state-dict and identity.psd-byte-lm.*). Caught by
@@ -619,7 +619,7 @@ checks/native_tests/cross_vendor_trainer_c_check.mojo	core/sabotage/p1c2_trainer
 # words with ";"; Worker(expected_commits=...). Caught by cross_vendor_trainer_c_check case 2. C smoke: none (a
 # Worker's run needs a Coordinator peer).
 checks/native_tests/cross_vendor_trainer_c_check.mojo	core/sabotage/p1c2_worker_loss_words.patch
-# p1c2-layer-device-shift (re-aimed by lane w540-p4: ParallelCausalLM is CausalLM's devices): transformer/causal_member
+# p1c2-layer-device-shift (re-aimed by lane w540-p4: the retired layer-placed causal LM class is CausalLM's devices): transformer/causal_member
 # .mojo:785 `_devices_of` keeps each owner one device over; models.CausalLM(devices=...) and CausalLM.load(..., devices=
 # ...) (its layers' sessions open on the wrong devices; on Metal the map is refused). Caught by
 # cross_vendor_trainer_c_check case 4. C smoke: smoke_p1c2.h's CausalLM.load with devices=[0] is refused on Metal.
@@ -874,7 +874,7 @@ checks/native_tests/session_weights_check.mojo	autograd/sabotage/nn1b_weights_of
 # ---- p1b (lane P1b MULTI-GPU-REST, 2026-12-07): the multi-GPU drivers in core (parallel/parallel_drive.mojo). Driver
 # checks/native_tests/parallel_drive_check.mojo (host column: the merges and the device admission every function and
 # holder of parallel_ensemble, parallel_forecasting, parallel_gaussian_process, parallel_graph, parallel_preprocessing,
-# parallel_model_selection, ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors and DistributedIVFIndex
+# parallel_model_selection, the retired forest predictor holder, the retired parallel query holder, the retired reference-sharded k-NN holder and the retired distributed IVF holder
 # runs).
 # faults-p1b-forest-rebase: parallel/parallel_drive.mojo par_rebase_offsets, every later tree range's offsets one node
 # short; a forest's fit with devices (was parallel_ensemble.fit_forest). Check: "par_rebase_offsets" [0, 3, 7, 12]. C
@@ -948,7 +948,7 @@ checks/native_tests/misca_check.mojo	core/sabotage/misca_host_file_first_byte.pa
 # ---- p1b2 (lane p1b2, 2026-12-07): the multi-GPU drivers' new joins and the twin cache (parallel/parallel_drive.mojo), driver
 # checks/native_tests/parallel_drive_check.mojo
 # faults-p1b2-csr-starts: parallel/parallel_drive.mojo par_csr_starts does not shift a block's row starts by the entries
-# before it; ParallelQueries.query(method='radius_neighbors'). Check: "par_csr_starts([0, 2, 3] then [0, 1, 1, 4])".
+# before it; the retired parallel query holder.query(method='radius_neighbors'). Check: "par_csr_starts([0, 2, 3] then [0, 1, 1, 4])".
 # C smoke: member case p1b_radius_queries (member_cases_conv_a.json; 3 row blocks of 2 joined) catches it.
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_csr_starts.patch
 # faults-p1b2-twin-busy: parallel/parallel_drive.mojo par_twin_take hands a busy twin to a second taker (two threads would
@@ -1513,7 +1513,7 @@ capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_unet_concat_source.patch	
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_named_arrays_missing.patch	# column: cpu
 # coverage-c-ignored-one-state-refused: core/member_schema.mojo:951 ignored param takes a list of states only (every column); LanguageModelTrainer and its for_inference constructors (shape=LanguageModelConfig)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_ignored_one_state_refused.patch	# column: cpu
-# coverage-c-parallel-radius-self-short (re-aimed by lane w540-p4, NO_DUPLICATES P4: ParallelQueries is NearestNeighbors' own devices): parallel/parallel_devices_kept.mojo:355 the radius row blocks' joined indices one entry short; NearestNeighbors(devices, rows_per_shard).radius_neighbors (lane identity.neighbors-devices.radius, through its multi-driver check's two-rank run, against the one-device digest; a GPU library only: the CPU library runs the ordinary call)
+# coverage-c-parallel-radius-self-short (re-aimed by lane w540-p4, NO_DUPLICATES P4: the retired parallel query holder is NearestNeighbors' own devices): parallel/parallel_devices_kept.mojo:355 the radius row blocks' joined indices one entry short; NearestNeighbors(devices, rows_per_shard).radius_neighbors (lane identity.neighbors-devices.radius, through its multi-driver check's two-rank run, against the one-device digest; a GPU library only: the CPU library runs the ordinary call)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_parallel_radius_self_short.patch	# column: gpu
 # coverage-c-graph-hs-isotope-swapped: chem/host_entry.mojo:220 a graph record's num_hs and isotope fields swapped (every column); chem.morgan_fingerprint, chem.path_fingerprint (graph-record molecules)
 capi/tests/verify_lane_faults.mojo	chem/sabotage/c_graph_hs_isotope_swapped.patch	# column: cpu

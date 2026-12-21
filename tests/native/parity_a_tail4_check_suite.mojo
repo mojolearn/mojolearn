@@ -60,7 +60,7 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        bool, float and non-ASCII text: predict answers [a, a, b] in the labels' own kind (the middle query is
        equidistant: the first class wins)
    22  oR562 test_parity_nativeowners `test_parallel_forest_predictor_snapshot_and_repeated_close` (GPU library):
-       lane w540-p4 (NO_DUPLICATES P4): ParallelForestPredictor is the forest's own devices; RandomForestRegressor
+       lane w540-p4 (NO_DUPLICATES P4): the retired forest predictor holder is the forest's own devices; RandomForestRegressor
        (devices=[0, 0], two logical ranks on the one GPU) fits and predicts the plain forest's bytes, twice (its kept
        copy), and follows a refit. (close / close twice / predict after close: the language's release of the handle,
        C.)
@@ -1093,7 +1093,7 @@ def _centroid_kinds() raises:
 
 
 def _forest_devices() raises:
-    # lane w540-p4 (NO_DUPLICATES P4): was ParallelForestPredictor(forest, devices=(0,)), a holder of its own copy of
+    # lane w540-p4 (NO_DUPLICATES P4): was the retired forest predictor holder(forest, devices=(0,)), a holder of its own copy of
     # the forest (n_estimators_ 3 after the forest was set to 5). The class is the forest's own `devices` now: its
     # predict over several devices runs a fitted copy made ONCE per fit and device list (parallel/parallel_devices_kept.mojo
     # `devices_forest_predict`). Run here with two LOGICAL RANKS on the one GPU (core/device_plan.mojo, as the verify's

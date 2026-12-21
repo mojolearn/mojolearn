@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 """IVFIndex WITH `devices`: ITS PARTS ARE MADE ONCE PER FIT AND FOLLOW A REFIT, through the C functions (tests/native/
-parity_b_common.mojo). Lane w540-p4 (NO_DUPLICATES P4): the class DistributedIVFIndex.from_index(index, devices) is the
+parity_b_common.mojo). Lane w540-p4 (NO_DUPLICATES P4): the class the retired distributed IVF holder.from_index(index, devices) is the
 index's own `devices` now; the index cuts its stored rows into parts, prepares each part on its device at the first
 search after a fit and reuses them for every later search of that fit (parallel/parallel_devices_kept.mojo THE IVF
 PARTS, kept in the twin cache by the fit epoch). This check is what replaced distributed_ivf_close_check.mojo (its two
