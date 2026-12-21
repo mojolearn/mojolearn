@@ -1,7 +1,7 @@
 {
   "module": "sparse.csgraph",
   "source": "lane w530-t7 (2026-12-20; w522-expose-result.md task T7, the decisions of _decisions_expose_sklearn.md: the SciPy-style namespace sparse.csgraph, connected_components moved here from the top level with no alias): scipy.sparse.csgraph's laplacian (scipy/sparse/csgraph/_laplacian.py), shortest_path and dijkstra (_shortest_path.pyx), minimum_spanning_tree (_min_spanning_tree.pyx) and connected_components (_traversal.pyx), with SciPy's names, signatures and defaults, on the graph function entry (x_neighbors/graph_fn_entry.mojo ops 0, 17 .. 20) and its runs x_neighbors/csgraph_run.mojo: ONE body each, the one the library's own algorithms call (the spectral family's and LabelSpreading's Laplacian, spectral/lap_cells.mojo; Isomap's Dijkstra row, x_decomp/graph_cells.mojo sp_row; THE MST order of the hierarchy family, HDBSCAN and FlowSOM, hierarchy/checks/edge_order.mojo). Searched before adding: the only public graph functions were the top-level connected_components and the neighbor graphs; SpectralClustering exposes affinity_matrix_ and Isomap dist_matrix_, results of these bodies, not the functions; nothing existing could take these names.",
-  "note": "Float32 throughout (the library's identical contract): SciPy computes these in float64, so values agree with SciPy's to float32 rounding, and every column (CPU, NVIDIA, AMD, Apple) returns the same bits. The tie rules are fixed: a shortest path's next node and its predecessor go to the lower index on a tie; a spanning tree's ties go by (weight, lower end, higher end). laplacian and minimum_spanning_tree return CSR matrices (fields NAME.indptr / .indices / .data / .shape); laplacian of a dense graph is the same matrix in CSR form (SciPy returns a dense array there: toarray() gives it).",
+  "note": "Float32 throughout (the library's identical contract): SciPy computes these in float64, so values agree with SciPy's to float32 rounding, and every column (CPU, NVIDIA, AMD, Apple) returns the same bits. The tie rules are fixed: a shortest path's next node and its predecessor go to the lower index on a tie; a spanning tree's ties go by (weight, lower end, higher end). minimum_spanning_tree returns a CSR matrix (fields NAME.indptr / .indices / .data / .shape); laplacian returns the form it was given, as SciPy does: CSR for a sparse csgraph, a dense N x N array for a dense one.",
   "functions": [
     {
       "name": "connected_components",
@@ -28,7 +28,7 @@
     },
     {
       "name": "laplacian",
-      "doc": "The Laplacian of a graph, as scipy.sparse.csgraph.laplacian: L = D - A with D the in-degrees (use_out_degree: the out-degrees), the diagonal of A left out of the degrees; normed gives the symmetrically normalized D^-1/2 L D^-1/2 (diagonal 1, 0 for an isolated node). Returned as a CSR matrix with one diagonal entry per row (a dense graph's Laplacian too: toarray() gives SciPy's dense answer); computed in float32.",
+      "doc": "The Laplacian of a graph, as scipy.sparse.csgraph.laplacian: L = D - A with D the in-degrees (use_out_degree: the out-degrees), the diagonal of A left out of the degrees; normed gives the symmetrically normalized D^-1/2 L D^-1/2 (diagonal 1, 0 for an isolated node). Returned in the form csgraph was given, as SciPy: a CSR matrix for a sparse csgraph (one diagonal entry per row), a dense array for a dense one; computed in float32.",
       "signature": ["csgraph", "normed", "return_diag", "use_out_degree", "*", "copy", "form", "dtype", "symmetrized", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 17},
@@ -49,7 +49,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "lap", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,n]", "doc": "The N x N Laplacian (CSR, float32): each row's off-diagonal entries in the graph's stored order around its one diagonal entry."},
+        {"name": "lap", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,n]", "doc": "The N x N Laplacian (float32) in csgraph's form: for a sparse csgraph a CSR matrix, each row's off-diagonal entries in the graph's stored order around its one diagonal entry; for a dense csgraph a dense array."},
         {"name": "diag", "kind": "data", "entry": true, "dtype": "F32", "shape": "[n]", "when": {"int": 4, "equals": 1}, "doc": "The length-N vector of return_diag: the Laplacian's diagonal, or for normed the square roots of the degrees (1 where a degree is 0)."}
       ],
       "conformance": {"refusal": {"param": "form", "kind": "str", "value": "matrix", "text": "ValueError: laplacian: form must be 'array', 'function' or 'lo'"}}

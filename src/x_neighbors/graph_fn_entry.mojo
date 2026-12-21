@@ -69,6 +69,7 @@ below is split over the host's workers. State: none (the entry keeps nothing bet
 process share nothing of it).
 """
 from std.memory import unsafe_memcpy, bitcast
+from checks.numerics import ftz
 from core.host_column import host_items
 from x_neighbors.csgraph_run import (
     CsgGraph, CsgCsr, csg_laplacian, csg_shortest_path, csg_minimum_spanning_tree, CSG_SOURCES_ALL, CSG_SOURCES_ROWS,
@@ -1311,8 +1312,32 @@ def _keep_csr32(a: _IP, name: String, res: CsgCsr, n: Int) raises:
               nnz)
 
 
+def _keep_dense_of_csr32(a: _IP, var name: String, res: CsgCsr, n: Int) raises:
+    """A csgraph CSR result packed as the dense n x n float32 field SciPy returns for a dense input
+    (`_laplacian_dense`): every cell starts at -0.0 (SciPy's negated zero: `m *= -1` of an off-diagonal 0) and each
+    stored entry is added to it in its row's stored order (-0.0 + v is v exactly; symmetrized's pair stored both ways
+    is two entries, summed). Rows split over the host's workers, each writing only its own row. The PACK step of a
+    dense call: nothing of a sparse call's path changes."""
+    var out = _bytes(n * n, 4)
+    var dst = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var ip = _I32P(unsafe_from_address=Int(res.indptr.unsafe_ptr()))
+    var ix = _I32P(unsafe_from_address=Int(res.indices.unsafe_ptr()))
+    var dv = _F32P(unsafe_from_address=Int(res.data.unsafe_ptr()))
+    var nz = -Float32(0)
+
+    def row(u: Int) {imm dst, imm ip, imm ix, imm dv, imm n, imm nz}:
+        for c in range(n):  # row u's cells
+            dst[u * n + c] = nz
+        for e in range(Int(ip[u]), Int(ip[u + 1])):  # row u's stored entries, in order
+            var at = u * n + Int(ix[e])
+            dst[at] = ftz(dst[at] + dv[e])
+
+    host_items(row, n, n * n + len(res.data))
+    _keep(a, name^, MEMBER_F32, 2, n, n, out^)
+
+
 # 17 laplacian (ints 0 csgraph's dtype, 1 n, 2 m, 3 normed, 4 return_diag, 5 use_out_degree, 6 copy, 7 form, 8 dtype,
-#    9 symmetrized; sink: lap (CSR), diag)
+#    9 symmetrized; sink: lap (CSR for a sparse csgraph, dense N x N for a dense one), diag)
 def _laplacian(a: _IP, q: _IP) raises:
     comptime who = "laplacian"
     if q[7] == 1 or q[7] == 2:
@@ -1321,7 +1346,12 @@ def _laplacian(a: _IP, q: _IP) raises:
     var held = _Graph()
     var g = _csg_graph(a, q, "ValueError: csgraph must be a square matrix or array", who, held)
     var res = csg_laplacian(g, q[3] != 0, q[5] != 0, q[9] != 0)
-    _keep_csr32(a, String("lap"), res, g.n)
+    # SciPy returns the form it was given: a sparse csgraph's Laplacian as CSR (the four fields), a dense one's as the
+    # dense N x N array (the field `lap` itself); the adapters read whichever fields the RESULT holds
+    if _sparse(q[0]):
+        _keep_csr32(a, String("lap"), res, g.n)
+    else:
+        _keep_dense_of_csr32(a, String("lap"), res, g.n)
     if q[4] != 0:
         _keep_f32(a, String("diag"), Int(res.diag.unsafe_ptr()), g.n, 0)
     _ = held^
