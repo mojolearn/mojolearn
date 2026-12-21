@@ -24,7 +24,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from core.host_parallel import host_parallelize
-from x_cluster.bodies import sq_dist_rows
+from cluster.plus_plus_cells import sq_dist_rows
 from hdbscan.impl.detail.tree_device import (
     TD_TPB, td_grid, td_upload_f32, td_upload_i32, td_download_f32, td_download_i32,
 )

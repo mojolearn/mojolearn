@@ -397,11 +397,11 @@ int main() {
         mojolearn::cross_vendor::state_hash_params p;
         (void)mojolearn::cross_vendor::state_hash({}, p);
     }, {{"function cross_vendor.state_hash", {}}});
-    run("lstsq", [&]() {
-        mojolearn::lstsq_params p;
-        p.rcond = Value(0.5);
-        (void)mojolearn::lstsq(array_of(2, 0), array_of(1, 1), p);
-    }, {{"function lstsq", {}}, {"array a", {"rank=2", "shape=2x2", "sum=10"}}, {"array b", {"rank=1", "shape=3", "sum=36"}}, {"value rcond", {"kind=FLOAT", "number=0.5"}}});
+    run("sparse.csgraph.connected_components", [&]() {
+        mojolearn::sparse::csgraph::connected_components_params p;
+        p.connection = Value(std::string("strong"));
+        (void)mojolearn::sparse::csgraph::connected_components(array_of(2, 0), p);
+    }, {{"function sparse.csgraph.connected_components", {}}, {"array csgraph", {"rank=2", "shape=2x2", "sum=10"}}, {"value connection", {"kind=TEXT", "text=strong"}}});
     run("decomposition.randomized_svd", [&]() {
         mojolearn::decomposition::randomized_svd_params p;
         p.n_components = Value(std::int64_t{2});

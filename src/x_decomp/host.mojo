@@ -10,7 +10,7 @@ outputs (an element, a row, a fold block, a slice, a source node) is a
 task of `xd_parallel`, cut by a function of the SHAPE only, and each task
 writes outputs no other task writes; the O(n^3) cells (gemm, sqdist), the
 QR slices and the shortest-path rows have the host spellings of
-x_decomp/host_simd.mojo, host_qr.mojo and host_graph.mojo (same words).
+x_decomp/host_simd.mojo and host_qr.mojo (same words).
 So the bits are the same at every thread count."""
 from x_decomp.classical_cells import contrast_pair, centered_gram_cell
 from x_decomp.eigh_ops_host import eigh_op_dense_host, eigh_op_sym_host
@@ -82,7 +82,8 @@ from x_decomp.cells import (
     orth_rank_guard,
     trsm_row,
     rand_cell,
-    pdist_cell,
+    xd_distance_cell,
+    XD_DIST_SQEUCLIDEAN, XD_DIST_MANHATTAN, XD_DIST_CHEBYSHEV, XD_DIST_MINKOWSKI, XD_DIST_COSINE,
 )
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
@@ -99,7 +100,7 @@ from x_decomp.qr_sliced_host import qs_geqrf_host, qs_orgqr_host
 from x_decomp.host_qr import fast_qr_finish, qr_slice, qr_slices
 from x_decomp.host_ew import ew_range
 from x_decomp.host_lda import lda_doc_row_host, lda_pack_t
-from x_decomp.host_graph import EdgeList, dijkstra_heap_row
+from x_decomp.graph_cells import sp_row, arc_count_row, arc_fill_row  # lane w530-t7: the one shortest-path body
 from x_decomp.host_simd import (
     gemm_fold_rows,
     gemm_prepare,
@@ -278,6 +279,15 @@ def norm_reduce_host_run(x: F32Ptr, dst: F32Ptr, outer: Int, length: Int, inner:
 
 
 @fieldwise_init
+def _host_dist[KIND: Int](a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, pw: Float32) raises:
+    """Distance KIND (cells.mojo XD_DIST_*, distance_cells.mojo's one body) of every row pair, rows of `a` as tasks."""
+    def pd(i: Int) {imm a, imm b, imm dst, imm nb, imm d, imm pw}:
+        for j in range(nb):
+            dst.unsafe_store(i * nb + j, xd_distance_cell[KIND](a, b, i, j, d, pw))
+
+    xd_parallel(pd, na, na * nb * d)
+
+
 struct HostExec(Exec):
     @staticmethod
     def gemm(a: F32Ptr, b: F32Ptr, c: F32Ptr, m: Int, k: Int, n: Int, ta: Bool, tb: Bool) raises:
@@ -429,7 +439,7 @@ struct HostExec(Exec):
 
     @staticmethod
     def sqdist(a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, kind: Int = 0, pw: Float32 = Float32(2)) raises:
-        if kind == 0:
+        if kind == XD_DIST_SQEUCLIDEAN:
             # the cell's arithmetic and order, SIMD across outputs (x_decomp/host_simd.mojo)
             var bt = sqdist_prepare(b, nb, d)
             var pbt = F32Ptr(unsafe_from_address=Int(bt.unsafe_ptr()))
@@ -440,11 +450,17 @@ struct HostExec(Exec):
             _ = bt^
             return
 
-        def pd(i: Int) {imm a, imm b, imm dst, imm nb, imm d, imm kind, imm pw}:
-            for j in range(nb):
-                dst.unsafe_store(i * nb + j, pdist_cell(a, b, i, j, d, kind, pw))
-
-        xd_parallel(pd, na)
+        # lane w530-t3: the metric chosen once per call into its compile-time instance (`_host_dist`)
+        if kind == XD_DIST_MANHATTAN:
+            _host_dist[XD_DIST_MANHATTAN](a, b, dst, na, nb, d, pw)
+        elif kind == XD_DIST_CHEBYSHEV:
+            _host_dist[XD_DIST_CHEBYSHEV](a, b, dst, na, nb, d, pw)
+        elif kind == XD_DIST_MINKOWSKI:
+            _host_dist[XD_DIST_MINKOWSKI](a, b, dst, na, nb, d, pw)
+        elif kind == XD_DIST_COSINE:
+            _host_dist[XD_DIST_COSINE](a, b, dst, na, nb, d, pw)
+        else:
+            raise Error("RuntimeError: x_decomp: unknown distance kind " + String(kind))
 
     @staticmethod
     def rand(dst: F32Ptr, count: Int, seed: UInt32, stream: UInt32, kind: Int) raises:
@@ -838,13 +854,47 @@ struct HostExec(Exec):
 
     @staticmethod
     def dijkstra_rows(w: F32Ptr, dist: F32Ptr, reached: F32Ptr, n: Int) raises:
-        # the same distances on a heap over the listed edges (x_decomp/host_graph.mojo)
-        var g = EdgeList(w, n)
-        def row(i: Int) {imm g, imm dist, imm reached, imm n}:
-            reached.unsafe_store(i, dijkstra_heap_row(g, dist, i, n))
+        # lane w530-t7: the one shortest-path body (x_decomp/graph_cells.mojo `sp_row`, the device kernel's own; the
+        # heap copy of x_decomp/host_graph.mojo is deleted): the arcs (the undirected weight once per arc) built by
+        # node tasks, their offsets by one running sum over the node counts, then one task per source row, each with
+        # its own heap and position scratch (n ints each, as the old heap row's)
+        var cnt = List[Int32](length=n if n > 0 else 1, fill=Int32(0))
+        var pc = I32Ptr(unsafe_from_address=Int(cnt.unsafe_ptr()))
+
+        def count(u: Int) {imm w, imm n, imm pc}:
+            arc_count_row(u, w, n, pc)
+
+        xd_parallel(count, n, n * n)
+        var rp = List[Int32](length=n + 1, fill=Int32(0))
+        for u in range(n):  # the offsets: a running sum (serial by nature, n integer adds)
+            rp[u + 1] = rp[u] + cnt[u]
+        var ne = Int(rp[n])
+        var adj = List[Int32](length=ne if ne > 0 else 1, fill=Int32(0))
+        var wt = List[Float32](length=ne if ne > 0 else 1, fill=Float32(0))
+        var prp = I32Ptr(unsafe_from_address=Int(rp.unsafe_ptr()))
+        var padj = I32Ptr(unsafe_from_address=Int(adj.unsafe_ptr()))
+        var pwt = F32Ptr(unsafe_from_address=Int(wt.unsafe_ptr()))
+
+        def fill(u: Int) {imm w, imm n, imm prp, imm padj, imm pwt}:
+            arc_fill_row(u, w, n, prp, padj, pwt)
+
+        xd_parallel(fill, n, n * n)
+
+        def row(i: Int) {imm prp, imm padj, imm pwt, imm dist, imm reached, imm n}:
+            var heap = List[Int32](length=n, fill=Int32(0))
+            var pos = List[Int32](length=n, fill=Int32(0))
+            var ph = I32Ptr(unsafe_from_address=Int(heap.unsafe_ptr()))
+            var pp = I32Ptr(unsafe_from_address=Int(pos.unsafe_ptr()))
+            reached.unsafe_store(i, Float32(sp_row[False, False](
+                prp, padj, pwt, dist, ph, ph, ph, pp, ph, i, 0, i * n, 0, 0, n, Float32(-1), Float32(0))))
+            _ = heap^
+            _ = pos^
 
         xd_parallel(row, n)
-        _ = g^
+        _ = cnt^
+        _ = rp^
+        _ = adj^
+        _ = wt^
 
     @staticmethod
     def barycenter_rows(

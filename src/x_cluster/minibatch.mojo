@@ -24,8 +24,10 @@ from std.memory import bitcast
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul64, identical_log64
 from x_cluster.bodies import SPLITMIX_GAMMA, SplitMix64, splitmix_at
-from x_cluster.common import gather_rows, greedy_kmeans_pp, nearest_all, sum_f64, weighted_draw
-from x_cluster.post_bodies import FM_VAL, FOLD_CHUNK
+from x_cluster.common import (
+    gather_rows, greedy_kmeans_pp, greedy_kmeans_pp_indices_slot, nearest_all, sum_f64, weighted_draw,
+)
+from cluster.plus_plus_cells import FM_VAL, FOLD_CHUNK
 from x_cluster.minibatch_fast_gate import MINIBATCH_FAST_DEV
 from x_cluster.ops import ClusterOps
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
@@ -75,44 +77,8 @@ def _mb_gather_slot[O: ClusterOps](mut ops: O, xs: Int, d: Int, idx: List[Int]) 
     return dst
 
 
-def _mb_kpp_indices_slot[O: ClusterOps](
-    mut ops: O, xs: Int, m: Int, d: Int, k: Int, mut rng: SplitMix64,
-) raises -> List[Int]:
-    """IDN_MBK_RESIDENT: `common.greedy_kmeans_pp_indices` (unit weights) over
-    the resident slot `xs` (m x d) instead of a put of a host copy: the same
-    device steps in the same order and the same draws, so the same picks."""
-    # audit w95a-census-ab (2026-12-14, contraction census site _mb_kpp_indices_slot 9/7): the owned binary64 log,
-    # as common.greedy_kmeans_pp_indices_slot
-    var n_trials = 2 + Int(identical_log64(Float64(k)))
-    var picks = List[Int](capacity=k)
-    var first = rng.below(m)
-    picks.append(first)
-    var ids = ops.zeros_i(n_trials)
-    ops.set_i(ids, [Int32(first)])
-    var cslot = ops.alloc(n_trials * d)
-    ops.gather_rows(xs, d, ids, 1, cslot)
-    var closest = ops.alloc(m)
-    ops.sqdist(cslot, 1, xs, m, d, closest)
-    var pot = ops.sum_ff(closest, -1, -1, m, FM_VAL)
-    var dc_s = ops.alloc(n_trials * m)
-    for _c in range(1, k):  # small-loop(k: centers picked): each pick launches device steps
-        var vs = List[Float64](capacity=n_trials)
-        for _t in range(n_trials):  # small-loop(n_trials: candidate uniforms): 2 + log(k) draws
-            vs.append(rng.unit() * pot)
-        ops.kpp_search(closest, -1, m, vs, ids)
-        ops.gather_rows(xs, d, ids, n_trials, cslot)
-        # TOMBSTONE: MOJOLEARN_XCLUSTER_KPP_DISTINCT (dropped / unmeasured arm; non-owner site) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 59bcf4d7c7.
-        # Restore: git apply experiments/removed/MOJOLEARN_XCLUSTER_KPP_DISTINCT.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
-        ops.sqdist(cslot, n_trials, xs, m, d, dc_s)
-        var pots = ops.kpp_pots(dc_s, closest, -1, n_trials, m)
-        var best = 0
-        for t in range(1, n_trials):  # small-loop(n_trials: candidate potentials)
-            if pots[t] < pots[best]:
-                best = t
-        ops.kpp_take(dc_s, closest, best, m)
-        pot = pots[best]
-        picks.append(Int(ops.get_i(ids, n_trials)[best]))
-    return picks^
+# lane w520-s3a: `_mb_kpp_indices_slot`, this module's copy of common.greedy_kmeans_pp_indices_slot (unit weights, the
+# same statements), is gone: the resident init seeds with the one body through that function.
 
 
 def _mb_reassign_apply_slot[O: ClusterOps](
@@ -284,7 +250,7 @@ def minibatch_fit[O: ClusterOps](
             else:
                 if resident:
                     var isl = _mb_gather_slot(ops, xs, d, iidx)
-                    var kp = _mb_kpp_indices_slot(ops, isl, init_size, d, k, rng)
+                    var kp = greedy_kmeans_pp_indices_slot(ops, isl, init_size, d, k, rng)
                     cand = ops.get(_mb_gather_slot(ops, isl, d, kp), k * d)
                 else:
                     cand = greedy_kmeans_pp(ops, gather_rows(x, d, iidx), init_size, d, k, rng, wi)

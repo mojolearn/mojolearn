@@ -88,16 +88,15 @@ diff --git a/x_cluster/host/host_ops.mojo b/x_cluster/host/host_ops.mojo
 index 05de8d8fb3..e148d59757 100644
 --- a/x_cluster/host/host_ops.mojo
 +++ b/x_cluster/host/host_ops.mojo
-@@ -113,7 +113,8 @@ def _sq_dists8(pa: FPtr, i: Int, d: Int, btp: FPtr, mp: Int, j0: Int) -> SIMD[DT
-     `t = ftz(ftz(a) - ftz(b))`, `acc = ftz(acc + ftz(t * t))` (the pinned
-     product), features ascending."""
+@@ -134,6 +134,7 @@ def _sq_dists8(pa: FPtr, i: Int, d: Int, btp: FPtr, mp: Int, j0: Int) -> SIMD[DT
+     the flushed operands."""
      var acc = SIMD[DType.float32, DIST_W](0)
 -    for f in range(d):
 +    for ff_ in range(d):
 +        var f = d - 1 - ff_
          var av = SIMD[DType.float32, DIST_W](ftz(pa[i * d + f]))
-         var t = ftz_v[DIST_W](av - (btp + f * mp + j0).load[width=DIST_W]())
-         acc = ftz_v[DIST_W](acc + ftz_v[DIST_W](mul_v[DIST_W](t, t)))
+         acc = l2_unexp_core_v[DIST_W](acc, av, (btp + f * mp + j0).load[width=DIST_W]())
+     return acc
 @@ -378,7 +379,8 @@ struct HostOps(ClusterOps):
              comptime for l in range(AP_W):
                  kidx[l] = Int64(k0 + l)

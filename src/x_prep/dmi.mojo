@@ -31,7 +31,8 @@ from max.gpu.sync import barrier
 from checks.numerics import ftz
 from x_prep.common import FP, IP, p, ld, st, key, run_block
 from x_prep.prims import sub
-from x_prep.mutual_info import MAX_K, digammaf, _sec, _less, mi_cd_unit
+from x_prep.mutual_info import MAX_K, _sec, _less, mi_cd_unit
+from core.special_scalar import special_digamma_pos  # lane w530-t1a: the one float32 digamma (digammaf deleted)
 
 comptime WP = MutPointer[UInt64, MutAnyOrigin]
 comptime UP = MutPointer[UInt32, MutAnyOrigin]
@@ -599,7 +600,8 @@ def _point_ties_kernel(f: FP, u: UP, q: IP, total: Int32):
     var rs = bs[kl - 1]
     var na = Int(u[meta + _M_NA])
     var mall = _count_within_ties(u, U + 3 * n, U + 4 * n, na, xi, si, rp, rs)
-    st(f, out, sub(sub(digammaf(Float32(kl)), digammaf(Float32(cnt))), digammaf(Float32(mall))))
+    st(f, out, sub(sub(special_digamma_pos(Float32(kl)), special_digamma_pos(Float32(cnt))),
+                   special_digamma_pos(Float32(mall))))
 
 
 def _blocks(total: Int, bs: Int) -> Int:

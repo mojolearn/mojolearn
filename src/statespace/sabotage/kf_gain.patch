@@ -1,0 +1,13 @@
+diff --git a/statespace/kalman.mojo b/statespace/kalman.mojo
+index 029a3df0df..4d967fa182 100644
+--- a/statespace/kalman.mojo
++++ b/statespace/kalman.mojo
+@@ -304,7 +304,7 @@ def gain_t_from_sqrt[W: Int](n: Int, m: Int, at: SP, lz: SP, kt: SP):
+     var c = m + n
+     for k in range(m):
+         for i in range(n):
+-            kt[k * n + i] = tdot[W](lz + k * m, 1, at + (m + i) * c, 1, k + 1)
++            kt[k * n + i] = tdot[W](lz + k * m, 1, at + (m + i) * c, 1, k)  # SABOTAGE statespace-kf-gain (task T10): L's diagonal dropped from H P_p
+     chol_solve_cols[W](lz, m, kt, n)
+ 
+ 

@@ -305,9 +305,9 @@ test_that("cross_vendor.state_hash", {
   check(last_record(), list(list("function cross_vendor.state_hash", character(0))))
 })
 
-test_that("lstsq", {
-  mojolearn:::lstsq(a = typed_array(2, 0), b = typed_array(1, 10), rcond = 0.5)
-  check(last_record(), list(list("function lstsq", character(0)), list("array a", c("rank=2", "shape=2x2", "sum=10")), list("array b", c("rank=1", "shape=3", "sum=36")), list("value rcond", c("kind=FLOAT", "number=0.5"))))
+test_that("sparse.csgraph.connected_components", {
+  mojolearn:::sparse_csgraph$connected_components(csgraph = typed_array(2, 0), connection = "strong")
+  check(last_record(), list(list("function sparse.csgraph.connected_components", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value connection", c("kind=TEXT", "text=strong"))))
 })
 
 test_that("decomposition.randomized_svd", {

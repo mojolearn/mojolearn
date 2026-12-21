@@ -8,11 +8,17 @@ is not used", "Identity and bits", "The CPU column is required").
 
 Each PATH is the core verify's evidence document of one column (format mojolearn.core-verify-evidence.v1: what
 `python -m mojolearn verify --json-out PATH`, or tools/ops/core_verify_column.sh's core-verify.json, writes: provenance,
-one cell per lane with its outcome, digest, reference and wall time ns). Columns: cpu and ONE per vendor, metal, cuda
-and hip (the library tools/ops/release_targets.py VERIFY names for each). The tool runs nothing; the core produced every digest and verdict. It ADMITS when:
+one cell per lane with its outcome, digest, reference and wall time ns). Columns: the CPU columns (cpu, the x86-64
+Linux host library the references are recorded from, and cpu-arm64-macos, the macOS package's host library on Apple
+Arm: tools/ops/release_targets.py CPU_COLUMNS) and ONE per vendor, metal, cuda and hip (the library
+tools/ops/release_targets.py VERIFY names for each). The tool runs nothing; the core produced every digest and verdict.
+It ADMITS when:
 
-  - the CPU column is given (it is recorded first; every GPU column is checked against it)
+  - the CPU column is given (it is recorded first; every other column, the Arm CPU column included, is checked
+    against it: a lane whose Arm digest is not the x86 one is a DISAGREE line naming the lane, never a reference)
   - every document is the core's evidence format, of an `identical` library, of version V, of one schema, untampered
+  - (audit w525a) a CPU column's document says its own machine (`machine`, the column tool's: cpu-arm64-macos must
+    say Darwin arm64; `cpu`, when it says one, Linux x86_64)
   - every lane that ran on two or more columns has ONE digest across them (a lane NOT_ON_COLUMN on a column did not
     run there; a lane REFUSED on a column could not run: a failure to fix, named)
   - (2026-12-14) no lane's ANSWER is WRONG on any column (its outputs against the expectations its conformance case
@@ -40,9 +46,10 @@ ADMIT_FORMAT = "mojolearn.core-verify-admit.v1"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_targets  # noqa: E402  (THE ONE LIST of GPU targets: `cpu` and ONE column per vendor)
 
-#: ONE VERIFICATION PER VENDOR (AGENTS.md, Andrew 2026-12-20): `cpu` and each vendor's word, however many targets a
-#: vendor has (tools/ops/release_targets.py VERIFY names the one library a vendor's column runs)
-COLUMNS = tuple(release_targets.verify_columns())
+#: ONE VERIFICATION PER VENDOR (AGENTS.md, Andrew 2026-12-20): the CPU columns (`cpu`, x86-64 Linux; `cpu-arm64-macos`,
+#: Arm macOS: AGENTS.md "Two CPU architectures at the release") and each vendor's word, however many targets a vendor
+#: has (tools/ops/release_targets.py release_columns; VERIFY names the one library a vendor's column runs)
+COLUMNS = tuple(release_targets.release_columns())
 RAN = {"MATCHED", "DIFFERS", "OWED", "UNSTABLE"}
 
 
@@ -69,12 +76,43 @@ def read_column(column, path, version):
                                                                                  version))
     if (doc.get("selection") or {}).get("tamper"):
         raise Refused("core_verify_admit: %s=%s is a tampered run" % (column, path))
-    if column == "cpu" and prov.get("device_code") != 1:
-        raise Refused("core_verify_admit: cpu=%s is not of the CPU column (device_code %r)" % (
-            path, prov.get("device_code")))
-    if column != "cpu" and prov.get("device_code") == 1:
-        raise Refused("core_verify_admit: %s=%s is of the CPU column" % (column, path))
+    # (lane w525) the CPU columns of tools/ops/release_targets.py CPU_COLUMNS (cpu, cpu-arm64-macos) are each of the
+    # host library; every other column is a GPU's
+    cpu = release_targets.is_cpu_column(column)
+    if cpu and prov.get("device_code") != 1:
+        raise Refused("core_verify_admit: %s=%s is not of a CPU column (device_code %r)" % (
+            column, path, prov.get("device_code")))
+    if not cpu and prov.get("device_code") == 1:
+        raise Refused("core_verify_admit: %s=%s is of a CPU column" % (column, path))
+    # (audit w525a) A CPU COLUMN IS ITS MACHINE: the column tool's merged document says where it ran
+    # (tools/ops/core_verify_merge.py "machine"). A CPU column other than the reference one (cpu-arm64-macos) must say
+    # it and say its own machine (an x86 run under the Arm word would leave Arm unverified); the reference column, when
+    # it says one, must say x86-64 Linux
+    if cpu:
+        problem = machine_problem(column, doc, required=column != release_targets.REFERENCE_COLUMN)
+        if problem:
+            raise Refused("core_verify_admit: %s=%s %s" % (column, path, problem))
     return doc, hashlib.sha256(raw).hexdigest()
+
+
+#: `uname -s` of each platform word of tools/ops/release_targets.py CPU_COLUMNS
+SYSTEMS = {"linux": "Linux", "macos": "Darwin"}
+
+
+def machine_problem(column, doc, required=True):
+    """"" when the evidence document DOC says the machine of CPU column COLUMN (release_targets.CPU_COLUMNS: system and
+    architecture), else what is wrong in words. A document that says no machine is a problem only when REQUIRED."""
+    row = release_targets.CPU_COLUMNS[column]
+    machine = doc.get("machine") if isinstance(doc.get("machine"), dict) else None
+    want = (SYSTEMS.get(row["platform"], row["platform"]), row["arch"])
+    if machine is None:
+        return ("says no machine (the column tool's document says where it ran): the %s column runs on %s" % (
+            column, release_targets.column_machine(column))) if required else ""
+    have = (machine.get("system"), machine.get("arch"))
+    if have != want:
+        return "ran on %s %s, not the %s column's %s (%s %s)" % (
+            have[0], have[1], column, release_targets.column_machine(column), *want)
+    return ""
 
 
 def admit(version, reports):

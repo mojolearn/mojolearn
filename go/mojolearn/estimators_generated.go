@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1039288235505977849
+const schemaHash int64 = 842344588809537486
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -13807,7 +13807,7 @@ var phenoGraphInfo = &estimatorInfo{name: "PhenoGraph", params: paramsOf[PhenoGr
 
 // HDBSCAN is Hierarchical density-based clustering (HDBSCAN).
 //
-// Make it with NewHDBSCAN; its parameters are the fields of HDBSCANParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHDBSCAN checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHDBSCAN makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHDBSCAN makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHDBSCANFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-hdbscan-2.
+// Make it with NewHDBSCAN; its parameters are the fields of HDBSCANParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHDBSCAN checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHDBSCAN makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHDBSCAN makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHDBSCANFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-hdbscan-3.
 //
 // The X of Fit, FitPredict, ApproximatePredict, MembershipVector may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type HDBSCAN struct {
@@ -14093,6 +14093,11 @@ func (e *AgglomerativeClustering) Distances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "distances_")
 }
 
+// LinkageMatrix returns the fitted attribute linkage_matrix_: Added by Mojolearn (scikit-learn has no such attribute): the merge tree as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read: the two merged clusters, their distance, the size of the new cluster (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster.
+func (e *AgglomerativeClustering) LinkageMatrix() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "linkage_matrix_")
+}
+
 // NClusters returns the fitted attribute n_clusters_: Number of clusters found.
 func (e *AgglomerativeClustering) NClusters() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_clusters_")
@@ -14116,7 +14121,7 @@ func (e *AgglomerativeClustering) NLeaves() (int64, error) {
 var agglomerativeClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var agglomerativeClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var agglomerativeClusteringInfo = &estimatorInfo{name: "AgglomerativeClustering", params: paramsOf[AgglomerativeClusteringParams], wrap: wrapAs[AgglomerativeClustering], fit: agglomerativeClusteringFitMethod, methods: []*methodInfo{agglomerativeClusteringFitMethod, agglomerativeClusteringFitPredictMethod, agglomerativeClusteringPredictMethod}, attributes: []string{"labels_", "children_", "_fit_X", "distances_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_"}}
+var agglomerativeClusteringInfo = &estimatorInfo{name: "AgglomerativeClustering", params: paramsOf[AgglomerativeClusteringParams], wrap: wrapAs[AgglomerativeClustering], fit: agglomerativeClusteringFitMethod, methods: []*methodInfo{agglomerativeClusteringFitMethod, agglomerativeClusteringFitPredictMethod, agglomerativeClusteringPredictMethod}, attributes: []string{"labels_", "children_", "_fit_X", "distances_", "linkage_matrix_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_"}}
 
 // IsolationForest is Isolation Forest anomaly detector with scikit-learn's interface.
 //
@@ -53782,6 +53787,12 @@ type KalmanFilterParams struct {
 	NDimObs                Opt[int]              `ml:"n_dim_obs"`                // The observation dimension; it must match the observations. Default: None.
 	Device                 Opt[string]           `ml:"device"`                   // Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
+type KalmanFilterFilterArgs struct {
+	ReturnInnovations Opt[bool] `ml:"return_innovations"`  // Also return the innovations (statsmodels' forecasts_error: each observation minus its prediction from the steps before) and their covariances (forecasts_error_cov). Default: False.
+	ReturnGain        Opt[bool] `ml:"return_gain"`         // Also return the Kalman gains (statsmodels' kalman_gain: F P H' S^-1, the gain that carries each innovation into the next predicted state). Default: False.
+	ReturnLoglikTerms Opt[bool] `ml:"return_loglik_terms"` // Also return each step's log-likelihood term (statsmodels' llf_obs); they sum to loglikelihood(X). Default: False.
+	ReturnPredicted   Opt[bool] `ml:"return_predicted"`    // Also return the predicted state means and covariances (statsmodels' predicted_state and predicted_state_cov) for steps 0 to n_timesteps: the state at each step given the observations before it, and the prediction one step past the data. Default: False.
+}
 type KalmanFilterFilterInformationArgs struct {
 	InitialInformationVector Opt[*Matrix[float64]] `ml:"initial_information_vector"` // The information vector of the state at the first observation, (n_dim_state,). Default: None.
 	InitialInformationMatrix Opt[*Matrix[float64]] `ml:"initial_information_matrix"` // Its information matrix; give both or neither (default: made from the initial mean and covariance). Default: None.
@@ -53794,20 +53805,50 @@ func (e *KalmanFilter) bind(m *Model) {
 var NewKalmanFilter = newOf[KalmanFilter, KalmanFilterParams](kalmanFilterInfo)
 var RestoreKalmanFilter = restoreOf[KalmanFilter](kalmanFilterInfo)
 
-var kalmanFilterFilterMethod = &methodInfo{name: "filter", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: true}
+var kalmanFilterFilterMethod = &methodInfo{name: "filter", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: true, args: argsOf[KalmanFilterFilterArgs]}
 
 // Filter: Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one
 // series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each
 // step given the observations up to that step, shape (n_timesteps, n_dim_state), and its
-// covariance, shape (n_timesteps, n_dim_state, n_dim_state).
+// covariance, shape (n_timesteps, n_dim_state, n_dim_state). The filter's intermediate results are
+// returned after them when asked, under statsmodels' names and in this method's time-first shapes:
+// return_innovations adds forecasts_error (n_timesteps, n_dim_obs) and forecasts_error_cov
+// (n_timesteps, n_dim_obs, n_dim_obs), return_gain kalman_gain (n_timesteps, n_dim_state,
+// n_dim_obs), return_predicted predicted_state (n_timesteps + 1, n_dim_state) and
+// predicted_state_cov (n_timesteps + 1, n_dim_state, n_dim_state), return_loglik_terms llf_obs
+// (n_timesteps,). X of several filters, (n_filters, n_timesteps, n_dim_obs), gives every output a
+// leading n_filters axis. A call that asks for none of them computes and keeps nothing more.
+//
+// Keyword options (Keyword(name, value)):
+//   - return_innovations: Also return the innovations (statsmodels' forecasts_error: each
+//     observation minus its prediction from the steps before) and their covariances
+//     (forecasts_error_cov) (default False).
+//   - return_gain: Also return the Kalman gains (statsmodels' kalman_gain: F P H' S^-1, the gain
+//     that carries each innovation into the next predicted state) (default False).
+//   - return_loglik_terms: Also return each step's log-likelihood term (statsmodels' llf_obs); they
+//     sum to loglikelihood(X) (default False).
+//   - return_predicted: Also return the predicted state means and covariances (statsmodels'
+//     predicted_state and predicted_state_cov) for steps 0 to n_timesteps: the state at each step
+//     given the observations before it, and the prediction one step past the data (default False).
 //
 // Outputs:
 //   - filtered_state_means: The mean of each state given the observations up to its step; one row
 //     per (filter, step).
 //   - filtered_state_covariances: Their covariances, each n_dim_state x n_dim_state row-major in
 //     one row.
+//   - forecasts_error: The innovation of each step, z - H x - d with x the predicted state, shape
+//     (n_timesteps, n_dim_obs). A missing step (any NaN) is not used by the filter: its innovation
+//     is NaN where the observation is.
+//   - forecasts_error_cov: The covariance of each innovation, H P H' + R with P the predicted state
+//     covariance, shape (n_timesteps, n_dim_obs, n_dim_obs).
+//   - kalman_gain: statsmodels' Kalman gain of each step, F P H' S^-1 (the next predicted state is
+//     F x + b + K v), shape (n_timesteps, n_dim_state, n_dim_obs); 0 at a missing step.
+//   - predicted_state: The predicted state mean of steps 0 to n_timesteps (the initial state mean
+//     first, the prediction past the data last), shape (n_timesteps + 1, n_dim_state).
+//   - predicted_state_cov: Their covariances, shape (n_timesteps + 1, n_dim_state, n_dim_state).
+//   - llf_obs: Each step's log-likelihood term, shape (n_timesteps,); 0 at a missing step.
 //
-// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances, forecasts_error, forecasts_error_cov, kalman_gain, predicted_state, predicted_state_cov, llf_obs), each read once from the core's RESULT. Its keyword options: Args(KalmanFilterFilterArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KalmanFilter) Filter(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(kalmanFilterFilterMethod, x, nil, opts)
 }
@@ -53894,6 +53935,12 @@ type ExtendedKalmanFilterParams struct {
 	SquareRoot             Opt[bool]             `ml:"square_root"`              // Carry the Cholesky factor of the covariance (the square-root form). Default: False.
 	Device                 Opt[string]           `ml:"device"`                   // Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
+type ExtendedKalmanFilterFilterArgs struct {
+	ReturnInnovations Opt[bool] `ml:"return_innovations"`  // Also return the innovations (forecasts_error: each observation minus its prediction, the bearing wrapped into [-pi, pi)) and their covariances (forecasts_error_cov). Default: False.
+	ReturnGain        Opt[bool] `ml:"return_gain"`         // Also return the gains (kalman_gain): the filtered gain P H' S^-1 that carries each innovation into the filtered state. Default: False.
+	ReturnLoglikTerms Opt[bool] `ml:"return_loglik_terms"` // Also return each step's log-likelihood term (llf_obs); they sum to loglikelihood(X). Default: False.
+	ReturnPredicted   Opt[bool] `ml:"return_predicted"`    // Also return the predicted state means and covariances (predicted_state and predicted_state_cov) for steps 0 to n_timesteps, the last one step past the data. Default: False.
+}
 
 func (e *ExtendedKalmanFilter) bind(m *Model) {
 	*e = ExtendedKalmanFilter{m, cloner[ExtendedKalmanFilter]{m}}
@@ -53902,19 +53949,48 @@ func (e *ExtendedKalmanFilter) bind(m *Model) {
 var NewExtendedKalmanFilter = newOf[ExtendedKalmanFilter, ExtendedKalmanFilterParams](extendedKalmanFilterInfo)
 var RestoreExtendedKalmanFilter = restoreOf[ExtendedKalmanFilter](extendedKalmanFilterInfo)
 
-var extendedKalmanFilterFilterMethod = &methodInfo{name: "filter", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: true}
+var extendedKalmanFilterFilterMethod = &methodInfo{name: "filter", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: true, args: argsOf[ExtendedKalmanFilterFilterArgs]}
 
 // Filter: Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one
 // series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each
 // step given the observations up to that step, shape (n_timesteps, n_dim_state), and its
-// covariance, shape (n_timesteps, n_dim_state, n_dim_state).
+// covariance, shape (n_timesteps, n_dim_state, n_dim_state). The filter's intermediate results are
+// returned after them when asked, under statsmodels' names and in this method's time-first shapes:
+// return_innovations adds forecasts_error (n_timesteps, n_dim_obs) and forecasts_error_cov
+// (n_timesteps, n_dim_obs, n_dim_obs), return_gain kalman_gain (n_timesteps, n_dim_state,
+// n_dim_obs), return_predicted predicted_state (n_timesteps + 1, n_dim_state) and
+// predicted_state_cov (n_timesteps + 1, n_dim_state, n_dim_state), return_loglik_terms llf_obs
+// (n_timesteps,). X of several filters gives every output a leading n_filters axis. A call that
+// asks for none of them computes and keeps nothing more.
+//
+// Keyword options (Keyword(name, value)):
+//   - return_innovations: Also return the innovations (forecasts_error: each observation minus its
+//     prediction, the bearing wrapped into [-pi, pi)) and their covariances (forecasts_error_cov)
+//     (default False).
+//   - return_gain: Also return the gains (kalman_gain): the filtered gain P H' S^-1 that carries
+//     each innovation into the filtered state (default False).
+//   - return_loglik_terms: Also return each step's log-likelihood term (llf_obs); they sum to
+//     loglikelihood(X) (default False).
+//   - return_predicted: Also return the predicted state means and covariances (predicted_state and
+//     predicted_state_cov) for steps 0 to n_timesteps, the last one step past the data (default
+//     False).
 //
 // Outputs:
 //   - filtered_state_means: The filtered means; one row per (filter, step).
 //   - filtered_state_covariances: Their covariances, n_dim_state x n_dim_state row-major in one
 //     row.
+//   - forecasts_error: The innovation of each step, shape (n_timesteps, n_dim_obs); NaN at a
+//     missing step (any NaN in the observation).
+//   - forecasts_error_cov: The covariance of each innovation, shape (n_timesteps, n_dim_obs,
+//     n_dim_obs); NaN at a missing step.
+//   - kalman_gain: The filtered gain of each step, P H' S^-1, shape (n_timesteps, n_dim_state,
+//     n_dim_obs); 0 at a missing step.
+//   - predicted_state: The predicted state mean of steps 0 to n_timesteps, shape (n_timesteps + 1,
+//     n_dim_state).
+//   - predicted_state_cov: Their covariances, shape (n_timesteps + 1, n_dim_state, n_dim_state).
+//   - llf_obs: Each step's log-likelihood term, shape (n_timesteps,); 0 at a missing step.
 //
-// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances, forecasts_error, forecasts_error_cov, kalman_gain, predicted_state, predicted_state_cov, llf_obs), each read once from the core's RESULT. Its keyword options: Args(ExtendedKalmanFilterFilterArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtendedKalmanFilter) Filter(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(extendedKalmanFilterFilterMethod, x, nil, opts)
 }
@@ -53961,6 +54037,12 @@ type UnscentedKalmanFilterParams struct {
 	ObservationFunctions   Opt[Value]            `ml:"observation_functions"`    // Accepted for pykalman compatibility; anything but None raises TypeError. Default: None.
 	Device                 Opt[string]           `ml:"device"`                   // Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
+type UnscentedKalmanFilterFilterArgs struct {
+	ReturnInnovations Opt[bool] `ml:"return_innovations"`  // Also return the innovations (forecasts_error: each observation minus its prediction, the bearing wrapped into [-pi, pi)) and their covariances (forecasts_error_cov). Default: False.
+	ReturnGain        Opt[bool] `ml:"return_gain"`         // Also return the gains (kalman_gain): the filtered gain P H' S^-1 that carries each innovation into the filtered state. Default: False.
+	ReturnLoglikTerms Opt[bool] `ml:"return_loglik_terms"` // Also return each step's log-likelihood term (llf_obs); they sum to loglikelihood(X). Default: False.
+	ReturnPredicted   Opt[bool] `ml:"return_predicted"`    // Also return the predicted state means and covariances (predicted_state and predicted_state_cov) for steps 0 to n_timesteps, the last one step past the data. Default: False.
+}
 
 func (e *UnscentedKalmanFilter) bind(m *Model) {
 	*e = UnscentedKalmanFilter{m, cloner[UnscentedKalmanFilter]{m}}
@@ -53969,19 +54051,48 @@ func (e *UnscentedKalmanFilter) bind(m *Model) {
 var NewUnscentedKalmanFilter = newOf[UnscentedKalmanFilter, UnscentedKalmanFilterParams](unscentedKalmanFilterInfo)
 var RestoreUnscentedKalmanFilter = restoreOf[UnscentedKalmanFilter](unscentedKalmanFilterInfo)
 
-var unscentedKalmanFilterFilterMethod = &methodInfo{name: "filter", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: true}
+var unscentedKalmanFilterFilterMethod = &methodInfo{name: "filter", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: true, args: argsOf[UnscentedKalmanFilterFilterArgs]}
 
 // Filter: Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one
 // series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each
 // step given the observations up to that step, shape (n_timesteps, n_dim_state), and its
-// covariance, shape (n_timesteps, n_dim_state, n_dim_state).
+// covariance, shape (n_timesteps, n_dim_state, n_dim_state). The filter's intermediate results are
+// returned after them when asked, under statsmodels' names and in this method's time-first shapes:
+// return_innovations adds forecasts_error (n_timesteps, n_dim_obs) and forecasts_error_cov
+// (n_timesteps, n_dim_obs, n_dim_obs), return_gain kalman_gain (n_timesteps, n_dim_state,
+// n_dim_obs), return_predicted predicted_state (n_timesteps + 1, n_dim_state) and
+// predicted_state_cov (n_timesteps + 1, n_dim_state, n_dim_state), return_loglik_terms llf_obs
+// (n_timesteps,). X of several filters gives every output a leading n_filters axis. A call that
+// asks for none of them computes and keeps nothing more.
+//
+// Keyword options (Keyword(name, value)):
+//   - return_innovations: Also return the innovations (forecasts_error: each observation minus its
+//     prediction, the bearing wrapped into [-pi, pi)) and their covariances (forecasts_error_cov)
+//     (default False).
+//   - return_gain: Also return the gains (kalman_gain): the filtered gain P H' S^-1 that carries
+//     each innovation into the filtered state (default False).
+//   - return_loglik_terms: Also return each step's log-likelihood term (llf_obs); they sum to
+//     loglikelihood(X) (default False).
+//   - return_predicted: Also return the predicted state means and covariances (predicted_state and
+//     predicted_state_cov) for steps 0 to n_timesteps, the last one step past the data (default
+//     False).
 //
 // Outputs:
 //   - filtered_state_means: The filtered means; one row per (filter, step).
 //   - filtered_state_covariances: Their covariances, n_dim_state x n_dim_state row-major in one
 //     row.
+//   - forecasts_error: The innovation of each step, shape (n_timesteps, n_dim_obs); NaN at a
+//     missing step (any NaN in the observation).
+//   - forecasts_error_cov: The covariance of each innovation, shape (n_timesteps, n_dim_obs,
+//     n_dim_obs); NaN at a missing step.
+//   - kalman_gain: The filtered gain of each step, P H' S^-1, shape (n_timesteps, n_dim_state,
+//     n_dim_obs); 0 at a missing step.
+//   - predicted_state: The predicted state mean of steps 0 to n_timesteps, shape (n_timesteps + 1,
+//     n_dim_state).
+//   - predicted_state_cov: Their covariances, shape (n_timesteps + 1, n_dim_state, n_dim_state).
+//   - llf_obs: Each step's log-likelihood term, shape (n_timesteps,); 0 at a missing step.
 //
-// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances, forecasts_error, forecasts_error_cov, kalman_gain, predicted_state, predicted_state_cov, llf_obs), each read once from the core's RESULT. Its keyword options: Args(UnscentedKalmanFilterFilterArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *UnscentedKalmanFilter) Filter(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(unscentedKalmanFilterFilterMethod, x, nil, opts)
 }
@@ -54030,11 +54141,16 @@ type UnobservedComponentsParams struct {
 	Device                 Opt[string]           `ml:"device"`                   // Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 type UnobservedComponentsFitArgs struct {
-	StartParams Opt[*Matrix[float64]] `ml:"start_params"` // Starting variances (positive), in the order of param_names; None starts every variance at the variance of the first differences over the parameter count. Default: None.
-	Method      Opt[string]           `ml:"method"`       // The optimizer: 'nm' (Nelder-Mead over the log variances). One of 'nm'. Default: 'nm'.
-	Maxiter     Opt[int]              `ml:"maxiter"`      // The most Nelder-Mead iterations. Default: 500.
-	Disp        Opt[bool]             `ml:"disp"`         // Accepted for statsmodels compatibility; nothing is printed. Default: False.
-	Callback    Opt[Value]            `ml:"callback"`     // A Python callable is not supported; anything but None raises TypeError. Default: None.
+	StartParams               Opt[*Matrix[float64]] `ml:"start_params"`                // Starting variances (positive), in the order of param_names; None starts every variance at the variance of the first differences over the parameter count. Default: None.
+	Method                    Opt[string]           `ml:"method"`                      // The optimizer: 'nm' (Nelder-Mead over the log variances). One of 'nm'. Default: 'nm'.
+	Maxiter                   Opt[int]              `ml:"maxiter"`                     // The most Nelder-Mead iterations. Default: 500.
+	Disp                      Opt[bool]             `ml:"disp"`                        // Accepted for statsmodels compatibility; nothing is printed. Default: False.
+	Callback                  Opt[Value]            `ml:"callback"`                    // A Python callable is not supported; anything but None raises TypeError. Default: None.
+	ReturnInnovations         Opt[bool]             `ml:"return_innovations"`          // Keep the innovations of the filter at the fitted variances (forecasts_error, resid) and their covariances (forecasts_error_cov). Default: False.
+	ReturnGain                Opt[bool]             `ml:"return_gain"`                 // Keep the Kalman gains of the filter at the fitted variances (kalman_gain). Default: False.
+	ReturnLoglikTerms         Opt[bool]             `ml:"return_loglik_terms"`         // Keep each step's log-likelihood term at the fitted variances (llf_obs). Default: False.
+	ReturnPredicted           Opt[bool]             `ml:"return_predicted"`            // Keep the predicted states and their covariances of the filter at the fitted variances (predicted_state, predicted_state_cov). Default: False.
+	ReturnSmoothedDisturbance Opt[bool]             `ml:"return_smoothed_disturbance"` // Keep the smoothed state disturbances (smoothed_state_disturbance). Default: False.
 }
 type UnobservedComponentsPredictArgs struct {
 	Start          Opt[int]    `ml:"start"`           // The first index to predict; a negative start counts from the end of the sample (-k is nobs - k) and below -nobs raises KeyError; from nobs on the predictions are forecasts. None is 0. Default: None.
@@ -54065,7 +54181,11 @@ var unobservedComponentsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 // with Nelder-Mead on the log variances from `start_params` (None: the variance of the first
 // differences) for at most `maxiter` iterations, then run the Kalman filter and smoother at the
 // estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and
-// returns the fitted model.
+// returns the fitted model. The filter's intermediate results, which statsmodels keeps on every
+// fit, are kept only when asked: return_innovations keeps forecasts_error, forecasts_error_cov and
+// resid, return_gain kalman_gain, return_predicted predicted_state and predicted_state_cov,
+// return_loglik_terms llf_obs and return_smoothed_disturbance smoothed_state_disturbance; reading
+// one not kept raises AttributeError naming its keyword.
 //
 // Keyword options (Keyword(name, value)):
 //   - start_params: Starting variances (positive), in the order of param_names; None starts every
@@ -54075,6 +54195,16 @@ var unobservedComponentsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 //   - disp: Accepted for statsmodels compatibility; nothing is printed (default False).
 //   - callback: A Python callable is not supported; anything but None raises TypeError (default
 //     None).
+//   - return_innovations: Keep the innovations of the filter at the fitted variances
+//     (forecasts_error, resid) and their covariances (forecasts_error_cov) (default False).
+//   - return_gain: Keep the Kalman gains of the filter at the fitted variances (kalman_gain)
+//     (default False).
+//   - return_loglik_terms: Keep each step's log-likelihood term at the fitted variances (llf_obs)
+//     (default False).
+//   - return_predicted: Keep the predicted states and their covariances of the filter at the fitted
+//     variances (predicted_state, predicted_state_cov) (default False).
+//   - return_smoothed_disturbance: Keep the smoothed state disturbances
+//     (smoothed_state_disturbance) (default False).
 //
 // Fit fits the model (a second call refits it) (the Python method fit). Its keyword options: Args(UnobservedComponentsFitArgs{...}), or Arg(name, v) by name.
 func (e *UnobservedComponents) Fit(opts ...CallOption) error {
@@ -54175,10 +54305,50 @@ func (e *UnobservedComponents) SmoothedStateCov() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "smoothed_state_cov")
 }
 
+// ForecastsError returns the fitted attribute forecasts_error: The innovation of each step of the filter at the fitted variances, the observation minus its one-step-ahead prediction (NaN at a missing observation), statsmodels' (k_endog, nobs) per series: n_series x nobs. Present only with fit(return_innovations=True).
+func (e *UnobservedComponents) ForecastsError() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "forecasts_error")
+}
+
+// Resid returns the fitted attribute resid: The model residuals, the same values as forecasts_error, statsmodels' (nobs,) for one series, (n_series, nobs) for several. Present only with fit(return_innovations=True).
+func (e *UnobservedComponents) Resid() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "resid")
+}
+
+// ForecastsErrorCov returns the fitted attribute forecasts_error_cov: The variance of each innovation, Z P Z' + H with P the predicted state covariance, statsmodels' (k_endog, k_endog, nobs) per series: n_series x nobs. Present only with fit(return_innovations=True).
+func (e *UnobservedComponents) ForecastsErrorCov() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "forecasts_error_cov")
+}
+
+// KalmanGain returns the fitted attribute kalman_gain: statsmodels' Kalman gain of each step, T P Z' F^-1 (the gain into the next predicted state; 0 at a missing observation), (k_states, k_endog, nobs) per series: (n_series * k_states) x nobs. Present only with fit(return_gain=True).
+func (e *UnobservedComponents) KalmanGain() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "kalman_gain")
+}
+
+// PredictedState returns the fitted attribute predicted_state: The predicted state of steps 0 to nobs (the approximate diffuse prior's mean first, the prediction past the sample last), statsmodels' (k_states, nobs + 1) per series: (n_series * k_states) x (nobs + 1). Present only with fit(return_predicted=True).
+func (e *UnobservedComponents) PredictedState() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "predicted_state")
+}
+
+// PredictedStateCov returns the fitted attribute predicted_state_cov: Their covariances, statsmodels' (k_states, k_states, nobs + 1) per series: (n_series * k_states * k_states) x (nobs + 1). Present only with fit(return_predicted=True).
+func (e *UnobservedComponents) PredictedStateCov() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "predicted_state_cov")
+}
+
+// LlfObs returns the fitted attribute llf_obs: Each step's term of the exact diffuse log-likelihood at the fitted variances, (nobs,) for one series, (n_series, nobs) for several; 0 in the diffuse burn-in steps and at a missing observation, so the terms sum to llf. Present only with fit(return_loglik_terms=True).
+func (e *UnobservedComponents) LlfObs() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "llf_obs")
+}
+
+// SmoothedStateDisturbance returns the fitted attribute smoothed_state_disturbance: The smoothed state disturbances E[eta_t | y] of the stochastic components (level, trend, seasonal: those in param_names but the irregular, statsmodels' k_posdef), 0 at the last step, statsmodels' (k_posdef, nobs) per series: (n_series * k_posdef) x nobs. Present only with fit(return_smoothed_disturbance=True).
+func (e *UnobservedComponents) SmoothedStateDisturbance() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "smoothed_state_disturbance")
+}
+
 // ModelAttr returns the fitted attribute model: The model that was fitted. The model itself.
 func (e *UnobservedComponents) ModelAttr() (Estimator, error) { return e, nil }
 
-var unobservedComponentsInfo = &estimatorInfo{name: "UnobservedComponents", params: paramsOf[UnobservedComponentsParams], wrap: wrapAs[UnobservedComponents], fit: unobservedComponentsFitMethod, methods: []*methodInfo{unobservedComponentsFitMethod, unobservedComponentsPredictMethod, unobservedComponentsForecastMethod}, attributes: []string{"params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "model"}}
+var unobservedComponentsInfo = &estimatorInfo{name: "UnobservedComponents", params: paramsOf[UnobservedComponentsParams], wrap: wrapAs[UnobservedComponents], fit: unobservedComponentsFitMethod, methods: []*methodInfo{unobservedComponentsFitMethod, unobservedComponentsPredictMethod, unobservedComponentsForecastMethod}, attributes: []string{"params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "forecasts_error", "resid", "forecasts_error_cov", "kalman_gain", "predicted_state", "predicted_state_cov", "llf_obs", "smoothed_state_disturbance", "model"}}
 
 // KaplanMeierFitter is Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter).
 //

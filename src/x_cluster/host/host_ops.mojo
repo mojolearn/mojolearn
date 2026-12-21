@@ -7,9 +7,9 @@ CPU. HOST ONLY: no `std.gpu`, no `max.gpu`, no DeviceContext. Each primitive
 walks the SAME `x_cluster/bodies.mojo` body as the device kernel, over the
 same indices, so the arithmetic of the two columns is one source.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` walks every distance's
-feature fold descending (`bodies.sq_dist_rows[REV=True]`), which moves the low
-bits of distances and so the fitted centers.
+THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` walks the lane's own folds
+descending (`bodies.mojo` REV: MeanShift's rows, the AP column, the Gaussian form), which moves the low
+bits of the fitted centers; the distances are distance_cells.mojo's (lane w530-t3), faulted by its own arms.
 
 THE THREAD SPLIT (lane cluster-cpu, 2026-09-28). Every primitive walks
 independent indices: each index writes only its own output cells and reads
@@ -26,12 +26,13 @@ from x_cluster.minibatch_cells import mb_center_update, mb_wdraw_cell
 from x_cluster.optics_xi_cells import optics_xi_host
 from x_cluster.host.spectral_df64_host import cluster_qr_df64_host, discretize_df64_host
 from x_decomp.host_cells import ftz_v, host_cells, mul_v
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_v  # lane w530-t3: the one distance body
 from x_cluster.host.moments_gemm import gemm_fold_cov, gemm_fold_means
 
+from cluster.plus_plus_cells import sq_dist_rows, sqdist_cell  # lane w520-s3a: the cluster leaf (was x_cluster/bodies.mojo)
 from x_cluster.bodies import (
     FPtr,
     splitmix_at,
-    sq_dist_rows,
     IPtr,
     argmax_row,
     exp_cell,
@@ -40,6 +41,7 @@ from x_cluster.bodies import (
     nk_levels_cell,
     IDN_BGMM_NK_LEVELS,
     pdist_cell,
+    METRIC_EUCLIDEAN, METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI, METRIC_COSINE,
     resp_row,
     ap_availability_col,
     ap_exemplar_cell,
@@ -48,7 +50,6 @@ from x_cluster.bodies import (
     meanshift_seed,
     nearest_row,
     SplitMix64,
-    sqdist_cell,
     sqrt_cell,
     flush_cell,
     tree_descend,
@@ -66,34 +67,29 @@ from x_cluster.harmony_bodies import (
 from x_cluster.bgmm_device import bgmm_host_step
 # FlowSOM (lane flowsom-1, 2026-11-29): the bodies of the HostOps.fs_* methods
 from checks.numerics import identical_sqrt
-from x_cluster.bodies import LINK_WARD
+from x_cluster.bodies import LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE
+from x_cluster.tree_bodies import (
+    TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
+    tree_flat_key_cell, tree_flat_label_cell, tree_node_size,
+)
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.flowsom_bodies import (
     FS_PCA_ITERS, fs_draw, fs_nearest, fs_key_index, fs_assign_row, fs_scale_cell, fs_grid_cell, fs_hood, fs_sched,
     fs_online_update, fs_sums_part, fs_fold_cell, fs_batch_cell, fs_colsum_part, fs_cov_part, fs_scaled_fold_cell,
     fs_matvec_row, fs_normalize_cell, fs_deflate_cell, fs_dot, fs_max_diag, fs_sign_index, fs_pca_code_cell,
-    fs_prim_relax, fs_depth_cell, fs_hops_cell, fs_cc_sample_rep, fs_cc_dist_cell, fs_cc_merge_rep,
+    fs_prim_relax, fs_mst_key_a, fs_mst_key_b, fs_depth_cell, fs_hops_cell, fs_cc_sample_rep, fs_cc_dist_cell,
+    fs_cc_merge_rep,
     fs_cc_consensus_cell, fs_gather_cell, fs_sums_chunks,
 )
+from cluster.plus_plus_cells import (  # lane w520-s3a: the float-float fold's cells (was x_cluster/post_bodies.mojo)
+    FM_MIN, FM_PROD, FM_SQDIFF, FM_VAL, FM_WMIN, FOLD_CHUNK, center_cell, ff_chunk_host, ff_col_fold_host, ff_fold_host,
+    ff_mean_cell, ff_of_f64, ff_to_f64, kpp_draw_search_host, kpp_choose_host, kpp_pot0_host,
+)
 from x_cluster.post_bodies import (
-    FM_MIN,
-    FM_PROD,
-    FM_SQDIFF,
-    FM_VAL,
-    FM_WMIN,
-    FOLD_CHUNK,
     bin_key,
     bin_value,
-    center_cell,
     center_greater,
-    ff_chunk_host,
-    ff_col_fold_host,
-    ff_fold_host,
-    ff_mean_cell,
-    ff_of_f64,
-    ff_to_f64,
     first_equal_cell,
-    kpp_search_cell,
     optics_relax_cell,
     rand_resp_row,
 )
@@ -127,14 +123,13 @@ def _feature_major(pb: FPtr, nb: Int, d: Int) -> List[Float32]:
 
 @always_inline
 def _sq_dists8(pa: FPtr, i: Int, d: Int, btp: FPtr, mp: Int, j0: Int) -> SIMD[DType.float32, DIST_W]:
-    """`bodies.sq_dist_rows(a, i, b, j, d)` for j = j0 .. j0+7, one per lane:
-    `t = ftz(ftz(a) - ftz(b))`, `acc = ftz(acc + ftz(t * t))` (the pinned
-    product), features ascending."""
+    """`bodies.sq_dist_rows(a, i, b, j, d)` for j = j0 .. j0+7, one per lane: distance_cells.mojo's step lane by lane
+    (`l2_unexp_core_v`: `t = ftz(a - b)`, `acc = ftz(fma(t, t, acc))`, lane w530-t3), features ascending; `bt` holds
+    the flushed operands."""
     var acc = SIMD[DType.float32, DIST_W](0)
     for f in range(d):
         var av = SIMD[DType.float32, DIST_W](ftz(pa[i * d + f]))
-        var t = ftz_v[DIST_W](av - (btp + f * mp + j0).load[width=DIST_W]())
-        acc = ftz_v[DIST_W](acc + ftz_v[DIST_W](mul_v[DIST_W](t, t)))
+        acc = l2_unexp_core_v[DIST_W](acc, av, (btp + f * mp + j0).load[width=DIST_W]())
     return acc
 
 
@@ -242,7 +237,7 @@ struct HostOps(ClusterOps):
 
         comptime if X_CLUSTER_HOST_SABOTAGE:
             def body(t: Int) {imm pa, imm pb, imm po, imm na, imm nb, imm d}:
-                sqdist_cell[X_CLUSTER_HOST_SABOTAGE](pa, na, pb, nb, d, po, t)
+                sqdist_cell(pa, na, pb, nb, d, po, t)
 
             host_cells(body, na * nb, 3 * d)
             return
@@ -273,7 +268,7 @@ struct HostOps(ClusterOps):
 
         comptime if X_CLUSTER_HOST_SABOTAGE:
             def body(t: Int) {imm pa, imm pb, imm pl, imm pd, imm nb, imm d}:
-                nearest_row[X_CLUSTER_HOST_SABOTAGE](pa, pb, nb, d, pl, pd, t)
+                nearest_row(pa, pb, nb, d, pl, pd, t)
 
             host_cells(body, na, 3 * d * nb)
             return
@@ -972,7 +967,9 @@ struct HostOps(ClusterOps):
         host_cells(body, xdim * ydim * d, 8)
 
     def fs_mst(mut self, codes: Int, m: Int, d: Int, parent: Int, order: Int, key: Int, intree: Int) raises:
-        # serial by the algorithm (each step's node depends on the step before), the device kernel's picks
+        # serial by the algorithm (each step's node depends on the step before), the device kernel's picks: the
+        # candidate first in THE MST order (lane w530-t7: `fs_mst_key_a`, then `fs_mst_key_b`; one pair of keys per
+        # candidate, compared lexicographically, the device's two block minima)
         var pc = self._fp(codes)
         var pp = self._ip(parent)
         var po = self._ip(order)
@@ -984,13 +981,16 @@ struct HostOps(ClusterOps):
             pp[v] = Int32(-1)
             pt[v] = 0
         for step in range(m):  # driver-loop: over Prim's steps (sequential by the algorithm)
-            var best = KEY_NONE
+            var best_a = KEY_NONE
+            var best_b = KEY_NONE
             for v in range(m):  # driver-loop: over the codes (model structure)
                 if pt[v] == 0:
-                    var k = order_key(pk[v], v)
-                    if k < best:
-                        best = k
-            var u = fs_key_index(best)
+                    var ka = fs_mst_key_a(pk, pp, v)
+                    var kb = fs_mst_key_b(pp, v)
+                    if ka < best_a or (ka == best_a and kb < best_b):
+                        best_a = ka
+                        best_b = kb
+            var u = fs_key_index(best_b)
             po[step] = Int32(u)
             pt[u] = 1
             for v in range(m):  # driver-loop: over the codes (model structure)
@@ -1043,10 +1043,28 @@ struct HostOps(ClusterOps):
 
         host_cells(body_d, reps * ms * ms, 3 * d)
 
-        def body_m(t: Int) {imm pdm, imm pl, imm psz, imm ms, imm k, imm linkage}:
-            fs_cc_merge_rep(pdm, ms, k, linkage, pl, psz, t)
+        # the Lance-Williams variant picked once per call, as the device column picks its kernel (any code but ward,
+        # complete and single is average, as the run-time choice this replaces had it)
+        def body_mw(t: Int) {imm pdm, imm pl, imm psz, imm ms, imm k}:
+            fs_cc_merge_rep[LINK_WARD](pdm, ms, k, pl, psz, t)
 
-        host_cells(body_m, reps, ms * ms * ms)
+        def body_mc(t: Int) {imm pdm, imm pl, imm psz, imm ms, imm k}:
+            fs_cc_merge_rep[LINK_COMPLETE](pdm, ms, k, pl, psz, t)
+
+        def body_ms(t: Int) {imm pdm, imm pl, imm psz, imm ms, imm k}:
+            fs_cc_merge_rep[LINK_SINGLE](pdm, ms, k, pl, psz, t)
+
+        def body_ma(t: Int) {imm pdm, imm pl, imm psz, imm ms, imm k}:
+            fs_cc_merge_rep[LINK_AVERAGE](pdm, ms, k, pl, psz, t)
+
+        if linkage == LINK_WARD:
+            host_cells(body_mw, reps, ms * ms * ms)
+        elif linkage == LINK_COMPLETE:
+            host_cells(body_mc, reps, ms * ms * ms)
+        elif linkage == LINK_SINGLE:
+            host_cells(body_ms, reps, ms * ms * ms)
+        else:
+            host_cells(body_ma, reps, ms * ms * ms)
 
         def body_c(t: Int) {imm pp, imm pl, imm pcons, imm pdist, imm reps, imm ms, imm m}:
             fs_cc_consensus_cell(pp, pl, reps, ms, m, pcons, pdist, t)
@@ -1106,12 +1124,27 @@ struct HostOps(ClusterOps):
     def pdist(
         mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, metric: Int, p: Float32, dst: Int
     ) raises:
+        # lane w530-t3: distance_cells.mojo's row bodies, the metric's compile-time instance chosen once per call
+        if metric == METRIC_EUCLIDEAN:
+            self._pdist[METRIC_EUCLIDEAN](a, na, b, nb, d, p, dst)
+        elif metric == METRIC_MANHATTAN:
+            self._pdist[METRIC_MANHATTAN](a, na, b, nb, d, p, dst)
+        elif metric == METRIC_CHEBYSHEV:
+            self._pdist[METRIC_CHEBYSHEV](a, na, b, nb, d, p, dst)
+        elif metric == METRIC_MINKOWSKI:
+            self._pdist[METRIC_MINKOWSKI](a, na, b, nb, d, p, dst)
+        elif metric == METRIC_COSINE:
+            self._pdist[METRIC_COSINE](a, na, b, nb, d, p, dst)
+        else:
+            raise Error("RuntimeError: x_cluster pdist: unknown metric " + String(metric))
+
+    def _pdist[METRIC: Int](mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, p: Float32, dst: Int) raises:
         var pa = self._fp(a)
         var pb = self._fp(b)
         var pd = self._fp(dst)
 
-        def body(t: Int) {imm pa, imm pb, imm pd, imm na, imm nb, imm d, imm metric, imm p}:
-            pdist_cell[X_CLUSTER_HOST_SABOTAGE](pa, na, pb, nb, d, metric, p, pd, t)
+        def body(t: Int) {imm pa, imm pb, imm pd, imm na, imm nb, imm d, imm p}:
+            pdist_cell[METRIC](pa, na, pb, nb, d, p, pd, t)
 
         host_cells(body, na * nb, 4 * d)
 
@@ -1170,7 +1203,7 @@ struct HostOps(ClusterOps):
     def agglo_on_device(self) -> Bool:
         return False
 
-    def agglo_mirror(mut self, x: Int, n: Int, dst: Int) raises:
+    def agglo_mirror(mut self, x: Int, n: Int, dst: Int, condensed: Bool, square: Bool) raises:
         raise Error("x_cluster: agglo_mirror is the GPU column's (the host column runs agglo_tree's loop)")
 
     def agglo_merge(
@@ -1234,6 +1267,106 @@ struct HostOps(ClusterOps):
         for t in range(n):
             if p[t] >= thr:
                 c += 1
+        return c
+
+
+    # the merge tree (lane w530-t9): the bodies of x_cluster/tree_bodies.mojo over the host's cores (`host_cells`;
+    # every unit writes its own words, so the split moves no bit)
+    def tree_walk(
+        mut self, kind: Int, children: Int, parent: Int, hgt: Int, val: Int, vstride: Int, voff: Int, n: Int,
+        limit: Int, dsti: Int, dstf: Int,
+    ) raises:
+        var m = n - 1
+        var pc = self._ip(children)
+        var pp = self._ip(parent)
+        var ph = self._fp(hgt)
+        var pv = self._fp(val)
+        var pi = self._ip(dsti)
+        var pf = self._fp(dstf)
+        def body_size(t: Int) {imm pc, imm pp, imm ph, imm pv, imm vstride, imm voff, imm n, imm limit, imm pi, imm pf}:
+            tree_walk_cell[TREE_WALK_SIZE](t, pc, pp, ph, pv, vstride, voff, n, limit, pi, pf)
+
+        def body_max(t: Int) {imm pc, imm pp, imm ph, imm pv, imm vstride, imm voff, imm n, imm limit, imm pi, imm pf}:
+            tree_walk_cell[TREE_WALK_MAX](t, pc, pp, ph, pv, vstride, voff, n, limit, pi, pf)
+
+        def body_stats(t: Int) {imm pc, imm pp, imm ph, imm pv, imm vstride, imm voff, imm n, imm limit, imm pi, imm pf}:
+            tree_walk_cell[TREE_WALK_STATS](t, pc, pp, ph, pv, vstride, voff, n, limit, pi, pf)
+
+        if kind == TREE_WALK_SIZE:
+            host_cells(body_size, m, n)
+        elif kind == TREE_WALK_MAX:
+            host_cells(body_max, m, n)
+        else:
+            host_cells(body_stats, m, n)
+
+    def tree_order(
+        mut self, children: Int, parent: Int, sizes: Int, n: Int, pos: Int, start: Int, order: Int
+    ) raises:
+        var pc = self._ip(children)
+        var pp = self._ip(parent)
+        var ps = self._ip(sizes)
+        var ppos = self._ip(pos)
+        var pst = self._ip(start)
+        var po = self._ip(order)
+        def body(t: Int) {imm pc, imm pp, imm ps, imm n, imm ppos, imm pst, imm po}:
+            tree_order_cell(t, pc, pp, ps, n, ppos, pst, po)
+        host_cells(body, n, n)
+
+    def tree_cophenet(
+        mut self, children: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, n: Int, dst: Int
+    ) raises:
+        var pc = self._ip(children)
+        var ps = self._ip(sizes)
+        var ppos = self._ip(pos)
+        var pst = self._ip(start)
+        var po = self._ip(order)
+        var ph = self._fp(hgt)
+        var pd = self._fp(dst)
+        def body(t: Int) {imm pc, imm ps, imm ppos, imm pst, imm po, imm ph, imm n, imm pd}:
+            var pairs = tree_node_size(Int(pc[2 * t]), n, ps) * tree_node_size(Int(pc[2 * t + 1]), n, ps)
+            for k in range(pairs):
+                tree_cophenet_cell(t, k, pc, ps, ppos, pst, po, ph, n, pd)
+        host_cells(body, n - 1, n)
+
+    def tree_flat(
+        mut self, children: Int, parent: Int, sizes: Int, mc: Int, thr: Float32, n: Int, labels: Int
+    ) raises -> Int:
+        var m = n - 1
+        var ent = self.zeros_i(max(m, 1))
+        var ext = self.zeros_i(max(m, 1))
+        var keys = self.zeros_i(n)
+        var nk = 4 * max(m, 1)
+        var flags = self.zeros_i(nk)
+        var pc = self._ip(children)
+        var pp = self._ip(parent)
+        var ps = self._ip(sizes)
+        var pm = self._fp(mc)
+        var pe = self._ip(ent)
+        var px = self._ip(ext)
+        var pk = self._ip(keys)
+        var pfl = self._ip(flags)
+        def body_tour(t: Int) {imm pc, imm pp, imm ps, imm n, imm pe, imm px}:
+            tree_tour_cell(t, pc, pp, ps, n, pe, px)
+        host_cells(body_tour, m, n)
+        def body_key(t: Int) {imm pc, imm pp, imm pm, imm thr, imm n, imm pe, imm px, imm pk, imm pfl}:
+            tree_flat_key_cell(t, pc, pp, pm, thr, n, pe, px, pk, pfl)
+        host_cells(body_key, n, n)
+        # the exclusive scan of the key flags: serial by nature on the host (each count is the one before it plus a
+        # flag; 4 (n - 1) integer adds once per call); the GPU column scans them in parallel blocks
+        var rank = self.zeros_i(nk)
+        var pr = self._ip(rank)
+        var c = 0
+        for q in range(nk):
+            pr[q] = Int32(c)
+            c += Int(pfl[q])
+        # labels < 0: the count only (no slot is written; the closure below reads the keys slot as a stand-in)
+        var pl = self._ip(labels if labels >= 0 else keys)
+
+        def body_label(t: Int) {imm pk, imm pr, imm pl}:
+            tree_flat_label_cell(t, pk, pr, pl)
+
+        if labels >= 0:
+            host_cells(body_label, n, 1)
         return c
 
     def optics_order_fast(
@@ -1309,7 +1442,7 @@ struct HostOps(ClusterOps):
         for t in range(n):
             var l = Int(pl[t])
             if j < 0 or l == j:
-                pd[t] = sq_dist_rows[X_CLUSTER_HOST_SABOTAGE](pa, t, pc, l, d)
+                pd[t] = sq_dist_rows(pa, t, pc, l, d)
             else:
                 pd[t] = Float32(0)
 
@@ -1666,42 +1799,23 @@ struct HostOps(ClusterOps):
         for i in range(n):
             rand_resp_row(state, kc, pd, i)
 
-    def kpp_search(mut self, closest: Int, w: Int, m: Int, vs: List[Float64], ids: Int) raises:
-        var pc = self._fp(closest)
-        var pw = self._fp_or(w)
-        var mode = FM_PROD if w >= 0 else FM_VAL
-        var nch = (m + FOLD_CHUNK - 1) // FOLD_CHUNK
-        var th = List[Float32](length=nch, fill=Float32(0))
-        var tl = List[Float32](length=nch, fill=Float32(0))
-        for q in range(nch):
-            var v = ff_chunk_host(mode, pc, pw, pc, q * FOLD_CHUNK, min(m, (q + 1) * FOLD_CHUNK))
-            th[q] = v.hi
-            tl[q] = v.lo
-        var pth = th.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var ptl = tl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var pi = self._ip(ids)
-        for t in range(len(vs)):
-            var v = ff_of_f64(vs[t])
-            pi[t] = Int32(kpp_search_cell(mode, pc, pw, pth, ptl, m, v.hi, v.lo))
-        _ = th^
-        _ = tl^
+    # lane w520-s3a: the k-means++ seeding's host primitives are the cluster leaf's bodies (cluster/plus_plus_cells.mojo),
+    # which KMeans's host column runs too: one host body each, no slot read back inside the loop over picks
+    def kpp_prepare(mut self, m: Int, nt: Int) raises:
+        pass  # the host column keeps its few per-pick words in the leaf bodies
 
-    def kpp_pots(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int) raises -> List[Float64]:
-        var pc = self._fp(closest)
-        var pw = self._fp_or(w)
-        var out = List[Float64](capacity=nt)
-        for t in range(nt):
-            var pdc = self._fp(dc) + t * m
-            out.append(ff_to_f64(ff_fold_host(FM_WMIN if w >= 0 else FM_MIN, pdc, pc, pw, m)))
-        return out^
+    def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
+        kpp_pot0_host(self._fp(closest), self._fp_or(w), w >= 0, m, self._fp(pot))
 
-    def kpp_take(mut self, dc: Int, closest: Int, best: Int, m: Int) raises:
-        var pc = self._fp(closest)
-        var pdc = self._fp(dc) + best * m
-        for j in range(m):
-            var v = pdc[j]
-            if v < pc[j]:
-                pc[j] = v
+    def kpp_draw_search(mut self, closest: Int, w: Int, m: Int, us: Int, pick: Int, nt: Int, pot: Int,
+                        ids: Int) raises:
+        kpp_draw_search_host(self._fp(closest), self._fp_or(w), w >= 0, m, self._fp(us), pick, nt, self._fp(pot),
+                             self._ip(ids))
+
+    def kpp_choose(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int, ids: Int, pot: Int, picks: Int,
+                   c: Int) raises:
+        kpp_choose_host(self._fp(dc), self._fp(closest), self._fp_or(w), w >= 0, nt, m, self._ip(ids),
+                        self._fp(pot), self._ip(picks), c)
 
 
 def _ap_argmax_cols(s_m: FPtr, n: Int, cols: List[Int]) -> List[Int]:

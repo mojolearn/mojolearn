@@ -67,13 +67,12 @@ the float32 latent mean and variance (exact widenings), in the reference's
 spelling (`sqrt(pi / alpha) * erf(gamma * sqrt(alpha / (alpha + lambda^2)))
 / (2 sqrt(var * 2 pi))`, the five terms summed ascending, then
 `0.5 * sum(COEFS)` added), with every constant pinned by its float64 bits.
-There is no float64 erf in `checks/numerics.mojo` (its `identical_erf` is
-float32 Cephes, DEVIATION 822), so `gpc_erf64` below is new: the Maclaurin
-series (79 terms) below |x| = 3, the Laplace continued fraction for erfc
-(40 levels, evaluated bottom-up) from 3 to 6, and +-1 from 6 on, every
-product through `pinned_mul_f64` and the exponential through
-`identical_exp64`. Its largest error against CPython's `math.erf` over
-[-7, 7] on a 200001-point grid is 8.9e-14. A latent variance that is not
+The erf is the product's one float64 erf (core/special_d64.mojo `sd_erf`,
+fdlibm's, the public `special.erf` body; lane w530-t1, 2026-12-20: it was
+this file's own Maclaurin series and continued fraction `gpc_erf64`, error
+8.9e-14 against CPython's `math.erf`, and its soft-binary64 twin in
+gaussian_process/gpc_proba64.mojo; both are deleted, bits change on every
+column together). A latent variance that is not
 positive (zero in the limit of a training point with an exact fit) takes
 the variance-to-zero limit of the same expression, `0.5 * erf(gamma)`, where
 the reference divides zero by zero.
@@ -99,6 +98,8 @@ from core.host_predict_threads import (
     host_predict_task_count,
 )
 from gaussian_process.gpc_proba64 import gpc_ovr_combine_row
+from core.d64_words import dw, dv
+from core.special_d64 import sd_erf  # lane w530-t1: the one float64 erf (gpc_erf64 deleted)
 from gaussian_process.gp_var_seg import GP_IDN_VAR_SEG, gp_var_seg_sumsq_host, gp_var_sumsq_part
 from gaussian_process.gpc_items import (
     gpc_weight_item, gpc_rhs_item, gpc_scale_item, gpc_a_item, gpc_residual_item, gpc_lml_part_item, gpc_lml_fin,
@@ -124,11 +125,6 @@ comptime GPC_COEF4_BITS: UInt64 = 0xC09F69FA1685A876
 #: `0.5 * COEFS.sum()` as NumPy computes it (ascending), 0.49999999500016656.
 comptime GPC_HALF_COEF_SUM_BITS: UInt64 = 0x3FDFFFFFFAA1A800
 comptime GPC_PI64_BITS: UInt64 = 0x400921FB54442D18
-comptime GPC_SQRT_PI64_BITS: UInt64 = 0x3FFC5BF891B4EF6A
-comptime GPC_TWO_OVER_SQRT_PI64_BITS: UInt64 = 0x3FF20DD750429B6D
-
-comptime GPC_ERF_SERIES_TERMS = 80
-comptime GPC_ERFC_CF_LEVELS = 40
 
 
 @fieldwise_init
@@ -275,43 +271,6 @@ def _mul64(a: Float64, b: Float64) -> Float64:
     return pinned_mul_f64(a, b)
 
 
-def gpc_erf64(x: Float64) -> Float64:
-    """DEVIATION 2832's float64 erf. See this file's header."""
-    if x != x:
-        return x
-    var ax = x
-    var negative = False
-    if x < Float64(0.0):
-        ax = -x
-        negative = True
-    var r = Float64(1.0)
-    if ax < Float64(3.0):
-        var x2 = _mul64(ax, ax)
-        var neg_x2 = -x2
-        var t = ax
-        var s = ax
-        for n in range(1, GPC_ERF_SERIES_TERMS):
-            var tn = _mul64(t, neg_x2)
-            t = tn / Float64(n)
-            var q = t / Float64(2 * n + 1)
-            s = s + q
-        r = _mul64(s, bitcast[DType.float64](GPC_TWO_OVER_SQRT_PI64_BITS))
-    elif ax < Float64(6.0):
-        var t = ax
-        for kk in range(GPC_ERFC_CF_LEVELS):
-            var k = GPC_ERFC_CF_LEVELS - kk
-            var h = _mul64(Float64(k), Float64(0.5))
-            var q = h / t
-            t = ax + q
-        var e = identical_exp64(-_mul64(ax, ax))
-        var den = _mul64(bitcast[DType.float64](GPC_SQRT_PI64_BITS), t)
-        var c = e / den
-        r = Float64(1.0) - c
-    if negative:
-        return -r
-    return r
-
-
 def _lambda64(k: Int) -> Float64:
     if k == 0:
         return bitcast[DType.float64](GPC_LAMBDA0_BITS)
@@ -355,12 +314,12 @@ def gpc_pi_star(mean: Float32, variance: Float32) -> Float64:
             # bits under any contraction mode (lane/explicit-fma-contract-proof).
             var ratio = alpha / fma(lam, lam, alpha)
             var arg = _mul64(gamma, sqrt(ratio))
-            var num = _mul64(sqrt(pi64 / alpha), gpc_erf64(arg))
+            var num = _mul64(sqrt(pi64 / alpha), dv(sd_erf(dw(arg))))
             var inner = _mul64(_mul64(va, Float64(2.0)), pi64)
             var den = _mul64(Float64(2.0), sqrt(inner))
             integral = num / den
         else:
-            integral = _mul64(Float64(0.5), gpc_erf64(gamma))
+            integral = _mul64(Float64(0.5), dv(sd_erf(dw(gamma))))
         # `acc + coef * integral` in ONE rounding, the default build's fusion
         acc = fma(_coef64(k), integral, acc)
     return acc + bitcast[DType.float64](GPC_HALF_COEF_SUM_BITS)

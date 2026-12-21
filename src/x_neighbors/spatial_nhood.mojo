@@ -41,7 +41,7 @@ from x_neighbors.spatial_ripley import RG_END, rp_grid_pays
 from x_neighbors.spatial_par import (
     SP_BOX_BLOCK, _cell_axis, _ring_cells, _ring_cell_of, _ring_last_of, _stop_of, _sp_grid, _sp_cells_max,
 )
-from core.row_cells import sqdist_diff_cell
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
 from checks.numerics import identical_sqrt, identical_mul64
 from x_prep.common import key
 from x_prep.prims import add, sub, mul, div, sqrtf
@@ -344,7 +344,7 @@ def _co_pick(t: Int, g: GA):
 @always_inline
 def _co_dist(g: GA, a: Int, b: Int) -> Float32:
     var xy = _f(g, C_XY)
-    return identical_sqrt(sqdist_diff_cell(xy, xy, a, b, 2))
+    return identical_sqrt(sqeuclidean_rows(xy, a * 2, xy, b * 2, 2))
 
 
 @always_inline

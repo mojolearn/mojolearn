@@ -28,7 +28,8 @@ SAMPLING (Marshall and Olkin for the Archimedean families; draws: mcrisk/streams
                -log1p(e^{-E_j / V} expm1(-theta)) / theta (log1p and expm1 without cancellation: a small theta keeps
                its digits and theta -> 0 gives e^{-E_j}, independence, continuously)
 THE STUDENT t DISTRIBUTION: T_df(x) = 1 - I_{df / (df + x^2)}(df / 2, 1 / 2) / 2 for x > 0 (the mirror for x <= 0),
-I the regularized incomplete beta of x_prep/stats.mojo (one body for the product). Its quantile (the density needs
+I the regularized incomplete beta in float32 (core/special_scalar.mojo `special_betainc`; the one tail body,
+core/tails_d64.mojo, behind its A/B below). Its quantile (the density needs
 it) is PINNED: the bracket [-1, 1] doubles (at most T_PPF_GROW times) until it holds p, then T_PPF_BISECT bisection
 steps; at each step F(mid) < p moves the lower end, otherwise the upper (TIE RULE: equal moves the upper); the
 answer is the midpoint of the last bracket.
@@ -56,7 +57,12 @@ from mcrisk.streams import (
 from mcrisk.sampling import mc_gamma, mc_exponential, GAMMA_FREE_AT
 from checks.numerics import ftz, identical_sin, identical_exp64
 from core.special_scalar import special_lgamma
-from x_prep.stats import betainc
+from std.sys import is_defined
+from std.memory import bitcast
+from core.d64_words import dfrom_f32
+from core.cast_in import f64_to_f32_bits
+from core.tails_d64 import d_stdtr, d_stdtrit  # lane w530-t2: the one tail body (the A/B arm below)
+from core.special_scalar import special_betainc  # lane w530-t1: the one float32 incomplete beta (x_prep/stats.mojo betainc deleted)
 
 comptime COP_GAUSS = 0
 comptime COP_T = 1
@@ -169,18 +175,36 @@ def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32,
 
 
 # ---------------------------------------------------------------- the Student t distribution
+# ONE BODY, BEHIND ITS A/B (lane w530-t2, 2026-12-20; task T2 of the expose list). The tree's one tail body is
+# core/tails_d64.mojo (the public `special.stdtr` / `stdtrit`, every statistics test); with
+# -D MOJOLEARN_MCRISK_FAST_T_ONE_BODY the copula's margin reads it: t_cdf is `d_stdtr` and t_ppf `d_stdtrit` (Halley
+# steps on the incomplete beta) on the widened words, rounded once to float32. The default is still the float32 path
+# below (the float32 incomplete beta core/special_scalar.mojo `special_betainc`, this kernel's own, which no public
+# function reaches: a public special.* / stats.* call computes in float64 on the one body and rounds once; and the
+# pinned bisection), because these run per sample and per margin inside the copula kernels and the one body is
+# binary64 (soft binary64 on Apple, a 1/64-rate unit on the L40S): AGENTS.md "When a removal needs a measurement"
+# (a different precision on a hot path) times the replacement first. The A/B: StudentTCopula rvs and logpdf, NVIDIA,
+# both arms; RUN OWED, recorded in docs/apple-fast/EXPERIMENTS.md. The winner stays and the other arm is deleted with
+# its tombstone.
+comptime MCRISK_T_ONE_BODY = is_defined["MOJOLEARN_MCRISK_FAST_T_ONE_BODY"]()
+
+
 @always_inline
 def t_cdf(x: Float32, df: Float32) -> Float32:
+    comptime if MCRISK_T_ONE_BODY:
+        return bitcast[DType.float32](f64_to_f32_bits(d_stdtr(dfrom_f32(df), dfrom_f32(x))))
     var z = mc_q(df, mc_a(df, mc_m(x, x)))
-    var tail = mc_m(Float32(0.5), betainc(mc_m(Float32(0.5), df), Float32(0.5), z))
+    var tail = mc_m(Float32(0.5), special_betainc(mc_m(Float32(0.5), df), Float32(0.5), z))
     return mc_s(Float32(1), tail) if x > Float32(0) else tail
 
 
 @always_inline
 def t_ppf(p: Float32, df: Float32) -> Float32:
-    """The pinned quantile (module docstring)."""
+    """The pinned quantile (module docstring); NaN outside (0, 1)."""
     if not (p > Float32(0) and p < Float32(1)):
         return mc_nan()
+    comptime if MCRISK_T_ONE_BODY:
+        return bitcast[DType.float32](f64_to_f32_bits(d_stdtrit(dfrom_f32(df), dfrom_f32(p))))
     var lo = Float32(-1)
     var hi = Float32(1)
     for _ in range(T_PPF_GROW):  # the pinned bracket growth

@@ -16,7 +16,7 @@ A parameter's draws are a (chains m, draws n) block, chain-major. The pieces, af
     split(x)       2m chains of n // 2 draws: rows q < m are the first halves of chain q, rows q >= m the LAST
                    n // 2 draws of chain q - m (the middle draw of an odd n is dropped), ArviZ's vstack order
     z_scale(x)     the normal quantile of (rank - 3/8) / (N + 1/4), rank the average rank of ties over all N values
-                   (AS241 over words, bayes/d64_normal.mojo, the statements of `normal_inv_cdf64`)
+                   (AS241 over words, core/special_d64.mojo `sd_ndtri`, the public `special.ndtri` body)
     rhat(x)        sqrt((B / W + n - 1) / n), B = n var(chain means), W = mean(chain variances), both ddof 1
     ess(x)         m n / tau, tau = -1 + 2 sum_{t <= T} rho_t + rho_{T + 1} with Geyer's initial positive and
                    monotone sequences over the lag autocorrelations rho_t = 1 - (W' - mean_c acov_c(t)) / var_plus
@@ -67,7 +67,7 @@ from core.soft_f64 import SF64_SIGN
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from bayes.common import U64P, u64p
-from bayes.d64_normal import d64_normal_inv_cdf
+from core.special_d64 import sd_ndtri  # lane w530-t1: the one float64 normal quantile (bayes/d64_normal.mojo deleted)
 
 comptime DIAG_RHAT = 0
 comptime DIAG_ESS = 1
@@ -262,7 +262,7 @@ def z_scale(src: U64P, count: Int, s: U64P, dst: U64P):
         var lo = _lower(s, count, k)
         var hi = _upper(s, count, k)
         var rank = ddiv(dfrom_int(lo + 1 + hi), D64_TWO)
-        dst[i] = d64_normal_inv_cdf(ddiv(dsub(rank, _Q375), den))
+        dst[i] = sd_ndtri(ddiv(dsub(rank, _Q375), den))
 
 
 def fold_abs(src: U64P, count: Int, s: U64P, dst: U64P):

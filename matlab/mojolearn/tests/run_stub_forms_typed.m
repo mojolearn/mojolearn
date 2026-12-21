@@ -380,9 +380,9 @@ typed_check(last_record(), {{'function cross_vendor.state_hash', {}}});
 end
 
 function t_typed_function_56()
-% lstsq
-mojolearn.lstsq(typed_array(2, 0), typed_array(1, 10), 0.5);
-typed_check(last_record(), {{'function lstsq', {}}, {'array a', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array b', {'sum=36'}}, {'value rcond', {'kind=FLOAT', 'number=0.5'}}});
+% sparse.csgraph.connected_components
+mojolearn.sparse.csgraph.connected_components(typed_array(2, 0), 'connection', 'strong');
+typed_check(last_record(), {{'function sparse.csgraph.connected_components', {}}, {'array csgraph', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value connection', {'kind=TEXT', 'text=strong'}}});
 end
 
 function t_typed_function_57()

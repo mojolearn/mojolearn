@@ -20,6 +20,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **The multi-device drivers are part of verify.** Every driver that trains or predicts across devices is run with
   two ranks on one GPU and must give the one-device bits, on each vendor.
+- **Three pretrained networks in verify.** `python -m mojolearn verify` imports and runs MNIST-12, MobileNet V3 Small
+  (torchvision's `IMAGENET1K_V1` weights) and BERT-Tiny (`google/bert_uncased_L-2_H-128_A-2`) from ONNX files that
+  ship with the package, each with its licence notice, on fixed inputs and offline: the outputs must give the recorded
+  digest on every vendor, the leading outputs of MobileNet V3 Small and BERT-Tiny must match ONNX Runtime's, and each
+  file's SHA-256 is checked against the model catalog before it is imported. `verify --quick` runs MNIST-12. The
+  files sit in the `models` directory beside the library (`MOJOLEARN_MODELS_DIR` names another); MNIST-12 is read
+  from there too instead of from a copy inside the library. The files ship once: in the `mojolearn-core` wheel on
+  Linux and the `mojolearn` wheel on macOS (each about 28 MB larger), in the core native archive and the MATLAB
+  toolbox; the GPU wheels, the other language packages and the Homebrew formula carry no copy of their own.
+- **ONNX import:** `CastLike`, and `Cast` of integer values to bool (the cast an attention mask takes).
 - **Release checks** use one real pretrained network and one real tokenizer file beside tree-model import and the
   byte language model.
 - **The verify functions are one module.** `verify_lanes`, `verify_compare`, `verify_model`, `verify_recipe` and the
@@ -27,6 +37,52 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `verification.recipe` and so on, in every language (`verification$lanes` in R, `Verification.lanes` in Julia);
   `verify()` stays at the top level and `python -m mojolearn verify` and every `verify-...` command are unchanged.
   `activity_begin`, `activity_end` and `mode_policy_mask` are now in the module `diagnostics`. The old names are gone.
+
+### Distances
+
+- **Pairwise distances as functions.** `spatial.distance.cdist`, `pdist` and `squareform` with SciPy's names, metrics,
+  aliases and arguments (`p`, `w`, `V`, `VI`, `out`), and scikit-learn's `metrics.pairwise_distances`,
+  `euclidean_distances`, `nan_euclidean_distances`, `pairwise_distances_argmin`, `pairwise_distances_argmin_min`,
+  `pairwise_distances_chunked` and `metrics.pairwise.manhattan_distances`, `cosine_distances` and
+  `haversine_distances`, on the CPU and every GPU, with the same bits on each
+  ([Distances](docs-site/user_guide/distances.md)). `pairwise_distances_chunked` returns its blocks together,
+  so a matrix larger than `working_memory` is refused; `pairwise_distances_argmin(_min)` take the metric's arrays
+  `w`, `V` and `VI` as keyword arguments.
+- **One distance computation everywhere.** These functions, the neighbors searches, KDE, OPTICS, MeanShift, Affinity
+  Propagation, FlowSOM, Isomap, MDS, KNNImputer, the spatial statistics, the covariance Mahalanobis distances, the
+  approximate neighbors (IVF, CAGRA, t-SNE), UMAP, the ball cover, DBSCAN, KDE, the Gaussian mixture E-step and the
+  silhouette and trustworthiness scores
+  compute a distance with the same code. Results of OPTICS, MeanShift, Affinity Propagation, FlowSOM, Isomap and MDS
+  with a Minkowski or cosine metric, and of the neighbors searches with the correlation metric, change in their last
+### Special functions
+
+- **`special`, a new module with scipy.special's names.** `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`
+  (also `psi`), `expit`, `logit`, `log_expit`, `log1p`, `expm1`, `xlogy`, `xlog1py`, `entr`, `rel_entr`, `softplus`
+  and `i0`, as ufuncs over arrays of any rank with NumPy's broadcasting and `out=`, float32 and float64, on the CPU
+  and every GPU, the same bits on each. They are the functions the library's own algorithms compute, and those
+  algorithms now share them: the t, F and chi-square tails, bioequivalence, npde's tests, the scorecard,
+  Gaussian-process classification, BayesianGaussianMixture, KernelDensity's normalization, PCA's
+  `n_components='mle'`, the Poisson GLMM's log-likelihood, QuantileTransformer's normal output, RobustScaler's
+  `unit_variance`, the convergence diagnostics' rank normalization, Platt scaling, the survival models and the float64
+  Sequential models' erfc, expm1 and log1p each ran their own copy of one of these functions before. Their results
+  change in the last bits, on every device together; npde's t and chi-square tests no longer switch to a normal
+  approximation above 100 degrees of freedom, and `gammaln` and `digamma` of a negative non-integer give SciPy's
+  values where the float32 log-gamma gave NaN.
+- **The distribution tails.** `special.betainc`, `betaincc`, `betaincinv`, `betainccinv`, `gammainc`, `gammaincc`,
+  `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`, `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`,
+  `gdtrc` and `log_ndtr`, with SciPy's names and the same ufunc form, and the distribution methods `cdf`, `sf`,
+  `ppf`, `isf`, `pdf` and `logpdf` of `stats.norm`, `stats.t`, `stats.chi2`, `stats.f`, `stats.beta` and
+  `stats.gamma` with SciPy's arguments in SciPy's order, `loc` and `scale`
+  ([Distribution functions](docs-site/user_guide/distributions.md)). They are the same code as every p-value the
+  statistical tests, feature selection, the scorecard and the survival models report, so a test's p-value and the
+  tail of its statistic agree to the last bit. The incomplete gamma uses Temme's uniform asymptotic expansion near
+  its mean for shapes above 20, as SciPy does, so chi-square and gamma tails keep their digits at any number of
+  degrees of freedom (`gammaincc(1e10, 1e10)` is right to the last digit); complements and upper inverses are computed
+  directly instead of as one minus the other: p-values change in their last bits, on every device together, and
+  small ones by more. A float32 call computes in float64 and rounds once.
+- **One dtype rule and one `device` keyword for `special`.** Every `special` function combines dtypes as NumPy 2
+  does: a Python number does not widen a float32 array (`special.stdtr(10, t32)` is float32). Every `special`
+  function takes `device=`, as `linalg` and `fft` functions do.
 
 ### Linear algebra
 
@@ -78,6 +134,24 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   zero weight meets an infinite or NaN element (SciPy falls back to the plain sum there), the sign is NaN for a NaN
   sum, and softmax / log_softmax refuse an empty reduction as numpy does.
 
+### Hierarchical clustering
+
+- **`cluster.hierarchy`**, as SciPy names it: `linkage` (from a condensed distance matrix or from observations;
+  methods `single`, `complete`, `average`, `weighted`, `centroid`, `median` and `ward`), `fcluster` (every criterion),
+  `cophenet`, `leaves_list` and `inconsistent`, on the CPU and every GPU, with the same bits everywhere. `linkage`
+  runs the merge loop `AgglomerativeClustering` runs.
+- **`AgglomerativeClustering.linkage_matrix_`** (added by Mojolearn; scikit-learn has no such attribute): the fit's merges as SciPy's linkage matrix (with
+  `compute_distances=True` or a `distance_threshold`), ready for a dendrogram; built when read, never at fit.
+- **Graph algorithms with SciPy's names.** `sparse.csgraph.laplacian`, `shortest_path`, `dijkstra` and
+  `minimum_spanning_tree` are new, and `connected_components` moved from the top level to
+  `sparse.csgraph.connected_components` (the top-level name is gone); scikit-learn's
+  `utils.graph.single_source_shortest_path_length` is new beside them. They run on the CPU and every GPU with the
+  same bits, ties fixed (the lower node wins a shortest-path tie; a spanning tree's ties go by weight, then the nodes).
+  `laplacian` returns the form it was given, as SciPy does (a dense array for a dense graph, CSR for a sparse one);
+  an unweighted single-source search runs breadth first, in parallel on every device. SpectralClustering,
+  LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
+  and FlowSOM results change where weights tie or round differently.
+
 ## 0.9.1
 
 ### Every language, one library
@@ -124,6 +198,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Attention and resizing as in torch.** `multi_head_attention` takes an `attn_mask`, `is_causal` and `key_lengths` together
   and cross-attention with its own key and value sizes; `interpolate` has every mode of torch's, 'nearest' of (N, C, D, H, W)
   included; `pad` has 'circular'.
+- **The Kalman filters' intermediate results.** `KalmanFilter.filter`, `ExtendedKalmanFilter.filter` and
+  `UnscentedKalmanFilter.filter` take `return_innovations`, `return_gain`, `return_loglik_terms` and `return_predicted`
+  and then also return statsmodels' `forecasts_error`, `forecasts_error_cov`, `kalman_gain`, `predicted_state`,
+  `predicted_state_cov` and `llf_obs`, with the same bits on every device. `UnobservedComponents.fit` takes the same
+  keywords and `return_smoothed_disturbance`, and its results then hold those, `resid` and
+  `smoothed_state_disturbance`. A call that asks for none of them does no more work than before.
 
 ### Reproducible randomness
 

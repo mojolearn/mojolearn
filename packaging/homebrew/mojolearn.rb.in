@@ -39,6 +39,9 @@ class Mojolearn < Formula
     end
     include.install Dir["include/*"]
     lib.install Dir["lib/*"]
+    # the pretrained networks the verify runs (MNIST-12, MobileNet V3 Small, BERT-Tiny), which the library reads
+    # from the models directory beside its lib directory
+    prefix.install "models"
     prefix.install "VERSION"
   end
 

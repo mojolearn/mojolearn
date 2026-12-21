@@ -47,6 +47,7 @@ call with one clustered row moves.
 from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_mul_add
+from neighbors.impl.distance.detail.distance_cells import l1_core, l2_unexp_core  # the one distance body (audit w530-t3a)
 from dbscan.cosine_rows import cosine_unit_rows
 
 
@@ -152,11 +153,11 @@ def host_labeled_reference_predict(
         for r in range(n_refs):
             var acc = Float32(0.0)
             for k in range(d):
-                var diff = ftz(queries[q * d + k] - ftz(refs[r * d + k]))
+                # the one distance body (distance_cells.mojo; audit w530-t3a): the same statements per arm
                 if metric == LABELED_METRIC_L1:
-                    acc = ftz(acc + abs(diff))
+                    acc = l1_core(acc, queries[q * d + k], ftz(refs[r * d + k]))
                 else:
-                    acc = ftz(identical_mul_add(diff, diff, acc))
+                    acc = l2_unexp_core(acc, queries[q * d + k], ftz(refs[r * d + k]))
             if has_thresh and not (acc <= thresh):
                 continue
             var key = keys[r]

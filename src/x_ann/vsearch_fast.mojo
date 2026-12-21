@@ -76,7 +76,7 @@ comptime PQ_SCAN_FUSED = VSEARCH_FAST_APPLE
 #: (candidate, subspace). A table that fits whole (pq_dim x n_codes <=
 #: LUT_MAX) is one tile, the old LUT path's cost. Same words: the entry is
 #: `pq_lut_entry`'s fold on the same residual words, each total
-#: `ts_ftz_nonneg(total + v)` over j ascending carried between tiles in the
+#: `ftz_nonneg(total + v)` over j ascending carried between tiles in the
 #: candidate buffer (an exact store). Check: ID line, NV digest == AMD
 #: digest == the _OFF arm's.
 # TOMBSTONE: MOJOLEARN_IDN_PQ_LUT_TILED_OFF (old path, no A/B recorded beside the default; the grid's post-merge check found the _OFF arm neutral) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at aa63f5d1c7.

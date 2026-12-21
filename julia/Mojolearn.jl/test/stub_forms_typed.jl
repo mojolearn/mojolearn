@@ -260,9 +260,9 @@ end
         ML.CrossVendor.state_hash()
         check(last_call(), [("function cross_vendor.state_hash", String[])])
     end
-    @testset "lstsq" begin
-        ML.lstsq(typed_array(2, 0), typed_array(1, 10); rcond = 0.5)
-        check(last_call(), [("function lstsq", String[]), ("array a", String["rank=2", "shape=2x2", "sum=10"]), ("array b", String["rank=1", "shape=3", "sum=36"]), ("value rcond", String["kind=FLOAT", "number=0.5"])])
+    @testset "sparse.csgraph.connected_components" begin
+        ML.SparseCsgraph.connected_components(typed_array(2, 0); connection = "strong")
+        check(last_call(), [("function sparse.csgraph.connected_components", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value connection", String["kind=TEXT", "text=strong"])])
     end
     @testset "decomposition.randomized_svd" begin
         ML.Decomposition.randomized_svd(typed_array(2, 0); n_components = 2, n_oversamples = 2, power_iteration_normalizer = "QR", flip_sign = false)

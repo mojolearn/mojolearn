@@ -24,10 +24,15 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, lib_smem_page_fits_for
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_sqrt
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # lane w530-t3: the one distance body
 
+from cluster.plus_plus_cells import sq_dist_rows, sqdist_cell  # lane w520-s3a: the cluster leaf (was x_cluster/bodies.mojo)
+from x_cluster.kpp_device import (
+    sqdist_enqueue, gather_rows_enqueue, ff_fold_enqueue, kpp_pot0_enqueue, kpp_draw_search_enqueue, kpp_choose_enqueue,
+    KppWork,
+)
 from x_cluster.bodies import (
     FPtr,
-    sq_dist_rows,
     IPtr,
     cov_cell,
     chain_add,
@@ -43,6 +48,7 @@ from x_cluster.bodies import (
     IDN_BGMM_NK_LEVELS,
     splitmix_at,
     pdist_cell,
+    METRIC_EUCLIDEAN, METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI, METRIC_COSINE,
     resp_row,
     xk_cell,
     ap_availability_col,
@@ -52,11 +58,21 @@ from x_cluster.bodies import (
     meanshift_seed,
     nearest_row,
     SplitMix64,
-    sqdist_cell,
     sqrt_cell,
     flush_cell,
     tree_descend,
     lance_williams,
+    link_squared,
+    agglo_distance_ok,
+    agglo_distance_square,
+    AGGLO_DISTANCE_TEXT,
+    AGGLO_SQUARE_TEXT,
+    LINK_COMPLETE,
+    LINK_AVERAGE,
+    LINK_SINGLE,
+    LINK_WEIGHTED,
+    LINK_CENTROID,
+    LINK_MEDIAN,
     LINK_WARD,
 )
 from cluster.estimator import kmeans_fit, kmeans_fit_rows, kmeans_fit_rows_resident, kmeans_fit_device
@@ -110,7 +126,14 @@ from x_cluster.device_tree import (
     tree_root_flag_kernel,
     tree_root_rank_kernel,
     tree_scatter_kernel,
+    tree_walk_kernel,
+    tree_order_kernel,
+    tree_cophenet_kernel,
+    tree_tour_kernel,
+    tree_flat_key_kernel,
+    tree_flat_label_kernel,
 )
+from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS
 from x_cluster.device_post import (
     IDN_OPTICS_FUSED_STEP,
     optics_fused_kernel,
@@ -146,8 +169,6 @@ from x_cluster.device_post import (
     ff_cols_chunk_kernel,
     fill_i_kernel,
     first_equal_kernel,
-    kpp_search_kernel,
-    kpp_take_kernel,
     lowest_part_kernel,
     max_part_kernel,
     ms_last_kernel,
@@ -169,7 +190,7 @@ from x_cluster.device_post import (
     set_diag_kernel,
     sign_side_kernel,
 )
-from x_cluster.post_bodies import FM_FF, FM_MIN, FM_PROD, FM_SQDIFF, FM_VAL, FM_WMIN, FOLD_CHUNK, ff_of_f64
+from cluster.plus_plus_cells import FM_FF, FM_MIN, FM_PROD, FM_SQDIFF, FM_VAL, FM_WMIN, FOLD_CHUNK, ff_of_f64
 from x_cluster.bgmm_kernels import bgmm_launch
 from max.gpu import WARP_SIZE
 from max.gpu.primitives.warp import shuffle_idx
@@ -187,96 +208,10 @@ def _tid() -> Int:
     return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
-def _sqdist_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst: FPtr):
-    var t = _tid()
-    if t < Int(na) * Int(nb):
-        sqdist_cell(a, Int(na), b, Int(nb), Int(d), dst, t)
-
-
-
-def _gather_rows_kernel(src: FPtr, d: Int32, idx: IPtr, m: Int32, dst: FPtr):
-    """Block t copies row idx[t] (no division per element)."""
-    var t = Int(block_idx.x)
-    var dd = Int(d)
-    if t < Int(m):
-        var s0 = Int(idx[t]) * dd
-        var d0 = t * dd
-        var f = Int(thread_idx.x)
-        while f < dd:
-            dst[d0 + f] = src[s0 + f]
-            f += Int(block_dim.x)
-
-
 #: x_cluster phase timer: `-D MOJOLEARN_XC_PHASES` builds print the phase
 #: walls; default builds compile them out. Before (lane
 #: envgate-classical-deviceplan): a getenv per fit / context.
 comptime XC_PHASES_ON = is_defined["MOJOLEARN_XC_PHASES"]()
-
-
-# lane/neural-pass112 (2026-10-02): the pairwise squared distances in tiles.
-# `_sqdist_kernel` is one thread per cell, each reading its two rows from
-# device memory (M4, istella 10K x 220 self-distances for MeanShift's
-# bandwidth: 0.63 s). Here a block owns SQT_B x SQT_B cells and stages
-# SQT_K features of its SQT_B rows of a and of b in threadgroup memory;
-# each thread folds SQT_R x SQT_R cells, every cell its own chain over the
-# features ascending with `sq_dist_rows`' statements (the staged words are
-# already flushed: ftz is idempotent), so every word is the same.
-# The per-cell `_sqdist_kernel` stays for a column whose threadgroup page
-# does not hold SQT_BYTES and for empty shapes. Its forcing switch
-# `-D MOJOLEARN_XC_SQDIST_TILED_OFF` was no faster and is gone (A/B
-# nvc-ab-20261124T115722Z-d8f8b2, NVIDIA L40S: 10 cells, median 1.00).
-# TOMBSTONE: MOJOLEARN_XC_SQDIST_TILED_OFF (old path no faster: NV L40S 10 cells, median 1.00, 0.98..1.07) deleted 2026-11-24 by lane/o3-decomp (ab-outcome-3); code recoverable at 8e05d20993.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XC_SQDIST_TILED_OFF.ab-outcome-3.patch
-comptime SQT_R = 4
-comptime SQT_TD = 16
-comptime SQT_B = SQT_R * SQT_TD
-comptime SQT_K = 16
-comptime SQT_BYTES = 2 * SQT_B * SQT_K * 4
-comptime SQDIST_TILED = lib_smem_page_fits_for[TARGET_COLUMN, SQT_BYTES]()
-
-
-def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst: FPtr):
-    var NA = Int(na)
-    var NB = Int(nb)
-    var D = Int(d)
-    var tid = Int(thread_idx.x)
-    var ti = tid // SQT_TD
-    var tj = tid % SQT_TD
-    var i0 = Int(block_idx.y) * SQT_B
-    var j0 = Int(block_idx.x) * SQT_B
-    var sa = stack_allocation[SQT_B * SQT_K, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var sb = stack_allocation[SQT_B * SQT_K, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var acc = SIMD[DType.float32, SQT_R * SQT_R](0)
-    var f0 = 0
-    while f0 < D:
-        var kc = min(SQT_K, D - f0)
-        barrier()
-        for u in range(tid, SQT_B * SQT_K, SQT_TD * SQT_TD):
-            var r = u // SQT_K
-            var k = u % SQT_K
-            var ra = i0 + r
-            var rb = j0 + r
-            var ok = k < kc
-            sa[u] = ftz(a[min(ra, NA - 1) * D + f0 + min(k, kc - 1)]) if (ok and ra < NA) else Float32(0)
-            sb[u] = ftz(b[min(rb, NB - 1) * D + f0 + min(k, kc - 1)]) if (ok and rb < NB) else Float32(0)
-        barrier()
-        for k in range(kc):
-            var av = SIMD[DType.float32, SQT_R]()
-            var bv = SIMD[DType.float32, SQT_R]()
-            comptime for q in range(SQT_R):
-                av[q] = sa[(ti + q * SQT_TD) * SQT_K + k]
-                bv[q] = sb[(tj + q * SQT_TD) * SQT_K + k]
-            comptime for qi in range(SQT_R):
-                comptime for qj in range(SQT_R):
-                    var t = ftz(av[qi] - bv[qj])
-                    acc[qi * SQT_R + qj] = ftz(acc[qi * SQT_R + qj] + ftz(identical_mul(t, t)))
-        f0 += kc
-    comptime for qi in range(SQT_R):
-        comptime for qj in range(SQT_R):
-            var i = i0 + ti + qi * SQT_TD
-            var j = j0 + tj + qj * SQT_TD
-            if i < NA and j < NB:
-                dst[i * NB + j] = acc[qi * SQT_R + qj]
 
 
 def _nearest_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, labels: IPtr, dist: FPtr):
@@ -424,8 +359,7 @@ def _meanshift_team_kernel(
                 var p = t0 + r
                 var acc = Float32(0)
                 for f in range(D):
-                    var t = ftz(ftz(cen[f]) - ftz(x[p * D + f]))
-                    acc = ftz(acc + ftz(identical_mul(t, t)))
+                    acc = l2_unexp_core(acc, ftz(cen[f]), ftz(x[p * D + f]))  # the one body's step
                 var w = identical_sqrt(acc) <= bw
                 flag[r] = Int32(1) if w else Int32(0)
                 if w:
@@ -464,8 +398,7 @@ def _meanshift_team_kernel(
                 var c = Float32(within)
                 for f in range(D):
                     var m = ftz(identical_div(sums[f], c))
-                    var t = ftz(m - cen[f])
-                    shift2 = ftz(shift2 + ftz(identical_mul(t, t)))
+                    shift2 = l2_unexp_core(shift2, m, ftz(cen[f]))  # the one body's step
                     cen[f] = m
                 if identical_sqrt(shift2) <= stop or Int(state[1]) == Int(max_iter):
                     state[0] = Int32(1)
@@ -990,10 +923,10 @@ def _dot_groups_kernel(a: FPtr, b: FPtr, n: Int32, g: Int32, parts: FPtr):
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_MOMENTS_ROWS: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
-def _pdist_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, metric: Int32, p: Float32, dst: FPtr):
+def _pdist_kernel[METRIC: Int](a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, p: Float32, dst: FPtr):
     var t = _tid()
     if t < Int(na) * Int(nb):
-        pdist_cell(a, Int(na), b, Int(nb), Int(d), Int(metric), p, dst, t)
+        pdist_cell[METRIC](a, Int(na), b, Int(nb), Int(d), p, dst, t)
 
 
 def _descend_kernel(x: FPtr, n: Int32, d: Int32, centers: FPtr, nodes: IPtr, labels: IPtr):
@@ -1294,7 +1227,11 @@ def _agg_init_kernel(live: IPtr, nn: IPtr, md: FPtr, sz: FPtr, node: IPtr, lst: 
         st[2] = n
 
 
-def _agg_mirror_kernel(x: FPtr, dm: FPtr, n: Int32, bad: IPtr):
+def _agg_mirror_kernel[SQUARE: Bool](x: FPtr, dm: FPtr, n: Int32, condensed: Int32, bad: IPtr):
+    """dm (n x n) from the given distances: the upper cell (lo, hi) of the precomputed n x n matrix, or (condensed
+    != 0, lane w530-t9) entry lo n - lo (lo + 1) / 2 + hi - lo - 1 of SciPy's condensed vector, mirrored, the diagonal
+    zero; SQUARE (the squared linkages) squares each (`bodies.agglo_distance_square`). bad[0] = 1 for a distance that
+    is negative, infinite or NaN, bad[1] = 1 for a square that overflows (`bodies.agglo_distance_ok`, the host loop's checks)."""
     var t = _tid()
     var N = Int(n)
     if t < N * N:
@@ -1305,9 +1242,18 @@ def _agg_mirror_kernel(x: FPtr, dm: FPtr, n: Int32, bad: IPtr):
         else:
             var lo = i if i < j else j
             var hi = j if i < j else i
-            var v = x[lo * N + hi]
-            if i < j and (not (v >= Float32(0)) or v == Float32.MAX * Float32(2)):
-                bad[0] = 1
+            var at = lo * N + hi
+            if condensed != 0:
+                at = lo * N - (lo * (lo + 1)) // 2 + hi - lo - 1
+            var v = x[at]
+            if not agglo_distance_ok(v):
+                if i < j:
+                    bad[0] = 1
+            else:
+                comptime if SQUARE:
+                    v = agglo_distance_square(v)
+                    if i < j and not agglo_distance_ok(v):
+                        bad[1] = 1
             dm[t] = v
 
 
@@ -1337,14 +1283,15 @@ def _agg_pick_kern(part: MutPointer[UInt64, MutAnyOrigin], nb: Int) -> UInt64:
     return r
 
 
-def _agg_lw_kernel(
+def _agg_lw_kernel[LINK: Int](
     part: MutPointer[UInt64, MutAnyOrigin], nb: Int32, dm: FPtr, nn: IPtr, live: IPtr, sz: FPtr, n: Int32,
-    linkage: Int32, st: IPtr, stf: FPtr, adj: IPtr, con: Int32,
+    st: IPtr, stf: FPtr, adj: IPtr, con: Int32,
 ):
     """The merge (a, b = nn[a]) from the partials, then row and column a of
     the matrix: the Lance-Williams value of (a u b) to every live k other
     than a and b. Thread 0 records a, b, dab and the two sizes for the
-    kernels after it."""
+    kernels after it. LINK, the linkage, is a compile-time parameter (lane w530-t9: one variant per launch, AGENTS.md
+    part 6), so each thread runs only its own formula."""
     var k = _tid()
     var N = Int(n)
     if st[3] != 0:
@@ -1373,13 +1320,47 @@ def _agg_lw_kernel(
     if con != 0:
         ha = adj[a * N + k] != 0
         hb = adj[b * N + k] != 0
-    if Int(linkage) == LINK_WARD or ha or hb:
-        var v = lance_williams(Int(linkage), dm[a * N + k], dm[b * N + k], dab, na, nbs, sz[k], ha, hb)
+    if link_squared(LINK) or ha or hb:
+        var v = lance_williams[LINK](dm[a * N + k], dm[b * N + k], dab, na, nbs, sz[k], ha, hb)
         dm[a * N + k] = v
         dm[k * N + a] = v
     if con != 0 and (ha or hb):
         adj[a * N + k] = 1
         adj[k * N + a] = 1
+
+
+@always_inline
+def _agg_lw_launch[LINK: Int](
+    ctx: DeviceContext, part: MutPointer[UInt64, MutAnyOrigin], nb: Int, dm: FPtr, nn: IPtr, live: IPtr, sz: FPtr,
+    n: Int, st: IPtr, stf: FPtr, adj: IPtr, con: Int32,
+) raises:
+    ctx.enqueue_function[_agg_lw_kernel[LINK]](
+        part, Int32(nb), dm, nn, live, sz, Int32(n), st, stf, adj, con, grid_dim=_grid(n), block_dim=TPB,
+    )
+
+
+def _agg_lw_enqueue(
+    linkage: Int, ctx: DeviceContext, part: MutPointer[UInt64, MutAnyOrigin], nb: Int, dm: FPtr, nn: IPtr,
+    live: IPtr, sz: FPtr, n: Int, st: IPtr, stf: FPtr, adj: IPtr, con: Int32,
+) raises:
+    """One step's Lance-Williams launch, its variant chosen by the linkage once per launch (lane w530-t9; was one
+    kernel reading the code per thread)."""
+    if linkage == LINK_WARD:
+        _agg_lw_launch[LINK_WARD](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_COMPLETE:
+        _agg_lw_launch[LINK_COMPLETE](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_AVERAGE:
+        _agg_lw_launch[LINK_AVERAGE](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_SINGLE:
+        _agg_lw_launch[LINK_SINGLE](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_WEIGHTED:
+        _agg_lw_launch[LINK_WEIGHTED](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_CENTROID:
+        _agg_lw_launch[LINK_CENTROID](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_MEDIAN:
+        _agg_lw_launch[LINK_MEDIAN](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    else:
+        raise Error("x_cluster: unknown linkage code " + String(linkage))
 
 
 def _agg_flag_kernel(
@@ -1405,7 +1386,7 @@ def _agg_flag_kernel(
         var s = Int(step)
         ch[2 * s] = x if x < y else y
         ch[2 * s + 1] = y if x < y else x
-        dist[s] = identical_sqrt(dab) if Int(linkage) == LINK_WARD else dab
+        dist[s] = identical_sqrt(dab) if link_squared(Int(linkage)) else dab
         live[b] = 0
         nn[b] = -1
         sz[a] = ftz(stf[1] + stf[2])
@@ -1552,6 +1533,8 @@ struct DeviceOps(ClusterOps):
     var mom_scaled: DeviceBuffer[DType.float32]
     var mom_nk: DeviceBuffer[DType.float32]
     var mom_n: List[Int]
+    var kpp_work: List[KppWork]
+    """lane w520-s3a: the k-means++ seeding's loop buffers, made once per seeding (`kpp_prepare`)."""
 
     def __init__(out self) raises:
         self.ctx = x_cluster_ctx()
@@ -1573,6 +1556,7 @@ struct DeviceOps(ClusterOps):
         self.mom_scaled = self.ctx.enqueue_create_buffer[DType.float32](1)
         self.mom_nk = self.ctx.enqueue_create_buffer[DType.float32](1)
         self.mom_n = [0, 0, 0, 0]
+        self.kpp_work = List[KppWork]()
 
     def __del__(deinit self):
         # the buffers and the pending sources die with this value: drain first
@@ -1771,18 +1755,7 @@ struct DeviceOps(ClusterOps):
 
     def sqdist(mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, dst: Int) raises:
         self._ph0()
-        comptime if SQDIST_TILED:
-            if na > 0 and nb > 0 and d > 0:
-                self.ctx.enqueue_function[_sqdist_tiled_kernel](
-                    self._fp(a), Int32(na), self._fp(b), Int32(nb), Int32(d), self._fp(dst),
-                    grid_dim=((nb + SQT_B - 1) // SQT_B, (na + SQT_B - 1) // SQT_B), block_dim=SQT_TD * SQT_TD,
-                )
-                self._ph1("sqdist")
-                return
-        self.ctx.enqueue_function[_sqdist_kernel](
-            self._fp(a), Int32(na), self._fp(b), Int32(nb), Int32(d), self._fp(dst),
-            grid_dim=_grid(na * nb), block_dim=TPB,
-        )
+        sqdist_enqueue(self.ctx, self._fp(a), na, self._fp(b), nb, d, self._fp(dst))  # x_cluster/kpp_device.mojo
         self._ph1("sqdist")
 
     def nearest(mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, labels: Int, dist: Int) raises:
@@ -1963,13 +1936,7 @@ struct DeviceOps(ClusterOps):
 
     def gather_rows(mut self, src: Int, d: Int, idx: Int, m: Int, dst: Int) raises:
         self._ph0()
-        # a block a row, as wide as the row (lane/neural-pass133: 4096 blocks
-        # of TPB threads for 15-word taxi rows cost the minibatch step more
-        # than its assignment)
-        self.ctx.enqueue_function[_gather_rows_kernel](
-            self._fp(src), Int32(d), self._ip(idx), Int32(m), self._fp(dst),
-            grid_dim=max(m, 1), block_dim=min(TPB, max(32, (d + 31) // 32 * 32)),
-        )
+        gather_rows_enqueue(self.ctx, self._fp(src), d, self._ip(idx), m, self._fp(dst))  # x_cluster/kpp_device.mojo
         self._ph1("gather_rows")
 
     def kmeans_rows(
@@ -2346,10 +2313,28 @@ struct DeviceOps(ClusterOps):
             self._fp(codes), Int32(d), self._ip(idx), Int32(ms), Int32(reps), Int32(1 if linkage == LINK_WARD else 0),
             self._fp(dm), grid_dim=_grid(reps * ms * ms), block_dim=TPB,
         )
-        self.ctx.enqueue_function[fs_cc_merge_kernel](
-            self._fp(dm), Int32(ms), Int32(k), Int32(linkage), Int32(reps), self._ip(lab), self._fp(size),
-            grid_dim=reps, block_dim=FS_TPB,
-        )
+        # the Lance-Williams variant picked once per call (AGENTS.md part 6: no run-time formula code in a kernel);
+        # any code but ward, complete and single is average, as the run-time choice this replaces had it
+        if linkage == LINK_WARD:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_WARD]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
+        elif linkage == LINK_COMPLETE:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_COMPLETE]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
+        elif linkage == LINK_SINGLE:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_SINGLE]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
+        else:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_AVERAGE]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
         self.ctx.enqueue_function[fs_cc_consensus_kernel](
             self._ip(pos), self._ip(lab), Int32(reps), Int32(ms), Int32(m), self._fp(cons), self._fp(dist),
             grid_dim=_grid(m * m), block_dim=TPB,
@@ -2588,10 +2573,33 @@ struct DeviceOps(ClusterOps):
         mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, metric: Int, p: Float32, dst: Int
     ) raises:
         self._ph0()
-        self.ctx.enqueue_function[_pdist_kernel](
-            self._fp(a), Int32(na), self._fp(b), Int32(nb), Int32(d), Int32(metric), p, self._fp(dst),
-            grid_dim=_grid(na * nb), block_dim=TPB,
-        )
+        # lane w530-t3: the metric picks its compile-time instance once per launch
+        var pa = self._fp(a)
+        var pb = self._fp(b)
+        var po = self._fp(dst)
+        var grid = _grid(na * nb)
+        if metric == METRIC_EUCLIDEAN:
+            self.ctx.enqueue_function[_pdist_kernel[METRIC_EUCLIDEAN]](
+                pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
+            )
+        elif metric == METRIC_MANHATTAN:
+            self.ctx.enqueue_function[_pdist_kernel[METRIC_MANHATTAN]](
+                pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
+            )
+        elif metric == METRIC_CHEBYSHEV:
+            self.ctx.enqueue_function[_pdist_kernel[METRIC_CHEBYSHEV]](
+                pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
+            )
+        elif metric == METRIC_MINKOWSKI:
+            self.ctx.enqueue_function[_pdist_kernel[METRIC_MINKOWSKI]](
+                pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
+            )
+        elif metric == METRIC_COSINE:
+            self.ctx.enqueue_function[_pdist_kernel[METRIC_COSINE]](
+                pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
+            )
+        else:
+            raise Error("RuntimeError: x_cluster pdist: unknown metric " + String(metric))
         self._ph1("pdist")
 
     def spectral_discretize(
@@ -2699,23 +2707,31 @@ struct DeviceOps(ClusterOps):
     def agglo_on_device(self) -> Bool:
         return True
 
-    def agglo_mirror(mut self, x: Int, n: Int, dst: Int) raises:
+    def agglo_mirror(mut self, x: Int, n: Int, dst: Int, condensed: Bool, square: Bool) raises:
         if n * n > 2147483647:
             raise Error("AgglomerativeClustering: n * n exceeds the Int32 index bound")
         self._ph0()
-        var bad = self.ctx.enqueue_create_buffer[DType.int32](1)
+        var bad = self.ctx.enqueue_create_buffer[DType.int32](2)
         self.ctx.enqueue_memset(bad, Int32(0))
         var pbad = bad.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        self.ctx.enqueue_function[_agg_mirror_kernel](
-            self._fp(x), self._fp(dst), Int32(n), pbad, grid_dim=_grid(n * n), block_dim=TPB,
-        )
-        var h = List[Int32](length=1, fill=Int32(0))
+        var cond = Int32(1) if condensed else Int32(0)
+        if square:
+            self.ctx.enqueue_function[_agg_mirror_kernel[True]](
+                self._fp(x), self._fp(dst), Int32(n), cond, pbad, grid_dim=_grid(n * n), block_dim=TPB,
+            )
+        else:
+            self.ctx.enqueue_function[_agg_mirror_kernel[False]](
+                self._fp(x), self._fp(dst), Int32(n), cond, pbad, grid_dim=_grid(n * n), block_dim=TPB,
+            )
+        var h = List[Int32](length=2, fill=Int32(0))
         self.ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=bad)
         self._sync()
         _ = bad^
         self._ph1("agglo_mirror")
         if h[0] != 0:
-            raise Error("AgglomerativeClustering: a precomputed distance matrix must be finite and non-negative")
+            raise Error(AGGLO_DISTANCE_TEXT)
+        if h[1] != 0:
+            raise Error(AGGLO_SQUARE_TEXT)
 
     def agglo_merge(
         mut self, dm: Int, adj: Int, n: Int, linkage: Int, n_merges: Int, mut children: List[Int32],
@@ -2766,10 +2782,7 @@ struct DeviceOps(ClusterOps):
             ctx.enqueue_function[_agg_argmin_part_kernel](
                 p_md,p_nn,p_live,Int32(n),p_part,p_st,grid_dim=nb,block_dim=AGG_TPB,
             )
-            ctx.enqueue_function[_agg_lw_kernel](
-                p_part, Int32(nb), p_dm, p_nn, p_live, p_sz, Int32(n), Int32(linkage), p_st, p_stf, p_adj, con,
-                grid_dim=_grid(n), block_dim=TPB,
-            )
+            _agg_lw_enqueue(linkage, ctx, p_part, nb, p_dm, p_nn, p_live, p_sz, n, p_st, p_stf, p_adj, con)
             ctx.enqueue_function[_agg_flag_kernel](
                 p_dm, p_live, p_nn, p_md, p_sz, p_node, Int32(n), Int32(step), Int32(linkage), p_ch, p_dv,
                 p_st, p_stf, p_lst, p_adj, con, grid_dim=_grid(n), block_dim=TPB,
@@ -3003,36 +3016,9 @@ struct DeviceOps(ClusterOps):
 
     def _fold(mut self, mode: Int, pa: FPtr, pb: FPtr, pc: FPtr, n: Int, oh: FPtr, ol: FPtr, idx: Int) raises:
         """The float-float fold of n elements into oh/ol[idx], enqueued."""
-        if n <= 0:
-            var z = self.zeros(1)
-            self.ctx.enqueue_function[ff_chunk_kernel](
-                Int32(FM_VAL), self._fp(z), self._fp(z), self._fp(z), Int32(0), oh, ol, Int32(idx),
-                grid_dim=1, block_dim=RTPB,
-            )
-            return
-        var nch = (n + FOLD_CHUNK - 1) // FOLD_CHUNK
-        var md = mode
-        var a = pa
-        var b = pb
-        var c = pc
-        var cnt = n
-        while True:
-            if nch == 1:
-                self.ctx.enqueue_function[ff_chunk_kernel](
-                    Int32(md), a, b, c, Int32(cnt), oh, ol, Int32(idx), grid_dim=1, block_dim=RTPB,
-                )
-                return
-            var th = self.alloc(nch)
-            var tl = self.alloc(nch)
-            self.ctx.enqueue_function[ff_chunk_kernel](
-                Int32(md), a, b, c, Int32(cnt), self._fp(th), self._fp(tl), Int32(0), grid_dim=nch, block_dim=RTPB,
-            )
-            md = FM_FF
-            a = self._fp(th)
-            b = self._fp(tl)
-            c = self._fp(th)
-            cnt = nch
-            nch = (nch + FOLD_CHUNK - 1) // FOLD_CHUNK
+        # lane w520-s3a: the schedule is x_cluster/kpp_device.mojo `ff_fold_enqueue` (KMeans's k-means++ runs it too);
+        # its partial totals are slots of this value, as `alloc` made them
+        ff_fold_enqueue(self.ctx, mode, pa, pb, pc, n, oh, ol, idx, self.f)
 
     def agglo_connect(
         mut self, edges: Int, n_edges: Int, n: Int, dm: Int, linkage: Int, adj: Int, edge_mode: Int
@@ -3094,7 +3080,7 @@ struct DeviceOps(ClusterOps):
         if cc > C:
             cc = C
         var rowbest = self._keys(n * cc)
-        var ward = Int32(1) if linkage == LINK_WARD else Int32(0)
+        var ward = Int32(1) if link_squared(linkage) else Int32(0)
         var c0 = 0
         while c0 < C:
             var k = min(cc, C - c0)
@@ -3159,6 +3145,80 @@ struct DeviceOps(ClusterOps):
             )
         var c = self._int1(cnt)
         self._ph1("count_ge")
+        return c
+
+    def tree_walk(
+        mut self, kind: Int, children: Int, parent: Int, hgt: Int, val: Int, vstride: Int, voff: Int, n: Int,
+        limit: Int, dsti: Int, dstf: Int,
+    ) raises:
+        self._ph0()
+        var m = n - 1
+        if m > 0:
+            if kind == TREE_WALK_SIZE:
+                self.ctx.enqueue_function[tree_walk_kernel[TREE_WALK_SIZE]](
+                    self._ip(children), self._ip(parent), self._fp(hgt), self._fp(val), Int32(vstride), Int32(voff),
+                    Int32(n), Int32(m), Int32(limit), self._ip(dsti), self._fp(dstf), grid_dim=pgrid(m), block_dim=PTPB,
+                )
+            elif kind == TREE_WALK_MAX:
+                self.ctx.enqueue_function[tree_walk_kernel[TREE_WALK_MAX]](
+                    self._ip(children), self._ip(parent), self._fp(hgt), self._fp(val), Int32(vstride), Int32(voff),
+                    Int32(n), Int32(m), Int32(limit), self._ip(dsti), self._fp(dstf), grid_dim=pgrid(m), block_dim=PTPB,
+                )
+            else:
+                self.ctx.enqueue_function[tree_walk_kernel[TREE_WALK_STATS]](
+                    self._ip(children), self._ip(parent), self._fp(hgt), self._fp(val), Int32(vstride), Int32(voff),
+                    Int32(n), Int32(m), Int32(limit), self._ip(dsti), self._fp(dstf), grid_dim=pgrid(m), block_dim=PTPB,
+                )
+        self._ph1("tree_walk")
+
+    def tree_order(
+        mut self, children: Int, parent: Int, sizes: Int, n: Int, pos: Int, start: Int, order: Int
+    ) raises:
+        self._ph0()
+        self.ctx.enqueue_function[tree_order_kernel](
+            self._ip(children), self._ip(parent), self._ip(sizes), Int32(n), self._ip(pos), self._ip(start),
+            self._ip(order), grid_dim=pgrid(n), block_dim=PTPB,
+        )
+        self._ph1("tree_order")
+
+    def tree_cophenet(
+        mut self, children: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, n: Int, dst: Int
+    ) raises:
+        self._ph0()
+        var m = n - 1
+        if m > 0:
+            # one block per merge, its threads over the merge's pairs
+            self.ctx.enqueue_function[tree_cophenet_kernel](
+                self._ip(children), self._ip(sizes), self._ip(pos), self._ip(start), self._ip(order), self._fp(hgt),
+                Int32(n), self._fp(dst), grid_dim=m, block_dim=PTPB,
+            )
+        self._ph1("tree_cophenet")
+
+    def tree_flat(
+        mut self, children: Int, parent: Int, sizes: Int, mc: Int, thr: Float32, n: Int, labels: Int
+    ) raises -> Int:
+        self._ph0()
+        var m = n - 1
+        var ent = self.zeros_i(max(m, 1))
+        var ext = self.zeros_i(max(m, 1))
+        var keys = self.zeros_i(n)
+        var flags = self.zeros_i(4 * max(m, 1))
+        if m > 0:
+            self.ctx.enqueue_function[tree_tour_kernel](
+                self._ip(children), self._ip(parent), self._ip(sizes), Int32(n), Int32(m), self._ip(ent),
+                self._ip(ext), grid_dim=pgrid(m), block_dim=PTPB,
+            )
+        self.ctx.enqueue_function[tree_flat_key_kernel](
+            self._ip(children), self._ip(parent), self._fp(mc), thr, Int32(n), self._ip(ent), self._ip(ext),
+            self._ip(keys), self._ip(flags), grid_dim=pgrid(n), block_dim=PTPB,
+        )
+        var sc = self._scan(self._ip(flags), 4 * max(m, 1))
+        if labels >= 0:
+            self.ctx.enqueue_function[tree_flat_label_kernel](
+                self._ip(keys), self._ip(sc[0]), Int32(n), self._ip(labels), grid_dim=pgrid(n), block_dim=PTPB,
+            )
+        var c = self._int1(sc[1])
+        self._ph1("tree_flat")
         return c
 
     def check_nonneg(mut self, x: Int, n: Int) raises -> Bool:
@@ -3529,50 +3589,37 @@ struct DeviceOps(ClusterOps):
         self.ctx.enqueue_function[rand_resp_kernel](self._fp(dst), Int32(n), Int32(kc), state, grid_dim=pgrid(n), block_dim=PTPB)
         self._ph1("rand_resp")
 
-    def kpp_search(mut self, closest: Int, w: Int, m: Int, vs: List[Float64], ids: Int) raises:
+    # lane w520-s3a: the k-means++ seeding's three steps (x_cluster/kpp_device.mojo, the rule's cells in
+    # cluster/plus_plus_cells.mojo): the potential, the candidates and the picks stay on the device, no read-back per
+    # pick (the tuned no-sync form KMeans's KMEANS_FAST_PP_NOSYNC won)
+    def kpp_prepare(mut self, m: Int, nt: Int) raises:
         self._ph0()
-        var mode = FM_PROD if w >= 0 else FM_VAL
-        var nch = (m + FOLD_CHUNK - 1) // FOLD_CHUNK
-        var th = self.alloc(nch)
-        var tl = self.alloc(nch)
-        var pc = self._fp(closest)
-        var pw = self._fp(w if w >= 0 else closest)
-        self.ctx.enqueue_function[ff_chunk_kernel](
-            Int32(mode), pc, pw, pc, Int32(m), self._fp(th), self._fp(tl), Int32(0), grid_dim=nch, block_dim=RTPB,
-        )
-        var vh = List[Float32](capacity=2 * len(vs))
-        for t in range(len(vs)):  # small-loop(vs: candidate uniforms): 2 + log(k) values per kmeans++ pick
-            var v = ff_of_f64(vs[t])
-            vh.append(v.hi)
-            vh.append(v.lo)
-        var vslot = self.put(vh)
-        self.ctx.enqueue_function[kpp_search_kernel](
-            Int32(mode), pc, pw, self._fp(th), self._fp(tl), Int32(m), self._fp(vslot), Int32(len(vs)), self._ip(ids),
-            grid_dim=pgrid(len(vs)), block_dim=PTPB,
-        )
-        self._ph1("kpp_search")
+        self.kpp_work = List[KppWork]()
+        self.kpp_work.append(KppWork(self.ctx, m, nt))  # every buffer of the loop over picks, once
+        self._ph1("kpp_prepare")
 
-    def kpp_pots(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int) raises -> List[Float64]:
+    def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
         self._ph0()
-        var o = self.zeros(2 * nt)
-        var po = self._fp(o)
         var pc = self._fp(closest)
-        var pw = self._fp(w if w >= 0 else closest)
-        for t in range(nt):
-            self._fold(FM_WMIN if w >= 0 else FM_MIN, self._fp(dc) + t * m, pc, pw, m, po, po + nt, t)
-        var h = self.get(o, 2 * nt)
-        var out = List[Float64](capacity=nt)
-        for t in range(nt):  # small-loop(nt: candidate potentials): 2 + log(k) words per kmeans++ pick
-            out.append(Float64(h[t]) + Float64(h[nt + t]))
-        self._ph1("kpp_pots")
-        return out^
+        kpp_pot0_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(pot),
+                         self.kpp_work[0])
+        self._ph1("kpp_pot0")
 
-    def kpp_take(mut self, dc: Int, closest: Int, best: Int, m: Int) raises:
+    def kpp_draw_search(mut self, closest: Int, w: Int, m: Int, us: Int, pick: Int, nt: Int, pot: Int,
+                        ids: Int) raises:
         self._ph0()
-        self.ctx.enqueue_function[kpp_take_kernel](
-            self._fp(dc) + best * m, self._fp(closest), Int32(m), grid_dim=pgrid(m), block_dim=PTPB,
-        )
-        self._ph1("kpp_take")
+        var pc = self._fp(closest)
+        kpp_draw_search_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(us), pick, nt,
+                                self._fp(pot), self._ip(ids), self.kpp_work[0])
+        self._ph1("kpp_draw_search")
+
+    def kpp_choose(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int, ids: Int, pot: Int, picks: Int,
+                   c: Int) raises:
+        self._ph0()
+        var pc = self._fp(closest)
+        kpp_choose_enqueue(self.ctx, self._fp(dc), pc, self._fp(w) if w >= 0 else pc, w >= 0, nt, m, self._ip(ids),
+                           self._fp(pot), self._ip(picks), c, self.kpp_work[0])
+        self._ph1("kpp_choose")
 
 
 

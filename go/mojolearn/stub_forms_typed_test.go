@@ -282,10 +282,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := CrossVendorStateHash(nil)
 			return err
 		}, []typedLine{{"function cross_vendor.state_hash", nil}}},
-		{"lstsq", func() error {
-			_, err := Lstsq(typedArray(2, 0), typedArray(1, 10), LstsqRcond(0.5))
+		{"sparse.csgraph.connected_components", func() error {
+			_, err := SparseCsgraphConnectedComponents(typedArray(2, 0), SparseCsgraphConnectedComponentsConnection("strong"))
 			return err
-		}, []typedLine{{"function lstsq", nil}, {"array a", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array b", []string{"rank=1", "shape=3", "sum=36"}}, {"value rcond", []string{"kind=FLOAT", "number=0.5"}}}},
+		}, []typedLine{{"function sparse.csgraph.connected_components", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value connection", []string{"kind=TEXT", "text=strong"}}}},
 		{"decomposition.randomized_svd", func() error {
 			_, err := DecompositionRandomizedSvd(typedArray(2, 0), DecompositionRandomizedSvdNComponents(2), DecompositionRandomizedSvdNOversamples(2), DecompositionRandomizedSvdPowerIterationNormalizer("QR"), DecompositionRandomizedSvdFlipSign(false))
 			return err
