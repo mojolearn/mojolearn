@@ -26,6 +26,7 @@ one target per row), yn2 (T: each target's centred squared norm).
 from std.memory import bitcast
 from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, fsqrt, fabs, fmax, fmin, ld, st, ldi, sti, i2f
 from randstreams.stream import rs_stream, rs_permutation_half, rs_permutation_walk
+from x_linear.cd import alpha_grid_value
 
 #: scikit-learn's _EPSILON of the Weiszfeld step and of RANSAC's trial bound (np.finfo(np.double).eps), as float32
 comptime LX_EPS64 = Float32(2.220446049250313e-16)
@@ -243,6 +244,59 @@ def lx_test_row_sse(x: FP, y: FP, roles: FP, n: Int, d: Int, tn: Int, s: Int, w:
         var r = fs(fa(p, ld(b, boff + t)), ld(y, i * tn + t))
         acc = fmad(r, r, acc)
     return acc
+
+
+@always_inline
+def lx_transpose_cell(src: FP, rows: Int, cols: Int, dst: FP, cell: Int):
+    """dst[c, r] = src[r, c] (cell = c * rows + r): the multi-task W (features x tasks) as coef_ (tasks x features),
+    a least-squares solution's rows as coef_; no arithmetic."""
+    var c = cell // rows
+    var r = cell - c * rows
+    st(dst, cell, ld(src, r * cols + c))
+
+
+@always_inline
+def lx_omp_mse_cell(x: FP, y: FP, roles: FP, n: Int, d: Int, ws: FP, sb: Int, s: Int, path: FP, poff: Int, step: Int,
+                    na: Float32) -> Float32:
+    """OrthogonalMatchingPursuitCV's `_omp_path_residues` for fold s, path step `step` (step + 1 atoms): the mean over
+    the fold's test rows (ascending) of (x_c . coefs[step] - y_c)^2, x and y centred by the fold's TRAINING means
+    (scikit-learn subtracts them from the test rows); NaN for a step the fold's path did not reach."""
+    if not (i2f(step) < na):
+        return bitcast[DType.float32](UInt32(0x7FC00000))
+    var base = sb + s * lx_split_words(d, 1)
+    var acc = Float32(0)
+    var cnt = 0
+    for i in range(n):
+        if not lx_test(roles, s, n, i):
+            continue
+        var p = Float32(0)
+        for j in range(d):
+            p = fmad(ld(path, poff + step * d + j), fs(ld(x, i * d + j), ld(ws, base + lx_sb_xm(d, 1) + j)), p)
+        var r = fs(p, fs(ld(y, i), ld(ws, base + lx_sb_ym(d, 1))))
+        acc = fmad(r, r, acc)
+        cnt += 1
+    return fd(acc, i2f(cnt)) if cnt > 0 else Float32(0)
+
+
+@always_inline
+def lx_mt_grid_cell(ws: FP, sb: Int, s_all: Int, d: Int, tn: Int, ro: Int, r: Int, a_n: Int, a: Int,
+                    eps: Float32) -> Float32:
+    """MultiTaskElasticNetCV's alpha grid word (r, a): scikit-learn's multi-output _alpha_grid on ALL rows,
+    alpha_max = max_j ||X'Y[j, :]|| / (n l1_ratio) (the centred X'Y of the all-rows split), then the geometric grid of
+    the library's coordinate-descent path (x_linear/cd.mojo `alpha_grid_value`, the one grid body); at most 1e-6 the
+    grid is that floor (float32's resolution, as ElasticNetCV's)."""
+    var base = sb + s_all * lx_split_words(d, tn)
+    var qmax = Float32(0)
+    for j in range(d):
+        var acc = Float32(0)
+        for t in range(tn):
+            var v = ld(ws, base + lx_sb_xty(d, tn) + j * tn + t)
+            acc = fmad(v, v, acc)
+        qmax = fmax(qmax, fsqrt(acc))
+    var amax = fd(qmax, fm(ld(ws, base + lx_sb_cnt(d, tn)), ld(ws, ro + r)))
+    if amax <= Float32(1e-6):
+        return Float32(1e-6)
+    return alpha_grid_value(amax, eps, a, a_n)
 
 
 # ---------------------------------------------------------------- ordered keys (the exact median)

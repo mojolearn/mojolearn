@@ -15,7 +15,8 @@ from x_linear.linext_column import LxColumn
 from x_linear.linext_cells import (
     lx_split_words, lx_stats_cell, lx_gram_cell, lx_gram_cells, lx_predict_cell, lx_subset_draw, lx_combination,
     lx_subset_lstsq, lx_subset_scratch, lx_trial_eval, lx_trial_loss, lx_block_r, lx_stack_solve, lx_count_le_cell,
-    ts_mean_cell, ts_norm_cell, ts_fold_cell, ts_update,
+    ts_mean_cell, ts_norm_cell, ts_fold_cell, ts_update, lx_intercept_cell, lx_transpose_cell, lx_omp_mse_cell,
+    lx_mt_grid_cell, lx_sb_g, lx_sb_xty,
 )
 from x_linear.linext_mt import MtLayout, mt_problem
 
@@ -292,3 +293,57 @@ struct LxHost(LxColumn):
     def copy_words(mut self, src: Int, dst: Int, count: Int) raises:
         if count > 0:
             unsafe_memcpy(dest=self._f() + dst, src=self._f() + src, count=count)
+
+    def intercepts(mut self, sb: Int, s: Int, d: Int, tn: Int, w: Int, feature_major: Bool, dst: Int) raises:
+        var f = self._f()
+
+        def task(t: Int) {imm f, imm sb, imm s, imm d, imm tn, imm w, imm feature_major, imm dst}:
+            st(f, dst + t, lx_intercept_cell(f, sb, s, d, tn, f, w, feature_major, t))
+
+        host_parallelize(task, tn)
+
+    def transpose(mut self, src: Int, rows: Int, cols: Int, dst: Int) raises:
+        var f = self._f()
+        var units = rows * cols
+
+        def task(k: Int) {imm f, imm src, imm rows, imm cols, imm dst, imm units}:
+            for u in range(k * LX_HOST_CHUNK, min((k + 1) * LX_HOST_CHUNK, units)):  # the task's words
+                lx_transpose_cell(f + src, rows, cols, f + dst, u)
+
+        host_parallelize(task, _tasks(units, LX_HOST_CHUNK))
+
+    def omp_folds(mut self, first: Int, count: Int, sb: Int, d: Int, nnz: Int, steps: Int, w: Int, scr: Int,
+                  path: Int, na: Int) raises:
+        var f = self._f()
+
+        def task(r: Int) {imm f, imm first, imm sb, imm d, imm nnz, imm steps, imm w, imm scr, imm path, imm na}:
+            var base = sb + (first + r) * lx_split_words(d, 1)
+            st(f, na + r, omp_row_path(f + base + lx_sb_g(d, 1), f + base + lx_sb_xty(d, 1), f + w + r * d,
+                                       f + scr + r * (d * d + 3 * d), 0, d, nnz, Float32(-1), Float32(0),
+                                       f + path + r * steps * d, steps))
+
+        host_parallelize(task, count)
+
+    def omp_mse(mut self, folds: Int, steps: Int, sb: Int, roles: Int, d: Int, path: Int, na: Int, mse: Int) raises:
+        var f = self._f()
+        var x = self._xp()
+        var y = self._yp()
+        var n = self.n
+
+        def task(u: Int) {imm f, imm x, imm y, imm n, imm steps, imm sb, imm roles, imm d, imm path, imm na, imm mse}:
+            var s = u // steps
+            var step = u - s * steps
+            st(f, mse + u, lx_omp_mse_cell(x, y, f + roles, n, d, f, sb, s, f, path + s * steps * d, step,
+                                           ld(f, na + s)))
+
+        host_parallelize(task, folds * steps)
+
+    def grid(mut self, ratios: Int, a_n: Int, eps: Float32, sb: Int, s_all: Int, d: Int, tn: Int, ro: Int,
+             ao: Int) raises:
+        var f = self._f()
+
+        def task(u: Int) {imm f, imm a_n, imm eps, imm sb, imm s_all, imm d, imm tn, imm ro, imm ao}:
+            var r = u // a_n
+            st(f, ao + u, lx_mt_grid_cell(f, sb, s_all, d, tn, ro, r, a_n, u - r * a_n, eps))
+
+        host_parallelize(task, ratios * a_n)

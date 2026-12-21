@@ -100,3 +100,27 @@ trait LxColumn(Movable):
     def copy_words(mut self, src: Int, dst: Int, count: Int) raises:
         """count arena words from src to dst (no arithmetic)."""
         ...
+
+    def intercepts(mut self, sb: Int, s: Int, d: Int, tn: Int, w: Int, feature_major: Bool, dst: Int) raises:
+        """Split s's intercepts ym_t - xm . W[:, t] (`lx_intercept_cell`) into dst, one unit per target."""
+        ...
+
+    def transpose(mut self, src: Int, rows: Int, cols: Int, dst: Int) raises:
+        """dst = src' (src rows x cols; `lx_transpose_cell`), one unit per word."""
+        ...
+
+    def omp_folds(mut self, first: Int, count: Int, sb: Int, d: Int, nnz: Int, steps: Int, w: Int, scr: Int,
+                  path: Int, na: Int) raises:
+        """One OMP pursuit of the one target on each split first .. first + count - 1, on that split's own Gram and X'y
+        (`omp_row_path`, no tolerance), one unit per split: codes d words each at w, the path steps x d words each,
+        the active counts at na."""
+        ...
+
+    def omp_mse(mut self, folds: Int, steps: Int, sb: Int, roles: Int, d: Int, path: Int, na: Int, mse: Int) raises:
+        """Each fold's held-out mean squared error at each path step (`lx_omp_mse_cell`), one unit per (fold, step)."""
+        ...
+
+    def grid(mut self, ratios: Int, a_n: Int, eps: Float32, sb: Int, s_all: Int, d: Int, tn: Int, ro: Int,
+             ao: Int) raises:
+        """The multi-task alpha grid of every l1_ratio (`lx_mt_grid_cell`), one unit per (ratio, alpha)."""
+        ...
