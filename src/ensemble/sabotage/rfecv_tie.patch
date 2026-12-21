@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -7552,7 +7552,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
+         var total = Float64(0)
+         for f in range(len(scores)):  # small-loop(the folds' scores of one point, in fold order)
+             total += scores[f][p]
+-        if best < 0 or total > best_sum:
++        if best < 0 or total >= best_sum:  # SABOTAGE coverage-rfecv-tie (lane w550-a2): a tie takes the most columns, not the fewest
+             best = p
+             best_sum = total
+         p -= 1
