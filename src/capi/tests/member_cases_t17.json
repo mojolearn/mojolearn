@@ -3,7 +3,7 @@
  "note": "GARCH: resid_ is y - mu (mu 0 with mean 'Zero', params_[0] with 'Constant') and std_resid_ is resid_ / conditional_volatility_ (arch's definitions). ExponentialSmoothing and ETS: fittedvalues_ is the one-step in-sample predictions (statsmodels' fittedvalues; for ExponentialSmoothing predict(0, n)) and resid_ is endog - fittedvalues_ (statsmodels' resid; underscored as each class's other fitted attributes are).",
  "cases": [
   {"name": "t17_garch_resid_zero_mean",
-   "fixture": "GARCH(mean='Zero') on one series of 12 observations (the series of garch_horizon_refusals): with a zero mean resid_ is y itself, exactly; std_resid_ is resid_ / conditional_volatility_ within float32 rounding of the quotient; both refused before a fit in arch's AttributeError words",
+   "fixture": "GARCH(mean='Zero') on one series of 12 observations (the series of garch_horizon_refusals): with a zero mean resid_ is y itself, exactly; std_resid_ is resid_ / conditional_volatility_ within float32 rounding of the quotient; std_resid_ is half of (y_ + y_) / conditional_volatility_ (ref_plus before ref_over: the runner's one order of a relation's other side, which this fails if reversed); both refused before a fit in arch's AttributeError words",
    "estimator": "GARCH",
    "construct": [{"param": "mean", "kind": "str", "value": "Zero"}],
    "calls": [
@@ -12,7 +12,8 @@
      {"attribute": "y_", "as": "$y"},
      {"attribute": "conditional_volatility_", "as": "$v", "expect": [{"count": 12}, {"range": [5e-324, "inf"]}]},
      {"attribute": "resid_", "as": "$r", "expect": [{"count": 12, "values": [0.5, -1.2, 0.3, 2.1, -0.7, 0.9, -1.5, 0.2, 1.1, -0.4, 0.8, -0.9], "tolerance": 1e-7}, {"same_as": "$y.y_"}]},
-     {"attribute": "std_resid_", "expect": [{"count": 12, "same_as": "$r.resid_", "ref_over": "$v.conditional_volatility_", "tolerance": 1e-7, "rtol": 1e-6}]}
+     {"attribute": "std_resid_", "expect": [{"count": 12, "same_as": "$r.resid_", "ref_over": "$v.conditional_volatility_", "tolerance": 1e-7, "rtol": 1e-6}]},
+     {"attribute": "std_resid_", "expect": [{"count": 12, "ratio_to": "$y.y_", "ratio": 0.5, "ref_plus": "$y.y_", "ref_over": "$v.conditional_volatility_", "tolerance": 0, "rtol": 1e-6}]}
    ]},
 
   {"name": "t17_garch_resid_constant_mean",
