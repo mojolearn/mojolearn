@@ -2454,8 +2454,10 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         _lazy_importances(slot)  # (lane w520-s4a) at the first read, from the fit's split gains
         call[].dst = MemberMatrix(Int(slot[].imp.unsafe_ptr()), 1, len(slot[].imp), MEMBER_F32)
     elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES:
-        raise Error("AttributeError: this " + estimator + " member was fitted without feature importances "
-            + "(parameter word 10)")
+        # (lane w610) every fit holds its split gains (`_imp_held`); only an imported state without saved importances
+        # (a forest made from its arrays, a model file that holds none) reaches here
+        raise Error("AttributeError: this " + estimator + " holds no feature importances: it was made from its "
+            + "arrays or loaded from a model file that holds none, not fitted")
     elif (block == FM_BLOCK_OOB or block == FM_BLOCK_OOB_SCORE) and len(slot[].oob_score) == 0:
         raise Error("AttributeError: this " + estimator + " member was fitted without out-of-bag outputs "
             + "(parameter word 11)")
