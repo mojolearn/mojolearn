@@ -20,7 +20,7 @@ Every fold runs its index ascending; every product, quotient, root and exp goes 
 x_cluster/harmony_bodies.mojo (`hm_parts`, `hm_chunk`) and a fold body over the chunks (`hm_fold`).
 """
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
-from x_cluster.bodies import FPtr, IPtr, lance_williams, sq_dist_rows
+from x_cluster.bodies import FPtr, IPtr, lance_williams_rt, sq_dist_rows
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.harmony_bodies import hm_chunk, hm_fold, hm_parts
 
@@ -474,8 +474,8 @@ def fs_cc_merge_update(dm: FPtr, ms: Int, linkage: Int, size: FPtr, lb: Int, bas
     """Merging bj into bi: live slot q's dissimilarity to the merged cluster (`lance_williams`), both halves."""
     if size[lb + q] == Float32(0) or q == bi or q == bj:
         return
-    var v = lance_williams(linkage, dm[base + bi * ms + q], dm[base + bj * ms + q], dm[base + bi * ms + bj], na,
-                           nb, size[lb + q], True, True)
+    var v = lance_williams_rt(linkage, dm[base + bi * ms + q], dm[base + bj * ms + q], dm[base + bi * ms + bj], na,
+                              nb, size[lb + q], True, True)
     dm[base + bi * ms + q] = v
     dm[base + q * ms + bi] = v
 

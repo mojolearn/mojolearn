@@ -724,3 +724,21 @@ def lance_williams[LINK: Int](
         else:
             var s = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
             return ftz(identical_div(s, ftz(na + nb)))
+
+
+@always_inline
+def lance_williams_rt(
+    linkage: Int, dak: Float32, dbk: Float32, dab: Float32, na: Float32, nb: Float32, nk: Float32, has_a: Bool,
+    has_b: Bool,
+) -> Float32:
+    """`lance_williams` with the linkage read at run time, for FlowSOM's consensus merges (x_cluster/flowsom_bodies.mojo
+    `fs_cc_merge_update`), which choose among the four scikit-learn linkages per call: the same four formulas it
+    chose among before (lane w530-t9: the SciPy-only codes are not reachable here; any other code is average, as
+    before). The agglomerative loop itself picks a compile-time variant once per step or launch."""
+    if linkage == LINK_WARD:
+        return lance_williams[LINK_WARD](dak, dbk, dab, na, nb, nk, has_a, has_b)
+    if linkage == LINK_COMPLETE:
+        return lance_williams[LINK_COMPLETE](dak, dbk, dab, na, nb, nk, has_a, has_b)
+    if linkage == LINK_SINGLE:
+        return lance_williams[LINK_SINGLE](dak, dbk, dab, na, nb, nk, has_a, has_b)
+    return lance_williams[LINK_AVERAGE](dak, dbk, dab, na, nb, nk, has_a, has_b)
