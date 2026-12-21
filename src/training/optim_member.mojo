@@ -165,7 +165,7 @@ from sequence.recurrent import OptConfig, OptState, opt_scalars  # the host scal
 from sequence.lamb_core import lamb_bias  # LAMB's bias corrections (lamb_resident_step's)
 from training.optimizer_native_api import OptimizerAccumulateCall, OPT_NATIVE_ACCUMULATE
 from autograd.amp_scaler import amp_scaler_inv_scale, amp_scaler_device_begin, amp_scaler_device_found
-from core.device_route import VENDOR_METAL as _VENDOR_METAL
+from core.device_route import VENDOR_METAL  # lane w605a: a plain import (was `as _VENDOR_METAL`)
 #: capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE (core/member_host_door.mojo MEMBER_LAYOUT_DEVICE), restated as
 #: autograd/session_op_admit.mojo restates it (that module is not in this unit's closure)
 comptime _LAYOUT_DEVICE = 16384
@@ -3387,7 +3387,7 @@ def _live_device_address(arr: _Arrays, i: Int, n: Int, where: String) raises -> 
     if Int(d[5]) != 0:
         raise Error("ValueError: mojolearn." + where + ": a device array's stream word must be 0 (the caller "
             + "finishes its writes before the call)")
-    if vendor == _VENDOR_METAL:
+    if vendor == VENDOR_METAL:
         raise Error("TypeError: mojolearn." + where + ": a Metal device array cannot be lent to the library; copy "
             + "the gradient to the host first (.cpu())")
     if vendor != MEMBER_ROUTE_VENDOR or ordinal != 0:
