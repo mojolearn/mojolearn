@@ -41,6 +41,7 @@ from std.math import isinf, isnan
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
+from core.member_history import history_at
 from glm.impl.qn.glm_base import GLMWithData, QN_FAST_DCONV
 # `dconv_applies` and `dconv_run` (glm/impl/qn/qn_dconv.mojo, fast-only) are NOT imported at module scope: their
 # imports are function-local, inside `comptime if QN_FAST_DCONV` in `_dconv_applies_arm` / `_dconv_run_arm` below.
@@ -167,7 +168,7 @@ def update_and_check(
     return stop
 
 
-def min_lbfgs(
+def min_lbfgs[HIST: Bool = False](
     ctx: DeviceContext,
     param: LBFGSParam,
     mut f: GLMWithData,
@@ -176,10 +177,19 @@ def min_lbfgs(
     mut k: Int,
     n: Int,
     mut trace: IdentityTrace,
+    history: Int = 0,
 ) raises -> Int:
     """`min_lbfgs`, `qn_solvers.cuh:136-227`. `x` holds the initial point
     and the result; `fx` the final objective; `k` the iteration count.
-    Returns the `OPT_RETCODE`."""
+    Returns the `OPT_RETCODE`.
+
+    `HIST` (lane w530-t11, store_history): the variant that appends, after
+    each iteration's verdict, the row [objective, gradient norm (the loss's
+    `grad_norm`, the convergence test's), step,
+    line-search evaluations] (the host values that verdict read) to the
+    core FitHistory at `history`; the default variant compiles to the
+    statements it had. The FAST Apple device loop (QN_FAST_DCONV) brings no
+    iteration's values home, so the HIST variant does not enter it."""
     if param.check_param() != 0:
         raise Error(
             "L-BFGS: invalid parameter (check_param code "
@@ -280,6 +290,9 @@ def min_lbfgs(
             ctx, param, k, lsret, fx, fxp, gnorm, x, xp, grad, gradp,
             fx_hist, retcode,
         )
+        comptime if HIST:
+            # store_history (lane w530-t11): the verdict's own host values, no read-back
+            history_at(history)[].add(Float64(fx), Float64(gnorm), Float64(step), Float64(ls_iters))
         if trace.enabled:
             var tag = _iter_tag(k)
             trace.record_scalar_f32(tag + ".loss", fx)
@@ -302,7 +315,8 @@ def min_lbfgs(
         # line search, convergence test) and the host reads one state block
         # every QN_DCONV_POLL iterations (`qn_dconv.mojo`). Stopped: x holds
         # the answer. Handed off: rerun iteration k here, then re-enter.
-        comptime if QN_FAST_DCONV:
+        # Not under HIST (store_history): that loop keeps no iteration's values on the host.
+        comptime if QN_FAST_DCONV and not HIST:
             if k + 1 <= param.max_iterations and _dconv_applies_arm(param, f, trace.enabled):
                 var dc = _dconv_run_arm(
                     ctx, param, f, x, xp, grad, gradp, drt, s_all, y_all, hist,
@@ -417,7 +431,7 @@ def _release_owlqn(
     _ = len(scalar)
 
 
-def min_owlqn(
+def min_owlqn[HIST: Bool = False](
     ctx: DeviceContext,
     param: LBFGSParam,
     mut f: GLMWithData,
@@ -428,10 +442,13 @@ def min_owlqn(
     mut k: Int,
     n: Int,
     mut trace: IdentityTrace,
+    history: Int = 0,
 ) raises -> Int:
     """`min_owlqn`, `qn_solvers.cuh:261-400`. `x` holds the initial point and
     the result; `fx` the final objective INCLUDING the l1 term; `k` the
-    iteration count. Returns the `OPT_RETCODE`.
+    iteration count. Returns the `OPT_RETCODE`. `HIST` / `history`: as
+    `min_lbfgs` (the gradient column is the PSEUDO-gradient's norm, the
+    one its convergence test reads).
 
     The five lines that are not `min_lbfgs`'s are marked OWL-QN in the body.
     """
@@ -554,6 +571,9 @@ def min_owlqn(
             ctx, param, k, lsret, fx, fxp, gnorm, x, xp, grad, gradp,
             fx_hist, retcode,
         )
+        comptime if HIST:
+            # store_history (lane w530-t11): the verdict's own host values, no read-back
+            history_at(history)[].add(Float64(fx), Float64(gnorm), Float64(step), Float64(ls_iters))
         if trace.enabled:
             var tag = _iter_tag(k)
             trace.record_scalar_f32(tag + ".loss", fx)
@@ -607,9 +627,13 @@ def qn_minimize(
     opt_param: LBFGSParam,
     n: Int,
     mut trace: IdentityTrace,
+    history: Int = 0,
 ) raises -> Int:
     """`qn_minimize`, `qn_solvers.cuh:406-460`: L-BFGS when `l1 == 0`,
-    OWL-QN otherwise. Their dispatch, both arms.
+    OWL-QN otherwise. Their dispatch, both arms. `history` (lane w530-t11,
+    store_history): the address of the core FitHistory the HIST variant of
+    the loop appends to, 0 (every other caller) for the variant without it:
+    one choice per fit, here.
 
     The test is `l1 == 0.0` and it is EXACT, theirs (`:420`). A penalty of
     1e-40 takes the OWL-QN arm, which is what a user asking for l1 means and
@@ -620,7 +644,15 @@ def qn_minimize(
     intercept escapes the penalty.
     """
     var ret = OPT_MAX_ITERS_REACHED
-    if l1 == Float32(0.0):
+    if history != 0:
+        if l1 == Float32(0.0):
+            ret = min_lbfgs[True](ctx, opt_param, loss, x, fx, num_iters, n, trace, history)
+        else:
+            ret = min_owlqn[True](
+                ctx, opt_param, loss, l1, loss.dims.D * loss.dims.C, x, fx,
+                num_iters, n, trace, history,
+            )
+    elif l1 == Float32(0.0):
         ret = min_lbfgs(ctx, opt_param, loss, x, fx, num_iters, n, trace)
     else:
         ret = min_owlqn(

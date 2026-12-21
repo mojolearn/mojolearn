@@ -13,7 +13,7 @@ Python object and no table a Python image publishes:
                              step (the same frames, folds, digests and refusals as the door: the protocol is
                              core/cross_vendor_native_run.mojo's, the sockets core/cross_vendor_socket_run.mojo's)
   kind 3 Worker              one device's part of every step: connects to a Coordinator and serves its commands
-  (kind 4, ParallelByteLanguageModelTrainer, retired by lane w540-p4, NO_DUPLICATES P4, 2026-12-20, no alias: it is
+  (kind 4, the retired multi-device byte LM trainer class, retired by lane w540-p4, NO_DUPLICATES P4, 2026-12-20, no alias: it is
   LanguageModelTrainer(devices=...), the LmByte family's, training/byte_lm_member.mojo module note THE DEVICES)
 Kind 3 (lane P1c2) lives in core/cross_vendor_trainer_member.mojo: this file keeps its slot (`CrossSlot.cell`, the
 address of the cell made there), admits its NEW words, resolves the states a Worker names (its BatchFeed and
@@ -166,7 +166,7 @@ comptime CV_BLOCK_RATE = MEMBER_BLOCK_FAMILY + 1
 comptime CV_BLOCK_RAN = MEMBER_BLOCK_FAMILY + 2      # the run's ten row outputs
 comptime CV_BLOCK_DRAINED = MEMBER_BLOCK_FAMILY + 12 # drain_events' ten row outputs
 comptime CV_ROW_OUTPUTS = 10
-# (FAMILY + 22 was ParallelByteLanguageModelTrainer.has_device_fold: retired with the class by lane w540-p4)
+# (FAMILY + 22 was the retired multi-device byte LM trainer class.has_device_fold: retired with the class by lane w540-p4)
 comptime CV_BLOCK_NAME = MEMBER_BLOCK_FAMILY + 23    # Worker.name (TEXT)
 comptime CV_BLOCK_SHARDS = MEMBER_BLOCK_FAMILY + 24  # Worker.shards (int64; was also the retired trainer's devices)
 # rt4r2-rest (2026-12-08): the digest's private blocks of a Worker's trainer state (its own or its `trainer`'s), by name:
@@ -877,7 +877,7 @@ def _export(slot: CrossSlotPtr, call: _CallPtr) raises:
 
 
 # ---------------------------------------------------------------- kind 3: NEW words (module note; kind 4's retired
-# by lane w540-p4 with ParallelByteLanguageModelTrainer)
+# by lane w540-p4 with the retired multi-device byte LM trainer class)
 
 comptime WK_W_STATE = 1
 comptime WK_W_BATCHES = 6
@@ -967,7 +967,7 @@ def _slot_kind(handle: Int, kind: Int, refusal: String) raises -> CrossSlotPtr:
     return p
 
 
-# (lane w540-p4: `_trainer_new`, ParallelByteLanguageModelTrainer(state, ...) and its from_checkpoint, is gone with
+# (lane w540-p4: `_trainer_new`, the retired multi-device byte LM trainer class(state, ...) and its from_checkpoint, is gone with
 # the class: training/byte_lm_member.mojo `_parallel_build` makes the training cell of LanguageModelTrainer(devices=))
 
 
@@ -1176,7 +1176,7 @@ def _new(call: _CallPtr) raises:
     elif kind == CROSS_KIND_WORKER:
         slot = _worker_new(slot^, w)
     else:
-        # (kind 4, ParallelByteLanguageModelTrainer, retired by lane w540-p4: LanguageModelTrainer(devices=))
+        # (kind 4, the retired multi-device byte LM trainer class, retired by lane w540-p4: LanguageModelTrainer(devices=))
         raise Error("member ABI: unknown CROSS_VENDOR member kind " + String(kind))
     var cell = slot.cell
     var kept_kind = slot.kind

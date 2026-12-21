@@ -163,7 +163,7 @@ struct CausalHostDecodeLayer(Copyable, Movable):
     var zero_fill: Bool
     # Float32 words of one h_last report (Mamba-2), else 0.
     var report_count: Int
-    # A placed ParallelCausalLM's layer owner device (the run's held plan points here before the layer's call, so its
+    # A placed the retired layer-placed causal LM class's layer owner device (the run's held plan points here before the layer's call, so its
     # Mamba entries take the owner's context); -1: the model is not placed (leftovers 2026-12-07, leftovers2).
     var owner: Int
 
@@ -291,7 +291,7 @@ def causal_host_decode_run[C: CausalHostDecodeCalls](
     temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64,
     mut tokens: List[Int32], mut sampling: GenerationSamplingScratch,
 ) raises:
-    """`_causal_host_decode_steps` with, for a placed ParallelCausalLM (a layer owner kept), one device plan held for
+    """`_causal_host_decode_steps` with, for a placed the retired layer-placed causal LM class (a layer owner kept), one device plan held for
     the whole run and pointed at each layer's owner by a word compare (leftovers2, 2026-12-07: before, each placed
     layer call entered and left a plan, a slot compare-exchange and a placement-log append under its lock, per layer
     per token). An unplaced model holds nothing (one compare per run)."""
@@ -384,7 +384,7 @@ def _causal_host_decode_steps[C: CausalHostDecodeCalls](
                         layer.addresses, layer.words)
                 else:
                     if hold.slot >= 0:
-                        # a placed model's layer (ParallelCausalLM): the run's held plan on its owner (a word compare)
+                        # a placed model's layer (the retired layer-placed causal LM class): the run's held plan on its owner (a word compare)
                         device_plan_retarget(hold, layer.owner)
                     result = C.table_call(layer.entry, layer.operation, layer.addresses, layer.words, layer.floats)
             plan.counters[slot] = counter + l if mamba1 else result

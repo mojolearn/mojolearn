@@ -382,7 +382,7 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
                   attr: SchemaAttributeRead) raises -> List[ResultArray]:
     """THE CONTAINERS THAT WERE PYTHON'S ONLY (lane thin4-core, D1 e; was python_capi `_contain_more` / `_Contained`),
     written in the RESULT's nesting grammar like every other container (module note):
-      (records, one MAPPING per row over `item_keys` (ParallelQueries.last_shards_), is RETIRED: audit w540-p4a, its one
+      (records, one MAPPING per row over `item_keys` (the retired parallel query holder.last_shards_), is RETIRED: audit w540-p4a, its one
       attribute went with the class; SCHEMA_CONTAINER_RECORDS 4 is not reused)
       named       a list read's items as ONE MAPPING over `item_keys`: field "<key>" item j's array, as stored
                   (MCMC.last_state)

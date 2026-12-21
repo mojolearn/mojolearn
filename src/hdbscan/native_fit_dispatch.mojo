@@ -64,6 +64,11 @@ def hdbscan_fit_dispatch[K: HdbscanFitBackend](operation: Int,
                     or len(state[].tree_children) != 2 * o.rows or len(state[].tree_lambdas) != 2 * o.rows
                     or len(state[].tree_sizes) != 2 * o.rows or len(state[].inverse) != o.rows):
                 raise Error("HDBSCAN fit ABI: tree scratch is not prepared")
+            # lane w530-t16 (gen_min_span_tree): the MST words are empty (not asked) or n - 1 each
+            var mst_edges = len(state[].mst_from)
+            if mst_edges != 0 and (mst_edges != o.rows - 1 or len(state[].mst_to) != mst_edges
+                    or len(state[].mst_distance) != mst_edges):
+                raise Error("HDBSCAN fit ABI: minimum spanning tree words are not n_rows - 1")
             answer = K.fit(request, state[])
         elif operation == HDBSCAN_FIT_PREDICTION:
             if na != 5 or np != 4 or nf != 0 or _word(aa, 0) == 0:

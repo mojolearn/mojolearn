@@ -35,6 +35,7 @@ from umap.ops_entry_words import (
     umap_fit_supplied_config,
 )
 from umap.graph_out import UmapFitOut
+from umap.graph_out import UmapKnnOut  # lane w530-t16
 from umap.sparse_estimator import umap_neighbors_graph_device, umap_fit_graph
 
 #: The metrics image's ONE process-lifetime DeviceContext: the same slot name
@@ -234,9 +235,11 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         if fgkind != 0:
             fgtarget = _load(a[1], fgn * fgdims)
         var fgedges = 0
+        # lane w530-t16: the nine-address form asks the graph's k-NN, sigmas and rhos too (one compare otherwise)
+        var fgknn = UmapKnnOut(a[5], a[6], a[7], a[8]) if na == 9 else UmapKnnOut.none()
         with process_ctx[UMAP_DEVCTX_SLOT]() as fgctx:
             fgedges = umap_fit_graph(fgctx, fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[10], Float32(f[9]),
-                                     UmapFitOut(a[2], a[3], a[4], 0))
+                                     UmapFitOut(a[2], a[3], a[4], 0), fgknn)
         return fgedges
     # UMAP_OP_TRANSFORM (the layout check refused any other id)
     var config = umap_transform_config(p, np, f)

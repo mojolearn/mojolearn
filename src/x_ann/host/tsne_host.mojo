@@ -24,6 +24,8 @@ from x_ann.tsne_core import (
     ts_sum_cell, tsne_nn, tsne_symmetrize, tsne_validate,
 )
 from x_ann.tsne_core import TS_LANE_FOLD, TS_LANES
+from x_ann.mani_tsne_run import TS_ITER_CHECK
+from core.member_history import history_at
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks, ftz_v, mul_add_v, mul_v
 from x_ann.host.cagra_host import knn_rows_host
 from x_ann.host.ivf_pq_host import fp, ip
@@ -158,13 +160,37 @@ def _repulse_host(y: F32P, n: Int, row_z: F32P, rep: F32P, yf0: F32P, yf1: F32P)
     ann_tasks(task, tasks)
 
 
+def _kl_host(yfin: F32P, n: Int, mut rz: List[Float32], mut rep: List[Float32], mut z: List[Float32],
+             mut kl: List[Float32], mut yf0: List[Float32], mut yf1: List[Float32], ipp: I32P, idp: I32P,
+             vp: F32P, nnz: Int) -> Float32:
+    """KL(P || Q) of the embedding at `yfin`: the repulsive pass for Z, the per-row KL cells, the device's fixed fold
+    (core/device_fold.mojo). The fit's final kl_divergence_ and, every TS_ITER_CHECK steps of a fit that keeps its
+    history (lane w530-t11), that step's row; the scratch (rz, rep, z, kl, yf0, yf1) is the loop's own."""
+    _repulse_host(yfin, n, fp(rz), fp(rep), fp(yf0), fp(yf1))
+    var zp = fp(z)
+    ts_sum_cell(fp(rz), n, zp)
+    var klp = fp(kl)
+    var ktasks = ann_task_count(n, 40 * (nnz // n + 1))
+
+    def kl_rows(t: Int) {imm}:
+        var span = ann_span(t, ktasks, n)
+        for i in range(span[0], span[1]):
+            ts_kl_cell(i, yfin, ipp, idp, vp, zp, klp)
+
+    ann_tasks(kl_rows, ktasks)
+    return host_sum_f32_fixed(kl, n)
+
+
 def tsne_fit_host(
     x_in: List[Float32], n: Int, d: Int, y0: List[Float32], perplexity: Float32, exaggeration: Float32,
     learning_rate: Float32, post_exaggeration_lr_factor: Float32, max_iter: Int, exploration: Int,
-    mut y_out: List[Float32], mut kl_out: Float32, loop_word: Int = 0,
+    mut y_out: List[Float32], mut kl_out: Float32, loop_word: Int = 0, history: Int = 0,
 ) raises:
     # `loop_word`: when nonzero, the host address of one Int that receives
     # the gradient loop's nanoseconds (`fit_loop_`, core/fit_loop_clock.mojo)
+    # `history` (lane w530-t11, store_history): the member state's core FitHistory; every TS_ITER_CHECK steps
+    # (scikit-learn's _N_ITER_CHECK) the embedding's KL is formed and kept as a row [KL, steps run], the device
+    # column's rows (x_ann/tsne_device.mojo tsne_fit_device); 0 runs the loop with the statements it had
     tsne_validate(n, d, perplexity, max_iter, exploration)
     # release-0845: after the exaggeration phase the step is learning_rate x
     # post_exaggeration_lr_factor, the same host float32 product as x_ann/tsne_device.mojo
@@ -213,42 +239,54 @@ def tsne_fit_host(
     var nnz = len(indices)
     var stasks = ann_task_count(2 * n, 8 * (nnz // n + 2))
     var loop_start = fit_loop_start()
-    for it in range(max_iter):
-        var ex = exaggeration if it < exploration else Float32(1.0)
-        var mom = Float32(0.5) if it < exploration else Float32(0.8)
-        var lr_it = learning_rate if it < exploration else post_lr
-        var ycur = fp(ya) if it % 2 == 0 else fp(yb)
-        var ynext = fp(yb) if it % 2 == 0 else fp(ya)
-        _repulse_host(ycur, n, fp(rz), repp, fp(yf0), fp(yf1))
-        ts_sum_cell(fp(rz), n, zp)
+    if history != 0:
+        # store_history (lane w530-t11): the same steps, then the KL of the step's embedding every TS_ITER_CHECK
+        # steps (scikit-learn's error check cadence); the scratch is the loop's own, rebuilt by the next step. A
+        # separate loop, chosen once per fit: the loop below keeps the statements it had
+        for it in range(max_iter):
+            var ex = exaggeration if it < exploration else Float32(1.0)
+            var mom = Float32(0.5) if it < exploration else Float32(0.8)
+            var lr_it = learning_rate if it < exploration else post_lr
+            var ycur = fp(ya) if it % 2 == 0 else fp(yb)
+            var ynext = fp(yb) if it % 2 == 0 else fp(ya)
+            _repulse_host(ycur, n, fp(rz), repp, fp(yf0), fp(yf1))
+            ts_sum_cell(fp(rz), n, zp)
 
-        def step_coords(t: Int) {imm}:
-            var span = ann_span(t, stasks, 2 * n)
-            for e in range(span[0], span[1]):
-                ts_step_cell(e, ycur, ynext, ipp, idp, vp, repp, zp, up, gp, ex, mom, lr_it)
+            def step_kept(t: Int) {imm}:
+                var span = ann_span(t, stasks, 2 * n)
+                for e in range(span[0], span[1]):
+                    ts_step_cell(e, ycur, ynext, ipp, idp, vp, repp, zp, up, gp, ex, mom, lr_it)
 
-        ann_tasks(step_coords, stasks)
+            ann_tasks(step_kept, stasks)
+            if (it + 1) % TS_ITER_CHECK == 0:
+                history_at(history)[].add(Float64(_kl_host(ynext, n, rz, rep, z, kl, yf0, yf1, ipp, idp, vp, nnz)),
+                                          Float64(it + 1))
+    else:
+        for it in range(max_iter):
+            var ex = exaggeration if it < exploration else Float32(1.0)
+            var mom = Float32(0.5) if it < exploration else Float32(0.8)
+            var lr_it = learning_rate if it < exploration else post_lr
+            var ycur = fp(ya) if it % 2 == 0 else fp(yb)
+            var ynext = fp(yb) if it % 2 == 0 else fp(ya)
+            _repulse_host(ycur, n, fp(rz), repp, fp(yf0), fp(yf1))
+            ts_sum_cell(fp(rz), n, zp)
+
+            def step_coords(t: Int) {imm}:
+                var span = ann_span(t, stasks, 2 * n)
+                for e in range(span[0], span[1]):
+                    ts_step_cell(e, ycur, ynext, ipp, idp, vp, repp, zp, up, gp, ex, mom, lr_it)
+
+            ann_tasks(step_coords, stasks)
     var loop = fit_loop_stop(loop_start, max(max_iter, 0))
     if loop_word != 0:
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=loop_word)[] = loop.loop_ns
     var yfin = fp(ya) if max_iter % 2 == 0 else fp(yb)
-    _repulse_host(yfin, n, fp(rz), repp, fp(yf0), fp(yf1))
-    ts_sum_cell(fp(rz), n, zp)
-    var klp = fp(kl)
-    var ktasks = ann_task_count(n, 40 * (nnz // n + 1))
-
-    def kl_rows(t: Int) {imm}:
-        var span = ann_span(t, ktasks, n)
-        for i in range(span[0], span[1]):
-            ts_kl_cell(i, yfin, ipp, idp, vp, zp, klp)
-
-    ann_tasks(kl_rows, ktasks)
     if max_iter % 2 == 0:
         y_out = ya.copy()
     else:
         y_out = yb.copy()
     # the device's fixed fold order (core/device_fold.mojo)
-    kl_out = host_sum_f32_fixed(kl, n)
+    kl_out = _kl_host(yfin, n, rz, rep, z, kl, yf0, yf1, ipp, idp, vp, nnz)
     _ = x^
     _ = nn_d^
     _ = nn_i^

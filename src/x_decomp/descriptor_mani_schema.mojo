@@ -80,7 +80,7 @@ def xd_mani_schema(op: Int) -> Int:
     if op == XD_LLE_ITERATE:
         return 12885295113  # (9, 6, 3)
     if op == XD_MDS_FIT:
-        return 4295360516  # (4, 6, 1)
+        return 4295360517  # (5, 6, 1): address 4 store_history's FitHistory, 0 none (lane w530-t11b)
     if op == XD_LANCZOS:
         return 262147  # (3, 4, 0)
     if op == XD_EIGH_TRIDIAG:

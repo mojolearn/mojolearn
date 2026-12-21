@@ -32,8 +32,8 @@ its ordinary call, on one device):
     StandardScaler's sample_weight carried to every block), the Gaussian process classifier's fit (class ranges),
     RBFSampler's transform, the scalers' transform and inverse_transform and the classifier's predict / predict_proba
     (row blocks), the forecasters' fits over several series and their predict / forecast (series ranges).
-  kept (parallel/parallel_devices_kept.mojo; lane w540-p4, NO_DUPLICATES P4: were the classes ParallelForestPredictor,
-    ParallelQueries, ReferenceShardedNeighbors and DistributedIVFIndex): the forests' predict / predict_proba (a fitted
+  kept (parallel/parallel_devices_kept.mojo; lane w540-p4, NO_DUPLICATES P4: were the classes the retired forest predictor holder,
+    the retired parallel query holder, the retired reference-sharded k-NN holder and the retired distributed IVF holder): the forests' predict / predict_proba (a fitted
     copy per fit and device list whose groves pool spans the devices), the neighbors' kneighbors, radius_neighbors,
     predict, predict_proba and KernelDensity's score_samples (row blocks of rows_per_shard rows, or the fitted rows
     split into reference blocks of reference_rows_per_shard rows), IVFIndex's search (the index's parts on the
@@ -480,8 +480,8 @@ def _call(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
     var op = r[].operation
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
     # lane w540-p4 (NO_DUPLICATES P4): the drivers that keep per-device state between calls
-    # (parallel/parallel_devices_kept.mojo; were ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors and
-    # DistributedIVFIndex)
+    # (parallel/parallel_devices_kept.mojo; were the retired forest predictor holder, the retired parallel query holder, the retired reference-sharded k-NN holder and
+    # the retired distributed IVF holder)
     if devices_forest_class(name) and query < 0 and (op == MEMBER_OP_PREDICT or op == MEMBER_OP_PREDICT_PROBA):
         ref forest_kept = _KeptP(unsafe_from_address=r[].kept)[]
         if devices_forest_predict(entry, handle, op, call, keys, values, r[].second, forest_kept, r[].x_inout,

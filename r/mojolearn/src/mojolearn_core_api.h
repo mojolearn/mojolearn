@@ -1136,7 +1136,7 @@ typedef struct mojolearn_device_array {
 #define MOJOLEARN_FAMILY_LM_TOKENIZER 70
 #define MOJOLEARN_FAMILY_LM_BYTE 71
 #define MOJOLEARN_FAMILY_LM_CAUSAL 72
-#define MOJOLEARN_FAMILY_PARALLEL 76
+/* 76 is retired (lane w540-p4, NO_DUPLICATES P4): it was MOJOLEARN_FAMILY_PARALLEL, the four holder classes; never reused */
 #define MOJOLEARN_FAMILY_CROSS_VENDOR 77
 #define MOJOLEARN_FAMILY_COUNT 78
 
@@ -1986,6 +1986,6 @@ typedef struct mojolearn_device_array {
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 2352452353107771LL
+#define MOJOLEARN_SCHEMA_HASH 936307979234710153LL
 
 #endif /* MOJOLEARN_CORE_H */

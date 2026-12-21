@@ -124,7 +124,7 @@ comptime MEMBER_FAMILY_COVARIANCE = 75
 # lane wire-core (2026-12-07, docs/plans/WIRE_WAVE1_CONTRACT.md A1): the wave-1 parallel lanes, the C library's alone
 # (their route rows name the entry directly). CAUSAL keeps 54 (its lane's files use that constant).
 # 76 is retired (lane w540-p4, NO_DUPLICATES P4): it was PARALLEL, lane P1b's four holder classes
-# (ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors, DistributedIVFIndex), merged into the
+# (the retired forest predictor holder, the retired parallel query holder, the retired reference-sharded k-NN holder, the retired distributed IVF holder), merged into the
 # estimators' own `devices`; not reused, so no stale handle or route row of it can name another family
 comptime MEMBER_FAMILY_CROSS_VENDOR = 77    # lane P1c: BatchFeed, LearningRateTable, Coordinator
 # lane w550-a17 (2026-12-20): scikit-learn's text feature extraction and hashers (tokenizer/text_features_member.mojo),

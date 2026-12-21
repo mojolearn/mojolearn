@@ -46,7 +46,6 @@ mojolearn.model_selection	0	ok	0.9	62	-	logs/mojolearn.model_selection.log
 mojolearn.models	0	ok	0.9	73	-	logs/mojolearn.models.log
 mojolearn.models.causal_lm	0	ok	1.1	73	-	logs/mojolearn.models.causal_lm.log
 mojolearn.models.config	0	ok	1.0	72	-	logs/mojolearn.models.config.log
-mojolearn.models.parallel_causal_lm	0	ok	0.9	74	-	logs/mojolearn.models.parallel_causal_lm.log
 mojolearn.models.safetensors	0	ok	1.0	71	-	logs/mojolearn.models.safetensors.log
 mojolearn.models.tokenizer	0	ok	0.9	71	-	logs/mojolearn.models.tokenizer.log
 mojolearn.multiclass	0	ok	1.3	81	-	logs/mojolearn.multiclass.log
@@ -57,16 +56,11 @@ mojolearn.neural_inference	0	ok	0.8	73	-	logs/mojolearn.neural_inference.log
 mojolearn.neural_network	0	ok	0.8	62	-	logs/mojolearn.neural_network.log
 mojolearn.ops	0	ok	1.1	74	-	logs/mojolearn.ops.log
 mojolearn.parallel_classical	0	ok	0.6	68	-	logs/mojolearn.parallel_classical.log
-mojolearn.parallel_ensemble	0	ok	0.9	68	-	logs/mojolearn.parallel_ensemble.log
 mojolearn.parallel_forecasting	0	ok	1.0	64	-	logs/mojolearn.parallel_forecasting.log
 mojolearn.parallel_gaussian_process	0	ok	0.9	68	-	logs/mojolearn.parallel_gaussian_process.log
 mojolearn.parallel_graph	0	ok	0.8	61	-	logs/mojolearn.parallel_graph.log
-mojolearn.parallel_ivf	0	ok	0.9	65	-	logs/mojolearn.parallel_ivf.log
 mojolearn.parallel_model_selection	0	ok	0.9	60	-	logs/mojolearn.parallel_model_selection.log
-mojolearn.parallel_neighbors	0	ok	1.0	69	-	logs/mojolearn.parallel_neighbors.log
-mojolearn.parallel_neighbors_reference	0	ok	0.7	69	-	logs/mojolearn.parallel_neighbors_reference.log
 mojolearn.parallel_preprocessing	0	ok	1.0	87	-	logs/mojolearn.parallel_preprocessing.log
-mojolearn.parallel_training	0	ok	1.1	74	-	logs/mojolearn.parallel_training.log
 mojolearn.pharmacometrics	0	ok	0.7	54	-	logs/mojolearn.pharmacometrics.log
 mojolearn.preprocessing	0	ok	0.8	57	-	logs/mojolearn.preprocessing.log
 mojolearn.random_projection	0	ok	0.8	59	-	logs/mojolearn.random_projection.log

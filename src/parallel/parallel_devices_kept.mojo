@@ -10,17 +10,17 @@ WHAT IT REPLACES. Four public classes that were an existing estimator spread ove
 PARALLEL member family (parallel/parallel_member.mojo, deleted with them; recoverable at d0395fab68, the lane's base):
 
   deleted class                                   now                                         its body, moved here
-  ParallelForestPredictor(estimator, devices)     RandomForest* / ExtraTrees* (devices=)       `devices_forest_predict`
+  the retired forest predictor holder(estimator, devices)     RandomForest* / ExtraTrees* (devices=)       `devices_forest_predict`
                                                   .predict, .predict_proba
-  ParallelQueries(estimator, devices,             NearestNeighbors, KNeighborsClassifier,      `devices_neighbors_call`
+  the retired parallel query holder(estimator, devices,             NearestNeighbors, KNeighborsClassifier,      `devices_neighbors_call`
                   rows_per_shard).query(method)   KNeighborsRegressor, KernelDensity           (row blocks, the radius
                                                   (devices=, rows_per_shard=): kneighbors,     rows joined)
                                                   radius_neighbors, predict, predict_proba,
                                                   score_samples
-  ReferenceShardedNeighbors(estimator, devices,   the three k-NN estimators (devices=,         `_reference` (THE
+  the retired reference-sharded k-NN holder(estimator, devices,   the three k-NN estimators (devices=,         `_reference` (THE
       reference_rows_per_shard,                   reference_rows_per_shard=, rows_per_shard=)  REFERENCE BLOCKS)
       query_rows_per_shard)                       .kneighbors, .predict, .predict_proba
-  DistributedIVFIndex.from_index(index, devices)  IVFIndex(devices=).search                    `devices_ivf_search`
+  the retired distributed IVF holder.from_index(index, devices)  IVFIndex(devices=).search                    `devices_ivf_search`
                                                                                                (THE IVF PARTS)
 
 The answers are the estimator's own (each holder's documented contract), so a merged call gives the bits the deleted
@@ -36,7 +36,7 @@ first multi-device call after a fit and reused by every later call of that fit, 
   whose groves pool on the devices was built at its   whose groves pool is built at its first predict under the
   first predict and reused                            list's plan and reused (the copy is the old snapshot)
   each device's copy of the held estimator's fit,     the same (PAR_TWIN_FITTED, `par_rows_call`), unchanged
-  placed once per fit (ParallelQueries)
+  placed once per fit (the retired parallel query holder)
   each device's NearestNeighbors over ITS reference   the same (PAR_TWIN_BLOCK), unchanged
   blocks, placed once per fit
   the index's parts prepared on their devices at      the same parts (PAR_TWIN_IVF, a ParIvfShards record), prepared
@@ -114,11 +114,11 @@ comptime _IVF_BLOCK_LIST_DATA = MEMBER_BLOCK_FAMILY + 13
 comptime _IVF_BLOCK_CANDIDATES = MEMBER_BLOCK_FAMILY + 5  # ANN_BLOCK_CANDIDATES: `n_candidates_` (audit w540-p4a)
 #: query rows per merge task (the host's workers take the chunks)
 comptime _MERGE_ROWS = 256
-#: the neighbors' query rows per block when `rows_per_shard` is None (ParallelQueries' and ReferenceShardedNeighbors'
+#: the neighbors' query rows per block when `rows_per_shard` is None (the retired parallel query holder' and the retired reference-sharded k-NN holder'
 #: default, 128)
 comptime DEVICES_NEIGHBORS_ROWS = 128
 #: the forests' groves pool spans at most this many devices (ensemble/forest_inference_pool.mojo `forest_device_count`;
-#: ParallelForestPredictor's limit)
+#: the retired forest predictor holder's limit)
 comptime _FOREST_MAX_DEVICES = 64
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -136,7 +136,7 @@ def devices_forest_class(name: String) -> Bool:
 
 
 def devices_neighbors_class(name: String) -> Bool:
-    """The four neighbors estimators whose queries are answered by row blocks (ParallelQueries' classes)."""
+    """The four neighbors estimators whose queries are answered by row blocks (the retired parallel query holder' classes)."""
     return (name == "NearestNeighbors" or name == "KNeighborsClassifier" or name == "KNeighborsRegressor"
             or name == "KernelDensity")
 
@@ -182,7 +182,7 @@ def _several(name: String, what: String) -> Error:
         + "on one device")
 
 
-# ------------------------------------------------------------ THE FORESTS' PREDICT (was ParallelForestPredictor)
+# ------------------------------------------------------------ THE FORESTS' PREDICT (was the retired forest predictor holder)
 
 
 def devices_forest_predict(entry: MemberStatePtr, handle: Int, operation: Int, mut call: MemberCall,
@@ -209,7 +209,7 @@ def devices_forest_predict(entry: MemberStatePtr, handle: Int, operation: Int, m
         # engine word core/member_schema.mojo packs), so its predict spreads as the explicit spelling does
         grove_engine = grove_engine or engine_text == "auto"
     if not grove_engine:
-        # (ParallelForestPredictor refused the same: "requires inference_engine='parallel_groves'") the sequential
+        # (the retired forest predictor holder refused the same: "requires inference_engine='parallel_groves'") the sequential
         # engine keeps one fold order of the trees, which one device runs. WHY devices does not SELECT the grove engine
         # (audit w540-p4a, item 6): the groves' fixed 32-grove fold (ensemble/forest_inference_pool.mojo: "not
         # equivalence to legacy host prediction") gives other bits than the sequential engine, so choosing it here
@@ -246,8 +246,8 @@ def devices_forest_predict(entry: MemberStatePtr, handle: Int, operation: Int, m
     return True
 
 
-# ------------------------------------------------------------ THE NEIGHBORS' QUERIES (was ParallelQueries and
-# ReferenceShardedNeighbors)
+# ------------------------------------------------------------ THE NEIGHBORS' QUERIES (was the retired parallel query holder and
+# the retired reference-sharded k-NN holder)
 
 
 def devices_neighbors_call(entry: MemberStatePtr, handle: Int, operation: Int, mut call: MemberCall,
@@ -269,7 +269,7 @@ def devices_neighbors_call(entry: MemberStatePtr, handle: Int, operation: Int, m
         return False
     if not call.x.given():
         # X=None: the fitted rows leave themselves out (scikit-learn's kneighbors() / radius_neighbors()), which no
-        # row block of an explicit X does; ParallelQueries answered the fitted rows with themselves in, a different
+        # row block of an explicit X does; the retired parallel query holder answered the fitted rows with themselves in, a different
         # answer from the estimator's own. WHY refused, not run (audit w540-p4a, item 6): the leave-itself-out rule
         # (query k + 1, drop the row itself, or the first column when a duplicate hides it) is the member's own X=None
         # body, which takes the WHOLE fitted set; a block of fitted rows would need that rule again here with its global
@@ -379,7 +379,7 @@ def _radius(entry: MemberStatePtr, handle: Int, mut call: MemberCall, keys: List
     _ = len(blocks)
 
 
-# ------------------------------------------------------------ THE REFERENCE BLOCKS (was ReferenceShardedNeighbors)
+# ------------------------------------------------------------ THE REFERENCE BLOCKS (was the retired reference-sharded k-NN holder)
 
 
 def _block_values(entry: MemberStatePtr, k: Int, mut keys: List[String], mut values: List[SchemaValue]):
@@ -678,7 +678,7 @@ def _vote(entry: MemberStatePtr, operation: Int, mut call: MemberCall, merged_d:
     _ = len(merged_i)
 
 
-# ------------------------------------------------------------ THE IVF PARTS (was DistributedIVFIndex)
+# ------------------------------------------------------------ THE IVF PARTS (was the retired distributed IVF holder)
 
 
 def _ivf_shard(entry: MemberStatePtr, shards: ParIvfShardsP, devices: List[Int]) raises:

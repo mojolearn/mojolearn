@@ -182,6 +182,7 @@ from std.math import isfinite
 # THE INDEX STAMP's radius scan (lane LEFT, wave 6): NB_QUERY_INDEX_SCAN.
 from neighbors.neighbors_knn_run import knn_finite_status
 from neighbors.radius_run import RadiusRequest, radius_count_run, radius_fill_run, radius_sort_run
+from neighbors.radius_run import row_values_sort_run  # lane w530-t16: the segmented row sort's one entry
 from neighbors.radius_run import radius_widen_run
 from neighbors.fp_run import fp_query_admit_run, fp_radius_count_into, fp_radius_emit_from
 # lane parity-large-a: the member form's fingerprint metrics (fit admission, radius request check, offsets' size)
@@ -2209,9 +2210,10 @@ def _door_radius(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
             var ids = List[Int32](length=edges, fill=Int32(0))
             var dist = List[Float32](length=edges, fill=Float32(0.0))
             var sorted_ids = List[Int32](length=edges, fill=Int32(0))
-            var shape = RadiusRequest(0, 0, starts.data, rows.m, nq, rows.width, 0, r, 0.0, False)
             fp_radius_emit_from(driver, rows, off.data, edges, r, False, Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()))
-            radius_sort_run(driver, shape, edges, Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()),
+            # lane w530-t16: THE segmented row sort's own entry (it read only the request's row starts and count:
+            # the request built here only to carry them is gone)
+            row_values_sort_run(driver, starts.data, nq, edges, Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()),
                 Int(sorted_ids.unsafe_ptr()), call[].weights.data)
             radius_widen_run(Int(sorted_ids.unsafe_ptr()), call[].dst.data, edges)
             _ = len(ids) + len(dist) + len(sorted_ids)
@@ -2828,11 +2830,11 @@ def _fp_radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64
         # by the lower index (the door's)
         var raw_dist = List[Float32](length=edges, fill=Float32(0.0))
         var sorted_ids = List[Int32](length=edges, fill=Int32(0))
-        var shape = RadiusRequest(0, 0, Int(starts.unsafe_ptr()), rows.m, nq, rows.width, 0, r, 0.0, False)
         fp_radius_emit_from(driver, rows, Int(off.unsafe_ptr()), edges, r, False, Int(raw_ids.unsafe_ptr()),
                             Int(raw_dist.unsafe_ptr()))
-        radius_sort_run(driver, shape, edges, Int(raw_ids.unsafe_ptr()), Int(raw_dist.unsafe_ptr()),
-                        Int(sorted_ids.unsafe_ptr()), Int(dist.unsafe_ptr()))
+        # lane w530-t16: THE segmented row sort's own entry (the request built here only for its row starts is gone)
+        row_values_sort_run(driver, Int(starts.unsafe_ptr()), nq, edges, Int(raw_ids.unsafe_ptr()),
+                            Int(raw_dist.unsafe_ptr()), Int(sorted_ids.unsafe_ptr()), Int(dist.unsafe_ptr()))
         radius_widen_run(Int(sorted_ids.unsafe_ptr()), Int(ids.unsafe_ptr()), edges)
         _ = len(raw_dist) + len(sorted_ids)
     elif edges > 0:

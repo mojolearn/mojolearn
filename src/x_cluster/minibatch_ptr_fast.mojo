@@ -53,12 +53,14 @@ def minibatch_entry_ptr(
         # whose weighted init and draws run the same device steps
         # TOMBSTONE: MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_GENERAL_OFF (old path: the unit-weight, tol <= 0 gate of the FAST Apple device steps; no A/B row) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 653e50e4f4.
         # Restore: git apply experiments/removed/MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_GENERAL_OFF.patch; record in docs/TOMBSTONES.md.
-        if has_w or n * d != nx:
+        # store_history (lane w530-t11b, int word 13): these resident steps keep no host values per step, so a fit
+        # that asked takes the one step loop (`minibatch_fit`), once per fit
+        if has_w or n * d != nx or (len(ip) > 13 and ip[13] != 0):
             return False
         var p = MiniBatchParams(
             k=ip[2], max_iter=ip[3], batch_size=ip[4], tol=fp[0], max_no_improvement=ip[5],
             init_size=ip[6], n_init=ip[7], reassignment_ratio=fp[1], seed=UInt64(ip[9]),
-            has_init=ip[8] != 0, init_random=len(ip) > 10 and ip[10] != 0,
+            has_init=ip[8] != 0, init_random=len(ip) > 10 and ip[10] != 0, history=0,
         )
         var k = p.k
         if k < 1 or k > n:

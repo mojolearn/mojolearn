@@ -81,6 +81,8 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_GRAPH
 from core.member_abi import member_publish
 from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_HISTORY
+from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.native_descriptor_abi import NativeDescriptorError
@@ -197,19 +199,28 @@ struct GraphMemberSlot(Copyable, Movable, Defaultable):
     var inner: Int
     # the fitted graph's node count (fit_predict's label count)
     var n: Int
+    # THE FIT HISTORY (lane w530-t11b, store_history: PageRank, Louvain, Leiden; core/member_history.mojo): this
+    # state's rows, filled by the inner fit through the address `_inner_fit` hands it; MEMBER_BLOCK_HISTORY, the save
+    # walk's FIRST block when kept (the inner state's walk follows, its indexes shifted by one)
+    var history: FitHistory
 
     def __init__(out self):
         self.kind = 0
         self.words = List[Float64]()
         self.inner = 0
         self.n = 0
+        self.history = FitHistory()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # GraphMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's emptied state is freed after the unlock). V3: the store became MemberStoreTable[GraphMemberSlot] (generation /
 # live moved from the slot to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[GraphMemberSlot, "MojolearnGraphMemberStoreV3", 3, "GRAPH", _CHUNK, _INDEX_SPAN]
+# V4 (lane w530-t11b): the slot gained `history` (store_history).
+comptime _STORE = MemberStore[GraphMemberSlot, "MojolearnGraphMemberStoreV4", 4, "GRAPH", _CHUNK, _INDEX_SPAN]
+# store_history (lane w530-t11b): the FIT option word 0 of PageRank, Louvain and Leiden (core/schema/graph.json
+# "fit_option": 0), read once per fit
+comptime _FIT_OPTION_HISTORY = 0
 comptime _SlotPtr = MutPointer[GraphMemberSlot, MutUntrackedOrigin]
 
 
@@ -235,21 +246,30 @@ def _free_inner(route: DeviceRoute, state: Int):
         pass  # best effort: the refusal being raised is the caller's
 
 
-def _inner_fit(call: _CallPtr, words: List[Float64], x: MemberMatrix) raises -> MemberCall:
+def _inner_fit(call: _CallPtr, words: List[Float64], x: MemberMatrix, history: Int = 0) raises -> MemberCall:
     """A NEW inner XNEIGHBORS state from `words` (the door's `member_new(plan)` with the same words), FIT over `x`
     (rows 0: the graph is a CSR in the words); the call holds the new state and the fit's `value`. The new state is
-    freed on any refusal. `words` is read by NEW and FIT; the caller keeps it alive past this call."""
+    freed on any refusal. `words` is read by NEW and FIT; the caller keeps it alive past this call. `history`
+    (store_history, lane w530-t11b): this state's FitHistory address, handed to the inner FIT as its one option word
+    (cluster/xneighbors_member.mojo `_graph_history`); 0 hands none (the FIT's old call)."""
     var inner = MemberCall(call[].route)
     inner.params = Int(words.unsafe_ptr())
     inner.param_count = len(words)
     _ = member_call(_inner_ref(), MEMBER_OP_NEW, inner)
     inner.x = x
+    var option = List[Float64]()  # empty (no allocation) unless a fit asked
+    if history != 0:
+        option.append(Float64(history))
+        inner.flags |= MEMBER_FIT_OPTIONS
+        inner.params = Int(option.unsafe_ptr())
+        inner.param_count = 1
     try:
         _ = member_call(_inner_ref(), MEMBER_OP_FIT, inner)
     except error:
         _free_inner(call[].route, inner.state)
         raise error^
     _ = len(words)  # read through the address above: named again past the fit
+    _ = len(option)
     return inner^
 
 
@@ -456,7 +476,7 @@ def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_PAGERANK), Float64(max_iter), w[GRAPH_PR_TOL],
         1.0 if binary else 0.0, w[GRAPH_PR_ALPHA], 1.0 if g.csr else 0.0, Float64(g.indptr), Float64(g.indices),
         Float64(g.vals), Float64(g.nnz), Float64(n), Float64(p_at), Float64(d_at), Float64(s_at)]
-    var fitted = _inner_fit(call, words, g.view())
+    var fitted = _inner_fit(call, words, g.view(), _history_address(slot))
     _ = len(words)
     _ = len(p)  # the vectors, the graph and the words are read by the fit through their addresses: named again past it
     _ = len(d)
@@ -480,7 +500,7 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var n = g.n
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_LOUVAIN), w[3], w[1], w[2], w[4], 1.0 if g.csr else 0.0,
         Float64(g.indptr), Float64(g.indices), Float64(g.vals), Float64(g.nnz), Float64(n)]
-    var fitted = _inner_fit(call, words, g.view())
+    var fitted = _inner_fit(call, words, g.view(), _history_address(slot))
     _ = len(words)
     _ = g^
     _adopt(slot, call, fitted, n, LV_BLOCK_LABELS)
@@ -506,7 +526,7 @@ def _ld_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_LEIDEN), Float64(n_iterations), Float64(quality), w[3], w[4],
         w[6], 1.0 if g.csr else 0.0, Float64(g.indptr), Float64(g.indices), Float64(g.vals) if has_vals else 0.0,
         Float64(g.nnz), Float64(n)]
-    var fitted = _inner_fit(call, words, g.view())
+    var fitted = _inner_fit(call, words, g.view(), _history_address(slot))
     _ = len(words)
     _ = g^
     _adopt(slot, call, fitted, n, LV_BLOCK_LABELS)
@@ -617,6 +637,17 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if not member_csr_given(call[].x):
         _graph_empty_check(call[].x)  # the lifecycle's begin step: outside its refusal wrapper
+    # store_history (lane w530-t11b): the FIT option word 0, read once per fit; PageRank one column a power iteration
+    # [the sum |x' - x| the stop compares with n * tol], Louvain [modularity, level] a level, Leiden [quality,
+    # iteration] an iteration; the inner fit adds the rows through the address `_inner_fit` hands it
+    slot[].history.clear()
+    if kind != GRAPH_KIND_PAGA and history_asked(call, _FIT_OPTION_HISTORY):
+        # room once: PageRank's rows are at most its max_iter; Louvain's levels and Leiden's iterations have no cap
+        # word (Leiden's n_iterations may be -1), so 64 rows are reserved and a longer fit grows the table
+        if kind == GRAPH_KIND_PAGERANK:
+            slot[].history.begin(1, Int(slot[].words[GRAPH_PR_MAX_ITER]))
+        else:
+            slot[].history.begin(2, 64)
     try:
         if kind == GRAPH_KIND_PAGERANK:
             _pr_fit(slot, call)
@@ -627,7 +658,13 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             _pa_fit(slot, call)
     except error:
+        slot[].history.clear()  # a refused fit keeps no rows
         raise _lifecycle_refusal(error, name, call[].x.rows, call[].x.cols)
+
+
+def _history_address(slot: _SlotPtr) -> Int:
+    """The FitHistory address a fit hands its inner FIT: 0 unless `_fit` began one (lane w530-t11b)."""
+    return slot[].history.address() if slot[].history.columns > 0 else 0
 
 
 # `_lifecycle_refusal`, `graph_member_admit_shape` and `_graph_empty_check`: moved unchanged to
@@ -641,13 +678,25 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if slot[].inner == 0:
         raise Error("NotFittedError: this " + graph_kind_name(slot[].kind) + " member is not fitted yet")
+    # lane w530-t11b: store_history's rows, by name (history_, rows 0: None) or as the walk's FIRST index when kept
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    var kept = history_walk_count(slot[].history)
+    if not by_index and call[].block == MEMBER_BLOCK_HISTORY:
+        history_export(slot[].history, call)
+        call[].out_cols = 0
+        return
     var inner = MemberCall(call[].route, slot[].inner)
-    inner.block = call[].block
+    inner.block = (call[].block - kept) if (by_index and call[].block > 0) else call[].block
     inner.flags = call[].flags
     _ = member_call(_inner_ref(), MEMBER_OP_EXPORT, inner)
+    if by_index and kept == 1 and call[].block == 0:
+        # the inner walk's first block was read only for its count (a view: no copy); the history is index 0
+        history_export(slot[].history, call)
+        call[].out_cols = inner.out_cols + 1
+        return
     call[].dst = inner.dst
     call[].block = inner.block
-    call[].out_cols = inner.out_cols
+    call[].out_cols = inner.out_cols + (kept if by_index else 0)
 
 
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
@@ -655,6 +704,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     since lane META-SAVE); a state never fitted gets its inner state first (NEW from the kind and zero words: an
     import replaces every fitted word). Once per block."""
     var kind = slot[].kind
+    if call[].block == MEMBER_BLOCK_HISTORY:
+        # lane w530-t11b: a saved history, the walk's first block (this state's own; the inner state never sees it)
+        history_import(slot[].history, call)
+        return
     if slot[].inner == 0:
         var count = _XN_PR_WORDS if kind == GRAPH_KIND_PAGERANK else (
             _XN_LV_WORDS if kind == GRAPH_KIND_LOUVAIN else (

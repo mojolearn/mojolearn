@@ -1,0 +1,12 @@
+diff --git a/x_prep/sc_prep.mojo b/x_prep/sc_prep.mojo
+--- a/x_prep/sc_prep.mojo
++++ b/x_prep/sc_prep.mojo
+@@ -410,7 +410,7 @@ def sp_func_unit[CODE: Int](t: Int, f: FP, q: IP):
+     comptime if CODE == 0:
+         f.unsafe_store(p(q, 1) + t, f.unsafe_load(p(q, 0) + t))
+     elif arity == 1:
+-        f.unsafe_store(p(q, 1) + t, sp_value_f32[CODE](f.unsafe_load(p(q, 0) + t), Float32(0)))
++        f.unsafe_store(p(q, 1) + t, sp_value_f32[CODE](f.unsafe_load(p(q, 0) + t) + Float32(0.5), Float32(0)))  # SABOTAGE w550-function-transformer: every value moved by 0.5 before the named function, both columns
+     else:
+         f.unsafe_store(p(q, 1) + t, canonical_nan())
+

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE WORDS OF LanguageModelTrainer(devices=) BETWEEN THE LmByte MEMBER AND ITS TRAINING CELL (lane w540-p4,
-NO_DUPLICATES P4, 2026-12-20; the class ParallelByteLanguageModelTrainer became the base trainer's `devices`). A leaf:
+NO_DUPLICATES P4, 2026-12-20; the class the retired multi-device byte LM trainer class became the base trainer's `devices`). A leaf:
 no imports, so the LmByte member (training/byte_lm_member.mojo), the seam (training/seam_byte_parallel.mojo and its
 split form) and the cell's entry (training/byte_parallel_entry.mojo, the meta unit's) name the same words.
 

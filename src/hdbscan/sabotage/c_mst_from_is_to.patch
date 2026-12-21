@@ -1,0 +1,12 @@
+diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
+--- a/hdbscan/hdbscan_member.mojo
++++ b/hdbscan/hdbscan_member.mojo
+@@ -749,7 +749,7 @@
+         return 0
+     var table = List[Float64](length=3 * edges, fill=0.0)
+     for e in range(edges):  # small-loop(one row per MST edge, once per fit at the first read)
+-        table[3 * e] = Float64(Int(slot[].mst_from[e]))
++        table[3 * e] = Float64(Int(slot[].mst_to[e]))  # SABOTAGE coverage-c-hdbscan-mst-from-is-to (lane w530-t16)
+         table[3 * e + 1] = Float64(Int(slot[].mst_to[e]))
+         table[3 * e + 2] = Float64(slot[].mst_distance[e])
+     slot[].mst_table = table^

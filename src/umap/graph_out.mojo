@@ -79,6 +79,48 @@ def umap_publish_graph(graph: SparseFuzzySimplicialGraph, cap: Int, dst: UmapFit
     _ = len(graph.offsets)  # the graph's lists outlive the copies above
 
 
+@fieldwise_init
+struct UmapKnnOut(Copyable, Movable):
+    """(lane w530-t16) The caller's addresses for the graph's own intermediates (0: not asked; the four are asked
+    together): `indices` n x k int32 and `distances` n x k float32, the self-first k-NN the fuzzy set was built from
+    (umap-learn's `_knn_indices` / `_knn_dists`), `sigmas` and `rhos` n float32 each, the smooth k-NN's bandwidths
+    and local connectivity distances of the data's graph (umap-learn's `_sigmas` / `_rhos`), before any supervised
+    intersection. UMAP_OP_FIT_GRAPH's addresses 5 .. 8 (umap/neighbors_entry_table_umap.mojo)."""
+    var indices: Int
+    var distances: Int
+    var sigmas: Int
+    var rhos: Int
+
+    @staticmethod
+    def none() -> UmapKnnOut:
+        return UmapKnnOut(0, 0, 0, 0)
+
+    def asked(self) -> Bool:
+        return self.indices != 0
+
+
+def umap_publish_knn(knn_i: Int, knn_d: Int, graph: SparseFuzzySimplicialGraph, dst: UmapKnnOut) raises:
+    """(lane w530-t16) The k-NN the graph was built from (host words at `knn_i`, uint32 below 2^31, the int32 words'
+    bits, and `knn_d`, float32; n x k each) and the graph's own rhos and sigmas into the caller's arrays: four memcpys,
+    no pass over the values. The ONE publisher of the CPU column and the device column (whose k-NN came back into
+    host words first)."""
+    if not dst.asked():
+        return
+    var n = graph.n_samples
+    var nk = n * graph.n_neighbors
+    if len(graph.rhos) != n or len(graph.sigmas) != n:
+        raise Error("RuntimeError: UMAP fitted graph is malformed")
+    if nk > 0:
+        unsafe_memcpy(dest=_U32P(unsafe_from_address=dst.indices), src=_U32P(unsafe_from_address=knn_i), count=nk)
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst.distances), src=_F32P(unsafe_from_address=knn_d), count=nk)
+    if n > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst.sigmas),
+                      src=_F32P(unsafe_from_address=Int(graph.sigmas.unsafe_ptr())), count=n)
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst.rhos),
+                      src=_F32P(unsafe_from_address=Int(graph.rhos.unsafe_ptr())), count=n)
+    _ = len(graph.rhos)  # the graph's lists outlive the copies above
+
+
 def umap_publish_curve(a: Float32, b: Float32, dst: UmapFitOut):
     """The optimizer's (a, b) into the caller's two float32 words."""
     if dst.ab == 0:

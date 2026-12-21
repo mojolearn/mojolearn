@@ -81,7 +81,7 @@ def qn_fit(
     if pams.penalty_normalized:
         l1 = l1 / Float32(loss.n_rows)
     return qn_minimize(
-        ctx, w0, fx, num_iters, loss, l1, opt_param, loss.dims.n_param, trace
+        ctx, w0, fx, num_iters, loss, l1, opt_param, loss.dims.n_param, trace, pams.history
     )
 
 

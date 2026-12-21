@@ -73,7 +73,7 @@ from core.fn_entry_kit import FN_F32, FN_SHAPE_WORDS, fn_item_bytes, field_bytes
 from core.member_state_entry import member_state_find
 from core.member_families import MEMBER_FAMILY_LM_BYTE
 # lane w540-p4 (NO_DUPLICATES P4): state_hash(trainer=) takes a LanguageModelTrainer made with devices; its training
-# cell is asked of the LmByte member through its seam (was a ParallelByteLanguageModelTrainer state of family 77)
+# cell is asked of the LmByte member through its seam (was the retired multi-device byte LM trainer class state of family 77)
 from training.seam_byte_lm_state import byte_lm_parallel_cell
 from training.cross_vendor_trainer_member import cross_trainer, cross_trainer_open
 from parallel.parallel_byte_native_run import parallel_session_export

@@ -115,7 +115,7 @@ def par_route_admit(devices: List[Int], operation: String, cooperative: Bool) ra
 
 
 # fast-kernels (2026-12-07): `par_identical_admit` (the drivers' IDENTICAL rule: a `fast` library refused in the
-# driver's words, compile time) is deleted. Its last callers (distributed IVF, ParallelForestPredictor, reference
+# driver's words, compile time) is deleted. Its last callers (distributed IVF, the retired forest predictor holder, reference
 # shards, the cooperative GBDT / graph fits and the IsolationForest / UMAP queries) run in a `fast` library now, each
 # family with its one-device fast kernel per owner; its decision was the bit contract alone.
 
@@ -324,9 +324,9 @@ comptime PAR_TWIN_BLOCK = 2      # a reference block [lo, hi) of a k-NN state (p
 # the state releases it
 comptime PAR_TWIN_POOLED = 3     # a fitted copy whose own predict runs over the whole device list (the forests: their
                                  # groves pool, built once at the copy's first predict under the list's plan; was
-                                 # ParallelForestPredictor's snapshot)
+                                 # the retired forest predictor holder's snapshot)
 comptime PAR_TWIN_IVF = 4        # NOT a MemberNamed: a heap ParIvfShards (parallel/parallel_ivf_parts.mojo), the IVF
-                                 # index's parts on the devices (was DistributedIVFIndex's holder)
+                                 # index's parts on the devices (was the retired distributed IVF holder's holder)
 comptime PAR_TWIN_CACHE_LIMIT = 64
 
 comptime _NamedP = MutPointer[MemberNamed, MutUntrackedOrigin]
@@ -744,7 +744,7 @@ def par_halves(dst: Int, total: Int, at: Int, src: Int, width: Int, item: Int):
 def par_csr_starts(dst: Int, row: Int, at: Int, src: Int, n_rows: Int):
     """One row block's int32 row starts (`n_rows` + 1 words at `src`, from 0) into the joined CSR table at `dst` from
     row `row`: each shifted by the entries of the blocks before it (`at`): dst[row + i + 1] = at + src[i + 1] (the old
-    holder's ragged join, ParallelQueries' radius_neighbors). Once per block: one word per row."""
+    holder's ragged join, the retired parallel query holder' radius_neighbors). Once per block: one word per row."""
     var d = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
     var s = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)
     for i in range(n_rows):  # driver-loop: over one block's row starts (the join's per-row offsets)

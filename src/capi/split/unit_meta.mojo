@@ -5,8 +5,8 @@ capi/split/unit_neural.mojo): Ensemble (meta), Split, Conformal (late-bound: pub
 the front clears its device-work address, as the single resolver does), and the parallel and cross_vendor function
 tables. core/member_route_resolve.mojo's and core/function_route_rows.mojo's statements for them.
 A META member's nested estimators are made through the resolver, which in a split build asks their own units.
-(Lane w540-p4, NO_DUPLICATES P4: the PARALLEL member family, the holders ParallelForestPredictor, ParallelQueries,
-ReferenceShardedNeighbors and DistributedIVFIndex, is gone: the estimators' own `devices` reach the drivers' entry of
+(Lane w540-p4, NO_DUPLICATES P4: the PARALLEL member family, the holders the retired forest predictor holder, the retired parallel query holder,
+the retired reference-sharded k-NN holder and the retired distributed IVF holder, is gone: the estimators' own `devices` reach the drivers' entry of
 the parallel function table; its route rows, its member entry and its construction hook were deleted with it.)
 Exports `mjunit_meta_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError

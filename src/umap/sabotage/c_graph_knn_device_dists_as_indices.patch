@@ -1,0 +1,11 @@
+diff --git a/umap/sparse_estimator.mojo b/umap/sparse_estimator.mojo
+--- a/umap/sparse_estimator.mojo
++++ b/umap/sparse_estimator.mojo
+@@ -401,6 +401,6 @@
+         ctx.enqueue_copy(dst_ptr=hd.unsafe_ptr(), src_buf=d_dist)
+         ctx.enqueue_copy(dst_ptr=hi.unsafe_ptr(), src_buf=d_idx)
+         ctx.synchronize()
+-        umap_publish_knn(Int(hi.unsafe_ptr()), Int(hd.unsafe_ptr()), kgraph, knn)
++        umap_publish_knn(Int(hd.unsafe_ptr()), Int(hd.unsafe_ptr()), kgraph, knn)  # SABOTAGE coverage-c-umap-graph-knn-device-dists-as-indices (lane w530-t16)
+         _ = hx^
+         _ = hd^

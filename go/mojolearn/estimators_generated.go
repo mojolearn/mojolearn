@@ -21,7 +21,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 2352452353107771
+const schemaHash int64 = 936307979234710153
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -4800,467 +4800,6 @@ func (e *Coordinator) BoundPort() (int64, error) {
 
 var coordinatorInfo = &estimatorInfo{name: "Coordinator", params: paramsOf[CoordinatorParams], wrap: wrapAs[Coordinator], fit: nil, methods: []*methodInfo{coordinatorRunMethod, coordinatorDrainEventsMethod}, attributes: []string{"bound_port"}}
 
-// ParallelByteLanguageModelTrainer is Byte LM training over several GPUs, or in less GPU memory than one model: every schedule runs the same identical model kernels and sums the logical shards' gradients in a fixed left fold, so the logical shard count and order, not the number of physical devices, decide the result. 'replica' (default) keeps a resident replica on every device; 'model_pool' gives each device decoder layers to own; 'offload' keeps one decoder layer resident at a time on one device. No GPU is opened until the first step or export.
-//
-// Make it with NewParallelByteLanguageModelTrainer; its parameters are the fields of ParallelByteLanguageModelTrainerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreParallelByteLanguageModelTrainer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ParallelByteLanguageModelTrainer (no LoadParallelByteLanguageModelTrainer): its MarshalBinary and WriteFile are refused in the core's words.
-type ParallelByteLanguageModelTrainer struct {
-	*Model
-	cloner[ParallelByteLanguageModelTrainer]
-}
-type ParallelByteLanguageModelTrainerParams struct {
-	Devices       Opt[[]float64] `ml:"devices"`        // The physical device indices, distinct and nonnegative. Default: (0).
-	LogicalShards Opt[int]       `ml:"logical_shards"` // The microbatches of one step (1 .. 1024); their gradients are summed in order. Default: 1.
-	PoolOptimizer Opt[bool]      `ml:"pool_optimizer"` // Own the AdamW moments in disjoint device ranges ('replica' only); None: True for 'replica', False otherwise. Default: None.
-	Schedule      Opt[string]    `ml:"schedule"`       // How the model is placed: 'replica', 'model_pool' or 'offload'; fixed at construction. One of 'replica', 'model_pool', 'offload'. Default: 'replica'.
-}
-type ParallelByteLanguageModelTrainerStateDictArgs struct {
-	Rank Opt[int] `ml:"rank"` // The replica to export ('replica'); 0 otherwise. Default: 0.
-}
-type ParallelByteLanguageModelTrainerExportRawArgs struct {
-	Rank Opt[int]   `ml:"rank"` // The replica to export. Default: 0.
-	Into Opt[Value] `ml:"into"` // Caller-owned buffers written in place and returned. Default: None.
-}
-type ParallelByteLanguageModelTrainerExportGradientsArgs struct {
-	Rank Opt[int]              `ml:"rank"` // The replica. Default: 0.
-	Into Opt[*Matrix[float64]] `ml:"into"` // A caller-owned float32[n_total] buffer written in place and returned. Default: None.
-}
-type ParallelByteLanguageModelTrainerFoldExportArgs struct {
-	Into Opt[*Matrix[float64]] `ml:"into"` // A caller-owned float32[n_total] buffer the total is written into, returned instead of the bytes (the call's dst). Default: None.
-}
-type ParallelByteLanguageModelTrainerCheckpointArgs struct {
-	Path Opt[string] `ml:"path"` // The file the checkpoint is written to (atomically); None (Python's form): the checkpoint is returned instead. Default: None.
-}
-
-func (e *ParallelByteLanguageModelTrainer) bind(m *Model) {
-	*e = ParallelByteLanguageModelTrainer{m, cloner[ParallelByteLanguageModelTrainer]{m}}
-}
-
-// NewParallelByteLanguageModelTrainer makes a ParallelByteLanguageModelTrainer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewParallelByteLanguageModelTrainer(state Estimator, p ParallelByteLanguageModelTrainerParams, more ...Option) (*ParallelByteLanguageModelTrainer, error) {
-	return newFrom[ParallelByteLanguageModelTrainer](parallelByteLanguageModelTrainerInfo, []Option{With("state", Nested(state))}, p, more)
-}
-
-var RestoreParallelByteLanguageModelTrainer = restoreOf[ParallelByteLanguageModelTrainer](parallelByteLanguageModelTrainerInfo)
-
-var parallelByteLanguageModelTrainerTrainStepMethod = &methodInfo{name: "train_step", op: opPredict, fitOutput: 0, query: 40, takesY: false, noX: true, result: false}
-
-// TrainStep: Run one training step: shards is an int32 array of shape (logical_shards, batch,
-// length + 1), one microbatch of token ids per logical shard in logical order. Each shard's
-// gradient is computed by the same model kernels on whichever device holds it, the gradients are
-// summed in a fixed left fold over the logical shards, and the optimizer updates the model once.
-// Returns losses (one float per logical shard, in order), completed_steps (the step now committed),
-// logical_shards and reduction ('ordered_sum'). Opens the GPU session on the first call. Raises
-// ValueError when the shard count or shape differs from the trainer's, and an error on a machine
-// without a GPU.
-//
-// Arrays:
-//   - shards: int32[logical_shards, batch, length + 1]: the step's microbatches in logical order,
-//     read in place.
-//
-// Outputs:
-//   - losses: One loss per logical shard, in logical order.
-//   - completed_steps: The step now committed.
-//   - logical_shards: The shard count.
-//   - reduction: 'ordered_sum'.
-//
-// TrainStep runs the Python method train_step (a typed core admission: the values in Python's order, checked by the core); its outputs (losses (data), completed_steps (data), logical_shards (data), reduction (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *ParallelByteLanguageModelTrainer) TrainStep(shards Array, opts ...CallOption) (*AdmitResult, error) {
-	arrs_, keys_ := []Array{shards}, []string(nil)
-	return modelOf(e).callAdmit(parallelByteLanguageModelTrainerTrainStepMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}}, opts)
-}
-
-var parallelByteLanguageModelTrainerTrainStepFromMethod = &methodInfo{name: "train_step_from", op: opPredict, fitOutput: 0, query: 41, takesY: false, noX: true, result: false}
-
-// TrainStepFrom: Run one training step on batches drawn from a TokenBatches: steps gives one batch
-// index per logical shard, in logical order; the batches are gathered once and the step runs as
-// train_step does. Returns losses, completed_steps, logical_shards and reduction as train_step.
-// Raises TypeError when batches is not a TokenBatches and ValueError when the number of steps is
-// not logical_shards, a step is negative, or the batches' batch or length differ from the
-// trainer's.
-//
-// Keyword options (Keyword(name, value)):
-//   - batches: Batches whose batch and length match this trainer's (required).
-//   - steps: One step index per logical shard, each at least 0 (required; a list of numbers,
-//     Numbers(v...): a whole-number list takes each whole double as that integer).
-//
-// Outputs:
-//   - losses: One loss per logical shard, in logical order.
-//   - completed_steps: The step now committed.
-//   - logical_shards: The shard count.
-//   - reduction: 'ordered_sum'.
-//
-// TrainStepFrom runs the Python method train_step_from (a typed core admission: the values in Python's order, checked by the core); its outputs (losses (data), completed_steps (data), logical_shards (data), reduction (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *ParallelByteLanguageModelTrainer) TrainStepFrom(batches Estimator, steps []float64, opts ...CallOption) (*AdmitResult, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(parallelByteLanguageModelTrainerTrainStepFromMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}}, append([]CallOption{Keyword("batches", Nested(batches)), Keyword("steps", VectorValue(steps))}, opts...))
-}
-
-var parallelByteLanguageModelTrainerStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 42, takesY: false, noX: true, result: false, args: argsOf[ParallelByteLanguageModelTrainerStateDictArgs]}
-
-// StateDict: The trainer's portable byte-LM state, gathered from the devices: state (the metadata
-// as canonical JSON), then parameters, m and v (float32 vectors of n_total values: the weights and
-// the optimizer's two moments) and flags (one int32 per tensor). rank chooses the replica with
-// schedule 'replica'. LanguageModelTrainer.load_state_dict takes these five. Raises ValueError when
-// a value is not finite or v holds a negative value, and AttributeError for a closed trainer.
-//
-// Keyword options (Keyword(name, value)):
-//   - rank: The replica to export ('replica'); 0 otherwise (default 0).
-//
-// Outputs:
-//   - state: The state's metadata (every field but the four arrays), canonical JSON: the portable
-//     byte-LM state format.
-//   - parameters: The flat model weights, n_total float32 values.
-//   - m: The optimizer's first moment, n_total float32 values.
-//   - v: The optimizer's second moment, n_total float32 values.
-//   - flags: One int32 flag per parameter tensor, 0 or 1: the optimizer's per-tensor momentum flag.
-//
-// StateDict runs the Python method state_dict (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelByteLanguageModelTrainerStateDictArgs{...}), or Arg(name, v) by name; its outputs (state (data), parameters (data), m (data), v (data), flags (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *ParallelByteLanguageModelTrainer) StateDict(opts ...CallOption) (*AdmitResult, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(parallelByteLanguageModelTrainerStateDictMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}}, opts)
-}
-
-var parallelByteLanguageModelTrainerExportRawMethod = &methodInfo{name: "export_raw", op: opPredict, fitOutput: 0, query: 43, takesY: false, noX: true, result: false, args: argsOf[ParallelByteLanguageModelTrainerExportRawArgs]}
-
-// ExportRaw: The weights, optimizer moments and flags of one replica (rank) without the metadata or
-// the finiteness checks of state_dict: parameters, m and v (n_total float32 values each) and flags
-// (one int32 per tensor). With into= each given array is written in place (it must be contiguous,
-// one-dimensional and of the exact size and dtype); the others are returned. Raises TypeError or
-// ValueError for a target of another dtype or shape.
-//
-// Keyword options (Keyword(name, value)):
-//   - rank: The replica to export (default 0).
-//   - into: Caller-owned buffers written in place and returned (default None).
-//
-// Outputs:
-//   - parameters: The flat model weights, n_total float32 values.
-//   - m: The optimizer's first moment, n_total float32 values.
-//   - v: The optimizer's second moment, n_total float32 values.
-//   - flags: One int32 flag per parameter tensor, 0 or 1: the optimizer's per-tensor momentum flag.
-//
-// ExportRaw runs the Python method export_raw (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelByteLanguageModelTrainerExportRawArgs{...}), or Arg(name, v) by name; its outputs (parameters (data), m (data), v (data), flags (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *ParallelByteLanguageModelTrainer) ExportRaw(opts ...CallOption) (*AdmitResult, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(parallelByteLanguageModelTrainerExportRawMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}}, opts)
-}
-
-var parallelByteLanguageModelTrainerSetLrMethod = &methodInfo{name: "set_lr", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false}
-
-// SetLr: Set the learning rate every replica uses from its next update. lr is rounded to float32
-// and must be finite. Returns the stored float32 rate as a float. Raises ValueError for a rate that
-// is not a finite float32.
-//
-// Keyword options (Keyword(name, value)):
-//   - lr: The rate every replica uses at its next update (admitted as float32) (required).
-//
-// Outputs:
-//   - lr: The float32 rate stored.
-//
-// SetLr runs the Python method set_lr (a typed core admission: the values in Python's order, checked by the core); it returns lr (data).
-func (e *ParallelByteLanguageModelTrainer) SetLr(lr float64, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelByteLanguageModelTrainerSetLrMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("lr", Float(lr))}, opts...))
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("lr"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelByteLanguageModelTrainerExportGradientsMethod = &methodInfo{name: "export_gradients", op: opPredict, fitOutput: 0, query: 45, takesY: false, noX: true, result: false, args: argsOf[ParallelByteLanguageModelTrainerExportGradientsArgs]}
-
-// ExportGradients: The summed gradient of the last committed step on one replica (rank): a float32
-// vector of n_total values, written into a given target in place (contiguous, one-dimensional,
-// exact size) or returned.
-//
-// Keyword options (Keyword(name, value)):
-//   - rank: The replica (default 0).
-//   - into: A caller-owned float32[n_total] buffer written in place and returned (default None).
-//
-// Outputs:
-//   - gradients: The summed gradient of the last committed step.
-//
-// ExportGradients runs the Python method export_gradients (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelByteLanguageModelTrainerExportGradientsArgs{...}), or Arg(name, v) by name; it returns gradients (data).
-func (e *ParallelByteLanguageModelTrainer) ExportGradients(opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelByteLanguageModelTrainerExportGradientsMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("gradients"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelByteLanguageModelTrainerShardGradientMethod = &methodInfo{name: "shard_gradient", op: opPredict, fitOutput: 0, query: 46, takesY: false, noX: true, result: false}
-
-// ShardGradient: One logical shard's loss and gradient from the current state, with no update: the
-// building block of a cross-vendor worker, which computes its own shards and sends the gradients to
-// the coordinator's fold. ids is the shard's int32 microbatch of shape (batch, length + 1). Returns
-// loss (a float) and gradient (n_total float32 values, written into a given target or returned).
-// Needs a trainer of one device, pool_optimizer=False and schedule 'replica'; raises otherwise, and
-// ValueError for ids of another shape.
-//
-// Arrays:
-//   - ids: int32[batch, length + 1].
-//
-// Outputs:
-//   - loss: The shard's loss.
-//   - gradient: The shard's gradient, n_total float32 values.
-//
-// ShardGradient runs the Python method shard_gradient (a typed core admission: the values in Python's order, checked by the core); its outputs (loss (data), gradient (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *ParallelByteLanguageModelTrainer) ShardGradient(ids Array, opts ...CallOption) (*AdmitResult, error) {
-	arrs_, keys_ := []Array{ids}, []string(nil)
-	return modelOf(e).callAdmit(parallelByteLanguageModelTrainerShardGradientMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
-}
-
-var parallelByteLanguageModelTrainerApplyGradientMethod = &methodInfo{name: "apply_gradient", op: opPredict, fitOutput: 0, query: 47, takesY: false, noX: true, result: false}
-
-// ApplyGradient: Update the model with a folded gradient and commit the step: total is the float32
-// ordered fold of every logical shard's gradient, n_total values. Returns completed_steps, the step
-// now committed. Needs the one-device 'replica' trainer of shard_gradient; raises otherwise, and
-// ValueError for a total of another size.
-//
-// Arrays:
-//   - total: float32[n_total]: the ordered fold of every shard's gradient
-//     (cross_vendor.ordered_fold).
-//
-// Outputs:
-//   - completed_steps: The step now committed.
-//
-// ApplyGradient runs the Python method apply_gradient (a typed core admission: the values in Python's order, checked by the core); it returns completed_steps (data).
-func (e *ParallelByteLanguageModelTrainer) ApplyGradient(total Array, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{total}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelByteLanguageModelTrainerApplyGradientMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("completed_steps"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelByteLanguageModelTrainerFoldResetMethod = &methodInfo{name: "fold_reset", op: opPredict, fitOutput: 0, query: 48, takesY: false, noX: true, result: false}
-
-// FoldReset: Start a gradient fold on the device for the chained protocol: the fold begins from
-// prefix (the float32 fold of the shards before this worker's block, n_total values) or empty
-// without it. Returns None. Needs the one-device 'replica' trainer of shard_gradient.
-//
-// Arrays:
-//   - prefix: An already folded run of the shards before this worker's block; none: empty.
-//
-// Outputs:
-//   - result: Nothing (Python's None).
-//
-// FoldReset runs the Python method fold_reset (a typed core admission: the values in Python's order, checked by the core).
-func (e *ParallelByteLanguageModelTrainer) FoldReset(prefix Array, opts ...CallOption) error {
-	arrs_, keys_ := []Array{prefix}, []string(nil)
-	_, err := modelOf(e).callAdmit(parallelByteLanguageModelTrainerFoldResetMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
-	return err
-}
-
-var parallelByteLanguageModelTrainerShardGradientFoldMethod = &methodInfo{name: "shard_gradient_fold", op: opPredict, fitOutput: 0, query: 49, takesY: false, noX: true, result: false}
-
-// ShardGradientFold: Compute one logical shard's gradient from the current state, as shard_gradient
-// does, and add it to the device fold in order instead of returning it. ids is the shard's int32
-// microbatch of shape (batch, length + 1). Returns the shard's loss as a float. Needs the
-// one-device 'replica' trainer of shard_gradient.
-//
-// Arrays:
-//   - ids: int32[batch, length + 1].
-//
-// Outputs:
-//   - loss: The shard's loss.
-//
-// ShardGradientFold runs the Python method shard_gradient_fold (a typed core admission: the values in Python's order, checked by the core); it returns loss (data).
-func (e *ParallelByteLanguageModelTrainer) ShardGradientFold(ids Array, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{ids}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelByteLanguageModelTrainerShardGradientFoldMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("loss"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelByteLanguageModelTrainerFoldAddMethod = &methodInfo{name: "fold_add", op: opPredict, fitOutput: 0, query: 50, takesY: false, noX: true, result: false}
-
-// FoldAdd: Add a given gradient (float32, n_total values) to the device fold, after what it holds.
-// Returns None. Raises ValueError without a gradient or for one of another size; needs the
-// one-device 'replica' trainer of shard_gradient.
-//
-// Arrays:
-//   - gradient: float32[n_total]: the gradient to add.
-//
-// Outputs:
-//   - result: Nothing (Python's None).
-//
-// FoldAdd runs the Python method fold_add (a typed core admission: the values in Python's order, checked by the core).
-func (e *ParallelByteLanguageModelTrainer) FoldAdd(gradient Array, opts ...CallOption) error {
-	arrs_, keys_ := []Array{gradient}, []string(nil)
-	_, err := modelOf(e).callAdmit(parallelByteLanguageModelTrainerFoldAddMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
-	return err
-}
-
-var parallelByteLanguageModelTrainerFoldExportMethod = &methodInfo{name: "fold_export", op: opPredict, fitOutput: 0, query: 51, takesY: false, noX: true, result: false, args: argsOf[ParallelByteLanguageModelTrainerFoldExportArgs]}
-
-// FoldExport: The device fold's total: n_total float32 values, written into a given target in place
-// or returned. Needs the one-device 'replica' trainer of shard_gradient.
-//
-// Keyword options (Keyword(name, value)):
-//   - into: A caller-owned float32[n_total] buffer the total is written into, returned instead of
-//     the bytes (the call's dst) (default None).
-//
-// Outputs:
-//   - total: The device fold's total (Python's bytes of it).
-//
-// FoldExport runs the Python method fold_export (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelByteLanguageModelTrainerFoldExportArgs{...}), or Arg(name, v) by name; it returns total (data).
-func (e *ParallelByteLanguageModelTrainer) FoldExport(opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelByteLanguageModelTrainerFoldExportMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("total"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelByteLanguageModelTrainerOptimizerOwnershipMethod = &methodInfo{name: "optimizer_ownership", op: opPredict, fitOutput: 0, query: 52, takesY: false, noX: true, result: false}
-
-// OptimizerOwnership: Which device holds which part of the optimizer state: ownership has one row
-// per owner (the device index, then the owner's record words) and fields names the columns (in
-// Python, a list of dicts). Raises NotImplementedError with schedule 'offload', whose optimizer
-// state lives on the host.
-//
-// Outputs:
-//   - ownership: One row per owner: the device index, then the record's words.
-//   - fields: The columns' names (Python's dict keys).
-//
-// OptimizerOwnership runs the Python method optimizer_ownership (a typed core admission: the values in Python's order, checked by the core); its outputs (ownership (data), fields (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *ParallelByteLanguageModelTrainer) OptimizerOwnership(opts ...CallOption) (*AdmitResult, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(parallelByteLanguageModelTrainerOptimizerOwnershipMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
-}
-
-var parallelByteLanguageModelTrainerModelOwnershipMethod = &methodInfo{name: "model_ownership", op: opPredict, fitOutput: 0, query: 53, takesY: false, noX: true, result: false}
-
-// ModelOwnership: Which device owns which decoder layers with schedule 'model_pool': ownership has
-// one row per owner (the device index, then the owner's record words) and fields names the columns
-// (in Python, a list of dicts). Raises ValueError with any other schedule.
-//
-// Outputs:
-//   - ownership: One row per owner: the device index, then the record's words.
-//   - fields: The columns' names (Python's dict keys).
-//
-// ModelOwnership runs the Python method model_ownership (a typed core admission: the values in Python's order, checked by the core); its outputs (ownership (data), fields (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
-func (e *ParallelByteLanguageModelTrainer) ModelOwnership(opts ...CallOption) (*AdmitResult, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	return modelOf(e).callAdmit(parallelByteLanguageModelTrainerModelOwnershipMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
-}
-
-var parallelByteLanguageModelTrainerCheckpointMethod = &methodInfo{name: "checkpoint", op: opPredict, fitOutput: 0, query: 54, takesY: false, noX: true, result: false, args: argsOf[ParallelByteLanguageModelTrainerCheckpointArgs]}
-
-// Checkpoint: Save the trainer: {schema, logical_shards, reduction, state}, the state in the
-// portable byte-LM form. With path=None the checkpoint is returned (a dict in Python, canonical
-// JSON text through C); with a path it is written to that file atomically and nothing is returned.
-// from_checkpoint reads either. Raises TypeError for a path that is not a str.
-//
-// Keyword options (Keyword(name, value)):
-//   - path: The file the checkpoint is written to (atomically); None (Python's form): the
-//     checkpoint is returned instead (default None).
-//
-// Outputs:
-//   - checkpoint: The checkpoint {schema, logical_shards, reduction, state} as canonical JSON
-//     (absent when path is given: then the file holds it).
-//
-// Checkpoint runs the Python method checkpoint (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelByteLanguageModelTrainerCheckpointArgs{...}), or Arg(name, v) by name; it returns checkpoint (data).
-func (e *ParallelByteLanguageModelTrainer) Checkpoint(opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelByteLanguageModelTrainerCheckpointMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("checkpoint"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelByteLanguageModelTrainerCloseMethod = &methodInfo{name: "close", op: opPredict, fitOutput: 0, query: 55, takesY: false, noX: true, result: false}
-
-// Close: Close the GPU session and release the devices' memory. Returns None. A trainer whose
-// session never opened closes without error; a failure to release an open session raises.
-//
-// Outputs:
-//   - result: Nothing (Python's None).
-//
-// Close runs the Python method close (a typed core admission: the values in Python's order, checked by the core).
-func (e *ParallelByteLanguageModelTrainer) Close(opts ...CallOption) error {
-	arrs_, keys_ := []Array{}, []string(nil)
-	_, err := modelOf(e).callAdmit(parallelByteLanguageModelTrainerCloseMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
-	return err
-}
-
-// Step returns the fitted attribute step_: The committed step.
-func (e *ParallelByteLanguageModelTrainer) Step() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "step_")
-}
-
-// LogicalShards returns the fitted attribute logical_shards: Number of logical shards of every step.
-func (e *ParallelByteLanguageModelTrainer) LogicalShards() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "logical_shards")
-}
-
-// PoolOptimizer returns the fitted attribute pool_optimizer: Whether the optimizer state is pooled (pool_optimizer as resolved at construction).
-func (e *ParallelByteLanguageModelTrainer) PoolOptimizer() (bool, error) {
-	return attributeBool(modelOf(e), "pool_optimizer")
-}
-
-// Devices returns the fitted attribute devices: The device indices.
-func (e *ParallelByteLanguageModelTrainer) Devices() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "devices")
-}
-
-// HasDeviceFold returns the fitted attribute has_device_fold: True when the trainer folds on the device (opens the session, as Python's property).
-func (e *ParallelByteLanguageModelTrainer) HasDeviceFold() (bool, error) {
-	return attributeBool(modelOf(e), "has_device_fold")
-}
-
-// Parameters returns the fitted attribute _parameters: The flat model parameters, float32 (state_dict's parameters at rank 0).
-func (e *ParallelByteLanguageModelTrainer) Parameters() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "_parameters")
-}
-
-// M returns the fitted attribute _m: The optimizer's first moment, float32 (state_dict's m at rank 0).
-func (e *ParallelByteLanguageModelTrainer) M() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "_m")
-}
-
-// V returns the fitted attribute _v: The optimizer's second moment, float32 (state_dict's v at rank 0).
-func (e *ParallelByteLanguageModelTrainer) V() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "_v")
-}
-
-// Flags returns the fitted attribute _flags: The per-tensor flags, int32 (state_dict's flags at rank 0).
-func (e *ParallelByteLanguageModelTrainer) Flags() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "_flags")
-}
-
-// Lr returns the fitted attribute _lr: The float32 learning rate the next step uses (after set_lr).
-func (e *ParallelByteLanguageModelTrainer) Lr() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "_lr")
-}
-
-var parallelByteLanguageModelTrainerInfo = &estimatorInfo{name: "ParallelByteLanguageModelTrainer", params: paramsOf[ParallelByteLanguageModelTrainerParams], wrap: wrapAs[ParallelByteLanguageModelTrainer], fit: nil, methods: []*methodInfo{parallelByteLanguageModelTrainerTrainStepMethod, parallelByteLanguageModelTrainerTrainStepFromMethod, parallelByteLanguageModelTrainerStateDictMethod, parallelByteLanguageModelTrainerExportRawMethod, parallelByteLanguageModelTrainerSetLrMethod, parallelByteLanguageModelTrainerExportGradientsMethod, parallelByteLanguageModelTrainerShardGradientMethod, parallelByteLanguageModelTrainerApplyGradientMethod, parallelByteLanguageModelTrainerFoldResetMethod, parallelByteLanguageModelTrainerShardGradientFoldMethod, parallelByteLanguageModelTrainerFoldAddMethod, parallelByteLanguageModelTrainerFoldExportMethod, parallelByteLanguageModelTrainerOptimizerOwnershipMethod, parallelByteLanguageModelTrainerModelOwnershipMethod, parallelByteLanguageModelTrainerCheckpointMethod, parallelByteLanguageModelTrainerCloseMethod}, attributes: []string{"step_", "logical_shards", "pool_optimizer", "devices", "has_device_fold", "_parameters", "_m", "_v", "_flags", "_lr"}}
-
 // Worker is One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).
 //
 // Make it with NewWorker; its parameters are the fields of WorkerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreWorker makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Worker (no LoadWorker): its MarshalBinary and WriteFile are refused in the core's words.
@@ -5272,7 +4811,7 @@ type WorkerParams struct {
 	State           Opt[Estimator] `ml:"state"`            // A LanguageModelTrainer to start from when no trainer is given. Default: None.
 	Name            Opt[string]    `ml:"name"`             // The worker's name; None or '': the host name. Default: None.
 	Device          Opt[int]       `ml:"device"`           // The device of the trainer built from state. Default: 0.
-	Trainer         Opt[Estimator] `ml:"trainer"`          // A ParallelByteLanguageModelTrainer(state, devices=(d,), pool_optimizer=False). Default: None.
+	Trainer         Opt[Estimator] `ml:"trainer"`          // A LanguageModelTrainer made with devices=[d] and pool_optimizer=False, whose devices the worker computes its shards on. Default: None.
 	ConnectTimeout  Opt[Value]     `ml:"connect_timeout"`  // Seconds to keep retrying the connection. Default: 600.0.
 	Timeout         Opt[Value]     `ml:"timeout"`          // Seconds each coordinator frame may take. Default: 3600.0.
 	Chained         Opt[bool]      `ml:"chained"`          // The chained protocol (must match the coordinator's). Default: False.
@@ -6031,17 +5570,19 @@ type KernelDensity struct {
 	nFeaturesInScalar[int64]
 }
 type KernelDensityParams struct {
-	Bandwidth    Opt[Value]   `ml:"bandwidth"`     // Kernel bandwidth: a positive float, or scikit-learn's rule 'scott' (n_samples ** (-1 / (n_features + 4))) or 'silverman' ((n_samples * (n_features + 2) / 4) ** (-1 / (n_features + 4))), computed from the training rows at fit; `bandwidth_` holds the value used. One of 'scott', 'silverman'. Default: 1.0.
-	Algorithm    Opt[string]  `ml:"algorithm"`     // Only 'auto' (or None): the estimate is brute force. One of 'auto'. Default: 'auto'.
-	Kernel       Opt[string]  `ml:"kernel"`        // The kernel, by name. Default: 'gaussian'.
-	Metric       Opt[string]  `ml:"metric"`        // The distance, by name. Default: 'euclidean'.
-	Atol         Opt[float64] `ml:"atol"`          // Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 0.
-	Rtol         Opt[float64] `ml:"rtol"`          // Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 0.
-	BreadthFirst Opt[bool]    `ml:"breadth_first"` // Accepted for scikit-learn compatibility; False is refused (no tree). Default: True.
-	LeafSize     Opt[int]     `ml:"leaf_size"`     // Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 40.
-	MetricParams Opt[Value]   `ml:"metric_params"` // One metric argument (Minkowski's p); only p = 2 is served. Default: None.
-	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and scored: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
+	Bandwidth    Opt[Value]   `ml:"bandwidth"`      // Kernel bandwidth: a positive float, or scikit-learn's rule 'scott' (n_samples ** (-1 / (n_features + 4))) or 'silverman' ((n_samples * (n_features + 2) / 4) ** (-1 / (n_features + 4))), computed from the training rows at fit; `bandwidth_` holds the value used. One of 'scott', 'silverman'. Default: 1.0.
+	Algorithm    Opt[string]  `ml:"algorithm"`      // Only 'auto' (or None): the estimate is brute force. One of 'auto'. Default: 'auto'.
+	Kernel       Opt[string]  `ml:"kernel"`         // The kernel, by name. Default: 'gaussian'.
+	Metric       Opt[string]  `ml:"metric"`         // The distance, by name. Default: 'euclidean'.
+	Atol         Opt[float64] `ml:"atol"`           // Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 0.
+	Rtol         Opt[float64] `ml:"rtol"`           // Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 0.
+	BreadthFirst Opt[bool]    `ml:"breadth_first"`  // Accepted for scikit-learn compatibility; False is refused (no tree). Default: True.
+	LeafSize     Opt[int]     `ml:"leaf_size"`      // Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 40.
+	MetricParams Opt[Value]   `ml:"metric_params"`  // One metric argument (Minkowski's p); only p = 2 is served. Default: None.
+	NumericMode  Opt[string]  `ml:"numeric_mode"`   // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device       Opt[string]  `ml:"device"`         // Where the model is fitted and scored: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
+	Devices      Opt[Value]   `ml:"devices"`        // Distinct GPU indices to spread score_samples over: the query rows go to the devices in blocks of rows_per_shard rows, block r to device r mod the device count, each device answering from its own copy of the fit (made once per fit and reused by every later call). None runs on one device. The fit is the one-device fit, and the answers are the one-device answers. A CPU library does not read it. Default: None.
+	RowsPerShard Opt[int]     `ml:"rows_per_shard"` // With devices given: the query rows each device answers at a time; None: 128. Default: None.
 }
 type KernelDensitySampleArgs struct {
 	NSamples    Opt[int]   `ml:"n_samples"`    // Number of rows to draw. Default: 1.
@@ -8591,7 +8132,7 @@ type ExtraTreesClassifierParams struct {
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root): the fit grows whole ranges of trees_per_shard trees on each device; predict and predict_proba deal the groves to the devices, with inference_engine='parallel_groves' (another engine's fold order is one device's and is refused with devices), from a copy of the fitted forest made once per fit and reused by every later call. None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 	TreesPerShard         Opt[int]     `ml:"trees_per_shard"`          // With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: None.
 }
 
@@ -8833,7 +8374,7 @@ type ExtraTreesRegressorParams struct {
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root): the fit grows whole ranges of trees_per_shard trees on each device; predict and predict_proba deal the groves to the devices, with inference_engine='parallel_groves' (another engine's fold order is one device's and is refused with devices), from a copy of the fitted forest made once per fit and reused by every later call. None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 	TreesPerShard         Opt[int]     `ml:"trees_per_shard"`          // With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: None.
 }
 
@@ -11247,7 +10788,7 @@ type RandomForestClassifierParams struct {
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root): the fit grows whole ranges of trees_per_shard trees on each device; predict and predict_proba deal the groves to the devices, with inference_engine='parallel_groves' (another engine's fold order is one device's and is refused with devices), from a copy of the fitted forest made once per fit and reused by every later call. None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 	TreesPerShard         Opt[int]     `ml:"trees_per_shard"`          // With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: None.
 }
 
@@ -11493,7 +11034,7 @@ type RandomForestRegressorParams struct {
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root): the fit grows whole ranges of trees_per_shard trees on each device; predict and predict_proba deal the groves to the devices, with inference_engine='parallel_groves' (another engine's fold order is one device's and is refused with devices), from a copy of the fitted forest made once per fit and reused by every later call. None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 	TreesPerShard         Opt[int]     `ml:"trees_per_shard"`          // With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: None.
 }
 
@@ -14400,7 +13941,7 @@ var phenoGraphInfo = &estimatorInfo{name: "PhenoGraph", params: paramsOf[PhenoGr
 
 // HDBSCAN is Hierarchical density-based clustering (HDBSCAN).
 //
-// Make it with NewHDBSCAN; its parameters are the fields of HDBSCANParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHDBSCAN checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHDBSCAN makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHDBSCAN makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHDBSCANFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-hdbscan-3.
+// Make it with NewHDBSCAN; its parameters are the fields of HDBSCANParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHDBSCAN checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHDBSCAN makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHDBSCAN makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHDBSCANFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-hdbscan-4.
 //
 // The X of Fit, FitPredict, ApproximatePredict, MembershipVector may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type HDBSCAN struct {
@@ -14426,6 +13967,7 @@ type HDBSCANParams struct {
 	StoreCenters            Opt[string]  `ml:"store_centers"`             // Which cluster centers the fit keeps: 'centroid' (centroids_: each cluster's mean weighted by probabilities_), 'medoid' (medoids_: the point of each cluster with the smallest probability-weighted sum of distances to its points), 'both', or None (neither). One of 'centroid', 'medoid', 'both'. Default: None.
 	Copy                    Opt[Value]   `ml:"copy"`                      // Accepted for scikit-learn compatibility: the fit never writes into X, so copying it changes nothing. Default: 'warn'.
 	PredictionData          Opt[bool]    `ml:"prediction_data"`           // Keep the condensed tree and build prediction data during `fit`. Default: False.
+	GenMinSpanTree          Opt[bool]    `ml:"gen_min_span_tree"`         // Keep the minimum spanning tree of the mutual reachability graph that the fit builds, as minimum_spanning_tree_ (the hdbscan package's parameter). The tree is the one the clustering is computed from; keeping it costs n - 1 edges and no extra computation. Default: False.
 	NumericMode             Opt[string]  `ml:"numeric_mode"`              // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device                  Opt[string]  `ml:"device"`                    // Where the model is fitted: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 	Devices                 Opt[Value]   `ml:"devices"`                   // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
@@ -14553,6 +14095,11 @@ func (e *HDBSCAN) Medoids() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "medoids_")
 }
 
+// MinimumSpanningTree returns the fitted attribute minimum_spanning_tree_: The minimum spanning tree of the mutual reachability graph the clusters were computed from (with gen_min_span_tree=True), as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values.
+func (e *HDBSCAN) MinimumSpanningTree() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "minimum_spanning_tree_")
+}
+
 // NClusters returns the fitted attribute n_clusters_: Number of clusters found.
 func (e *HDBSCAN) NClusters() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_clusters_")
@@ -14615,7 +14162,7 @@ func (e *HDBSCAN) IndexIntoChildren() ([]int32, error) {
 
 var hDBSCANFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
-var hDBSCANInfo = &estimatorInfo{name: "HDBSCAN", params: paramsOf[HDBSCANParams], wrap: wrapAs[HDBSCAN], fit: hDBSCANFitMethod, methods: []*methodInfo{hDBSCANFitMethod, hDBSCANFitPredictMethod, hDBSCANApproximatePredictMethod, hDBSCANMembershipVectorMethod, hDBSCANAllPointsMembershipVectorsMethod}, attributes: []string{"labels_", "core_distances_", "probabilities_", "centroids_", "medoids_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_"}}
+var hDBSCANInfo = &estimatorInfo{name: "HDBSCAN", params: paramsOf[HDBSCANParams], wrap: wrapAs[HDBSCAN], fit: hDBSCANFitMethod, methods: []*methodInfo{hDBSCANFitMethod, hDBSCANFitPredictMethod, hDBSCANApproximatePredictMethod, hDBSCANMembershipVectorMethod, hDBSCANAllPointsMembershipVectorsMethod}, attributes: []string{"labels_", "core_distances_", "probabilities_", "centroids_", "medoids_", "minimum_spanning_tree_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_"}}
 
 // AgglomerativeClustering is Hierarchical clustering by merging the closest pairs of clusters.
 //
@@ -15694,14 +15241,18 @@ type LanguageModelTrainer struct {
 	cloner[LanguageModelTrainer]
 }
 type LanguageModelTrainerParams struct {
-	Lr          Opt[float64]   `ml:"lr"`           // AdamW learning rate. Default: 0.001.
-	Betas       Opt[[]float64] `ml:"betas"`        // AdamW moment decay rates, each in [0, 1) in float32. Default: (0.9, 0.999).
-	Eps         Opt[float64]   `ml:"eps"`          // AdamW epsilon (> 0). Default: 1e-08.
-	WeightDecay Opt[float64]   `ml:"weight_decay"` // AdamW decoupled weight decay (>= 0). Default: 0.01.
-	Shape       Opt[Estimator] `ml:"shape"`        // Model dimensions (a LanguageModelConfig); None uses the defaults. Default: None.
-	Resident    Opt[bool]      `ml:"resident"`     // Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Default: None.
-	StepResult  Opt[string]    `ml:"step_result"`  // What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). One of 'full', 'lean'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the trainer runs: None this library's column; another column is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+	Lr            Opt[float64]   `ml:"lr"`             // AdamW learning rate. Default: 0.001.
+	Betas         Opt[[]float64] `ml:"betas"`          // AdamW moment decay rates, each in [0, 1) in float32. Default: (0.9, 0.999).
+	Eps           Opt[float64]   `ml:"eps"`            // AdamW epsilon (> 0). Default: 1e-08.
+	WeightDecay   Opt[float64]   `ml:"weight_decay"`   // AdamW decoupled weight decay (>= 0). Default: 0.01.
+	Shape         Opt[Estimator] `ml:"shape"`          // Model dimensions (a LanguageModelConfig); None uses the defaults. Default: None.
+	Resident      Opt[bool]      `ml:"resident"`       // Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Default: None.
+	StepResult    Opt[string]    `ml:"step_result"`    // What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). One of 'full', 'lean'. Default: None.
+	Device        Opt[string]    `ml:"device"`         // Where the trainer runs: None this library's column; another column is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+	Devices       Opt[[]float64] `ml:"devices"`        // Train on several GPUs: the device indices, distinct and nonnegative. Each step splits its ids across logical_shards shards in row order, runs the same model kernels on whichever device holds each shard, and sums the shards' gradients in a fixed order, so the shard count and order, not the number of devices, decide the result. The training state is placed on the devices once, at the first step, and kept. One device, [d], is a placement too (unlike the estimators' devices, where [0] is the ordinary path): the training session of one replica on that device, which logical_shards above 1, schedule 'offload' and the split methods (shard_gradient, apply_gradient, the folds: a cross_vendor.Worker's trainer) need; its steps go through that session and the first read after each step copies the model back once. None trains on this library's one device. Default: None.
+	LogicalShards Opt[int]       `ml:"logical_shards"` // With devices: the shards of one step (1 .. 1024). train_step's ids then hold logical_shards * batch rows; shard k is rows k * batch to (k + 1) * batch. Without devices it must stay 1. Default: 1.
+	PoolOptimizer Opt[bool]      `ml:"pool_optimizer"` // With devices: own the AdamW moments in disjoint device ranges (schedule 'replica' only); None: True for 'replica', False otherwise. Without devices it must stay None. Default: None.
+	Schedule      Opt[string]    `ml:"schedule"`       // With devices: how the model is placed: 'replica' (a resident replica per device), 'model_pool' (the decoder layers spread over the devices) or 'offload' (the state on the host, one device replaying it); fixed at construction. Without devices it must stay 'replica'. One of 'replica', 'model_pool', 'offload'. Default: 'replica'.
 }
 type LanguageModelTrainerLogitsArgs struct {
 	Lengths Opt[[]float64] `ml:"lengths"` // Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions get +0.0. Default: None.
@@ -15711,6 +15262,9 @@ type LanguageModelTrainerNextBytesArgs struct {
 }
 type LanguageModelTrainerExportGradientsArgs struct {
 	Named Opt[bool] `ml:"named"` // Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets). Default: True.
+}
+type LanguageModelTrainerFoldExportArgs struct {
+	Into Opt[*Matrix[float64]] `ml:"into"` // A float32 buffer of n_total values the total is written into. Default: None.
 }
 
 func (e *LanguageModelTrainer) bind(m *Model) {
@@ -15775,16 +15329,24 @@ var languageModelTrainerTrainStepMethod = &methodInfo{name: "train_step", op: op
 // cross-entropy is backpropagated and AdamW updates the parameters. Returns the step's loss, the
 // completed step count (step, completed_steps and next_batch_index hold the same count), and, as
 // step_result says, the per-tensor flags ('lean') or the pre-update gradient as one flat float32
-// vector ('full'). Raises TypeError for ids that are not int32 and ValueError for another shape or
-// a token id outside the vocabulary.
+// vector ('full'). With devices, ids holds logical_shards * batch rows, shape (logical_shards *
+// batch, length + 1): shard k is the rows k * batch to (k + 1) * batch, in row order; the step sums
+// the shards' gradients in shard order and returns one loss, the row-weighted mean of the shard
+// losses (each shard's loss is in shard_losses_), with step_result 'lean' and no flags. Raises
+// TypeError for ids that are not int32 and ValueError for another shape (with devices, any row
+// count but logical_shards * batch) or a token id outside the vocabulary.
 //
 // Outputs:
-//   - loss: The step's mean cross-entropy (float32, as a float).
+//   - loss: The step's mean cross-entropy (float32, as a float). With devices: the row-weighted
+//     mean of the shards' losses, sum(rows_k * loss_k) / sum(rows_k) in shard order; each shard's
+//     loss is in shard_losses_.
 //   - step: Completed steps after this one.
 //   - completed_steps: The same count.
 //   - next_batch_index: The index of the next batch (= completed_steps).
-//   - flags: Per-tensor flags (lean); empty with step_result='full'.
-//   - flat_gradients: The pre-update gradient, flat (full); empty with 'lean'.
+//   - flags: Per-tensor flags (lean); empty with step_result='full' and with devices (state_dict
+//     holds them).
+//   - flat_gradients: The pre-update gradient, flat (full); empty with 'lean' and with devices
+//     (export_gradients returns the reduced gradient).
 //
 // TrainStep returns the Python method train_step on X: its outputs by name (loss, step, completed_steps, next_batch_index, flags, flat_gradients), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LanguageModelTrainer) TrainStep(x Array, opts ...CallOption) (Outputs, error) {
@@ -15794,10 +15356,11 @@ func (e *LanguageModelTrainer) TrainStep(x Array, opts ...CallOption) (Outputs, 
 var languageModelTrainerTrainStepsMethod = &methodInfo{name: "train_steps", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
 // TrainSteps: Run n_steps training steps in one call on `ids`, an int32 array of shape (n_steps,
-// batch, length + 1), step after step as train_step would. Returns every step's loss (float32, in
-// order), the last step's loss and the completed step count, with the last step's flags or gradient
-// as step_result says. Raises TypeError for ids that are not int32 and ValueError for another
-// shape, no step, or a token id outside the vocabulary.
+// batch, length + 1), step after step as train_step would (with devices each step holds
+// logical_shards * batch rows: shape (n_steps, logical_shards * batch, length + 1)). Returns every
+// step's loss (float32, in order), the last step's loss and the completed step count, with the last
+// step's flags or gradient as step_result says. Raises TypeError for ids that are not int32 and
+// ValueError for another shape, no step, or a token id outside the vocabulary.
 //
 // Outputs:
 //   - losses: One loss per step.
@@ -15875,7 +15438,9 @@ var languageModelTrainerExportGradientsMethod = &methodInfo{name: "export_gradie
 //     registry's offsets) (default True).
 //
 // Outputs:
-//   - flat_gradients: The pre-update gradient of the last completed step.
+//   - flat_gradients: The pre-update gradient of the last completed step. With devices: the reduced
+//     gradient that step applied, the ordered sum of the shards' gradients (one vector; lane
+//     w540-p4: the old class's per-device export_gradients(rank=) is gone).
 //
 // ExportGradients returns the Python method export_gradients: its outputs by name (flat_gradients), each read once from the core's RESULT. Its keyword options: Args(LanguageModelTrainerExportGradientsArgs{...}), or Arg(name, v) by name.
 func (e *LanguageModelTrainer) ExportGradients(opts ...CallOption) (Outputs, error) {
@@ -16074,6 +15639,230 @@ func (e *LanguageModelTrainer) ExportCheckpointBinary(path string, opts ...CallO
 	return nil, nil
 }
 
+var languageModelTrainerTrainStepFromMethod = &methodInfo{name: "train_step_from", op: opPredict, fitOutput: 0, query: 41, takesY: false, noX: true, result: false}
+
+// TrainStepFrom: With devices: run one training step on batches drawn from a TokenBatches: steps
+// gives one batch index per logical shard, in shard order; the batches are gathered once and the
+// step runs as train_step does. Returns the step's loss (the row-weighted mean of the shard losses,
+// which shard_losses_ then holds) and completed_steps. Raises ValueError without devices, TypeError
+// when batches is not a TokenBatches and ValueError for a step count other than logical_shards or
+// batches of another shape.
+//
+// Keyword options (Keyword(name, value)):
+//   - batches: Batches whose batch and length match this trainer's (required).
+//   - steps: One step index per logical shard, each at least 0 (required; a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
+//
+// Outputs:
+//   - loss: The row-weighted mean of the shard losses.
+//   - completed_steps: The step now committed.
+//
+// TrainStepFrom runs the Python method train_step_from (a typed core admission: the values in Python's order, checked by the core); its outputs (loss (data), completed_steps (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *LanguageModelTrainer) TrainStepFrom(batches Estimator, steps []float64, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	return modelOf(e).callAdmit(languageModelTrainerTrainStepFromMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, append([]CallOption{Keyword("batches", Nested(batches)), Keyword("steps", VectorValue(steps))}, opts...))
+}
+
+var languageModelTrainerSetLrMethod = &methodInfo{name: "set_lr", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: true, result: false}
+
+// SetLr: With devices: set the learning rate every device uses from its next update. lr is rounded
+// to float32 and must be finite. Returns the stored float32 rate as a float. Raises ValueError
+// without devices or for a rate that is not a finite float32.
+//
+// Keyword options (Keyword(name, value)):
+//   - lr: The rate every device uses at its next update (admitted as float32) (required).
+//
+// Outputs:
+//   - lr: The float32 rate stored.
+//
+// SetLr runs the Python method set_lr (a typed core admission: the values in Python's order, checked by the core); it returns lr (data).
+func (e *LanguageModelTrainer) SetLr(lr float64, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := modelOf(e).callAdmit(languageModelTrainerSetLrMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("lr", Float(lr))}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("lr"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var languageModelTrainerShardGradientMethod = &methodInfo{name: "shard_gradient", op: opPredict, fitOutput: 0, query: 46, takesY: false, noX: true, result: false}
+
+// ShardGradient: With devices: one logical shard's loss and gradient from the current state, with
+// no update: the building block of a cross-vendor worker, which computes its own shards and sends
+// the gradients to the coordinator's fold. ids is the shard's int32 microbatch of shape (batch,
+// length + 1). Returns loss (a float) and gradient (n_total float32 values, written into a given
+// target in place). Needs devices of one device, pool_optimizer=False and schedule 'replica';
+// raises otherwise.
+//
+// Arrays:
+//   - ids: int32[batch, length + 1].
+//
+// Outputs:
+//   - loss: The shard's loss.
+//   - gradient: The shard's gradient, n_total float32 values.
+//
+// ShardGradient runs the Python method shard_gradient (a typed core admission: the values in Python's order, checked by the core); its outputs (loss (data), gradient (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *LanguageModelTrainer) ShardGradient(ids Array, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := []Array{ids}, []string(nil)
+	return modelOf(e).callAdmit(languageModelTrainerShardGradientMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
+var languageModelTrainerApplyGradientMethod = &methodInfo{name: "apply_gradient", op: opPredict, fitOutput: 0, query: 47, takesY: false, noX: true, result: false}
+
+// ApplyGradient: With devices: update the model with a folded gradient and commit the step: total
+// is the float32 ordered fold of every logical shard's gradient, n_total values. Returns
+// completed_steps, the step now committed. Needs the one-device 'replica' trainer of
+// shard_gradient; raises otherwise, and ValueError for a total of another size.
+//
+// Arrays:
+//   - total: float32[n_total]: the ordered fold of every shard's gradient
+//     (cross_vendor.ordered_fold).
+//
+// Outputs:
+//   - completed_steps: The step now committed.
+//
+// ApplyGradient runs the Python method apply_gradient (a typed core admission: the values in Python's order, checked by the core); it returns completed_steps (data).
+func (e *LanguageModelTrainer) ApplyGradient(total Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{total}, []string(nil)
+	r, err := modelOf(e).callAdmit(languageModelTrainerApplyGradientMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("completed_steps"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var languageModelTrainerFoldResetMethod = &methodInfo{name: "fold_reset", op: opPredict, fitOutput: 0, query: 48, takesY: false, noX: true, result: false}
+
+// FoldReset: With devices: start a gradient fold on the device for the chained protocol: the fold
+// begins from prefix (the float32 fold of the shards before this worker's block, n_total values) or
+// empty without it. Returns None. Needs the one-device 'replica' trainer of shard_gradient.
+//
+// Arrays:
+//   - prefix: An already folded run of the shards before this worker's block; none: empty.
+//
+// Outputs:
+//   - result: Nothing (Python's None).
+//
+// FoldReset runs the Python method fold_reset (a typed core admission: the values in Python's order, checked by the core).
+func (e *LanguageModelTrainer) FoldReset(prefix Array, opts ...CallOption) error {
+	arrs_, keys_ := []Array{prefix}, []string(nil)
+	_, err := modelOf(e).callAdmit(languageModelTrainerFoldResetMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
+var languageModelTrainerShardGradientFoldMethod = &methodInfo{name: "shard_gradient_fold", op: opPredict, fitOutput: 0, query: 49, takesY: false, noX: true, result: false}
+
+// ShardGradientFold: With devices: compute one logical shard's gradient from the current state, as
+// shard_gradient does, and add it to the device fold in order instead of returning it. ids is the
+// shard's int32 microbatch of shape (batch, length + 1). Returns the shard's loss as a float. Needs
+// the one-device 'replica' trainer of shard_gradient.
+//
+// Arrays:
+//   - ids: int32[batch, length + 1].
+//
+// Outputs:
+//   - loss: The shard's loss.
+//
+// ShardGradientFold runs the Python method shard_gradient_fold (a typed core admission: the values in Python's order, checked by the core); it returns loss (data).
+func (e *LanguageModelTrainer) ShardGradientFold(ids Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{ids}, []string(nil)
+	r, err := modelOf(e).callAdmit(languageModelTrainerShardGradientFoldMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("loss"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var languageModelTrainerFoldAddMethod = &methodInfo{name: "fold_add", op: opPredict, fitOutput: 0, query: 50, takesY: false, noX: true, result: false}
+
+// FoldAdd: With devices: add a given gradient (float32, n_total values) to the device fold, after
+// what it holds. Returns None. Raises ValueError without a gradient or for one of another size;
+// needs the one-device 'replica' trainer of shard_gradient.
+//
+// Arrays:
+//   - gradient: float32[n_total]: the gradient to add.
+//
+// Outputs:
+//   - result: Nothing (Python's None).
+//
+// FoldAdd runs the Python method fold_add (a typed core admission: the values in Python's order, checked by the core).
+func (e *LanguageModelTrainer) FoldAdd(gradient Array, opts ...CallOption) error {
+	arrs_, keys_ := []Array{gradient}, []string(nil)
+	_, err := modelOf(e).callAdmit(languageModelTrainerFoldAddMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
+var languageModelTrainerFoldExportMethod = &methodInfo{name: "fold_export", op: opPredict, fitOutput: 0, query: 51, takesY: false, noX: true, result: false, args: argsOf[LanguageModelTrainerFoldExportArgs]}
+
+// FoldExport: With devices: the device fold's total: n_total float32 values, written into a given
+// target in place or returned. Needs the one-device 'replica' trainer of shard_gradient.
+//
+// Keyword options (Keyword(name, value)):
+//   - into: A float32 buffer of n_total values the total is written into (default None).
+//
+// Outputs:
+//   - total: The device fold's total.
+//
+// FoldExport runs the Python method fold_export (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(LanguageModelTrainerFoldExportArgs{...}), or Arg(name, v) by name; it returns total (data).
+func (e *LanguageModelTrainer) FoldExport(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := modelOf(e).callAdmit(languageModelTrainerFoldExportMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("total"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var languageModelTrainerOptimizerOwnershipMethod = &methodInfo{name: "optimizer_ownership", op: opPredict, fitOutput: 0, query: 52, takesY: false, noX: true, result: false}
+
+// OptimizerOwnership: With devices: which device holds which part of the optimizer state: ownership
+// has one row per owner (the device index, then the owner's record words) and fields names the
+// columns (in Python, a list of dicts). Raises NotImplementedError with schedule 'offload', whose
+// optimizer state lives on the host.
+//
+// Outputs:
+//   - ownership: One row per owner: the device index, then the record's words.
+//   - fields: The columns' names (Python's dict keys).
+//
+// OptimizerOwnership runs the Python method optimizer_ownership (a typed core admission: the values in Python's order, checked by the core); its outputs (ownership (data), fields (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *LanguageModelTrainer) OptimizerOwnership(opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	return modelOf(e).callAdmit(languageModelTrainerOptimizerOwnershipMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
+var languageModelTrainerModelOwnershipMethod = &methodInfo{name: "model_ownership", op: opPredict, fitOutput: 0, query: 53, takesY: false, noX: true, result: false}
+
+// ModelOwnership: With devices: which device owns which decoder layers with schedule 'model_pool':
+// ownership has one row per owner (the device index, then the owner's record words) and fields
+// names the columns (in Python, a list of dicts). Raises ValueError with any other schedule.
+//
+// Outputs:
+//   - ownership: One row per owner: the device index, then the record's words.
+//   - fields: The columns' names (Python's dict keys).
+//
+// ModelOwnership runs the Python method model_ownership (a typed core admission: the values in Python's order, checked by the core); its outputs (ownership (data), fields (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *LanguageModelTrainer) ModelOwnership(opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	return modelOf(e).callAdmit(languageModelTrainerModelOwnershipMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
+// ShardLosses returns the fitted attribute shard_losses_: With devices: each logical shard's loss of the last training step, in shard order (train_step's loss is their row-weighted mean). Absent without devices and before the first step.
+func (e *LanguageModelTrainer) ShardLosses() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "shard_losses_")
+}
+
 // Profile returns the fitted attribute profile: The name of the arithmetic profile this library's binding computes.
 func (e *LanguageModelTrainer) Profile() (string, error) {
 	return attributeText(modelOf(e), "profile")
@@ -16106,7 +15895,7 @@ func (e *LanguageModelTrainer) DataSchedule() (JSON, error) {
 
 var languageModelTrainerCloseMethod = &methodInfo{name: "close", op: opTransform, fitOutput: 0, query: 8, takesY: false, noX: true, result: false, self: true}
 
-var languageModelTrainerInfo = &estimatorInfo{name: "LanguageModelTrainer", params: paramsOf[LanguageModelTrainerParams], wrap: wrapAs[LanguageModelTrainer], fit: nil, methods: []*methodInfo{languageModelTrainerLossBitsMethod, languageModelTrainerParametersSha256Method, languageModelTrainerTrainStepMethod, languageModelTrainerTrainStepsMethod, languageModelTrainerEvaluateMethod, languageModelTrainerLogitsMethod, languageModelTrainerNextBytesMethod, languageModelTrainerExportGradientsMethod, languageModelTrainerExportStateMethod, languageModelTrainerStateDictMethod, languageModelTrainerCloseMethod, languageModelTrainerAttentionStageReportMethod, languageModelTrainerRunMetadataMethod, languageModelTrainerLoadParametersMethod, languageModelTrainerLoadStateDictMethod, languageModelTrainerSaveCheckpointMethod, languageModelTrainerExportCheckpointMethod, languageModelTrainerExportCheckpointBinaryMethod}, attributes: []string{"profile", "weight_format", "shape", "step_", "parameters_", "data_schedule"}}
+var languageModelTrainerInfo = &estimatorInfo{name: "LanguageModelTrainer", params: paramsOf[LanguageModelTrainerParams], wrap: wrapAs[LanguageModelTrainer], fit: nil, methods: []*methodInfo{languageModelTrainerLossBitsMethod, languageModelTrainerParametersSha256Method, languageModelTrainerTrainStepMethod, languageModelTrainerTrainStepsMethod, languageModelTrainerEvaluateMethod, languageModelTrainerLogitsMethod, languageModelTrainerNextBytesMethod, languageModelTrainerExportGradientsMethod, languageModelTrainerExportStateMethod, languageModelTrainerStateDictMethod, languageModelTrainerCloseMethod, languageModelTrainerAttentionStageReportMethod, languageModelTrainerRunMetadataMethod, languageModelTrainerLoadParametersMethod, languageModelTrainerLoadStateDictMethod, languageModelTrainerSaveCheckpointMethod, languageModelTrainerExportCheckpointMethod, languageModelTrainerExportCheckpointBinaryMethod, languageModelTrainerTrainStepFromMethod, languageModelTrainerSetLrMethod, languageModelTrainerShardGradientMethod, languageModelTrainerApplyGradientMethod, languageModelTrainerFoldResetMethod, languageModelTrainerShardGradientFoldMethod, languageModelTrainerFoldAddMethod, languageModelTrainerFoldExportMethod, languageModelTrainerOptimizerOwnershipMethod, languageModelTrainerModelOwnershipMethod}, attributes: []string{"shard_losses_", "profile", "weight_format", "shape", "step_", "parameters_", "data_schedule"}}
 
 // CausalLM is A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams.
 //
@@ -16116,10 +15905,11 @@ type CausalLM struct {
 	cloner[CausalLM]
 }
 type CausalLMParams struct {
-	WeightFormat   Opt[string] `ml:"weight_format"`   // 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused. Default: 'float32'.
-	MaxPositions   Opt[int]    `ml:"max_positions"`   // The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model. Default: None.
-	Device         Opt[string] `ml:"device"`          // None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
-	NumericProfile Opt[Value]  `ml:"numeric_profile"` // The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form. Default: None.
+	WeightFormat   Opt[string]    `ml:"weight_format"`   // 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused. Default: 'float32'.
+	MaxPositions   Opt[int]       `ml:"max_positions"`   // The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model. Default: None.
+	Device         Opt[string]    `ml:"device"`          // None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+	NumericProfile Opt[Value]     `ml:"numeric_profile"` // The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form. Default: None.
+	Devices        Opt[[]float64] `ml:"devices"`         // Place the model's LAYERS on GPUs (model parallelism, not data shards): one device index per layer of the checkpoint, in layer order, repeats allowed (on Apple every index is 0). Each layer's weights and caches live on its device and the hidden activations pass from one device to the next through host memory; the embedding runs with the first layer's device and the norm and head with the last. The outputs, states and digest are the one-device model's. A list always places the layers, every index 0 included: generate(resident=True) is then refused and decoding runs layer by layer, which is slower than the resident decode of a model on one device (a layer list is a placement, not the estimators' devices, where [0] is the ordinary path; verify judges this one-GPU placement against the plain model). None: every layer on this library's device. A CPU library takes the list as a partition of the layers and runs them on the host. Default: None.
 }
 type CausalLMForwardArgs struct {
 	State Opt[Estimator] `ml:"state"` // A state updated in place; None: the sequence starts from fresh caches. Default: None.
@@ -16709,613 +16499,6 @@ func (e *CausalLM) UnusedNames() (JSON, error) { return attributeJSON(modelOf(e)
 func (e *CausalLM) Config() (JSON, error) { return attributeJSON(modelOf(e), "config") }
 
 var causalLMInfo = &estimatorInfo{name: "CausalLM", params: paramsOf[CausalLMParams], wrap: wrapAs[CausalLM], fit: nil, methods: []*methodInfo{causalLMForwardMethod, causalLMStepMethod, causalLMAllocateStateMethod, causalLMResetStateMethod, causalLMGenerateMethod, causalLMStreamMethod, causalLMGenerateTextMethod, causalLMStreamTextMethod, causalLMResumeGenerationMethod, causalLMStateDictMethod, causalLMParametersMethod, causalLMNamedParametersMethod, causalLMLoadStateDictMethod, causalLMVendorUsedMethod, causalLMNumericModeUsedMethod, causalLMCheckMethod, causalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
-
-// ParallelCausalLM is Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim).
-//
-// Make it with NewParallelCausalLM; its parameters are the fields of ParallelCausalLMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreParallelCausalLM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ParallelCausalLM (no LoadParallelCausalLM): its MarshalBinary and WriteFile are refused in the core's words.
-type ParallelCausalLM struct {
-	*Model
-	cloner[ParallelCausalLM]
-}
-type ParallelCausalLMParams struct {
-	WeightFormat   Opt[string] `ml:"weight_format"`   // 'float32', 'bfloat16' or 'int8'. Default: 'float32'.
-	MaxPositions   Opt[int]    `ml:"max_positions"`   // As CausalLM's. Default: None.
-	NumericProfile Opt[Value]  `ml:"numeric_profile"` // As CausalLM's (a preset name or a per-part dict). Default: None.
-}
-type ParallelCausalLMForwardArgs struct {
-	State Opt[Estimator] `ml:"state"` // A state updated in place; None: the sequence starts from fresh caches. Default: None.
-}
-type ParallelCausalLMGenerateArgs struct {
-	Greedy      Opt[bool]    `ml:"greedy"`       // True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed. Default: True.
-	Seed        Opt[Value]   `ml:"seed"`         // An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-	Temperature Opt[float64] `ml:"temperature"`  // Applied before top-k, then top-p. Default: 1.0.
-	TopK        Opt[int]     `ml:"top_k"`        // 0: no top-k cut. Default: 0.
-	TopP        Opt[float64] `ml:"top_p"`        // Nucleus mass in (0, 1]. Default: 1.0.
-	EosTokenId  Opt[Value]   `ml:"eos_token_id"` // One id or a sequence of ids; finished rows are padded. Default: None.
-	PadTokenId  Opt[int]     `ml:"pad_token_id"` // None: the first EOS id, or zero. Default: None.
-	Resident    Opt[bool]    `ml:"resident"`     // True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default. Default: False.
-}
-type ParallelCausalLMStreamArgs struct {
-	Greedy      Opt[bool]    `ml:"greedy"`       // True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed. Default: True.
-	Seed        Opt[Value]   `ml:"seed"`         // An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-	Temperature Opt[float64] `ml:"temperature"`  // Applied before top-k, then top-p. Default: 1.0.
-	TopK        Opt[int]     `ml:"top_k"`        // 0: no top-k cut. Default: 0.
-	TopP        Opt[float64] `ml:"top_p"`        // Nucleus mass in (0, 1]. Default: 1.0.
-	EosTokenId  Opt[Value]   `ml:"eos_token_id"` // One id or a sequence of ids; finished rows are padded. Default: None.
-	PadTokenId  Opt[int]     `ml:"pad_token_id"` // None: the first EOS id, or zero. Default: None.
-}
-type ParallelCausalLMGenerateTextArgs struct {
-	Greedy      Opt[bool]    `ml:"greedy"`       // True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed. Default: True.
-	Seed        Opt[Value]   `ml:"seed"`         // An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-	Temperature Opt[float64] `ml:"temperature"`  // Applied before top-k, then top-p. Default: 1.0.
-	TopK        Opt[int]     `ml:"top_k"`        // 0: no top-k cut. Default: 0.
-	TopP        Opt[float64] `ml:"top_p"`        // Nucleus mass in (0, 1]. Default: 1.0.
-	EosTokenId  Opt[Value]   `ml:"eos_token_id"` // One id or a sequence of ids; finished rows are padded. Default: None.
-	PadTokenId  Opt[int]     `ml:"pad_token_id"` // None: the first EOS id, or zero. Default: None.
-}
-type ParallelCausalLMStreamTextArgs struct {
-	Greedy      Opt[bool]    `ml:"greedy"`       // True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed. Default: True.
-	Seed        Opt[Value]   `ml:"seed"`         // An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-	Temperature Opt[float64] `ml:"temperature"`  // Applied before top-k, then top-p. Default: 1.0.
-	TopK        Opt[int]     `ml:"top_k"`        // 0: no top-k cut. Default: 0.
-	TopP        Opt[float64] `ml:"top_p"`        // Nucleus mass in (0, 1]. Default: 1.0.
-	EosTokenId  Opt[Value]   `ml:"eos_token_id"` // One id or a sequence of ids; finished rows are padded. Default: None.
-	PadTokenId  Opt[int]     `ml:"pad_token_id"` // None: the first EOS id, or zero. Default: None.
-}
-type ParallelCausalLMResumeGenerationArgs struct {
-	Tokenizer Opt[Estimator] `ml:"tokenizer"` // The tokenizer of a text checkpoint. Default: None.
-}
-type ParallelCausalLMCheckArgs struct {
-	Method Opt[string] `ml:"method"` // The method to check. Default: None.
-}
-
-func (e *ParallelCausalLM) bind(m *Model) {
-	*e = ParallelCausalLM{m, cloner[ParallelCausalLM]{m}}
-}
-
-// NewParallelCausalLM makes a ParallelCausalLM from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewParallelCausalLM(weights map[string]Array, plan Estimator, layerDevices []float64, p ParallelCausalLMParams, more ...Option) (*ParallelCausalLM, error) {
-	o_, err_ := givenOptions(p, more)
-	if err_ != nil {
-		return nil, err_
-	}
-	arrs_, keys_ := namedArrays(weights)
-	m_, err_ := newModelBlock("ParallelCausalLM", append([]Option{With("plan", Nested(plan)), With("layer_devices", Numbers(layerDevices...))}, o_...), keys_, arrs_, nil)
-	if err_ != nil {
-		return nil, err_
-	}
-	return wrapped[ParallelCausalLM](parallelCausalLMInfo, m_, nil)
-}
-
-var RestoreParallelCausalLM = restoreOf[ParallelCausalLM](parallelCausalLMInfo)
-
-var parallelCausalLMForwardMethod = &methodInfo{name: "forward", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[ParallelCausalLMForwardArgs]}
-
-// Forward: Run the model over `ids`, an integer array of shape (B, L) of token ids, and return the
-// float32 logits of shape (B, L, vocab_size): row b, position t holds the scores of the token after
-// ids[b, t]. Without state the sequences start from fresh caches; with a CausalLMState the ids
-// continue the sequences it holds and the state is updated in place (its capacity must hold the new
-// positions). Raises an error for ids of another rank or outside the vocabulary.
-//
-// Arrays:
-//   - ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and
-//     stream); each id below the vocabulary size.
-//
-// Keyword options (Keyword(name, value)):
-//   - state: A state updated in place; None: the sequence starts from fresh caches (default None).
-//
-// Outputs:
-//   - logits: (B, L, vocabulary) logits.
-//
-// Forward runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelCausalLMForwardArgs{...}), or Arg(name, v) by name; it returns logits (data).
-func (e *ParallelCausalLM) Forward(ids Array, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{ids}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMForwardMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("logits"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelCausalLMStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: false}
-
-// Step: Feed one token per sequence and return the next-token logits: `ids` holds one id per row,
-// of shape (B,) or (B, 1), the state (required) is advanced by one position in place, and the
-// result is float32 of shape (B, vocab_size). Raises an error when the sequence would exceed the
-// state's capacity or the model's max_positions.
-//
-// Arrays:
-//   - ids: The next token ids, read after the ids the state holds: a vector with one id per row, or
-//     a (batch, length) matrix.
-//
-// Keyword options (Keyword(name, value)):
-//   - state: The state, updated in place (required).
-//
-// Outputs:
-//   - logits: (B, vocabulary) logits of one token per row.
-//
-// Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core); it returns logits (data).
-func (e *ParallelCausalLM) Step(ids Array, state Estimator, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{ids}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMStepMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("state", Nested(state))}, opts...))
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("logits"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelCausalLMAllocateStateMethod = &methodInfo{name: "allocate_state", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
-
-// AllocateState: A new, empty decode state for this model: caches for batch_size sequences of up to
-// max_tokens positions each (attention keys and values for a transformer, the recurrent states for
-// a Mamba model). forward and step read and update it. Raises TypeError when batch_size or
-// max_tokens is not an integer, and an error when either is not positive or max_tokens exceeds
-// max_positions.
-//
-// Keyword options (Keyword(name, value)):
-//   - batch_size: Number of sequences the state holds (required).
-//   - max_tokens: Number of positions (tokens) each sequence can hold (required).
-//
-// Outputs:
-//   - state: Fresh caches (a new state the caller frees; it holds its model: a model freed first is
-//     freed with its last state or stream, C_LIBRARY_NN_SURFACE.md 3.3).
-//
-// AllocateState runs the Python method allocate_state (a typed core admission: the values in Python's order, checked by the core); it returns state (state).
-func (e *ParallelCausalLM) AllocateState(batchSize int, maxTokens int, opts ...CallOption) (Estimator, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMAllocateStateMethod, arrs_, keys_, []admitOut{{kind: "state", class: "CausalLMState"}}, append([]CallOption{Keyword("batch_size", Int(int64(batchSize))), Keyword("max_tokens", Int(int64(maxTokens)))}, opts...))
-	if err != nil {
-		return nil, err
-	}
-	return r.States[0], nil
-}
-
-var parallelCausalLMResetStateMethod = &methodInfo{name: "reset_state", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: false}
-
-// ResetState: Empty a decode state in place so its sequences start again from position 0, keeping
-// its batch size and capacity. Returns the same state.
-//
-// Keyword options (Keyword(name, value)):
-//   - state: The state, reset in place (same batch size and capacity) (required).
-//
-// Outputs:
-//   - none: Python returns the same state object; the C caller keeps its handle.
-//
-// ResetState runs the Python method reset_state (a typed core admission: the values in Python's order, checked by the core).
-func (e *ParallelCausalLM) ResetState(state Estimator, opts ...CallOption) error {
-	arrs_, keys_ := []Array{}, []string(nil)
-	_, err := modelOf(e).callAdmit(parallelCausalLMResetStateMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("state", Nested(state))}, opts...))
-	return err
-}
-
-var parallelCausalLMGenerateMethod = &methodInfo{name: "generate", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: false, args: argsOf[ParallelCausalLMGenerateArgs]}
-
-// Generate: Continue each row of the prompt `ids` (shape (B, L)) by up to max_new_tokens tokens and
-// return int32 ids of shape (B, L + n): the prompt followed by the continuation. With greedy=True
-// each token is the most likely one (ties to the lowest id); with greedy=False it is sampled with
-// seed (required), after temperature, then top_k, then top_p. A row that produces an id of
-// eos_token_id stops and is padded with pad_token_id; generation ends when every row has stopped.
-// The same seed gives the same ids.
-//
-// Arrays:
-//   - ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and
-//     stream); each id below the vocabulary size.
-//
-// Keyword options (Keyword(name, value)):
-//   - max_new_tokens: At most this many new ids per row (required).
-//   - greedy: True takes the most likely id at each step (ties to the lowest id); False samples,
-//     which needs a seed (default True).
-//   - seed: An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its
-//     decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default None).
-//   - temperature: Applied before top-k, then top-p (default 1.0).
-//   - top_k: 0: no top-k cut (default 0).
-//   - top_p: Nucleus mass in (0, 1] (default 1.0).
-//   - eos_token_id: One id or a sequence of ids; finished rows are padded (default None).
-//   - pad_token_id: None: the first EOS id, or zero (default None).
-//   - resident: True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as
-//     the default (default False).
-//
-// Outputs:
-//   - ids: (B, L + n): the prompt then up to max_new_tokens continuation ids.
-//
-// Generate runs the Python method generate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelCausalLMGenerateArgs{...}), or Arg(name, v) by name; it returns ids (data).
-func (e *ParallelCausalLM) Generate(ids Array, maxNewTokens int, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{ids}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMGenerateMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("max_new_tokens", Int(int64(maxNewTokens)))}, opts...))
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("ids"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelCausalLMStreamMethod = &methodInfo{name: "stream", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: false, args: argsOf[ParallelCausalLMStreamArgs]}
-
-// Stream: Start the continuation generate would make for the prompt `ids`, with the same options,
-// as a GenerationStream: each read(n) returns up to n more ids per row, and the ids do not depend
-// on how the reads are sized. The stream holds the model; the model cannot load new weights while
-// it generates.
-//
-// Arrays:
-//   - ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and
-//     stream); each id below the vocabulary size.
-//
-// Keyword options (Keyword(name, value)):
-//   - max_new_tokens: At most this many new ids per row (required).
-//   - greedy: True takes the most likely id at each step (ties to the lowest id); False samples,
-//     which needs a seed (default True).
-//   - seed: An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its
-//     decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default None).
-//   - temperature: Applied before top-k, then top-p (default 1.0).
-//   - top_k: 0: no top-k cut (default 0).
-//   - top_p: Nucleus mass in (0, 1] (default 1.0).
-//   - eos_token_id: One id or a sequence of ids; finished rows are padded (default None).
-//   - pad_token_id: None: the first EOS id, or zero (default None).
-//
-// Outputs:
-//   - stream: A continuation read by read(n); read size does not change sampled ids (a new state
-//     the caller frees; it holds its model).
-//
-// Stream runs the Python method stream (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelCausalLMStreamArgs{...}), or Arg(name, v) by name; it returns stream (state).
-func (e *ParallelCausalLM) Stream(ids Array, maxNewTokens int, opts ...CallOption) (Estimator, error) {
-	arrs_, keys_ := []Array{ids}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMStreamMethod, arrs_, keys_, []admitOut{{kind: "state", class: "GenerationStream"}}, append([]CallOption{Keyword("max_new_tokens", Int(int64(maxNewTokens)))}, opts...))
-	if err != nil {
-		return nil, err
-	}
-	return r.States[0], nil
-}
-
-var parallelCausalLMGenerateTextMethod = &methodInfo{name: "generate_text", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: false, args: argsOf[ParallelCausalLMGenerateTextArgs]}
-
-// GenerateText: Continue a text prompt: `text` is encoded with `tokenizer` (with its template),
-// continued as generate does with the same options, and the new ids are decoded back to text,
-// end-of-sequence ids left out. Returns the continuation as a str (without the prompt).
-//
-// Keyword options (Keyword(name, value)):
-//   - text: The prompt text (encoded with the tokenizer's template) (required).
-//   - max_new_tokens: At most this many new ids (required).
-//   - tokenizer: A models.Tokenizer loaded for this checkpoint (required).
-//   - greedy: True takes the most likely id at each step (ties to the lowest id); False samples,
-//     which needs a seed (default True).
-//   - seed: An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its
-//     decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default None).
-//   - temperature: Applied before top-k, then top-p (default 1.0).
-//   - top_k: 0: no top-k cut (default 0).
-//   - top_p: Nucleus mass in (0, 1] (default 1.0).
-//   - eos_token_id: One id or a sequence of ids; finished rows are padded (default None).
-//   - pad_token_id: None: the first EOS id, or zero (default None).
-//
-// Outputs:
-//   - text: The decoded continuation, EOS ids excluded.
-//
-// GenerateText runs the Python method generate_text (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelCausalLMGenerateTextArgs{...}), or Arg(name, v) by name; it returns text (data).
-func (e *ParallelCausalLM) GenerateText(text string, maxNewTokens int, tokenizer Estimator, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMGenerateTextMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("text", Str(text)), Keyword("max_new_tokens", Int(int64(maxNewTokens))), Keyword("tokenizer", Nested(tokenizer))}, opts...))
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("text"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelCausalLMStreamTextMethod = &methodInfo{name: "stream_text", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false, args: argsOf[ParallelCausalLMStreamTextArgs]}
-
-// StreamText: Start the continuation generate_text would make for `text`, as a GenerationStream:
-// each read(n) consumes up to n more tokens and returns the whole decoded continuation so far as a
-// str, holding back the bytes of a character not yet complete. The stream holds the model and the
-// tokenizer.
-//
-// Keyword options (Keyword(name, value)):
-//   - text: The prompt text (encoded with the tokenizer's template) (required).
-//   - max_new_tokens: At most this many new ids (required).
-//   - tokenizer: A models.Tokenizer loaded for this checkpoint; held by the stream (required).
-//   - greedy: True takes the most likely id at each step (ties to the lowest id); False samples,
-//     which needs a seed (default True).
-//   - seed: An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its
-//     decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-//     repeated calls differ in a reproducible sequence (default None).
-//   - temperature: Applied before top-k, then top-p (default 1.0).
-//   - top_k: 0: no top-k cut (default 0).
-//   - top_p: Nucleus mass in (0, 1] (default 1.0).
-//   - eos_token_id: One id or a sequence of ids; finished rows are padded (default None).
-//   - pad_token_id: None: the first EOS id, or zero (default None).
-//
-// Outputs:
-//   - stream: A text continuation: read(n) consumes at most n tokens and answers the complete UTF-8
-//     text so far (a new state the caller frees; it holds its model, and its tokenizer through the
-//     param's "keep").
-//
-// StreamText runs the Python method stream_text (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelCausalLMStreamTextArgs{...}), or Arg(name, v) by name; it returns stream (state).
-func (e *ParallelCausalLM) StreamText(text string, maxNewTokens int, tokenizer Estimator, opts ...CallOption) (Estimator, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMStreamTextMethod, arrs_, keys_, []admitOut{{kind: "state", class: "GenerationStream"}}, append([]CallOption{Keyword("text", Str(text)), Keyword("max_new_tokens", Int(int64(maxNewTokens))), Keyword("tokenizer", Nested(tokenizer))}, opts...))
-	if err != nil {
-		return nil, err
-	}
-	return r.States[0], nil
-}
-
-var parallelCausalLMResumeGenerationMethod = &methodInfo{name: "resume_generation", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false, args: argsOf[ParallelCausalLMResumeGenerationArgs]}
-
-// ResumeGeneration: Resume a generation from `checkpoint`, the dict GenerationStream.state_dict()
-// returned: a new GenerationStream that continues with exactly the ids the original stream would
-// have produced. A text stream's checkpoint also needs its tokenizer. The checkpoint's checksum and
-// its model are checked first; a checkpoint of another model or a damaged one raises an error.
-//
-// Arrays:
-//   - checkpoint: The checkpoint's arrays by name, as a generation stream's state_dict gives them
-//     (prompt, current, lengths, finished, layers.<i>.<attribute>, ...).
-//
-// Keyword options (Keyword(name, value)):
-//   - tokenizer: The tokenizer of a text checkpoint (default None).
-//
-// Outputs:
-//   - stream: The resumed continuation (a new state the caller frees; it holds its model, and a
-//     text checkpoint's tokenizer).
-//
-// ResumeGeneration runs the Python method resume_generation (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelCausalLMResumeGenerationArgs{...}), or Arg(name, v) by name; it returns stream (state).
-func (e *ParallelCausalLM) ResumeGeneration(checkpoint map[string]Array, opts ...CallOption) (Estimator, error) {
-	arrs_, keys_ := namedArrays(checkpoint)
-	r, err := modelOf(e).callAdmit(parallelCausalLMResumeGenerationMethod, arrs_, keys_, []admitOut{{kind: "state", class: "GenerationStream"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	return r.States[0], nil
-}
-
-var parallelCausalLMStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 9, takesY: false, noX: true, result: false}
-
-// StateDict: The model's weights as a dict from checkpoint name to a float32 array (a copy), in the
-// plan's checkpoint order; load_state_dict takes the same dict back.
-//
-// Outputs:
-//   - names: The checkpoint names in order; then one F32 field per tensor, named by its checkpoint
-//     name (copies).
-//
-// StateDict runs the Python method state_dict (a typed core admission: the values in Python's order, checked by the core); it returns names (data).
-func (e *ParallelCausalLM) StateDict(opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMStateDictMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("names"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelCausalLMParametersMethod = &methodInfo{name: "parameters", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: true, result: false}
-
-// Parameters: The model's weight tensors as float32 arrays (copies), in the plan's checkpoint
-// order, without their names.
-//
-// Outputs:
-//   - names: As state_dict: the arrays in checkpoint order (the C library hands copies).
-//
-// Parameters runs the Python method parameters (a typed core admission: the values in Python's order, checked by the core); it returns names (data).
-func (e *ParallelCausalLM) Parameters(opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMParametersMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("names"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelCausalLMNamedParametersMethod = &methodInfo{name: "named_parameters", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: true, result: false}
-
-// NamedParameters: The model's weights as (checkpoint name, float32 array) pairs (copies), in the
-// plan's checkpoint order.
-//
-// Outputs:
-//   - names: As state_dict: (checkpoint name, array) pairs in order.
-//
-// NamedParameters runs the Python method named_parameters (a typed core admission: the values in Python's order, checked by the core); it returns names (data).
-func (e *ParallelCausalLM) NamedParameters(opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMNamedParametersMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("names"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelCausalLMLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: false}
-
-// LoadStateDict: Replace the model's weights with `state_dict`, a dict from checkpoint name to
-// float32 array holding exactly the names of checkpoint_names, each in its shape. All or nothing: a
-// missing or unexpected name, a tensor that is not float32 or of another shape raises an error and
-// leaves the model unchanged. Refused while a stream of the model is generating. Returns None.
-//
-// Outputs:
-//   - none: All or nothing: a refused load leaves the model unchanged.
-//
-// LoadStateDict runs the Python method load_state_dict (a typed core admission: the values in Python's order, checked by the core).
-func (e *ParallelCausalLM) LoadStateDict(opts ...CallOption) error {
-	arrs_, keys_ := []Array{}, []string(nil)
-	_, err := modelOf(e).callAdmit(parallelCausalLMLoadStateDictMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
-	return err
-}
-
-var parallelCausalLMVendorUsedMethod = &methodInfo{name: "vendor_used", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false}
-
-// VendorUsed: The hardware this installation runs the model on, as a str: 'metal', 'cuda', 'hip' or
-// 'cpu'.
-//
-// Outputs:
-//   - value: 'metal', 'cuda', 'hip' or 'cpu': this library's column.
-//
-// VendorUsed runs the Python method vendor_used (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
-func (e *ParallelCausalLM) VendorUsed(opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMVendorUsedMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("value"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelCausalLMNumericModeUsedMethod = &methodInfo{name: "numeric_mode_used", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false}
-
-// NumericModeUsed: The numeric mode this installation runs the model in, as a str: 'identical' or
-// 'fast'.
-//
-// Outputs:
-//   - value: 'identical' or 'fast': this library's mode.
-//
-// NumericModeUsed runs the Python method numeric_mode_used (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
-func (e *ParallelCausalLM) NumericModeUsed(opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMNumericModeUsedMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("value"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelCausalLMCheckMethod = &methodInfo{name: "check", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, args: argsOf[ParallelCausalLMCheckArgs]}
-
-// Check: Run the library's check of this model on `ids` (an int32 or int64 array of shape (B, L))
-// for the method named by `method` (None for the default) and return its report as JSON text, as
-// mojolearn.check(model, ids, method=method) does.
-//
-// Arrays:
-//   - ids: The token ids the checked method would take, shape (batch, length).
-//
-// Keyword options (Keyword(name, value)):
-//   - method: The method to check (default None).
-//
-// Outputs:
-//   - value: The check's report (mojolearn.check(model, ids, method=method)): the core check of
-//     this model, as JSON text.
-//
-// Check runs the Python method check (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ParallelCausalLMCheckArgs{...}), or Arg(name, v) by name; it returns value (data).
-func (e *ParallelCausalLM) Check(ids Array, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{ids}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMCheckMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("value"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
-}
-
-var parallelCausalLMBlocksMethod = &methodInfo{name: "blocks", op: opPredict, fitOutput: 0, query: 16, takesY: false, noX: true, result: false}
-
-// Blocks: Layer `index` of the model (a negative index counts from the end) as its own block
-// (TransformerBlock, Mamba1Block or Mamba2Block) with forward, step, allocate_state and state_dict.
-// The block is a copy: loading weights into it does not change the model. Raises IndexError for an
-// index outside the n_layers layers.
-//
-// Keyword options (Keyword(name, value)):
-//   - index: The layer (a negative index counts from the end); n_layers gives the count (required).
-//
-// Outputs:
-//   - block: The layer's block (an NN_BLOCK state of its kind: forward, step, allocate_state,
-//     state_dict, digest_ as the Python block's); made from the layer as the model holds it: a
-//     load_state_dict on it does not change the model (CausalLM.load_state_dict does).
-//
-// Blocks runs the Python method blocks (a typed core admission: the values in Python's order, checked by the core); it returns block (state).
-func (e *ParallelCausalLM) Blocks(index int, opts ...CallOption) (Estimator, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(parallelCausalLMBlocksMethod, arrs_, keys_, []admitOut{{kind: "state", class: ""}}, append([]CallOption{Keyword("index", Int(int64(index)))}, opts...))
-	if err != nil {
-		return nil, err
-	}
-	return r.States[0], nil
-}
-
-// Kind returns the fitted attribute kind: 'transformer', 'mamba1' or 'mamba2'.
-func (e *ParallelCausalLM) Kind() (string, error) { return attributeText(modelOf(e), "kind") }
-
-// ModelType returns the fitted attribute model_type: The config's model_type.
-func (e *ParallelCausalLM) ModelType() (string, error) {
-	return attributeText(modelOf(e), "model_type")
-}
-
-// NumericProfile returns the fitted attribute numeric_profile: The canonical profile: the preset name, or (a per-part dict) Python's repr of the dict holding only the overrides that differ from the preset.
-func (e *ParallelCausalLM) NumericProfile() (string, error) {
-	return attributeText(modelOf(e), "numeric_profile")
-}
-
-// Device returns the fitted attribute device: 'cpu' or 'gpu'.
-func (e *ParallelCausalLM) Device() (string, error) { return attributeText(modelOf(e), "device") }
-
-// WeightFormat returns the fitted attribute weight_format: 'float32', 'bfloat16' or 'int8'.
-func (e *ParallelCausalLM) WeightFormat() (string, error) {
-	return attributeText(modelOf(e), "weight_format")
-}
-
-// Digest returns the fitted attribute digest_: The hash of the model's weights and settings, 64 lower-case hex digits (identical mode only; computed at each read).
-func (e *ParallelCausalLM) Digest() (string, error) { return attributeText(modelOf(e), "digest_") }
-
-// Plan returns the fitted attribute plan: The ModelPlan as JSON. A JSON document.
-func (e *ParallelCausalLM) Plan() (JSON, error) { return attributeJSON(modelOf(e), "plan") }
-
-// DModel returns the fitted attribute d_model: Hidden size.
-func (e *ParallelCausalLM) DModel() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "d_model")
-}
-
-// VocabSize returns the fitted attribute vocab_size: Vocabulary size.
-func (e *ParallelCausalLM) VocabSize() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "vocab_size")
-}
-
-// NLayers returns the fitted attribute n_layers: Layer count.
-func (e *ParallelCausalLM) NLayers() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_layers")
-}
-
-// MaxPositions returns the fitted attribute max_positions: The position limit, or None.
-func (e *ParallelCausalLM) MaxPositions() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "max_positions")
-}
-
-// NormEps returns the fitted attribute norm_eps: The final norm's epsilon.
-func (e *ParallelCausalLM) NormEps() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "norm_eps")
-}
-
-// UnusedNames returns the fitted attribute unused_names: Checkpoint tensors the plan did not use (a JSON list). A JSON document.
-func (e *ParallelCausalLM) UnusedNames() (JSON, error) {
-	return attributeJSON(modelOf(e), "unused_names")
-}
-
-// Config returns the fitted attribute config: The configuration (JSON). A JSON document.
-func (e *ParallelCausalLM) Config() (JSON, error) { return attributeJSON(modelOf(e), "config") }
-
-var parallelCausalLMInfo = &estimatorInfo{name: "ParallelCausalLM", params: paramsOf[ParallelCausalLMParams], wrap: wrapAs[ParallelCausalLM], fit: nil, methods: []*methodInfo{parallelCausalLMForwardMethod, parallelCausalLMStepMethod, parallelCausalLMAllocateStateMethod, parallelCausalLMResetStateMethod, parallelCausalLMGenerateMethod, parallelCausalLMStreamMethod, parallelCausalLMGenerateTextMethod, parallelCausalLMStreamTextMethod, parallelCausalLMResumeGenerationMethod, parallelCausalLMStateDictMethod, parallelCausalLMParametersMethod, parallelCausalLMNamedParametersMethod, parallelCausalLMLoadStateDictMethod, parallelCausalLMVendorUsedMethod, parallelCausalLMNumericModeUsedMethod, parallelCausalLMCheckMethod, parallelCausalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
 
 // CausalLMState is The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
 //
@@ -19220,7 +18403,7 @@ var qNRegressorInfo = &estimatorInfo{name: "QNRegressor", params: paramsOf[QNReg
 
 // UMAP is Uniform Manifold Approximation and Projection (UMAP) embedding.
 //
-// Make it with NewUMAP; its parameters are the fields of UMAPParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewUMAP checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreUMAP makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadUMAP makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadUMAPFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-umap-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's arrays by name KeywordArrays("graph", a); GetFeatureNamesOut's UMAPGetFeatureNamesOutArgs.
+// Make it with NewUMAP; its parameters are the fields of UMAPParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewUMAP checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreUMAP makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadUMAP makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadUMAPFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-umap-2. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's arrays by name KeywordArrays("graph", a); GetFeatureNamesOut's UMAPGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type UMAP struct {
@@ -19304,6 +18487,24 @@ func (e *UMAP) NNeighbors() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "_n_neighbors")
 }
 
+// KnnIndices returns the fitted attribute _knn_indices: The nearest neighbors of each training row that the neighbor graph was built from, an int32 array of shape (n_samples, n_neighbors) with n_neighbors as the fit used it: each row first (at distance 0), then its neighbors from nearest to farthest (umap-learn's _knn_indices). Raises AttributeError for a model fitted from a supplied graph or on one row.
+func (e *UMAP) KnnIndices() (*Matrix[int32], error) {
+	return attributeAs[int32](modelOf(e), "_knn_indices")
+}
+
+// KnnDists returns the fitted attribute _knn_dists: The distances to the neighbors in _knn_indices under the fit's metric, a float32 array of shape (n_samples, n_neighbors), each row ascending from 0 (umap-learn's _knn_dists).
+func (e *UMAP) KnnDists() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "_knn_dists")
+}
+
+// Sigmas returns the fitted attribute _sigmas: The bandwidth of each training row from the smooth k-nearest-neighbor search: the sigma at which the row's memberships exp(-(d - rho) / sigma) over its other neighbors sum to log2(n_neighbors), a float32 array of shape (n_samples,) (umap-learn's _sigmas). Taken from the data's graph, before a supervised target is mixed in.
+func (e *UMAP) Sigmas() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_sigmas")
+}
+
+// Rhos returns the fitted attribute _rhos: The local connectivity distance of each training row: the local_connectivity-th smallest positive distance among its neighbors, interpolated between two of them for a fractional local_connectivity, a float32 array of shape (n_samples,) (umap-learn's _rhos). Taken from the data's graph, before a supervised target is mixed in.
+func (e *UMAP) Rhos() ([]float32, error) { return attributeVector[float32](modelOf(e), "_rhos") }
+
 // InputCopied returns the fitted attribute input_copied_: Whether X had to be copied to C-order float32.
 func (e *UMAP) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](modelOf(e), "input_copied_")
@@ -19316,7 +18517,7 @@ var uMAPFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOu
 var uMAPTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var uMAPGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[UMAPGetFeatureNamesOutArgs]}
 
-var uMAPInfo = &estimatorInfo{name: "UMAP", params: paramsOf[UMAPParams], wrap: wrapAs[UMAP], fit: uMAPFitMethod, methods: []*methodInfo{uMAPFitMethod, uMAPFitTransformMethod, uMAPTransformMethod, uMAPGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "_raw_data", "a_", "b_", "_n_neighbors", "n_features_in_", "input_copied_", "graph_"}}
+var uMAPInfo = &estimatorInfo{name: "UMAP", params: paramsOf[UMAPParams], wrap: wrapAs[UMAP], fit: uMAPFitMethod, methods: []*methodInfo{uMAPFitMethod, uMAPFitTransformMethod, uMAPTransformMethod, uMAPGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "_raw_data", "a_", "b_", "_n_neighbors", "_knn_indices", "_knn_dists", "_sigmas", "_rhos", "n_features_in_", "input_copied_", "graph_"}}
 
 // GEE is Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
 //
@@ -20968,16 +20169,19 @@ type NearestNeighbors struct {
 	nFeaturesInScalar[int64]
 }
 type NearestNeighborsParams struct {
-	NNeighbors   Opt[int]     `ml:"n_neighbors"`   // Number of neighbors returned by `kneighbors`. Default: 5.
-	Radius       Opt[float64] `ml:"radius"`        // Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: 1.0.
-	Algorithm    Opt[string]  `ml:"algorithm"`     // 'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused. One of 'brute', 'auto', 'rbc'. Default: 'auto'.
-	LeafSize     Opt[int]     `ml:"leaf_size"`     // Accepted for scikit-learn compatibility; ignored. Default: 30.
-	Metric       Opt[string]  `ml:"metric"`        // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
-	P            Opt[float64] `ml:"p"`             // Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
-	MetricParams Opt[Value]   `ml:"metric_params"` // Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: None.
-	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; ignored. Default: None.
-	QueryTile    Opt[int]     `ml:"query_tile"`    // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
-	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	NNeighbors            Opt[int]     `ml:"n_neighbors"`              // Number of neighbors returned by `kneighbors`. Default: 5.
+	Radius                Opt[float64] `ml:"radius"`                   // Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: 1.0.
+	Algorithm             Opt[string]  `ml:"algorithm"`                // 'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused. One of 'brute', 'auto', 'rbc'. Default: 'auto'.
+	LeafSize              Opt[int]     `ml:"leaf_size"`                // Accepted for scikit-learn compatibility; ignored. Default: 30.
+	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
+	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
+	MetricParams          Opt[Value]   `ml:"metric_params"`            // Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: None.
+	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; ignored. Default: None.
+	QueryTile             Opt[int]     `ml:"query_tile"`               // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
+	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's queries over (kneighbors and radius_neighbors of a given X): the query rows go to the devices in blocks of rows_per_shard rows, block r to device r mod the device count, each device answering from its own copy of the fit (made once per fit and reused by every later query); with reference_rows_per_shard the fitted rows are split instead. None runs on one device. The fit is the one-device fit, and the answers are the one-device answers. A CPU library does not read it. Default: None.
+	RowsPerShard          Opt[int]     `ml:"rows_per_shard"`           // With devices given: the query rows each device answers at a time; None: 128. Default: None.
+	ReferenceRowsPerShard Opt[int]     `ml:"reference_rows_per_shard"` // With devices given: split the fitted rows into blocks of this many rows, block r held only by device r mod the device count, so a fit larger than one GPU's memory can be searched; kneighbors merges every block's candidates per query row (brute-force search only: algorithm 'auto' or 'brute'). None: every device holds the whole fit. Default: None.
 }
 type NearestNeighborsKneighborsArgs struct {
 	NNeighbors     Opt[int]  `ml:"n_neighbors"`     // Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`. Default: None.
@@ -21174,16 +20378,19 @@ type KNeighborsClassifier struct {
 	nFeaturesInScalar[int64]
 }
 type KNeighborsClassifierParams struct {
-	NNeighbors   Opt[int]     `ml:"n_neighbors"`   // Number of neighbors that vote. Default: 5.
-	Weights      Opt[string]  `ml:"weights"`       // 'uniform' (or None) gives every neighbor one vote; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
-	Algorithm    Opt[string]  `ml:"algorithm"`     // 'auto' (the default, as in scikit-learn) selects 'brute' here, which compares every query with every fitted row and is exact; 'kd_tree' and 'ball_tree' are refused. One of 'brute', 'auto'. Default: 'auto'.
-	LeafSize     Opt[int]     `ml:"leaf_size"`     // Accepted for scikit-learn compatibility; ignored. Default: 30.
-	P            Opt[float64] `ml:"p"`             // Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
-	Metric       Opt[string]  `ml:"metric"`        // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
-	MetricParams Opt[Value]   `ml:"metric_params"` // Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: None.
-	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; ignored. Default: None.
-	QueryTile    Opt[int]     `ml:"query_tile"`    // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
-	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	NNeighbors            Opt[int]     `ml:"n_neighbors"`              // Number of neighbors that vote. Default: 5.
+	Weights               Opt[string]  `ml:"weights"`                  // 'uniform' (or None) gives every neighbor one vote; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
+	Algorithm             Opt[string]  `ml:"algorithm"`                // 'auto' (the default, as in scikit-learn) selects 'brute' here, which compares every query with every fitted row and is exact; 'kd_tree' and 'ball_tree' are refused. One of 'brute', 'auto'. Default: 'auto'.
+	LeafSize              Opt[int]     `ml:"leaf_size"`                // Accepted for scikit-learn compatibility; ignored. Default: 30.
+	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
+	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
+	MetricParams          Opt[Value]   `ml:"metric_params"`            // Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: None.
+	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; ignored. Default: None.
+	QueryTile             Opt[int]     `ml:"query_tile"`               // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
+	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's predict, predict_proba, kneighbors and radius_neighbors over: the query rows go to the devices in blocks of rows_per_shard rows, block r to device r mod the device count, each device answering from its own copy of the fit (made once per fit and reused by every later call); with reference_rows_per_shard the fitted rows are split instead. None runs on one device. The fit is the one-device fit, and the answers are the one-device answers. A CPU library does not read it. Default: None.
+	RowsPerShard          Opt[int]     `ml:"rows_per_shard"`           // With devices given: the query rows each device answers at a time; None: 128. Default: None.
+	ReferenceRowsPerShard Opt[int]     `ml:"reference_rows_per_shard"` // With devices given: split the fitted rows into blocks of this many rows, block r held only by device r mod the device count, so a fit larger than one GPU's memory can be searched; predict, predict_proba and kneighbors merge every block's candidates per query row (brute-force search only: algorithm 'auto' or 'brute'). None: every device holds the whole fit. Default: None.
 }
 type KNeighborsClassifierKneighborsArgs struct {
 	NNeighbors     Opt[int]  `ml:"n_neighbors"`     // Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`. Default: None.
@@ -21407,16 +20614,19 @@ type KNeighborsRegressor struct {
 	nFeaturesInScalar[int64]
 }
 type KNeighborsRegressorParams struct {
-	NNeighbors   Opt[int]     `ml:"n_neighbors"`   // Number of neighbors averaged. Default: 5.
-	Weights      Opt[string]  `ml:"weights"`       // 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
-	Algorithm    Opt[string]  `ml:"algorithm"`     // 'auto' (the default, as in scikit-learn) selects 'brute' here, which compares every query with every fitted row and is exact; 'kd_tree' and 'ball_tree' are refused. One of 'brute', 'auto'. Default: 'auto'.
-	LeafSize     Opt[int]     `ml:"leaf_size"`     // Accepted for scikit-learn compatibility; ignored. Default: 30.
-	P            Opt[float64] `ml:"p"`             // Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
-	Metric       Opt[string]  `ml:"metric"`        // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
-	MetricParams Opt[Value]   `ml:"metric_params"` // Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: None.
-	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; ignored. Default: None.
-	QueryTile    Opt[int]     `ml:"query_tile"`    // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
-	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	NNeighbors            Opt[int]     `ml:"n_neighbors"`              // Number of neighbors averaged. Default: 5.
+	Weights               Opt[string]  `ml:"weights"`                  // 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
+	Algorithm             Opt[string]  `ml:"algorithm"`                // 'auto' (the default, as in scikit-learn) selects 'brute' here, which compares every query with every fitted row and is exact; 'kd_tree' and 'ball_tree' are refused. One of 'brute', 'auto'. Default: 'auto'.
+	LeafSize              Opt[int]     `ml:"leaf_size"`                // Accepted for scikit-learn compatibility; ignored. Default: 30.
+	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
+	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
+	MetricParams          Opt[Value]   `ml:"metric_params"`            // Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p. Default: None.
+	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; ignored. Default: None.
+	QueryTile             Opt[int]     `ml:"query_tile"`               // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
+	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's predict, kneighbors and radius_neighbors over: the query rows go to the devices in blocks of rows_per_shard rows, block r to device r mod the device count, each device answering from its own copy of the fit (made once per fit and reused by every later call); with reference_rows_per_shard the fitted rows are split instead. None runs on one device. The fit is the one-device fit, and the answers are the one-device answers. A CPU library does not read it. Default: None.
+	RowsPerShard          Opt[int]     `ml:"rows_per_shard"`           // With devices given: the query rows each device answers at a time; None: 128. Default: None.
+	ReferenceRowsPerShard Opt[int]     `ml:"reference_rows_per_shard"` // With devices given: split the fitted rows into blocks of this many rows, block r held only by device r mod the device count, so a fit larger than one GPU's memory can be searched; predict and kneighbors merge every block's candidates per query row (brute-force search only: algorithm 'auto' or 'brute'). None: every device holds the whole fit. Default: None.
 }
 type KNeighborsRegressorKneighborsArgs struct {
 	NNeighbors     Opt[int]  `ml:"n_neighbors"`     // Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`. Default: None.
@@ -21917,6 +21127,7 @@ type IVFIndexParams struct {
 	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the coarse quantizer. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
 	NumericMode  Opt[string] `ml:"numeric_mode"`   // Numeric mode for this index; None uses the library's. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string] `ml:"device"`         // Where the index is built and searched: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
+	Devices      Opt[Value]  `ml:"devices"`        // Distinct GPU indices to split the fitted index over for search: its stored rows are cut into contiguous parts, one per device, each device holding only its part (prepared at the first search after a fit and reused by every later search); every part is searched with the index's n_neighbors and n_probes and the parts' candidates are merged per query row by distance, then original id. None runs on one device. The fit is the one-device fit, and the answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *IVFIndex) bind(m *Model) {
@@ -47087,284 +46298,6 @@ var RestoreUserObjective = restoreOf[UserObjective](userObjectiveInfo)
 
 var userObjectiveInfo = &estimatorInfo{name: "UserObjective", wrap: wrapAs[UserObjective], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// ParallelForestPredictor is Predict with a fitted forest whose trees are held across several GPUs. The forest is copied when the predictor is created; later changes to the estimator do not affect it.
-//
-// Make it with NewParallelForestPredictor; its parameters are the fields of ParallelForestPredictorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreParallelForestPredictor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ParallelForestPredictor (no LoadParallelForestPredictor): its MarshalBinary and WriteFile are refused in the core's words.
-//
-// The X of Predict, PredictProba may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-type ParallelForestPredictor struct {
-	*Model
-	cloner[ParallelForestPredictor]
-	predictor[*Matrix[float32]]
-	probaPredictor[*Matrix[float32]]
-	nFeaturesInScalar[int64]
-	classesAttr
-}
-type ParallelForestPredictorParams struct {
-	Devices Opt[Value] `ml:"devices"` // Distinct GPU indices, at most 64. Default: (0, 1).
-}
-
-func (e *ParallelForestPredictor) bind(m *Model) {
-	*e = ParallelForestPredictor{m, cloner[ParallelForestPredictor]{m}, predictor[*Matrix[float32]]{m, parallelForestPredictorPredictMethod}, probaPredictor[*Matrix[float32]]{m, parallelForestPredictorPredictProbaMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
-}
-
-// NewParallelForestPredictor makes a ParallelForestPredictor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewParallelForestPredictor(estimator Estimator, p ParallelForestPredictorParams, more ...Option) (*ParallelForestPredictor, error) {
-	return newFrom[ParallelForestPredictor](parallelForestPredictorInfo, []Option{With("estimator", Nested(estimator))}, p, more)
-}
-
-var RestoreParallelForestPredictor = restoreOf[ParallelForestPredictor](parallelForestPredictorInfo)
-
-// NEstimators returns the fitted attribute n_estimators_: Number of trees.
-func (e *ParallelForestPredictor) NEstimators() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_estimators_")
-}
-
-// Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
-func (e *ParallelForestPredictor) Offsets() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "_offsets")
-}
-
-// Colid returns the fitted attribute _colid: Each node's split feature (int32).
-func (e *ParallelForestPredictor) Colid() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "_colid")
-}
-
-// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
-func (e *ParallelForestPredictor) Quesval() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "_quesval")
-}
-
-// LeftChild returns the fitted attribute _left_child: Each node's left child (int32; a leaf has none).
-func (e *ParallelForestPredictor) LeftChild() ([]int32, error) {
-	return attributeVector[int32](modelOf(e), "_left_child")
-}
-
-// Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
-func (e *ParallelForestPredictor) Leaves() (*Matrix[float32], error) {
-	return attributeAs[float32](modelOf(e), "_leaves")
-}
-
-var parallelForestPredictorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-var parallelForestPredictorPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-
-var parallelForestPredictorInfo = &estimatorInfo{name: "ParallelForestPredictor", params: paramsOf[ParallelForestPredictorParams], wrap: wrapAs[ParallelForestPredictor], fit: nil, methods: []*methodInfo{parallelForestPredictorPredictMethod, parallelForestPredictorPredictProbaMethod}, attributes: []string{"n_features_in_", "n_estimators_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "classes_"}}
-
-// ParallelQueries is Answer neighbor and density queries of one fitted neighbors or KernelDensity estimator with the query rows spread across GPUs; the answers are the estimator's own.
-//
-// Make it with NewParallelQueries; its parameters are the fields of ParallelQueriesParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreParallelQueries makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ParallelQueries (no LoadParallelQueries): its MarshalBinary and WriteFile are refused in the core's words.
-//
-// The X of Query may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-type ParallelQueries struct {
-	*Model
-	cloner[ParallelQueries]
-}
-type ParallelQueriesParams struct {
-	Devices      Opt[Value] `ml:"devices"`        // Distinct device indices; each answers row blocks. Default: (0).
-	RowsPerShard Opt[int]   `ml:"rows_per_shard"` // Number of query rows sent to a device at a time. Default: 128.
-}
-type ParallelQueriesQueryArgs struct {
-	Method         Opt[string]  `ml:"method"`          // 'kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples'; None: the first method the estimator supports in that order. One of 'kneighbors', 'radius_neighbors', 'predict', 'predict_proba', 'score_samples'. Default: None.
-	NNeighbors     Opt[int]     `ml:"n_neighbors"`     // kneighbors' number of neighbors; None uses the estimator's. Default: None.
-	ReturnDistance Opt[bool]    `ml:"return_distance"` // kneighbors and radius_neighbors: also return the distances. Default: True.
-	Radius         Opt[float64] `ml:"radius"`          // radius_neighbors' search radius; None uses the estimator's. Default: None.
-	SortResults    Opt[bool]    `ml:"sort_results"`    // radius_neighbors: sort each row by increasing distance. Default: False.
-}
-
-func (e *ParallelQueries) bind(m *Model) {
-	*e = ParallelQueries{m, cloner[ParallelQueries]{m}}
-}
-
-// NewParallelQueries makes a ParallelQueries from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewParallelQueries(estimator Estimator, p ParallelQueriesParams, more ...Option) (*ParallelQueries, error) {
-	return newFrom[ParallelQueries](parallelQueriesInfo, []Option{With("estimator", Nested(estimator))}, p, more)
-}
-
-var RestoreParallelQueries = restoreOf[ParallelQueries](parallelQueriesInfo)
-
-var parallelQueriesQueryMethod = &methodInfo{name: "query", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[ParallelQueriesQueryArgs]}
-
-// Query: Run one query `method` of the wrapped estimator ('kneighbors', 'radius_neighbors',
-// 'predict', 'predict_proba' or 'score_samples') on the rows of X, spread across the GPUs, with the
-// method's own keywords (n_neighbors, return_distance, radius, sort_results). The answer is the
-// estimator's own for that method: (distances, indices) for kneighbors, ragged distance and index
-// arrays for radius_neighbors, the values for the others.
-//
-// Keyword options (Keyword(name, value)):
-//   - method: 'kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples';
-//     None: the first method the estimator supports in that order (default None).
-//   - n_neighbors: kneighbors' number of neighbors; None uses the estimator's (default None).
-//   - return_distance: kneighbors and radius_neighbors: also return the distances (default True).
-//   - radius: radius_neighbors' search radius; None uses the estimator's (default None).
-//   - sort_results: radius_neighbors: sort each row by increasing distance (default False).
-//
-// Outputs:
-//   - distances: kneighbors: the distances, rows x n_neighbors, nearest first; radius_neighbors:
-//     every row's distances end to end (CSR, with indptr). Not returned when return_distance is
-//     False.
-//   - indices: kneighbors: the fitted rows' indices, rows x n_neighbors; radius_neighbors: every
-//     row's indices end to end (CSR).
-//   - indptr: radius_neighbors: row starts (n_queries + 1 values): query i's neighbors are entries
-//     indptr[i] to indptr[i + 1] of indices and distances.
-//   - values: predict / predict_proba / score_samples: the estimator's answer for each row.
-//
-// Query returns the Python method query on X: its outputs by name (distances, indices, indptr, values), each read once from the core's RESULT. Its keyword options: Args(ParallelQueriesQueryArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *ParallelQueries) Query(x Array, opts ...CallOption) (Outputs, error) {
-	return modelOf(e).callResult(parallelQueriesQueryMethod, x, nil, opts)
-}
-
-// LastShards returns the fitted attribute last_shards_: One row per block of the last query: its first row, its end row and its device (Python: a list of dicts).
-func (e *ParallelQueries) LastShards() (*Matrix[int64], error) {
-	return attributeAs[int64](modelOf(e), "last_shards_")
-}
-
-var parallelQueriesInfo = &estimatorInfo{name: "ParallelQueries", params: paramsOf[ParallelQueriesParams], wrap: wrapAs[ParallelQueries], fit: nil, methods: []*methodInfo{parallelQueriesQueryMethod}, attributes: []string{"last_shards_"}}
-
-// ReferenceShardedNeighbors is Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator whose fitted rows are split across GPUs (each GPU holds only its blocks); every block's candidates are merged, so the answers are the estimator's own.
-//
-// Make it with NewReferenceShardedNeighbors; its parameters are the fields of ReferenceShardedNeighborsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreReferenceShardedNeighbors makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ReferenceShardedNeighbors (no LoadReferenceShardedNeighbors): its MarshalBinary and WriteFile are refused in the core's words.
-//
-// The X of Kneighbors, Predict, PredictProba may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-type ReferenceShardedNeighbors struct {
-	*Model
-	cloner[ReferenceShardedNeighbors]
-	predictor[*Matrix[float32]]
-	probaPredictor[*Matrix[float32]]
-}
-type ReferenceShardedNeighborsParams struct {
-	Devices               Opt[Value] `ml:"devices"`                  // Distinct device indices. Default: (0).
-	ReferenceRowsPerShard Opt[int]   `ml:"reference_rows_per_shard"` // Fitted (reference) rows per block; None splits them evenly over the devices. Each device holds only its blocks. Default: None.
-	QueryRowsPerShard     Opt[int]   `ml:"query_rows_per_shard"`     // Number of query rows answered per block. Default: 128.
-}
-type ReferenceShardedNeighborsKneighborsArgs struct {
-	NNeighbors     Opt[int]  `ml:"n_neighbors"`     // Number of neighbors; None uses the estimator's n_neighbors. Default: None.
-	ReturnDistance Opt[bool] `ml:"return_distance"` // Also return the distances. Default: True.
-}
-
-func (e *ReferenceShardedNeighbors) bind(m *Model) {
-	*e = ReferenceShardedNeighbors{m, cloner[ReferenceShardedNeighbors]{m}, predictor[*Matrix[float32]]{m, referenceShardedNeighborsPredictMethod}, probaPredictor[*Matrix[float32]]{m, referenceShardedNeighborsPredictProbaMethod}}
-}
-
-// NewReferenceShardedNeighbors makes a ReferenceShardedNeighbors from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewReferenceShardedNeighbors(estimator Estimator, p ReferenceShardedNeighborsParams, more ...Option) (*ReferenceShardedNeighbors, error) {
-	return newFrom[ReferenceShardedNeighbors](referenceShardedNeighborsInfo, []Option{With("estimator", Nested(estimator))}, p, more)
-}
-
-var RestoreReferenceShardedNeighbors = restoreOf[ReferenceShardedNeighbors](referenceShardedNeighborsInfo)
-
-var referenceShardedNeighborsKneighborsMethod = &methodInfo{name: "kneighbors", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}, args: argsOf[ReferenceShardedNeighborsKneighborsArgs]}
-
-// Kneighbors: The `n_neighbors` nearest fitted rows to each row of X (the estimator's n_neighbors
-// when None), searched over every GPU's block and merged. Returns (distances, indices), each of
-// shape (n_queries, n_neighbors), nearest first, indices into the fitted data; only the indices
-// when `return_distance` is False.
-//
-// Keyword options (Keyword(name, value)):
-//   - n_neighbors: Number of neighbors; None uses the estimator's n_neighbors (default None).
-//   - return_distance: Also return the distances (default True).
-//
-// Outputs:
-//   - distances: Distance to each neighbor, nearest first; not returned when return_distance is
-//     False.
-//   - indices: Row indices of the neighbors into the fitted data, nearest first.
-//
-// Kneighbors returns the Python method kneighbors on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: Args(ReferenceShardedNeighborsKneighborsArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *ReferenceShardedNeighbors) Kneighbors(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int64], err error) {
-	out, err := modelOf(e).callTuple(referenceShardedNeighborsKneighborsMethod, x, nil, opts)
-	if err != nil {
-		return
-	}
-	if r0, err = outputAs[float32](out[0], "distances"); err != nil {
-		return
-	}
-	if r1, err = outputAs[int64](out[1], "indices"); err != nil {
-		return
-	}
-	return
-}
-
-// LastShards returns the fitted attribute last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.
-func (e *ReferenceShardedNeighbors) LastShards() (*Matrix[int64], error) {
-	return attributeAs[int64](modelOf(e), "last_shards_")
-}
-
-var referenceShardedNeighborsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-var referenceShardedNeighborsPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-
-var referenceShardedNeighborsInfo = &estimatorInfo{name: "ReferenceShardedNeighbors", params: paramsOf[ReferenceShardedNeighborsParams], wrap: wrapAs[ReferenceShardedNeighbors], fit: nil, methods: []*methodInfo{referenceShardedNeighborsKneighborsMethod, referenceShardedNeighborsPredictMethod, referenceShardedNeighborsPredictProbaMethod}, attributes: []string{"last_shards_"}}
-
-// DistributedIVFIndex is Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own.
-//
-// Make it with NewDistributedIVFIndex; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDistributedIVFIndex checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDistributedIVFIndex makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DistributedIVFIndex (no LoadDistributedIVFIndex): its MarshalBinary and WriteFile are refused in the core's words.
-//
-// The X of Search may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-type DistributedIVFIndex struct {
-	*Model
-	cloner[DistributedIVFIndex]
-	nFeaturesInScalar[int64]
-}
-
-func (e *DistributedIVFIndex) bind(m *Model) {
-	*e = DistributedIVFIndex{m, cloner[DistributedIVFIndex]{m}, nFeaturesInScalar[int64]{m}}
-}
-
-var NewDistributedIVFIndex = newPlainOf[DistributedIVFIndex](distributedIVFIndexInfo)
-var RestoreDistributedIVFIndex = restoreOf[DistributedIVFIndex](distributedIVFIndexInfo)
-
-var distributedIVFIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
-
-// Search: Search the index for the nearest stored rows of each query row: every GPU searches its
-// part with the index's n_neighbors and n_probes and the parts are merged per query. Returns
-// (distances, indices), each of shape (n_queries, n_neighbors), nearest first, indices the original
-// row ids; a query whose probed lists hold fewer than n_neighbors rows is padded with inf and -1.
-//
-// Outputs:
-//   - distances: Distances, ascending; a query whose probed lists hold fewer than n_neighbors rows
-//     is padded with inf.
-//   - indices: The original row ids, -1 where padded.
-//
-// Search returns the Python method search on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *DistributedIVFIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int64], err error) {
-	out, err := modelOf(e).callTuple(distributedIVFIndexSearchMethod, x, nil, opts)
-	if err != nil {
-		return
-	}
-	if r0, err = outputAs[float32](out[0], "distances"); err != nil {
-		return
-	}
-	if r1, err = outputAs[int64](out[1], "indices"); err != nil {
-		return
-	}
-	return
-}
-
-// NCandidates returns the fitted attribute n_candidates_: Candidates scanned per query row by the last search (every device's part together). An entry Python holds as None is nil; an attribute that is None is nil.
-func (e *DistributedIVFIndex) NCandidates() ([]*int64, error) {
-	return modelOf(e).OptionalItems("n_candidates_")
-}
-
-// NNeighbors returns the fitted attribute n_neighbors: Neighbors returned per query row (the index's n_neighbors).
-func (e *DistributedIVFIndex) NNeighbors() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "n_neighbors")
-}
-
-// MetricCode returns the fitted attribute metric_code_: The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'.
-func (e *DistributedIVFIndex) MetricCode() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "metric_code_")
-}
-
-// Devices returns the fitted attribute devices: The device indices the stored rows are split over.
-func (e *DistributedIVFIndex) Devices() ([]int64, error) {
-	return attributeVector[int64](modelOf(e), "devices")
-}
-
-// IndexSha256 returns the fitted attribute _index_sha256: SHA-256 hex digest of the source index's arrays (centers, list offsets, stored ids, norms, list data): identifies the index the searches answer from.
-func (e *DistributedIVFIndex) IndexSha256() (string, error) {
-	return attributeText(modelOf(e), "_index_sha256")
-}
-
-var distributedIVFIndexInfo = &estimatorInfo{name: "DistributedIVFIndex", wrap: wrapAs[DistributedIVFIndex], fit: nil, methods: []*methodInfo{distributedIVFIndexSearchMethod}, attributes: []string{"n_candidates_", "n_features_in_", "n_neighbors", "metric_code_", "devices", "_index_sha256"}}
-
 // Pipeline is Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.
 //
 // Make it with NewPipeline; its parameters are the fields of PipelineParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestorePipeline makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPipeline makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPipelineFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's PipelineGetFeatureNamesOutArgs.
@@ -49576,6 +48509,49 @@ type RandomStreamPermutationArgs struct {
 type RandomStreamLoadStateDictArgs struct {
 	State Opt[Value] `ml:"state"` // A state from state_dict: a dict with the integers 'seed', 'stream' and 'counter', or the three int64 words of state_dict's result [seed, stream, counter] (exact for every seed). Required.
 }
+type RandomStreamBetaArgs struct {
+	A    Opt[Value] `ml:"a"`    // Alpha, positive: a scalar or an array of at most two dimensions. Required.
+	B    Opt[Value] `ml:"b"`    // Beta, positive: a scalar or an array of at most two dimensions. Required.
+	Size Opt[Value] `ml:"size"` // Output shape. None: the broadcast shape of a and b. Default: None.
+}
+type RandomStreamBinomialArgs struct {
+	N    Opt[Value] `ml:"n"`    // Number of trials, >= 0 and at most 2**24: a scalar or an array of at most two dimensions. Required.
+	P    Opt[Value] `ml:"p"`    // Probability of success, in [0, 1]. Required.
+	Size Opt[Value] `ml:"size"` // Output shape. None: the broadcast shape of n and p. Default: None.
+}
+type RandomStreamPoissonArgs struct {
+	Lam  Opt[Value] `ml:"lam"`  // Expected number of events, >= 0 and at most 2**24. Default: 1.0.
+	Size Opt[Value] `ml:"size"` // Output shape. None: lam's shape. Default: None.
+}
+type RandomStreamDirichletArgs struct {
+	Alpha Opt[*Matrix[float64]] `ml:"alpha"` // Concentrations, a one-dimensional sequence of k non-negative numbers. Required.
+	Size  Opt[Value]            `ml:"size"`  // The rows' shape; the answer is size + (k,). Default: None.
+}
+type RandomStreamMultivariateNormalArgs struct {
+	Mean       Opt[*Matrix[float64]] `ml:"mean"`        // Mean of the distribution, a one-dimensional sequence of k numbers. Required.
+	Cov        Opt[*Matrix[float64]] `ml:"cov"`         // Covariance matrix, k x k, symmetric and positive semidefinite. Required.
+	Size       Opt[Value]            `ml:"size"`        // The draws' shape; the answer is size + (k,). Default: None.
+	CheckValid Opt[string]           `ml:"check_valid"` // What a cov that is not positive semidefinite does: 'warn', 'raise' or 'ignore'. One of 'warn', 'raise', 'ignore'. Default: 'warn'.
+	Tol        Opt[float64]          `ml:"tol"`         // Tolerance of the positive-semidefinite test (raised to float32's rounding of cov when smaller). Default: 1e-08.
+	Method     Opt[string]           `ml:"method"`      // The factor of cov: 'svd', 'eigh' or 'cholesky'. One of 'svd', 'eigh', 'cholesky'. Default: 'svd'.
+}
+type RandomStreamChoiceArgs struct {
+	A       Opt[Value]            `ml:"a"`       // An int n (the sample is drawn from range(n)) or an array of at most two dimensions. Required.
+	Size    Opt[Value]            `ml:"size"`    // Output shape (of the indices: an array a's other axis is kept). Default: None.
+	Replace Opt[bool]             `ml:"replace"` // Whether an element may be drawn more than once. Default: True.
+	P       Opt[*Matrix[float64]] `ml:"p"`       // The probability of each entry of a, a one-dimensional sequence summing to one within float32's tolerance (NumPy's atol for a float32 p, about 3.5e-4); each probability is resolved to float32's 2**-24, as the draw is float32. None: uniform. Default: None.
+	Axis    Opt[int]              `ml:"axis"`    // The axis of an array a along which the sample is drawn. Default: 0.
+	Shuffle Opt[bool]             `ml:"shuffle"` // Accepted; a sample without replacement is in random order either way. Default: True.
+}
+type RandomStreamStandardTArgs struct {
+	Df   Opt[Value] `ml:"df"`   // Degrees of freedom, positive. Required.
+	Size Opt[Value] `ml:"size"` // Output shape. None: df's shape. Default: None.
+}
+type RandomStreamLognormalArgs struct {
+	Mean  Opt[Value] `ml:"mean"`  // Mean of the underlying normal. Default: 0.0.
+	Sigma Opt[Value] `ml:"sigma"` // Standard deviation of the underlying normal, non-negative. Default: 1.0.
+	Size  Opt[Value] `ml:"size"`  // Output shape. None: the broadcast shape of mean and sigma. Default: None.
+}
 
 func (e *RandomStream) bind(m *Model) {
 	*e = RandomStream{m, cloner[RandomStream]{m}}
@@ -49794,6 +48770,208 @@ func (e *RandomStream) LoadStateDict(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(randomStreamLoadStateDictMethod, nil, nil, opts)
 }
 
+var randomStreamBetaMethod = &methodInfo{name: "beta", op: opTransform, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[RandomStreamBetaArgs]}
+
+// Beta: Beta draws with shape parameters `a` and `b` from the stream, float32 in the shape `size`
+// (size None: the broadcast shape of a and b, one value when both are scalars). a and b are scalars
+// or arrays of at most two dimensions, broadcast against each other and against size as NumPy
+// broadcasts them. The stream is Mojolearn's own counter-based stream, the same values on the CPU
+// and every GPU for one seed; it does not reproduce NumPy's numbers, only the distribution. A draw
+// is Ga / (Ga + Gb) of two gamma draws, formed from their logarithms so that small a and b never
+// give 0 / 0. Raises ValueError 'a <= 0' or 'b <= 0' as NumPy does, and for a parameter that is not
+// finite in float32.
+//
+// Keyword options (Keyword(name, value)):
+//   - a: Alpha, positive: a scalar or an array of at most two dimensions (required).
+//   - b: Beta, positive: a scalar or an array of at most two dimensions (required).
+//   - size: Output shape. None: the broadcast shape of a and b (default None).
+//
+// Outputs:
+//   - values: The draws, float32 in the output shape; one value (a scalar in Python) when it is
+//     empty.
+//
+// Beta returns the Python method beta: its outputs by name (values), each read once from the core's RESULT. Its keyword options: Args(RandomStreamBetaArgs{...}), or Arg(name, v) by name.
+func (e *RandomStream) Beta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(randomStreamBetaMethod, nil, nil, opts)
+}
+
+var randomStreamBinomialMethod = &methodInfo{name: "binomial", op: opTransform, fitOutput: 0, query: 14, takesY: false, noX: true, result: true, args: argsOf[RandomStreamBinomialArgs]}
+
+// Binomial: Binomial draws of `n` trials with success probability `p` from the stream, int64 in the
+// shape `size` (size None: the broadcast shape of n and p). n (truncated to an integer, as NumPy
+// converts it) and p are scalars or arrays of at most two dimensions, broadcast as NumPy broadcasts
+// them. Draws use inversion of the distribution function when n min(p, 1 - p) is below 10 and
+// Hormann's transformed rejection (BTRS) above, in float32 arithmetic, so n is at most 2**24 here
+// (NumPy allows any int64) and p is rounded to float32. The stream is Mojolearn's own, the same
+// values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises
+// ValueError as NumPy does: 'p < 0, p > 1 or p is NaN' (an array: 'contains NaNs'), then 'n < 0'.
+//
+// Keyword options (Keyword(name, value)):
+//   - n: Number of trials, >= 0 and at most 2**24: a scalar or an array of at most two dimensions
+//     (required).
+//   - p: Probability of success, in [0, 1] (required).
+//   - size: Output shape. None: the broadcast shape of n and p (default None).
+//
+// Outputs:
+//   - values: The counts, int64 in the output shape.
+//
+// Binomial returns the Python method binomial: its outputs by name (values), each read once from the core's RESULT. Its keyword options: Args(RandomStreamBinomialArgs{...}), or Arg(name, v) by name.
+func (e *RandomStream) Binomial(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(randomStreamBinomialMethod, nil, nil, opts)
+}
+
+var randomStreamPoissonMethod = &methodInfo{name: "poisson", op: opTransform, fitOutput: 0, query: 15, takesY: false, noX: true, result: true, args: argsOf[RandomStreamPoissonArgs]}
+
+// Poisson: Poisson draws with mean `lam` from the stream, int64 in the shape `size` (size None:
+// lam's shape). lam is a scalar or an array of at most two dimensions, broadcast against size as
+// NumPy does. Draws use inversion of the distribution function for lam below 10 and Hormann's
+// transformed rejection (PTRS, the method NumPy uses) above, in float32 arithmetic, so lam is at
+// most 2**24 here (NumPy allows about 9.2e18) and is rounded to float32. The stream is Mojolearn's
+// own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's
+// numbers. Raises ValueError as NumPy does: 'lam < 0 or lam is NaN' (an array: 'contains NaNs'),
+// 'lam value too large'.
+//
+// Keyword options (Keyword(name, value)):
+//   - lam: Expected number of events, >= 0 and at most 2**24 (default 1.0).
+//   - size: Output shape. None: lam's shape (default None).
+//
+// Outputs:
+//   - values: The counts, int64 in the output shape.
+//
+// Poisson returns the Python method poisson: its outputs by name (values), each read once from the core's RESULT. Its keyword options: Args(RandomStreamPoissonArgs{...}), or Arg(name, v) by name.
+func (e *RandomStream) Poisson(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(randomStreamPoissonMethod, nil, nil, opts)
+}
+
+var randomStreamDirichletMethod = &methodInfo{name: "dirichlet", op: opTransform, fitOutput: 0, query: 16, takesY: false, noX: true, result: true, args: argsOf[RandomStreamDirichletArgs]}
+
+// Dirichlet: Dirichlet draws with concentrations `alpha` (length k) from the stream, float32 of
+// shape size + (k,) ((k,) when size is None); each row sums to one. A zero concentration gives
+// exactly 0 in its place, as in NumPy; each row is formed from the logarithms of k gamma draws, so
+// small concentrations never give 0 / 0. The stream is Mojolearn's own, the same values on the CPU
+// and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'alpha < 0'
+// as NumPy does, NumPy's words for an alpha that is not one-dimensional, and for an alpha that is
+// all zeros.
+//
+// Keyword options (Keyword(name, value)):
+//   - alpha: Concentrations, a one-dimensional sequence of k non-negative numbers (required).
+//   - size: The rows' shape; the answer is size + (k,) (default None).
+//
+// Outputs:
+//   - values: The draws, float32 of shape size + (k,).
+//
+// Dirichlet returns the Python method dirichlet: its outputs by name (values), each read once from the core's RESULT. Its keyword options: Args(RandomStreamDirichletArgs{...}), or Arg(name, v) by name.
+func (e *RandomStream) Dirichlet(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(randomStreamDirichletMethod, nil, nil, opts)
+}
+
+var randomStreamMultivariateNormalMethod = &methodInfo{name: "multivariate_normal", op: opTransform, fitOutput: 0, query: 17, takesY: false, noX: true, result: true, args: argsOf[RandomStreamMultivariateNormalArgs]}
+
+// MultivariateNormal: Multivariate normal draws with mean vector `mean` (length k) and covariance
+// `cov` (k x k) from the stream, float32 of shape size + (k,) ((k,) when size is None). Each draw
+// is mean + F z with z standard normal and F a factor of cov computed once per call: 'svd' and
+// 'eigh' the symmetric eigendecomposition U sqrt(|w|) (the singular vectors of a symmetric matrix
+// are its eigenvectors), 'cholesky' the lower Cholesky factor. check_valid tests cov as NumPy does
+// ('warn' leaves a RuntimeWarning, 'raise' raises ValueError, 'ignore' skips the test); the
+// decomposition is float32 here, so tol is raised to 64 float32 roundings of the largest entry of
+// cov when it is smaller. The stream is Mojolearn's own, the same values on the CPU and every GPU
+// for one seed; it does not reproduce NumPy's numbers. Raises ValueError in NumPy's words for a
+// mean that is not one-dimensional, a cov that is not square or not of mean's length, and
+// LinAlgError for a cov that is not positive definite with method='cholesky'.
+//
+// Keyword options (Keyword(name, value)):
+//   - mean: Mean of the distribution, a one-dimensional sequence of k numbers (required).
+//   - cov: Covariance matrix, k x k, symmetric and positive semidefinite (required).
+//   - size: The draws' shape; the answer is size + (k,) (default None).
+//   - check_valid: What a cov that is not positive semidefinite does: 'warn', 'raise' or 'ignore'
+//     (default 'warn').
+//   - tol: Tolerance of the positive-semidefinite test (raised to float32's rounding of cov when
+//     smaller) (default 1e-08).
+//   - method: The factor of cov: 'svd', 'eigh' or 'cholesky' (default 'svd').
+//
+// Outputs:
+//   - values: The draws, float32 of shape size + (k,).
+//
+// MultivariateNormal returns the Python method multivariate_normal: its outputs by name (values), each read once from the core's RESULT. Its keyword options: Args(RandomStreamMultivariateNormalArgs{...}), or Arg(name, v) by name.
+func (e *RandomStream) MultivariateNormal(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(randomStreamMultivariateNormalMethod, nil, nil, opts)
+}
+
+var randomStreamChoiceMethod = &methodInfo{name: "choice", op: opTransform, fitOutput: 0, query: 18, takesY: false, noX: true, result: true, args: argsOf[RandomStreamChoiceArgs]}
+
+// Choice: A random sample from `a` (an int n means range(n); an array of at most two dimensions is
+// sampled along `axis`) drawn from the stream, in the shape `size` (one value when None). With
+// replace=True each element is drawn independently (with probabilities `p`, a one-dimensional
+// sequence of a's length summing to one, else uniformly); with replace=False no element is drawn
+// twice (with p, the successive weighted draw NumPy makes). An int a returns int64 indices; an
+// array a returns its entries as float64 (NumPy keeps a's dtype: an integer array comes back as
+// float64 here). shuffle is accepted: the sample without replacement is in random order either way.
+// a holds at most 2**32 elements here. The stream is Mojolearn's own, the same values on the CPU
+// and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError and
+// IndexError in NumPy's words.
+//
+// Keyword options (Keyword(name, value)):
+//   - a: An int n (the sample is drawn from range(n)) or an array of at most two dimensions
+//     (required).
+//   - size: Output shape (of the indices: an array a's other axis is kept) (default None).
+//   - replace: Whether an element may be drawn more than once (default True).
+//   - p: The probability of each entry of a, a one-dimensional sequence summing to one within
+//     float32's tolerance (NumPy's atol for a float32 p, about 3.5e-4); each probability is
+//     resolved to float32's 2**-24, as the draw is float32. None: uniform (default None).
+//   - axis: The axis of an array a along which the sample is drawn (default 0).
+//   - shuffle: Accepted; a sample without replacement is in random order either way (default True).
+//
+// Outputs:
+//   - values: The sample: int64 indices for an int a, a's entries as float64 for an array a.
+//
+// Choice returns the Python method choice: its outputs by name (values), each read once from the core's RESULT. Its keyword options: Args(RandomStreamChoiceArgs{...}), or Arg(name, v) by name.
+func (e *RandomStream) Choice(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(randomStreamChoiceMethod, nil, nil, opts)
+}
+
+var randomStreamStandardTMethod = &methodInfo{name: "standard_t", op: opTransform, fitOutput: 0, query: 19, takesY: false, noX: true, result: true, args: argsOf[RandomStreamStandardTArgs]}
+
+// StandardT: Student's t draws with `df` degrees of freedom from the stream, float32 in the shape
+// `size` (size None: df's shape). df is a scalar or an array of at most two dimensions, broadcast
+// against size as NumPy does. A draw is NumPy's sqrt(df / 2) N / sqrt(G) with G a Gamma(df / 2)
+// draw, formed from G's logarithm. The stream is Mojolearn's own, the same values on the CPU and
+// every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'df <= 0' as
+// NumPy does, and for a df that is not finite in float32.
+//
+// Keyword options (Keyword(name, value)):
+//   - df: Degrees of freedom, positive (required).
+//   - size: Output shape. None: df's shape (default None).
+//
+// Outputs:
+//   - values: The draws, float32 in the output shape.
+//
+// StandardT returns the Python method standard_t: its outputs by name (values), each read once from the core's RESULT. Its keyword options: Args(RandomStreamStandardTArgs{...}), or Arg(name, v) by name.
+func (e *RandomStream) StandardT(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(randomStreamStandardTMethod, nil, nil, opts)
+}
+
+var randomStreamLognormalMethod = &methodInfo{name: "lognormal", op: opTransform, fitOutput: 0, query: 20, takesY: false, noX: true, result: true, args: argsOf[RandomStreamLognormalArgs]}
+
+// Lognormal: Log-normal draws from the stream: exp of a normal with mean `mean` and standard
+// deviation `sigma`, float32 in the shape `size` (size None: the broadcast shape of mean and
+// sigma). mean and sigma are scalars or arrays of at most two dimensions, broadcast as NumPy
+// broadcasts them. The stream is Mojolearn's own, the same values on the CPU and every GPU for one
+// seed; it does not reproduce NumPy's numbers. Raises ValueError 'sigma < 0' as NumPy does, and for
+// a parameter that is not finite in float32.
+//
+// Keyword options (Keyword(name, value)):
+//   - mean: Mean of the underlying normal (default 0.0).
+//   - sigma: Standard deviation of the underlying normal, non-negative (default 1.0).
+//   - size: Output shape. None: the broadcast shape of mean and sigma (default None).
+//
+// Outputs:
+//   - values: The draws, float32 in the output shape.
+//
+// Lognormal returns the Python method lognormal: its outputs by name (values), each read once from the core's RESULT. Its keyword options: Args(RandomStreamLognormalArgs{...}), or Arg(name, v) by name.
+func (e *RandomStream) Lognormal(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(randomStreamLognormalMethod, nil, nil, opts)
+}
+
 // Seed returns the fitted attribute seed_: The seed in use, as its 64 bits.
 func (e *RandomStream) Seed() (int64, error) { return attributeScalar[int64](modelOf(e), "seed_") }
 
@@ -49807,7 +48985,7 @@ func (e *RandomStream) Counter() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "counter_")
 }
 
-var randomStreamInfo = &estimatorInfo{name: "RandomStream", params: paramsOf[RandomStreamParams], wrap: wrapAs[RandomStream], fit: nil, methods: []*methodInfo{randomStreamRandomMethod, randomStreamUniformMethod, randomStreamNormalMethod, randomStreamStandardNormalMethod, randomStreamExponentialMethod, randomStreamStandardExponentialMethod, randomStreamGammaMethod, randomStreamStandardGammaMethod, randomStreamIntegersMethod, randomStreamPermutationMethod, randomStreamStateDictMethod, randomStreamLoadStateDictMethod}, attributes: []string{"seed_", "stream_", "counter_"}}
+var randomStreamInfo = &estimatorInfo{name: "RandomStream", params: paramsOf[RandomStreamParams], wrap: wrapAs[RandomStream], fit: nil, methods: []*methodInfo{randomStreamRandomMethod, randomStreamUniformMethod, randomStreamNormalMethod, randomStreamStandardNormalMethod, randomStreamExponentialMethod, randomStreamStandardExponentialMethod, randomStreamGammaMethod, randomStreamStandardGammaMethod, randomStreamIntegersMethod, randomStreamPermutationMethod, randomStreamStateDictMethod, randomStreamLoadStateDictMethod, randomStreamBetaMethod, randomStreamBinomialMethod, randomStreamPoissonMethod, randomStreamDirichletMethod, randomStreamMultivariateNormalMethod, randomStreamChoiceMethod, randomStreamStandardTMethod, randomStreamLognormalMethod}, attributes: []string{"seed_", "stream_", "counter_"}}
 
 // Sobol is Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol.
 //
@@ -58588,6 +57766,29 @@ func (e *IncrementalPCA) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
+var incrementalPCAGetCovarianceMethod = &methodInfo{name: "get_covariance", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: true, result: true}
+
+// GetCovariance: The covariance the fitted model implies, components_.T @ diag(explained_variance_
+// - noise_variance_) @ components_ + noise_variance_ * I (scikit-learn's
+// IncrementalPCA.get_covariance; the components scaled by the square root of their explained
+// variance first when whiten is True), float32 of shape (n_features_in_, n_features_in_). Takes no
+// data. Raises NotFittedError before fit.
+//
+// GetCovariance returns the Python method get_covariance: its outputs by name (get_covariance), each read once from the core's RESULT.
+func (e *IncrementalPCA) GetCovariance(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(incrementalPCAGetCovarianceMethod, nil, nil, opts)
+}
+
+var incrementalPCAGetPrecisionMethod = &methodInfo{name: "get_precision", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: true, result: true}
+
+// GetPrecision: The inverse of get_covariance, the model's precision matrix, float32 of shape
+// (n_features_in_, n_features_in_). Takes no data. Raises NotFittedError before fit.
+//
+// GetPrecision returns the Python method get_precision: its outputs by name (get_precision), each read once from the core's RESULT.
+func (e *IncrementalPCA) GetPrecision(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(incrementalPCAGetPrecisionMethod, nil, nil, opts)
+}
+
 // SingularValues returns the fitted attribute singular_values_: Singular values of each component.
 func (e *IncrementalPCA) SingularValues() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "singular_values_")
@@ -58629,7 +57830,7 @@ var incrementalPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: op
 var incrementalPCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var incrementalPCAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[IncrementalPCAGetFeatureNamesOutArgs]}
 
-var incrementalPCAInfo = &estimatorInfo{name: "IncrementalPCA", params: paramsOf[IncrementalPCAParams], wrap: wrapAs[IncrementalPCA], fit: incrementalPCAFitMethod, methods: []*methodInfo{incrementalPCAFitMethod, incrementalPCAPartialFitMethod, incrementalPCATransformMethod, incrementalPCAFitTransformMethod, incrementalPCAInverseTransformMethod, incrementalPCAGetFeatureNamesOutMethod}, attributes: []string{"components_", "singular_values_", "mean_", "var_", "explained_variance_", "explained_variance_ratio_", "n_components_", "n_samples_seen_", "noise_variance_", "batch_size_", "n_features_in_"}}
+var incrementalPCAInfo = &estimatorInfo{name: "IncrementalPCA", params: paramsOf[IncrementalPCAParams], wrap: wrapAs[IncrementalPCA], fit: incrementalPCAFitMethod, methods: []*methodInfo{incrementalPCAFitMethod, incrementalPCAPartialFitMethod, incrementalPCATransformMethod, incrementalPCAFitTransformMethod, incrementalPCAInverseTransformMethod, incrementalPCAGetCovarianceMethod, incrementalPCAGetPrecisionMethod, incrementalPCAGetFeatureNamesOutMethod}, attributes: []string{"components_", "singular_values_", "mean_", "var_", "explained_variance_", "explained_variance_ratio_", "n_components_", "n_samples_seen_", "noise_variance_", "batch_size_", "n_features_in_"}}
 
 // NMF is Non-negative matrix factorization `X ~ W @ H`.
 //
@@ -62054,25 +61255,6 @@ type ColumnTransformerMakeColumnTransformerParams struct {
 	VerboseFeatureNamesOut Opt[bool]    `ml:"verbose_feature_names_out"` // As ColumnTransformer's verbose_feature_names_out. Default: True.
 }
 
-// NewParallelByteLanguageModelTrainerFromCheckpoint is Python's ParallelByteLanguageModelTrainer.from_checkpoint(...): Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint. Its parameters are the fields of ParallelByteLanguageModelTrainerFromCheckpointParams.
-func NewParallelByteLanguageModelTrainerFromCheckpoint(checkpoint string, p ParallelByteLanguageModelTrainerFromCheckpointParams, more ...Option) (*ParallelByteLanguageModelTrainer, error) {
-	o_, err_ := givenOptions(p, more)
-	if err_ != nil {
-		return nil, err_
-	}
-	m_, err_ := newModel("ParallelByteLanguageModelTrainer.from_checkpoint", append([]Option{With("checkpoint", Str(checkpoint))}, o_...))
-	if err_ != nil {
-		return nil, err_
-	}
-	return wrapped[ParallelByteLanguageModelTrainer](parallelByteLanguageModelTrainerInfo, m_, nil)
-}
-
-type ParallelByteLanguageModelTrainerFromCheckpointParams struct {
-	Devices       Opt[[]float64] `ml:"devices"`        // As the constructor's. Default: (0).
-	PoolOptimizer Opt[bool]      `ml:"pool_optimizer"` // As the constructor's. Default: None.
-	Schedule      Opt[string]    `ml:"schedule"`       // As the constructor's. One of 'replica', 'model_pool', 'offload'. Default: 'replica'.
-}
-
 // NewExtraTreesClassifierFromArrays is Python's ExtraTreesClassifier.from_arrays(...): Make a fitted ExtraTreesClassifier from its model arrays in the flat forest layout (the arrays its _offsets, _colid, _quesval, _left_child and _leaves attributes give, or another library's trees written in that layout), on the device chosen by device. predict, predict_proba and TreeExplainer give the same values as the ExtraTreesClassifier the arrays came from, on the CPU and on a GPU alike. A model file is read with load_model. Its parameters are the fields of ExtraTreesClassifierFromArraysParams.
 func NewExtraTreesClassifierFromArrays(offsets *Matrix[float64], colid *Matrix[float64], quesval *Matrix[float64], leftChild *Matrix[float64], leaves *Matrix[float64], nFeatures int, nTrees int, numOutputs int, p ExtraTreesClassifierFromArraysParams, more ...Option) (*ExtraTreesClassifier, error) {
 	o_, err_ := givenOptions(p, more)
@@ -62187,8 +61369,12 @@ func NewLanguageModelTrainerFromCheckpoint(path string, p LanguageModelTrainerFr
 }
 
 type LanguageModelTrainerFromCheckpointParams struct {
-	Resident Opt[bool]   `ml:"resident"` // As for the constructor. Default: None.
-	Device   Opt[string] `ml:"device"`   // As for the constructor. One of 'gpu', 'cpu'. Default: None.
+	Resident      Opt[bool]      `ml:"resident"`       // As for the constructor. Default: None.
+	Device        Opt[string]    `ml:"device"`         // As for the constructor. One of 'gpu', 'cpu'. Default: None.
+	Devices       Opt[[]float64] `ml:"devices"`        // As for the constructor: the restored trainer trains on these devices. Default: None.
+	LogicalShards Opt[int]       `ml:"logical_shards"` // As for the constructor. A checkpoint holds the model and its optimizer state (weights, moments, flags, rate, committed step), not the shard count: pass the logical_shards it was trained with to continue the same run. Default: 1.
+	PoolOptimizer Opt[bool]      `ml:"pool_optimizer"` // As for the constructor. Default: None.
+	Schedule      Opt[string]    `ml:"schedule"`       // As for the constructor. One of 'replica', 'model_pool', 'offload'. Default: 'replica'.
 }
 
 // NewLanguageModelTrainerFromCheckpointBinary is Python's LanguageModelTrainer.from_checkpoint_binary(...): Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). Its parameters are the fields of LanguageModelTrainerFromCheckpointBinaryParams.
@@ -62205,8 +61391,12 @@ func NewLanguageModelTrainerFromCheckpointBinary(path string, p LanguageModelTra
 }
 
 type LanguageModelTrainerFromCheckpointBinaryParams struct {
-	Resident Opt[bool]   `ml:"resident"` // As for the constructor. Default: None.
-	Device   Opt[string] `ml:"device"`   // As for the constructor. One of 'gpu', 'cpu'. Default: None.
+	Resident      Opt[bool]      `ml:"resident"`       // As for the constructor. Default: None.
+	Device        Opt[string]    `ml:"device"`         // As for the constructor. One of 'gpu', 'cpu'. Default: None.
+	Devices       Opt[[]float64] `ml:"devices"`        // As for the constructor: the restored trainer trains on these devices. Default: None.
+	LogicalShards Opt[int]       `ml:"logical_shards"` // As for the constructor. A checkpoint holds the model and its optimizer state (weights, moments, flags, rate, committed step), not the shard count: pass the logical_shards it was trained with to continue the same run. Default: 1.
+	PoolOptimizer Opt[bool]      `ml:"pool_optimizer"` // As for the constructor. Default: None.
+	Schedule      Opt[string]    `ml:"schedule"`       // As for the constructor. One of 'replica', 'model_pool', 'offload'. Default: 'replica'.
 }
 
 // NewLanguageModelTrainerFromCheckpointBytes is Python's LanguageModelTrainer.from_checkpoint_bytes(...): Restore a trainer from the bytes of a JSON checkpoint. Its parameters are the fields of LanguageModelTrainerFromCheckpointBytesParams.
@@ -62223,8 +61413,12 @@ func NewLanguageModelTrainerFromCheckpointBytes(encoded [][]byte, p LanguageMode
 }
 
 type LanguageModelTrainerFromCheckpointBytesParams struct {
-	Resident Opt[bool]   `ml:"resident"` // As for the constructor. Default: None.
-	Device   Opt[string] `ml:"device"`   // As for the constructor. One of 'gpu', 'cpu'. Default: None.
+	Resident      Opt[bool]      `ml:"resident"`       // As for the constructor. Default: None.
+	Device        Opt[string]    `ml:"device"`         // As for the constructor. One of 'gpu', 'cpu'. Default: None.
+	Devices       Opt[[]float64] `ml:"devices"`        // As for the constructor: the restored trainer trains on these devices. Default: None.
+	LogicalShards Opt[int]       `ml:"logical_shards"` // As for the constructor. A checkpoint holds the model and its optimizer state (weights, moments, flags, rate, committed step), not the shard count: pass the logical_shards it was trained with to continue the same run. Default: 1.
+	PoolOptimizer Opt[bool]      `ml:"pool_optimizer"` // As for the constructor. Default: None.
+	Schedule      Opt[string]    `ml:"schedule"`       // As for the constructor. One of 'replica', 'model_pool', 'offload'. Default: 'replica'.
 }
 
 // NewLanguageModelTrainerForInference is Python's LanguageModelTrainer.for_inference(...): Make a LanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. Its parameters are the fields of LanguageModelTrainerForInferenceParams.
@@ -62280,29 +61474,11 @@ func NewCausalLMLoad(path string, p CausalLMLoadParams, more ...Option) (*Causal
 }
 
 type CausalLMLoadParams struct {
-	WeightFormat   Opt[string] `ml:"weight_format"`   // As for CausalLM. Default: 'float32'.
-	MaxPositions   Opt[int]    `ml:"max_positions"`   // As for CausalLM. Default: None.
-	Device         Opt[string] `ml:"device"`          // As for CausalLM. One of 'gpu', 'cpu'. Default: None.
-	NumericProfile Opt[Value]  `ml:"numeric_profile"` // As for CausalLM (a preset name or a per-part dict). Default: None.
-}
-
-// NewParallelCausalLMLoad is Python's ParallelCausalLM.load(...): Load a checkpoint directory with one device index per layer. Its parameters are the fields of ParallelCausalLMLoadParams.
-func NewParallelCausalLMLoad(path string, layerDevices []float64, p ParallelCausalLMLoadParams, more ...Option) (*ParallelCausalLM, error) {
-	o_, err_ := givenOptions(p, more)
-	if err_ != nil {
-		return nil, err_
-	}
-	m_, err_ := newModel("ParallelCausalLM.load", append([]Option{With("path", Str(path)), With("layer_devices", Numbers(layerDevices...))}, o_...))
-	if err_ != nil {
-		return nil, err_
-	}
-	return wrapped[ParallelCausalLM](parallelCausalLMInfo, m_, nil)
-}
-
-type ParallelCausalLMLoadParams struct {
-	WeightFormat   Opt[string] `ml:"weight_format"`   // As for ParallelCausalLM. Default: 'float32'.
-	MaxPositions   Opt[int]    `ml:"max_positions"`   // As for ParallelCausalLM. Default: None.
-	NumericProfile Opt[Value]  `ml:"numeric_profile"` // As for ParallelCausalLM (a preset name or a per-part dict). Default: None.
+	WeightFormat   Opt[string]    `ml:"weight_format"`   // As for CausalLM. Default: 'float32'.
+	MaxPositions   Opt[int]       `ml:"max_positions"`   // As for CausalLM. Default: None.
+	Device         Opt[string]    `ml:"device"`          // As for CausalLM. One of 'gpu', 'cpu'. Default: None.
+	NumericProfile Opt[Value]     `ml:"numeric_profile"` // As for CausalLM (a preset name or a per-part dict). Default: None.
+	Devices        Opt[[]float64] `ml:"devices"`         // As for CausalLM: one device index per layer of the checkpoint (model parallelism). Default: None.
 }
 
 // NewCheckpointOpen is Python's Checkpoint.open(...): Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards.
@@ -62606,23 +61782,6 @@ type SequentialLanguageModelParams struct {
 	IgnoreIndex Opt[Value]  `ml:"ignore_index"` // The target id that adds nothing to the token loss; None ignores no token. Default: None.
 }
 
-// NewDistributedIVFIndexFromIndex is Python's DistributedIVFIndex.from_index(...): Make a DistributedIVFIndex from a fitted IVFIndex: its coarse quantizer and probes are kept, so the answers are the index's own; queries are spread over `devices`. Its parameters are the fields of DistributedIVFIndexFromIndexParams.
-func NewDistributedIVFIndexFromIndex(index Estimator, p DistributedIVFIndexFromIndexParams, more ...Option) (*DistributedIVFIndex, error) {
-	o_, err_ := givenOptions(p, more)
-	if err_ != nil {
-		return nil, err_
-	}
-	m_, err_ := newModel("DistributedIVFIndex.from_index", append([]Option{With("index", Nested(index))}, o_...))
-	if err_ != nil {
-		return nil, err_
-	}
-	return wrapped[DistributedIVFIndex](distributedIVFIndexInfo, m_, nil)
-}
-
-type DistributedIVFIndexFromIndexParams struct {
-	Devices Opt[Value] `ml:"devices"` // from_index's distinct device indices. Default: (0, 1).
-}
-
 // NewPipelineMakePipeline is Python's Pipeline.make_pipeline(...): Make a Pipeline from the estimators in order, each step named by its class name in lower case (with -1, -2, ... when two steps share one). Its parameters are the fields of PipelineMakePipelineParams.
 func NewPipelineMakePipeline(steps []ListItem, p PipelineMakePipelineParams, more ...Option) (*Pipeline, error) {
 	o_, err_ := givenOptions(p, more)
@@ -62707,7 +61866,6 @@ var estimatorInfos = []*estimatorInfo{
 	batchFeedInfo,
 	learningRateTableInfo,
 	coordinatorInfo,
-	parallelByteLanguageModelTrainerInfo,
 	workerInfo,
 	cSPInfo,
 	sPoCInfo,
@@ -62809,7 +61967,6 @@ var estimatorInfos = []*estimatorInfo{
 	languageModelConfigInfo,
 	languageModelTrainerInfo,
 	causalLMInfo,
-	parallelCausalLMInfo,
 	causalLMStateInfo,
 	generationStreamInfo,
 	checkpointInfo,
@@ -62913,10 +62070,6 @@ var estimatorInfos = []*estimatorInfo{
 	partitionedProgramInfo,
 	batchSourceInfo,
 	userObjectiveInfo,
-	parallelForestPredictorInfo,
-	parallelQueriesInfo,
-	referenceShardedNeighborsInfo,
-	distributedIVFIndexInfo,
 	pipelineInfo,
 	pLSRegressionInfo,
 	pLSCanonicalInfo,

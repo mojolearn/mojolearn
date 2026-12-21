@@ -135,7 +135,7 @@ door's solver run with H fixed (NMF_TRANSFORM), the regularization scaled by
 the transform's rows as the door scales it. X is tested finite in the kernel
 over its own upload, as the door's deferred admission does.
 
-MEMBER_OP_NEW parameters, NMF (12):
+MEMBER_OP_NEW parameters, NMF (13; word 12 store_history 0 / 1, lane w530-t11b):
   [0] kind: 3 NMF
   [1] n_components: -1 None or 'auto' (n_features at fit), else the count
   [2] init: -1 None (nndsvda when n_components <= min(rows, features), else
@@ -149,13 +149,18 @@ MEMBER_OP_NEW parameters, NMF (12):
   [3] solver: 0 'cd', 1 'mu'     [4] beta: 2 frobenius, 1 kullback-leibler, 0 itakura-saito
   [5] max_iter   [6] tol   [7] alpha_W   [8] alpha_H (alpha_W for 'same')
   [9] l1_ratio   [10] shuffle 0 / 1   [11] seed: random_state & 0xFFFFFFFF, 0 for None
+  [12] store_history 0 / 1 (the fit keeps `history_`, core/member_history.mojo)
 NMF blocks: 0 `MEMBER_BLOCK_SCALARS` float64 [n_components_, n_features_in_,
 n_iter_, reconstruction_err_, the solver loop's nanoseconds (fit_loop_; 0
 when imported from four words)]; 1 `XDECOMP_BLOCK_COMPONENTS` float32
-n_components_ x n_features_in_ (components_).
+n_components_ x n_features_in_ (components_); then, only when the fit kept
+one, 2 `MEMBER_BLOCK_HISTORY` float64 (cd: sweeps x 1 [violation]; mu: error
+tests x 2 [error, iteration]). The same history block, when kept, is the last
+saved block of FastICA, LatentDirichletAllocation and MDS (THE FIT HISTORY
+below, lane w530-t11b).
 NMF calls (wave 4c): `MEMBER_X_FINITE` on FIT / TRANSFORM skips the entry's
 finite test (the caller's admission found X finite); a TRANSFORM with
-`call.param_count` 12 runs with `call.params` (the caller's current settings,
+`call.param_count` 13 runs with `call.params` (the caller's current settings,
 read per call as the public door reads them) instead of the NEW words.
 Dictionary-learning queries (wave 4g, kinds 9 .. 13): a TRANSFORM or
 INVERSE_TRANSFORM with `call.param_count` equal to the kind's NEW word count
@@ -245,6 +250,10 @@ from core.member_schema_text import schema_float_repr
 from x_decomp.ipca_native_api import (
     IPCANativeDriver, IPCAFitRequest, IPCAQueryRequest, IPCAOutputs, IPCAStateIds, IPCAPartialRequest, IPCAPrevious,
 )
+# lane w530-t16: IncrementalPCA's get_covariance / get_precision run PCA's factor-model query (TSVD_PCA_FACTOR) on the
+# decomposition provider the IncrementalPCA route carries in `second` (decomposition/member_route_rows_fam2e.mojo)
+from x_decomp.tsvd_native_api import TSVDFitRequest, TSVDNativeDriver, TSVD_PCA_FACTOR
+from x_decomp.pca_native_api import PCAFoldStore
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
@@ -292,6 +301,8 @@ from x_decomp.fa_native_run import (
     fa_fit_plan, fa_check_count, fa_psi_word, fa_check_noise_init, fa_fit_refuse, fa_check_width,
 )
 from x_decomp.nmf import NmfArgs
+from core.member_abi import MEMBER_BLOCK_HISTORY
+from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
 from x_decomp.nmf_words import NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
 from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features, nmf_check_custom
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples
@@ -333,7 +344,7 @@ from x_decomp.dict_learning_run import (
 comptime XDECOMP_KIND_IPCA = 0
 comptime XDECOMP_IPCA_PARAM_COUNT = 4
 comptime XDECOMP_KIND_NMF = 3
-comptime XDECOMP_NMF_PARAM_COUNT = 12
+comptime XDECOMP_NMF_PARAM_COUNT = 13  # word 12: store_history (lane w530-t11b)
 comptime XDECOMP_KIND_GRP = 5
 comptime XDECOMP_KIND_SRP = 6
 comptime XDECOMP_RP_PARAM_COUNT = 6
@@ -383,7 +394,9 @@ comptime XDECOMP_MCD_SUPPORT_GIVEN = 4503599627370496   # 2^52
 #: MEMBER_STATE_UNTESTED re-tests location_ / _precision finite where the old door admitted them per call.
 comptime XDECOMP_MCD_MAHALANOBIS = 9007199254740992   # 2^53
 comptime XDECOMP_KIND_LDA = 15
-comptime XDECOMP_LDA_PARAM_COUNT = 15
+#: word 15: store_history 0 / 1 (lane w530-t11b; a NEW word, not a fit option: a constructor fit option rides every
+#: PARTIAL_FIT too, whose call words this kind reads by count)
+comptime XDECOMP_LDA_PARAM_COUNT = 16
 #: LatentDirichletAllocation THE CALL'S WORDS (lane typed-core-L5, wave 5; default off: `param_count` 0 keeps every
 #: existing caller on the state's NEW words and fitted scalars). A MEMBER_OP_TRANSFORM / MEMBER_OP_SCORE whose
 #: `call.params` holds these `XDECOMP_LDA_CALL_WORDS` words runs with them, as the public door read them from the
@@ -411,7 +424,7 @@ comptime XDECOMP_KIND_LLE = 17
 comptime XDECOMP_LLE_PARAM_COUNT = 15    # [12 .. 14] the helper image (lane mf-nbr6)
 comptime XDECOMP_LLE_HELPER_WORD = 12
 comptime XDECOMP_KIND_MDS = 18           # lane mf-member8
-comptime XDECOMP_MDS_PARAM_COUNT = 14
+comptime XDECOMP_MDS_PARAM_COUNT = 15  # word 14: store_history (lane w530-t11b; the fit's option words hold init)
 comptime XDECOMP_KIND_CMDS = 19          # lane typed-core-L5, wave 5 (ClassicalMDS: its door's `_cmds_fit`, moved)
 comptime XDECOMP_CMDS_PARAM_COUNT = 7
 #: AlternatingLeastSquares (audit lane A5, wave 5 second run): bindings/als_native_door.mojo `als_fit` / `als_query`
@@ -560,6 +573,10 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     var mb_a: List[Float32]
     var mb_b: List[Float32]
     var mb_counter: Int
+    # THE FIT HISTORY (lane w530-t11b, store_history): the rows the last fit of NMF, FastICA,
+    # LatentDirichletAllocation or MDS kept (core/member_history.mojo), MEMBER_BLOCK_HISTORY, the last saved block
+    # when kept; cleared with the fitted words (`clear`: every fit and every load starts without one).
+    var history: FitHistory
 
     def __init__(out self):
         self.words = List[Float64]()
@@ -582,6 +599,7 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.mb_a = List[Float32]()
         self.mb_b = List[Float32]()
         self.mb_counter = 0
+        self.history = FitHistory()
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -604,6 +622,7 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.mb_a = List[Float32]()
         self.mb_b = List[Float32]()
         self.mb_counter = 0
+        self.history.clear()
 
 
 # THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as
@@ -611,13 +630,14 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
 # word). The pool route's call counted in flight (THE REFIT RELEASE) stays one step under the lookup's lock through
 # `hold` (`_lookup_pinned`); the store's other lock steps (`_release_or_owe`, `_publish_handle`, `_unpin`, the kept
 # pseudo-inverse, the manifold keeps) take the same word through `lock_word()`. FREE's device handles are freed from
-# the state the release returns, after the unlock (as before). V9 / 9 (lane w520-s3): slot mb_a / mb_b / mb_counter
+# the state the release returns, after the unlock (as before). V10 / 10 (lane w530-t11b): slot history (store_history
+# of NMF, FastICA, LatentDirichletAllocation and MDS). V9 / 9 (lane w520-s3): slot mb_a / mb_b / mb_counter
 # (MiniBatchDictionaryLearning's inner statistics for partial_fit). V8 / 8: slot als_rows (the ALS batch answer's rows).
 # V7 / 7: the slot moved (generation / live from the slot
 # to the store's cell; the store became MemberStoreTable[XDecompMemberSlot]). V6: slot als_ids / als_scores /
 # als_found (lane AUDIT-P3-M-XDEC); V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3:
 # users / release_owed (lane FZ).
-comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV9", 9, "XDecomp", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV10", 10, "XDecomp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1134,18 +1154,54 @@ def _query_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raises:
     IPCANativeDriver(call[].route.entry.call).query(request)
 
 
+#: IncrementalPCA's schema queries (lane w530-t16): TRANSFORM query 1 get_covariance, 2 get_precision, the codes of
+#: PCA's factor-model queries (x_decomp/fa_owner.mojo FA_COVARIANCE / FA_PRECISION).
+comptime _IPCA_COVARIANCE = 1
+comptime _IPCA_PRECISION = 2
+
+
+def _derived_ipca(slot: _Slot, call: _Call) raises:
+    """IncrementalPCA.get_covariance / get_precision (scikit-learn's _BasePCA methods, which IncrementalPCA inherits),
+    d x d into `dst`, no X: ONE BODY with PCA's (decomposition/decomposition_member.mojo `_pca_factor`), the factor
+    model cov = sum_k max(ev_k - noise, 0) c_k c_k^T + noise I (each c_k scaled by sqrt(ev_k) first when whiten is
+    True) run by FactorAnalysis's query body (x_decomp/fa_owner.mojo `pca_factor_query_run`) through the TSVD decomp
+    provider the route carries in `second`. Read from the fitted blocks (components_ 0, mean_ 2, explained_variance_ 4)
+    and noise_variance_ (scalar 3): nothing is stored at fit; once per call, one request, one provider call."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    var op = call[].block
+    if op != _IPCA_COVARIANCE and op != _IPCA_PRECISION:
+        raise Error("member ABI: an IncrementalPCA member derives query 1 (get_covariance) or 2 (get_precision)")
+    if not call[].route.has_second:
+        raise Error("TypeError: an IncrementalPCA member answers its covariance only on a route with the "
+            + "decomposition provider")
+    _dense(call[].dst, "the output buffer", estimator)
+    var d = slot[].features
+    if call[].dst.rows != d or call[].dst.cols != d:
+        raise Error("ValueError: the output buffer holds n_features_in_ values per row")
+    # whiten as the transform reads it (the caller's current words, else the state's NEW word 2)
+    var whiten = _kit_words(slot, call)[2] != 0.0
+    var scalars: List[Float64] = [slot[].scalars[3], Float64(1.0) if whiten else Float64(0.0), 0.0]
+    var request = TSVDFitRequest(0, _address(slot, 0), _address(slot, 4), _address(slot, 2), call[].dst.data, 0, d,
+        slot[].count, op, 0, False, Int(scalars.unsafe_ptr()), False, TSVD_PCA_FACTOR, PCAFoldStore())
+    _ = TSVDNativeDriver(call[].route.second.call).fit(request)
+    _ = len(scalars)  # the scalar words live past the call
+
+
 # ---------------------------------------------------------------- NMF
 
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def _nmf_args(words: _F64P, rows: Int, features: Int, update_h: Bool) -> NmfArgs:
-    # The door's `_regs` (scaled by this call's rows) and `NmfArgs`, from the 12 NMF words (the state's NEW
-    # words, or a TRANSFORM's `call.params`: no copy either way).
+def _nmf_args(words: _F64P, rows: Int, features: Int, update_h: Bool, history: Int = 0) -> NmfArgs:
+    # The door's `_regs` (scaled by this call's rows) and `NmfArgs`, from the 13 NMF words (the state's NEW
+    # words, or a TRANSFORM's `call.params`: no copy either way). `history`: a fit's FitHistory address (lane
+    # w530-t11b), 0 for a transform.
     var regs = nmf_regularization(rows, features, words[7], words[8], words[9])
     return NmfArgs(words[4], update_h, Int(words[5]), words[6], regs.l1w, regs.l1h,
-        regs.l2w, regs.l2h, words[10] != 0.0, Int(words[11]))
+        regs.l2w, regs.l2h, words[10] != 0.0, Int(words[11]), history)
 
 
 #: NMF fit keywords (lane P3-M-XDEC): the option-word layout core/schema/xdecomp.json gives the fit / fit_transform
@@ -1256,13 +1312,22 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     # MEMBER_X_FINITE (wave 4c): the caller's admission found X finite, no entry test (the door's
     # `not admitted.finite`); 0 tests as before.
     var test = (call[].flags & MEMBER_X_FINITE) == 0
+    # store_history (lane w530-t11b): NEW word 12, read once per fit; cd keeps one row a sweep [violation] (max_iter
+    # rows at most), mu one row an error test [error, iteration] (every 10 iterations: max_iter / 10 + 1 rows)
+    var cd = Int(slot[].words[3]) == 0
+    var max_iter = max(Int(slot[].words[5]), 0)
+    var history = _history_begin(slot, slot[].words[12] != 0.0, 1 if cd else 2,
+                                 max_iter if cd else max_iter // 10 + 1)
     var request = nmf_fit_request(held.x, w_given, h_given, w_output, h_output, n, d, nc, init,
-        Int(slot[].words[3]), _nmf_args(_F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr())), n, d, True),
-        test)
+        Int(slot[].words[3]), _nmf_args(_F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr())), n, d, True,
+        history), test)
     var result = NMFNativeDriver(call[].route.entry.call).fit(request)
     _ = w_scratch^
     if test:
         admitted_finite_refuse(result.finite, estimator)
+    # mu with tol <= 0 (or fewer than 10 iterations) tests no error inside its loop: the history keeps no rows (as
+    # the SGD family's with tol None); the final error and the iterations are reconstruction_err_ and n_iter_
+    # already, never recorded a second time under history_
     slot[].count = nc
     slot[].features = d
     # word 4 (wave 4c): the solver loop's nanoseconds, the door's `fit_loop_` (result.loop_ns)
@@ -1320,7 +1385,7 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     var words_at = Int(slot[].words.unsafe_ptr())
     if call[].param_count != 0:
         if call[].param_count != XDECOMP_NMF_PARAM_COUNT:
-            raise Error("member ABI: an NMF transform takes 12 parameter words")
+            raise Error("member ABI: an NMF transform takes 13 parameter words")
         words_at = call[].params
     var words = _F64P(unsafe_from_address=words_at)
     var test = (call[].flags & MEMBER_X_FINITE) == 0
@@ -1346,13 +1411,44 @@ def _saved_scalars(slot: _Slot, timing: Int) -> MemberMatrix:
     return MemberMatrix(Int(slot[].saved.unsafe_ptr()), 1, len(slot[].saved), MEMBER_F64)
 
 
+# ---------------------------------------------------------------- THE FIT HISTORY (lane w530-t11b)
+# store_history of NMF, FastICA, LatentDirichletAllocation and MDS on the core's one mechanism
+# (core/member_history.mojo): the fit begins the table once (`_history_begin`, after the slot's `clear`), the solver
+# adds its rows through the address the request carries, the export lends it by name and as the walk's last block
+# when kept (`_export_history`), and an import takes it back (`history_import`, before the walk's DONE).
+# Where the keyword is packed: NMF NEW word 12, LatentDirichletAllocation NEW word 15 and MDS NEW word 14 (their
+# fits' option words hold W / H and init; LDA's partial_fit reads its call words by count); FastICA the FIT option
+# word 0 (core/schema/xdecomp.json "fit_option": 0).
+comptime _ICA_FIT_OPTION_HISTORY = 0
+
+
+def _history_begin(slot: _Slot, asked: Bool, columns: Int, max_rows: Int) -> Int:
+    """The FitHistory address a fit's request carries: 0 (nothing allocated, the solver's old statements) unless
+    `asked`. Once per fit, after the slot's `clear`."""
+    if not asked:
+        return 0
+    slot[].history.begin(columns, max_rows)
+    return slot[].history.address()
+
+
+def _export_history(slot: _Slot, call: _Call, held: Int):
+    """MEMBER_BLOCK_HISTORY by name or as the walk's last index (`held` the walk's count with it): rows 0 when the
+    fit kept none (the schema's none_when_empty reads None)."""
+    history_export(slot[].history, call)
+    call[].out_cols = held
+
+
 def _export_nmf(slot: _Slot, call: _Call) raises:
     var block = call[].block
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    var held = 2 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11b)
     if by_index:
-        if block < 0 or block > 1:
+        if block < 0 or block >= held:
             raise Error("member ABI: an NMF member has no fitted block index " + String(block))
-        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (XDECOMP_BLOCK_COMPONENTS if block == 1 else MEMBER_BLOCK_HISTORY)
+    if block == MEMBER_BLOCK_HISTORY:
+        _export_history(slot, call, held)
+        return
     if block == MEMBER_BLOCK_SCALARS and by_index:
         call[].dst = _saved_scalars(slot, 4)  # word 4: the solver loop's nanoseconds
     elif block == MEMBER_BLOCK_SCALARS:
@@ -1362,7 +1458,7 @@ def _export_nmf(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: an NMF member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 2
+    call[].out_cols = held
 
 
 def _import_nmf(slot: _Slot, call: _Call) raises:
@@ -1371,7 +1467,9 @@ def _import_nmf(slot: _Slot, call: _Call) raises:
     if slot[].fitted or len(slot[].blocks) != 1:
         slot[].clear()
         slot[].blocks.append(List[Float32]())
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
+    elif block == MEMBER_BLOCK_SCALARS:
         var given = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or (given != _NMF_SCALARS and given != _NMF_SCALARS + 1):
             raise Error("member ABI: the NMF scalars block is four (or five) host float64 words")
@@ -1463,13 +1561,21 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     # the fixed-point loop's nanoseconds (the door's `fit_loop_`; the solver times its loop either way, the word
     # only receives it): scalars word 5
     var loop_ns = List[Int](length=1, fill=0)
+    # store_history (lane w530-t11b): the FIT option word 0, read once per fit; one row [lim] a fixed-point
+    # iteration (parallel: max_iter rows; deflation: max_iter per component, each closed by end_group)
+    var deflation = Int(slot[].words[3]) != 0
+    var max_iter = max(Int(slot[].words[6]), 1)
+    var history = _history_begin(slot, history_asked(call, _ICA_FIT_OPTION_HISTORY), 1,
+                                 max_iter * (nc if deflation else 1))
     var request = ICAFitRequest(_host_x(held), start, spare, _address(slot, 1),
         _address(slot, 2) if code != 0 else spare, _address(slot, 3) if code != 0 else spare,
         sources if project else spare,
         n, d, nc, code, Int(slot[].words[8]), Int(slot[].words[3]), Int(slot[].words[4]),
         Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held),
-        _address(slot, 4))
+        _address(slot, 4), history)
     var iterations = ica_fit_call(call[].route.entry, request)
+    if history != 0:
+        slot[].history.finish_groups(0)  # deflation: the component column (0-based); parallel: no groups, no column
     slot[].count = nc
     slot[].features = d
     slot[].scalars = [Float64(nc), Float64(d), Float64(iterations), Float64(code), Float64(cols), Float64(loop_ns[0])]
@@ -1529,10 +1635,15 @@ def _export_ica(slot: _Slot, call: _Call) raises:
     var unmixing = len(slot[].blocks) > 4 and len(slot[].blocks[4]) == nc * nc and nc > 0
     if unmixing:
         held += 1
+    # lane w530-t11b: a kept history (store_history) is the walk's last block, after W
+    var kept = history_walk_count(slot[].history)
+    held += kept
     if by_index:
         if block < 0 or block >= held:
             raise Error("member ABI: a FastICA member has no fitted block index " + String(block))
-        if unmixing and block == held - 1:
+        if kept == 1 and block == held - 1:
+            block = MEMBER_BLOCK_HISTORY
+        elif unmixing and block == held - 1 - kept:
             block = XDECOMP_BLOCK_COMPONENTS + 4
         elif block == 0:
             block = MEMBER_BLOCK_SCALARS
@@ -1540,6 +1651,9 @@ def _export_ica(slot: _Slot, call: _Call) raises:
             block = XDECOMP_BLOCK_COMPONENTS + block - 1
         else:
             block = XDECOMP_BLOCK_COMPONENTS + 3  # index 3 without whitening_ kept: mean_
+    if block == MEMBER_BLOCK_HISTORY:
+        _export_history(slot, call, held)
+        return
     if block == MEMBER_BLOCK_SCALARS and by_index:
         call[].dst = _saved_scalars(slot, 5)  # word 5: the fixed-point loop's nanoseconds
     elif block == MEMBER_BLOCK_SCALARS:
@@ -1570,7 +1684,9 @@ def _import_ica(slot: _Slot, call: _Call) raises:
         slot[].clear()
         for _ in range(5):  # driver-loop: five fitted blocks (lane w520-s3a: W the fifth, absent in older files)
             slot[].blocks.append(List[Float32]())
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
+    elif block == MEMBER_BLOCK_SCALARS:
         var given = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or (given != _ICA_SCALARS and given != _ICA_SCALARS + 1):
             raise Error("member ABI: the FastICA scalars block is five (or six) host float64 words")
@@ -2746,22 +2862,23 @@ comptime _LDA_QUERY_PERPLEXITY = 1
 def _lda_request_words(w: MutPointer[Float64, MutUntrackedOrigin], op: Int, comps_in: Int, exp_in: Int,
                        comps_out: Int, exp_out: Int, dst: Int, nc: Int, fresh: Bool, flag: Bool, online: Bool,
                        batch: Int, total: Float64, refusal: Int, draw: Int, n_batch_iter: Int, doc: Float64,
-                       topic: Float64, held: SeqRows) -> LDARequest:
+                       topic: Float64, held: SeqRows, history: Int = 0) -> LDARequest:
     """The LDARequest of `op` with the iteration and tolerance words read from `w` (the state's NEW words, or THE
-    CALL'S WORDS: the same positions [6] .. [14])."""
+    CALL'S WORDS: the same positions [6] .. [14]). `history`: a fit's FitHistory address (lane w530-t11b), else 0."""
     return LDARequest(op, _host_x(held), comps_in, exp_in, comps_out, exp_out, dst, held.n, held.d,
                       nc, fresh, flag, Int(w[6]), online, batch, Int(w[7]),
                       Int(w[8]), Int(w[9]), refusal, draw, n_batch_iter, doc, topic, w[10], w[11], w[12], total,
-                      w[14], _pool_of(held))
+                      w[14], _pool_of(held), history)
 
 
 def _lda_request(slot: _Slot, call: _Call, op: Int, comps_in: Int, exp_in: Int, comps_out: Int, exp_out: Int,
                  dst: Int, nc: Int, fresh: Bool, total: Float64, refusal: Int, draw: Int, n_batch_iter: Int,
-                 doc: Float64, topic: Float64, held: SeqRows) -> LDARequest:
+                 doc: Float64, topic: Float64, held: SeqRows, history: Int = 0) -> LDARequest:
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var online = op == _LDA_FIT and w[4] != 0.0
     return _lda_request_words(w, op, comps_in, exp_in, comps_out, exp_out, dst, nc, fresh, op == _LDA_TRANSFORM,
-                              online, Int(w[5]) if online else 1, total, refusal, draw, n_batch_iter, doc, topic, held)
+                              online, Int(w[5]) if online else 1, total, refusal, draw, n_batch_iter, doc, topic, held,
+                              history)
 
 
 def _fit_lda(slot: _Slot, call: _Call) raises:
@@ -2791,10 +2908,17 @@ def _fit_lda_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].blocks.append(List[Float32](length=max(nc * v, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=max(nc * v, 1), fill=Float32(0)))
     var spare = _address(slot, 0)
+    # store_history (lane w530-t11b): NEW word 15, read once per fit; one row [perplexity, iteration] at each
+    # evaluation (every evaluate_every passes: max_iter / evaluate_every rows at most)
+    var every = Int(slot[].words[9])
+    var history = _history_begin(slot, slot[].words[15] != 0.0, 2,
+                                 (max(Int(slot[].words[6]), 0) // every + 1) if every > 0 else 1)
     var request = _lda_request(slot, call, _LDA_FIT, spare, spare, _address(slot, 0), _address(slot, 1), spare, nc,
                                True, Float64(held.n), LDA_REFUSAL_FIT, 0, 1, slot[].words[2],
-                               slot[].words[3], held)
+                               slot[].words[3], held, history)
     var answer = lda_call(call[].route.entry, request)
+    # evaluate_every <= 0 (the default) evaluates no perplexity inside the loop: the history keeps no rows; the
+    # final bound and the iterations are bound_ and n_iter_ already, never recorded a second time under history_
     var scalars = _four(nc, v, answer.iterations, answer.draw)
     scalars.append(Float64(answer.n_batch_iter))
     scalars.append(answer.value)
@@ -2987,10 +3111,15 @@ def _lda_own_partial(slot: _Slot, call: _Call) raises -> _LdaPartialWords:
 
 def _export_lda(slot: _Slot, call: _Call) raises:
     var block = call[].block
+    var held = 3 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11b)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 2:
+        if block < 0 or block >= held:
             raise Error("member ABI: a LatentDirichletAllocation member has no fitted block index " + String(block))
-        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (
+            MEMBER_BLOCK_HISTORY if block == 3 else XDECOMP_BLOCK_COMPONENTS + block - 1)
+    if block == MEMBER_BLOCK_HISTORY:
+        _export_history(slot, call, held)
+        return
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS or block == XDECOMP_BLOCK_COMPONENTS + 1:
@@ -2998,7 +3127,7 @@ def _export_lda(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: a LatentDirichletAllocation member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = held
 
 
 def _import_lda(slot: _Slot, call: _Call) raises:
@@ -3008,7 +3137,9 @@ def _import_lda(slot: _Slot, call: _Call) raises:
         slot[].clear()
         for _ in range(2):  # driver-loop: two fitted blocks
             slot[].blocks.append(List[Float32]())
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
+    elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 8:
             raise Error("member ABI: the LatentDirichletAllocation scalars block is eight host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
@@ -3827,6 +3958,11 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
     plan.seed = Int(slot[].words[11])
     plan.max_iter = Int(slot[].words[12])
     plan.eps = slot[].words[13]
+    # store_history (lane w530-t11b): NEW word 14, read once per fit (after `_fit_mani_begin`'s clear); one row
+    # [stress] a SMACOF iteration of every start (max_iter rows a start), each start closed by end_group, the start
+    # column added after the solve (finish_groups)
+    plan.history = _history_begin(slot, slot[].words[14] != 0.0, 1,
+                                  max(plan.max_iter, 1) * max(plan.restarts, 1))
     var run = MRun()
     try:
         var k = run.image(_mani_image(slot, call))
@@ -3835,6 +3971,8 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
         var features = run.c(m)
         var dis = mds_dissimilarity_run(run, k, m, plan)
         var got = mds_fit_run(run, k, dis, plan)
+        if plan.history != 0:
+            slot[].history.finish_groups(0)  # the start column (0-based), once per fit that asked
         var em = got[0]
         var nc = run.c(em)
         if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -3950,10 +4088,16 @@ def _export_mani(slot: _Slot, call: _Call) raises:
     var count = _mani_count(slot)
     _mani_ready(slot)
     var block = call[].block
+    # lane w530-t11b: MDS's kept history (store_history) is the walk's last block, after the matrices
+    var held = count + 1 + history_walk_count(slot[].history)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > count:
+        if block < 0 or block >= held:
             raise Error("member ABI: a " + _name(slot) + " member has no fitted block index " + String(block))
-        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (
+            MEMBER_BLOCK_HISTORY if block == count + 1 else XDECOMP_BLOCK_COMPONENTS + block - 1)
+    if block == MEMBER_BLOCK_HISTORY:
+        _export_history(slot, call, held)
+        return
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + count:
@@ -3966,7 +4110,7 @@ def _export_mani(slot: _Slot, call: _Call) raises:
             call[].dst = MemberMatrix(slot[].handles[i], rows, cols)
             call[].dst.home = MEMBER_HOME_DEVICE
             call[].block = block
-            call[].out_cols = count + 1
+            call[].out_cols = held
             return
         if len(slot[].blocks[i]) == 0 and slot[].handles[i] >= 0:
             _mani_download(slot, call, i)
@@ -3977,7 +4121,7 @@ def _export_mani(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = count + 1
+    call[].out_cols = held
 
 
 def _import_mani(slot: _Slot, call: _Call) raises:
@@ -3990,7 +4134,9 @@ def _import_mani(slot: _Slot, call: _Call) raises:
         for _ in range(count):  # driver-loop: the kind's fitted matrices
             slot[].blocks.append(List[Float32]())
     var block = call[].block
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)  # MDS's saved history, the walk's last block (lane w530-t11b)
+    elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != wanted:
             raise Error("member ABI: the " + estimator + " scalars block is " + String(wanted) + " host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
@@ -4896,7 +5042,7 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                 raise Error("member ABI: an IncrementalPCA member takes four parameters")
         elif source[0] == Float64(XDECOMP_KIND_NMF):
             if call[].param_count != XDECOMP_NMF_PARAM_COUNT:
-                raise Error("member ABI: an NMF member takes twelve parameters")
+                raise Error("member ABI: an NMF member takes thirteen parameters")
         elif source[0] == Float64(XDECOMP_KIND_GRP) or source[0] == Float64(XDECOMP_KIND_SRP):
             if call[].param_count != XDECOMP_RP_PARAM_COUNT:
                 raise Error("member ABI: a random projection member takes six parameters")
@@ -4934,7 +5080,7 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                 raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(wanted) + " parameters")
         elif source[0] == Float64(XDECOMP_KIND_LDA):
             if call[].param_count != XDECOMP_LDA_PARAM_COUNT:
-                raise Error("member ABI: a LatentDirichletAllocation member takes fifteen parameters")
+                raise Error("member ABI: a LatentDirichletAllocation member takes sixteen parameters")
         elif source[0] == Float64(XDECOMP_KIND_ENVELOPE):
             if call[].param_count != XDECOMP_ENVELOPE_PARAM_COUNT:
                 raise Error("member ABI: an EllipticEnvelope member takes six parameters")
@@ -4947,7 +5093,7 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                 raise Error("member ABI: a LocallyLinearEmbedding member takes fifteen parameters")
         elif source[0] == Float64(XDECOMP_KIND_MDS):
             if call[].param_count != XDECOMP_MDS_PARAM_COUNT:
-                raise Error("member ABI: an MDS member takes fourteen parameters")
+                raise Error("member ABI: an MDS member takes fifteen parameters")
         elif source[0] == Float64(XDECOMP_KIND_CMDS):
             if call[].param_count != XDECOMP_CMDS_PARAM_COUNT:
                 raise Error("member ABI: a ClassicalMDS member takes seven parameters")
@@ -5103,6 +5249,11 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
         _query_fa(slot, call, _FA_SCORE_SAMPLES)
     elif kind == XDECOMP_KIND_FA and operation == MEMBER_OP_SCORE:
         _query_fa(slot, call, _FA_SCORE)
+    elif (kind == XDECOMP_KIND_IPCA and operation == MEMBER_OP_TRANSFORM
+            and (call[].flags & MEMBER_FAMILY_QUERY) != 0):
+        # the schema's queries 1 `get_covariance` and 2 `get_precision` (lane w530-t16): no X; a transform without
+        # the query flag pays this one flag test
+        _derived_ipca(slot, call)
     elif kind != XDECOMP_KIND_FA and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM):
         var inverse = operation == MEMBER_OP_INVERSE_TRANSFORM
         if kind == XDECOMP_KIND_NMF:

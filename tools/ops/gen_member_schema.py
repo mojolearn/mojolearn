@@ -622,7 +622,7 @@ PARAM_KEYS = {
     # genfix (round 4): a keyword the C form ADDS, which Python does not have and an adapter derives from the Python
     # argument it names (a device tensor's `session`: Python's tensor object carries it; Conv2d.forward_tensor(x,
     # session)); the manifest carries it, signature_problems leaves it out of the comparison. "return": the C form's
-    # destination of what Python RETURNS (ParallelByteLanguageModelTrainer.checkpoint() returns the dict; C writes
+    # destination of what Python RETURNS (the retired multi-device byte LM trainer class.checkpoint() returns the dict; C writes
     # its JSON to `path`, from which an adapter reads it back)
     "c_added",
     # genfix (round 8, W-LO2): a keyword the C form ADDS with NO Python argument behind it (verify_model's no_sidecar:
@@ -1041,7 +1041,7 @@ CONTAINERS = ("tuple", "list", "dict",
               # of shape "csr_shape" ([an attribute or "rows", an attribute or "rows"])
               "csr",
               # lane wiring-core (Python presentations; Julia / R and the typed languages keep the read): "records" (a
-              # list of dicts over "item_keys" per row, G02 W4 last_shards_) is RETIRED (audit w540-p4a: its one attribute went with ParallelQueries and ReferenceShardedNeighbors, so the form goes too), "named" a list read's items as a dict
+              # list of dicts over "item_keys" per row, G02 W4 last_shards_) is RETIRED (audit w540-p4a: its one attribute went with the retired parallel query holder and the retired reference-sharded k-NN holder, so the form goes too), "named" a list read's items as a dict
               # over "item_keys" (G12 W6 MCMC.last_state), "ragged" a tuple of tuples cut by the ends attribute
               # "keys_from" (G07 W1 parameter_shapes), "labels_dict" {label: the read} over the labels attribute
               # "keys_from", the first label left out for two labels (G19 W3 LogisticRegressionCV.scores_)
@@ -9987,7 +9987,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
             w = where + " call"
             if _keys(c, VERIFY_CALL_KEYS, w):
                 # lane wire-gen2 (p1b2 x C56): a named constructor ("constructs") makes a state of its class, so its
-                # lane calls the class's method (DistributedIVFIndex.from_index -> DistributedIVFIndex.search)
+                # lane calls the class's method (the retired distributed IVF holder.from_index -> the retired distributed IVF holder.search)
                 owner = by_name.get(t["constructs"], t) if isinstance(t.get("constructs"), str) else t
                 m = next((m for m in t.get("methods", []) + owner.get("methods", [])
                           if isinstance(m, dict) and m.get("name") == c.get("method")), None)
@@ -10279,7 +10279,63 @@ VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "pro
                                               "cpu_rerun", "digests",
                                               # lane w526 (2026-12-21): true when `verify --quick` runs the lane
                                               # besides the first lane of each family (MNIST-12, the models' one)
-                                              "quick"}
+                                              "quick",
+                                              # audit w530-t16a: a fit-only lane's fitted attributes' values, worked
+                                              # by hand on its fixture (`_expect_attributes`)
+                                              "expect_attributes"}
+
+
+#: audit w530-t16a: the keys of one "expect_attributes" entry: the attribute's name ("of"), its values (row-major), the
+#: tolerance (0: the same float64 bits), its dtype (F32 / F64 / I32 / I64) and its shape (extents; -1 any)
+EXPECT_ATTRIBUTE_KEYS = {"of", "values", "tolerance", "dtype", "shape", "note"}
+
+
+def _expect_attributes(x, w, by_class):
+    """audit w530-t16a: a verify lane's "expect_attributes": [{"of": attribute, "values": [numbers], "tolerance":
+    number >= 0, "dtype": "F32" | "F64" | "I32" | "I64", "shape": [extents]}], the answers of its fitted attributes
+    worked by hand on its fixture, judged in the run by core/verify_run.mojo `_attributes_judge` (the attribute read
+    through mojolearn_estimator_attribute) beside the digest. Only a FIT-ONLY lane (no "call", no "calls": its digest is
+    the fitted state, whose attributes the run reads after it), of an attribute its estimator's schema declares, and,
+    as an "expect" lane, stating its whole construction. The cleaned list, or None with the problem recorded."""
+    ex = x.get("expect_attributes")
+    if x.get("call") or x.get("calls") or x.get("makes") or x.get("make"):
+        problem(w, "expect_attributes judges a fit-only lane's fitted attributes: the lane gives no call, calls or make")
+        return None
+    e = by_class.get(x.get("estimator")) or {}
+    declared = {a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict)}
+    if not isinstance(ex, list) or not ex:
+        problem(w, "expect_attributes is a nonempty list of {of, values, tolerance, dtype, shape}")
+        return None
+    out = []
+    for o in ex:
+        values = o.get("values") if isinstance(o, dict) else None
+        tol = o.get("tolerance", 0.0) if isinstance(o, dict) else None
+        if (not isinstance(o, dict) or set(o) - EXPECT_ATTRIBUTE_KEYS or o.get("of") not in declared
+                or not isinstance(values, list) or not values
+                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values)
+                or not isinstance(tol, (int, float)) or isinstance(tol, bool) or tol < 0
+                or o.get("dtype", "F64") not in ("F32", "F64", "I32", "I64")
+                or not isinstance(o.get("shape", []), list)
+                or not all(isinstance(s, int) and not isinstance(s, bool) for s in o.get("shape", []))):
+            problem(w, "expect_attributes entry %r is {of: an attribute %s declares, values: [numbers], tolerance: a "
+                       "number >= 0, dtype: F32 | F64 | I32 | I64, shape: [ints]}" % (o, x.get("estimator")))
+            return None
+        entry = {"of": o["of"], "values": [float(v) for v in values], "tolerance": float(tol)}
+        if "dtype" in o:
+            entry["dtype"] = o["dtype"]
+        if "shape" in o:
+            entry["shape"] = [int(s) for s in o["shape"]]
+        out.append(entry)
+    cc = e.get("conformance_construct") or {}
+    given = x.get("construct") if isinstance(x.get("construct"), dict) else {}
+    unstated = sorted(k for k in cc if k not in given)
+    if unstated and "construct_of" not in x:
+        problem(w, "an expect_attributes lane states its whole construction; %s's conformance_construct would add %s: "
+                   "give each in construct (null for the default)" % (x.get("estimator"), ", ".join(unstated)))
+        return None
+    return out
+
+
 #: lane verify-in-core (2026-12-08; Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY
 #: CODE"): core/schema/verify_lanes.d/*.json, fragments of this file (same top level {"source", "lanes"}), one per family
 #: of the old Python verify's lanes (tools/identity_lanes/*.py, bindings/mojolearn/_verify_api_*.py) moved into the core
@@ -10584,6 +10640,12 @@ def check_verify_lanes(estimators, functions=()):
                 continue
             extra["expect"] = [{"values": [float(v) for v in o["values"]], "atol": float(o.get("atol", 0.0))}
                                for o in oracles]
+        if "expect_attributes" in x:
+            # audit w530-t16a: a fit-only lane's fitted attributes' values, worked by hand (`_expect_attributes`)
+            judged = _expect_attributes(x, w, by_class)
+            if judged is None:
+                continue
+            extra["expect_attributes"] = judged
         cv = {key: value for key, value in x.items() if key in VERIFY_KEYS}
         pseudo.append({"name": name, "_file": path.name, "conformance_verify": cv})
         extras.append(extra)
