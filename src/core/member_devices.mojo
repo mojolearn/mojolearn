@@ -189,8 +189,17 @@ def _listed(words: List[Float64]) -> String:
 
 def _own_split_only(name: String) -> Bool:
     """The classes whose multi-device work is a split of their OWN fit or transform that no bound plan reaches (module
-    note NESTED ESTIMATORS): their `devices` cannot be honoured inside a meta-estimator."""
-    return name == "StandardScaler" or name == "MinMaxScaler" or name == "RBFSampler"
+    note NESTED ESTIMATORS): their `devices` cannot be honoured inside a meta-estimator.
+    Lane w540-p4 (audit and fix): the forests (their fit is a split of whole tree-ID ranges into copies and their
+    predict a copy whose groves pool spans the devices: parallel/parallel_devices_shard.mojo `devices_fit_forest`,
+    parallel/parallel_devices_kept.mojo `devices_forest_predict`), GaussianProcessClassifier (its fit a split of class
+    ranges into copies) and IVFIndex (its search the index's parts prepared on the devices) read no bound plan either:
+    inside a meta-estimator they ran on one device while the caller named several (the w520-d2 list named only the
+    scalers and RBFSampler)."""
+    return (name == "StandardScaler" or name == "MinMaxScaler" or name == "RBFSampler"
+            or name == "RandomForestClassifier" or name == "RandomForestRegressor"
+            or name == "ExtraTreesClassifier" or name == "ExtraTreesRegressor"
+            or name == "GaussianProcessClassifier" or name == "IVFIndex")
 
 
 def _take(mut found: List[Float64], mut found_name: String, var words: List[Float64], name: String,
