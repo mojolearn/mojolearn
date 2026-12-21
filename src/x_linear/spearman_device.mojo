@@ -108,6 +108,15 @@ def sp_block_kernel(rx: IP, ry: IP, n: Int32, nb: Int32, parts: I64P, wf: IP, wo
     witness_end(wf, woff, nonce)
 
 
+def sp_self_kernel(r: IP, n: Int32, nb: Int32, parts: I64P, wf: IP, woff: Int32, nonce: Int32):
+    """(audit w550-a3a) Block sums of one rank column with itself (S_xx, S_yy): the ranks passed ONCE, as AGENTS.md
+    part 6 asks (one buffer is never two mutable arguments of one launch); the body is `sp_block_kernel`'s."""
+    var b = Int(block_idx.x) * SP_TPB + Int(thread_idx.x)
+    if b < Int(nb):
+        parts.unsafe_store(b, sp_block_sum(r, r, Int(n), b))
+    witness_end(wf, woff, nonce)
+
+
 def sp_sign_kernel(parts: I64P, nb: Int32, dst: IP, wf: IP, woff: Int32, nonce: Int32):
     if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
         sti(dst, 0, sp_fold_sign(parts, Int(nb)))
@@ -208,11 +217,11 @@ def spearman_sign_device(var ctx: DeviceContext, x: FP, y: FP, n: Int, sums: Int
                                              wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=SP_TPB)
         wo += 1
         if want:
-            ctx.enqueue_function[sp_block_kernel](drx.unsafe_ptr(), drx.unsafe_ptr(), Int32(n), Int32(nb),
+            ctx.enqueue_function[sp_self_kernel](drx.unsafe_ptr(), Int32(n), Int32(nb),
                                                   dpxx.unsafe_ptr(), wit.p(), Int32(wo), nonce,
                                                   grid_dim=_sp_blocks(nb), block_dim=SP_TPB)
             wo += _sp_blocks(nb)
-            ctx.enqueue_function[sp_block_kernel](dry.unsafe_ptr(), dry.unsafe_ptr(), Int32(n), Int32(nb),
+            ctx.enqueue_function[sp_self_kernel](dry.unsafe_ptr(), Int32(n), Int32(nb),
                                                   dpyy.unsafe_ptr(), wit.p(), Int32(wo), nonce,
                                                   grid_dim=_sp_blocks(nb), block_dim=SP_TPB)
             wo += _sp_blocks(nb)
