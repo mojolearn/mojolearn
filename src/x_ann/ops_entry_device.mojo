@@ -23,7 +23,7 @@ from x_ann.neighbors_entry_table_ann import (
     ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH,
     ANN_OP_FILTER_TOPK, ANN_OP_TSNE_FIT, ANN_OP_IVF_PQ_BUILD, ANN_OP_IVF_PQ_BUILD_RESIDENT,
     ANN_OP_IVF_PQ_REGISTER_BUILT, ANN_OP_IVF_SQ_BUILD, ANN_OP_IVF_RABITQ_BUILD, ANN_OP_CAGRA_BUILD,
-    ANN_OP_REFINE, ANN_OP_KNN_GRAPH, ann_ops_check_spans, ann_span_list,
+    ANN_OP_REFINE, ANN_OP_KNN_GRAPH, ann_ops_check_spans, ann_span_list, ANN_TSNE_A_LOOP_NS, ANN_TSNE_A_HISTORY,
 )
 from x_ann.ivf_pq_device import refine_device_ptr
 from x_ann.knn_graph_device import knn_graph_device_ptr
@@ -312,7 +312,8 @@ def ann_tsne_fit_device_run(a: List[Int], p: List[Int], f: List[Float64]) raises
     # a[4] (optional): one int64 that receives the gradient loop's nanoseconds (`fit_loop_`)
     # a[5] (optional; lane w530-t11, store_history): the member state's core FitHistory address (0: none)
     tsne_fit_device(x, n, d, y0, perplexity, exaggeration, lr, post_factor, max_iter, exploration, y, kl,
-                    word_addr, a[4] if len(a) > 4 else 0, a[5] if len(a) > 5 else 0)
+                    word_addr, a[ANN_TSNE_A_LOOP_NS] if len(a) > ANN_TSNE_A_LOOP_NS else 0,
+                    a[ANN_TSNE_A_HISTORY] if len(a) > ANN_TSNE_A_HISTORY else 0)
     var status = Int(word[0])
     _ = word^  # the device wrote it through word_addr; keep it alive past the read
     if test and status != 0:
