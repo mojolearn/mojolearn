@@ -15,7 +15,11 @@ The running record of each session is outside the repo (`~/mojolearn-evidence/HA
    in round 2). The compile-fix lane restructures the kernel (same tree, same bits) and writes the reproducer and ask
    for Modular as a local file. Then one more compile tier (only `cluster` for gfx942 rebuilds; the rest is stored).
    Tooling to fix: a truncated unit log must always keep the lines around "Stack dump".
-2. The full `main` tier: native checks, adapters, the verify smoke. Fix rounds until green. Then audit-and-fix lanes
+2. The full `main` tier. FIRST RUN 2026-12-22 at f3d45a9a58 (round 4): the compile tier is GREEN on all three
+   targets (host, NVIDIA target, AMD target; the FlowSOM kernel fix got past the AMD backend crash); native checks
+   914 of 958 PASS, 44 FAIL (4 compile errors in check programs; crashes in the ensemble / meta / forest checks,
+   neighbors graph, ONNX-ML round trip, label dtype after load, lifetime checks and others); the C adapter's replay
+   crashed (signal 4) after 1,813 cases with 70 failed; the verify smoke did not get its turn. Fix rounds until green. Then audit-and-fix lanes
    on everything that ran for the first time (about 50 lanes of work have never run).
 3. Evidence still owed for verify's tables as data (`REFERENCE_ALIGNMENT_2026-12-21.md`, the four conditions):
    proven: equivalence of all 4,087 lanes; a fixture edit rebuilds no product library. NOT yet: the failure tests
