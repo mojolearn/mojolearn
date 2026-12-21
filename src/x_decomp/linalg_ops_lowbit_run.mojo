@@ -60,4 +60,9 @@ comptime LIN_OP_CHOL_JITTER = 34
 comptime LIN_OP_LOAD = 35
 comptime LIN_OP_ON_LOADED = 36
 comptime LIN_OP_FREE = 37
-comptime LIN_OPERATION_COUNT = 38
+# lane w530-t6 (2026-12-20): linalg.solve_triangular's substitution on host addresses, on both columns
+# (cholesky/host/trsm_host.mojo `solve_triangular_host_run`, cholesky/estimator.mojo `solve_triangular_device`):
+# addresses (a, b, x_out), params (n, nrhs, lower, trans, unit_diagonal); returns 0. Ops 32-33 (the Cholesky factor
+# and solve) are served on the GPU columns too from this lane on (linalg.cholesky / cho_factor / cho_solve).
+comptime LIN_OP_TRSM = 38
+comptime LIN_OPERATION_COUNT = 39

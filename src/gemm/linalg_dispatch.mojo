@@ -15,9 +15,14 @@ from gemm.linalg_dev_arrays import (
 from core.shared_slot import SharedSlot
 from core.hostptr import f32_ptr, read_f32
 from x_decomp.linalg_door_impl import qr_r_device_into, svdvals_device_at_into
+from std.memory import bitcast
+# lane w530-t6: the Cholesky estimator's device body (one with the GP route) and the triangular solve's device driver
+from cholesky.estimator import (
+    CholeskyFactor, cholesky_factor_run, cholesky_solve_run, cholesky_profile_jitter, solve_triangular_device,
+)
 
 from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the leaf (moved unchanged, split-stack-linalg)
-comptime LINALG_NATIVE_OPERATION_COUNT = 38  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free
+comptime LINALG_NATIVE_OPERATION_COUNT = 39  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image; every column since lane w530-t6); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free; lane w530-t6: 38 trsm (linalg.solve_triangular)
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -140,13 +145,68 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     if op == 30 or op == 31:
         return linalg_decomp_host_address(op, a, p)
     if op >= 32 and op <= 34:
-        # lane typed-core-L8 wave 4f: the Cholesky door reaches this table on its CPU image only
-        # (`_mojolearn_linalg_host`); a device route runs the GP image's GP_CHOL_* (this image never exported
-        # `cholesky_*`).
-        raise Error("RuntimeError: mojolearn Cholesky: the device linalg image has no Cholesky entries")
+        # lane w530-t6 (2026-12-20): the Cholesky factor, solve and profile ridge on a GPU column, for linalg.cholesky,
+        # cho_factor and cho_solve (gemm/linalg_fn_entry.mojo). ONE body with the Cholesky estimator's device route
+        # (the GP table's GP_CHOL_*, gaussian_process/gp_native_device.mojo): cholesky/estimator.mojo
+        # `cholesky_factor_run` / `cholesky_solve_run`, the same words in the host table's layout.
+        return linalg_chol_device_address(op, a, p)
     if op >= 35 and op <= 37:
         return linalg_loaded_device_address(op, a, p)
+    if op == 38:
+        # lane w530-t6: linalg.solve_triangular (the host table's layout; cholesky/estimator.mojo
+        # `solve_triangular_device`, the estimator solve's kernels)
+        if len(a) != 3 or len(p) != 5:
+            raise Error("linalg native ABI: trsm takes 3 addresses (a, b, x) and 5 params (n, nrhs, lower, trans, unit)")
+        _chol_extent(p[0], p[1])
+        solve_triangular_device(a[0], a[1], a[2], p[0], p[1], p[2] != 0, p[3] != 0, p[4] != 0)
+        return 0
     raise Error("linalg native ABI: unknown operation")
+
+
+def _chol_extent(n: Int, nrhs: Int) raises:
+    """The host table's range refusal of the solves (gemm/host/linalg_dispatch.mojo `_chol_solve_extent`), its words."""
+    if n < 1 or n > 46340 or nrhs < 1 or nrhs > 1073741824 // n:
+        raise Error("cholesky_solve: n must be in [1, 46340] and nrhs in [1, 2^30 / n], got n=" + String(n)
+                    + " nrhs=" + String(nrhs))
+
+
+def linalg_chol_device_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:
+    """Ops 32 factor, 33 solve, 34 profile jitter on a GPU column (lane w530-t6), in the host table's layout
+    (gemm/host/linalg_dispatch.mojo `linalg_chol_host_address`: floats as binary64 bit patterns). 32: addresses (a,
+    l_out, scalars_out), params (n, jitter bits); returns info. 33: addresses (l, b, x_out), params (n, nrhs, info,
+    nb, logdet bits, jitter bits); returns 0. 34: address (one float64 word), no params; returns 0. Once per call."""
+    if op == 34:
+        if len(a) != 1 or len(p) != 0 or a[0] == 0:
+            raise Error("linalg native ABI: cholesky_profile_jitter takes one float64 word")
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[0]).unsafe_store(0, Float64(cholesky_profile_jitter()))
+        return 0
+    if len(a) != 3:
+        raise Error("linalg native ABI: invalid " + ("cholesky_factor" if op == 32 else "cholesky_solve") + " address count")
+    if op == 32:
+        if len(p) != 2:
+            raise Error("cholesky_factor: params must contain 2 values (n, jitter), got " + String(len(p)))
+        var n = p[0]
+        if n < 1 or n > 46340:
+            raise Error("cholesky_factor: n must be in [1, 46340] so n * n cells stay addressable, got " + String(n))
+        var source = read_f32(a[0], n * n)
+        var info = cholesky_factor_run(source, n, Float32(bitcast[DType.float64](Int64(p[1]))), f32_ptr(a[1]),
+                                       MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2]))
+        _ = source^
+        return info
+    if len(p) != 6:
+        raise Error("cholesky_solve: params must contain 6 values (n, nrhs, info, nb, logdet, jitter), got "
+                    + String(len(p)))
+    var n = p[0]
+    var nrhs = p[1]
+    _chol_extent(n, nrhs)
+    var l = read_f32(a[0], n * n)
+    var b = read_f32(a[1], n * nrhs)
+    var factor = CholeskyFactor(l^, n, p[2], Float32(bitcast[DType.float64](Int64(p[4]))), p[3],
+                                Float32(bitcast[DType.float64](Int64(p[5]))))
+    cholesky_solve_run(factor, b, nrhs, f32_ptr(a[2]))
+    _ = factor^
+    _ = b^
+    return 0
 
 
 def linalg_loaded_device_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:

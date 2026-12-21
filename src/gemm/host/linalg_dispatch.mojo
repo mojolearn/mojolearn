@@ -10,11 +10,12 @@ from core.shared_slot import SharedSlot
 from core.hostptr import f32_ptr, read_f32
 from x_decomp.linalg_host_impl import qr_r_host_run, svdvals_host_at_run, cholesky_factor_host_run, cholesky_solve_host_run
 from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned
+from cholesky.host.trsm_host import solve_triangular_host_run
 from core.hostptr import f64_ptr
 from std.memory import bitcast, alloc
 
 from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the leaf (moved unchanged, split-stack-linalg)
-comptime LINALG_NATIVE_OPERATION_COUNT = 38  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free
+comptime LINALG_NATIVE_OPERATION_COUNT = 39  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free; lane w530-t6: 38 trsm (linalg.solve_triangular)
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -86,6 +87,8 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return linalg_chol_host_address(op, a, p)
     if op >= 35 and op <= 37:
         return linalg_loaded_host_address(op, a, p)
+    if op == 38:
+        return linalg_trsm_address(a, p)
     if op >= 16 and op <= 29:
         # lane vdf-linalg4: the training device-array operations exist on the GPU sets only (no device array
         # exists in a CPU process; device="cpu" with one is refused in the door before this).
@@ -111,6 +114,20 @@ def linalg_decomp_host_address(op: Int, a: List[Int], p: List[Int]) raises -> In
     qr_r_host_run(operand, p[0], p[1], f32_ptr(a[1]))
     _ = operand^
     return p[1]
+
+
+def linalg_trsm_address(a: List[Int], p: List[Int]) raises -> Int:
+    """Op 38 (lane w530-t6): linalg.solve_triangular's substitution on host addresses. Addresses (a, b, x_out),
+    params (n, nrhs, lower, trans, unit_diagonal); returns 0. The CPU column's body (the GPU column's table calls
+    cholesky/estimator.mojo `solve_triangular_device` with the same words and the same range refusal). The entry made
+    every user-facing refusal before this."""
+    if len(a) != 3 or len(p) != 5:
+        raise Error("linalg native ABI: trsm takes 3 addresses (a, b, x) and 5 params (n, nrhs, lower, trans, unit)")
+    var n = p[0]
+    var nrhs = p[1]
+    _chol_solve_extent(n, nrhs)
+    solve_triangular_host_run(a[0], a[1], a[2], n, nrhs, p[2] != 0, p[3] != 0, p[4] != 0)
+    return 0
 
 
 def _f64_word(word: Int) -> Float64:
