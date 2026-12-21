@@ -3,9 +3,9 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE GRAM COORDINATE DESCENT, ONE BODY FOR ONE TARGET AND FOR ROWS OF T TARGETS (lane w550-a4, 2026-12-20; one body
 since audit w550-a4a): scikit-learn 1.9.1's `enet_coordinate_descent_gram` / `gap_enet_gram` (ElasticNetCV, the
-coordinate-descent paths: x_linear/cd.mojo `enet_gram_cd`, `_gap`, `t_enet_gram_cd` are this body at T = 1, statement
-for statement; x_linear/cd.mojo is lane w550-a3's file this round, so its three bodies become one-line calls of
-`gram_cd_serial[1]` / `gram_gap[1]` / `gram_cd_team[1]` (old = 0, tn = 1, gap_at = 0) when the two lanes are merged) and
+coordinate-descent paths, x_linear/cd.mojo and cd_grid.mojo: their `enet_gram_cd`, `ecv_gap` and `t_enet_gram_cd`
+are one-line calls of `gram_cd_serial[1]`, `gram_gap[1]` and `gram_cd_team[1]` (old = 0, tn = 1, gap_at = 0), the
+statements of the loops they ran before, statement for statement) and
 `enet_coordinate_descent_multi_task` / `gap_enet_multi_task` (MultiTaskElasticNet, MultiTaskLasso and their CV forms,
 x_linear/linext_mt.mojo: T = 0, the task count at run time), sklearn/linear_model/_cd_fast.pyx.
 
@@ -76,13 +76,13 @@ def mt_init_qw_cell(fw: FP, gg: Int, w: Int, qw: Int, d: Int, tn: Int, cell: Int
 
 
 @always_inline
-def mt_block_update(fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, j: Int, d: Int, tn: Int, l1: Float32,
+def mt_block_update(fw: FP, q: Int, qw: Int, w: Int, old: Int, j: Int, gjj: Float32, tn: Int, l1: Float32,
                     l2: Float32):
     """Coordinate j's row (the block soft-threshold): the previous row saved at fw[old], then
     tmp_t = q[j, t] - Qw[j, t] + W[j, t] G_jj, nn = ||tmp||, W[j, :] = tmp max(1 - l1 / nn, 0) / (G_jj + l2)
     (scikit-learn's `_scal` of the copied tmp; nn == 0 gives the zero row when l1 > 0, as their 1 - l1 / 0 = -inf
-    does, and tmp / (G_jj + l2) when l1 == 0). The tmp words are written into the row first, then scaled."""
-    var gjj = ld(fw, gg + j * d + j)
+    does, and tmp / (G_jj + l2) when l1 == 0). The tmp words are written into the row first, then scaled. G_jj is
+    the word the sweep's skip test read (read once per coordinate)."""
     for t in range(tn):
         var wj = ld(fw, w + j * tn + t)
         st(fw, old + t, wj)
@@ -97,13 +97,12 @@ def mt_block_update(fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, j: Int, 
 
 
 @always_inline
-def gram_scalar_update(fw: FP, gg: Int, q: Int, qw: Int, w: Int, j: Int, d: Int, l1: Float32, l2: Float32,
-                       positive: Bool) -> Float32:
+def gram_scalar_update(fw: FP, q: Int, qw: Int, w: Int, j: Int, qjj: Float32, wj: Float32, l1: Float32,
+                       l2: Float32, positive: Bool) -> Float32:
     """One target's coordinate j (the scalar soft-threshold, scikit-learn's enet_coordinate_descent_gram):
     t = q_j - Qw_j + w_j Q_jj, w_j = sign(t) max(|t| - l1, 0) / (Q_jj + l2) (0 when positive and t < 0), stored;
-    returns the new word."""
-    var qjj = ld(fw, gg + j * d + j)
-    var wj = ld(fw, w + j)
+    returns the new word. Q_jj and the old w_j are the words the caller read (each once per coordinate, as
+    x_linear/cd.mojo's loop read them)."""
     var tt = fa(fs(ld(fw, q + j), ld(fw, qw + j)), fm(wj, qjj))
     var nw = fd(fm(fsign(tt), fmax(fs(fabs(tt), l1), Float32(0))), fa(qjj, l2))
     if positive and tt < 0:
@@ -208,11 +207,12 @@ def gram_cd_serial[T: Int](fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, d
         var w_max = Float32(0)
         var dw_max = Float32(0)
         for j in range(d):
-            if ld(fw, gg + j * d + j) == 0:
+            var qjj = ld(fw, gg + j * d + j)
+            if qjj == 0:
                 continue
             comptime if T == 1:
                 var wj = ld(fw, w + j)
-                var nw = gram_scalar_update(fw, gg, q, qw, w, j, d, l1, l2, positive)
+                var nw = gram_scalar_update(fw, q, qw, w, j, qjj, wj, l1, l2, positive)
                 if nw != wj:
                     var delta = fs(nw, wj)
                     for k in range(d):
@@ -224,7 +224,7 @@ def gram_cd_serial[T: Int](fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, d
                 if fabs(nw) > w_max:
                     w_max = fabs(nw)
             else:
-                mt_block_update(fw, gg, q, qw, w, old, j, d, tw, l1, l2)
+                mt_block_update(fw, q, qw, w, old, j, qjj, tw, l1, l2)
                 for k in range(d):
                     mt_qw_update_row(fw, gg, qw, w, old, j, d, tw, k)
                 var mv = mt_moves(fw, w, old, j, tw)
@@ -270,14 +270,15 @@ def gram_cd_team[T: Int](t: Team, fw: FP, gg: Int, q: Int, qw: Int, w: Int, old:
         var w_max = Float32(0)
         var dw_max = Float32(0)
         for j in range(d):
-            if ld(fw, gg + j * d + j) == 0:
+            var qjj = ld(fw, gg + j * d + j)
+            if qjj == 0:
                 continue
             comptime if T == 1:
                 var s = 8 + (nb & 1) * 2
                 nb += 1
                 if j % t.nt == t.tid:
                     var wj0 = ld(fw, w + j)
-                    var nw0 = gram_scalar_update(fw, gg, q, qw, w, j, d, l1, l2, positive)
+                    var nw0 = gram_scalar_update(fw, q, qw, w, j, qjj, wj0, l1, l2, positive)
                     slot.unsafe_store(s, nw0)
                     slot.unsafe_store(s + 1, wj0)
                 t.sync()
@@ -297,7 +298,7 @@ def gram_cd_team[T: Int](t: Team, fw: FP, gg: Int, q: Int, qw: Int, w: Int, old:
                 var ob = old + (nb & 1) * tw
                 nb += 1
                 if j % t.nt == t.tid:
-                    mt_block_update(fw, gg, q, qw, w, ob, j, d, tw, l1, l2)
+                    mt_block_update(fw, q, qw, w, ob, j, qjj, tw, l1, l2)
                 t.sync()
                 for k in range(t.tid, d, t.nt):
                     mt_qw_update_row(fw, gg, qw, w, ob, j, d, tw, k)
