@@ -13,8 +13,10 @@ the draw kind a COMPILE-TIME parameter of the kernel (AGENTS.md part 6: no kerne
 run-time code). Draw e of a call is a pure function of (seed, the call's stream id, e) and the parameters at e's
 broadcast position: no thread count, launch geometry or chunking moves a bit.
 
-BROADCASTING. A parameter is a scalar, a vector or a matrix (at most two dimensions: the schema's array form), held
-as float32 words with (rows, cols): a vector is (1, n), a scalar (1, 1). The output's last axis has `oc` cells and
+BROADCASTING. A parameter is held as float32 words with (rows, cols): a vector is (1, n), a scalar (1, 1), a matrix
+its own; a parameter of three or more dimensions (lane w560-array-params: its rank reaches the member) is laid out to
+the output's shape once per call by the member (stream_member.mojo `_widen`) and read as (n / oc, oc), the output's
+rows then being n / oc too, so these units are the same for every rank. The output's last axis has `oc` cells and
 its second-last `orows`; output element e reads parameter element `(i if rows > 1 else 0) * cols + (j if cols > 1 else
 0)` with j = e mod oc and i = (e div oc) mod orows (NumPy's alignment from the last axis; the shapes were checked at
 admission, randstreams/stream_admit.mojo `rs_broadcast`). Two integer divisions per element, paid by these draws only.
