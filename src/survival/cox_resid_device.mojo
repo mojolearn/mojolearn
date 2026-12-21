@@ -33,6 +33,7 @@ from survival.scan import chunk_count
 from survival.w64 import WP64, IP32, BP8, wint
 from survival.cox import (
     cox_martingale_body, cox_row_times_body, cox_sch_scatter_body, cox_lflag_body, cox_resid_take_body,
+    cox_scaled_variance,
     COX_RESID_MARTINGALE, COX_RESID_DEVIANCE, COX_RESID_SCORE, COX_RESID_SCHOENFELD, COX_RESID_DELTA_BETA,
 )
 from survival.run import CoxFitRequest, CoxResidRequest, WordReader, RUN_COX_RESID, fp
@@ -171,12 +172,7 @@ def cox_resid_device(r: CoxResidRequest) raises:
         else:
             var rr = surv_new_w(ctx, n * p)
             _dev_score_rows(ctx, r.has_entry, steps, risk, lord, rr, gscratch)
-            # lifelines' scaled variance V * tile(std, (p, 1)).T: entry (a, c) is V[a, c] std[a] (p x p, host, once)
-            var vw = fp(r.variance)
-            var sv = List[Float64](length=max(p * p, 1), fill=0.0)
-            for a in range(p):  # small-loop(p x p: the scaled variance)
-                for c in range(p):
-                    sv[a * p + c] = mul(vw[a * p + c], sw[a])
+            var sv = cox_scaled_variance(fp(r.variance), sw, p)
             var svd = surv_up_w(ctx, Int(sv.unsafe_ptr()), p * p)
             ctx.enqueue_function[k_res_times](
                 rr.unsafe_ptr(), svd.unsafe_ptr(), full.unsafe_ptr(), Int32(p), Int32(n),

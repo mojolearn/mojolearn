@@ -606,6 +606,16 @@ def cox_outer_body(i: Int, rr: WP64, v: WP64, dv: WP64, dst: WP64, p: Int):
 # Schoenfeld kinds, with each output row's caller index.
 
 
+def cox_scaled_variance(variance: F64P, std: F64P, p: Int) -> List[Float64]:
+    """lifelines' `_compute_delta_beta` scaled variance V * tile(norm_std, (p, 1)).T: entry (a, c) is V[a, c] std[a]
+    (p x p, once per call on the host for both columns: the delta_beta residuals are the score residuals times it)."""
+    var sv = List[Float64](length=max(p * p, 1), fill=0.0)
+    for a in range(p):  # small-loop(p x p: the scaled variance)
+        for c in range(p):
+            sv[a * p + c] = mul(variance[a * p + c], std[a])
+    return sv^
+
+
 @always_inline
 def cox_base_at(base_t: WP64, nb: Int, cum: WP64, k: Int, s: Int, t: UInt64) -> UInt64:
     """The fitted baseline cumulative hazard of stratum s (k columns) at time t as a right-continuous step: its value

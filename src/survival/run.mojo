@@ -28,7 +28,8 @@ from survival.cox import (
     narrow_ids,
     cox_cluster_gather_body, cox_cluster_take_body, cox_outer_body, cox_cells_body, cox_exp_neg_body,
     cox_eta_back_body, cox_predict_body, cox_predict_at_body, cox_lifelines_order, cox_martingale_body,
-    cox_row_times_body, cox_sch_scatter_body, cox_lflag_body, cox_resid_take_body, COX_RESID_MARTINGALE,
+    cox_row_times_body, cox_sch_scatter_body, cox_lflag_body, cox_resid_take_body, cox_scaled_variance,
+    COX_RESID_MARTINGALE,
     COX_RESID_DEVIANCE, COX_RESID_SCORE, COX_RESID_SCHOENFELD, COX_RESID_SCALED_SCHOENFELD, COX_RESID_DELTA_BETA,
     COX_RESID_TABLE_COLUMNS,
 )
@@ -1291,11 +1292,7 @@ def cox_resid_host(r: CoxResidRequest) raises:
         if kind == COX_RESID_SCORE:
             swap(full, res)
         else:
-            # lifelines' scaled variance V * tile(std, (p, 1)).T: entry (k, j) is V[k, j] std[k] (p x p, host)
-            var sv = List[Float64](length=max(p * p, 1), fill=0.0)
-            for a in range(p):  # small-loop(p x p: the scaled variance)
-                for c in range(p):
-                    sv[a * p + c] = mul(variance[a * p + c], std[a])
+            var sv = cox_scaled_variance(fp(r.variance), fp(r.std), p)
             var rsp = wp(Int(res.unsafe_ptr()))
             var svp = wp(Int(sv.unsafe_ptr()))
             fw = wp(Int(full.unsafe_ptr()))
