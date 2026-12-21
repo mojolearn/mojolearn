@@ -773,8 +773,10 @@ comptime MEMBER_X_COO = 288230376151711744
 comptime MEMBER_STEPS_RANK4_BASE = -3
 #: task T10 (2026-12-22): a rank-4 field whose trailing axes are NOT square (a filter's gains per (filter, step):
 #: KalmanFilter's (n_filters, T, n, m)) says its third axis a too: steps = MEMBER_STEPS_RANK4_BASE - (T + a *
-#: MEMBER_STEPS_RANK4_SPAN), the field (rows, T, a, cols / (T a)); a = 0 is the square form above, unchanged
-comptime MEMBER_STEPS_RANK4_SPAN = 16777216
+#: MEMBER_STEPS_RANK4_SPAN), the field (rows, T, a, cols / (T a)); a = 0 is the square form above, unchanged. The span
+#: is 2^32 (audit w530-t10a; was 2^24, which read a square field of 2^24 steps or more as a non-square one): T stays
+#: below it for any series a host holds, and a (a state width) times it stays far inside the Int word
+comptime MEMBER_STEPS_RANK4_SPAN = 4294967296
 
 
 @always_inline
