@@ -139,7 +139,12 @@ def xg_gb_oob(entry: EntryRef, staged: Int, y: Int, w: Int, dst: Int, words: Lis
     eight parameter words (fit_request.mojo XG_GB_OOB)."""
     var a: Array[Int, 4] = [staged, y, w, dst]
     var f = List[Float64](length=len(words), fill=0.0)
-    return entry_ref_call(entry, entry_ref_op(entry, XG_GB_OOB), a, words, f)
+    # the span form (no Array + List overload): the inline addresses and the caller's words as they are
+    var result = entry_ref_call(entry, entry_ref_op(entry, XG_GB_OOB), Int(a.unsafe_ptr()), 4, Int(words.unsafe_ptr()),
+        len(words), Int(f.unsafe_ptr()), len(f))
+    _ = a  # raw span addresses do not retain their owners
+    _ = f
+    return result
 
 
 def xg_predict_multi(entry: EntryRef, text: Int, text_bytes: Int, x: Int, n_rows: Int, dst: Int,
