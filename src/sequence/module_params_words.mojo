@@ -140,9 +140,10 @@ comptime LS_STATE_WORDS = 4
 # ---------------------------------------------------------------- lane w605: THE STEP'S SCALARS (Float64 words)
 comptime LF_MAX_NORM = 0     # clip_grad_norm_'s max_norm (LS_CLIP)
 comptime LF_INV_SCALE = 1    # 1 / the GradScaler's scale, the host's float32 (LS_SCALED, LIVE_PHASE_UNSCALE)
-comptime LF_FILL = 2         # S2's first value when the block is made (Adagrad's initial_accumulator_value)
-comptime LF_FORM = 3         # LAMB: lr, beta1, beta2, eps, weight_decay, max_grad_norm, bc1, bc2;
+comptime LF_FORM = 2         # LAMB: lr, beta1, beta2, eps, weight_decay, max_grad_norm, bc1, bc2;
                              # Adafactor: lr, beta2_decay, eps1, eps2, clip threshold, weight_decay
-comptime LF_RANGE = 11       # op_opt range r at LF_RANGE + LF_RANGE_WORDS r: lr, f1, f2, eps, weight_decay, f5,
+                             # (the state's first words, Adagrad's initial_accumulator_value included, come with the
+                             # block's STATE_PUT from the optimizer's host words: no fill word)
+comptime LF_RANGE = 10       # op_opt range r at LF_RANGE + LF_RANGE_WORDS r: lr, f1, f2, eps, weight_decay, f5,
                              # f6, f7 (the host scalars of the step, computed by the optimizer as opt_scalars does)
 comptime LF_RANGE_WORDS = 8

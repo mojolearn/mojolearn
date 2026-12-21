@@ -45,7 +45,8 @@ from sequence.module_params_words import (
     LIVE_FORM_OPT, LIVE_FORM_LAMB, LIVE_FORM_ADAFACTOR, LS_PHASE, LS_KEY, LS_FORM, LS_MODELS, LS_N, LS_PACKED,
     LS_GRAD, LS_CLIP, LS_SCALED, LS_WRITE_BACK, LS_NEGATE, LS_RANGES, LS_RUNS, LS_TENSORS, LS_SLOTS, LS_T,
     LS_LAMB_FLAGS, LS_STATES, LS_HEAD, LS_MODEL_WORDS, LS_RUN_WORDS, LS_RANGE_WORDS, LS_TENSOR_WORDS, LS_STATE_WORDS,
-    LF_MAX_NORM, LF_INV_SCALE, LF_FILL, LF_FORM, LF_RANGE, LF_RANGE_WORDS,
+    LS_M_PARAMS,
+    LF_MAX_NORM, LF_INV_SCALE, LF_FORM, LF_RANGE, LF_RANGE_WORDS,
 )
 
 comptime _I64W = MutPointer[Int64, MutUntrackedOrigin]
@@ -146,6 +147,11 @@ struct LiveRequest(ImplicitlyCopyable, Movable):
         """Word k (LS_M_*) of model m."""
         return self.word(LS_HEAD + m * LS_MODEL_WORDS + k)
 
+    def set_model(self, m: Int, k: Int, value: Int):
+        """Word k of model m written (the device column writes each model's session buffer address into its
+        LS_M_PARAMS word: the request is the optimizer's scratch, refilled every call, so no list is built here)."""
+        _I64W(unsafe_from_address=self.ints)[LS_HEAD + m * LS_MODEL_WORDS + k] = Int64(value)
+
     def run(self, q: Int, k: Int) -> Int:
         """Word k of packing run q: [model, offset in its params_, offset in the block, floats]."""
         return self.word(LS_HEAD + self.models() * LS_MODEL_WORDS + q * LS_RUN_WORDS + k)
@@ -175,9 +181,6 @@ struct LiveRequest(ImplicitlyCopyable, Movable):
 
     def inv_scale(self) -> Float32:
         return Float32(self.real(LF_INV_SCALE))
-
-    def fill(self) -> Float32:
-        return Float32(self.real(LF_FILL))
 
     def form_real(self, k: Int) -> Float64:
         return self.real(LF_FORM + k)
@@ -249,12 +252,13 @@ def live_copy[E: Exec](mut ex: E, dst: Int, src: Int, n: Int) raises:
     ex.launch[OP_COPY](a, n)
 
 
-def live_pack[E: Exec](mut ex: E, req: LiveRequest, storage: List[Int], packed: Int, into_block: Bool) raises:
-    """The runs of every model between its storage (`storage[m]`, the session's buffer or params_) and the packed
-    words at `packed`: into the block before the update (`into_block`), back after it. One OP_COPY a run."""
+def live_pack[E: Exec](mut ex: E, req: LiveRequest, packed: Int, into_block: Bool) raises:
+    """The runs of every model between its storage (its LS_M_PARAMS word: the session's buffer, written there by
+    the device column, or params_) and the packed words at `packed`: into the block before the update
+    (`into_block`), back after it. One OP_COPY a run."""
     for q in range(req.runs()):  # driver-loop: over the runs of adjacent tensors (one a model when they tile it)
         var m = req.run(q, 0)
-        var at_model = storage[m] + 4 * req.run(q, 1)
+        var at_model = req.model(m, LS_M_PARAMS) + 4 * req.run(q, 1)
         var at_block = packed + 4 * req.run(q, 2)
         var count = req.run(q, 3)
         if into_block:
@@ -263,14 +267,16 @@ def live_pack[E: Exec](mut ex: E, req: LiveRequest, storage: List[Int], packed: 
             live_copy(ex, at_model, at_block, count)
 
 
-def live_unscale[E: Exec](mut ex: E, G: Int, n: Int, amp: Int, inv: Float32) raises:
-    """GradScaler's unscale_ of the gradient at G (in place): the flag word of the cell at `amp` cleared, then
-    op_amp_unscale with the host's 1 / scale (i1 1), the standalone scaler's own body (autograd/amp_scaler.mojo
-    `_unscale_words`). The flag is read by the column module (one word)."""
-    var f = Args()
-    f.p0 = _fp(amp + 4 * AMP_CELL_FOUND)
-    f.f0 = Float32(0.0)
-    ex.launch[OP_FILL](f, 1)
+def live_unscale[E: Exec](mut ex: E, G: Int, n: Int, amp: Int, inv: Float32, clear: Bool) raises:
+    """GradScaler's unscale_ of the gradient at G (in place): with `clear` the flag word of the cell at `amp` cleared
+    first (the first of several models' gradients: the flag is the OR over them, as the host scaler's over its
+    tensors), then op_amp_unscale with the host's 1 / scale (i1 1), the standalone scaler's own body
+    (autograd/amp_scaler.mojo `_unscale_words`). The flag is read by the column module (one word)."""
+    if clear:
+        var f = Args()
+        f.p0 = _fp(amp + 4 * AMP_CELL_FOUND)
+        f.f0 = Float32(0.0)
+        ex.launch[OP_FILL](f, 1)
     var a = Args()
     a.p0 = _fp(G)
     a.p1 = _fp(amp)
