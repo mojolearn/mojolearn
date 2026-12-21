@@ -771,7 +771,11 @@ def _devices_of(v: SchemaValue, mut slot: LmCausalSlot) raises:
     """CausalLM's `devices` (lane w540-p4, NO_DUPLICATES P4; was ParallelCausalLM's `layer_devices`): None places
     nothing (one device, the ordinary model: nothing kept, `slot.parallel` False); a list is one exact device index per
     layer (the count is admitted against the model's layers once it is built, `_parallel_place`), checked against this
-    library's vendor (`causal_route_plan`: Apple every index 0) and kept for the placement. Once per construction."""
+    library's vendor (`causal_route_plan`: Apple every index 0) and kept for the placement. Once per construction.
+    ONE DEVICE (audit w540-p4a, item 5): a list of every index 0 still places (the placed route: layer by layer, no
+    resident decode), unlike the estimators' `devices`, where [0] is the ordinary path (core/member_devices.mojo
+    `_one_device`): a layer list is the placement itself, which verify judges on one GPU against the plain model
+    because the multi-driver check cannot give it ranks (core/verify_devices.mojo row 5); None is the ordinary model."""
     if v.kind == SCHEMA_VALUE_NONE:
         return
     var out = List[Int]()

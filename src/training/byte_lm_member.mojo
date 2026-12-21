@@ -120,6 +120,13 @@ the meta unit's code, reached through training/seam_byte_parallel.mojo (core/byt
   the digests, run_metadata, attention_stage_report) runs on THIS trainer's state after it takes the cell's committed
   state (`_parallel_sync`: once per committed step or rate change, never per read of an unchanged cell).
 A trainer made without devices pays nothing for this: one compare of its device count per method call.
+ONE DEVICE (audit w540-p4a, item 5). Unlike the estimators' `devices` (core/member_devices.mojo `_one_device`: [0] is
+the ordinary path, the same instructions as None), a trainer's [d] builds the cell: one replica's cooperative session on
+device d, because the settings and methods only a cell serves (logical_shards above 1, schedule 'offload' training in
+less memory than the model, shard_gradient / apply_gradient / the folds of a cross_vendor.Worker's trainer, which the
+old class took as devices=(d,)) have no ordinary form. What it costs against None: each step goes through the session
+(the same kernels) and the first read after a step copies the model back once (`_parallel_sync`). The verify's
+multi-driver check reruns a lane of two logical shards or more with two ranks (core/verify_devices.mojo row 2).
 
 THE GIL: MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was MEMBER_GIL_DOOR. No operation touches CPython; one caller
 per state at a time under the adapter lock, as the Python trainer's own lock; a state's trainer session is a heap cell
