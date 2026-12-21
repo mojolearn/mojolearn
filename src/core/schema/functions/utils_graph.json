@@ -1,0 +1,29 @@
+{
+  "module": "utils.graph",
+  "source": "lane w530-t7 (2026-12-20; w523-result.md: sklearn.utils.graph.single_source_shortest_path_length, carried by w522 task T7): scikit-learn's function (sklearn/utils/graph.py) beside SciPy's shortest paths, a second name the references themselves have (AGENTS.md 'Two references, two names, one body'): the unweighted directed Dijkstra row of sparse.csgraph.dijkstra(unweighted=True, indices=source, limit=cutoff), the graph function entry's op 21 (x_neighbors/graph_fn_entry.mojo) on the one shortest-path body (x_decomp/graph_cells.mojo sp_row). scikit-learn's breadth-first levels are exactly those distances.",
+  "note": "scikit-learn returns a dict {node: length}; the C interface returns the length of every node as one int64 array, -1 for a node not reached (within cutoff): {v: d for v, d in enumerate(paths) if d >= 0} is scikit-learn's dict.",
+  "functions": [
+    {
+      "name": "single_source_shortest_path_length",
+      "doc": "The length (number of edges) of the shortest path from source to every node, as sklearn.utils.graph.single_source_shortest_path_length: graph[i, j] nonzero (or stored) is an edge from i to j; cutoff stops at that depth. Returned as an int64 array of length N with -1 for a node not reached (scikit-learn returns the reached nodes as a dict).",
+      "signature": ["graph", "source", "*", "cutoff", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 21, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "graph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N adjacency matrix: a dense array (a nonzero finite entry is an edge) or a CSR matrix (its stored entries are the edges)."}
+      ],
+      "params": [
+        {"name": "source", "type": "number", "required": true, "default": null, "pack": {"int": 3}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: single_source_shortest_path_length: source does not take bool value, enter integer value", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The start node, in [0, N)."},
+        {"name": "cutoff", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "int", "words": {"4": 1, "5": "value"}}], "kind_texts": ["", "TypeError: single_source_shortest_path_length: cutoff must be an int or None, got float", "TypeError: single_source_shortest_path_length: cutoff must be an int or None, got bool", "TypeError: single_source_shortest_path_length: cutoff must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The largest depth searched (>= 0); None for no limit."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "paths", "kind": "data", "entry": true, "dtype": "I64", "shape": "[n]", "doc": "paths[v]: the number of edges on the shortest path from source to v, -1 when v is not reached."}
+      ],
+      "conformance": {"refusal": {"param": "source", "kind": "bool", "value": true, "text": "TypeError: single_source_shortest_path_length: source does not take bool value, enter integer value"}}
+    }
+  ]
+}

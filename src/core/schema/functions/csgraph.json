@@ -1,0 +1,136 @@
+{
+  "module": "sparse.csgraph",
+  "source": "lane w530-t7 (2026-12-20; w522-expose-result.md task T7, the decisions of _decisions_expose_sklearn.md: the SciPy-style namespace sparse.csgraph, connected_components moved here from the top level with no alias): scipy.sparse.csgraph's laplacian (scipy/sparse/csgraph/_laplacian.py), shortest_path and dijkstra (_shortest_path.pyx), minimum_spanning_tree (_min_spanning_tree.pyx) and connected_components (_traversal.pyx), with SciPy's names, signatures and defaults, on the graph function entry (x_neighbors/graph_fn_entry.mojo ops 0, 17 .. 20) and its runs x_neighbors/csgraph_run.mojo: ONE body each, the one the library's own algorithms call (the spectral family's and LabelSpreading's Laplacian, spectral/lap_cells.mojo; Isomap's Dijkstra row, x_decomp/graph_cells.mojo sp_row; THE MST order of the hierarchy family, HDBSCAN and FlowSOM, hierarchy/checks/edge_order.mojo). Searched before adding: the only public graph functions were the top-level connected_components and the neighbor graphs; SpectralClustering exposes affinity_matrix_ and Isomap dist_matrix_, results of these bodies, not the functions; nothing existing could take these names.",
+  "note": "Float32 throughout (the library's identical contract): SciPy computes these in float64, so values agree with SciPy's to float32 rounding, and every column (CPU, NVIDIA, AMD, Apple) returns the same bits. The tie rules are fixed: a shortest path's next node and its predecessor go to the lower index on a tie; a spanning tree's ties go by (weight, lower end, higher end). laplacian and minimum_spanning_tree return CSR matrices (fields NAME.indptr / .indices / .data / .shape); laplacian of a dense graph is the same matrix in CSR form (SciPy returns a dense array there: toarray() gives it).",
+  "functions": [
+    {
+      "name": "connected_components",
+      "doc": "Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.",
+      "signature": ["csgraph", "directed", "connection", "return_labels", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 0, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "arrays": [
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The adjacency matrix: a dense square array (any nonzero entry is an edge) or a CSR descriptor (its stored entries are the edges; data may be NULL, the (indptr, indices, n) form)."}
+      ],
+      "params": [
+        {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Whether the graph is directed (Python truthiness)."},
+        {"name": "connection", "type": "enum", "default": "weak", "pack": {"int": 4}, "spellings": {"weak": 0, "strong": 1}, "enum_text": "ValueError: connection must be 'weak' or 'strong'", "kind_texts": ["ValueError: connection must be 'weak' or 'strong'", "ValueError: connection must be 'weak' or 'strong'", "ValueError: connection must be 'weak' or 'strong'", "", "ValueError: connection must be 'weak' or 'strong'"], "stage": "construct", "value": "str", "doc": "'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one)."},
+        {"name": "return_labels", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return each node's component label."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "n_components", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "doc": "The number of connected components."},
+        {"name": "labels", "kind": "array", "dtype": "I32", "shape": "[n]", "pack": {"address": 5}, "capacity": {"int": 6}, "when": {"int": 5, "equals": 1}, "doc": "The component of each node, numbered in order of their lowest node (only with return_labels)."}
+      ],
+      "conformance": {"refusal": {"param": "connection", "kind": "str", "value": "medium", "text": "ValueError: connection must be 'weak' or 'strong'"}}
+    },
+    {
+      "name": "laplacian",
+      "doc": "The Laplacian of a graph, as scipy.sparse.csgraph.laplacian: L = D - A with D the in-degrees (use_out_degree: the out-degrees), the diagonal of A left out of the degrees; normed gives the symmetrically normalized D^-1/2 L D^-1/2 (diagonal 1, 0 for an isolated node). Returned as a CSR matrix with one diagonal entry per row (a dense graph's Laplacian too: toarray() gives SciPy's dense answer); computed in float32.",
+      "signature": ["csgraph", "normed", "return_diag", "use_out_degree", "*", "copy", "form", "dtype", "symmetrized", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 17},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+      ],
+      "params": [
+        {"name": "normed", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Return the symmetrically normalized Laplacian."},
+        {"name": "return_diag", "type": "truthy", "default": false, "pack": {"int": 4}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return diag: the degrees less the diagonal (normed: their square roots, 1 where a degree is 0)."},
+        {"name": "use_out_degree", "type": "truthy", "default": false, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Use the out-degrees (row sums) instead of the in-degrees (column sums); the same for a symmetric graph."},
+        {"name": "copy", "type": "truthy", "default": true, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Accepted for SciPy's signature: the input is never changed and the Laplacian is always a new matrix."},
+        {"name": "form", "type": "enum", "default": "array", "pack": {"int": 7}, "spellings": {"array": 0, "function": 1, "lo": 2}, "enum_text": "ValueError: laplacian: form must be 'array', 'function' or 'lo'", "kind_texts": ["TypeError: laplacian: form must be a string, got {type}", "TypeError: laplacian: form must be a string, got {type}", "TypeError: laplacian: form must be a string, got {type}", "", "TypeError: laplacian: form must be a string, got {type}"], "stage": "construct", "value": "str", "doc": "'array' (the matrix itself). The matrix-free forms 'function' and 'lo' are refused by name."},
+        {"name": "dtype", "type": "enum", "default": null, "pack": {"int": 8}, "spellings": {"float32": 0, "f4": 0, "<f4": 0, "single": 0}, "enum_text": "TypeError: laplacian: dtype must be None or float32 (the Laplacian is computed in float32)", "kind_texts": ["TypeError: laplacian: dtype must be None or float32 (the Laplacian is computed in float32)", "TypeError: laplacian: dtype must be None or float32 (the Laplacian is computed in float32)", "TypeError: laplacian: dtype must be None or float32 (the Laplacian is computed in float32)", "", ""], "stage": "construct", "value": "str|None", "doc": "None or 'float32': the output's dtype, always float32 here (SciPy's default follows the input)."},
+        {"name": "symmetrized", "type": "truthy", "default": false, "pack": {"int": 9}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Form the Laplacian of csgraph + csgraph.T (a symmetric result). For a sparse graph a pair stored both ways keeps two entries in the result (their sum is SciPy's entry)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "lap", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,n]", "doc": "The N x N Laplacian (CSR, float32): each row's off-diagonal entries in the graph's stored order around its one diagonal entry."},
+        {"name": "diag", "kind": "data", "entry": true, "dtype": "F32", "shape": "[n]", "when": {"int": 4, "equals": 1}, "doc": "The length-N vector of return_diag: the Laplacian's diagonal, or for normed the square roots of the degrees (1 where a degree is 0)."}
+      ],
+      "conformance": {"refusal": {"param": "form", "kind": "str", "value": "matrix", "text": "ValueError: laplacian: form must be 'array', 'function' or 'lo'"}}
+    },
+    {
+      "name": "shortest_path",
+      "doc": "Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.",
+      "signature": ["csgraph", "method", "directed", "return_predecessors", "unweighted", "overwrite", "indices", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 18},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "aux_counts": [{"address": 7, "count": {"int": 10}}],
+      "arrays": [
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+      ],
+      "params": [
+        {"name": "method", "type": "enum", "default": "auto", "pack": {"int": 3}, "spellings": {"auto": 0, "D": 1, "FW": 2, "BF": 3, "J": 4}, "enum_text": "ValueError: unrecognized method '{str}'", "kind_texts": ["TypeError: shortest_path: method must be a string, got {type}", "TypeError: shortest_path: method must be a string, got {type}", "TypeError: shortest_path: method must be a string, got {type}", "", "TypeError: shortest_path: method must be a string, got {type}"], "stage": "construct", "value": "str", "doc": "'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall: the same distances on non-negative weights), 'BF' or 'J' (for negative weights, which are refused)."},
+        {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 4}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (an undirected graph, an edge the smaller of its two directions)."},
+        {"name": "return_predecessors", "type": "truthy", "default": false, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return the predecessor matrix."},
+        {"name": "unweighted", "type": "truthy", "default": false, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Count edges instead of summing weights."},
+        {"name": "overwrite", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Accepted for SciPy's signature: the input is never changed."},
+        {"name": "indices", "type": "union", "default": null, "pack": {"address": 7}, "forms": [{"accept": "none", "words": {"8": 0}}, {"accept": "int", "words": {"8": 2, "9": "value"}}, {"accept": "array", "words": {"8": 1}}], "kind_texts": ["", "TypeError: indices must be integers, got {repr}", "TypeError: indices must be integers, not bool", "TypeError: indices must be integers, got {repr}", "", "", "", "TypeError: indices must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "Compute paths from these nodes only: one int (a length-N result) or a sequence (one row per node); None for every node."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "dist_matrix", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "dist_matrix[i, j]: the shortest distance from source i to node j (inf when no path); (N, N), (len(indices), N), or (N,) for one int."},
+        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 5, "equals": 1}, "doc": "The node before j on the path from source i (-9999 for a source and an unreachable node); of equal paths, the lower-index predecessor."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "XY", "text": "ValueError: unrecognized method 'XY'"}}
+    },
+    {
+      "name": "dijkstra",
+      "doc": "Dijkstra's shortest paths, as scipy.sparse.csgraph.dijkstra, with limit and min_only (the distance from the nearest of the given sources, and which source). Non-negative weights; unreachable nodes are inf; predecessors and sources use -9999. Computed in float32 with fixed ties: the same bits on every device.",
+      "signature": ["csgraph", "directed", "indices", "return_predecessors", "unweighted", "limit", "min_only", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 19},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "aux_counts": [{"address": 7, "count": {"int": 6}}],
+      "arrays": [
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+      ],
+      "params": [
+        {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way."},
+        {"name": "indices", "type": "union", "default": null, "pack": {"address": 7}, "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "int", "words": {"4": 2, "5": "value"}}, {"accept": "array", "words": {"4": 1}}], "kind_texts": ["", "TypeError: indices must be integers, got {repr}", "TypeError: indices must be integers, not bool", "TypeError: indices must be integers, got {repr}", "", "", "", "TypeError: indices must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "The source nodes: one int, a sequence, or None for every node."},
+        {"name": "return_predecessors", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return the predecessors (and with min_only the sources)."},
+        {"name": "unweighted", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Count edges instead of summing weights."},
+        {"name": "limit", "type": "number", "default": null, "default_number": "inf", "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: dijkstra: limit must be a real number, got bool", "TypeError: dijkstra: limit must be a real number, got str", "TypeError: dijkstra: limit must be a real number, got NoneType"], "stage": "construct", "value": "float|int", "doc": "The largest distance computed (>= 0): a node farther than limit is inf."},
+        {"name": "min_only", "type": "truthy", "default": false, "pack": {"int": 9}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "One length-N result: each node's distance from the nearest source of indices (every node when None)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "dist_matrix", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distances (inf when no path within limit): (N, N), (len(indices), N), or (N,) for one int or min_only."},
+        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before each node on its path (-9999 for none); of equal paths, the lower-index predecessor."},
+        {"name": "sources", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[n]", "doc": "With min_only and return_predecessors: the source each node's path starts from (-9999 when unreached)."}
+      ],
+      "conformance": {"refusal": {"param": "limit", "kind": "str", "value": "far", "text": "TypeError: dijkstra: limit must be a real number, got str"}}
+    },
+    {
+      "name": "minimum_spanning_tree",
+      "doc": "The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree.",
+      "signature": ["csgraph", "overwrite", "numeric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 20},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+      ],
+      "params": [
+        {"name": "overwrite", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Accepted for SciPy's signature: the input is never changed."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "span_tree", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,n]", "doc": "The N x N tree (CSR, float32), each edge once in the upper triangle; span_tree + span_tree.T is its symmetric form."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}

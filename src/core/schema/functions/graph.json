@@ -4,29 +4,6 @@
   "note": "Every row: values are the C library's named values; dense arrays are borrowed or cast once by core/function_call.mojo; a graph argument may also be a mojolearn_sparse descriptor (CSR; its dtype word carries MOJOLEARN_LAYOUT_SPARSE: the \"sparse\" key, p3-f7-RESULT.md SHARED NEED F0-1), admitted by core/member_csr_input.mojo (the one CSR form). Data-sized results (a CSR graph, the statistics' tables) go to a RESULT the entry mints (\"entry_result\": true, outputs \"entry\": true; \"sparse\": true marks a CSR output; audit-p3-f7: the one mechanism of lanes F2a S10 / F3b SN2); a sparse output NAME is the fields NAME.indptr (int64), NAME.indices (int32), NAME.data (float32), NAME.shape (int64 [2]) (docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.6). Labels are numeric (any of the four dtypes; TEXT labels: SHARED NEED F0-3). Parameter types are refused in the doors' words by the schema at construct; their values in the doors' words and order by the entry.",
   "functions": [
     {
-      "name": "connected_components",
-      "doc": "Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.",
-      "signature": ["A", "directed", "connection", "return_labels", "numeric_mode", "*", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 0, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
-      "dims": {"n": {"int": 1}, "m": {"int": 2}},
-      "arrays": [
-        {"name": "A", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The adjacency matrix: a dense square array (any nonzero entry is an edge) or a CSR descriptor (its stored entries are the edges; data may be NULL, the (indptr, indices, n) form)."}
-      ],
-      "params": [
-        {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Whether the graph is directed (Python truthiness)."},
-        {"name": "connection", "type": "enum", "default": "weak", "pack": {"int": 4}, "spellings": {"weak": 0, "strong": 1}, "enum_text": "ValueError: connection must be 'weak' or 'strong'", "kind_texts": ["ValueError: connection must be 'weak' or 'strong'", "ValueError: connection must be 'weak' or 'strong'", "ValueError: connection must be 'weak' or 'strong'", "", "ValueError: connection must be 'weak' or 'strong'"], "stage": "construct", "value": "str", "doc": "'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one)."},
-        {"name": "return_labels", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return each node's component label."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
-      ],
-      "outputs": [
-        {"name": "n_components", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "doc": "The number of connected components."},
-        {"name": "labels", "kind": "array", "dtype": "I32", "shape": "[n]", "pack": {"address": 5}, "capacity": {"int": 6}, "when": {"int": 5, "equals": 1}, "doc": "The component of each node, numbered in order of their lowest node (only with return_labels)."}
-      ],
-      "conformance": {"refusal": {"param": "connection", "kind": "str", "value": "medium", "text": "ValueError: connection must be 'weak' or 'strong'"}}
-    },
-    {
       "name": "shared_neighbors_graph",
       "doc": "Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.",
       "signature": ["knn", "prune_snn", "numeric_mode", "*", "device"],
