@@ -31,8 +31,9 @@ from x_neighbors.host_ops import (
 )
 from x_neighbors.items import (
     kernel_item, rowsum_item, scale_div_item, kpca_center_item, unary_item, svgp_var_item,
-    K_RBF, U_IDENTITY,
+    U_IDENTITY,
 )
+from kernel_methods.kernel_cells import PK_RBF  # lane w530-t4: the one pairwise kernel body's kind code
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
@@ -346,7 +347,7 @@ def op_ocsvm_labels(
 
 
 def _scaled_rbf_rows(q: FP, z: FP, kp: FP, ksp: FP, rows: Int, m: Int, d: Int, gamma: Float32, variance: Float32):
-    _kernel_rows(q, z, kp, rows, m, d, K_RBF, 0, gamma, Float32(0))
+    _kernel_rows(q, z, kp, rows, m, d, PK_RBF, 0, gamma, Float32(0))
 
     def f(t: Int) {imm kp, imm ksp, imm rows, imm m, imm variance}:
         unary_item(t, kp, ksp, rows * m, U_IDENTITY, variance, Float32(0))
