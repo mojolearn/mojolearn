@@ -27374,3 +27374,51 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move in the four functions (the same entry and kernels); their verify tests' digests are keyed by the
   new paths and lane names, so their references are re-recorded at the release (RECORD OWED).
 - Recoverable at: `df549841bd` (the branch base of lane/w530-t6). No patch: not an experiment.
+## PARALLEL HOLDER CLASSES deleted: `ParallelForestPredictor`, `ParallelQueries`, `ReferenceShardedNeighbors`, `DistributedIVFIndex`, `ParallelCausalLM` become `devices` (2026-12-20, lane w540-p4)
+
+- What they were: five public classes that were an existing estimator spread over several GPUs (their own docs: "the
+  answers are the estimator's own"), docs/plans/NO_DUPLICATES_2026-12-20.md row P4 and section 6 ("P4: merged into
+  devices=, keeping reusable state"):
+  - `ParallelForestPredictor(estimator, devices)` (module `parallel_ensemble`): a copy of a fitted RandomForest /
+    ExtraTrees whose `predict` / `predict_proba` ran its groves pool over the devices. Now the forest's own `devices`
+    (`RandomForestClassifier(..., inference_engine='parallel_groves', devices=(0, 1))`): its predict over several
+    devices runs a fitted copy made once per fit and device list and reused (parallel/parallel_devices_kept.mojo
+    `devices_forest_predict`; the twin cache's PAR_TWIN_POOLED).
+  - `ParallelQueries(estimator, devices, rows_per_shard).query(method)` (module `parallel_neighbors`): the query rows of
+    a fitted NearestNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity in blocks over the devices.
+    Now those estimators' `devices` and `rows_per_shard`; their own kneighbors, radius_neighbors, predict,
+    predict_proba and score_samples (`devices_neighbors_call`; each device's copy of the fit placed once per fit).
+  - `ReferenceShardedNeighbors(estimator, devices, reference_rows_per_shard, query_rows_per_shard)` (module
+    `parallel_neighbors_reference`): the fitted rows of a brute-force k-NN estimator split over the devices. Now the
+    three k-NN estimators' `reference_rows_per_shard` (and `rows_per_shard`) beside `devices` (THE REFERENCE BLOCKS of
+    parallel/parallel_devices_kept.mojo; each block placed once per fit). Its default even split
+    (`reference_rows_per_shard=None`) is `reference_rows_per_shard=ceil(n_samples / len(devices))` now: None means no
+    split.
+  - `DistributedIVFIndex.from_index(index, devices)` (module `parallel_ivf`): a fitted IVFIndex's stored rows cut into
+    parts on the devices. Now `IVFIndex(devices=...)`: its search prepares the parts at the first search after a fit and
+    reuses them (THE IVF PARTS: parallel/parallel_ivf_parts.mojo `ParIvfShards`, the twin cache's PAR_TWIN_IVF).
+  - `ParallelCausalLM(plan, weights, layer_devices=...)` and `ParallelCausalLM.load(path, layer_devices=...)` (module
+    `models.parallel_causal_lm`; NEW kind 9 of transformer/causal_member.mojo): one device index per layer. Now
+    `CausalLM(..., devices=...)` and `CausalLM.load(..., devices=...)` (kind 0; `_devices_of`, `_parallel_place`).
+  The PARALLEL member family (76) went with the four holders: core/schema/parallel.json, parallel/parallel_member.mojo,
+  parallel/member_route_rows_parallel.mojo, the attach seam (id 31), the late-bound entry and the digest's held-state
+  form; the number 76 is retired. No alias of any class or module is kept.
+- What a user loses, in words: the holders' diagnostic attributes (`last_shards_`, DistributedIVFIndex's
+  `n_candidates_`, `_index_sha256` and its copies of the index's words); the placement of every multi-device call is the
+  library's `device_plan_log`. `kneighbors()` / `radius_neighbors()` with `X=None` over several devices is refused in
+  words (each fitted row leaving itself out cannot be split into row blocks; ParallelQueries answered the fitted rows
+  WITH themselves, another answer than the estimator's own).
+- Saved files: none of the five classes could be saved (a holder was no model; ParallelCausalLM saved as the CausalLM it
+  was). A saved forest, neighbors estimator, KernelDensity or IVFIndex loads as itself with the settings it was saved
+  with, `devices` among them (resolved once when the loaded state is minted: core/member_devices.mojo).
+- Callers moved in the same change: the verify tests (G3: identity.forest-devices.predict,
+  identity.neighbors-devices.kneighbors, .radius, .reference-predict with its rider identity.psd-reference-proba,
+  identity.psd-queries-kde, identity.ivf-devices.search, identity.ivf-distributed; G10: the three psd-causal-lm tests
+  on CausalLM.load), the C cases (member_cases_conv_a, _conv_c, _method_outputs, _old_python; default_cases_listed),
+  the C smoke parts (smoke_p1c2.h, smoke_p3lm3c.h), the native checks (tests/native/ivf_devices_check.mojo, was
+  distributed_ivf_close_check.mojo; parity_a_tail4 case 22; cross_vendor_trainer_c_check case 4), the fault arms
+  (coverage-c-parallel-radius-self-short re-aimed at the radius rows' join, GPU column; p1c2-layer-device-shift at
+  `_devices_of`), the forms test, docs, the MATLAB and R generated files of the five classes.
+- Bits: the answers are the estimators' own (the same bodies, partitions and merges); the moved verify tests' digests
+  are keyed by their new lanes and forms, so their references are recorded again at the release (RECORD OWED).
+- Recoverable at: `d0395fab68` (the branch base of lane/w540-p4). No patch: not an experiment.
