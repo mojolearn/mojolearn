@@ -49,7 +49,7 @@ from std.builtin.sort import sort
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.member_abi import MemberMatrix, MEMBER_OP_TRANSFORM
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_BOOL
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.fn_words import fn_given, fn_word_int
 from core.estimator_form import EstimatorForm
@@ -137,8 +137,10 @@ def _i64_vector(var name: String, values: List[Int]) -> ResultArray:
 
 
 def _bool_scalar(var name: String, value: Bool) -> ResultArray:
+    """A Python bool: one U8 byte 0 / 1 of rank 0, the output's "text": "bool" decoding it (the form the functions that
+    answer True / False use, e.g. nn_training's `aligned`; lane w550-a3a: was a BOOL dtype no function output has)."""
     var bytes = List[UInt8](length=1, fill=UInt8(1) if value else UInt8(0))
-    return ResultArray(name^, MEMBER_BOOL, 0, 1, 0, bytes^)
+    return ResultArray(name^, MEMBER_U8, 0, 1, 0, bytes^)
 
 
 # ---------------------------------------------------------------- the values a class's constructor reads

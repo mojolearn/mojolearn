@@ -44,7 +44,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "increasing_bool", "kind": "data", "entry": true, "dtype": "BOOL", "doc": "Whether the relationship is increasing (a bool)."}
+        {"name": "increasing_bool", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "text": "bool", "doc": "Whether the relationship is increasing (a bool)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }
