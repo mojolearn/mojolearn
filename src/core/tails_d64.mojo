@@ -376,11 +376,16 @@ def d_gammainccinv(a: D64, y: D64) -> D64:
 # ================================================================ the incomplete beta function
 
 
+#: the beta fraction's first term bound: it is at least `_d_betacf_terms` for every max(a, b) up to about 3700, so the
+#: bound that follows the shapes (a square root) is formed only by a fraction still running past it
+comptime _CF_FIRST = 4096
+
+
 @always_inline
 def _d_betacf_terms(a: D64, b: D64) -> Int:
-    """The term bound of `_d_betacf`: 200 + 64 ceil(sqrt(max(a, b))). The fraction converges in O(sqrt(max(a, b)))
-    terms (NR 6.4) and stops at convergence, so the bound costs a call nothing; it follows the shapes so that no
-    shape, however large, is cut short (every max(a, b) up to 1e16; past that 0, the fraction answers NaN)."""
+    """The term bound of `_d_betacf` past `_CF_FIRST`: 200 + 64 ceil(sqrt(max(a, b))). The fraction converges in
+    O(sqrt(max(a, b))) terms (NR 6.4) and stops at convergence; the bound follows the shapes so that no shape, however
+    large, is cut short (every max(a, b) up to 1e16; past that 0, and the fraction answers NaN)."""
     var root = dsqrt(dmax(a, b))
     if dgt(root, dfrom_int(100000000)):
         return 0
@@ -389,7 +394,7 @@ def _d_betacf_terms(a: D64, b: D64) -> Int:
 
 def _d_betacf(a: D64, b: D64, x: D64) -> D64:
     """NR 6.4 `betacf`: the continued fraction of I_x(a, b) (modified Lentz); NaN when it has not converged within
-    `_d_betacf_terms` (no result, as SciPy answers when its series does not converge)."""
+    the bound (no result, as SciPy answers when its series does not converge)."""
     var qab = dadd(a, b)
     var qap = dadd(a, D64_ONE)
     var qam = dsub(a, D64_ONE)
@@ -397,7 +402,9 @@ def _d_betacf(a: D64, b: D64, x: D64) -> D64:
     var d = _clamp_tiny(dsub(D64_ONE, ddiv(dmul(qab, x), qap)))
     d = ddiv(D64_ONE, d)
     var h = d
-    for m in range(1, _d_betacf_terms(a, b) + 1):  # small-loop(continued-fraction terms of one scalar)
+    var bound = _CF_FIRST
+    var m = 1
+    while m <= bound:  # small-loop(continued-fraction terms of one scalar)
         var fm = dfrom_int(m)
         var m2 = dmul(D64_TWO, fm)
         var aa = ddiv(dmul(dmul(fm, dsub(b, fm)), x), dmul(dadd(qam, m2), dadd(a, m2)))
@@ -413,6 +420,9 @@ def _d_betacf(a: D64, b: D64, x: D64) -> D64:
         h = dmul(h, delta)
         if dle(dabs(dsub(delta, D64_ONE)), _ULP1):
             return h
+        if m == _CF_FIRST:
+            bound = max(_CF_FIRST, _d_betacf_terms(a, b))
+        m += 1
     return D64_NAN
 
 
