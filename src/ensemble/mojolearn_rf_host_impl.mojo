@@ -214,6 +214,7 @@ def rf_host_export_into(
     leaves_addr: Int,
     counts_addr: Int = 0,
     gains_addr: Int = 0,
+    moments_addr: Int = 0,
 ) raises:
     """The retained forest into the caller's five validated arrays; `counts_addr` (nonzero: int32 per node) each
     node's training row count, the fit's kept `counts` copied once (no pass over the data). A fit over the weighted
@@ -221,6 +222,7 @@ def rf_host_export_into(
     leaves' kept totals folded up each tree (`forest_export_tree_covers`); one length test for every other fit."""
     from ensemble.forest_export_binding_impl import forest_export_tree_covers
     from ensemble.forest_importance_body import forest_export_gain  # (lane w520-s4a) the split gains
+    from ensemble.forest_export_binding_impl import forest_export_node_moments  # (lane w520-s4a) tree_
     for t in range(len(model.offsets)):
         op[t] = model.offsets[t]
     for i in range(model.n_nodes()):
@@ -231,6 +233,13 @@ def rf_host_export_into(
             # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
             MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[i] = (
                 UInt64(0) if model.left_child[i] == -1 else forest_export_gain(model.metrics[i], Int(model.counts[i])))
+        if moments_addr != 0:
+            # (lane w520-s4a) tree_'s node moments, in this node loop (no pass over the data)
+            var held = len(model.leaf_moments) > 0
+            forest_export_node_moments(moments_addr, i, Int(model.counts[i]), model.left_child[i] == -1,
+                Int(model.leaf_units[i]) if len(model.leaf_units) > 0 else -1, model.weight_scale, held,
+                model.leaf_moments[2 * i] if held else Int64(0), model.leaf_moments[2 * i + 1] if held else Int64(0),
+                model.label_scale)
     copy_forest_export_leaves(model.leaves, leaves_addr, 0)
     if counts_addr != 0:
         if len(model.counts) != model.n_nodes():

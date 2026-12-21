@@ -26,6 +26,7 @@ from ensemble.forest_multi_output import multi_output_gather_rows
 from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import (
     validate_forest_export_destinations, forest_export_counts_address, forest_export_gains_address,
+    forest_export_moments_address,
 )
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
 from ensemble.mojolearn_rf_host_impl import rf_host_col_major
@@ -301,6 +302,7 @@ def et_host_export_into(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs
     validate_forest_export_destinations(dst[0], dst[1], dst[2], dst[3], dst[4])
     var kp = forest_export_counts_address(dst)
     var gp = forest_export_gains_address(dst)  # (lane w520-s4a) the split gains, given a seventh array
+    var mp = forest_export_moments_address(dst)  # (lane w520-s4a) tree_'s node moments, given an eighth
     var op = i32_ptr(dst[0])
     var cp = i32_ptr(dst[1])
     var tp = f32_ptr(dst[2])
@@ -311,7 +313,7 @@ def et_host_export_into(id: Int, dst: List[Int], trees: Int, nodes: Int, outputs
     var failed = False
     var words = String("")
     try:
-        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp)
+        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp, mp)
     except problem:
         failed = True
         words = String(problem)

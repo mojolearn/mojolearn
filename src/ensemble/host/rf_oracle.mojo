@@ -2242,10 +2242,10 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
             ref tr = trees[t]
             for node in range(len(tr.leaf_units)):  # driver-loop: over one tree's nodes
                 forest.leaf_units.append(tr.leaf_units[node])
+    forest.label_scale = label_scale  # (lane w520-s4a) the scales the leaves' units and moments are in
+    forest.weight_scale = wscale
     if p.n_trees > 0 and len(trees[0].leaf_moments) > 0:
         # (lane w520-s4a) the leaves' second moments, tree after tree (aligned with `counts`), and the fit's scales
-        forest.label_scale = label_scale
-        forest.weight_scale = wscale
         for t in range(p.n_trees):  # driver-loop: over the fitted trees
             ref tr = trees[t]
             for k in range(len(tr.leaf_moments)):  # driver-loop: over one tree's nodes (two words each)

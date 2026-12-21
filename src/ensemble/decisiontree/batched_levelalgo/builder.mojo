@@ -3295,13 +3295,14 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             var units_p = self.leaf_h_ranges.unsafe_ptr().unsafe_bitcast[
                 InstanceRange
             ]()
+            # the fit's scales the leaves' units and moments are in (the export dequantizes them)
+            var sc = self._leaf_objective().Scales()
+            tree.label_scale = sc.label_scale
+            tree.weight_scale = sc.weight_scale
             comptime if Self.O.BinT.weighted:
                 tree.leaf_units = List[Int32](length=n_nodes, fill=Int32(0))
             comptime if moments:
                 tree.leaf_moments = List[Int64](length=2 * n_nodes, fill=Int64(0))
-                var sc = self._leaf_objective().Scales()
-                tree.label_scale = sc.label_scale
-                tree.weight_scale = sc.weight_scale
             for i in range(n_nodes):  # driver-loop: over the tree's nodes
                 if tree.sparsetree[i].IsLeaf():
                     comptime if moments:
