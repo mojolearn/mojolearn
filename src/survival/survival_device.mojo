@@ -1467,70 +1467,82 @@ def _dev_lifelines_order(ctx: DeviceContext, mut steps: DeviceCoxSteps, mut sort
     ctx.enqueue_copy(dst_buf=lord, src_buf=sorter.vals)
 
 
+struct ScoreRowsScratch(Movable):
+    """The buffers of `_dev_score_rows`' two branches (only the asked branch's are sized; the other's hold one word).
+    Audit w530-t17a: owned by the CALLER and freed after its own download, so the queued launches that read them need
+    no wait of their own (the robust fit's sandwich had gained a `ctx.synchronize()` when the residual launches were
+    split out of it; the existing download's wait covers them, as it did before the split)."""
+    var rp: DeviceBuffer[DType.uint64]
+    var fl: DeviceBuffer[DType.int8]
+    var ce: DeviceBuffer[DType.int32]
+    var la: DeviceBuffer[DType.uint64]
+    var lb: DeviceBuffer[DType.uint64]
+    var fa: DeviceBuffer[DType.int8]
+    var fb: DeviceBuffer[DType.int8]
+
+    def __init__(out self, ctx: DeviceContext, has_entry: Bool, n: Int, p: Int, g_count: Int) raises:
+        var width = 1 + p
+        self.rp = surv_new_w(ctx, g_count * width if has_entry else 1)
+        self.fl = _new_b(ctx, g_count if has_entry else 1)
+        self.ce = _new_i(ctx, n if has_entry else 1)
+        self.la = surv_new_w(ctx, 1 if has_entry else n * width)
+        self.lb = surv_new_w(ctx, 1 if has_entry else n * width)
+        self.fa = _new_b(ctx, 1 if has_entry else n)
+        self.fb = _new_b(ctx, 1 if has_entry else n)
+
+
 def _dev_score_rows(ctx: DeviceContext, has_entry: Bool, mut steps: DeviceCoxSteps, mut risk: DeviceCoxRisk,
                     mut lord: DeviceBuffer[DType.uint32], mut rr: DeviceBuffer[DType.uint64],
-                    mut gscratch: Scratch) raises:
+                    mut gscratch: Scratch, mut sc: ScoreRowsScratch) raises:
     """survival/cox.mojo `cox_score_residuals` on the device into `rr` (n x p, caller row order; standardized units,
     weighted): lane SFIX2's row form over lifelines' order `lord` (`_dev_lifelines_order`, made by the caller) without
     entry times; with them, the tie-grouped form. Split out of `_dev_sandwich` unchanged (task T17: the residuals of
-    CoxPHFitter.compute_residuals 'score' and 'delta_beta' are these words). Only the branch's own buffers are sized."""
+    CoxPHFitter.compute_residuals 'score' and 'delta_beta' are these words). Only the branch's own buffers are sized
+    (`sc`, the caller's: it keeps them past its download, so nothing here waits)."""
     var n = steps.n
     var p = steps.p
     var g_count = steps.g_count
     var width = 1 + p
-    var rp = surv_new_w(ctx, g_count * width if has_entry else 1)
-    var fl = _new_b(ctx, g_count if has_entry else 1)
-    var ce = _new_i(ctx, n if has_entry else 1)
-    var la = surv_new_w(ctx, 1 if has_entry else n * width)
-    var lb = surv_new_w(ctx, 1 if has_entry else n * width)
-    var fa = _new_b(ctx, 1 if has_entry else n)
-    var fb = _new_b(ctx, 1 if has_entry else n)
     if has_entry:
         ctx.enqueue_function[k_cox_resid_fill](
-            Int32(g_count), Int32(p), rp.unsafe_ptr(), fl.unsafe_ptr(), risk.rst.unsafe_ptr(), risk.rdw.unsafe_ptr(),
-            risk.r0.unsafe_ptr(), risk.r1.unsafe_ptr(), grid_dim=(_grid(g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            Int32(g_count), Int32(p), sc.rp.unsafe_ptr(), sc.fl.unsafe_ptr(), risk.rst.unsafe_ptr(),
+            risk.rdw.unsafe_ptr(), risk.r0.unsafe_ptr(), risk.r1.unsafe_ptr(), grid_dim=(_grid(g_count), 1, 1),
+            block_dim=(SURV_TPB, 1, 1),
         )
-        dev_seg_scan(ctx, rp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), g_count, width, 0, width,
-                     fl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
+        dev_seg_scan(ctx, sc.rp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), g_count, width, 0, width,
+                     sc.fl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
         ctx.enqueue_function[k_cox_entry_c](
             steps.st.unsafe_ptr(), steps.sb.unsafe_ptr(), steps.group_of.unsafe_ptr(), risk.rtime.unsafe_ptr(),
-            steps.ens.unsafe_ptr(), Int32(g_count), ce.unsafe_ptr(), Int32(n),
+            steps.ens.unsafe_ptr(), Int32(g_count), sc.ce.unsafe_ptr(), Int32(n),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
         ctx.enqueue_function[k_cox_resid](
             steps.optr(), steps.group_of.unsafe_ptr(), steps.xs.unsafe_ptr(), steps.es.unsafe_ptr(),
-            steps.ws.unsafe_ptr(), risk.eta.unsafe_ptr(), rp.unsafe_ptr(), risk.r0.unsafe_ptr(), risk.r1.unsafe_ptr(),
-            ce.unsafe_ptr(), rr.unsafe_ptr(), Int32(g_count), Int32(p), Int32(n),
+            steps.ws.unsafe_ptr(), risk.eta.unsafe_ptr(), sc.rp.unsafe_ptr(), risk.r0.unsafe_ptr(),
+            risk.r1.unsafe_ptr(), sc.ce.unsafe_ptr(), rr.unsafe_ptr(), Int32(g_count), Int32(p), Int32(n),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
     else:
         var lp = lord.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[k_cox_lrow_fill](
             Int32(n), Int32(p), lp, steps.st.unsafe_ptr(), steps.xs.unsafe_ptr(), steps.ws.unsafe_ptr(),
-            risk.eta.unsafe_ptr(), la.unsafe_ptr(), fa.unsafe_ptr(), grid_dim=(_grid(n), 1, 1),
+            risk.eta.unsafe_ptr(), sc.la.unsafe_ptr(), sc.fa.unsafe_ptr(), grid_dim=(_grid(n), 1, 1),
             block_dim=(SURV_TPB, 1, 1),
         )
-        dev_seg_scan(ctx, la.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, 0, width,
-                     fa.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
+        dev_seg_scan(ctx, sc.la.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, 0, width,
+                     sc.fa.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
         ctx.enqueue_function[k_cox_lrow_hazard](
             Int32(n), Int32(p), lp, steps.st.unsafe_ptr(), steps.es.unsafe_ptr(), steps.ws.unsafe_ptr(),
-            la.unsafe_ptr(), lb.unsafe_ptr(), fb.unsafe_ptr(), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+            sc.la.unsafe_ptr(), sc.lb.unsafe_ptr(), sc.fb.unsafe_ptr(), grid_dim=(_grid(n), 1, 1),
+            block_dim=(SURV_TPB, 1, 1),
         )
-        dev_seg_scan(ctx, lb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, 0, width,
-                     fb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
+        dev_seg_scan(ctx, sc.lb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, 0, width,
+                     sc.fb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
         ctx.enqueue_function[k_cox_lrow_resid](
             Int32(n), Int32(p), lp, steps.optr(), steps.xs.unsafe_ptr(), steps.es.unsafe_ptr(), steps.ws.unsafe_ptr(),
-            risk.eta.unsafe_ptr(), la.unsafe_ptr(), lb.unsafe_ptr(), rr.unsafe_ptr(),
+            risk.eta.unsafe_ptr(), sc.la.unsafe_ptr(), sc.lb.unsafe_ptr(), rr.unsafe_ptr(),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
-    ctx.synchronize()  # the branch's buffers below are freed at return; the queued launches read them
-    _ = rp^
-    _ = fl^
-    _ = ce^
-    _ = la^
-    _ = lb^
-    _ = fa^
-    _ = fb^
 
 
 def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxSteps, mut risk: DeviceCoxRisk,
@@ -1546,7 +1558,9 @@ def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxStep
     var lord = ctx.enqueue_create_buffer[DType.uint32](1 if r.has_entry else max(n, 1))
     if not r.has_entry:
         _dev_lifelines_order(ctx, steps, sorter, lord)
-    _dev_score_rows(ctx, r.has_entry, steps, risk, lord, rr, gscratch)
+    # the residual launches' buffers, kept to the download below (whose wait covers them: no wait of their own)
+    var sc = ScoreRowsScratch(ctx, r.has_entry, n, p, g_count)
+    _dev_score_rows(ctx, r.has_entry, steps, risk, lord, rr, gscratch, sc)
     var rows = n
     if r.has_cluster:
         rows = r.n_clusters
@@ -1596,6 +1610,7 @@ def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxStep
     var host = List[Float64](length=tc, fill=0.0)
     surv_down_w(ctx, sums, tc, Int(host.unsafe_ptr()))
     _ = gscratch^
+    _ = sc^
     _ = lord^
     _ = rr^
     _ = v^

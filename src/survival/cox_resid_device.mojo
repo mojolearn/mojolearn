@@ -39,7 +39,7 @@ from survival.cox import (
 from survival.run import CoxFitRequest, CoxResidRequest, WordReader, RUN_COX_RESID, fp
 from survival.survival_device import (
     Scratch, Sorter, DeviceCoxSteps, DeviceCoxRisk, SURV_TPB, SURV_DEVCTX_SLOT, surv_up_w, surv_up_i, surv_new_w,
-    surv_down_w, _segments_of_i8, _dev_lifelines_order, _dev_score_rows, run_device,
+    surv_down_w, _segments_of_i8, _dev_lifelines_order, _dev_score_rows, ScoreRowsScratch, run_device,
 )
 from survival.cox_tv_diag_device import k_sch_group, k_sch_flags, k_sch_resid
 
@@ -167,11 +167,13 @@ def cox_resid_device(r: CoxResidRequest) raises:
         var risk = DeviceCoxRisk(ctx, steps, beta, r.has_entry)
         var g_count = steps.g_count
         var gscratch = Scratch(ctx, chunk_count(max(g_count, n)) * (1 + p), chunk_count(max(g_count, n)))
+        var sc = ScoreRowsScratch(ctx, r.has_entry, n, p, g_count)
         if kind == COX_RESID_SCORE:
-            _dev_score_rows(ctx, r.has_entry, steps, risk, lord, full, gscratch)
+            _dev_score_rows(ctx, r.has_entry, steps, risk, lord, full, gscratch, sc)
+            ctx.synchronize()  # the residual launches read `sc`, `gscratch` and `risk`, freed below
         else:
             var rr = surv_new_w(ctx, n * p)
-            _dev_score_rows(ctx, r.has_entry, steps, risk, lord, rr, gscratch)
+            _dev_score_rows(ctx, r.has_entry, steps, risk, lord, rr, gscratch, sc)
             var sv = cox_scaled_variance(fp(r.variance), sw, p)
             var svd = surv_up_w(ctx, Int(sv.unsafe_ptr()), p * p)
             ctx.enqueue_function[k_res_times](
@@ -183,6 +185,7 @@ def cox_resid_device(r: CoxResidRequest) raises:
             _ = svd^
             _ = rr^
         _ = gscratch^
+        _ = sc^
         _ = risk^
     else:
         _ = steps.evaluate(beta, r.ties)
