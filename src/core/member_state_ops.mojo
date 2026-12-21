@@ -87,6 +87,10 @@ from core.member_devices import member_devices_fit, member_devices_fit_result  #
 # lane w49-compile-fix: the late-bound walk entry (core/meta_fitted_copy.mojo module note), published at the mint
 from core.member_meta_archive import meta_holds_states
 from core.meta_fitted_copy import META_WALK_COPY_LATE_KEY, meta_walk_copy_v1
+# lane w550-a7: FrozenEstimator's adoption of its fitted estimator (`_frozen_adopt`), through the member ABI only
+from core.meta_fitted_copy import meta_fitted_copy
+from core.meta_words import META_FROZEN, META_BLOCK_NESTED
+from core.member_abi import member_new, member_free, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 # lane split-build round 2: SCVI's bodies through core/seam_neural.mojo (inlined direct calls in the single library;
 # through the neural unit in a split build)
@@ -1213,6 +1217,57 @@ def member_seed_elsewhere(devices: Int, keys: List[String], values: List[SchemaV
     return False
 
 
+def _frozen_adopt(handle: Int, keys: List[String], values: List[SchemaValue]) raises:
+    """FrozenEstimator(estimator) made by name (lane w550-a7; scikit-learn's frozen/_frozen.py: the frozen estimator is
+    fitted when its estimator is, and `fit` changes nothing): a FITTED estimator's state is copied once
+    (core/meta_fitted_copy.mojo `meta_fitted_copy`, the one walk of every fitted copy) into a new state of its member,
+    which the FrozenEstimator's META state takes over through its restore walk (META_BLOCK_NESTED, then
+    MEMBER_BLOCK_SCALARS [features, classes], then MEMBER_IMPORT_DONE with the class count: ensemble/ensemble_member.mojo
+    `_import_more_done`); the record takes the estimator's labels, fitted shape and y dtype and is fitted, so every call
+    answers at once (`requires_fit` is False in the schema). An unfitted estimator leaves the frozen state unfitted
+    (its fit raises scikit-learn's NotFittedError). The caller's handle stays the caller's (the copy is the frozen
+    state's own, as a clone). Once per construction."""
+    var source = 0
+    for k in range(len(keys)):  # small-loop(the given values)
+        if keys[k] == "estimator" and values[k].kind == SCHEMA_VALUE_ESTIMATOR:
+            source = Int(values[k].handles[0]) if len(values[k].handles) > 0 else Int(values[k].integer)
+    if source <= 0:
+        return
+    var src = member_state_find(source)
+    if not src[].record.fitted:
+        return
+    var entry = member_state_find(handle)
+    var made = member_new(src[].plan)
+    try:
+        meta_fitted_copy(src[].plan, src[].state, src[].plan, made.state)
+        var words: List[Int64] = [Int64(made.state)]
+        var nest = MemberCall(entry[].plan.route, entry[].state)
+        nest.block = META_BLOCK_NESTED
+        nest.x = MemberMatrix(Int(words.unsafe_ptr()), 1, 1, MEMBER_I64)
+        _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, nest)
+        _ = len(words)
+    except error:
+        member_free(src[].plan, made)
+        raise error^
+    var classes = src[].record.labels[0].count() if len(src[].record.labels) > 0 else src[].plan.classes
+    var features = src[].record.fitted_shape[0] if len(src[].record.fitted_shape) == 3 else 0
+    var scalars: List[Float64] = [Float64(features), Float64(classes)]
+    var scal = MemberCall(entry[].plan.route, entry[].state)
+    scal.block = MEMBER_BLOCK_SCALARS
+    scal.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
+    _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, scal)
+    var done = MemberCall(entry[].plan.route, entry[].state)
+    done.block = 0
+    done.flags = MEMBER_IMPORT_DONE
+    done.classes = classes
+    _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, done)
+    _ = len(scalars)
+    entry[].record.labels = src[].record.labels.copy()
+    entry[].record.fitted_shape = src[].record.fitted_shape.copy()
+    entry[].record.y_dtype = src[].record.y_dtype
+    entry[].record.fitted = True
+
+
 def member_state_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
     """THE construction by name of schema estimator `index` into the state table, after the caller's argument decoding
     and the c_pending / unrouted refusal: its handle. Was the body of capi/mojolearn_core_capi.mojo `_new_named` after
@@ -1302,6 +1357,17 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         # cfg's values (Python's staticmethod returns that class's instance); one compare for every other construction
         try:
             _schedule_from_config(handle, keys, values)
+        except error:
+            try:
+                member_state_free(e.family, handle)
+            except:
+                pass
+            raise error^
+    if e.family == MEMBER_FAMILY_ENSEMBLE and e.kind == META_FROZEN:
+        # lane w550-a7: FrozenEstimator(estimator) IS its fitted estimator (`_frozen_adopt`); a refusal frees the new
+        # state. One compare more for every other ENSEMBLE construction
+        try:
+            _frozen_adopt(handle, keys, values)
         except error:
             try:
                 member_state_free(e.family, handle)

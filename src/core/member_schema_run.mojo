@@ -663,6 +663,11 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
                     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
                 if code >= 0 and code < found[0].count():
                     labels[i * view.cols + j] = found[0].words[code]
+                elif code == -1:
+                    # lane w550-a7: the code -1 of a row still unlabelled (SelfTrainingClassifier's transduction_) is
+                    # scikit-learn's marker, the label -1, in the labels' own type; no other attribute holds it
+                    labels[i * view.cols + j] = bitcast[DType.uint64](Int64(-1)) if found[0].dtype == MEMBER_I64 else (
+                        bitcast[DType.uint64](Float64(-1.0)))
         var as_labels = SchemaAttributeRead(labels^, found[0].dtype)
         as_labels.rows = view.rows
         as_labels.cols = view.cols
