@@ -109,6 +109,9 @@ from resample.resample_intervals import (
     permutation_pvalue,
 )
 from resample.resample_statistics import (
+    EXACT_MINOR_MAX,
+    exact_flip,
+    exact_minor_positions,
     MC_DIMS,
     MC_F_CONST,
     MC_F_SUM,
@@ -825,6 +828,21 @@ def _host_perm_samples_validate(
                 )
 
 
+@always_inline
+def _host_arrange(
+    x: List[Float32], y: List[Float32], two: Bool, i: Int, flip: Bool, mut ax: List[Float32], mut ay: List[Float32]
+):
+    """Pair `i` of a 'samples' arrangement (`perm_samples_kernel`'s lane): two samples trade their values when
+    `flip`, one sample's value changes sign."""
+    var a = ftz(x[i])
+    if two:
+        var b = ftz(y[i])
+        ax[i] = b if flip else a
+        ay[i] = a if flip else b
+    else:
+        ax[i] = -a if flip else a
+
+
 def host_permutation_samples(
     x: List[Float32],
     y: List[Float32],
@@ -833,10 +851,13 @@ def host_permutation_samples(
     seed: UInt64,
     alternative: Int,
     r_first: Int,
+    exact: Int = 0,
 ) raises -> HostPermutationResult:
     """`estimator.mojo::permutation_samples_host` without the device: each
     replicate's arranged columns (`perm_samples_kernel`'s lanes) folded by
-    `host_kernel_fold`, the kernel's tree and chain."""
+    `host_kernel_fold`, the kernel's tree and chain. Lane w602 (T2): `exact >
+    0` (SciPy's 2**n, passed as n_resamples): replicate r is arrangement r
+    (`exact_flip`, the kernel's exact arm), the p-value without the `+1`."""
     _host_perm_samples_validate(x, y, two, n_resamples, r_first)
     var n = len(x)
     var key = resample_key(seed, RESAMPLE_KIND_PERM_SAMPLES)
@@ -845,22 +866,21 @@ def host_permutation_samples(
     var tasks = host_predict_task_count(n_resamples)
     var chunk = host_predict_chunk(n_resamples, tasks)
 
-    def _replicates(c: Int) {imm x, imm y, imm two, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm r_first}:
+    def _replicates(c: Int) {imm x, imm y, imm two, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm r_first, imm exact}:
         var lo = c * chunk
         var hi = min(lo + chunk, n_resamples)
         var ax = List[Float32](length=n, fill=Float32(0.0))
         var ay = List[Float32](length=n, fill=Float32(0.0))
         for rr in range(lo, hi):
             var r = r_first + rr
-            for i in range(n):
-                var a = ftz(x[i])
-                var flip = draw_pair_flip(key, r, i)
-                if two:
-                    var b = ftz(y[i])
-                    ax[i] = b if flip else a
-                    ay[i] = a if flip else b
-                else:
-                    ax[i] = -a if flip else a
+            # lane w602 (T2): the exact test's arrangement or the drawn coins, chosen once per replicate (the
+            # sampled path's inner loop is the old one, plus nothing)
+            if exact > 0:
+                for i in range(n):
+                    _host_arrange(x, y, two, i, exact_flip(rr, n, i), ax, ay)
+            else:
+                for i in range(n):
+                    _host_arrange(x, y, two, i, draw_pair_flip(key, r, i), ax, ay)
             var value = _mean_of_sum(host_kernel_fold(ax, n), n)
             if two:
                 value = ftz(value - _mean_of_sum(host_kernel_fold(ay, n), n))
@@ -879,7 +899,7 @@ def host_permutation_samples(
         for i in range(n):
             vy.append(ftz(y[i]))
         observed = ftz(observed - _mean_of_sum(host_tree_sum(vy, n), n))
-    var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative)
+    var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative, 0 if exact > 0 else 1)
     return HostPermutationResult(observed, null_dist^, pv)
 
 
@@ -924,6 +944,33 @@ def host_permutation_statistic(
 ) -> Float32:
     """`perm_stat_kernel[stat]`'s `null_dist[r]`."""
     var ranks = host_permutation_ranks(key, r, n_pooled)
+    return host_permutation_statistic_ranked(pooled, ranks, n_pooled, n_x, stat)
+
+
+def host_exact_ranks(k: Int, n_pooled: Int, n_x: Int) -> List[Int]:
+    """Partition `k` of SciPy's exact enumeration (lane w602, T2;
+    `perm_exact_stat_kernel`'s membership) as rank words the ranked fold
+    reads: 0 for a position of the first sample, n_x for the second (`rank <
+    n_x` is the membership). The partition is `exact_minor_positions`, the
+    device's thread-0 body."""
+    var minor = List[Int32](length=EXACT_MINOR_MAX, fill=Int32(0))
+    var mp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(minor.unsafe_ptr()))
+    var s = exact_minor_positions(mp, k, n_pooled, n_x)
+    var x_minor = n_x <= n_pooled - n_x
+    var ranks = List[Int](length=n_pooled, fill=0 if not x_minor else n_x)
+    for t in range(s):  # small-loop(the smaller sample's positions, at most 17)
+        ranks[Int(minor[t])] = 0 if x_minor else n_x
+    _ = len(minor)  # written through `mp` above
+    return ranks^
+
+
+def host_permutation_statistic_ranked(
+    pooled: List[Float32], ranks: List[Int], n_pooled: Int, n_x: Int, stat: Int
+) -> Float32:
+    """The permutation statistic of the split `ranks[i] < n_x` (the first
+    sample): the membership-masked trees over the original positions, the
+    one host body of the sampled null (`host_permutation_ranks`) and the
+    exact one (`host_exact_ranks`)."""
     var n_y = n_pooled - n_x
     var vx = List[Float32](capacity=n_pooled)
     var vy = List[Float32](capacity=n_pooled)
@@ -963,8 +1010,12 @@ def host_permutation_test(
     seed: UInt64,
     alternative: Int,
     r_first: Int,
+    exact: Int = 0,
 ) raises -> HostPermutationResult:
-    """`estimator.mojo::permutation_test_host` (`:1191`) without the device."""
+    """`estimator.mojo::permutation_test_host` (`:1191`) without the device.
+    Lane w602 (T2): `exact > 0` (SciPy's n_max, passed as n_resamples) is the
+    exact test: slot k is partition k (`host_exact_ranks`), no seed is read,
+    the p-value drops the `+1`."""
     var n_x = len(x)
     var n_y = len(y)
     var n_pooled = n_x + n_y
@@ -1018,13 +1069,20 @@ def host_permutation_test(
     # As above, the total order and both pinned folds remain wholly inside one
     # replicate.  Only independent output slots are assigned to workers.
 
-    def _replicates(c: Int) {imm pooled, imm np, imm chunk, imm n_resamples, imm key, imm r_first, imm n_pooled, imm n_x, imm statistic}:
+    def _replicates(c: Int) {imm pooled, imm np, imm chunk, imm n_resamples, imm key, imm r_first, imm n_pooled, imm n_x, imm statistic, imm exact}:
         var lo = c * chunk
         var hi = min(lo + chunk, n_resamples)
-        for rr in range(lo, hi):
-            np.unsafe_store(rr, host_permutation_statistic(
-                pooled, key, r_first + rr, n_pooled, n_x, statistic
-            ))
+        if exact > 0:
+            # lane w602 (T2): partition rr of SciPy's enumeration, the branch taken once per task
+            for rr in range(lo, hi):
+                np.unsafe_store(rr, host_permutation_statistic_ranked(
+                    pooled, host_exact_ranks(rr, n_pooled, n_x), n_pooled, n_x, statistic
+                ))
+        else:
+            for rr in range(lo, hi):
+                np.unsafe_store(rr, host_permutation_statistic(
+                    pooled, key, r_first + rr, n_pooled, n_x, statistic
+                ))
 
     if tasks == 1:
         _replicates(0)
@@ -1067,7 +1125,7 @@ def host_permutation_test(
                 )
             )
         )
-    var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative)
+    var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative, 0 if exact > 0 else 1)
     return HostPermutationResult(observed, null_dist^, pv)
 
 
