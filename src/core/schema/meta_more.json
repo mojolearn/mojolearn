@@ -100,7 +100,7 @@
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels seen in fit, sorted."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
         {"name": "code_book_", "block": "FAMILY+42", "shape": "[k,m]", "dtype": "F64", "note": "ensemble/ensemble_member.mojo META_BLOCK_CODE_BOOK, a view of the fitted words (`_export_more`)", "doc": "The code of each class, one row per class in the order of classes_."},
-        {"name": "estimators_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'estimators_'): NEW state handles the caller owns, one per code column whose bits differ (a constant column has no estimator here; scikit-learn lists its constant predictor)", "shape": "[m]", "dtype": "I64", "doc": "The fitted code classifiers, in code column order."}
+        {"name": "estimators_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'estimators_'): NEW state handles the caller owns, one per code column (ensemble/meta_admit_result.mojo: handle 0 / family -1, None, for a constant column)", "shape": "[m]", "dtype": "I64", "doc": "The fitted code classifiers, one per code column in column order, their classes_ the code values (-1 and 1 for an estimator with decision_function, else 0 and 1). A column with the same bit for every class needs no classifier (it answers that bit): its entry is None."}
       ]
     },
     {
