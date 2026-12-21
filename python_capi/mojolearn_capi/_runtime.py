@@ -3368,15 +3368,29 @@ class _ModuleParameters:
 
 
 def _module_of(params, module):
-    """The construction's `module` (lane w600a): the model whose own parameters an optimizer steps. torch's form
-    `Adam(model.parameters())` names it through `params` (`_ModuleParameters`) and is sent as the core's `module=`
-    value, the form every language takes (training/module_live_params.mojo; the core holds the model and binds the
-    optimizer to its storage). Both forms at once name the model twice and are refused. Layout only."""
+    """(params, module) of an optimizer's construction (lane w600a): the models whose own parameters it steps, as the
+    core's `module=` list, the form every language takes (training/module_live_params.mojo; the core holds the models
+    and binds the optimizer to their storage). torch's forms name them through `params`: `Adam(model.parameters())`,
+    `Adam([a.parameters(), b.parameters()])` (several modules), and param_groups `Adam([{'params': a.parameters(),
+    'lr': 0.1}, {'params': b.parameters()}])`, whose dicts are sent with their tensor COUNT as 'params' (the core's
+    ParamGroup takes a count; the groups name the models' tensors in order). A model named both ways is refused.
+    Layout only: the counts are the copies' number, nothing computed."""
+    if module is not None and not isinstance(module, (list, tuple)):
+        module = [module]
+    found = None
     if type(params) is _ModuleParameters:
-        if module is not None and module is not params._module:
-            raise TypeError("give the optimizer model.parameters() or module=model, not both")
-        return params._module
-    return module
+        found, params = [params._module], None
+    elif isinstance(params, (list, tuple)) and params and all(type(p) is _ModuleParameters for p in params):
+        found, params = [p._module for p in params], None
+    elif (isinstance(params, (list, tuple)) and params and all(isinstance(g, dict) for g in params)
+          and all(type(g.get("params")) is _ModuleParameters for g in params)):
+        found = [g["params"]._module for g in params]
+        params = [dict(g, params=len(g["params"]._items)) for g in params]
+    if found is None:
+        return params, module
+    if module is not None:
+        raise TypeError("give the optimizer model.parameters() or module=model, not both")
+    return params, found
 
 
 def _held_block(value, name, lift):
@@ -3387,13 +3401,15 @@ def _held_block(value, name, lift):
     lifting and the group counting.) Layout only: one walk over the groups. Lane w600 (S1): a model's own parameters
     (`_ModuleParameters`) keep no arrays and send no block: the construction's `module` (`_module_of`) names the
     model, and the core binds the optimizer to its storage."""
-    if type(value) is _ModuleParameters:
+    if value is None or type(value) is _ModuleParameters:
         return (), None, None
-    items = list(value) if isinstance(value, (list, tuple)) else ([] if value is None else [value])
+    items = list(value) if isinstance(value, (list, tuple)) else [value]
     if lift and items and all(isinstance(g, dict) for g in items):
         held = []
         for g in items:  # driver-loop: over the groups (a few, once at construction)
             arrays = g.get("params", [])
+            if isinstance(arrays, int):
+                continue  # (lane w600a: a group over a model's tensors, by count: no arrays, `_module_of`)
             held += list(arrays) if isinstance(arrays, (list, tuple)) else [arrays]
         # (lane fix-py: the caller's own list is the TREE value when it is one: no copy of it is laid out)
         return held, None, {name: value if type(value) is list else items}

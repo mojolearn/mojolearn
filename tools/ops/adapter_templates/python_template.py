@@ -2309,7 +2309,7 @@ def _class_body(e):
         if any(p["name"] == "module" for p in params):
             # lane w600a (S1): `Adam(model.parameters())` is the construction's `module=` (the core's form in every
             # language): the model named by the params value, refused when both name it
-            out.append("        module = _module_of(%s, module)" % n)
+            out.append("        %s, module = _module_of(%s, module)" % (n, n))
         # lane adapt2 (nn2b2 W2): torch's list of group dicts is ONE TREE value whose arrays are the block's
         lift = next((q.get("python_dict_lift") for q in m.get("params", []) if q.get("python_dict_lift")), None)
         out.append("        _held, _held_arrays, _trees = _held_block(%s, %r, %r)" % (n, n, lift))

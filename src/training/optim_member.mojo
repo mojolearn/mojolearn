@@ -853,14 +853,20 @@ def _module_word(kind: Int) -> Int:
 
 
 def _new_module(mut slot: OptimSlot, w: _Words):
-    """The construction's `module` (lane w600a): the model's C handle kept (`module_live_bind`; the construction holds
-    the model, the schema's "keep"), its layout read at the bind. Once per construction."""
+    """The construction's `module` (lane w600a): the models' C handles kept (`module_live_bind`; the construction holds
+    them, the schema's "keep"), their layouts read at the bind. The list's words (core/member_schema.mojo, the
+    ESTIMATOR_LIST state_words pack): word `at` the count n, then each handle's low32 and high32. Once per
+    construction."""
     var at = _module_word(slot.kind)
     if at < 0:
         return
-    var module = w.state_word(at)
-    if module[1] != 0:
-        module_live_bind(slot.live, module[1])
+    var n = w.int_word(at, 0)
+    if n < 1:
+        return
+    var handles = List[Int](capacity=n)
+    for i in range(n):  # small-loop(the models given: one to a few)
+        handles.append(w.int_word(at + 1 + 2 * i, 0) + (w.int_word(at + 2 + 2 * i, 0) << 32))
+    module_live_bind(slot.live, handles)
 
 
 def _new(call: _CallPtr) raises:
@@ -2952,24 +2958,28 @@ def _live_grads_only(query: Int) -> Bool:
     return query == Q_GRADS_TO_DEVICE or query == Q_GRADS_TO_HOST
 
 
-def _live_prefix(slot: _SlotPtr, call: _CallPtr, params: Int, head: Bool, own: Bool, where: String) raises:
+def _live_prefix(slot: _SlotPtr, call: _CallPtr, head: Bool, own: Bool, where: String) raises:
     """The call's array block as a caller bound to arrays hands it over (module note of
-    training/module_live_params.mojo): with `head`, one VIEW per model tensor of the storage at `params` (offset,
-    native rank and dims; float32, written in place), then with `own` each of the call's arrays, a flat gradient
-    vector of the model's float count in params_ order, cut into one view per tensor at the same offsets (its own
-    dtype and item size); `_step_reduced`'s swap of the block, restored by `_live_restore`. Nothing is copied; the kept
-    lists are refilled in place (their capacity is kept: no allocation after the first call). A call array that is
-    not such a flat vector is refused in words (the model's linear weights are stored (in, out): a per-tensor
-    (out, in) gradient of a square layer would be read transposed)."""
+    training/module_live_params.mojo): with `head`, one VIEW per model tensor of each model's storage (its address of
+    this call's VIEW, `params_at`; offset, native rank and dims; float32, written in place), then with `own` the call's
+    arrays, one flat gradient vector per model per gradient list (models in the order given), each cut into one view
+    per tensor of its model at the same offsets (its own dtype and item size); `_step_reduced`'s swap of the block,
+    restored by `_live_restore`. Nothing is copied; the kept lists are refilled in place (their capacity is kept: no
+    allocation after the first call). A call array that is not such a flat vector is refused in words (a model's linear
+    weights are stored (in, out): a per-tensor (out, in) gradient of a square layer would be read transposed)."""
     ref live = slot[].live
     var arr = _Arrays(call)
+    var M = live.models()
     if own:
-        for i in range(arr.count):  # driver-loop: over the call's gradient lists (their shapes, no data)
-            if arr.rank(i) != 1 or arr.elements(i) != live.n_params:
+        if arr.count % M != 0:
+            raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + where + ": an optimizer over "
+                + String(M) + " models takes one gradient vector per model; got " + String(arr.count) + " arrays")
+        for i in range(arr.count):  # driver-loop: over the call's gradient vectors (their shapes, no data)
+            if arr.rank(i) != 1 or arr.elements(i) != live.n_params[i % M]:
                 raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + where + ": an optimizer "
                     + "given model.parameters() takes each gradient as ONE flat vector of the model's "
-                    + String(live.n_params) + " parameter values in params_ order, as Sequential.loss_and_grads "
-                    + "returns it; got an array of shape " + _shape_text(arr, i))
+                    + String(live.n_params[i % M]) + " parameter values in params_ order, as "
+                    + "Sequential.loss_and_grads returns it; got an array of shape " + _shape_text(arr, i))
     live.saved_arrays = call[].arrays
     live.saved_count = call[].array_count
     live.saved_ranks = call[].array_ranks
@@ -2982,8 +2992,8 @@ def _live_prefix(slot: _SlotPtr, call: _CallPtr, params: Int, head: Bool, own: B
     live.dtypes.clear()
     live.keys.clear()
     if head:
-        for j in range(live.count):  # driver-loop: over the model's parameter tensors (their addresses, no data)
-            live.addr.append(params + 4 * live.offsets[j])
+        for j in range(live.count):  # driver-loop: over the models' parameter tensors (their addresses, no data)
+            live.addr.append(live.params_at[live.model_of[j]] + 4 * live.offsets[j])
             live.ranks.append(live.t_rank[j])
             live.shape_at.append(live.t_shape[j])
             live.dtypes.append(Int64(LIVE_F32_INOUT))
@@ -2991,16 +3001,17 @@ def _live_prefix(slot: _SlotPtr, call: _CallPtr, params: Int, head: Bool, own: B
     var views = 0
     if own and arr.count > 0:
         var dp = _I64P(unsafe_from_address=arr.dtypes)
-        for i in range(arr.count):  # driver-loop: over the call's gradient lists
+        for i in range(arr.count):  # driver-loop: over the call's gradient vectors (one per model per list)
             var item = member_dtype_bytes(Int(dp[i]))
             var base = arr.address(i)
-            for j in range(live.count):  # driver-loop: over the model's parameter tensors (addresses, no data)
+            var m = i % M
+            for j in range(live.first_of[m], live.first_of[m + 1]):  # driver-loop: over model m's tensors (addresses)
                 live.addr.append(base + item * live.offsets[j])
                 live.ranks.append(live.t_rank[j])
                 live.shape_at.append(live.t_shape[j])
                 live.dtypes.append(dp[i])
                 live.keys.append(0)
-        views = arr.count * live.count
+        views = (arr.count // M) * live.count
     call[].arrays = Int(live.addr.unsafe_ptr())
     call[].array_count = (live.count if head else 0) + views
     call[].array_ranks = Int(live.ranks.unsafe_ptr())
@@ -3030,8 +3041,8 @@ def _live_bind(slot: _SlotPtr, call: _CallPtr) raises -> Bool:
     var name = optim_kind_name(slot[].kind)  # (the refusals add "mojolearn."; no text is built per step)
     if not module_live_ready(slot[].live, name):
         return False
-    var params = module_live_view(slot[].live, name)
-    _live_prefix(slot, call, params, True, False, "bind")
+    module_live_view(slot[].live, name)
+    _live_prefix(slot, call, True, False, "bind")
     try:
         _bind(slot, call)
     except error:
@@ -3058,8 +3069,9 @@ def _live_step(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             raise Error(_live_unbound_text(slot))
     var name = optim_kind_name(slot[].kind)  # a literal's String: no text built per step
     var head = not _live_grads_only(query)
-    var params = module_live_view(slot[].live, name) if head else 0
-    _live_prefix(slot, call, params, head, query != Q_PARAMS_TO_DEVICE and query != Q_PARAMS_TO_HOST
+    if head:
+        module_live_view(slot[].live, name)
+    _live_prefix(slot, call, head, query != Q_PARAMS_TO_DEVICE and query != Q_PARAMS_TO_HOST
                  and query != Q_JOIN, _query_where(query))
     try:
         _method_body(slot, call, query, slot[].kind)
@@ -3082,8 +3094,8 @@ def _scaler_live_step(slot: _SlotPtr, opt: _SlotPtr, handle: Int, call: _CallPtr
             raise Error(_live_unbound_text(opt))
     var name = optim_kind_name(opt[].kind)  # a literal's String: no text built per step
     var J = opt[].live.count
-    var params = module_live_view(opt[].live, name)
-    _live_prefix(opt, call, params, True, True, "GradScaler.step")
+    module_live_view(opt[].live, name)
+    _live_prefix(opt, call, True, True, "GradScaler.step")
     var stepped = False
     try:
         var arr = _Arrays(call)
