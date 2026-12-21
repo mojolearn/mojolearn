@@ -2,7 +2,7 @@ diff --git a/x_decomp/pinv_cell.mojo b/x_decomp/pinv_cell.mojo
 index 82d80b22bf..e719ad6955 100644
 --- a/x_decomp/pinv_cell.mojo
 +++ b/x_decomp/pinv_cell.mojo
-@@ -37,7 +37,7 @@ def pinv_rtol_default(rows: Int, cols: Int) -> Float32:
+@@ -56,7 +56,7 @@ def pinv_rtol_default(rows: Int, cols: Int) -> Float32:
  @always_inline
  def pinv_cutoff(s_max: Float32, atol: Float32, rtol: Float32) -> Float32:
      """SciPy's `val = atol + maxS * rtol`: singular values at or below it are dropped."""
