@@ -85,6 +85,13 @@ def chol_psd[W: Int](a: SP, n: Int) -> Int:
     return 0
 
 
+# THE ONE DEPARTURE FROM THE SUBSTITUTION CELL (lane w530-t6, AGENTS.md "One body per operation", its exception): the
+# triangular solves of the state-space filters (`chol_solve_cols`, `chol_forward_vec`) depart from
+# cholesky/trsm_cell.mojo (one fused step per solved row, in a chain): each row's sum of products is one `tdot`, the
+# pinned W-lane tree of statespace/arith.mojo, then one subtraction and one division. They run once per time step of
+# every filter, a thread per series on the device, and the tree takes log2 W dependent adds where the chain takes k,
+# so the filters keep it; the order is pinned and the same on every column. statespace/checks/kalman_suite.mojo
+# `check_solve_matches_trsm_cell` compares them with the cell's host solve to float32 tolerance.
 @always_inline
 def chol_solve_cols[W: Int](l: SP, n: Int, b: SP, cols: Int):
     """In place: b (n x cols, row-major) := A^{-1} b for A = L L' (L at `l`, lower). Column by column: the forward

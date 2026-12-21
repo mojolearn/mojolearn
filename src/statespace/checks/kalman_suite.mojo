@@ -36,7 +36,8 @@ from statespace.request import (
     SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_TM_CT, SS_OM_POS, f32_bits, ss_ws_words, ss_bucket, SS_UC_LEVEL,
     SS_UC_STOCH_LEVEL, SS_UC_IRREGULAR, SS_UC_TREND, SS_UC_STOCH_TREND, SS_UC_STOCH_SEASONAL,
 )
-from statespace.mat import gj_inverse
+from statespace.mat import gj_inverse, chol_solve_cols
+from cholesky.host.trsm_host import trsm_host, TrsmPtr
 from statespace.kalman import wmat, W_AUG, W_LP
 from statespace.structural import (
     uc_loglik, uc_states, uc_params, _uc_static, _uc_vars, UC_EXTRA, W_UF, W_UQ, W_UV,
@@ -396,7 +397,39 @@ def check_uc_predictions() raises:
                 "prediction " + String(t) + " = " + String(pred[t]) + " lies outside the observations before it")
 
 
+def check_solve_matches_trsm_cell() raises:
+    """statespace/mat.mojo `chol_solve_cols` keeps its own order (each step's sum of products one `tdot` tree, then one
+    subtraction and one division): the documented exception to the one substitution cell (cholesky/trsm_cell.mojo,
+    AGENTS.md "One body per operation"). On lower factors of orders 1 to 6 and two right-hand sides it agrees with
+    the cell's host solve (cholesky/host/trsm_host.mojo `trsm_host`, forward then back) to float32 tolerance."""
+    for n in range(1, 7):  # small-loop(the six orders checked)
+        var cols = 2
+        var l = List[Float32](length=n * n, fill=Float32(0.0))
+        for i in range(n):  # small-loop(the factor's rows)
+            for j in range(i + 1):
+                l[i * n + j] = Float32(1.5 + 0.25 * Float64(i)) if i == j else Float32(0.1 * Float64(i - j) - 0.05 * Float64(j))
+        var b = List[Float32](length=n * cols, fill=Float32(0.0))
+        for k in range(n * cols):  # small-loop(the right-hand sides' words)
+            b[k] = Float32(0.3 * Float64(k) - 0.7)
+        var x_tree = b.copy()
+        var x_cell = b.copy()
+        var lp: SP = l.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var xp: SP = x_tree.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        chol_solve_cols[8](lp, n, xp, cols)
+        var lc = TrsmPtr(unsafe_from_address=Int(l.unsafe_ptr()))
+        var xc = TrsmPtr(unsafe_from_address=Int(x_cell.unsafe_ptr()))
+        trsm_host(lc, n, 1, xc, n, cols, True)
+        trsm_host(lc, 1, n, xc, n, cols, False)
+        for k in range(n * cols):  # small-loop(the solution's words)
+            _close(Float64(x_tree[k]), Float64(x_cell[k]), 1.0e-5, "statespace chol_solve_cols against the "
+                   + "substitution cell, n " + String(n) + " word " + String(k))
+        _ = len(l)
+        _ = len(x_tree)
+        _ = len(x_cell)
+
+
 def run_checks() raises:
+    check_solve_matches_trsm_cell()
     check_static_posterior()
     check_missing_step()
     check_information_matches_covariance()
