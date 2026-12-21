@@ -21,6 +21,7 @@ x_cluster/harmony_bodies.mojo (`hm_parts`, `hm_chunk`) and a fold body over the 
 """
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr, lance_williams, sq_dist_rows
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, chebyshev_rows, cosine_rows  # lane w530-t3
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.harmony_bodies import hm_chunk, hm_fold, hm_parts
 
@@ -68,37 +69,20 @@ def fs_draw(seed: UInt64, s: Int, bound: Int) -> Int:
 
 @always_inline
 def fs_dist(x: FPtr, i: Int, c: FPtr, j: Int, d: Int, distf: Int) -> Float32:
-    """The compare value of row i of x to code j: manhattan sum |x - c|, euclidean the SQUARED distance
-    (`sq_dist_rows`, the repository's one), chebyshev max |x - c|, cosine 1 - x.c / (|x| |c|) (1 when a norm is
-    zero, clamped at 0). One ascending fold over the features."""
+    """The compare value of row i of x to code j: manhattan sum |x - c|, euclidean the SQUARED distance, chebyshev
+    max |x - c|, cosine 1 - x.c / (|x| |c|) (1 when a norm is zero, clipped to [0, 2]). Every metric is the one
+    pairwise distance body (neighbors/impl/distance/detail/distance_cells.mojo, lane w530-t3; this function's own
+    manhattan and chebyshev chains were the same statements, its cosine pinned the products and clamped at 0 only:
+    BITS CHANGE for FlowSOM's cosine on every column together)."""
+    var xo = i * d
+    var co = j * d
     if distf == FS_EUCLIDEAN:
-        return sq_dist_rows(x, i, c, j, d)
+        return sqeuclidean_rows(x, xo, c, co, d)
     if distf == FS_MANHATTAN:
-        var acc = Float32(0)
-        for f in range(d):
-            acc = _a(acc, abs(_s(x[i * d + f], c[j * d + f])))
-        return acc
+        return cityblock_rows[False](x, xo, c, co, d, x)
     if distf == FS_CHEBYSHEV:
-        var mx = Float32(0)
-        for f in range(d):
-            var t = abs(_s(x[i * d + f], c[j * d + f]))
-            if t > mx:
-                mx = t
-        return mx
-    var xy = Float32(0)
-    var xx = Float32(0)
-    var yy = Float32(0)
-    for f in range(d):
-        var a = x[i * d + f]
-        var b = c[j * d + f]
-        xy = _a(xy, _m(a, b))
-        xx = _a(xx, _m(a, a))
-        yy = _a(yy, _m(b, b))
-    var den = _m(ftz(identical_sqrt(xx)), ftz(identical_sqrt(yy)))
-    if not (den > Float32(0)):
-        return Float32(1)
-    var v = _s(Float32(1), _q(xy, den))
-    return v if v > Float32(0) else Float32(0)
+        return chebyshev_rows[False](x, xo, c, co, d, x)
+    return cosine_rows[False, False](x, xo, c, co, d, x, False)
 
 
 @always_inline
