@@ -609,6 +609,27 @@ comptime META_RFE_IMPORTANCE_WORD = 8
 comptime META_RFE_WORK_ON = 9
 comptime META_RFE_SCOPE = 10
 comptime META_RFE_WORDS = 11
+#: THE SELECTORS ON RFE'S BODY (lane w550-a2; x_prep/rfe_fit_words.mojo RFE_MODE_*): SelectFromModel, RFECV and
+#: SequentialFeatureSelector are this kind with a tail after the eleven words, written by their admission
+#: (model_selection/meta_admit_select.mojo); RFE has no tail (mode RFE). Their nested plans: the estimator (base 0)
+#: and, for RFECV and SequentialFeatureSelector, the cross-validation's search carrier (base 1: a GridSearchCV over the
+#: estimator with the selector's cv and scoring, refit=False, admitted at each fit, ensemble/meta_admit_named.mojo
+#: `meta_rfe_renew`).
+#:   [11] the mode
+#:   SelectFromModel  [12] threshold kind (x_prep/select_rule.mojo SELECT_THRESHOLD_*), [13] its scale, [14] its
+#:                    number, [15] norm_order (+-inf as such), [16] max_features (-1: None)
+#:   RFECV            [12] min_features_to_select
+#:   SequentialFeatureSelector  [12] n_features_to_select's kind (META_SFS_*), [13] its value, [14] 1.0: tol given,
+#:                    [15] tol, [16] direction (0 forward, 1 backward)
+comptime META_RFE_MODE = 11
+comptime META_RFE_P0 = 12
+comptime META_SFS_AUTO = 0
+comptime META_SFS_COUNT = 1
+comptime META_SFS_FRACTION = 2
+#: lane w550-a2: the selector's fitted tail (float64 1 x t, by name only; also carried in META_BLOCK_RFE after the
+#: kept columns): SelectFromModel [threshold_], RFECV the cross-validation table (`_rfecv_tail`),
+#: SequentialFeatureSelector [n_features_to_select_]. RFE: none (0 words).
+comptime META_BLOCK_RFE_TAIL = MEMBER_BLOCK_FAMILY + 26
 #: THE RFE KIND's fitted words (float64, export / import): [d, k], the d support words (1.0 kept), the d
 #: ranking words, the k kept column ids.
 comptime META_BLOCK_RFE = MEMBER_BLOCK_FAMILY + 8
@@ -2094,6 +2115,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var rfe_mask: List[UInt8]
     var rfe_indices: List[Int64]
     var rfe_words: List[Float64]
+    # lane w550-a2: the selector's fitted tail (META_BLOCK_RFE_TAIL; empty for RFE)
+    var rfe_tail: List[Float64]
     # Lane mf-del5b: the plan entry's dotted-getter hops (`meta_plan_rfe`; empty: a leaf base).
     var rfe_hops: List[Float64]
     # audit-p3-e1d: the plan entry's RFE door words, copied by NEW (`meta_plan_rfe_door`, raised by `_rfe_check`)
@@ -2252,6 +2275,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.rows_w = List[Int64]()
         self.rows_given = List[Int64]()
         self.rfe_words = List[Float64]()
+        self.rfe_tail = List[Float64]()
         self.rfe_hops = List[Float64]()
         self.rfe_door = String("")
         self.rfe_door_at = 0
@@ -2289,7 +2313,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV22", 22, "meta", _CHUNK, _INDEX_SPAN]  # V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV23", 23, "meta", _CHUNK, _INDEX_SPAN]  # V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -2429,6 +2453,7 @@ def _drop_states(slot: _SlotPtr):
     slot[].rfe_ranking = List[Float32]()
     slot[].rfe_columns = List[Int32]()
     slot[].rfe_words = List[Float64]()
+    slot[].rfe_tail = List[Float64]()  # lane w550-a2
     # lane p3-e0b: the C attributes' views (a fit that records no loop leaves `fit_loop_` absent, as the doors do)
     slot[].loop_words = List[Float64]()
     slot[].feature_iota = List[Int32]()
