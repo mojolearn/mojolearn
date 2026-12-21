@@ -139,10 +139,44 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `series_per_shard`) as constructor parameters: `RandomForestClassifier(devices=[0, 1]).fit(X, y)` in place of
   `parallel_ensemble.fit_forest(...)`. `bootstrap`, `permutation_test`, `monte_carlo_integrate` and `cross_val_score`
   take `devices=`. The modules `parallel_classical`, `parallel_forecasting`, `parallel_gaussian_process`,
-  `parallel_graph`, `parallel_model_selection` and `parallel_preprocessing` are gone (`parallel_ensemble` keeps
-  `ParallelForestPredictor`); `device_plan_log` is at the top level. The answers are the one-device
-  answers; `sample_weight` is honoured; `set_params(devices=...)` applies to a fitted model's next call; an estimator
-  inside a `Pipeline` or a search keeps its devices; a CPU install runs the ordinary fit.
+  `parallel_graph`, `parallel_model_selection` and `parallel_preprocessing` are gone; `device_plan_log` is at the top
+  level. The answers are the one-device answers; `sample_weight` is honoured; `set_params(devices=...)` applies to a
+  fitted model's next call; an estimator inside a `Pipeline` or a search keeps its devices; a CPU install runs the
+  ordinary fit.
+- **The multi-GPU holder classes are `devices` too.** `ParallelForestPredictor`, `ParallelQueries`,
+  `ReferenceShardedNeighbors`, `DistributedIVFIndex` and `ParallelCausalLM` are gone, with the modules
+  `parallel_ensemble`, `parallel_neighbors`, `parallel_neighbors_reference`, `parallel_ivf` and
+  `models.parallel_causal_lm`. The forests' `predict` and `predict_proba` spread their groves over their `devices`
+  (with `inference_engine='parallel_groves'`); `NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor` and
+  `KernelDensity` take `devices` and `rows_per_shard` for their queries, and the k-NN estimators
+  `reference_rows_per_shard` to split their fitted rows; `IVFIndex(devices=...)` splits its stored rows for search;
+  `CausalLM(..., devices=...)` and `CausalLM.load(..., devices=...)` place one layer on each listed device. The
+  per-device copies, blocks and index parts are made once per fit and reused by every later call.
+  Changed with them: `DistributedIVFIndex.from_index(index, devices)` and `ParallelCausalLM.load(path, layer_devices)`
+  are gone (`layer_devices` is `devices`); `ParallelQueries.query(method=...)` is the estimator's own `kneighbors`,
+  `radius_neighbors`, `predict`, `predict_proba` or `score_samples`; `query_rows_per_shard` is `rows_per_shard`, and
+  `reference_rows_per_shard=None` now means no split of the fitted rows (was an even split over the devices); the
+  holders' `last_shards_` and DistributedIVFIndex's `_index_sha256` are gone (the placement is in `device_plan_log`),
+  while `IVFIndex.n_candidates_` answers a search over devices too. Refused in words with several devices:
+  `kneighbors()` and `radius_neighbors()` with `X=None`, `radius_neighbors` with `reference_rows_per_shard`, an IVF
+  search with a filter, a forest's predict with another `inference_engine` than `'parallel_groves'` (in a `fast`
+  install `'auto'` is that engine), and a `KernelDensity`, forest or `IVFIndex` with `devices` inside a `Pipeline` or a
+  search.
+- **`ParallelByteLanguageModelTrainer` is `LanguageModelTrainer(devices=...)`.** The class is gone; the trainer takes
+  `devices`, `logical_shards`, `pool_optimizer` and `schedule` (also on `from_checkpoint`, `from_checkpoint_binary` and
+  `from_checkpoint_bytes`; a checkpoint holds the model and optimizer state, not the shard count, so a restore names
+  the `logical_shards` to continue with), and the module `parallel_training` is gone with
+  `ParallelByteLanguageModelTrainer.from_checkpoint`. `train_step(ids)` takes
+  `logical_shards * batch` rows, one shard per `batch` rows in order, and returns one loss, the row-weighted mean of
+  the shards' losses; each shard's loss is `shard_losses_`. `state_dict()` returns the one model's state and
+  `export_gradients()` the gradient the step applied (the per-replica `rank=` forms and `export_raw` are gone); its
+  checkpoints are the ordinary trainer's (`checkpoint()` and its own format are gone). `set_lr`, `train_step_from`,
+  `shard_gradient`, `apply_gradient`, the fold methods and the ownership reports are the trainer's when it has
+  devices. A `cross_vendor.Worker`'s `trainer` and `cross_vendor.state_hash(trainer=)` take such a trainer. Gone with
+  the class: the attribute `has_device_fold` (schedule `'replica'` says it), the resolved `pool_optimizer` attribute
+  (the parameter answers what was given), and the `reduction` and `logical_shards` outputs of `train_step`. One
+  device, `devices=[d]`, trains through the one-replica session (the split methods and `schedule='offload'` need it);
+  `devices=None` is the ordinary trainer.
 
 ### Numerics
 

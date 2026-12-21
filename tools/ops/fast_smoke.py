@@ -360,11 +360,12 @@ def _(ml, d):
     shape = ml.LanguageModelConfig(batch=1, length=4, d_model=4, n_heads=2, n_kv=1, head_dim=2, intermediate=4,
                                        n_layers=1, vocab_size=8, chunked_lm_head_v2=True)
     cycle = np.array([0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125], np.float32)
-    state = ml.LanguageModelTrainer(np.resize(cycle, 168), data_schedule='{"corpus": "mojolearn-smoke"}',
-                                             shape=shape)
-    owner = ml.ParallelByteLanguageModelTrainer(state, devices=[0], logical_shards=2, pool_optimizer=False)
+    # (lane w540-p4, NO_DUPLICATES P4: the multi-device trainer is LanguageModelTrainer(devices=); its train_step takes
+    # the logical_shards * batch rows, here 2 x 1)
+    owner = ml.LanguageModelTrainer(np.resize(cycle, 168), data_schedule='{"corpus": "mojolearn-smoke"}',
+                                    shape=shape, devices=[0], logical_shards=2, pool_optimizer=False)
     try:
-        owner.train_step(np.array([[[0, 1, 2, 3, 4]], [[4, 3, 2, 1, 0]]], np.int32))
+        owner.train_step(np.array([[0, 1, 2, 3, 4], [4, 3, 2, 1, 0]], np.int32))
     finally:
         owner.close()
 

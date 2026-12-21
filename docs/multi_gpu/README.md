@@ -6,40 +6,39 @@ Training data comes from Cloudflare R2, checked against the dataset manifest.
 
 ## Available paths
 
-IVF search now has a disjoint candidate-storage API:
+IVF search splits the stored rows over the devices with the index's own
+`devices` parameter:
 
 ```python
-from mojolearn import DistributedIVFIndex
+from mojolearn import IVFIndex
 
-with DistributedIVFIndex.from_index(fitted_or_loaded_index, devices=(0, 1)) as distributed:
-    distances, row_ids = distributed.search(queries)
+index = IVFIndex(n_lists=64, n_probes=8, n_neighbors=10, devices=(0, 1))
+index.fit(X)
+distances, row_ids = index.search(queries)
 ```
 
-Workers retain separate candidate rows and upload only their shard for search.
-The coarse quantizer is shared, so global probe selection is preserved. Local
+Each device holds only its contiguous part of the stored rows, prepared at the
+first search after a fit and reused by every later search of that fit. The
+coarse quantizer is shared, so global probe selection is preserved. Local
 searches return valid counts even for empty/short candidate sets; final selection
-uses squared-distance/global-row-ID order before Euclidean rooting. The API
-requires the rebuilt IVF binding with partial-search support. It does not yet
-distribute index training or extension, and each shard plus coarse centers must
-fit on its GPU.
+uses squared-distance/global-row-ID order before Euclidean rooting. The fit is
+the one-device fit, and each part plus the coarse centers must fit on its GPU.
 
-Loaded checkpoints have an explicit experimental layer-owner API:
+A causal language model's layers can be placed on devices with its `devices`
+parameter, one device index per layer of the checkpoint:
 
 ```python
-from mojolearn.models import ParallelCausalLM
+from mojolearn.models import CausalLM
 
 # Two-layer example: one device index for each checkpoint layer.
-with ParallelCausalLM.load(checkpoint_directory, layer_devices=(0, 1)) as model:
-    output_ids = model.generate(input_ids, 8)
+model = CausalLM.load(checkpoint_directory, devices=(0, 1))
+output_ids = model.generate(input_ids, 8)
 ```
 
-Only assigned layers are constructed in each persistent worker. Activations
-cross devices through host memory; standard block caches remain host-backed.
-Loading currently materializes the checkpoint in parent RAM. This implements
-sequential layer distribution, not within-layer tensor parallelism, resident-KV
-capacity certification or a measured speedup. Physical two-GPU evidence is
-pending. Use `verify-causal-lm --device gpu --layer-devices 0 1 --output PATH`
-to capture the tiny two-layer proof through this route.
+Each layer's weights and caches live on its device; activations cross devices
+through host memory. This is sequential layer distribution (model parallelism),
+not within-layer tensor parallelism; the outputs, states and digest are the
+one-device model's.
 
 mojolearn also exposes fitted-model forecast scheduling:
 
@@ -94,29 +93,30 @@ stack with dropout 0.1. Existing model admission restrictions still apply.
 ## Byte LM and one-GPU replay
 
 ```python
-from mojolearn.parallel_training import ParallelByteLanguageModelTrainer
+from mojolearn import LanguageModelTrainer
 
-initial = existing_trainer.state_dict()
-with ParallelByteLanguageModelTrainer(
-    initial, devices=(0, 1), logical_shards=8,
-) as trainer:
-    result = trainer.train_step(microbatches)  # exactly 8, in logical order
-    checkpoint = trainer.checkpoint()
-    gradients = trainer.export_gradients()
+trainer = LanguageModelTrainer(parameters, data_schedule=schedule, shape=shape,
+                               devices=(0, 1), logical_shards=8)
+result = trainer.train_step(ids)        # 8 * shape.batch rows, shard k = rows k*batch .. (k+1)*batch
+result["loss"]                          # the row-weighted mean of the 8 shard losses
+trainer.shard_losses_                   # each shard's loss, in shard order
+trainer.export_checkpoint("ckpt.json")
+gradients = trainer.export_gradients()  # the reduced gradient the step applied
 
-# Exactly the same logical microbatch shape, count and order on one device.
-with ParallelByteLanguageModelTrainer.from_checkpoint(
-    checkpoint, devices=(0,),
-) as replay:
-    replay.train_step(next_microbatches)
+# Exactly the same logical shard count, shape and order on one device.
+replay = LanguageModelTrainer.from_checkpoint("ckpt.json", devices=(0,), logical_shards=8)
+replay.train_step(next_ids)
 ```
 
-Each microbatch is `(shape.batch, shape.length + 1)` int32 token IDs. The
-starting model, moments, optimizer configuration and data bytes must agree.
-The logical shard count belongs to the checkpoint; physical GPU count does
-not. The caller owns data scheduling and must supply the next logical window.
-Checkpoints here are Python dictionaries with portable array bytes, not a new
-on-disk serialization format. Export before `close()`, which releases state.
+`ids` is `(logical_shards * shape.batch, shape.length + 1)` int32 token IDs, the
+shards contiguous in row order. The starting model, moments, optimizer
+configuration and data bytes must agree. The logical shard count is a setting of
+the trainer; physical GPU count does not change the result. The caller owns data
+scheduling and must supply the next logical window. The training state is placed
+on the devices once, at the first step, and kept; `close()` releases it.
+(Until 2026-12-20 this was the class `ParallelByteLanguageModelTrainer(state, ...)`
+with its own checkpoint envelope; it is now `LanguageModelTrainer(devices=...)`,
+whose checkpoints are the ordinary trainer's.)
 
 The first gradient is copied unchanged. Each later add is
 `ftz(fma(1, ftz(total), ftz(shard)))` in FP32, with logical shards visited in
@@ -310,31 +310,28 @@ actually executed. A passing same-vendor replay gate is not a three-vendor card.
 
 ### Neighbors and density queries
 
-`ParallelQueries` in `mojolearn.parallel_neighbors` accepts fitted
-`NearestNeighbors` (its `kneighbors` and `radius_neighbors`), `KNeighborsClassifier`,
-`KNeighborsRegressor`, and `KernelDensity` instances in IDENTICAL mode.
-These estimators store reference data during fit; GPU work occurs at query time.
+`NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor` and
+`KernelDensity` take `devices` and `rows_per_shard` (None: 128 query rows a
+block). These estimators store reference data during fit; the GPU work occurs
+at query time.
 
 ```python
-from mojolearn.parallel_neighbors import ParallelQueries
-with ParallelQueries(model, devices=(0, 1), rows_per_shard=128) as queries:
-    result = queries.query(X_query, method="kneighbors")
+from mojolearn import NearestNeighbors
+model = NearestNeighbors(n_neighbors=5, devices=(0, 1), rows_per_shard=128).fit(X)
+distances, indices = model.kneighbors(X_query)
 ```
 
-Admitted methods are `kneighbors`, `radius_neighbors`, `predict`,
-`predict_proba`, or `score_samples`, as appropriate to the estimator. Query
-keywords pass to the original method. Radius queries with `X=None` retain self
-edges. Whole query rows retain the original complete reference traversal,
-selection, voting and density reduction; results are joined by copying bytes
-in input order. Ragged radius lists and multi-target probabilities retain their
-original structure. Workers persist until `close()` or context exit. Calls on
-one driver must be serialized. Each call sends the current fitted estimator.
-
-`last_shards_` records actual row ranges, devices and native query diagnostics
-only after a successful call. The fitted estimator's diagnostics are untouched.
-The full reference index is replicated; this is query-work partitioning, not
-pooled index memory. Density `score` is deliberately outside this API; the
-original host summation can consume the complete ordered `score_samples` output.
+`kneighbors`, `radius_neighbors`, `predict`, `predict_proba` and
+`score_samples` (as the estimator has them) send blocks of query rows to the
+devices, block r to device r mod the device count. Each device answers from its
+own copy of the fit, made at the first such call after a fit and reused by every
+later call of that fit. Whole query rows keep the original complete reference
+traversal, selection, voting and density reduction; results are joined by
+copying bytes in input order, and ragged radius lists keep their structure.
+`kneighbors()` and `radius_neighbors()` with `X=None` (each fitted row leaving
+itself out) are refused with devices: pass the rows, or `devices=None`. The
+full reference data is copied to every device; this is query-work
+partitioning, not pooled index memory (see `reference_rows_per_shard` below).
 
 
 ### DBSCAN neighborhood rows
@@ -354,23 +351,25 @@ speedup or new cross-vendor qualification.
 
 ### Reference-sharded nearest neighbors
 
-`ReferenceShardedNeighbors` in `mojolearn.parallel_neighbors_reference` accepts
-fitted brute/auto `NearestNeighbors`, `KNeighborsClassifier`, and
-`KNeighborsRegressor` in IDENTICAL mode:
+`NearestNeighbors`, `KNeighborsClassifier` and `KNeighborsRegressor` with
+brute-force search (`algorithm` 'auto' or 'brute') also take
+`reference_rows_per_shard`, which splits the FITTED rows over the devices:
 
 ```python
-from mojolearn.parallel_neighbors_reference import ReferenceShardedNeighbors
-with ReferenceShardedNeighbors(model, devices=(0, 1),
-                               reference_rows_per_shard=1_000_000) as queries:
-    distances, indices = queries.kneighbors(X_query)
+from mojolearn import KNeighborsClassifier
+model = KNeighborsClassifier(n_neighbors=5, algorithm="brute", devices=(0, 1),
+                             reference_rows_per_shard=1_000_000).fit(X, y)
+distances, indices = model.kneighbors(X_query)
 ```
 
-Each worker receives only its reference shard and query rows. The driver stages
-one device wave at a time, merges native distance-bit/global-index keys, and
-repeats the native host ordering without recomputing distances. Predictions use
-the original vote half. `predict` and `predict_proba` are admitted as appropriate.
-The fitted host reference and complete target table remain; this is a streamed
-capacity path, not an all-resident VRAM pool. RBC and radius are outside it.
+Block r of the fitted rows is held only by device r mod the device count,
+placed once per fit. Every block answers its nearest candidates for each query
+row block of `rows_per_shard` rows; the candidates are merged by
+distance-bit/global-index keys, repeating the native host ordering without
+recomputing distances. `predict` and `predict_proba` vote on the merged
+neighbours with the estimator's own vote. The fitted host reference and the
+complete target table remain; `radius_neighbors` does not split the fitted rows
+and is refused with `reference_rows_per_shard`.
 
 ### Hierarchy, spectral clustering and UMAP
 
@@ -465,7 +464,7 @@ capacity, performance scaling or new cross-vendor identity.
 
 ### Byte-LM optimizer-state pooling
 
-`ParallelByteLanguageModelTrainer` owns AdamW moment buffers and rollback
+`LanguageModelTrainer(devices=...)` owns AdamW moment buffers and rollback
 copies in disjoint contiguous parameter ranges by default. Each GPU computes
 the original microbatch gradient; the existing ordered full-gradient sum stays
 unchanged. All ranges are snapshotted before any update. Each owner runs the
@@ -547,20 +546,20 @@ and recovery gates, retaining the earlier output hashes; its evidence is in
 
 ### Layer-owned byte-LM model training
 
-`ParallelByteLanguageModelTrainer(state, schedule="model_pool")` places decoder
+`LanguageModelTrainer(..., devices=..., schedule="model_pool")` places decoder
 layers on separate GPUs. Canonical parameters, AdamW moments, gradients and
 rollback state are partitioned; no GPU owns a complete model replica. Layer
 kernel weight copies and saved forward/backward stages stay with their owner.
 The first selected device owns the embedding and language-model head.
 
 ```python
-from mojolearn import ParallelByteLanguageModelTrainer
+from mojolearn import LanguageModelTrainer
 
-with ParallelByteLanguageModelTrainer(state, devices=(0, 1), logical_shards=3,
-                                      schedule="model_pool") as trainer:
-    result = trainer.train_step([microbatch0, microbatch1, microbatch2])
-    checkpoint = trainer.checkpoint()
-    ownership = trainer.model_ownership()
+trainer = LanguageModelTrainer(parameters, data_schedule=schedule, shape=shape,
+                               devices=(0, 1), logical_shards=3, schedule="model_pool")
+result = trainer.train_step(ids)        # 3 * shape.batch rows
+trainer.export_checkpoint("ckpt.json")
+ownership = trainer.model_ownership()
 ```
 
 The initial schedule visits layers sequentially and copies activations and
@@ -572,9 +571,9 @@ fit their owner. The current admission permits up to one more GPU than decoder l
 independent of GPU count, so two GPUs can jointly train one microbatch.
 
 All owners snapshot before any update; a failed update restores every chunk.
-The canonical checkpoint retains `mojolearn.parallel-byte-lm.v1` and can move
-between this schedule and the `"replica"` and `"offload"` schedules without
-changing the logical shard order. `model_ownership()` reports actual canonical buffer
+The trainer's checkpoint can move between this schedule and the `"replica"` and
+`"offload"` schedules without changing the logical shard order (restore it with
+the same `logical_shards`). `model_ownership()` reports actual canonical buffer
 allocations, excluding kernel weight copies, activations and workspaces.
 
 Qualification and capacity receipts live in
@@ -588,7 +587,7 @@ or eliminate the remaining root allocations in classical/tree estimators.
 
 ### One-GPU replay with host offload
 
-`ParallelByteLanguageModelTrainer(..., schedule="offload")` replays the same
+`LanguageModelTrainer(..., devices=(0,), schedule="offload")` replays the same
 ordered checkpoint while keeping canonical parameters, moments, gradient sums
 and saved layer inputs in host memory. It loads one decoder layer at a time;
 backward reconstructs that layer's original forward stages from the saved
@@ -597,13 +596,12 @@ All arithmetic, including each sequential gradient add and AdamW update, uses
 the existing GPU kernels. Host work copies bytes and stages the transaction.
 
 ```python
-from mojolearn import ParallelByteLanguageModelTrainer
+from mojolearn import LanguageModelTrainer
 
-with ParallelByteLanguageModelTrainer.from_checkpoint(
-    checkpoint, devices=(0,), schedule="offload",
-) as replay:
-    replay.train_step(next_microbatches)
-    continued = replay.checkpoint()
+replay = LanguageModelTrainer.from_checkpoint("ckpt.json", devices=(0,), logical_shards=3,
+                                              schedule="offload")
+replay.train_step(next_ids)
+replay.export_checkpoint("continued.json")
 ```
 
 Exactly one physical device is required. Logical microbatch count, order,
@@ -733,18 +731,20 @@ legacy loading and a 415,293,679-byte archive roundtrip. Full evidence is in
 
 ### Pooled RandomForest and ExtraTrees GPU prediction
 
-`ParallelForestPredictor` owns a frozen fitted forest in a cooperative worker.
-It supports all four RandomForest/ExtraTrees classifier/regressor estimators
-with `numeric_mode="identical"` and `inference_engine="parallel_groves"`.
-The original estimator's methods retain label decoding and output precision.
-Close the driver to release its native snapshot and worker.
+The four RandomForest/ExtraTrees classifier/regressor estimators with
+`devices` and `inference_engine="parallel_groves"` deal their groves to the
+devices in `predict` (and a classifier's `predict_proba`), from a copy of the
+fitted forest made at the first such call after a fit and reused by every later
+call of that fit. The estimator's methods keep their label decoding and output
+precision. Another `inference_engine` with `devices` is refused at predict.
 
 ```python
-from mojolearn.parallel_ensemble import ParallelForestPredictor
+from mojolearn import RandomForestClassifier
 
-with ParallelForestPredictor(fitted_forest, devices=(0, 1)) as predictor:
-    prediction = predictor.predict(X)
-    # Classifiers additionally expose predictor.predict_proba(X).
+forest = RandomForestClassifier(n_estimators=256, inference_engine="parallel_groves",
+                                devices=(0, 1)).fit(X, y)
+prediction = forest.predict(X)
+probabilities = forest.predict_proba(X)
 ```
 
 Model ownership follows the existing 32 logical groves. Grove g contains trees

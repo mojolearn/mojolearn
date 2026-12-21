@@ -123,7 +123,9 @@ comptime MEMBER_FAMILY_SIGNAL_SPATIAL = 74
 comptime MEMBER_FAMILY_COVARIANCE = 75
 # lane wire-core (2026-12-07, docs/plans/WIRE_WAVE1_CONTRACT.md A1): the wave-1 parallel lanes, the C library's alone
 # (their route rows name the entry directly). CAUSAL keeps 54 (its lane's files use that constant).
-comptime MEMBER_FAMILY_PARALLEL = 76        # lane P1b: ParallelForestPredictor, ParallelQueries, the sharded holders
+# 76 is retired (lane w540-p4, NO_DUPLICATES P4): it was PARALLEL, lane P1b's four holder classes
+# (ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors, DistributedIVFIndex), merged into the
+# estimators' own `devices`; not reused, so no stale handle or route row of it can name another family
 comptime MEMBER_FAMILY_CROSS_VENDOR = 77    # lane P1c: BatchFeed, LearningRateTable, Coordinator
 comptime MEMBER_FAMILY_COUNT = 78
 
@@ -327,8 +329,6 @@ def member_family_name(family: Int) -> String:
         return String("LmByte")
     if family == MEMBER_FAMILY_LM_CAUSAL:
         return String("LmCausal")
-    if family == MEMBER_FAMILY_PARALLEL:
-        return String("Parallel")
     if family == MEMBER_FAMILY_CROSS_VENDOR:
         return String("CrossVendor")
     return String("unknown")

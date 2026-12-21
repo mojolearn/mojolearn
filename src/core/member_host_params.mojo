@@ -631,9 +631,11 @@ def _settable_only(record: MemberSchemaRecord, keys: List[String]) raises -> Boo
 
 
 def _placement_key(name: String) -> Bool:
-    """`devices` and the shard widths the multi-device drivers read beside it (parallel/parallel_devices_shard.mojo)."""
+    """`devices` and the shard widths the multi-device drivers read beside it (parallel/parallel_devices_shard.mojo;
+    lane w540-p4: the k-NN estimators' reference_rows_per_shard, parallel/parallel_devices_kept.mojo, whose blocks are
+    keyed by their rows, so a new width places new blocks at the next call)."""
     return (name == "devices" or name == "trees_per_shard" or name == "columns_per_shard" or name == "rows_per_shard"
-            or name == "series_per_shard")
+            or name == "series_per_shard" or name == "reference_rows_per_shard")
 
 
 def _placement_only(record: MemberSchemaRecord, keys: List[String]) raises -> Bool:

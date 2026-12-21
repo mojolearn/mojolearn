@@ -148,7 +148,7 @@ GPU binding, which is what the seventeen defines above reach. A
 NON-cooperative driver's partition and merge are the driver's OWN PYTHON --
 the column ranges of the scalers' `devices` fit (was `parallel_preprocessing`), the global tree-ID ranges of
 the forests' `devices` fit (was `parallel_ensemble.fit_forest`), the series ranges of `ARIMA` and `ExponentialSmoothing` with `devices`, the
-query rows of `parallel_neighbors`. No define reaches that code, so until now
+query rows of the neighbors estimators with `devices` (were `parallel_neighbors`). No define reaches that code, so until now
 the only negative control those lanes had was a HOST ARM, which perturbs the
 shard's arithmetic and the plain call's arithmetic EQUALLY and therefore says
 nothing about the partition.
@@ -175,11 +175,13 @@ shard is rank 0 and the arm is inert.
 WHICH DRIVERS CARRY IT. the forests' fit with `devices` (global tree-ID
 ranges), the scalers' fit and transform with `devices` (column
 ranges), `ARIMA` and `ExponentialSmoothing` fits and
-`RBFSampler.transform` with `devices` (series and row ranges), `parallel_neighbors.ParallelQueries`
-(query rows) and `parallel_neighbors_reference` (reference rows). NOT YET:
-the forecasters' predict and forecast with `devices`, `parallel_ivf`,
+`RBFSampler.transform` with `devices` (series and row ranges), the neighbors
+estimators' queries with `devices` (query rows; were `ParallelQueries`) and
+with `reference_rows_per_shard` (reference rows; were
+`ReferenceShardedNeighbors`). NOT YET: the forecasters' predict and forecast
+with `devices`, `IVFIndex.search` with `devices` (was `parallel_ivf`),
 `GaussianProcessClassifier` and `cross_val_score` with `devices`, and
-`models.ParallelCausalLM`. Those five are named here rather than left to be
+`CausalLM` with `devices` (was `models.ParallelCausalLM`). Those five are named here rather than left to be
 rediscovered; each cuts its shards in Python the same way and is one
 `driver_read_shift` call from being covered.
 

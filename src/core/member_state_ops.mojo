@@ -78,8 +78,8 @@ from core.member_families import MEMBER_FAMILY_NLME
 # lane split-seams-b: from_nmtran's parse and merge through the NLME family (core/seam_state.mojo)
 from core.seam_state import seam_nmtran_values
 from core.member_abi import MemberPlan
-from core.member_families import MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_PARALLEL
-from core.seam_meta_state import seam_parallel_member_attach, seam_par_twin_release_handle, seam_meta_publish_late
+from core.member_families import MEMBER_FAMILY_LM_TOKENIZER
+from core.seam_meta_state import seam_par_twin_release_handle, seam_meta_publish_late
 from core.seam_meta_state import seam_meta_iterimp_publish  # lane w42-compile-fix: THE PER-STEP RENEW's entry
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
@@ -93,7 +93,7 @@ from core.member_families import MEMBER_FAMILY_NN_SCVI
 from core.seam_neural import seam_scvi_publish_late, seam_scvi_settings, seam_scvi_device_set
 # lane integ2 (misc-a2 W-LATE-1): Conformal (55) and the explainers of Explain (56) are late-bound too (their members
 # fit and query nested states through the host door)
-from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
+from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_LM_BYTE
 from core.meta_words import meta_is_rfe, meta_rfe_renews  # w7-audit: an RFE over a search holds its search
 from core.meta_words import meta_carrier_renews, meta_search_renews, meta_admit_search_serves  # lane w22-meta
 from core.meta_words import meta_iterimp_renews  # lane w35-core: an IterativeImputer renews its search per step
@@ -228,15 +228,16 @@ def member_state_nested_of(handle: Int64) -> SchemaNested:
 
 
 def member_state_publish_late(family: Int) raises:
-    """Publish a LATE-BOUND family's member entry for this library (core/member_late_entry.mojo: PARALLEL and NN_SCVI,
-    whose members reach the host door, so their route rows cannot import them). Called before the family's first
-    construction by every path that can make one (a construction by name here, a raw construction and a model load);
-    a repeated publication is a no-op. One lock and a two-entry scan, once per such construction."""
-    if family == MEMBER_FAMILY_PARALLEL:
-        seam_meta_publish_late(family)
-    elif family == MEMBER_FAMILY_NN_SCVI:
+    """Publish a LATE-BOUND family's member entry for this library (core/member_late_entry.mojo: NN_SCVI, CONFORMAL and
+    EXPLAIN, whose members reach the host door, so their route rows cannot import them; PARALLEL was one until lane
+    w540-p4 removed its family with its four holder classes). Called before the family's first construction by every
+    path that can make one (a construction by name here, a raw construction and a model load); a repeated publication
+    is a no-op. One lock and a two-entry scan, once per such construction."""
+    if family == MEMBER_FAMILY_NN_SCVI:
         seam_scvi_publish_late()
-    elif family == MEMBER_FAMILY_CONFORMAL:
+    elif family == MEMBER_FAMILY_CONFORMAL or family == MEMBER_FAMILY_LM_BYTE:
+        # (lane w540-p4) LM_BYTE: the training cell's entry of LanguageModelTrainer(devices=), which the LmByte member
+        # reaches through training/seam_byte_parallel.mojo (core/seam_meta_state.mojo `seam_meta_publish_late`)
         seam_meta_publish_late(family)
     elif family == MEMBER_FAMILY_EXPLAIN:
         seam_explain_publish_late()
@@ -495,8 +496,7 @@ def _base_copy(handle: Int, settings_only: Bool = False) -> Int:
         if src[].library != MEMBER_STATE_LIBRARY or not src[].record.named():
             return 0
         var fam = src[].plan.family
-        if (fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL or fam == MEMBER_FAMILY_CONFORMAL
-                or fam == MEMBER_FAMILY_EXPLAIN):
+        if fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_CONFORMAL or fam == MEMBER_FAMILY_EXPLAIN:
             return 0
         var handle = 0
         if src[].record.fitted and not settings_only:
@@ -525,8 +525,7 @@ def _kept_base_copy(base: MemberStatePtr, entry: MemberStatePtr, k: Int, j: Int)
             return 0
         var index = base[].record.nested_index[u]
         var fam = schema_estimator_ref(index)[].family
-        if (fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL or fam == MEMBER_FAMILY_CONFORMAL
-                or fam == MEMBER_FAMILY_EXPLAIN):
+        if fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_CONFORMAL or fam == MEMBER_FAMILY_EXPLAIN:
             return 0
         var made = member_host_named_state(index, base[].record.nested_keys[u], base[].record.nested_values[u])
         return member_state_mint_made(made^)
@@ -652,8 +651,7 @@ def member_state_clone(entry: MemberStatePtr, mut family: Int) raises -> Int:
 def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
     """`member_state_clone`'s body for the state at `entry` (its own values, or the waiting state's). Once per clone."""
     var fam = entry[].plan.family
-    if (fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL or fam == MEMBER_FAMILY_CONFORMAL
-            or fam == MEMBER_FAMILY_EXPLAIN):
+    if fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_CONFORMAL or fam == MEMBER_FAMILY_EXPLAIN:
         var cloned = member_state_new_named(entry[].record.index, entry[].record.keys, entry[].record.values)
         family = fam
         return cloned
@@ -747,8 +745,6 @@ def _seed_cloned(entry: MemberStatePtr, name: String) raises -> Bool:
     False for one it uses as it was fitted (cv='prefit', an explained model), borrows or keeps. Once per nested
     parameter of a state given a stream."""
     ref e = schema_estimator_ref(entry[].record.index)[]
-    if e.family == MEMBER_FAMILY_PARALLEL:
-        return False  # (a holder runs its estimator itself, whose own fit draws)
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
         if e.params[j].name == name:
             return (e.params[j].est_fitted == SCHEMA_FITTED_CLONE and not e.params[j].est_prefit
@@ -1237,9 +1233,13 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         var taken = SeedTaken()
         seed_given_draw(keys, drawn, taken)
         return member_state_new_named(index, keys, drawn)
-    if (e.family == MEMBER_FAMILY_PARALLEL or e.family == MEMBER_FAMILY_NN_SCVI or e.family == MEMBER_FAMILY_CONFORMAL
-            or e.family == MEMBER_FAMILY_EXPLAIN):
-        member_state_publish_late(e.family)  # lane wire-core2 / integ2: four compares for every other construction
+    if (e.family == MEMBER_FAMILY_NN_SCVI or e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN
+            or e.family == MEMBER_FAMILY_LM_BYTE):
+        # lane wire-core2 / integ2: four compares for every other construction. Audit w540-p4a: LM_BYTE too, the
+        # training cell's entry of LanguageModelTrainer(devices=) (training/seam_byte_parallel.mojo reads it at the
+        # construction's cell build): lane w540-p4 published it from the raw construction only, so a trainer made BY
+        # NAME with devices (every adapter's path, and from_checkpoint) found no entry in the single library
+        member_state_publish_late(e.family)
     elif e.family == MEMBER_FAMILY_ENSEMBLE and e.kind == META_ITERIMP:
         # lane w42-compile-fix: an IterativeImputer (any wrapper of it is made after it, by its handle) may renew a
         # search per step through the late-bound entry: published before its admission (one more compare otherwise)
@@ -1308,19 +1308,8 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             except:
                 pass
             raise error^
-    if e.family == MEMBER_FAMILY_PARALLEL:
-        # lane P1b (W4; applied by lane wire-core): a PARALLEL holder reads its wrapped estimator's handle from the named
-        # values once (core/parallel_member.mojo `parallel_member_attach`); a refusal frees the new state. One compare
-        # for every other family
-        try:
-            var minted = member_state_at(e.family, handle)
-            seam_parallel_member_attach(minted[].state, minted[].record, keys, values)
-        except error:
-            try:
-                member_state_free(e.family, handle)
-            except:
-                pass
-            raise error^
+    # (lane w540-p4: the PARALLEL holders' attach after NEW is gone with their family, NO_DUPLICATES P4: one compare
+    # less for every construction)
     if e.family != MEMBER_FAMILY_ENSEMBLE:
         # lane smoke-rest (smoke 17b5d89640: the HostForest lane "state N is not a live ExtraTrees state"): the state's
         # OWN family, as core/verify_run.mojo `_estimator_digest` reads it (rt4): a construction by name may mint

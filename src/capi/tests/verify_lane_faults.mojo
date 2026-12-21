@@ -94,8 +94,14 @@ def test_devices_fits() raises:
             "distributed.driver_coordinate_descent", "distributed.driver_svm", "distributed.driver_gaussian_process",
             "distributed.driver_dbscan", "distributed.driver_gaussian_mixture", "distributed.driver_hdbscan",
             "distributed.driver_cholesky", "distributed.driver_kernel_ridge", "distributed.driver_arima_fit",
-            "distributed.driver_exponential_smoothing_fit", "distributed.driver_nested_pipeline"]
-        for i in range(len(names)):  # small-loop(the seventeen lanes, one run each)
+            "distributed.driver_exponential_smoothing_fit", "distributed.driver_nested_pipeline",
+            # lane w540-p4 (NO_DUPLICATES P4): the four PARALLEL holders' lanes, now the estimators' own devices (the
+            # drivers that keep per-device state between calls, parallel/parallel_devices_kept.mojo); their arms (the
+            # radius join: coverage-c-parallel-radius-self-short) say `# column: gpu`
+            "identity.neighbors-devices.kneighbors", "identity.neighbors-devices.radius",
+            "identity.neighbors-devices.reference-predict", "identity.psd-reference-proba", "identity.psd-queries-kde",
+            "identity.forest-devices.predict", "identity.ivf-devices.search", "identity.ivf-distributed"]
+        for i in range(len(names)):  # small-loop(the twenty-five lanes, one run each)
             _matched(names[i])
 
 
@@ -151,7 +157,8 @@ def test_runtime_fixes() raises:
         "LanguageModelTrainer", "identity.byte-lm-infer.sha256", "Embedding.forward",  # (was the lane
         # LanguageModelInference: its class was deleted 2026-12-17; the for_inference lane holds shape the same way)
         # parity-large-a's restored behaviours with a lane (G02, G05)
-        "ParallelQueries.radius_self", "chem.morgan_fingerprint",
+        "chem.morgan_fingerprint",  # (lane w540-p4: ParallelQueries.radius_self is identity.neighbors-devices.radius,
+        # run with the devices lanes above: its arm is a GPU library's)
         # G07 (lane verify-forms): the fingerprint fit's rows, a make fitted on its own uint8 fit_arrays
         "NearestNeighbors.tanimoto"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)

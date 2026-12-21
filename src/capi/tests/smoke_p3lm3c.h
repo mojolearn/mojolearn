@@ -16,8 +16,8 @@
  *     equals forward(prompt) (Python: the layers ARE the state).
  *   - CausalLM.blocks(0): an NN_BLOCK state (family 65).
  *   - THE ROUTES (lane causal-routes): two states' forwards on the kept resident set agree exactly; a sampled stream
- *     read in pieces answers the sampled generate (the resident read on a GPU column); ParallelCausalLM (placed)
- *     forwards as CausalLM (resident on a GPU column) to 1e-3 (Python: the parallel class computes the plain model).
+ *     read in pieces answers the sampled generate (the resident read on a GPU column); CausalLM with devices
+ *     (placed) forwards as CausalLM (resident on a GPU column) to 1e-3 (the placement computes the plain model).
  *   - numeric_profile as a per-part dict: the model's numeric_profile attribute is the canonical form, overrides equal
  *     to the preset's dropped ({'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'}).
  */
@@ -219,7 +219,8 @@ static void smoke_p3lm3c(void) {
          on the local route the state's own kept plan) and answers the first's logits exactly;
        - a sampled stream (greedy=False, seed 7: the decode program on a GPU column, the host loop on the CPU column,
          the one FP32 policy on both) read 2 + 2 answers the sampled generate's ids;
-       - ParallelCausalLM.load(dir, layer_devices=[0]) (the placed route: the layer walk) forwards the prompt as
+       - CausalLM.load(dir, devices=[0]) (was ParallelCausalLM.load(dir, layer_devices=[0]), lane w540-p4; the placed
+         route: the layer walk) forwards the prompt as
          CausalLM.load(dir) does (the resident route on a GPU column; the local walk on the CPU column), to 1e-3 */
     {
         static float r1[3 * P3LM3_VOCAB], r2[3 * P3LM3_VOCAB];
@@ -302,14 +303,14 @@ static void smoke_p3lm3c(void) {
         }
         {
             const double owners[1] = {0.0};
-            const char *keys[2] = {"path", "layer_devices"};
+            const char *keys[2] = {"path", "devices"};
             int64_t kinds[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_NUMBERS};
             double numbers[2] = {0.0, 0.0};
             int64_t integers[2] = {0, 1};
             const char *texts[2] = {dir, NULL};
             const double *tuples[2] = {NULL, owners};
             int64_t fam = -1, m2 = 0;
-            OK(mojolearn_estimator_new_with_handles("ParallelCausalLM.load", 2, keys, kinds, numbers, integers, texts,
+            OK(mojolearn_estimator_new_with_handles("CausalLM.load", 2, keys, kinds, numbers, integers, texts,
                                                     tuples, NULL, &fam, &m2));
             if (m2) {
                 OK(p3lm3_callv(fam, m2, 0, 0, NULL, NULL, NULL, NULL, 1, arrays, ranks, shapes, dtypes, NULL, &result));
@@ -327,7 +328,7 @@ static void smoke_p3lm3c(void) {
             if (e > worst) worst = e;
         }
         CHECK(np_ == 3 * P3LM3_VOCAB && np_ == nq && worst < 1e-3f,
-              "routes: ParallelCausalLM's forward (placed) differs from CausalLM's (resident / local) by %g",
+              "routes: CausalLM(devices)'s forward (placed) differs from CausalLM's (resident / local) by %g",
               (double)worst);
     }
 

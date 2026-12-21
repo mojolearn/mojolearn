@@ -1386,7 +1386,7 @@ def container_attribute_text(a, doc):
                 "        return self.member.attribute_result(String(%s))" % key]
     if a.get("list") or a.get("state") or a.get("text"):
         return None  # (a list of arrays, models or a text: the attribute's own accessors are the sequence)
-    if container in ("records", "ragged", "rows_tuple"):
+    if container in ("ragged", "rows_tuple"):  # ("records" retired: audit w540-p4a)
         return core_form_text(a, doc, container, types)
     if a.get("dtype") in ("text", "TEXT") and not types:
         types = ["str"]
@@ -1460,28 +1460,6 @@ def core_form_text(a, doc, container, types):
                 "        var out = List[List[%s]](capacity=n)" % elem,
                 "        for i in range(n):  # small-loop(the read's rows)",
                 "            out.append(r.%s(String(i)))" % rd,
-                "        return out^"]
-    if container == "records":
-        keys = list(a.get("item_keys") or [])
-        kinds = [types[k % len(types)] if types else "int" for k in range(len(keys))]
-        if len(set(kinds)) > 1 and all(t in MOJO_ITEMS for t in kinds):
-            elem = "Tuple[%s]" % ", ".join(MOJO_ITEMS[t][0] for t in kinds)
-            row = "(%s)" % ", ".join('r.%s(p + %s)' % (MOJO_ITEMS[t][1], json.dumps(k)) for k, t in zip(keys, kinds))
-            ret = "List[%s]" % elem
-        else:
-            one = kinds[0] if kinds and kinds[0] in MOJO_ITEMS else "int"
-            elem = "List[%s]" % MOJO_ITEMS[one][0]
-            row = "[%s]" % ", ".join('r.%s(p + %s)' % (MOJO_ITEMS[one][1], json.dumps(k)) for k in keys)
-            ret = "List[%s]" % elem
-        return ["    def %s(self) raises -> %s:" % (name, ret),
-                '        """%s (Python\'s list of dicts, one per row: each row\'s %s in that order)."""' % (
-                    doc, ", ".join(keys)), read,
-                "        var n = max(r.count(\"\"), 0)",
-                "        var out = %s(capacity=n)" % ret,
-                "        for i in range(n):  # driver-loop: over the records (one per row)",
-                "            var p = String(i) + \".\"",
-                "            var row: %s = %s" % (elem, row),
-                "            out.append(row^)",
                 "        return out^"]
     # ragged: a tuple of tuples, each its own length
     one = types[0] if len(set(types)) == 1 and types[0] in MOJO_ITEMS else "int"

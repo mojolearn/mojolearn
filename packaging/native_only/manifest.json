@@ -15,7 +15,6 @@
       "Cholesky",
       "ConstantKernel",
       "DBSCAN",
-      "DistributedIVFIndex",
       "ElasticNet",
       "Embedding",
       "ExperimentalTwoLevelFeatureFreq",
@@ -56,7 +55,6 @@
       "Nystroem",
       "OrderedRMSE",
       "PCA",
-      "ParallelByteLanguageModelTrainer",
       "QNRegressor",
       "RBF",
       "RBFSampler",
@@ -105,9 +103,6 @@
       "numeric_profile_measured",
       "numeric_profiles",
       "ops",
-      "parallel_ivf",
-      "parallel_neighbors",
-      "parallel_neighbors_reference",
       "preprocessing",
       "resample",
       "runtime_report",
@@ -534,7 +529,6 @@
       "spectral_embedding"
     ],
     "bindings/mojolearn/parallel_training.py": [
-      "ParallelByteLanguageModelTrainer",
       "ordered_sum_gradients"
     ],
     "bindings/mojolearn/parallel_gaussian_process.py": [

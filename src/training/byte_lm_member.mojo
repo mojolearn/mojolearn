@@ -24,13 +24,15 @@ NEW WORDS (the schema packs them; training/byte_lm_schema.mojo packs the tails):
                       checked here, the door's `_optimizer_scalars`), [6] resident (-1 None, 0 False, 1 True),
                       [7] step_result (-1 None, 0 'full', 1 'lean'), [8] the shape tail's word count (0: None, the
                       default shape; else 11: the spec's words, kind then ten shape words), [9] the parameter count
-                      n_total, [10] the data schedule's byte count; the three tails after word 10, in that order, in
-                      the core's packing (core/cluster_member_words.mojo: the float32 parameters two a word, the
-                      schedule's canonical JSON bytes eight a word)
+                      n_total, [10] the data schedule's byte count, [11] the device count of `devices` (0: None),
+                      [12] logical_shards, [13] pool_optimizer (-1 None, 0 False, 1 True), [14] schedule (0
+                      'replica', 1 'model_pool', 2 'offload'); the tails after word 14, in that order, in the core's
+                      packing (core/cluster_member_words.mojo: the float32 parameters two a word, the schedule's
+                      canonical JSON bytes eight a word), then the device indices, one word each
                       THE RESTORES (the named constructors from_checkpoint / from_checkpoint_binary /
                       from_checkpoint_bytes, grammar C56): [6] resident, [8] -1, [9] the form (1 JSON path, 2 binary
-                      path, 3 the JSON checkpoint's bytes), [10] the source's byte count, the source after word 10
-                      (eight bytes a word)
+                      path, 3 the JSON checkpoint's bytes), [10] the source's byte count, [11 .. 14] as above, the
+                      source after word 14 (eight bytes a word), then the device indices
   kind 1 (inference): [1] threaded (0 / 1), [2] threads (-1: None, one per physical core), [3] the shape tail's word
                       count, [4] the parameter count; the two tails after word 4 (the parameters two a word);
                       from_checkpoint(path): [3] -1, [4] the path's byte count, the path after word 4
@@ -92,6 +94,39 @@ the same bodies the Python door calls, so the same bits. A model made by for_inf
 was LanguageModelInference, the CPU library only) runs on either column since 2026-12-17: the host inference dispatch on
 the CPU column, the column's trainer dispatch (its stateless forward and evaluation) on a GPU column. `device="cpu"` on a GPU library and `"gpu"` on the CPU library are the route's refusals (capi/mojolearn_core.h
 LIFETIME: a state belongs to its library).
+
+THE DEVICES (lane w540-p4, NO_DUPLICATES P4, 2026-12-20; the class ParallelByteLanguageModelTrainer is gone, no
+alias). A trainer made with `devices` (a list of device indices; with logical_shards, pool_optimizer and schedule, the
+old class's settings) trains on those devices through ONE training cell (training/cross_vendor_trainer_member.mojo
+`CrossTrainerCell`: the cooperative session that places every device's replica, layer owners and optimizer ranges
+once at its open and keeps them), built ONCE from this trainer's own state at construction (after load_parameters for a
+parameters=None trainer; rebuilt by load_state_dict) and freed with the trainer (`LmTrainerCell.parallel`). The cell is
+the meta unit's code, reached through training/seam_byte_parallel.mojo (core/byte_parallel_words.mojo). The calls:
+  train_step(ids)      ONE signature, the base's: ids int32 (logical_shards * batch, length + 1); shard k is rows
+                       [k * batch, (k + 1) * batch) (contiguous, in row order, equal sizes: the model's batch fixes
+                       each shard). One committed step; `loss` is the ROW-WEIGHTED MEAN of the shard losses in shard
+                       order, sum_k(rows_k * loss_k) / sum_k(rows_k), each product formed on its own before the sum
+                       (`_row_weighted_mean`); the shard losses are `shard_losses_` (an AttributeError in scikit-learn's
+                       words without devices or before the first step). step, completed_steps and next_batch_index are
+                       the committed step; flags and flat_gradients are empty (state_dict / export_gradients read them).
+  train_steps(ids)     one such step per slice of (n_steps, logical_shards * batch, length + 1); losses the per-step
+                       means
+  state_dict()         the base's outputs: THE ONE MODEL's state (every replica holds it after a committed step)
+  export_gradients()   the reduced gradient the last step applied (the ordered sum of the shard gradients)
+  close()              the devices' session closed (and this trainer's own session, if a read opened it)
+  train_step_from, set_lr, shard_gradient, apply_gradient, fold_reset, shard_gradient_fold, fold_add, fold_export,
+  optimizer_ownership, model_ownership: the cell's own methods (queries 41 .. 53), refused in words without devices
+  every other read (evaluate, logits, next_bytes, loss_bits, parameters_sha256, parameters_, step_, the checkpoints,
+  the digests, run_metadata, attention_stage_report) runs on THIS trainer's state after it takes the cell's committed
+  state (`_parallel_sync`: once per committed step or rate change, never per read of an unchanged cell).
+A trainer made without devices pays nothing for this: one compare of its device count per method call.
+ONE DEVICE (audit w540-p4a, item 5). Unlike the estimators' `devices` (core/member_devices.mojo `_one_device`: [0] is
+the ordinary path, the same instructions as None), a trainer's [d] builds the cell: one replica's cooperative session on
+device d, because the settings and methods only a cell serves (logical_shards above 1, schedule 'offload' training in
+less memory than the model, shard_gradient / apply_gradient / the folds of a cross_vendor.Worker's trainer, which the
+old class took as devices=(d,)) have no ordinary form. What it costs against None: each step goes through the session
+(the same kernels) and the first read after a step copies the model back once (`_parallel_sync`). The verify's
+multi-driver check reruns a lane of two logical shards or more with two ranks (core/verify_devices.mojo row 2).
 
 THE GIL: MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was MEMBER_GIL_DOOR. No operation touches CPython; one caller
 per state at a time under the adapter lock, as the Python trainer's own lock; a state's trainer session is a heap cell
@@ -164,14 +199,27 @@ from training.byte_lm_glue_abi import (
     BYTE_LM_ANSWER_LOGITS, BYTE_LM_ANSWER_NEXT,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
+from checks.numerics import identical_mul64  # audit w540-p4a: `_row_weighted_mean`'s pinned products
 from core.byte_lm_format import byte_lm_model_format_is  # lane split-build round 2: moved there, unchanged (untangle-front: then to core/)
+# lane w540-p4 (NO_DUPLICATES P4): LanguageModelTrainer(devices=)'s training cell, through its seam (module note THE
+# DEVICES; the cell's module imports this one back, so never a direct import)
+from training.seam_byte_parallel import byte_parallel_call
+from core.byte_parallel_words import (
+    BP_NEW, BP_FREE, BP_STEP, BP_STATE, BP_GRADIENTS, BP_QUERY, BP_INFO, BP_GATHER, BP_INFO_STEP,
+)
+from core.member_result import member_result_array
 
 comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 comptime LM_KIND_TRAINER = 0
 comptime LM_KIND_INFERENCE = 1
 comptime LM_KIND_CONFIG = 2
-comptime LM_TRAINER_WORDS = 11
+#: lane w540-p4 (NO_DUPLICATES P4): 11 -> 15, the four words of `devices` (module note THE DEVICES)
+comptime LM_TRAINER_WORDS = 15
+comptime LM_W_DEVICES = 11
+comptime LM_W_SHARDS = 12
+comptime LM_W_POOL = 13
+comptime LM_W_SCHEDULE = 14
 comptime LM_INFERENCE_WORDS = 5
 comptime LM_CONFIG_WORDS = 11
 comptime LM_SPEC_WORDS = 11
@@ -202,6 +250,14 @@ comptime LM_Q_INF_NEXT_BYTES = 23
 comptime LM_Q_INF_SHA256 = 24
 comptime LM_Q_CONFIG_DICT = 30
 comptime LM_Q_CONFIG_REGISTRY = 31
+#: lane w540-p4 (NO_DUPLICATES P4): the devices-only methods of a trainer made with `devices`, numbered as the training
+#: cell numbers them (training/cross_vendor_trainer_member.mojo; was ParallelByteLanguageModelTrainer's): 41
+#: train_step_from (gathered by the cell, stepped here), 44 set_lr, 46 shard_gradient, 47 apply_gradient, 48
+#: fold_reset, 49 shard_gradient_fold, 50 fold_add, 51 fold_export, 52 optimizer_ownership, 53 model_ownership
+comptime LM_Q_TRAIN_STEP_FROM = 41
+comptime LM_Q_DEVICES_FIRST = 41
+comptime LM_Q_DEVICES_LAST = 53
+comptime LM_Q_DEVICES_CLOSE = 55
 
 #: the MEMBER dtype of a TEXT block: NUL-ended UTF-8 values as MEMBER_U8 bytes, one row (the reader's text block form:
 #: schema "text_block": true on an attribute; a RESULT output of dtype TEXT, SHARED NEED of lm2-RESULT.md)
@@ -242,9 +298,11 @@ comptime LM_B_PARAMETERS_ATTR = 28
 comptime LM_B_OFFSETS_ATTR = 29
 #: to_dict's ten fields: FAMILY + 30 .. 38 the nine dimensions, FAMILY + 39 chunked_lm_head_v2
 comptime LM_B_DICT = 30
+#: lane w540-p4: `shard_losses_` of a trainer made with devices (float64, one per logical shard of the last step)
+comptime LM_B_SHARD_LOSSES = 40
 #: the SCALARS words live in the last slot (never a FAMILY block)
-comptime LM_B_SCALARS_SLOT = 40
-comptime LM_BLOCKS = 41
+comptime LM_B_SCALARS_SLOT = 41
+comptime LM_BLOCKS = 42
 
 comptime _CAPS = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_STEPS | MEMBER_X_AS_GIVEN
     | MEMBER_IGNORES_Y | MEMBER_GIL_FREE)
@@ -371,6 +429,18 @@ struct LmTrainerCell(Movable):
     # lane lm2b: run_metadata's four library keys (binding_file, binding_sha256, source_sha256, source_scope) as JSON
     # values, computed at the first run_metadata and kept, as the door keeps its `_runtime` (one hash per trainer)
     var library: List[String]
+    # lane w540-p4 (module note THE DEVICES): `devices` as admitted (empty: None, the ordinary trainer), the old
+    # class's settings, the training cell's address (0 until built), the cell's committed step this trainer's own state
+    # last took (`_parallel_sync`; -1 never) with a flag for a rate changed since, and the last step's shard losses
+    var devices: List[Int]
+    var logical_shards: Int
+    var pool: Int
+    var schedule: Int
+    var parallel: Int
+    var synced_step: Int
+    var rate_changed: Bool
+    var shard_losses: List[Float64]
+    var has_shard_losses: Bool
 
     def __init__(out self, var core: ByteCoreTrainer, var shape: ByteShape):
         self.core = core^
@@ -383,6 +453,15 @@ struct LmTrainerCell(Movable):
         self.grads = List[Float32]()
         self.awaiting = False
         self.library = List[String]()
+        self.devices = List[Int]()
+        self.logical_shards = 1
+        self.pool = -1
+        self.schedule = 0
+        self.parallel = 0
+        self.synced_step = -1
+        self.rate_changed = False
+        self.shard_losses = List[Float64]()
+        self.has_shard_losses = False
 
 
 struct LmInferenceCell(Movable):
@@ -505,8 +584,12 @@ def byte_lm_trainer_state_copy(state_word: Int) raises -> ByteCoreData:
     arrays are copied once each. Lane w57-trainer (2026-12-13): this is training/cross_vendor_trainer_member.mojo
     `cross_lm_state_copy`'s body, moved here word for word (it read this module's cell through `_trainer`, which made
     the CrossVendor family's unit compile this whole member); that function now asks for it through
-    training/seam_byte_lm_state.mojo, once per ParallelByteLanguageModelTrainer or Worker built from a trainer state."""
+    training/seam_byte_lm_state.mojo, once per devices training cell (lane w540-p4: was a
+    ParallelByteLanguageModelTrainer) or Worker built from a trainer state. A trainer made with devices answers the
+    cell's committed state (`_parallel_sync` first)."""
     var c = _trainer(state_word)
+    if c[].parallel != 0:
+        _parallel_sync(state_word)
     byte_core_require_live(c[].core)
     var n = c[].core.data.n_total
     var tensors = c[].core.data.n_tensors
@@ -539,6 +622,9 @@ def _free(state: Int):
     var cell = _CellPtr(unsafe_from_address=state)
     if cell[].kind == LM_KIND_TRAINER:
         var owner = _TrainerPtr(unsafe_from_address=cell[].address)
+        if owner[].parallel != 0:
+            _parallel_free(owner[].parallel)  # lane w540-p4: the devices' training cell goes with the trainer
+            owner[].parallel = 0
         owner.unsafe_deinit_pointee()
         owner.free()
     elif cell[].kind == LM_KIND_INFERENCE:
@@ -617,14 +703,23 @@ def _restore_trainer(call: _CallPtr, w: _F64P, count: Int) raises -> Int:
     # the door's order (bindings/byte_lm_trainer_native_door.mojo `byte_lm_checkpoint`: read, unpack, then
     # `_construction_options`); training/byte_lm_schema.mojo `byte_lm_late_option_hook` packs it
     var resident = Int(w[6])
+    # lane w540-p4: the devices words and their tail after the source (module note THE DEVICES), read and admitted
+    # before the file: the restored trainer is then placed on them (`_parallel_settings`, `_parallel_build`)
+    var n_devices = Int(w[LM_W_DEVICES])
+    if n_bytes < 0 or n_devices < 0 or count != LM_TRAINER_WORDS + member_words_byte_slots(n_bytes) + n_devices:
+        raise Error("member ABI: a byte-LM restore's NEW words do not hold its source")
+    var devices = _device_tail(w, LM_TRAINER_WORDS + member_words_byte_slots(n_bytes), n_devices)
+    _parallel_admit(devices, Int(w[LM_W_SHARDS]), Int(w[LM_W_POOL]), Int(w[LM_W_SCHEDULE]), resident, -1)
+    var state = 0
     if form == 3:
-        if count != LM_TRAINER_WORDS + member_words_byte_slots(n_bytes) or n_bytes < 0:
-            raise Error("member ABI: a byte-LM restore's NEW words do not hold its source")
-        return byte_lm_trainer_from_checkpoint_bytes(Int(w) + 8 * LM_TRAINER_WORDS, n_bytes, resident, call[].route)
-    var path = _source(w, count, LM_TRAINER_WORDS, n_bytes)
-    if form != 1 and form != 2:
-        raise Error("member ABI: unknown byte-LM restore form " + String(form))
-    return byte_lm_trainer_from_checkpoint(path, form == 2, resident, call[].route)
+        state = byte_lm_trainer_from_checkpoint_bytes(Int(w) + 8 * LM_TRAINER_WORDS, n_bytes, resident, call[].route)
+    else:
+        var path = _source(w, LM_TRAINER_WORDS + member_words_byte_slots(n_bytes), LM_TRAINER_WORDS, n_bytes)
+        if form != 1 and form != 2:
+            raise Error("member ABI: unknown byte-LM restore form " + String(form))
+        state = byte_lm_trainer_from_checkpoint(path, form == 2, resident, call[].route)
+    _parallel_settings(state, devices^, w)
+    return state
 
 
 def _new_trainer(call: _CallPtr) raises -> Int:
@@ -643,9 +738,13 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     # load_parameters, query 14, the construction's second call): no parameter tail
     var awaiting = n == -1
     var slots = 0 if awaiting else member_words_f32_slots(n)
-    if (shape_count < 0 or n < -1 or schedule_count < 0 or count != LM_TRAINER_WORDS + shape_count + slots
-            + member_words_byte_slots(schedule_count)):
+    var n_devices = Int(w[LM_W_DEVICES])  # lane w540-p4: the device indices are the last tail
+    if (shape_count < 0 or n < -1 or schedule_count < 0 or n_devices < 0 or count != LM_TRAINER_WORDS + shape_count
+            + slots + member_words_byte_slots(schedule_count) + n_devices):
         raise Error("member ABI: a LanguageModelTrainer member's NEW tails do not add up to its words")
+    var devices = _device_tail(w, LM_TRAINER_WORDS + shape_count + slots + member_words_byte_slots(schedule_count),
+                               n_devices)
+    _parallel_admit(devices, Int(w[LM_W_SHARDS]), Int(w[LM_W_POOL]), Int(w[LM_W_SCHEDULE]), resident, step_result)
     var lean = byte_lm_options_check(resident, step_result)
     var shape = _spec_shape(w, shape_count, LM_TRAINER_WORDS)
     var total = shape.n_total()
@@ -681,7 +780,9 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     var core = ByteCoreTrainer(data^, byte_lm_route_entries(call[].route), resident, lean)
     var cell = LmTrainerCell(core^, shape^)
     cell.awaiting = awaiting
-    return byte_lm_trainer_state(cell^)
+    var state = byte_lm_trainer_state(cell^)
+    _parallel_settings(state, devices^, w)
+    return state
 
 
 def _gpu_thread_options(threaded: Int, threads: Int) raises:
@@ -820,13 +921,28 @@ def _ids_into(x: MemberMatrix, rows: Int, cols: Int, mut dst: List[Int32]) -> Bo
                             _I32P(unsafe_from_address=Int(dst.unsafe_ptr())))
 
 
-def _train_ids(x: MemberMatrix, steps_call: Bool, shape: ByteShape, mut scratch: List[Int32]) raises -> Tuple[Int, Int]:
-    """The door's `_ids` / `_ids_steps`: int32 ids of exactly (batch, length + 1), or (n_steps, batch, length + 1)
+def _devices_rows_words(shards: Int, batch: Int) -> String:
+    """The devices' part of an ids refusal (built only when refusing): a step's rows and each shard's."""
+    if shards <= 0:
+        return String("")
+    return (String(": with devices a step holds logical_shards (") + String(shards) + ") * batch (" + String(batch)
+            + ") rows, shard k the rows k * batch to (k + 1) * batch")
+
+
+def _train_ids(x: MemberMatrix, steps_call: Bool, shape: ByteShape, mut scratch: List[Int32],
+               shards: Int) raises -> Tuple[Int, Int]:
+    """The door's `_ids` / `_ids_steps`: int32 ids of exactly (rows, length + 1), or (n_steps, rows, length + 1)
     for train_steps; refused in its words. Dense int32 ids are read IN PLACE (the door copies them; the core reads
-    them during the call only); any other layout is copied once into the cell's scratch. Returns (address, n_steps)."""
+    them during the call only); any other layout is copied once into the cell's scratch. Returns (address, n_steps).
+    `rows` is the model's batch, or logical_shards * batch for a trainer made with devices (`shards` > 0; 0 without),
+    whose refusal says so (audit w540-p4a: the ONE ids admission of both; the lane's `_parallel_ids` was a second copy
+    of this body; one multiply more per call). A
+    strided, Fortran-order or stride-0 caller array reaches here already admitted at the C boundary
+    (capi/mojolearn_core_capi.mojo `_strided_in`, core/admission_array.mojo: by pointer when C-dense, else ONE C-order
+    copy; a column-major view keeps MEMBER_LAYOUT_COLUMN_MAJOR, which `_ids_into` reads), so no layout is misread."""
     if (x.dtype & MEMBER_DTYPE_MASK) != MEMBER_I32 or x.home != MEMBER_HOME_HOST or not x.given():
         raise Error("TypeError: Byte-LM ids must be a int32 array (a NumPy array, an array.array or a mojolearn Array)")
-    var rows = shape.batch()
+    var rows = shape.batch() * max(shards, 1)
     var cols = shape.length() + 1
     var n_steps = 1
     if steps_call:
@@ -834,10 +950,11 @@ def _train_ids(x: MemberMatrix, steps_call: Bool, shape: ByteShape, mut scratch:
         # `x.steps` (which a caller of rank-2 form leaves 0) is not read
         if x.cols != rows * cols or x.rows < 1 or x.rows > BYTE_CORE_MAX_STEP:
             raise Error("ValueError: Byte-LM train_steps ids requires shape (n_steps, " + String(rows) + ", "
-                        + String(cols) + ") with n_steps >= 1")
+                        + String(cols) + ") with n_steps >= 1" + _devices_rows_words(shards, shape.batch()))
         n_steps = x.rows
     elif x.rows != rows or x.cols != cols or x.steps > 1:
-        raise Error("ValueError: Byte-LM ids requires finite shape (" + String(rows) + ", " + String(cols) + ")")
+        raise Error("ValueError: Byte-LM ids requires finite shape (" + String(rows) + ", " + String(cols) + ")"
+                    + _devices_rows_words(shards, shape.batch()))
     var width = rows * cols if steps_call else cols
     if (x.dtype & 256) == 0 and x.stride == width and x.offset == 0:
         return (x.data, n_steps)
@@ -856,6 +973,280 @@ def _token_refusal(error: Error, vocab: Int) -> Error:
     # the door's ladder answers a bare core text as ValueError (the host session's "byte LM: token id outside
     # [0, vocab)"); a refusal of the C library names its class first
     return byte_value_error(error)
+
+
+# ================================================================ THE DEVICES (lane w540-p4, NO_DUPLICATES P4)
+#
+# A trainer made with `devices` (module note THE DEVICES): its training cell is built once and kept; every function
+# here runs only for such a trainer (a trainer without devices reaches none of them: one compare of its device count).
+
+def _device_tail(w: _F64P, first: Int, count: Int) raises -> List[Int]:
+    """The device indices packed after the tails (training/byte_lm_schema.mojo `_devices_words`): whole, nonnegative.
+    Distinctness is the training cell's check (its words), as the old class's."""
+    var out = List[Int](capacity=max(count, 0))
+    for i in range(count):  # small-loop(the trainer's device indices, once per construction)
+        var value = w[first + i]
+        var index = Int(value)
+        if Float64(index) != value or index < 0:
+            raise Error("ValueError: devices must be distinct nonnegative integer indices")
+        out.append(index)
+    return out^
+
+
+def _parallel_admit(devices: List[Int], shards: Int, pool: Int, schedule: Int, resident: Int,
+                    step_result: Int) raises:
+    """The settings' cross rules, refused in words, never ignored: logical_shards, pool_optimizer and schedule exist
+    with devices only; with devices the training state stays on the devices between steps (resident=False refused) and
+    a step answers no pre-update gradient (step_result='full' refused: export_gradients reads the reduced one). The
+    old class's own rules (counts, the pooled-optimizer rule, the model-pool rule) are the cell's, at its build."""
+    if len(devices) == 0:
+        if shards != 1 or pool != -1 or schedule != 0:
+            raise Error("ValueError: logical_shards, pool_optimizer and schedule apply with devices only: pass "
+                        + "devices=[...] to train on several devices")
+        return
+    if resident == 0:
+        raise Error("ValueError: resident=False is not served with devices: the devices keep the training state "
+                    + "between steps")
+    if step_result == 0:
+        raise Error("ValueError: step_result='full' is not served with devices: export_gradients() returns the "
+                    + "reduced gradient of the last step")
+
+
+def _parallel_settings(state: Int, var devices: List[Int], w: _F64P) raises:
+    """Keep a new trainer's devices settings and build its training cell once (a parameters=None trainer builds it
+    after load_parameters). A refused build frees the new state and raises in the cell's words (the old class's
+    construction refusals: the shard count, the device indices, the pooled optimizer, the model pool)."""
+    if len(devices) == 0:
+        return
+    var c = _trainer(state)
+    c[].devices = devices^
+    c[].logical_shards = Int(w[LM_W_SHARDS])
+    c[].pool = Int(w[LM_W_POOL])
+    c[].schedule = Int(w[LM_W_SCHEDULE])
+    if c[].awaiting:
+        return
+    try:
+        _parallel_build(state)
+    except error:
+        _free(state)
+        raise error^
+
+
+def _parallel_build(state: Int) raises:
+    """The training cell from this trainer's own state (one copy of it, as the old class's construction made), on its
+    devices with its settings. Its session places nothing until the first call that needs it."""
+    var c = _trainer(state)
+    var words: List[Int] = [BP_NEW, state, c[].logical_shards, 1 if c[].pool >= 0 else 0, 1 if c[].pool == 1 else 0,
+                            c[].schedule, len(c[].devices)]
+    for i in range(len(c[].devices)):  # small-loop(the trainer's device indices, once per build)
+        words.append(c[].devices[i])
+    c[].parallel = byte_parallel_call(words)
+    c[].synced_step = c[].core.data.completed
+    c[].rate_changed = False
+    c[].has_shard_losses = False
+
+
+def _parallel_rebuild(state: Int) raises:
+    """load_state_dict / load_parameters of a trainer made with devices: the old cell freed, a new one built from the
+    replacement state (its session reopens at the next call)."""
+    var c = _trainer(state)
+    if c[].parallel != 0:
+        _parallel_free(c[].parallel)
+        c[].parallel = 0
+    _parallel_build(state)
+
+
+def _parallel_free(cell: Int):
+    """The training cell freed (its sessions closed quietly). Never raises."""
+    try:
+        var words: List[Int] = [BP_FREE, cell]
+        _ = byte_parallel_call(words)
+    except:
+        pass
+
+
+def _parallel_cell(c: _TrainerPtr) raises -> Int:
+    if c[].parallel == 0:
+        if c[].awaiting:
+            raise Error(_awaiting_text())
+        raise Error("RuntimeError: mojolearn core: this LanguageModelTrainer holds no devices training cell")
+    return c[].parallel
+
+
+def byte_lm_parallel_cell_of(state: Int) raises -> Int:
+    """The training cell of a trainer made with devices (training/seam_byte_lm_state.mojo `byte_lm_parallel_cell`: a
+    cross_vendor.Worker's `trainer`, state_hash(trainer=); was a ParallelByteLanguageModelTrainer's cell)."""
+    var c = _trainer(state)
+    if c[].parallel == 0:
+        raise Error("ValueError: cross_vendor: trainer must be a LanguageModelTrainer made with devices; Python "
+                    + "trainer protocols are not accepted")
+    return c[].parallel
+
+
+def _parallel_sync(state: Int) raises:
+    """THIS trainer's own state takes the training cell's committed state (state_dict's export of the one model, then
+    the trainer's load_state_dict of it), so every read that runs on it (module note THE DEVICES) answers the model the
+    devices trained. Once per committed step or rate change: an unchanged cell costs one word read."""
+    var c = _trainer(state)
+    if c[].parallel == 0:
+        return
+    var cell = c[].parallel
+    var info: List[Int] = [BP_INFO, cell, BP_INFO_STEP]
+    var step = byte_parallel_call(info)
+    if step == c[].synced_step and not c[].rate_changed:
+        return
+    var n = c[].core.data.n_total
+    var nt = c[].core.data.n_tensors
+    var p = List[Float32](length=n, fill=0.0)
+    var m = List[Float32](length=n, fill=0.0)
+    var v = List[Float32](length=n, fill=0.0)
+    var f = List[Int32](length=nt, fill=0)
+    var text = List[UInt8]()
+    var words: List[Int] = [BP_STATE, cell, Int(p.unsafe_ptr()), Int(m.unsafe_ptr()), Int(v.unsafe_ptr()),
+                            Int(f.unsafe_ptr()), Int(UnsafePointer(to=text))]
+    _ = byte_parallel_call(words)
+    byte_lm_trainer_load_state(state, _text_of_bytes(text), MemberMatrix(Int(p.unsafe_ptr()), n, 1, MEMBER_F32),
+                               MemberMatrix(Int(m.unsafe_ptr()), n, 1, MEMBER_F32),
+                               MemberMatrix(Int(v.unsafe_ptr()), n, 1, MEMBER_F32),
+                               MemberMatrix(Int(f.unsafe_ptr()), nt, 1, MEMBER_I32))
+    # read through their addresses above (AGENTS.md part 6)
+    _ = len(p)
+    _ = len(m)
+    _ = len(v)
+    _ = len(f)
+    _ = len(text)
+    c[].synced_step = step
+    c[].rate_changed = False
+
+
+def _row_weighted_mean(losses: List[Float64], rows_each: Int) -> Float64:
+    """THE ONE LOSS of a step with devices (module note THE DEVICES): sum_k(rows_k * loss_k) / sum_k(rows_k) over the
+    shards in shard order (every shard holds the model's batch rows, so rows_k = rows_each). Each product is formed
+    into its own word before it is added, in a fixed order with no fused multiply-add: the same bits on every column.
+    Worked: two shards of one row each with shard losses a and b answer (1 * a + 1 * b) / 2."""
+    var total = Float64(0.0)
+    var rows = Float64(0.0)
+    for k in range(len(losses)):  # small-loop(the step's logical shards)
+        # audit w540-p4a: the product PINNED (checks/numerics.mojo `identical_mul64`: no code generator fuses it into
+        # the add below), so x86-64 and Arm hosts answer the same bits; a plain `*` was only a separate word by hope
+        var product = identical_mul64(Float64(rows_each), losses[k])
+        total = total + product
+        rows = rows + Float64(rows_each)
+    return total / rows
+
+
+def _parallel_ids(c: _TrainerPtr, x: MemberMatrix, steps_call: Bool) raises -> Tuple[Int, Int]:
+    """train_step's ids with devices: int32 of exactly (logical_shards * batch, length + 1) (train_steps: (n_steps,
+    logical_shards * batch, length + 1)), refused in words; dense int32 read in place, else copied once into the
+    cell's scratch. Returns (address, n_steps). The one ids admission (`_train_ids`) with the devices' row count."""
+    return _train_ids(x, steps_call, c[].shape, c[].ids, c[].logical_shards)
+
+
+def _parallel_steps(c: _TrainerPtr, base: Int, n_steps: Int, steps_call: Bool) raises -> Tuple[Float64, Int]:
+    """`n_steps` committed steps on the devices over the rows at `base` (each step's logical_shards * batch rows in
+    row order); the shard losses kept (`shard_losses_`), train_steps' per-step losses in its block. (loss, step)."""
+    var cell = _parallel_cell(c)
+    var shards = c[].logical_shards
+    var batch = c[].shape.batch()
+    var cells = shards * batch * (c[].shape.length() + 1)
+    c[].shard_losses.resize(shards, 0.0)
+    var loss_address = 0
+    if steps_call:
+        loss_address = c[].blocks.sized(LM_B_LOSSES, n_steps, 0, MEMBER_F32, 4)
+    var committed = 0
+    var loss = Float64(0.0)
+    for k in range(n_steps):  # driver-loop: over train_steps' steps (each one committed step on every device)
+        var words: List[Int] = [BP_STEP, cell, base + k * cells * 4, Int(c[].shard_losses.unsafe_ptr())]
+        try:
+            committed = byte_parallel_call(words)
+        except error:
+            raise _token_refusal(error, c[].shape.vocab())
+        loss = _row_weighted_mean(c[].shard_losses, batch)
+        if steps_call:
+            _F32P(unsafe_from_address=loss_address)[k] = Float32(loss)
+    c[].has_shard_losses = True
+    return (loss, committed)
+
+
+def _parallel_train(state: Int, call: _CallPtr, steps_call: Bool) raises -> Float64:
+    """train_step / train_steps with devices (module note THE DEVICES): the base's outputs, ONE loss a step."""
+    var c = _trainer(state)
+    var admitted = _parallel_ids(c, call[].x, steps_call)
+    var stepped = _parallel_steps(c, admitted[0], admitted[1], steps_call)
+    c[].blocks.scalar_f64(LM_B_LOSS, stepped[0])
+    c[].blocks.scalar_i64(LM_B_STEP, stepped[1])
+    c[].blocks.scalar_i64(LM_B_COMPLETED, stepped[1])
+    c[].blocks.scalar_i64(LM_B_NEXT_INDEX, stepped[1])
+    c[].blocks.empty(LM_B_FLAGS, MEMBER_I32)
+    c[].blocks.empty(LM_B_FLAT, MEMBER_F32)
+    return stepped[0]
+
+
+def _parallel_train_from(state: Int, call: _CallPtr) raises:
+    """train_step_from(batches, steps) with devices: the cell gathers one batch per logical shard (steps[k]), then one
+    committed step as train_step's; RESULT fields loss (the row-weighted mean) and completed_steps."""
+    var c = _trainer(state)
+    var cell = _parallel_cell(c)
+    var gather: List[Int] = [BP_GATHER, cell, Int(call)]
+    var base = byte_parallel_call(gather)
+    var stepped = _parallel_steps(c, base, 1, False)
+    var loss = List[Float64](length=1, fill=stepped[0])
+    var step = List[Int64](length=1, fill=Int64(stepped[1]))
+    var sink = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=call[].result_sink)
+    sink[].append(member_result_array(String("loss"), MemberMatrix(Int(loss.unsafe_ptr()), 1, 1, MEMBER_F64), 0))
+    sink[].append(member_result_array(String("completed_steps"), MemberMatrix(Int(step.unsafe_ptr()), 1, 1,
+                                                                            MEMBER_I64), 0))
+    _ = len(loss)
+    _ = len(step)
+
+
+def _parallel_query(state: Int, call: _CallPtr, query: Int) raises -> Tuple[Bool, Float64]:
+    """A method of a trainer made with devices (module note THE DEVICES): (True, value) when answered here; (False, 0)
+    when the ordinary method runs next (on this trainer's state, synced first, or a load that rebuilds the cell)."""
+    var c = _trainer(state)
+    if query == LM_Q_TRAIN_STEP:
+        return (True, _parallel_train(state, call, False))
+    if query == LM_Q_TRAIN_STEPS:
+        return (True, _parallel_train(state, call, True))
+    if query == LM_Q_EXPORT_GRADIENTS:
+        var cell = _parallel_cell(c)
+        var flat = c[].blocks.sized(LM_B_FLAT, c[].core.data.n_total, 0, MEMBER_F32, 4)
+        var words: List[Int] = [BP_GRADIENTS, cell, flat]
+        _ = byte_parallel_call(words)
+        return (True, 0.0)
+    if query == LM_Q_EXPORT_STATE:
+        var cell = _parallel_cell(c)
+        var n = c[].core.data.n_total
+        var nt = c[].core.data.n_tensors
+        var p = c[].blocks.sized(LM_B_PARAMETERS, n, 0, MEMBER_F32, 4)
+        var m = c[].blocks.sized(LM_B_M, n, 0, MEMBER_F32, 4)
+        var v = c[].blocks.sized(LM_B_V, n, 0, MEMBER_F32, 4)
+        var f = c[].blocks.sized(LM_B_STATE_FLAGS, nt, 0, MEMBER_I32, 4)
+        var text = List[UInt8]()
+        var words: List[Int] = [BP_STATE, cell, p, m, v, f, Int(UnsafePointer(to=text))]
+        _ = byte_parallel_call(words)
+        c[].blocks.bytes_text(LM_B_STATE_TEXT, text)
+        return (True, 0.0)
+    if query == LM_Q_CLOSE:
+        if c[].parallel != 0:
+            var words: List[Int] = [BP_QUERY, c[].parallel, Int(call), LM_Q_DEVICES_CLOSE]
+            _ = byte_parallel_call(words)
+        byte_core_suspend(c[].core)
+        return (True, 0.0)
+    if query == LM_Q_LOAD_STATE or query == LM_Q_LOAD_PARAMETERS:
+        return (False, 0.0)  # the ordinary load, then `_parallel_rebuild` (`_trainer_query`)
+    if query == LM_Q_TRAIN_STEP_FROM:
+        _parallel_train_from(state, call)
+        return (True, 0.0)
+    if query >= LM_Q_DEVICES_FIRST and query <= LM_Q_DEVICES_LAST:
+        var cell = _parallel_cell(c)
+        var words: List[Int] = [BP_QUERY, cell, Int(call), query]
+        _ = byte_parallel_call(words)
+        if query == 44:
+            c[].rate_changed = True  # set_lr: the next read takes the new rate
+        return (True, 0.0)
+    _parallel_sync(state)
+    return (False, 0.0)
 
 
 # ================================================================ the trainer's methods
@@ -895,7 +1286,7 @@ def _train(state: Int, call: _CallPtr, train: Bool, steps_call: Bool) raises -> 
     """train_step / train_steps / evaluate: one native call (the door's `byte_lm_train_step`, `_run_resident`,
     `_run_stateless`, `_run_steps`)."""
     var c = _trainer(state)
-    var admitted = _train_ids(call[].x, steps_call, c[].shape, c[].ids)
+    var admitted = _train_ids(call[].x, steps_call, c[].shape, c[].ids, 0)
     var tokens = admitted[0]
     var n_steps = admitted[1]
     var vocab = c[].shape.vocab()
@@ -1349,6 +1740,11 @@ def _text_of_bytes(bytes: List[UInt8]) -> String:
 
 def _trainer_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     var c = _trainer(state)
+    if len(c[].devices) > 0:
+        # lane w540-p4: a trainer made with devices (module note THE DEVICES); one compare for every other trainer
+        var answered = _parallel_query(state, call, query)
+        if answered[0]:
+            return answered[1]
     if query == LM_Q_TRAIN_STEP:
         return _train(state, call, True, False)
     if query == LM_Q_TRAIN_STEPS:
@@ -1375,8 +1771,12 @@ def _trainer_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         for i in range(4):  # small-loop(the four state arrays of the method's array block)
             views.append(_admit_array(call, i, names[i]))
         byte_lm_trainer_load_state(state, _admit_text(call, 0, "state"), views[0], views[1], views[2], views[3])
+        if len(c[].devices) > 0:
+            _parallel_rebuild(state)  # lane w540-p4: the devices train the replacement state
     elif query == LM_Q_LOAD_PARAMETERS:
         byte_lm_trainer_load_parameters(state, call)
+        if len(c[].devices) > 0:
+            _parallel_rebuild(state)  # lane w540-p4: a parameters=None trainer's cell is built now, once
     elif query == LM_Q_INF_LOSS_BITS:
         # loss_bits (2026-12-17, moved from LanguageModelInference): evaluate's float32 loss as its IEEE-754 bits
         var loss = Float32(_train(state, call, False, False))
@@ -1404,6 +1804,10 @@ def _trainer_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=call[].result_sink)[].append(
             ResultArray(String("sha256"), MEMBER_U8, 1, count, 0, bytes^))
     else:
+        if query >= LM_Q_DEVICES_FIRST and query <= LM_Q_DEVICES_LAST:
+            # lane w540-p4: train_step_from, set_lr, shard_gradient, apply_gradient, the fold and ownership methods
+            raise Error("ValueError: this method trains on devices: make the LanguageModelTrainer with devices=[...] "
+                        + "to call it")
         raise Error("AttributeError: LanguageModelTrainer has no query " + String(query))
     return 0.0
 
@@ -2028,7 +2432,12 @@ def _scalars(state: Int) raises -> List[Float64]:
     var out = List[Float64]()
     if cell[].kind == LM_KIND_TRAINER:
         var c = _TrainerPtr(unsafe_from_address=cell[].address)
-        out.append(Float64(c[].core.data.completed))
+        if c[].parallel != 0:
+            # lane w540-p4: step_ of a trainer made with devices is its training cell's committed step
+            var info: List[Int] = [BP_INFO, c[].parallel, BP_INFO_STEP]
+            out.append(Float64(byte_parallel_call(info)))
+        else:
+            out.append(Float64(c[].core.data.completed))
         out.append(Float64(c[].core.data.n_total))
         out.append(Float64(c[].core.data.n_tensors))
     elif cell[].kind == LM_KIND_INFERENCE:
@@ -2070,8 +2479,18 @@ def _attribute_blocks(state: Int, block: Int) raises:
     var kind = cell[].kind
     if kind == LM_KIND_TRAINER:
         var c = _TrainerPtr(unsafe_from_address=cell[].address)
-        if block == LM_B_PARAMETERS_ATTR:
+        if block == LM_B_SHARD_LOSSES:
+            # lane w540-p4: the last step's shard losses of a trainer made with devices (module note THE DEVICES)
+            if len(c[].devices) == 0 or not c[].has_shard_losses:
+                raise Error("AttributeError: 'LanguageModelTrainer' object has no attribute 'shard_losses_'")
+            var count = len(c[].shard_losses)
+            var base = c[].blocks.sized(LM_B_SHARD_LOSSES, count, 0, MEMBER_F64, 8)
+            for k in range(count):  # small-loop(the last step's logical shards)
+                _F64P(unsafe_from_address=base)[k] = c[].shard_losses[k]
+        elif block == LM_B_PARAMETERS_ATTR:
             _require_given(state)
+            if c[].parallel != 0:
+                _parallel_sync(state)  # lane w540-p4: the model the devices trained
             _parameters_attribute(c[])
         elif block == LM_B_SCHEDULE:
             var texts: List[String] = [c[].core.data.schedule.copy()]
@@ -2146,7 +2565,7 @@ def _is_attribute_block(index: Int) -> Bool:
     exported as its call left it."""
     return (index == LM_B_SCHEDULE or index == LM_B_PROFILE or index == LM_B_WEIGHT_FORMAT
             or index == LM_B_NATIVE_SHAPE or (index >= LM_B_NAMES and index <= LM_B_SHAPE_ENDS) or index == LM_B_SPEC
-            or index == LM_B_PARAMETERS_ATTR or index == LM_B_OFFSETS_ATTR)
+            or index == LM_B_PARAMETERS_ATTR or index == LM_B_OFFSETS_ATTR or index == LM_B_SHARD_LOSSES)
 
 
 def _export(state: Int, call: _CallPtr) raises:
@@ -2267,6 +2686,8 @@ def byte_lm_member_digest(state: Int, training: Bool) raises -> String:
     if cell[].kind != LM_KIND_TRAINER:
         raise Error("AttributeError: 'LanguageModelConfig' object has no attribute 'digest_'")
     var c = _TrainerPtr(unsafe_from_address=cell[].address)
+    if c[].parallel != 0:
+        _parallel_sync(state)  # lane w540-p4: a trainer made with devices digests the model the devices trained
     if c[].core.data.mode != 1:
         raise Error("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so a "
                     + "fast model has no digest")
@@ -2347,6 +2768,8 @@ def byte_lm_model_save(state: Int) raises -> List[UInt8]:
     checkpoint.v1"): `mojolearn_model_save` and the data form of save_checkpoint."""
     var c = _trainer(state)
     _require_given(state)
+    if c[].parallel != 0:
+        _parallel_sync(state)  # lane w540-p4: the model the devices trained (a no-op when already taken)
     byte_json_size_check(c[].shape)
     var a = _snapshot_addresses(c[])
     return byte_json_checkpoint_bytes(c[].core.data, c[].shape, a[0], a[1], a[2], a[3])
@@ -2361,6 +2784,8 @@ def byte_lm_trainer_export_checkpoint(state: Int, path: String) raises:
 def byte_lm_trainer_export_checkpoint_binary(state: Int, path: String) raises -> String:
     """`export_checkpoint_binary(path)`: the streamed binary archive, written atomically; its SHA-256."""
     var c = _trainer(state)
+    if c[].parallel != 0:
+        _parallel_sync(state)  # lane w540-p4: the model the devices trained (a no-op when already taken)
     var a = _snapshot_addresses(c[])
     return byte_binary_checkpoint_write(path, c[].core.data, c[].shape, a[0], a[1], a[2], a[3])
 

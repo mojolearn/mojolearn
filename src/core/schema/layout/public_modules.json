@@ -530,13 +530,6 @@
     "PLSRegression": [
       "cross_decomposition"
     ],
-    "ParallelByteLanguageModelTrainer": [
-      "parallel_training"
-    ],
-    "ParallelCausalLM": [
-      "models",
-      "models.parallel_causal_lm"
-    ],
     "ParameterGrid": [
       "model_selection"
     ],

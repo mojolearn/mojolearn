@@ -71,9 +71,11 @@ from core.sha256 import Sha256
 from core.result_store import ResultArray
 from core.fn_entry_kit import FN_F32, FN_SHAPE_WORDS, fn_item_bytes, field_bytes, field_vector, field_text, fields_mint
 from core.member_state_entry import member_state_find
-from core.member_families import MEMBER_FAMILY_CROSS_VENDOR
-from training.cross_vendor_member import cross_vendor_slot
-from training.cross_vendor_trainer_member import CROSS_KIND_TRAINER, cross_trainer, cross_trainer_open
+from core.member_families import MEMBER_FAMILY_LM_BYTE
+# lane w540-p4 (NO_DUPLICATES P4): state_hash(trainer=) takes a LanguageModelTrainer made with devices; its training
+# cell is asked of the LmByte member through its seam (was a ParallelByteLanguageModelTrainer state of family 77)
+from training.seam_byte_lm_state import byte_lm_parallel_cell
+from training.cross_vendor_trainer_member import cross_trainer, cross_trainer_open
 from parallel.parallel_byte_native_run import parallel_session_export
 from training.cross_vendor_trainer_member import _classed
 from training.ordered_gradient_sum_host import ordered_gradient_sum_cpu, _ogs_refuse_nonfinite
@@ -93,9 +95,10 @@ comptime CV_FN_INTS = 20
 comptime CV_FN_FLOATS = 0
 #: The operation list a later tool reads to generate adapters (code, public name, the float words' parameters).
 comptime CV_FN_OPERATIONS = "0 cross_vendor.ordered_fold -; 2 cross_vendor.state_hash -; 4 parallel_training.ordered_sum_gradients -"
-#: the door's refusal of anything but a ParallelByteLanguageModelTrainer (bindings/cross_vendor_native_door.mojo:873;
-#: its unprefixed door error is a ValueError)
-comptime _TRAINER_TEXT = "ValueError: cross_vendor: trainer must be an exact ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted"
+#: the door's refusal of anything but the multi-device trainer (bindings/cross_vendor_native_door.mojo:873; its
+#: unprefixed door error is a ValueError); lane w540-p4: that trainer is LanguageModelTrainer(devices=), the same words
+#: as training/byte_lm_member.mojo `byte_lm_parallel_cell_of`
+comptime _TRAINER_TEXT = "ValueError: cross_vendor: trainer must be a LanguageModelTrainer made with devices; Python trainer protocols are not accepted"
 
 # address slots
 comptime _A_LIST = 0
@@ -242,12 +245,9 @@ def _trainer_state_hash(q: _IntP) raises -> Int:
     if handle <= 0:
         raise Error(_TRAINER_TEXT)
     var entry = member_state_find(handle)
-    if entry[].family != MEMBER_FAMILY_CROSS_VENDOR:
+    if entry[].family != MEMBER_FAMILY_LM_BYTE:
         raise Error(_TRAINER_TEXT)
-    var slot = cross_vendor_slot(entry[].state)
-    if slot[].kind != CROSS_KIND_TRAINER:
-        raise Error(_TRAINER_TEXT)
-    var c = cross_trainer(slot[].cell)
+    var c = cross_trainer(byte_lm_parallel_cell(entry[].state))
     var n = c[].session.n_total
     var nt = c[].session.n_tensors
     if len(c[].export_p) != n:
