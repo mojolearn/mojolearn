@@ -80,8 +80,10 @@ def _bootstrap_theta_owners(
     map_tpb: Int,
     plan: DevicePlan,
     count: Int,
+    batch: Int = 0,
 ) raises:
-    """Contiguous global replicate ranges on owners, bytes copied into place."""
+    """Contiguous global replicate ranges on owners, bytes copied into place. `batch` (lane w602a): each owner's
+    sort-path chunk bound (`_bootstrap_theta`), a pure split of its range."""
     var active = min(count, n_resamples)
     ctx.synchronize()
     for rank in range(active):
@@ -93,7 +95,7 @@ def _bootstrap_theta_owners(
         owner.synchronize()
         _bootstrap_theta(
             owner, ot, ox, key, r_first + begin + _owner_offset(rank), rows,
-            n, n_features, statistic, q_or_prop, tpb, map_tpb,
+            n, n_features, statistic, q_or_prop, tpb, map_tpb, batch,
         )
         owner.synchronize()
         var view = theta.create_sub_buffer[DType.float32](begin, rows)
@@ -225,18 +227,20 @@ def bootstrap_theta_dispatch(
     q_or_prop: Float32,
     tpb: Int,
     map_tpb: Int,
+    batch: Int = 0,
 ) raises:
     """The bootstrap replicates into `theta`: `_bootstrap_theta` on `ctx`,
-    or contiguous replicate ranges on the plan's owners."""
+    or contiguous replicate ranges on the plan's owners. `batch` (lane
+    w602a, SciPy's): the sort path's chunk bound, 0 for None."""
     if owners > 1 and n_resamples > 1:
         _bootstrap_theta_owners(
             ctx, theta, xp, x_words, key, r_first, n_resamples, n, n_features,
-            statistic, q_or_prop, tpb, map_tpb, plan, owners,
+            statistic, q_or_prop, tpb, map_tpb, plan, owners, batch,
         )
     else:
         _bootstrap_theta(
             ctx, theta, dx, key, r_first, n_resamples, n, n_features,
-            statistic, q_or_prop, tpb, map_tpb,
+            statistic, q_or_prop, tpb, map_tpb, batch,
         )
 
 

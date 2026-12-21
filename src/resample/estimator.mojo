@@ -1309,10 +1309,23 @@ def _bootstrap_theta(
     q_or_prop: Float32,
     tpb: Int,
     map_tpb: Int,
+    batch: Int = 0,
 ) raises:
     """Replicates `[r_first, r_first + n_resamples)` into `theta`. Every
     replicate is a pure function of its global index and the sample
-    (DEVIATION 1690(b), the r_first batch-invariance handle)."""
+    (DEVIATION 1690(b), the r_first batch-invariance handle).
+
+    BATCH (lane w602a, T2; SciPy's `batch`, the resamples processed per call
+    of the statistic, a memory bound): the order statistics' sort path is the
+    one that materialises the replicates (n words each, twice: drawn and
+    sorted), so it runs in chunks of at most `batch` replicates (0: SciPy's
+    None) and never more than RESAMPLE_MAX_SORT_CELLS // n, each chunk its
+    own launches into its slice of `theta` at `r_first + done`: a PURE SPLIT
+    of independent replicates, so the bits are the one-launch bits at every
+    batch (a replicate's draws, sort and fold read only its global index).
+    The fold statistics and the bisection quantile materialise nothing (one
+    block a replicate, O(1) words each), so they need no chunk at any batch.
+    The memory of a chunk: 2 * per * n float32 words."""
     # K12 (IDENTICAL): the quantile by bisection on the draws' sorting keys,
     # one block per replicate, nothing materialized or sorted
     # (resample/order_select.mojo; the same words as the sort path)
@@ -1332,46 +1345,58 @@ def _bootstrap_theta(
             ctx.synchronize()
             return
     if stat_needs_sort(statistic):
-        var cells = n_resamples * n
-        var vals = ctx.enqueue_create_buffer[DType.float32](cells)
-        var svals = ctx.enqueue_create_buffer[DType.float32](cells)
+        var per = max(RESAMPLE_MAX_SORT_CELLS // max(n, 1), 1)
+        if batch > 0 and batch < per:
+            per = batch
+        if per > n_resamples:
+            per = n_resamples
+        var cap = per * n
+        var vals = ctx.enqueue_create_buffer[DType.float32](max(cap, 1))
+        var svals = ctx.enqueue_create_buffer[DType.float32](max(cap, 1))
         ctx.synchronize()
-        ctx.enqueue_function[materialize_resample_kernel](
-            vals.unsafe_ptr(),
-            dx.unsafe_ptr(),
-            key_lo(key),
-            key_hi(key),
-            Int32(r_first),
-            Int32(n_resamples),
-            Int32(n),
-            Int32(n),
-            Int32(n_features),
-            Int32(0),
-            grid_dim=(ceildiv(cells, map_tpb), 1, 1),
-            block_dim=(map_tpb, 1, 1),
-        )
-        _ = vals.unsafe_ptr()
-        _ = dx.unsafe_ptr()
-        ctx.synchronize()
-        _sort_segments(ctx, vals, svals, n_resamples, n)
-        if tpb == 256:
-            _launch_order_stat_at[256](
-                ctx, theta, svals, n_resamples, n, q_or_prop, statistic
+        var done = 0
+        while done < n_resamples:  # driver-loop: over replicate chunks (the memory bound), a few launches each
+            var cnt = min(per, n_resamples - done)
+            var cells = cnt * n
+            var part = theta.create_sub_buffer[DType.float32](done, cnt)
+            ctx.enqueue_function[materialize_resample_kernel](
+                vals.unsafe_ptr(),
+                dx.unsafe_ptr(),
+                key_lo(key),
+                key_hi(key),
+                Int32(r_first + done),
+                Int32(cnt),
+                Int32(n),
+                Int32(n),
+                Int32(n_features),
+                Int32(0),
+                grid_dim=(ceildiv(cells, map_tpb), 1, 1),
+                block_dim=(map_tpb, 1, 1),
             )
-        elif tpb == 128:
-            _launch_order_stat_at[128](
-                ctx, theta, svals, n_resamples, n, q_or_prop, statistic
-            )
-        elif tpb == 64:
-            _launch_order_stat_at[64](
-                ctx, theta, svals, n_resamples, n, q_or_prop, statistic
-            )
-        else:
-            raise Error(
-                "bootstrap: threads-per-block must be 64, 128 or 256; got "
-                + String(tpb)
-            )
-        ctx.synchronize()
+            _ = vals.unsafe_ptr()
+            _ = dx.unsafe_ptr()
+            ctx.synchronize()
+            _sort_segments(ctx, vals, svals, cnt, n)
+            if tpb == 256:
+                _launch_order_stat_at[256](
+                    ctx, part, svals, cnt, n, q_or_prop, statistic
+                )
+            elif tpb == 128:
+                _launch_order_stat_at[128](
+                    ctx, part, svals, cnt, n, q_or_prop, statistic
+                )
+            elif tpb == 64:
+                _launch_order_stat_at[64](
+                    ctx, part, svals, cnt, n, q_or_prop, statistic
+                )
+            else:
+                raise Error(
+                    "bootstrap: threads-per-block must be 64, 128 or 256; got "
+                    + String(tpb)
+                )
+            ctx.synchronize()
+            _ = part^
+            done += cnt
         _ = vals^
         _ = svals^
     else:
@@ -1476,9 +1501,14 @@ def bootstrap_host_into(
     x_slot: Int = -1,
     prior_at: Int = 0,
     n_prior: Int = 0,
+    batch: Int = 0,
 ) raises -> BootstrapResult:
     """`scipy.stats.bootstrap((x,), statistic, n_resamples=..., rng=seed,
-    method=..., confidence_level=..., alternative=...)`, one shot.
+    method=..., confidence_level=..., alternative=..., batch=...)`, one shot.
+
+    BATCH (lane w602a, T2): SciPy's memory bound, 0 for None: the replicates
+    the sort path materialises at once (`_bootstrap_theta`); the answer and
+    its bits do not depend on it.
 
     BOOTSTRAP_RESULT (lane w602, T2; SciPy's `bootstrap_result`): `n_prior`
     float32 words at `prior_at` are a previous bootstrap distribution; they
@@ -1562,16 +1592,17 @@ def bootstrap_host_into(
     if method == METHOD_BCA:
         bca_validate(statistic, n)
     if stat_needs_sort(statistic):
-        if n_resamples * n > RESAMPLE_MAX_SORT_CELLS:
+        # lane w602a (T2): the replicates are sorted in chunks of at most RESAMPLE_MAX_SORT_CELLS // n (and `batch`;
+        # `_bootstrap_theta`), so only ONE replicate has to fit (was: n_resamples * n refused above the cap)
+        if n > RESAMPLE_MAX_SORT_CELLS:
             raise Error(
                 "bootstrap: statistic '"
                 + stat_name(statistic)
-                + "' needs each replicate SORTED, and n_resamples * n = "
-                + String(n_resamples * n)
-                + " exceeds RESAMPLE_MAX_SORT_CELLS = "
+                + "' needs each replicate SORTED, and one replicate of n = "
+                + String(n)
+                + " values exceeds RESAMPLE_MAX_SORT_CELLS = "
                 + String(RESAMPLE_MAX_SORT_CELLS)
-                + ". Run the resamples in batches with r_first (the"
-                " answers have the same bits as one run)."
+                + "."
             )
         if statistic == STAT_QUANTILE:
             if q_or_prop < Float32(0.0) or q_or_prop > Float32(1.0):
@@ -1653,13 +1684,13 @@ def bootstrap_host_into(
         var tail = theta.create_sub_buffer[DType.float32](n_prior, n_resamples)
         bootstrap_theta_dispatch(
             dplan, owners, ctx, tail, dx, xp, n * n_features, key, r_first,
-            n_resamples, n, n_features, statistic, q_or_prop, tpb, map_tpb,
+            n_resamples, n, n_features, statistic, q_or_prop, tpb, map_tpb, batch,
         )
         _ = tail^
     elif n_resamples > 0:
         bootstrap_theta_dispatch(
             dplan, owners, ctx, theta, dx, xp, n * n_features, key, r_first,
-            n_resamples, n, n_features, statistic, q_or_prop, tpb, map_tpb,
+            n_resamples, n, n_features, statistic, q_or_prop, tpb, map_tpb, batch,
         )
     trace.record_device(ctx, "resample.theta", theta, total)
     _download_f32_into(ctx, theta, dist_out, total)

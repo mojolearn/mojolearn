@@ -160,6 +160,10 @@ comptime _I_REPLACE = 16
 comptime _I_CAP = 17
 comptime _I_SEED_GIVEN = 25  # lane w602: rng's absent-value flag (none_flag_word; 0: None)
 comptime _I_AXIS = 26  # lane w602: axis (0 or -1)
+comptime _I_LEGACY_SEED = 3  # lane w602a: random_state, SciPy 1.18's legacy name of rng (`_transition_to_rng`)
+comptime _I_LEGACY_GIVEN = 1  # lane w602a: random_state's absent-value flag (0: None)
+comptime _I_BATCH = 27  # lane w602a: SciPy's batch (the resamples materialised at once)
+comptime _I_BATCH_GIVEN = 28  # lane w602a: batch's absent-value flag (0: None, all at once)
 
 comptime WP = MutPointer[Int, MutUntrackedOrigin]
 comptime FP = MutPointer[Float64, MutUntrackedOrigin]
@@ -196,10 +200,34 @@ def _table(a: WP, op: Int, addresses: List[Int], ints: List[Int], floats: List[F
 def _seed(q: WP, who: String) raises -> Int:
     """`rng`: the given non-negative int (the reader refused any other kind and a negative value), or None's seed from
     core/seed_none.mojo, the samplers' group (a new seed from OS entropy at each call, as SciPy's default_rng(None)),
-    masked to 63 bits so it travels as a non-negative Int. Once per call."""
+    masked to 63 bits so it travels as a non-negative Int. Once per call.
+
+    `random_state` (lane w602a): SciPy 1.18 still takes its legacy keyword (`scipy._lib._util._transition_to_rng
+    ('random_state')`, no end_version: no warning) and passes it on as `rng`; giving both is SciPy's TypeError. Here
+    it is the same seed through the same stream (SciPy's legacy RandomState semantics have no counterpart: this
+    library has one counter-based generator)."""
+    var legacy = q[_I_LEGACY_GIVEN] != 0
+    if legacy and q[_I_SEED_GIVEN] != 0:
+        raise Error("TypeError: mojolearn " + who + "() got multiple values for argument now known as `rng`. "
+                    + "Specify one of `rng` or `random_state`.")
+    if legacy:
+        return q[_I_LEGACY_SEED]
     if q[_I_SEED_GIVEN] != 0:
         return q[_I_SEED]
     return Int(seed_of_none(SEED_NONE_SPLITTER, who) & UInt64(0x7FFFFFFFFFFFFFFF))
+
+
+def _batch(q: WP, who: String) raises -> Int:
+    """SciPy's `batch` (lane w602a): None is 0 (all at once); a given value must be a positive int, in SciPy's
+    words (`_bootstrap_iv`, `_permutation_test_iv`). The bodies honour it as the bound on the resamples held at once
+    (resample/estimator.mojo `_bootstrap_theta`, the host columns' task count); the answer and its bits do not depend
+    on it. Once per call."""
+    if q[_I_BATCH_GIVEN] == 0:
+        return 0
+    var b = q[_I_BATCH]
+    if b <= 0:
+        raise Error("ValueError: mojolearn " + who + ": `batch` must be a positive integer or None.")
+    return b
 
 
 def _axis(q: WP, who: String) raises:
@@ -313,9 +341,10 @@ def _bootstrap(a: WP, q: WP, f: FP) raises:
     var who = String("bootstrap")
     var m = _items(a)
     if m < 1:
-        raise Error("RuntimeError: resample function entry: bootstrap's data list holds no array")
+        raise Error("ValueError: mojolearn bootstrap: `data` must contain at least one sample.")
     _axis(q, who)
     var code = _statistic(q, who)
+    var batch = _batch(q, who)
     var r = q[_I_R]
     var p = q[_I_PRIOR] if a[_A_PRIOR] != 0 else 0
     if r < 0:
@@ -346,7 +375,7 @@ def _bootstrap(a: WP, q: WP, f: FP) raises:
         # lane doors-device (P1): the sample's slot in the caller's resident scope (-1 outside one)
         var block = List[Int]()
         var x_slot = _resident_slot(a, Int(item[0]), n, block)
-        var ints: List[Int] = [n, 1, code, r, seed, q[_I_METHOD], q[_I_ALT], q[_I_FIRST], x_slot, p]
+        var ints: List[Int] = [n, 1, code, r, seed, q[_I_METHOD], q[_I_ALT], q[_I_FIRST], x_slot, p, batch]
         _ = _table(a, _OP_BOOTSTRAP, [Int(item[0]), _out(a, 1), _out(a, 2), Int(scalars.unsafe_ptr()), prior], ints,
                    [f[0], f[1]])
         _ = len(block)
@@ -362,7 +391,7 @@ def _bootstrap(a: WP, q: WP, f: FP) raises:
             var seed = _seed(q, who)
             var xy = List[Float32](length=2 * nx, fill=Float32(0.0))
             _stack_pairs(Int(x[0]), Int(y[0]), nx, xy)
-            var ints: List[Int] = [nx, 2, code, r, seed, q[_I_METHOD], q[_I_ALT], q[_I_FIRST], -1, p]
+            var ints: List[Int] = [nx, 2, code, r, seed, q[_I_METHOD], q[_I_ALT], q[_I_FIRST], -1, p, batch]
             _ = _table(a, _OP_BOOTSTRAP, [Int(xy.unsafe_ptr()), _out(a, 1), _out(a, 2), Int(scalars.unsafe_ptr()),
                        prior], ints, [f[0], f[1]])
             _ = len(xy)
@@ -372,7 +401,7 @@ def _bootstrap(a: WP, q: WP, f: FP) raises:
                             + "refused by name: the correlation is of paired observations; pass paired=True (the "
                             + "unpaired bootstrap's two-sample statistic is 'diff_means')")
             var seed = _seed(q, who)
-            var ints: List[Int] = [nx, ny, r, seed, q[_I_METHOD], q[_I_ALT], q[_I_FIRST], -1, -1, p]
+            var ints: List[Int] = [nx, ny, r, seed, q[_I_METHOD], q[_I_ALT], q[_I_FIRST], -1, -1, p, batch]
             _ = _table(a, _OP_BOOTSTRAP_UNPAIRED, [Int(x[0]), Int(y[0]), _out(a, 1), _out(a, 2),
                        Int(scalars.unsafe_ptr()), prior], ints, [f[0]])
     # PACK: the door's `_rs_bootstrap_result` fields off the six scalar words, and the distributions' count
@@ -405,9 +434,10 @@ def _permutation(a: WP, q: WP) raises:
     var who = String("permutation_test")
     var m = _items(a)
     if m < 1:
-        raise Error("RuntimeError: resample function entry: permutation_test's data list holds no array")
+        raise Error("ValueError: mojolearn permutation_test: `data` must contain at least one sample.")
     _axis(q, who)
     var code = _statistic(q, who)
+    var batch = _batch(q, who)
     var r = q[_I_R]
     if r <= 0:
         raise Error("ValueError: mojolearn permutation_test: `n_resamples` must be a positive integer.")
@@ -444,7 +474,7 @@ def _permutation(a: WP, q: WP) raises:
                         + " values, " + String(count) + " are needed")
         # the exact test reads no seed (no entropy is drawn for it)
         var seed = _seed(q, who) if exact == 0 else 0
-        var ints: List[Int] = [n, ny, count, seed, q[_I_ALT], first, -1, -1, exact]
+        var ints: List[Int] = [n, ny, count, seed, q[_I_ALT], first, -1, -1, exact, batch]
         _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[0]), y, _out(a, 1), Int(scalars.unsafe_ptr())], ints,
                    List[Float64]())
     else:
@@ -465,7 +495,7 @@ def _permutation(a: WP, q: WP) raises:
             raise Error("RuntimeError: resample function entry: the null buffer holds " + String(q[_I_CAP + 1])
                         + " values, " + String(count) + " are needed")
         var seed = _seed(q, who) if exact == 0 else 0
-        var ints: List[Int] = [nx, ny, code, count, seed, q[_I_ALT], first, -1, -1, exact]
+        var ints: List[Int] = [nx, ny, code, count, seed, q[_I_ALT], first, -1, -1, exact, batch]
         _ = _table(a, _OP_PERMUTATION_TEST, [Int(x[0]), Int(y[0]), _out(a, 1), Int(scalars.unsafe_ptr())], ints,
                    List[Float64]())
     # PACK: the door's `_rs_permutation_result` fields, and the null's count

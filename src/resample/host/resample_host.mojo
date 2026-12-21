@@ -379,6 +379,17 @@ def host_point_estimate(
     return _mean_of_sum(host_tree_sum(keptv, kept), kept)
 
 
+def host_resample_tasks(count: Int, batch: Int) -> Int:
+    """The host column's task count over `count` independent replicates (`host_predict_task_count`), at most SciPy's
+    `batch` when one is given (lane w602a, T2; 0: None): each task holds one replicate's n words at a time, so `batch`
+    bounds the replicates held at once. A pure split of independent replicates: the bits do not depend on it. Once
+    per call."""
+    var tasks = host_predict_task_count(count)
+    if batch > 0 and tasks > batch:
+        tasks = batch
+    return tasks
+
+
 @always_inline
 def _host_view_sum[leave_out: Bool](v: List[Float32], n: Int, left_out: Int) -> Float32:
     """`host_kernel_fold` of the view's `n` terms: the terms as given, or (`leave_out`) with slot `left_out` +0.0
@@ -501,6 +512,7 @@ def host_bootstrap(
     r_first: Int,
     prior_at: Int = 0,
     n_prior: Int = 0,
+    batch: Int = 0,
 ) raises -> HostBootstrapResult:
     """`estimator.mojo::bootstrap_host` (`:951`) without the device: the
     same refusals in the same order and words, the replicates restated
@@ -554,16 +566,17 @@ def host_bootstrap(
     if method == METHOD_BCA:
         bca_validate(statistic, n)
     if stat_needs_sort(statistic):
-        if n_resamples * n > RESAMPLE_MAX_SORT_CELLS:
+        # lane w602a (T2): the device sorts the replicates in chunks, so only one replicate has to fit; the same
+        # refusal in the same words on both columns (the host sorts one replicate per task at a time)
+        if n > RESAMPLE_MAX_SORT_CELLS:
             raise Error(
                 "bootstrap: statistic '"
                 + stat_name(statistic)
-                + "' needs each replicate SORTED, and n_resamples * n = "
-                + String(n_resamples * n)
-                + " exceeds RESAMPLE_MAX_SORT_CELLS = "
+                + "' needs each replicate SORTED, and one replicate of n = "
+                + String(n)
+                + " values exceeds RESAMPLE_MAX_SORT_CELLS = "
                 + String(RESAMPLE_MAX_SORT_CELLS)
-                + ". Run the resamples in batches with r_first (the"
-                " answers have the same bits as one run)."
+                + "."
             )
         if statistic == STAT_QUANTILE:
             if q_or_prop < Float32(0.0) or q_or_prop > Float32(1.0):
@@ -594,7 +607,7 @@ def host_bootstrap(
         for i in range(n_prior):  # bootstrap_result's values, first (one copy each, once per call)
             dist[i] = pp[i]
     var dp = dist.unsafe_ptr() + n_prior
-    var tasks = host_predict_task_count(n_resamples)
+    var tasks = host_resample_tasks(n_resamples, batch)
     var chunk = host_predict_chunk(n_resamples, tasks)
     var needs_sort = stat_needs_sort(statistic)
     # A replicate reads only the sample and its global replicate id, and owns
@@ -703,6 +716,7 @@ def host_bootstrap_unpaired(
     r_first: Int,
     prior_at: Int = 0,
     n_prior: Int = 0,
+    batch: Int = 0,
 ) raises -> HostBootstrapResult:
     """`estimator.mojo::bootstrap_unpaired_host` without the device: each
     replicate's two means are `host_bootstrap_fold_statistic`'s `mean` arm
@@ -718,7 +732,7 @@ def host_bootstrap_unpaired(
         for i in range(n_prior):  # bootstrap_result's values, first (one copy each, once per call)
             dist[i] = pp[i]
     var dp = dist.unsafe_ptr() + n_prior
-    var tasks = host_predict_task_count(n_resamples)
+    var tasks = host_resample_tasks(n_resamples, batch)
     var chunk = host_predict_chunk(n_resamples, tasks)
 
     def _replicates(c: Int) {imm x, imm y, imm dp, imm chunk, imm n_resamples, imm n_x, imm n_y, imm kx, imm ky, imm r_first}:
@@ -823,6 +837,7 @@ def host_permutation_samples(
     alternative: Int,
     r_first: Int,
     exact: Int = 0,
+    batch: Int = 0,
 ) raises -> HostPermutationResult:
     """`estimator.mojo::permutation_samples_host` without the device: each
     replicate's arranged columns (`perm_samples_kernel`'s lanes) folded by
@@ -834,7 +849,7 @@ def host_permutation_samples(
     var key = resample_key(seed, RESAMPLE_KIND_PERM_SAMPLES)
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
     var np_ = null_dist.unsafe_ptr()
-    var tasks = host_predict_task_count(n_resamples)
+    var tasks = host_resample_tasks(n_resamples, batch)
     var chunk = host_predict_chunk(n_resamples, tasks)
 
     def _replicates(c: Int) {imm x, imm y, imm two, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm r_first, imm exact}:
@@ -982,6 +997,7 @@ def host_permutation_test(
     alternative: Int,
     r_first: Int,
     exact: Int = 0,
+    batch: Int = 0,
 ) raises -> HostPermutationResult:
     """`estimator.mojo::permutation_test_host` (`:1191`) without the device.
     Lane w602 (T2): `exact > 0` (SciPy's n_max, passed as n_resamples) is the
@@ -1035,7 +1051,7 @@ def host_permutation_test(
     var key = resample_key(seed, RESAMPLE_KIND_PERMUTATION)
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
     var np = null_dist.unsafe_ptr()
-    var tasks = host_predict_task_count(n_resamples)
+    var tasks = host_resample_tasks(n_resamples, batch)
     var chunk = host_predict_chunk(n_resamples, tasks)
     # As above, the total order and both pinned folds remain wholly inside one
     # replicate.  Only independent output slots are assigned to workers.

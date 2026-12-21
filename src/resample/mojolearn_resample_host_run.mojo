@@ -48,8 +48,10 @@ def _bootstrap_run(
     sp: MutPointer[Float64, MutUntrackedOrigin],
     prior_at: Int,
     n_prior: Int,
+    batch: Int,
 ) raises:
-    # lane w602 (T2): bootstrap_result's n_prior values first; both distributions hold n_prior + n_resamples
+    # lane w602 (T2): bootstrap_result's n_prior values first; both distributions hold n_prior + n_resamples.
+    # lane w602a: `batch` (0: None) bounds the replicates held at once (the task count)
     var r = host_bootstrap(
         x,
         n,
@@ -64,6 +66,7 @@ def _bootstrap_run(
         r_first,
         prior_at,
         n_prior,
+        batch,
     )
     copy_f32(r.distribution.unsafe_ptr(), dp, n_prior + n_resamples)
     copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)
@@ -91,10 +94,11 @@ def _bootstrap_unpaired_run(
     sp: MutPointer[Float64, MutUntrackedOrigin],
     prior_at: Int,
     n_prior: Int,
+    batch: Int,
 ) raises:
     var r = host_bootstrap_unpaired(
         x, n_x, y, n_y, n_resamples, seed, method, confidence_level,
-        alternative, r_first, prior_at, n_prior,
+        alternative, r_first, prior_at, n_prior, batch=batch,
     )
     copy_f32(r.distribution.unsafe_ptr(), dp, n_prior + n_resamples)
     copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)
@@ -117,10 +121,11 @@ def _permutation_run(
     np_: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
     exact: Int,
+    batch: Int,
 ) raises:
-    # lane w602 (T2): exact > 0, SciPy's exact test (n_resamples is then its count)
+    # lane w602 (T2): exact > 0, SciPy's exact test (n_resamples is then its count); lane w602a: batch the task bound
     var r = host_permutation_test(
-        x, y, statistic, n_resamples, seed, alternative, r_first, exact
+        x, y, statistic, n_resamples, seed, alternative, r_first, exact, batch=batch
     )
     copy_f32(r.null_distribution.unsafe_ptr(), np_, n_resamples)
     sp.unsafe_store(0, Float64(r.observed))
@@ -140,8 +145,9 @@ def _permutation_samples_run(
     np_: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
     exact: Int,
+    batch: Int,
 ) raises:
-    var r = host_permutation_samples(x, y, n_y > 0, n_resamples, seed, alternative, r_first, exact)
+    var r = host_permutation_samples(x, y, n_y > 0, n_resamples, seed, alternative, r_first, exact, batch=batch)
     copy_f32(r.null_distribution.unsafe_ptr(), np_, n_resamples)
     sp.unsafe_store(0, Float64(r.observed))
     sp.unsafe_store(1, Float64(r.pvalue.p))

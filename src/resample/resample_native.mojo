@@ -75,12 +75,13 @@ def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> 
             + " sorted_out, scalars_out, prior), got "
             + String(len(a))
         )
-    # p[8] the store slot of x (-1: none, module note), p[9] the prior's count
-    if len(p) != 10 or len(f) != 2:
+    # p[8] the store slot of x (-1: none, module note), p[9] the prior's count; lane w602a: p[10] SciPy's batch
+    # (0: None), the sort path's chunk bound
+    if len(p) != 11 or len(f) != 2:
         raise Error(
-            "bootstrap: params must contain 12 values (n, d, statistic,"
+            "bootstrap: params must contain 13 values (n, d, statistic,"
             + " n_resamples, seed, method, alternative, r_first, x_slot, n_prior,"
-            + " confidence_level, q_or_prop), got "
+            + " batch, confidence_level, q_or_prop), got "
             + String(len(p) + len(f))
         )
     var xp = _f32_ptr(a[0])
@@ -99,7 +100,7 @@ def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> 
     var q_or_prop = Float32(f[1])
     _bootstrap_run(
         xp, n, d, statistic, n_resamples, seed, method, confidence_level,
-        alternative, q_or_prop, r_first, dp, sdp, sp, p[8], a[4], p[9],
+        alternative, q_or_prop, r_first, dp, sdp, sp, p[8], a[4], p[9], p[10],
     )
     return 0
 
@@ -111,12 +112,14 @@ def _resample_bootstrap_unpaired(a: List[Int], p: List[Int], f: List[Float64]) r
             "bootstrap(paired=False): addrs must contain 6 addresses (x, y,"
             + " distribution_out, sorted_out, scalars_out, prior), got " + String(len(a))
         )
-    # p[7] / p[8] the store slots of x / y (-1: none, module note), p[9] the prior's count
-    if len(p) != 10 or len(f) != 1:
+    # p[7] / p[8] the store slots of x / y (-1: none, module note), p[9] the prior's count; lane w602a: p[10] SciPy's
+    # batch, unread on the device: each replicate is one block over the samples in place (two means), nothing is
+    # materialised per replicate, so any batch holds
+    if len(p) != 11 or len(f) != 1:
         raise Error(
-            "bootstrap(paired=False): params must contain 11 values (n_x, n_y,"
+            "bootstrap(paired=False): params must contain 12 values (n_x, n_y,"
             + " n_resamples, seed, method, alternative, r_first, x_slot, y_slot,"
-            + " n_prior, confidence_level), got " + String(len(p) + len(f))
+            + " n_prior, batch, confidence_level), got " + String(len(p) + len(f))
         )
     var dp = _f32_ptr(a[2])
     var sdp = _f32_ptr(a[3])
@@ -146,11 +149,12 @@ def _resample_permutation_test(a: List[Int], p: List[Int], f: List[Float64]) rai
             + String(len(a))
         )
     # p[7] / p[8] the store slots of x / y (-1: none, module note); lane w602 (T2): p[9] the exact test's count
-    # (0: sampled), which n_resamples then equals
-    if len(p) != 10 or len(f) != 0:
+    # (0: sampled), which n_resamples then equals; lane w602a: p[10] SciPy's batch, unread on the device: one block per
+    # rearrangement reads the pooled sample in place (nothing materialised per rearrangement), so any batch holds
+    if len(p) != 11 or len(f) != 0:
         raise Error(
-            "permutation_test: params must contain 10 values (n_x, n_y,"
-            + " statistic, n_resamples, seed, alternative, r_first, x_slot, y_slot, exact), got "
+            "permutation_test: params must contain 11 values (n_x, n_y,"
+            + " statistic, n_resamples, seed, alternative, r_first, x_slot, y_slot, exact, batch), got "
             + String(len(p) + len(f))
         )
     var n_x = p[0]
@@ -178,11 +182,12 @@ def _resample_permutation_test(a: List[Int], p: List[Int], f: List[Float64]) rai
 
 
 def _resample_permutation_samples(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    # p[6] / p[7] the store slots of x / y (-1: none, module note); lane w602 (T2): p[8] the exact test's count
-    if len(a) != 4 or len(p) != 9 or len(f) != 0:
+    # p[6] / p[7] the store slots of x / y (-1: none, module note); lane w602 (T2): p[8] the exact test's count;
+    # lane w602a: p[9] SciPy's batch, unread on the device (one block per arrangement over the pairs in place)
+    if len(a) != 4 or len(p) != 10 or len(f) != 0:
         raise Error(
             "permutation_test(samples): addrs must hold 4 addresses and params"
-            + " 9 values (n, n_y, n_resamples, seed, alternative, r_first, x_slot, y_slot, exact)"
+            + " 10 values (n, n_y, n_resamples, seed, alternative, r_first, x_slot, y_slot, exact, batch)"
         )
     var np_ = _f32_ptr(a[2])
     var sp = _f64_ptr(a[3])

@@ -55,7 +55,9 @@ def _bootstrap_run(
     x_slot: Int,
     prior_at: Int,
     n_prior: Int,
+    batch: Int,
 ) raises:
+    # lane w602a: `batch` (0: None) bounds the replicates the sort path materialises at once (`_bootstrap_theta`)
     # lane ne2-b-rounds (N078): the sample is uploaded from the caller's
     # buffer and the distribution downloaded into `dp` (bootstrap_host_into); the
     # sorted distribution is the List the interval read, copied once.
@@ -79,6 +81,7 @@ def _bootstrap_run(
         x_slot=x_slot,
         prior_at=prior_at,
         n_prior=n_prior,
+        batch=batch,
     )
     copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)
     sp.unsafe_store(0, Float64(r.point_estimate))
