@@ -1,0 +1,139 @@
+{
+  "module": "stats.f",
+  "source": "lane w530-t2 (2026-12-20; task T2 of ~/mojolearn-evidence/briefs-20261220b/w522-expose-result.md section D): scipy.stats.f's cdf, sf, ppf, isf, pdf and logpdf with SciPy 1.18's argument names (x or q, dfn, dfd, loc=0, scale=1), called as stats.f.cdf(x, dfn, dfd, loc, scale); on the typed entry core/special_tails_entry.mojo (table mojolearn.special.tails.v1, operations 56 .. 61), the ONE tail body core/tails_d64.mojo that special.fdtr / fdtrc / fdtri and the feature-selection F p-values read (two references, two names, one body).",
+  "note": "THE C FORM as core/schema/functions/stats_norm.json's: x (or q) in slot 0, dfn in slot 1, dfd in slot 2, loc in slot 3, scale in slot 4; broadcast as NumPy; float64 result. dfn, dfd > 0 and finite, otherwise NaN for that element; the support is x >= loc.",
+  "functions": [
+    {
+      "name": "cdf",
+      "doc": "Cumulative distribution function of the F distribution, as scipy.stats.f.cdf(x, dfn, dfd, loc=0, scale=1): fdtr(dfn, dfd, (x - loc) / scale), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.cdf(1.0, 1.0, 2.0) is 0.5773502691896258.",
+      "signature": ["x", "dfn", "dfd", "loc", "scale", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 56, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
+        {"name": "dfn", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Numerator degrees of freedom, dfn > 0 (array_like)."},
+        {"name": "dfd", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 47}, "doc": "Denominator degrees of freedom, dfd > 0 (array_like)."},
+        {"name": "loc", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 29}, "dtype_pack": {"int": 48}, "doc": "Location parameter (array_like; default 0)."},
+        {"name": "scale", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 49}, "doc": "Scale parameter (array_like; default 1)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The CDF, of the broadcast shape (a float for scalar inputs)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "sf",
+      "doc": "Survival function (1 - cdf) of the F distribution, as scipy.stats.f.sf(x, dfn, dfd, loc=0, scale=1): fdtrc computed directly (the p-value of an F statistic). Example: stats.f.sf(1.0, 1.0, 2.0) is 0.42264973081037427.",
+      "signature": ["x", "dfn", "dfd", "loc", "scale", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 57, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
+        {"name": "dfn", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Numerator degrees of freedom, dfn > 0 (array_like)."},
+        {"name": "dfd", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 47}, "doc": "Denominator degrees of freedom, dfd > 0 (array_like)."},
+        {"name": "loc", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 29}, "dtype_pack": {"int": 48}, "doc": "Location parameter (array_like; default 0)."},
+        {"name": "scale", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 49}, "doc": "Scale parameter (array_like; default 1)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The survival function, of the broadcast shape (a float for scalar inputs)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "ppf",
+      "doc": "Percent point function (inverse of cdf) of the F distribution, as scipy.stats.f.ppf(q, dfn, dfd, loc=0, scale=1): loc + scale fdtri(dfn, dfd, q); loc and +inf at q = 0 and 1. Example: stats.f.ppf(0.5, 1.0, 2.0) is 2/3.",
+      "signature": ["q", "dfn", "dfd", "loc", "scale", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 58, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry_result": true,
+      "arrays": [
+        {"name": "q", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Lower tail probability (array_like)."},
+        {"name": "dfn", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Numerator degrees of freedom, dfn > 0 (array_like)."},
+        {"name": "dfd", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 47}, "doc": "Denominator degrees of freedom, dfd > 0 (array_like)."},
+        {"name": "loc", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 29}, "dtype_pack": {"int": 48}, "doc": "Location parameter (array_like; default 0)."},
+        {"name": "scale", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 49}, "doc": "Scale parameter (array_like; default 1)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The quantile, of the broadcast shape (a float for scalar inputs)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "isf",
+      "doc": "Inverse survival function of the F distribution, as scipy.stats.f.isf(q, dfn, dfd, loc=0, scale=1), solved on the upper tail directly (the critical value of an F test at level q). Example: stats.f.isf(0.5, 1.0, 2.0) is 2/3.",
+      "signature": ["q", "dfn", "dfd", "loc", "scale", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 59, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry_result": true,
+      "arrays": [
+        {"name": "q", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Upper tail probability (array_like)."},
+        {"name": "dfn", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Numerator degrees of freedom, dfn > 0 (array_like)."},
+        {"name": "dfd", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 47}, "doc": "Denominator degrees of freedom, dfd > 0 (array_like)."},
+        {"name": "loc", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 29}, "dtype_pack": {"int": 48}, "doc": "Location parameter (array_like; default 0)."},
+        {"name": "scale", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 49}, "doc": "Scale parameter (array_like; default 1)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The upper quantile, of the broadcast shape (a float for scalar inputs)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "pdf",
+      "doc": "Probability density function of the F distribution, as scipy.stats.f.pdf(x, dfn, dfd, loc=0, scale=1); at z = 0, +inf for dfn < 2, 1 / scale for dfn = 2, 0 above. Example: stats.f.pdf(1.0, 1.0, 2.0) is sqrt(3) / 9 = 0.19245008972987526.",
+      "signature": ["x", "dfn", "dfd", "loc", "scale", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 60, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
+        {"name": "dfn", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Numerator degrees of freedom, dfn > 0 (array_like)."},
+        {"name": "dfd", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 47}, "doc": "Denominator degrees of freedom, dfd > 0 (array_like)."},
+        {"name": "loc", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 29}, "dtype_pack": {"int": 48}, "doc": "Location parameter (array_like; default 0)."},
+        {"name": "scale", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 49}, "doc": "Scale parameter (array_like; default 1)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The density, of the broadcast shape (a float for scalar inputs)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "logpdf",
+      "doc": "Log of the probability density function of the F distribution, as scipy.stats.f.logpdf(x, dfn, dfd, loc=0, scale=1), on the beta prefix around its mode (no cancellation for large degrees of freedom). Example: stats.f.logpdf(1.0, 1.0, 2.0) is -1.5 log 3 = -1.6479184330021646.",
+      "signature": ["x", "dfn", "dfd", "loc", "scale", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 61, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
+        {"name": "dfn", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Numerator degrees of freedom, dfn > 0 (array_like)."},
+        {"name": "dfd", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 47}, "doc": "Denominator degrees of freedom, dfd > 0 (array_like)."},
+        {"name": "loc", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 29}, "dtype_pack": {"int": 48}, "doc": "Location parameter (array_like; default 0)."},
+        {"name": "scale", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.f.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 49}, "doc": "Scale parameter (array_like; default 1)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The log density, of the broadcast shape (a float for scalar inputs)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}
