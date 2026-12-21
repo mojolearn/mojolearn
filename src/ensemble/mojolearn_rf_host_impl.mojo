@@ -5,7 +5,6 @@ bindings/_mojolearn_rf_host.mojo. The shell unpacks the Python arguments and
 calls these; the session structs are re-exported there under the same names."""
 from std.memory import ArcPointer, unsafe_memcpy
 from ensemble.forest_export_binding_impl import copy_forest_export_leaves
-from ensemble.forest_importance_body import forest_export_gain
 from ensemble.host.rf_oracle import RfHostForest, RfHostParams, n_sampled_rows_host
 
 
@@ -221,6 +220,7 @@ def rf_host_export_into(
     objective (`model.leaf_units` held): each node's cover in the fit's fixed-point weight units in their place, the
     leaves' kept totals folded up each tree (`forest_export_tree_covers`); one length test for every other fit."""
     from ensemble.forest_export_binding_impl import forest_export_tree_covers
+    from ensemble.forest_importance_body import forest_export_gain  # (lane w520-s4a) the split gains
     for t in range(len(model.offsets)):
         op[t] = model.offsets[t]
     for i in range(model.n_nodes()):

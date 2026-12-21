@@ -3,7 +3,6 @@
 """Typed tree flattening moved word for word from bindings/_mojolearn_rf.mojo.
 The shell turns the flat lists into Python objects."""
 from ensemble.forest_export_binding_impl import copy_forest_export_leaves
-from ensemble.forest_importance_body import forest_export_gain
 from ensemble.decisiontree.decisiontree import TreeMetaDataNode
 
 
@@ -46,6 +45,7 @@ def rf_export_trees_into(
     fit's fixed-point weight units in their place, the leaves' kept totals folded up each tree after the node loop
     (`forest_export_tree_covers`); one length test an export for every other fit."""
     from ensemble.forest_export_binding_impl import forest_export_tree_covers
+    from ensemble.forest_importance_body import forest_export_gain  # (lane w520-s4a) the split gains
     var total = 0
     op[0] = 0
     var with_counts = counts_addr != 0
