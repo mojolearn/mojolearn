@@ -5,12 +5,13 @@
 # stored", "for running amd and nvidia at same time", "it should be for transformer training"). One causal transformer
 # language model is trained by a worker on an NVIDIA GPU and a worker on an AMD GPU AT THE SAME TIME, joined over the
 # network to one Coordinator, and after every step and at the end both workers' states and each machine's one-process
-# run must be equal bit for bit (`identical`); the compare checks the two vendors, that the roles overlapped in time
-# and that every round had both workers. Every role and the verdict are the core's (src/core/multi_gpu_evidence.mojo
-# and src/core/multi_gpu_verdict.mojo, through the C function, started by tests/native/cross_vendor_once.mojo); this
-# script only starts the jobs, holds the ssh tunnel that joins the two machines, moves the role documents and copies
-# the core's record into the repository. It is run on request, never by a release, a verify lane, a box tier or CI.
-# Procedure and the record: docs/verification/CROSS_VENDOR_ONCE.md.
+# run must be equal bit for bit (`identical`); the compare checks the two vendors (NVIDIA and AMD, as each library
+# reports the vendor it was compiled for) and, on the Coordinator's own clock, that every round received both workers
+# (at the same time: the two machines' clocks are never compared with each other). Every role and the verdict are the
+# core's (src/core/multi_gpu_evidence.mojo and src/core/multi_gpu_verdict.mojo, through the C function, started by
+# tests/native/cross_vendor_once.mojo); this script only starts the jobs, holds the ssh tunnel that joins the two
+# machines, moves the role documents and copies the core's record into the repository. It is run on request, never by
+# a release, a verify lane, a box tier or CI. Procedure and the record: docs/verification/CROSS_VENDOR_ONCE.md.
 #
 # IT RENTS NOTHING. The two machines are the ones the box tools already hold: the shared NVIDIA pod
 # (tools/nvidia_central.sh; `up` is the orchestrator's, MOJOLEARN_ORCHESTRATOR=1) and the AMD droplet
@@ -18,26 +19,32 @@
 # No Apple machine is used or created.
 #
 #   cross_vendor_once.sh plan                                  what each step does, nothing run
-#   cross_vendor_once.sh rehearse [--column cpu|gpu] [--port P]
-#       THIS machine, no GPU needed (column cpu, the default): the program built against this tree's CPU library
-#       (MOJOLEARN_LIB_DIR; built when missing), then the Coordinator, both workers and both references of every case
-#       as separate processes over 127.0.0.1, then the compare with cross=rehearsal (equal vendors accepted) and once
-#       more with tamper=yes, which must FAIL. On a CPU library the transformer case is NOT_ON_COLUMN (its trainer's
-#       session is GPU code); --column gpu rehearses it on this machine's one GPU. Writes no repository record; its
-#       results are in $MOJOLEARN_RESULTS_DIR or ~/mojolearn-evidence/cross-vendor/rehearsal-<commit>/
+#   cross_vendor_once.sh rehearse [--column cpu|gpu] [--port P] [--timeout S]
+#       THIS machine, rents nothing: the program built against this tree's library of the column (MOJOLEARN_LIB_DIR;
+#       built when missing), then the Coordinator, both workers (two processes on the one device 0) and both references
+#       of every case as separate processes over 127.0.0.1, then the compare with cross=rehearsal (equal vendors
+#       accepted) and once more with tamper=yes, which must FAIL. THE REQUIRED REHEARSAL IS --column gpu (the default):
+#       the transformer's training session is GPU code, so only a GPU rehearses it, and the rehearsal passes only when
+#       the transformer case is a MATCH. On the orchestrator's laptop that is its Apple GPU, the Metal library:
+#         MOJOLEARN_LIB_DIR=<the Apple build's library directory> tools/ops/cross_vendor_once.sh rehearse
+#       --column cpu rehearses the DistributedProgram cases only (the transformer reads NOT_ON_COLUMN) and ends with
+#       status 3: it is never sufficient before the rented run. Writes no repository record; its results are in
+#       $MOJOLEARN_RESULTS_DIR or ~/mojolearn-evidence/cross-vendor/rehearsal-<commit>/
 #   cross_vendor_once.sh prepare <commit> <worktree> [--lane L]
 #       the NVIDIA pod's lane tree synced to <worktree> (a clean checkout of <commit>), the droplet updated to <commit>
 #       (pushed); on each a box job builds that machine's identical library (when missing) and the program. Prints the
 #       two job ids and ends (the builds take a while: run `train` when both are green)
-#   cross_vendor_once.sh train <commit> [--lane L] [--port P] [--wait-min M]
+#   cross_vendor_once.sh train <commit> [--lane L] [--port P] [--wait-min M] [--timeout S]
 #       the tunnel (this Mac forwards the pod's Coordinator ports P .. P+5, two per case, to the droplet's 127.0.0.1),
-#       then at once: on the pod the Coordinator and worker 0 and reference 0, on the droplet worker 1 and reference 1;
-#       waits for both (at most M minutes, default 90), closes the tunnel, stages the droplet's role documents on the
-#       pod, and submits the compare on the pod. Prints its job id
+#       then the pod's job (the Coordinator, worker 0, reference 0) and, the moment the pod runs it (not while it is
+#       queued behind another job), the droplet's (worker 1, reference 1): the two GPUs train together. Each role's
+#       join timeout is S seconds (default 1800): a machine whose peer failed or never joined stops on it, and the
+#       compare says why. Waits for both (at most M minutes, default 90), closes the tunnel, stages the droplet's role
+#       documents on the pod, and submits the compare on the pod. Prints its job id
 #   cross_vendor_once.sh record <commit> --tag <compare job tag>
 #       the compare's record fetched and copied, unchanged, to docs/verification/cross-vendor-training.json of this
-#       checkout (refused unless it is the core's cross-vendor record of <commit> with its transformer case and status
-#       PASS: the repository holds passing evidence only); the orchestrator commits it
+#       checkout (refused unless it is the core's cross-vendor record of <commit> with its transformer case a MATCH and
+#       status PASS: the repository holds passing evidence only); the orchestrator commits it
 #
 # PARALLEL PLAN: the two machines work at the same time (that is the test); each machine's job runs its roles as its own
 # PARALLEL PLAN says (tools/ops/cross_vendor_once_job.sh). This script waits on them and does no work of its own.
@@ -47,7 +54,8 @@ cd "$ROOT" || exit 2
 LANE=xvendor
 PORT=47310
 WAIT_MIN=90
-COLUMN=cpu
+COLUMN=gpu
+TIMEOUT=""
 JOB=tools/ops/cross_vendor_once_job.sh
 # the core's cases, in its `case=` order (src/core/multi_gpu_evidence.mojo `_case_names`: the transformer, then the two
 # DistributedProgram lanes), a comma list (a box job's --env value has no spaces); each takes two ports from P + 2 * case
@@ -67,6 +75,7 @@ while [ $# -gt 0 ]; do
         --wait-min) WAIT_MIN=${2:?--wait-min M}; shift 2 ;;
         --tag) tag=${2:?--tag T}; shift 2 ;;
         --column) COLUMN=${2:?--column cpu|gpu}; shift 2 ;;
+        --timeout) TIMEOUT=${2:?--timeout S}; shift 2 ;;
         -*) die "unknown option $1" ;;
         *) pos+=("$1"); shift ;;
     esac
@@ -76,6 +85,12 @@ case "$PORT" in ''|*[!0-9]*) die "--port is a number" ;; esac
 [ "$PORT" -ge 1024 ] && [ "$PORT" -le $(( 65535 - NPORTS )) ] || die "--port is 1024 .. $(( 65535 - NPORTS )) (the cases take $NPORTS ports from it)"
 case "$WAIT_MIN" in ''|*[!0-9]*) die "--wait-min is a number of minutes" ;; esac
 case "$COLUMN" in cpu|gpu) ;; *) die "--column is cpu or gpu" ;; esac
+case "$TIMEOUT" in '') ;; *[!0-9]*) die "--timeout is a number of seconds" ;; *) [ "$TIMEOUT" -ge 60 ] || die "--timeout is 60 seconds or more" ;; esac
+first_verdict() {  # <record.json>: the verdict of its first case (the transformer: `_case_names` order), or "none"
+    local v
+    v=$(grep -o '"verdict": "[A-Z_]*"' "$1" 2> /dev/null | head -n 1 | sed 's/.*: "//; s/"//')
+    echo "${v:-none}"
+}
 full() { git rev-parse "$1^{commit}" 2> /dev/null || die "no commit $1 here"; }
 machines() {  # the two machines' ssh words, or stop naming the command that brings one up (this script rents nothing)
     NV=$(bash tools/nvidia_central.sh ssh-target "$LANE" 2> /dev/null) \
@@ -88,7 +103,7 @@ nv_job() {  # <results dir> <env words...>: one job on the pod; prints its id
     local args=()
     for e in "$@"; do args+=(--env "$e"); done
     bash tools/nvidia_central.sh submit "$LANE" --note "cross-vendor once" --results "$res" "${args[@]}" "$JOB" 2>&1 \
-        | tee -a "$EV/$C12/submit.log" | grep -o -m 1 '\bnvc[0-9]*-[0-9]*\b'
+        | tee -a "$EV/$C12/submit.log" | grep -E -o -m 1 'nvc[0-9]+-[0-9]+'   # (-E: no GNU-only \b on the Mac)
 }
 status_of() {  # <record.json>: its last status word, or "none"
     local s
@@ -101,7 +116,8 @@ plan)
     exit 0 ;;
 rehearse)
     # ONE machine, now: every role a separate process over 127.0.0.1, the compare with cross=rehearsal; no box, no tunnel
-    # and no repository record. The roles' own join timeout (600 s here) ends any role whose peer failed.
+    # and no repository record. The roles' own join timeout (--timeout, 600 s here) ends any role whose peer failed.
+    rt=${TIMEOUT:-600}
     . tools/ops/tree_commit.sh
     C=$(tree_commit .)
     [ -n "$C" ] || die "rehearse runs in a git tree (its commit is the record's)"
@@ -116,7 +132,7 @@ rehearse)
     say "rehearsal of $C12 on $(hostname), the $COLUMN library, ports $PORT .. $(( PORT + NPORTS - 1 )); results $R"
     job "$R/prepare" XV_STEP=prepare > "$R/prepare.out" 2>&1 \
         || die "the program did not build ($R/prepare.out, $R/prepare/logs/prepare.log)"
-    job "$R/roles" XV_STEP=roles XV_CASES="$CASES" XV_PORT="$PORT" XV_TIMEOUT=600 \
+    job "$R/roles" XV_STEP=roles XV_CASES="$CASES" XV_PORT="$PORT" XV_TIMEOUT="$rt" \
         XV_ROLES=coordinator,worker:0,worker:1,reference:0,reference:1 > "$R/roles.out" 2>&1
     roles_rc=$?
     say "roles: rc $roles_rc ($(tail -n 1 "$R/roles.out"))"
@@ -128,11 +144,19 @@ rehearse)
     say "compare: $plain ($(grep -o '"verdict": "[A-Z_]*"' "$R/compare/record.json" 2> /dev/null | sed 's/.*: //' | tr -d '"' | tr '\n' ' ')); tampered compare: $tampered"
     [ "$plain" = PASS ] || die "the rehearsal's compare says $plain: its cases name why ($R/compare/record.json, logs in $R/roles/logs)"
     [ "$tampered" = FAIL ] || die "the tampered compare says $tampered, not FAIL: the compare cannot see a changed digest ($R/tamper/record.json)"
-    say "rehearsal PASS: the roles, the sockets, the digests and the time-overlap check work on this machine; no repository record is written"
+    lm=$(first_verdict "$R/compare/record.json")
+    if [ "$COLUMN" = cpu ]; then
+        # the transformer's training session is GPU code: a CPU rehearsal never ran it (NOT_ON_COLUMN)
+        say "CPU rehearsal: the DistributedProgram cases, the roles, the sockets, the digests and the same-time check work; the transformer case is $lm (not run). NOT SUFFICIENT before the rented run: rehearse --column gpu (the transformer case must be a MATCH)"
+        exit 3
+    fi
+    [ "$lm" = MATCH ] || die "the transformer case is $lm, not MATCH, on this GPU: the rented run would not pass ($R/compare/record.json, logs in $R/roles/logs)"
+    say "rehearsal PASS on this GPU: the transformer case and the DistributedProgram cases MATCH; the roles, the sockets, the digests, the checkpoint and continue, and the same-time check work; no repository record is written"
     exit 0 ;;
 prepare)
     [ -n "$commit" ] && [ -n "$worktree" ] || die "prepare <commit> <worktree>"
-    C=$(full "$commit"); C12=${C:0:12}; mkdir -p "$EV/$C12"
+    C=$(full "$commit") || exit 2   # (`full`'s die ends only its command substitution)
+    C12=${C:0:12}; mkdir -p "$EV/$C12"
     [ "$(git -C "$worktree" rev-parse HEAD 2> /dev/null)" = "$C" ] && [ -z "$(git -C "$worktree" status --porcelain --untracked-files=no)" ] \
         || die "$worktree is not a clean checkout of $C12"
     git branch -r --contains "$C" 2> /dev/null | grep -q . || die "$C12 is on no pushed branch (the droplet updates to a pushed commit)"
@@ -148,7 +172,8 @@ prepare)
     exit 0 ;;
 train)
     [ -n "$commit" ] || die "train <commit>"
-    C=$(full "$commit"); C12=${C:0:12}; mkdir -p "$EV/$C12"
+    C=$(full "$commit") || exit 2   # (`full`'s die ends only its command substitution)
+    C12=${C:0:12}; mkdir -p "$EV/$C12"
     machines
     # THE TUNNEL: the droplet's 127.0.0.1:P .. P+5 reach the pod's Coordinator through this Mac (neither machine opens a
     # port to the internet): one ssh to each machine carrying every port. CLOSED ON EVERY EXIT, with the local process
@@ -173,15 +198,27 @@ train)
     ssh $AMD -o ExitOnForwardFailure=yes -N "${rev[@]}" > "$EV/$C12/tunnel-amd.log" 2>&1 & tunnels+=($!)
     sleep 5
     for t in "${tunnels[@]}"; do kill -0 "$t" 2> /dev/null || die "a tunnel did not open ($EV/$C12/tunnel-*.log)"; done
+    xt=${TIMEOUT:-1800}
     nvres="box-out/xv-roles-$C12"
     nvid=$(nv_job "$nvres" "XV_STEP=roles" "XV_COMMIT=$C" "XV_ROLES=coordinator,worker:0,reference:0" "XV_PORT=$PORT" \
-        "XV_CASES=$CASES") || die "the pod's roles job was not queued ($EV/$C12/submit.log)"
+        "XV_CASES=$CASES" "XV_TIMEOUT=$xt") || die "the pod's roles job was not queued ($EV/$C12/submit.log)"
     say "NVIDIA roles job $nvid queued"
-    bash tools/do_amd_steward.sh run "xv-roles-$C12" "box-out/xv-roles-$C12" \
-        "XV_STEP=roles XV_COMMIT=$C XV_ROLES=worker:1,reference:1 XV_PORT=$PORT XV_CASES=$CASES bash $JOB" \
-        > "$EV/$C12/amd-roles.log" 2>&1 & amd=$!
     deadline=$(( $(date +%s) + WAIT_MIN * 60 ))
-    while kill -0 "$amd" 2> /dev/null || bash tools/nvidia_central.sh status "$nvid" 2> /dev/null | grep -q -i 'queued\|running\|starting'; do
+    # AT THE SAME TIME: the droplet's job starts the moment the pod RUNS its job, never while the pod's job waits in
+    # its queue behind another (the droplet's worker would spend its join timeout on a Coordinator not yet started)
+    while :; do
+        st=$(bash tools/nvidia_central.sh status "$nvid" 2> /dev/null | tail -n 3)
+        printf '%s\n' "$st" | grep -E -q -i 'running|starting' && break
+        printf '%s\n' "$st" | grep -E -q -i 'queued' \
+            || die "the pod's roles job $nvid is not queued or running ($(printf '%s' "$st" | tr '\n' ' ')): nothing was started on the droplet"
+        [ "$(date +%s)" -lt "$deadline" ] || die "the pod's roles job $nvid did not start within $WAIT_MIN minutes: nothing was started on the droplet"
+        sleep 10
+    done
+    say "NVIDIA roles job $nvid runs: the droplet's roles start now"
+    bash tools/do_amd_steward.sh run "xv-roles-$C12" "box-out/xv-roles-$C12" \
+        "XV_STEP=roles XV_COMMIT=$C XV_ROLES=worker:1,reference:1 XV_PORT=$PORT XV_CASES=$CASES XV_TIMEOUT=$xt bash $JOB" \
+        > "$EV/$C12/amd-roles.log" 2>&1 & amd=$!
+    while kill -0 "$amd" 2> /dev/null || bash tools/nvidia_central.sh status "$nvid" 2> /dev/null | grep -E -q -i 'queued|running|starting'; do
         [ "$(date +%s)" -lt "$deadline" ] || die "the roles did not end within $WAIT_MIN minutes (nvidia $nvid, $EV/$C12/amd-roles.log)"
         sleep 30
     done
@@ -197,8 +234,9 @@ train)
     docs=$(find "$EV/$C12/amd-roles" -type d -name docs | head -n 1)
     [ -n "$docs" ] || die "the AMD roles left no docs/ ($EV/$C12/amd-roles)"
     stage="/root/mojolearn-$LANE/box-out/xv-docs-$C12"
+    # (COPYFILE_DISABLE: the Mac's tar adds no ._ AppleDouble files or extended headers to the pod's copy)
     # shellcheck disable=SC2086
-    tar -C "$docs" -cf - . | ssh $NV "rm -rf $stage && mkdir -p $stage && tar -C $stage -xf - && cp /root/mojolearn-$LANE/$nvres/docs/record.json.joined*.json $stage/" \
+    COPYFILE_DISABLE=1 tar -C "$docs" -cf - . | ssh $NV "rm -rf $stage && mkdir -p $stage && tar -C $stage -xf - && cp /root/mojolearn-$LANE/$nvres/docs/record.json.joined*.json $stage/" \
         || die "the role documents could not be staged on the pod"
     cmpid=$(nv_job "box-out/xv-compare-$C12" "XV_STEP=compare" "XV_COMMIT=$C" "XV_DOCS=$stage" "XV_CROSS=vendors" \
         "XV_PLACEMENT=nvidia-$LANE+amd-droplet" "XV_DATE=$(date -u +%Y-%m-%d)") || die "the compare was not queued ($EV/$C12/submit.log)"
@@ -206,7 +244,8 @@ train)
     exit 0 ;;
 record)
     [ -n "$commit" ] && [ -n "$tag" ] || die "record <commit> --tag <compare job tag>"
-    C=$(full "$commit"); C12=${C:0:12}; mkdir -p "$EV/$C12"
+    C=$(full "$commit") || exit 2   # (`full`'s die ends only its command substitution)
+    C12=${C:0:12}; mkdir -p "$EV/$C12"
     rm -rf "$EV/$C12/compare"
     python3 tools/box_persist.py fetch --tag "$tag" --dest "$EV/$C12/compare" --extract > "$EV/$C12/compare-fetch.log" 2>&1 \
         || die "the compare's results did not fetch ($EV/$C12/compare-fetch.log)"
@@ -216,6 +255,8 @@ record)
     grep -q '"form": "cross-vendor"' "$rec" || die "$rec is not of the cross-vendor form (cross=vendors; a rehearsal is never recorded)"
     grep -q "\"commit\": \"$C\"" "$rec" || die "$rec is not of commit $C12"
     grep -q '"case": "cross_vendor.transformer"' "$rec" || die "$rec holds no transformer case (the test's first, required case)"
+    [ "$(first_verdict "$rec")" = MATCH ] \
+        || die "$rec: the transformer case is $(first_verdict "$rec"), not MATCH (kept in $EV/$C12)"
     [ "$(status_of "$rec")" = PASS ] \
         || die "$rec does not say PASS: its cases name why; the repository holds passing evidence only (kept in $EV/$C12)"
     mkdir -p "$(dirname "$RECORD")"
