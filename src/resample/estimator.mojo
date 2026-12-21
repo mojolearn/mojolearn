@@ -797,6 +797,68 @@ def _launch_perm_stat(
         )
 
 
+def _launch_perm_exact_at[
+    tpb: Int
+](
+    ctx: DeviceContext,
+    mut null_dist: DeviceBuffer[DType.float32],
+    mut pooled: DeviceBuffer[DType.float32],
+    n_partitions: Int,
+    n_pooled: Int,
+    n_x: Int,
+    stat: Int,
+) raises:
+    """SciPy's exact null of permutation_type='independent' (lane w602, T2): one block per partition,
+    `perm_exact_stat_kernel`. The statistic's refusal is `_launch_perm_stat_at`'s."""
+    if stat == STAT_DIFF_MEANS:
+        comptime kern = perm_exact_stat_kernel[STAT_DIFF_MEANS, tpb]
+        ctx.enqueue_function[kern](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(n_partitions), Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
+        )
+    elif stat == STAT_MEAN:
+        comptime kern2 = perm_exact_stat_kernel[STAT_MEAN, tpb]
+        ctx.enqueue_function[kern2](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(n_partitions), Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
+        )
+    elif stat == STAT_STD:
+        comptime kern3 = perm_exact_stat_kernel[STAT_STD, tpb]
+        ctx.enqueue_function[kern3](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(n_partitions), Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
+        )
+    else:
+        raise Error(
+            "permutation_test: statistic '"
+            + stat_name(stat)
+            + "' is NOT IMPLEMENTED for the two-sample independent case. The"
+            " implemented arms are mean, std and diff_means."
+        )
+    _ = null_dist.unsafe_ptr()
+    _ = pooled.unsafe_ptr()
+
+
+def _launch_perm_exact(
+    ctx: DeviceContext,
+    mut null_dist: DeviceBuffer[DType.float32],
+    mut pooled: DeviceBuffer[DType.float32],
+    n_partitions: Int,
+    n_pooled: Int,
+    n_x: Int,
+    stat: Int,
+    tpb: Int,
+) raises:
+    if tpb == 256:
+        _launch_perm_exact_at[256](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat)
+    elif tpb == 128:
+        _launch_perm_exact_at[128](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat)
+    elif tpb == 64:
+        _launch_perm_exact_at[64](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat)
+    else:
+        raise Error("permutation_test: threads-per-block must be 64, 128 or 256; got " + String(tpb))
+
+
 def _launch_order_stat_at[
     tpb: Int
 ](
@@ -1948,22 +2010,24 @@ def permutation_test_host_into(
     plan: Optional[DevicePlan] = None,
     x_slot: Int = -1,
     y_slot: Int = -1,
+    exact: Int = 0,
 ) raises -> PermutationResult:
     """`scipy.stats.permutation_test((x, y), statistic,
     permutation_type='independent', n_resamples=..., rng=seed,
     alternative=...)`.
 
+    THE EXACT TEST (lane w602, T2; until then this lane always sampled and
+    always adjusted): `exact > 0` is SciPy's n_max, C(n_x + n_y, n_x), which the
+    function entry found at most n_resamples and passes AS n_resamples: the
+    null is every partition once, in SciPy's order (`perm_exact_stat_kernel`,
+    one device: the partitions are few by construction), no seed is read and
+    the p-value drops the `+1` (adjustment 0). `exact = 0`: the sampled null,
+    as before.
+
     ONE-DIMENSIONAL `x` and `y`; the two-sample independent null pools them
     and re-splits, so a second column would have no meaning under it (a
     paired statistic is SciPy's `permutation_type='pairings'`, which is not
     implemented -- see `resample/NOT_IMPLEMENTED.tsv`).
-
-    THE NULL IS NEVER EXHAUSTIVE HERE. SciPy switches to enumerating all
-    `C(n_x + n_y, n_x)` partitions when `n_resamples >= n_max` and then drops
-    the `+1` adjustment. This lane always samples and always adjusts
-    (DEVIATION 1702), which is CONSERVATIVE -- it can only make a p-value
-    larger -- and is stated so nobody reads a floor of `1/(R+1)` as a claim
-    of exactness.
 
     POINTER FORM (lane ne2-b-rounds, N078): `x` (n_x words at `xp`) and `y`
     (n_y words at `yp`) are read in place and each is copied into its half
@@ -2028,12 +2092,17 @@ def permutation_test_host_into(
     # the same permutation. Mean and diff_means; anything else: main's launch.
     # (Owners > 1 is IDENTICAL only, resample/multi_gpu.mojo::resample_device_count.)
     var selected = False
+    if exact > 0:
+        # lane w602 (T2): SciPy's exact test, every partition once (the select arms below draw)
+        _launch_perm_exact(ctx, null_buf, dpool, n_resamples, n_pooled, n_x, statistic, tpb)
+        selected = True
     comptime if RESAMPLE_FAST_PERM_SELECT:
         from resample.fast_apple import perm_select_fast
-        selected = perm_select_fast(
-            ctx, null_buf, dpool, key, r_first, n_resamples, n_pooled, n_x,
-            statistic,
-        )
+        if not selected:
+            selected = perm_select_fast(
+                ctx, null_buf, dpool, key, r_first, n_resamples, n_pooled, n_x,
+                statistic,
+            )
     if not selected:
         perm_null_dispatch(
             dplan, owners, ctx, null_buf, dpool, xp, yp, key, r_first,
@@ -2054,7 +2123,7 @@ def permutation_test_host_into(
 
     var bounds = permutation_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
-    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative)
+    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1)
     trace.record_scalar_f32("resample.pvalue", pv.p)
 
     _ = dpool^
@@ -2099,6 +2168,7 @@ def permutation_samples_host_into(
     tpb: Int = RESAMPLE_TPB,
     x_slot: Int = -1,
     y_slot: Int = -1,
+    exact: Int = 0,
 ) raises -> PermutationResult:
     """`scipy.stats.permutation_test(data, statistic,
     permutation_type='samples', ...)` (2026-09-28): `two` is `(x, y)` with
@@ -2107,6 +2177,11 @@ def permutation_samples_host_into(
     (kind 5); the observed statistic is the identity arrangement, the pinned
     tree on the device; the p-value is `permutation_pvalue`'s (DEVIATION 1702)
     from device counts.
+
+    THE EXACT TEST (lane w602, T2): `exact > 0` is SciPy's n_max, 2**n,
+    passed AS n_resamples: replicate r is arrangement r (`perm_samples_kernel`'s
+    comptime `exact` arm, `exact_flip`), no seed is read and the p-value drops
+    the `+1`. With r_first 0 only (the entry decides it).
 
     POINTER FORM (lane ne2-b-rounds, N078): `x` (n words at `xp`) and, when
     `two`, `y` (n_y words at `yp`) are read in place and uploaded straight
@@ -2151,7 +2226,22 @@ def permutation_samples_host_into(
     comptime for t in range(3):
         comptime width = 256 if t == 0 else (128 if t == 1 else 64)
         if tpb == width:
-            if two:
+            if exact > 0 and two:
+                # lane w602 (T2): every arrangement once (the comptime arm reads no key)
+                comptime k4 = perm_samples_kernel[True, width, True]
+                ctx.enqueue_function[k4](
+                    null_buf.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), key_lo(key), key_hi(key),
+                    Int32(0), Int32(n_resamples), Int32(n),
+                    grid_dim=(n_resamples, 1, 1), block_dim=(width, 1, 1),
+                )
+            elif exact > 0:
+                comptime k3 = perm_samples_kernel[False, width, True]
+                ctx.enqueue_function[k3](
+                    null_buf.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), key_lo(key), key_hi(key),
+                    Int32(0), Int32(n_resamples), Int32(n),
+                    grid_dim=(n_resamples, 1, 1), block_dim=(width, 1, 1),
+                )
+            elif two:
                 comptime k2 = perm_samples_kernel[True, width]
                 ctx.enqueue_function[k2](
                     null_buf.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), key_lo(key), key_hi(key),
@@ -2174,7 +2264,7 @@ def permutation_samples_host_into(
         observed = ftz(observed - _perm_observed(ctx, dy, n, n, 0, STAT_MEAN))
     var bounds = permutation_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
-    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative)
+    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1)
     _ = dx^
     _ = dy^
     _ = null_buf^
