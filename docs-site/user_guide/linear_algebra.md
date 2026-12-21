@@ -68,12 +68,14 @@ R, scale = linalg.orthogonal_procrustes(A, A @ [[0, -1], [1, 0]])   # R = [[0, -
 
 `inv` is `solve` of the identity: the same LU factorization with partial pivoting and the same solve, so `inv(a) @ b`
 and `solve(a, b)` come from one body. Its `assume_a` reads only what SciPy reads (`'diagonal'`, `'upper triangular'`,
-`'lower triangular'`, or the symmetric matrix of one triangle with `'sym'` and `'her'`); for a symmetric
-positive-definite matrix use `cho_factor` and `cho_solve`. `det` and `slogdet` read the diagonal of `lu_factor`'s U
-and its row interchanges; `det` takes the product in float64, so it does not overflow where a float32 product would,
-and `slogdet` gives the sign and the log of the absolute value, which stay finite for any matrix (a singular one gives
-sign 0 and `-inf`). `inv`, `det`, `slogdet`, `pinv` and `orthogonal_procrustes` also take stacks of matrices of shape
-`(..., M, N)`.
+`'lower triangular'`, or the symmetric matrix of one triangle with `'sym'` and `'her'`); with `assume_a='pos'` it
+factors the symmetric matrix of one triangle by Cholesky and solves the identity on the factor, the computation of
+`cho_factor` and `cho_solve`, and a matrix that is not positive definite raises `LinAlgError`. `det` and `slogdet`
+read the diagonal of `lu_factor`'s U and its row interchanges; `det` takes the product in float64, so it does not
+overflow where a float32 product would, and `slogdet` gives the sign and the log of the absolute value, which stay
+finite for any matrix (a singular one gives sign 0 and `-inf`). `cond` with a norm order other than 2 takes `inv`'s
+inverse. `inv`, `det`, `slogdet`, `cond`, `pinv`, `polar` and `orthogonal_procrustes` also take stacks of matrices of
+shape `(..., M, N)`.
 
 `pinv` drops every singular value at or below `atol + rtol * max(s)` (`rtol` defaults to `max(M, N)` times float32's
 machine epsilon), as SciPy does. `norm` takes numpy's orders: for vectors `None` or 2, 1, `inf`, `-inf`, 0 and any

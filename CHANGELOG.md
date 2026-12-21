@@ -100,8 +100,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `linalg.polar` and `linalg.orthogonal_procrustes` take SciPy's arguments, and `linalg.slogdet` and `linalg.cond`
   NumPy's (SciPy has neither). They give the same bits on the CPU and on every GPU: `inv`, `det` and `slogdet` run
   `lu_factor`'s factorization and `solve`'s solve, `pinv`, `polar` and `orthogonal_procrustes` run `svd`'s
-  factorization, and the norms take their sums in one fixed order. `inv`, `pinv`, `det`, `slogdet` and
-  `orthogonal_procrustes` take stacks of matrices.
+  factorization, and the norms take their sums in one fixed order. `inv`, `pinv`, `det`, `slogdet`, `cond`, `polar`
+  and `orthogonal_procrustes` take stacks of matrices. `inv(a, assume_a='pos')` factors by Cholesky, as
+  `cho_factor` does, and `cond` takes `inv`'s inverse.
 - **One sign rule for `svd` and `qr`.** `svd` signs each column of U so that its largest entry is positive, with Vh's
   rows following; `qr` makes R's diagonal non-negative. The rule is the same on every route and every device, so
   some factors change sign. `qr`'s default mode is now NumPy's, `'reduced'` (it was `'r'`).
