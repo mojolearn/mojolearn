@@ -1456,7 +1456,13 @@ def _export_graph(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _export_graph_target(slot: _SlotPtr, call: _CallPtr) raises:
     """MF_BLOCK_GRAPH_TARGET: an l2 target's words, rows x dims float32; the borrowed y is copied into the slot
-    ONCE here (the door's one copy of y for `graph_`), then the slot's words are answered."""
+    ONCE here (the door's one copy of y for `graph_`), then the slot's words are answered. (audit w530-t16a) A C fit's
+    categorical target is its float32 codes (the state's own `codes`, n x 1), answered in place for the model file
+    (`mojolearn-umap-2` keeps the record and its target, so a loaded model builds `graph_` again)."""
+    if (len(slot[].graph) == MF_GRAPH_WORDS and slot[].graph[1] == 1.0 and slot[].target_addr != 0
+            and slot[].target_addr == Int(slot[].codes.unsafe_ptr())):
+        call[].dst = MemberMatrix(slot[].target_addr, slot[].n, 1)
+        return
     if len(slot[].graph) != MF_GRAPH_WORDS or slot[].graph[1] != 2.0:
         raise Error("member ABI: this UMAP state keeps no l2 graph target")
     _own_target(slot)
@@ -1623,6 +1629,86 @@ def _export_notices(slot: _SlotPtr, call: _CallPtr, fitted: Bool):
                               MEMBER_NOTICE_WORDS, MEMBER_F64)
 
 
+def _import_graph(slot: _SlotPtr, call: _CallPtr) raises:
+    """(audit w530-t16a) What `graph_` and the graph's k-NN, sigmas and rhos are built from, out of a
+    `mojolearn-umap-2` model file (umap/archive_member_manifold.mojo), imported after the training rows (whose import
+    drops every graph word): MF_BLOCK_GRAPH, THE GRAPH RECORD's five float64 words, then MF_BLOCK_GRAPH_TARGET, its
+    target as float32 (a categorical target's codes n x 1, an l2 target n x dims) when the record has one; the first
+    read after the load then builds all five from the saved rows exactly as after the fit (`_graph_build`). A state
+    fitted from a supplied graph keeps no record: its `graph_` itself comes back as its three CSR blocks
+    (MF_BLOCK_GRAPH_INDPTR int64 n + 1, _INDICES int32 nnz, _DATA float32 nnz, in that order). Once per load: one copy
+    of each block, nothing more."""
+    var x = call[].x
+    var n = slot[].n
+    var block = call[].block
+    if n == 0:
+        raise Error("member ABI: a UMAP state imports its graph after its training rows")
+    var count = x.rows * x.cols if x.given() else 0
+    slot[].fitted = False
+    if block == MF_BLOCK_GRAPH:
+        if not x.dense_host(MEMBER_F64) or count != MF_GRAPH_WORDS:
+            raise Error("member ABI: a UMAP graph record is float64 1 x " + String(MF_GRAPH_WORDS))
+        var src = _F64P(unsafe_from_address=x.data)
+        var record = List[Float64](length=MF_GRAPH_WORDS, fill=0.0)
+        for i in range(MF_GRAPH_WORDS):  # small-loop(the record's five words, once per load)
+            record[i] = src[i]
+        if record[1] != 0.0 and record[1] != 1.0 and record[1] != 2.0:
+            raise Error("member ABI: a UMAP graph record's target kind is 0, 1 or 2, not " + String(record[1]))
+        _drop_graph(slot)
+        slot[].graph = record^
+    elif block == MF_BLOCK_GRAPH_TARGET:
+        if len(slot[].graph) != MF_GRAPH_WORDS or slot[].graph[1] == 0.0:
+            raise Error("member ABI: a UMAP graph target follows a graph record with a target")
+        _dense(x, "a graph target")
+        var categorical = slot[].graph[1] == 1.0
+        var dims = 1 if categorical else Int(slot[].graph[2])
+        if x.rows != n or count != n * dims:
+            raise Error("member ABI: a UMAP graph target is " + String(n) + " x " + String(dims) + " float32, not "
+                + String(x.rows) + " x " + String(x.cols))
+        var words = List[Float32](unsafe_uninit_length=max(count, 1))
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=x.data), count=count)
+        if categorical:
+            slot[].codes = words^
+            slot[].target_addr = Int(slot[].codes.unsafe_ptr())
+        else:
+            slot[].target = words^
+            slot[].target_addr = Int(slot[].target.unsafe_ptr())
+            slot[].target_rows = n
+    elif block == MF_BLOCK_GRAPH_INDPTR:
+        if len(slot[].graph) != 0 or not x.dense_host(MEMBER_I64) or count != n + 1:
+            raise Error("member ABI: a UMAP graph_ indptr is int64 1 x " + String(n + 1)
+                + ", imported by a state without a graph record")
+        var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x.data)
+        if src[0] != 0 or src[n] < 0:
+            raise Error("member ABI: a UMAP graph_ indptr starts at 0 and ends at its edge count")
+        var words = List[Int64](unsafe_uninit_length=n + 1)
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=src, count=n + 1)
+        slot[].graph_indptr = words^
+        slot[].graph_nnz = -1
+    else:
+        var nnz = Int(slot[].graph_indptr[n]) if len(slot[].graph_indptr) == n + 1 else -1
+        if nnz < 0 or count != nnz or (count > 0 and x.cols != count and x.rows != count):
+            raise Error("member ABI: a UMAP graph_ block follows its indptr and holds its edge count")
+        if block == MF_BLOCK_GRAPH_INDICES:
+            if count > 0 and not x.dense_host(MEMBER_I32):
+                raise Error("member ABI: a UMAP graph_ indices block is int32")
+            var words = List[Int32](unsafe_uninit_length=max(nnz, 1))
+            if nnz > 0:
+                unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](
+                    unsafe_from_address=x.data), count=nnz)
+            slot[].graph_indices = words^
+        else:
+            if count > 0 and not x.dense_host(MEMBER_F32):
+                raise Error("member ABI: a UMAP graph_ data block is float32")
+            if len(slot[].graph_indices) < max(nnz, 1):
+                raise Error("member ABI: a UMAP graph_ data block follows its indices")
+            var words = List[Float32](unsafe_uninit_length=max(nnz, 1))
+            if nnz > 0:
+                unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=x.data), count=nnz)
+            slot[].graph_data = words^
+            slot[].graph_nnz = nnz
+
+
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
     if call[].block == MF_BLOCK_ROWS or call[].block == MF_BLOCK_EMBEDDING:
@@ -1657,6 +1743,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].params[MF_FIT_CONFIG_WORD + i] = given[i]
         slot[].params[MF_FIT_CONFIG_GIVEN_WORD] = 1.0
         slot[].fitted = False
+    elif call[].block == MF_BLOCK_GRAPH or call[].block == MF_BLOCK_GRAPH_TARGET or (
+            call[].block >= MF_BLOCK_GRAPH_INDPTR and call[].block <= MF_BLOCK_GRAPH_DATA):
+        _import_graph(slot, call)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a UMAP member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
