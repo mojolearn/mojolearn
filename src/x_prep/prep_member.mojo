@@ -7902,9 +7902,10 @@ def _outputs(call: _Call) raises:
             # its codes are int32 and its inverse 64-bit class words, left in the caller's arena (kind 18's note);
             # the C form's binarizers are as wide as the fitted classes
             raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
-        if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and (
-                _invertible(kind) or (kind == PREP_KIND_SC_POINTWISE and (source[1] == Float64(PREP_SC_ASINH)
-                                                                        or source[1] == Float64(PREP_SC_FUNC))))):
+        # (audit w550-a1a: the kind and operation words compared apart from `call[].flags`, check_hand_numbers' rule)
+        var sized_inverse = _invertible(kind) or (kind == PREP_KIND_SC_POINTWISE and (
+            source[1] == Float64(PREP_SC_ASINH) or source[1] == Float64(PREP_SC_FUNC)))
+        if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and sized_inverse):
             # (lane fix-csmoke: ArcsinhTransformer's inverse is sized as its transform, as the fitted state's below;
             # lane w550-a1: FunctionTransformer's inverse_transform too, X's width both ways)
             member_unsupported(_kind_name(kind), call[].flags)
@@ -7981,11 +7982,10 @@ def _outputs(call: _Call) raises:
     # lane fix-csmoke (round 1: csmoke_a.fam2f_arcsinh's inverse_transform refused "a ArcsinhTransformer member has no
     # inverse_transform" by this sizing; the member inverts it, its capabilities say MEMBER_CAN_INVERSE_TRANSFORM):
     # ArcsinhTransformer's inverse is sized as its transform (X's width)
-    if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM
-                                                    and (_invertible(slot[].kind()) or (
-                                                        slot[].kind() == PREP_KIND_SC_POINTWISE
-                                                        and (slot[].words[1] == Float64(PREP_SC_ASINH)
-                                                             or _func_kind(slot))))):
+    # (audit w550-a1a: the kind and operation words compared apart from `call[].flags`, check_hand_numbers' rule)
+    var state_inverse = _invertible(slot[].kind()) or (slot[].kind() == PREP_KIND_SC_POINTWISE and (
+        slot[].words[1] == Float64(PREP_SC_ASINH) or _func_kind(slot)))
+    if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and state_inverse):
         member_unsupported(_name(slot), call[].flags)
     if not slot[].fitted and (slot[].kind() == PREP_KIND_BINARIZER or slot[].kind() == PREP_KIND_NORMALIZER
                               or _func_kind(slot)):
