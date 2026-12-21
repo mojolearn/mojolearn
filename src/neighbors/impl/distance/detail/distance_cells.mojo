@@ -12,8 +12,8 @@ host column and device kernels), the k-nearest-neighbour kernels' per-cell arms
 (neighbors/impl/distance/detail/distance_ops.mojo `metric_distance_kernel`, `extra_metric_cell`), KDE
 (kde/impl/distance/distance_ops.mojo), OPTICS, MeanShift, Affinity Propagation and FlowSOM (x_cluster/), Isomap, MDS,
 spectral and the decomposition kit (x_decomp/), the x_neighbors ops (k-NN graph items, KNNImputer's nan-euclidean,
-the spatial statistics), the covariance family's Mahalanobis rows (covariance/units.mojo) and the Gaussian-process
-host column's scaled squared distance (gaussian_process/host/gpr_oracle.mojo).
+the spatial statistics), the covariance family's Mahalanobis rows (covariance/units.mojo); the GP host reference
+gaussian_process/host/gpr_oracle.mojo keeps its OWN statements of the step (an independent reference, audit w530-t3a).
 
 WHAT IT REPLACED. Three bodies of the same metrics gave different bits (the audit of 2026-12-20): `x_cluster/bodies.mojo`
 `pdist_cell` / `sq_dist_rows` (the product rounded before the add), `x_decomp/cells.mojo` `pdist_cell` (Minkowski as
@@ -150,7 +150,7 @@ def l2_unexp_core_v[w: Int](
 ) -> SIMD[DType.float32, w]:
     """`l2_unexp_core` lane by lane, HOST ONLY (core/host_simd_identical.mojo's `ftz_v` is the host's vector spelling
     of `ftz`: the same word in every lane): the host columns' register tiles (x_decomp/host_simd.mojo `sqdist_task`,
-    x_cluster/host/host_ops.mojo `_sq_dists8`, gaussian_process/host/gpr_oracle.mojo) call this, so a lane computes
+    x_cluster/host/host_ops.mojo `_sq_dists8`) call this, so a lane computes
     exactly the scalar step's word. Never called from a kernel."""
     var t = ftz_v[w](x - y)
     return ftz_v[w](identical_mul_add_simd[w](t, t, acc))

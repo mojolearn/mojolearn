@@ -10,7 +10,7 @@ spatial/function_rows_distance.mojo; core/schema/functions/spatial.json (SciPy's
 metrics_pairwise.json (scikit-learn's `metrics` and `metrics.pairwise`) describe every public function over the
 operations below. ONE BODY: every distance is neighbors/impl/distance/detail/distance_cells.mojo `pair_distance`,
 the body the k-NN search, KDE, OPTICS, MeanShift, Isomap, MDS, the x_neighbors ops, covariance's Mahalanobis rows and
-the GP host column call; this file holds the admission (the references' refusals in their words), the layout
+the GP device kernels call (the GP host reference keeps its own statements); this file holds the admission (the references' refusals in their words), the layout
 (full, symmetric, condensed), the data-derived parameters (SciPy's default V and VI) and the launches.
 
 TWO REFERENCES, TWO NAMES, ONE BODY (AGENTS.md "No duplicates"): `spatial.distance.cdist` / `pdist` and scikit-learn's

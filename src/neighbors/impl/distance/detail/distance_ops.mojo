@@ -477,7 +477,7 @@ def cosine_zero_norm_row_ptr(
 # `distance_cells.mojo` on 2026-12-20 (lane w530-t3), statement for statement,
 # with every row body of every metric: the ONE pairwise distance body the
 # public functions, this file's kernel, KDE, x_cluster, x_decomp, x_neighbors,
-# covariance and the GP host column call. They are imported here so every
+# covariance and the GP device kernels call. They are imported here so every
 # existing `from ...distance_ops import l1_core` keeps reading the same
 # function (no second spelling).
 #

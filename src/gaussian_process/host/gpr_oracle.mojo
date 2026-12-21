@@ -87,7 +87,6 @@ from checks.numerics import (
     identical_sqrt,
 )
 from core.host_simd_identical import ftz_v
-from neighbors.impl.distance.detail.distance_cells import l2_unexp_core, l2_unexp_core_v  # lane w530-t3: the one distance body
 from core.host_predict_threads import (
     HostF32Ptr,
     host_list_ptr,
@@ -517,7 +516,11 @@ def _scaled_sqdist(
         var lv = ftz(table[ls_off + li])
         var xv = ftz(identical_div(ftz(x[i * d + f]), lv))
         var yv = ftz(identical_div(ftz(y[j * d + f]), lv))
-        acc = l2_unexp_core(acc, xv, yv)  # distance_cells.mojo's step: the one body (lane w530-t3)
+        # ITS OWN STATEMENTS, NOT THE BODY'S CALL (audit w530-t3a, 2026-12-20): this file is the restated host
+        # reference of the device path (kernels.mojo's scaled distance calls distance_cells.mojo `l2_unexp_core`);
+        # a reference that called the body it checks would prove nothing, so the step is spelled here.
+        var diff = ftz(xv - yv)
+        acc = ftz(identical_mul_add(diff, diff, acc))
     return ftz(acc)
 
 
@@ -552,8 +555,9 @@ def _gpr_sqdist_v(xs: HostF32Ptr, yb: HostF32Ptr, d: Int) -> GprV:
         var f = q
         comptime if GPR_ORACLE_HOST_SABOTAGE:
             f = d - 1 - q
-        # distance_cells.mojo `l2_unexp_core_v`: the one body's step lane by lane (lane w530-t3)
-        acc = l2_unexp_core_v[GPR_W](acc, GprV(xs.unsafe_load(f)), yb.unsafe_load[width=GPR_W](f * GPR_W))
+        # its own statements (audit w530-t3a: the restated reference stays independent of distance_cells.mojo)
+        var diff = ftz_v[GPR_W](GprV(xs.unsafe_load(f)) - yb.unsafe_load[width=GPR_W](f * GPR_W))
+        acc = ftz_v[GPR_W](identical_mul_add_simd[GPR_W](diff, diff, acc))
     return ftz_v[GPR_W](acc)
 
 

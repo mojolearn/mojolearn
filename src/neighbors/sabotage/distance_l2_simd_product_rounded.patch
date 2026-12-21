@@ -1,7 +1,7 @@
 --- a/neighbors/impl/distance/detail/distance_cells.mojo
 +++ b/neighbors/impl/distance/detail/distance_cells.mojo
 @@ -153,7 +153,7 @@
-     x_cluster/host/host_ops.mojo `_sq_dists8`, gaussian_process/host/gpr_oracle.mojo) call this, so a lane computes
+     x_cluster/host/host_ops.mojo `_sq_dists8`) call this, so a lane computes
      exactly the scalar step's word. Never called from a kernel."""
      var t = ftz_v[w](x - y)
 -    return ftz_v[w](identical_mul_add_simd[w](t, t, acc))
