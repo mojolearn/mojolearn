@@ -9751,6 +9751,22 @@ def _verify_values(target, values, where, params):
                 item["cols"] = 0
             out.append(item)
             continue
+        if (isinstance(value, dict) and "array" in value and set(value) <= {"array", "dtype"}
+                and isinstance(value["array"], list)):
+            # lane w560-array-params: {"array": nested, "dtype"?} a verify keyword's array. A float64 vector or matrix
+            # is the plain ARRAY it holds; one of rank 3 or more, or of another element type, is a SHAPED value
+            # (tools/ops/gen_verify_table.py `shaped_value`: the strided descriptor an adapter passes) on a param that
+            # takes an array
+            rank = _verify_rank(value["array"])
+            if "dtype" in value or rank not in (1, 2):
+                if _construct_kind(p, [0.0]) not in ("array", "numbers") or not 1 <= rank <= 8 or value.get(
+                        "dtype", "F64") not in VERIFY_SHAPED_DTYPES:
+                    problem(where, "%s = {\"array\": nested lists of rank 1 .. 8, \"dtype\": %s} on a param that "
+                            "takes an array" % (name, " | ".join(VERIFY_SHAPED_DTYPES)))
+                    continue
+                out.append({"param": name, "kind": "shaped", "value": value})
+                continue
+            value = value["array"]
         kind = _construct_kind(p, value)
         if kind is None:
             problem(where, "%s = %r is not one of its value types %r" % (name, value, p.get("value")))
@@ -9760,6 +9776,27 @@ def _verify_values(target, values, where, params):
             item["cols"] = len(value[0]) if isinstance(value[0], list) else 0
         out.append(item)
     return out
+
+
+#: the element types of a shaped verify keyword (lane w560-array-params; tools/ops/gen_verify_table.py
+#: SHAPED_INT_DTYPES + SHAPED_FLOAT_DTYPES)
+VERIFY_SHAPED_DTYPES = ("I8", "U8", "I16", "U16", "I32", "U32", "I64", "BOOL", "F32", "F64")
+
+
+def _verify_rank(v):
+    """The rank of a rectangular nested list of numbers, -1 for anything else (lane w560-array-params)."""
+    if isinstance(v, bool):
+        return -1
+    if isinstance(v, (int, float)):
+        return 0
+    if not isinstance(v, list):
+        return -1
+    if not v:
+        return 1
+    ranks = {_verify_rank(x) for x in v}
+    if len(ranks) != 1 or -1 in ranks or (isinstance(v[0], list) and len({len(x) for x in v}) != 1):
+        return -1
+    return ranks.pop() + 1
 
 
 def _takes_estimator(p):
