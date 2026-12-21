@@ -16,11 +16,7 @@
 # Its test runs at the release's GPU check; only the CPU column is recorded today.
 ParallelByteLanguageModelTrainer	its test runs at the release's GPU check: its 11 verify tests are GPU only
 parallel_training	its test runs at the release's GPU check: it holds only ParallelByteLanguageModelTrainer
-parallel_ivf	its test runs at the release's GPU check: it holds only DistributedIVFIndex, whose verify tests are GPU only
-DistributedIVFIndex	its test runs at the release's GPU check: its 2 verify tests are GPU only
 device_plan_log	its test runs at the release's GPU check: it reports the device plans the multi-device fits bound since the last call (process state: no verify test records it)
-parallel_ensemble	its test runs at the release's GPU check: it holds only ParallelForestPredictor, whose verify test is GPU only
-ParallelForestPredictor	its test runs at the release's GPU check: its verify test is GPU only
 Worker	its test runs at the release's GPU check: its verify test needs a GPU and runs with a Coordinator peer
 Coordinator	its test runs at the release's GPU check: it runs only with workers (Worker's GPU verify test)
 BatchFeed	its test runs at the release's GPU check: reached only through Worker's GPU verify test
@@ -33,11 +29,11 @@ model_selection.cross_val_score:devices	a record only: its several-device folds 
 resample.bootstrap:devices	a record only: as model_selection.cross_val_score:devices
 resample.permutation_test:devices	a record only: as model_selection.cross_val_score:devices
 resample.monte_carlo_integrate:devices	a record only: as model_selection.cross_val_score:devices
-parallel_neighbors	its test runs at the release's GPU check: it holds only ParallelQueries
-ParallelQueries	its test runs at the release's GPU check: it spreads query rows over several GPUs; its verify tests ran on one CPU device only
-parallel_neighbors_reference	its test runs at the release's GPU check: it holds only ReferenceShardedNeighbors
-ReferenceShardedNeighbors	its test runs at the release's GPU check: it splits the fitted rows over several GPUs; its verify tests ran on one CPU device only
-ParallelCausalLM	its test runs at the release's GPU check: its layers are owned by several devices; its verify tests ran on one CPU device only
+# (ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors, DistributedIVFIndex and ParallelCausalLM, with
+# the modules parallel_ensemble, parallel_neighbors, parallel_neighbors_reference, parallel_ivf and
+# models.parallel_causal_lm, were removed: they are the `devices` parameter of the forests, the neighbors estimators,
+# KernelDensity, IVFIndex and CausalLM; docs/TOMBSTONES.md. That parameter is documented on each estimator, as the
+# other estimators' devices above.)
 DistributedProgram	its test runs at the release's GPU check: its several-device lanes run in the verify's multi-driver check on each GPU column
 PartitionedProgram	its test runs at the release's GPU check: as DistributedProgram
 Program.distribute	its test runs at the release's GPU check: it makes a DistributedProgram

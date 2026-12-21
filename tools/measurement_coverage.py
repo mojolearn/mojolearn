@@ -279,7 +279,6 @@ API_NOT_MEASURED = (
     ("mojolearn.*.parameter_registry", "a getter of the trainer's parameter names; no compute"),
     ("mojolearn.Distributed*", "multi-GPU, excluded from the single-GPU board (Andrew 2026-09-29, COVERAGE.md)"),
     ("mojolearn.PartitionedProgram", "multi-GPU program partition, excluded from the single-GPU board"),
-    ("mojolearn.ReferenceShardedNeighbors", "multi-GPU (sharded reference), excluded from the single-GPU board"),
     ("mojolearn.Coordinator", "multi-GPU worker coordination, excluded from the single-GPU board"),
     ("mojolearn.*KFold", "a splitter: returns fold row indices, no model compute (the model_selection lanes time "
                          "the search that uses it)"),

@@ -86,12 +86,12 @@ FAMILIES = [
     # (the estimators' own `devices` parameter, and `devices=` of the resample functions and cross_val_score, are
     # documented on those names' pages; the deleted parallel_classical, parallel_forecasting,
     # parallel_gaussian_process, parallel_graph, parallel_model_selection and parallel_preprocessing modules are gone:
-    # docs/TOMBSTONES.md)
+    # docs/TOMBSTONES.md; lane w540-p4: so are parallel_ensemble, parallel_ivf, parallel_neighbors and
+    # parallel_neighbors_reference, whose classes are the forests', the neighbors estimators', KernelDensity's and
+    # IVFIndex's own devices, and the PARALLEL family with them)
     ("multi_gpu", "Multi-GPU and cross-vendor training", "Ordered multi-GPU training, model pools, offloading and partitioned workloads.",
-     ("parallel_ensemble", "parallel_ivf", "parallel_neighbors", "parallel_neighbors_reference", "parallel_training",
-      "cross_vendor"), ("PARALLEL", "CROSS_VENDOR"),
-     {"parallel_ensemble", "parallel_ivf", "parallel_neighbors", "parallel_neighbors_reference",
-      "DistributedIVFIndex", "device_plan_log"}),
+     ("parallel_training", "cross_vendor"), ("CROSS_VENDOR",),
+     {"device_plan_log"}),
     ("evaluation", "Metrics, model selection and resampling", "Scores, cross-validation, bootstrap and permutation tests.",
      ("metrics", "model_selection", "resample", "calibration", "multiclass", "multioutput"), ("SPLIT",),
      {"metrics", "model_selection", "resample"}),
