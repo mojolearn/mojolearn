@@ -2150,7 +2150,7 @@ def verify_keys(m, target, mode, flags=None):
         # fixtures every fitting lane reads), never by the whole index or another unit's table: a test added to unit A
         # moves A's row only; a product edit moves the rows of the units whose lanes run the edited code.
         try:
-            index = VD.index()
+            index = VD.index(verify_models())
         except VD.DataError:
             index = None  # no index: every row's verify part is "-" (never equal to a recorded one)
         fixtures = VD.fixtures_sha(index).encode() if index is not None else b"-"
@@ -2159,7 +2159,7 @@ def verify_keys(m, target, mode, flags=None):
             digest, modules = digests[name]
             refs = SRC / "core" / "verify_references" / (name + ".json")
             try:
-                table = VD.table(name)["sha"].encode()
+                table = VD.table(name, verify_models())["sha"].encode()
             except VD.DataError:
                 table = b"-"
             part = hashlib.sha256(VD.unit_slice(index, name)).digest() if index is not None else b"-"
@@ -2208,6 +2208,12 @@ def verify_keys(m, target, mode, flags=None):
         return out
     finally:
         shutil.rmtree(tree, ignore_errors=True)
+
+
+def verify_models():
+    """The directory of the verify's data files of the keyed tree (lane w591: beside SRC's tree, the packaged models
+    directory python_capi/mojolearn_capi/models; tools/ops/verify_data.py)."""
+    return SRC.parent / "python_capi" / "mojolearn_capi" / "models"
 
 
 def _class_units(m):
@@ -2270,7 +2276,7 @@ def _reached_units(name, class_unit, digests):
     tools/ops/gen_verify_table.py `unit_table_data`); every unit when one of them resolves to no unit; none when the
     unit has no table (a stack unit; a table missing from the tree keys its row by "-", never equal to a recorded one)."""
     try:
-        words = VD.table(name)["reach"]
+        words = VD.table(name, verify_models())["reach"]
     except VD.DataError:
         return set()
     reached = set()

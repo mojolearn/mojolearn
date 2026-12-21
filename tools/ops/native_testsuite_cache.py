@@ -455,7 +455,12 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
 #: pinned byte-LM corpus) since 2026-12-15: the release checks tests/native/release_pretrained.mojo and
 #: release_byte_lm.mojo read them by literal path, so a changed input moves their keys (before, parity_c_common2.mojo's
 #: and the loss checks' reads there were in no key: their keys move once with this change)
-DATA_ROOTS = ("src/checks", "tests/native", "fixtures", "bench", "tests/custom_models", "src/training/corpus")
+#: python_capi/mojolearn_capi/models since lane w591 (2026-12-21): the verify's index and unit tables are data read at
+#: run time there (core/verify_data.mojo, beside the packaged models core/verify_scratch.mojo names by its literal
+#: "/python_capi/mojolearn_capi/models/"), so a check that runs verify lanes keys them (they were compiled into the
+#: libraries, and so in the library keys)
+DATA_ROOTS = ("src/checks", "tests/native", "fixtures", "bench", "tests/custom_models", "src/training/corpus",
+              "python_capi/mojolearn_capi/models")
 _LITERAL = re.compile(r'"([^"\n]{3,240})"')
 # mojo_api directly, or the linked checks' package `native` (tests/native: mojo_api through it; cpc1-0098, lane w30-groups)
 _LINKED = re.compile(r"^[ \t]*(from|import)[ \t]+(mojo_api|native)([.\s]|$)", re.M)
