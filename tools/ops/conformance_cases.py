@@ -398,6 +398,9 @@ APPLY_WORDS = ("exp", "log", "sqrt", "neg", "abs", "sum", "sum_rows", "mean", "c
                "sort_rows", "transpose")
 #: the relation checks: each names the other side ("$k.field"), which ref_* keys select and transform
 RELATIONS = ("same_as", "differs_from", "less_than", "at_most", "ratio_to")
+#: (audit w530-t17a) in the ONE order the C runner applies them (member_cases_run.h `mc_other_side`;
+#: docs/plans/CONFORMANCE_MEMBER_CASES.md 8.4): the selection, ref_apply, ref_scale / ref_shift, ref_plus / ref_minus,
+#: ref_times / ref_over (the fields these last four name are read whole)
 REF_KEYS = ("ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus", "ref_minus",
             "ref_times", "ref_over")
 #: a state's value kinds a `from` value takes (an earlier output read as a value: a tensor id, a count)
