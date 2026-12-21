@@ -64,6 +64,15 @@ from core.process_lock import ProcessLockScope  # w7-audit: the search's entry r
 from ensemble.meta_admit import meta_admit_release
 from model_selection.meta_admit_search import meta_search_nested_plan, meta_renew_state
 from model_selection.meta_admit_select import meta_admit_rfe_over
+# lane w550-a2: THE FIT-TIME ADMISSION OF RFECV AND SEQUENTIALFEATURESELECTOR (`_selector_renew`)
+from model_selection.meta_admit_select import selector_mode, meta_admit_selector_over
+from x_prep.rfe_fit_words import RFE_MODE_CV, RFE_MODE_SEQUENTIAL
+from ensemble.meta_admit_result import meta_named_state
+from ensemble.meta_admit import meta_nested_of_handle
+from core.member_schema import schema_find
+from core.member_schema_types import SCHEMA_VALUE_BOOL
+from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
+from core.member_state_table import member_state_release
 # lane w22-meta: THE NESTED SEARCH RENEW of every carrier
 from model_selection.meta_admit_search import meta_search_fresh_plan
 # lane w35-core: a carrier's copy and renew (one body with an IterativeImputer's per-step renew)
@@ -292,6 +301,9 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     for i in range(len(record.keys)):  # small-loop(the RFE's named values)
         if record.keys[i] == "estimator" and record.values[i].kind == SCHEMA_VALUE_ESTIMATOR:
             handle = Int(record.values[i].integer)
+    var mode = selector_mode(e.name)
+    if mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL:
+        return _selector_renew(entry, handle, y, classes, rows, cols, fit_keys, fit_values)
     if handle == 0:
         raise Error("RuntimeError: mojolearn core C API: the RFE holds no search estimator to admit at its fit")
     # w7-audit: the RFE HOLDS its search (core/member_state_ops.mojo `member_state_hold_callers`), so a C free of the
@@ -335,6 +347,83 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     except error:
         # w7-audit: a refusal before the admission's tail took the clone (`nested` still empty) leaves the minted
         # search plan's store entry to this caller (from the tail on, `meta_admit_plan` / its release frees it)
+        if len(nested) == 0:
+            meta_admit_release(minted)
+        raise error^
+    meta_renew_state(entry, plan)
+    return fit^
+
+
+def _free_handle(handle: Int):
+    """Free a C state this admission made (its member FREE, then its state-table entry, as the C free does); a refusal
+    is dropped (the admission's own is reported)."""
+    if handle == 0:
+        return
+    try:
+        var found = member_state_find(handle)
+        var free = MemberCall(found[].plan.route, found[].state)
+        _ = member_call(found[].plan.member, MEMBER_OP_FREE, free)
+        member_state_release(handle)
+    except:
+        pass
+
+
+def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                    fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
+    """THE FIT-TIME ADMISSION OF RFECV AND SEQUENTIALFEATURESELECTOR (lane w550-a2): their cross-validation is the
+    search kind's, so each fit admits it as a search's fit is admitted: a CARRIER GridSearchCV made by name over the
+    selector's estimator with its cv, scoring and n_jobs and refit=False (the construction cross_val_score's carrier
+    takes, model_selection/msel_cv_entry.mojo `_carrier`), its plan for THIS fit minted by the search's own fit-time
+    admission (model_selection/meta_admit_search.mojo `meta_search_fresh_plan`: its labels encoded once into the
+    answer, the codes the selector's fit takes; its splitter and scorer read), the carrier's C state freed; then the
+    selector admitted again over its estimator's clone with that plan as base plan 1 (model_selection/meta_admit_select
+    .mojo `meta_admit_selector_over`), THE SWAP (`meta_renew_state`). Once per fit: one construction and one search
+    admission (its one candidate's metadata), one selector admission, one NEW and one FREE; nothing per fold or row."""
+    ref record = entry[].record
+    ref e = schema_estimator_ref(record.index)[]
+    if handle == 0:
+        raise Error("RuntimeError: mojolearn core C API: the " + e.name + " holds no estimator to admit at its fit")
+    var index = schema_find(String("GridSearchCV"))
+    if index < 0:
+        raise Error("RuntimeError: mojolearn core: no estimator named 'GridSearchCV' in this library's schema")
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    for i in range(len(record.keys)):  # small-loop(the selector's named values: its estimator, cv, scoring, n_jobs)
+        var key = record.keys[i]
+        if key == "estimator" or key == "cv" or key == "scoring" or key == "n_jobs":
+            keys.append(key)
+            values.append(record.values[i].copy())
+    keys.append(String("refit"))
+    values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    var carrier = meta_named_state(index, keys, values)
+    var fit = MetaAdmitFit()
+    var minted = MemberPlan()
+    try:
+        minted = meta_search_fresh_plan(carrier, y, classes, rows, cols, fit_keys, fit_values, fit, e.name)
+    except error:
+        _free_handle(carrier)
+        raise error^
+    _free_handle(carrier)  # the minted plan is the carrier's own entry; its C state is not needed past the admission
+    var mask = 0
+    try:
+        mask = member_kind_capabilities(minted)
+    except error:
+        meta_admit_release(minted)
+        raise error^
+    var carrier_clone = MetaNested(minted.copy(), mask)
+    carrier_clone.index = index
+    carrier_clone.name = String("GridSearchCV")
+    carrier_clone.keys = keys^
+    carrier_clone.values = values^
+    carrier_clone.owned.append(meta_admit_handle(minted))  # the selector's plan store entry adopts it
+    var nested = List[MetaNested]()
+    var plan = MemberPlan()
+    try:
+        var clone = meta_nested_of_handle(handle, 0, True)
+        var carriers = List[MetaNested]()
+        carriers.append(carrier_clone^)
+        plan = meta_admit_selector_over(e, record.keys, record.values, clone^, carriers^, nested)
+    except error:
         if len(nested) == 0:
             meta_admit_release(minted)
         raise error^
