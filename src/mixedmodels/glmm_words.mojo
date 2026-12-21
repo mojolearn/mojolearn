@@ -8,7 +8,8 @@ float64 code it replaced (git history of mixedmodels/glmm.mojo and mixedmodels/c
 fit do not change. ONE EXCEPTION, BITS CHANGE: the Poisson log-likelihood's constant sum log y! was `log_gamma(y + 1)`
 (core/tails64.mojo, a host-only float64 routine); it is now `glmm_log_factorial_w`, a pinned definition both columns
 compute (the exact sum of logs for y <= 64, Stirling's series to the 1 / (1680 y^7) term beyond), so `llf`, `aic` and
-`bic` of a Poisson fit change in the last bits on every column together; the fit itself does not.
+`bic` of a Poisson fit change in the last bits on every column together; the fit itself does not. (Lane w530-t1: log y!
+is now the product's one float64 log-gamma, core/special_d64.mojo `sd_gammaln`, which runs on every column.)
 
 THE UNITS. One objective evaluation: one thread per leaf of MMW_LEAF_GROUPS groups (each group's inner Newton search
 for its mode is that thread's serial loop over its own rows), the tree levels, the finish word. After the
@@ -25,6 +26,7 @@ from mixedmodels.gee_words import (
     mmw_variance, mmw_chol, mmw_lsolve, mmw_ltsolve,
 )
 from mixedmodels.lmm_words import I32W, mmw_lsolve_cols, mmw_chol_logdet
+from core.special_d64 import sd_gammaln  # lane w530-t1: the one float64 log-gamma
 
 comptime GLMM_INNER_STEPS_W = 50
 comptime GLMM_HALVINGS_W = 30
@@ -32,13 +34,6 @@ comptime GLMM_HALVINGS_W = 30
 comptime GLMM_INNER_TOL_W = UInt64(0x3DDB7CDFD9D7BDBB)
 #: rows per leaf of a row sum (mixedmodels/common.mojo MM_ROW_CHUNK)
 comptime MMW_ROW_CHUNK = 4096
-#: the Stirling series' words: log(2 pi) / 2, 1/12, 1/360, 1/1260, 1/1680, and the switch point 64
-comptime _LS_HALF_LOG_2PI = UInt64(0x3FED67F1C864BEB5)
-comptime _LS_C1 = UInt64(0x3FB5555555555555)
-comptime _LS_C3 = UInt64(0x3F66C16C16C16C17)
-comptime _LS_C5 = UInt64(0x3F4A01A01A01A01A)
-comptime _LS_C7 = UInt64(0x3F43813813813814)
-comptime _LS_SWITCH = 64
 
 
 @always_inline
@@ -304,24 +299,14 @@ def glmm_mean_row_w(i: Int, family: Int, x: WP, z: WP, codes: I32W, p: Int, q: I
 
 @always_inline
 def glmm_log_factorial_w(y: D64) -> D64:
-    """log y! for a whole y >= 0 (PINNED definition, both columns): 0 for y <= 1; the exact sum log 2 + ... + log y,
-    ascending, for y <= 64; beyond, Stirling's series of log Gamma(x) at x = y + 1:
-    (x - 1/2) log x - x + log(2 pi) / 2 + 1/(12 x) - 1/(360 x^3) + 1/(1260 x^5) - 1/(1680 x^7)."""
+    """log y! for a whole y >= 0 (both columns): 0 for y <= 1, else log Gamma(y + 1) by the product's one float64
+    log-gamma (core/special_d64.mojo `sd_gammaln`, the public `special.gammaln` body, binary64 words on every column).
+    Lane w530-t1 (2026-12-20): was a pinned definition of its own (the exact sum of logs to 64, a Stirling series
+    beyond), written because the float64 log-gamma was host-only; it is not now. Bits change in the last digits of a
+    Poisson fit's `llf`, `aic` and `bic` on every column together; the fit itself does not."""
     if dle(y, D64_ONE):
         return D64_ZERO
-    var k = D64_TWO
-    var s = D64_ZERO
-    if dle(y, dfrom_int(_LS_SWITCH)):
-        while dle(k, y):  # small-loop(at most 63 terms)
-            s = dadd(s, dlog(k))
-            k = dadd(k, D64_ONE)
-        return s
-    var x = dadd(y, D64_ONE)
-    var ix = ddiv(D64_ONE, x)
-    var ix2 = dmul(ix, ix)
-    var lead = dsub(dmul(dsub(x, D64_HALF), dlog(x)), x)
-    var series = dmul(ix, dsub(_LS_C1, dmul(ix2, dsub(_LS_C3, dmul(ix2, dsub(_LS_C5, dmul(ix2, _LS_C7)))))))
-    return dadd(dadd(lead, _LS_HALF_LOG_2PI), series)
+    return sd_gammaln(dadd(y, D64_ONE))
 
 
 @always_inline

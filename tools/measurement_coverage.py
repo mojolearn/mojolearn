@@ -224,6 +224,29 @@ NOT_MEASURED = (
      "dataset holds a linkage matrix"),
     ("mojolearn.cluster.hierarchy.inconsistent", "the inconsistency statistics of a given linkage matrix (a bounded "
      "walk per merge); no board dataset holds a linkage matrix"),
+    # lane w530-t1 (2026-12-20): the special functions of core/schema/functions/special.json, scipy.special's ufuncs.
+    # A standalone call is one scalar formula per element (memory-bound, no algorithm to race); the one body of each
+    # runs, timed, inside the lanes of the families that use it (the statistics tests' tails, GaussianProcessClassifier,
+    # BayesianGaussianMixture, KernelDensity, PCA(n_components='mle'), the GLMM, QuantileTransformer, Platt scaling,
+    # the survival models)
+    *[("mojolearn.special." + _name, "an elementwise special function (scipy.special's ufunc): one scalar formula "
+       "per element, memory-bound alone; its one body is timed inside the lanes of the families that use it")
+      for _name in ("erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "psi", "expit", "logit", "log_expit",
+                    "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0")],
+    # lane w530-t2 (2026-12-20): the distribution tails of core/schema/functions/special_tails.json and the six
+    # distributions' methods of stats_<distribution>.json, on the one tail body core/tails_d64.mojo; a standalone call
+    # is one scalar evaluation per element (no algorithm to race); the body is timed inside the statistics tests,
+    # feature selection, bioequivalence, npde, the AFT survival models and MinCovDet, whose p-values and factors it is
+    *[("mojolearn.special." + _name, "an elementwise distribution tail (scipy.special's ufunc) on the one tail body "
+       "(core/tails_d64.mojo), timed inside the lanes whose p-values it computes")
+      for _name in ("betainc", "betaincc", "betaincinv", "betainccinv", "gammainc", "gammaincc", "gammaincinv",
+                    "gammainccinv", "stdtr", "stdtrit", "chdtr", "chdtrc", "chdtri", "fdtr", "fdtrc", "fdtri", "gdtr",
+                    "gdtrc", "log_ndtr")],
+    *[("mojolearn.stats." + _dist + "." + _method, "an elementwise distribution function (scipy.stats' "
+       "rv_continuous method) on the one tail body (core/tails_d64.mojo), timed inside the lanes whose p-values it "
+       "computes")
+      for _dist in ("norm", "t", "chi2", "f", "beta", "gamma")
+      for _method in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf")],
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),
