@@ -34,7 +34,8 @@ pass over names or cells is split across the host's workers (formats/single_cell
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import FnArray, fn_array, fn_text, fn_given, FnResult, FnIntPtr, FN_F32, FN_F64, FN_I64, FN_U8
+from core.fn_entry_kit import FnArray, fn_array, fn_text, FnResult, FnIntPtr, FN_F32, FN_F64, FN_I64, FN_U8
+from core.fn_words import fn_given
 from core.tensor_view import shape_text
 from core.labels_score_keys import ScoreLabelKey
 from formats.single_cell_plan import single_cell_plan

@@ -106,6 +106,7 @@ from core.member_host_door import MemberNamed, member_host_clone, member_host_ne
 from core.member_schema_state import MemberFitKept
 from core.member_schema_types import SchemaValue
 from core.member_schema import schema_find
+from core.estimator_form import EstimatorForm  # lane w520-s3a: the function forms' one helper (`_form`)
 from core.member_state_entry import member_state_find
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.member_notice_text import MemberNoticeTexts, member_notices_render
@@ -141,7 +142,7 @@ from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.common import canon, key, canonical_nan
 from checks.numerics import ftz
-from core.fn_entry_kit import fn_given, fn_word_int  # lane AUDIT-W2-CORE: rankdata axis' none flag and union word
+from core.fn_words import fn_given, fn_word_int  # lane AUDIT-W2-CORE: rankdata axis' none flag and union word
 from core.fn_entry_kit import fn_numbers  # lane w520-s5: the function forms' (min, max) pairs
 from core.member_abi import MEMBER_OP_TRANSFORM  # lane w520-s5: the function forms run their class's fit_transform
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
@@ -1156,10 +1157,10 @@ def _given_int(q: _IntP, slot: Int, flag_slot: Int) -> SchemaValue:
 
 def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises:
     """scikit-learn's preprocessing function forms (core/schema/functions/preprocessing.json): the class the function
-    names, made BY NAME with the function's settings (`member_host_new_named`: the class's own construction and its
-    refusals), then ONE fit with fit_output TRANSFORM (`member_host_fit`: the C fit's core steps) writing X's
-    transform into the caller's n x d float32 dst (address 2), then the state freed. ONE BODY: the same member, the
-    same words as Class(...).fit_transform(X); no copy of any transformer's math here.
+    names, made BY NAME with the function's settings (core/estimator_form.mojo `EstimatorForm`, the one helper of every
+    estimator function form: the class's own construction and refusals through the C functions), then ONE fit with
+    fit_output TRANSFORM writing X's transform into the caller's n x d float32 dst (address 2), then the state freed.
+    ONE BODY: the same member, the same words as Class(...).fit_transform(X); no copy of any transformer's math here.
 
     The request (PREP_FN_* layout): addresses 0 X (float32 n x d), 2 the dst (float32 n x d), 4 a (min, max) pair
     (minmax_scale's feature_range, robust_scale's quantile_range: two float64 words); ints 0 n, 1 d, 5 the first flag
@@ -1233,26 +1234,11 @@ def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises:
         values.append(_given_int(q, 11, 13))
         keys.append(String("random_state"))
         values.append(_given_int(q, 8, 9))
-    var index = schema_find(name)
-    if index < 0:
-        raise Error("ImportError: mojolearn: " + public + " runs " + name + ", which is not in this library's schema")
-    var made = member_host_new_named(index, keys, values)
-    try:
-        var call = MemberCall(made.plan.route, made.state)
-        call.x = MemberMatrix(a[0], n, d, MEMBER_F32)
-        call.y = MemberMatrix()
-        call.weights = MemberMatrix()
-        call.flags = 0
-        call.fit_output = MEMBER_OP_TRANSFORM
-        call.dst = MemberMatrix(a[2], n, d, MEMBER_F32)
-        var kept = MemberFitKept()
-        member_host_fit(made.plan, made.record, call, List[String](), List[SchemaValue](), kept)
-    finally:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass
+    # lane w520-s3a: the one helper every estimator function form uses (core/estimator_form.mojo: made, fitted and
+    # freed through the library's own C functions, so a form compiled into a unit reaches no host door either)
+    var form = EstimatorForm(name, public, keys, values)
+    form.fit(MemberMatrix(a[0], n, d, MEMBER_F32), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM,
+             MemberMatrix(a[2], n, d, MEMBER_F32), List[String](), List[SchemaValue]())
 
 
 # ---------------------------------------------------------------- 16 label_binarize, 17 add_dummy_feature (lane w520-s5a)

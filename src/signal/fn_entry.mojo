@@ -69,9 +69,10 @@ from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
-    FnArray, FnF32, fn_array, fn_as_f32, fn_numbers, fn_table_call, fn_shape_text, fn_text, fn_given, fn_word_int,
+    FnArray, FnF32, fn_array, fn_as_f32, fn_numbers, fn_table_call, fn_shape_text, fn_text,
     FnResult, fn_result_alloc, fn_own_addresses, FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_I64, FN_C64, FN_C128,
 )
+from core.fn_words import fn_given, fn_word_int
 from core.member_schema_text import schema_parse_float
 from core.d64_words import dv
 from signal.native_abi import SIGNAL_OP_RUN_WORDS

@@ -59,7 +59,7 @@ from metrics.metrics_fn_request import (
     FN_R2, FN_RMSE, FN_REG_REPORT, FN_RANKING_REPORT,
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC, FN_NOTICE_USER
-from core.fn_entry_kit import fn_given  # lane AUDIT-W2-CORE: pos_label's none flag
+from core.fn_words import fn_given  # lane AUDIT-W2-CORE: pos_label's none flag
 from metrics.metrics_fn_cls import metrics_fn_cls
 from metrics.metrics_fn_cluster import metrics_fn_cluster
 from metrics.metrics_fn_scores import metrics_fn_scores

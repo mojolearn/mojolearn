@@ -12,10 +12,8 @@ the ONE request layout of core/function_call.mojo and add no second one.
   fn_as_f32               an array taken as given as C-order float32 words: BORROWED when it already is, else cast ONCE
                           over the host's cores (core/admitted_input.mojo, the admission's own cast)
   fn_numbers              a list value lent by address (a number_list / int_list / union array form) as float64 words
-  fn_given                a param's absent-value flag (the schema's `none_flag_word`: audit-p3-f3b SN5): True when the
-                          caller gave a value, False for None. Never an in-band sentinel.
-  fn_word_int             an int word a union form wrote (both forms the reader may write: the plain integer, or a
-                          float64's bits; audit-p3-f3b `_word_int`)
+  (fn_given and fn_word_int, a param's none flag and a union form's int word, are in core/fn_words.mojo: a leaf
+  any function entry imports without this kit's admission and cast closure; lane w520-s3a)
   fn_text                 a TEXT value lent by address (the layout's `texts`)
   fn_table_call           one operation of the family's own table (the route row's companion entry)
   FnResult / fn_result_alloc / fn_result_mint
@@ -42,7 +40,6 @@ fields (D1 / F9 SN5), as Python returns them.
 
 CARE: every helper runs once per call (or once per array / field per call); the cast is parallel element tasks;
 nothing here loops over elements serially. A field's bytes are allocated once and MOVED into the RESULT (no copy)."""
-from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.admitted_input import admitted_cast_f32_words, admitted_f64_overflow_refuse
@@ -178,24 +175,6 @@ def fn_numbers(address: Int, count: Int) -> List[Float64]:
     for k in range(count):  # small-loop(one list value's elements: a per-axis parameter or a coefficient table)
         found.append(src[k])
     return found^
-
-
-@always_inline
-def fn_given(q: FnIntPtr, flag_slot: Int) -> Bool:
-    """A param's absent-value flag (the schema's `none_flag_word`, audit-p3-f3b SN5: the reader writes 1.0 when a
-    value was given and 0.0 for None): nonzero for the float 1.0's bits and for an Int64 1 alike."""
-    return q[flag_slot] != 0
-
-
-@always_inline
-def fn_word_int(q: FnIntPtr, slot: Int) -> Int:
-    """An int word a union form wrote. The schema reader writes a form's word as the plain float64 of its value today
-    and as the bits of its Int64 after F1's S4: an Int64 of magnitude below 2**52 is the integer itself (no normal
-    float64's bits are; 0.0 is 0 either way), anything else is a float64's bits (audit-p3-f3b `_word_int`)."""
-    var raw = q[slot]
-    if raw > -4503599627370496 and raw < 4503599627370496:
-        return raw
-    return Int(bitcast[DType.float64](Int64(raw)))
 
 
 def fn_table_call(call_address: Int, operation: Int, addresses: List[Int], ints: List[Int],
