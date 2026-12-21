@@ -1360,6 +1360,10 @@ def _laplacian(a: _IP, q: _IP) raises:
         _keep_dense_of_csr32(a, String("lap"), res, g.n)
     if q[4] != 0:
         _keep_f32(a, String("diag"), Int(res.diag.unsafe_ptr()), g.n, 0)
+    # lane w612: res named after the copy that reads it through an address (Mojo freed it at its last named use, the
+    # address argument, so return_diag copied freed storage: the C replay's diag words were garbage and two calls
+    # differed; AGENTS.md part 6)
+    _ = res^
     _ = held^
 
 
