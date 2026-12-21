@@ -16,7 +16,8 @@
 #                                              Installs pixi and seeds the tools tree (/root/mojolearn) at CPC_TOOLS_REF
 #                                              (default: this checkout's HEAD; it must be pushed).
 #   tools/cpu_central.sh check <sha> compile   THE COMPILE TIER (lane w590): the library units only (host identical; the
-#                                              fast GPU libraries once it is green, as `main` builds them), every unit's
+#                                              fast GPU libraries beside it as `main` builds them, stopped when a host
+#                                              unit fails), every unit's
 #                                              compiler log kept (lib/<target>-<mode>/<unit>.log), then stop: no check
 #                                              program, no adapter, no verify smoke. What a red integration branch gets;
 #                                              its summary lists every failed unit with its first error

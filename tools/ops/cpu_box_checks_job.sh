@@ -10,8 +10,9 @@
 # passing one ended at 990 s, yet the job ran 2,630 s compiling 61 groups of check programs that could not run (737
 # checks need the library; most stopped on the library's own first error, core/member_state_ops.mojo:93, 104 times)
 # and the two fast libraries, which stopped on the host library's errors. The stages, each gated on the one before:
-#   compile       the library units (unit lib-cpu: host identical); the fast GPU libraries (fastlib-<target>, main)
-#                 and the fast check programs (fastchecks-<target>) are queued only once the host library is green
+#   compile       the library units (unit lib-cpu: host identical); the fast GPU libraries (fastlib-<target>, main
+#                 and compile) and the fast check programs (fastchecks-<target>) run beside it and are stopped the
+#                 moment a host unit fails (STOPPED WHEN THE HOST LIBRARY IS RED, below: NOT RUN, never failed)
 #   native checks the check programs and their runs. When the library is red, a program that opens the built units or
 #                 whose import closure holds a module that failed in the library build is not compiled (it reads
 #                 "not run: library red", native_testsuite_groups.py compile --lib-red); the others still run
@@ -24,7 +25,7 @@
 # SERIAL BY NATURE (AGENTS.md hard rule): one library unit is ONE compiler process at one thread (`mojo build -j 1`,
 # AGENTS.md "One compiler thread per unit"); the units, the fast libraries and the check programs run side by side.
 # The tail of a library build is its longest unit alone (series 989 s, nnseq 669 s, stats 547 s in cpc1-0001) and is
-# filled by the check programs that do not wait on it; a `compile` tier run idles the rest of the box in that tail.
+# filled by the check programs that do not wait on it and by the fast libraries' units (in `main` and `compile`).
 #
 # THE UNIT LOGS (lane w590): every library unit's whole compiler log (failed AND passed), of the host library and of
 # each fast library, is copied into the results as lib/<target>-<mode>/<unit>.log (a log over 4,000 lines keeps its
@@ -564,18 +565,18 @@ if [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ] && [ "$LIB_QUEUED" = 0 ]; then
     LINK_LIB_DIR=$WT/build/capi; LIB_QUEUED=1
     QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock")
 fi
-# GATED ON THE HOST LIBRARY (THE STAGE ORDER, header; lane w590). The fast libraries and the fast check programs
-# compile the host library's code for the GPU targets: in cpc1-0001 both stopped on the host library's own errors. With
-# lib-cpu in this job they wait in AFTER_LIB and are queued when it passes (sched_on_done); when it is red they end
-# NOT RUN with that reason. (The pre-freeze GPU pass packs them only beside a green lib-cpu anyway.)
-AFTER_LIB=()
-if [ "$LIB_QUEUED" = 1 ]; then
-    rest=()
-    for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
-        case "$line" in fastlib-*|fastchecks-*) AFTER_LIB+=("$line") ;; *) rest+=("$line") ;; esac
-    done
-    QUEUE=(${rest[@]+"${rest[@]}"})
-fi
+# STOPPED WHEN THE HOST LIBRARY IS RED (THE STAGE ORDER, header; lane w590, audit w590a). The fast libraries and the
+# fast check programs compile the host library's code for the GPU targets: in cpc1-0001 both stopped on the host
+# library's own errors. They start beside lib-cpu as before (a green job runs exactly what and when it ran before: the
+# lane first queued them only after lib-cpu passed, which put the fast libraries' longest unit after the host
+# library's on a green job's longest path, up to its 990 s longer), and the moment a host unit has failed
+# (lib_red_scan) the running ones are stopped with every process under them and the queued ones dropped
+# (stop_fast_units): NOT RUN with that reason, never failed, so the next job builds them. A fast unit that had already
+# ended keeps its own verdict. The stores stay whole: a unit store or fast-check-set entry is written under a temporary
+# name and renamed (tools/ops/unit_store.py, tools/ops/fast_check_sets.py), and a fixed staging directory whose
+# builder is gone is taken over (capi_split.py stage_directory). (The pre-freeze GPU pass packs them only beside a
+# green lib-cpu anyway.)
+FAST_STOPPED=""
 # THE LIBRARY IS RED (THE STAGE ORDER; tools/ops/native_testsuite_groups.py LibraryRed): written by lib_red_scan as
 # soon as a library unit failed; build-cpu's compile scheduler watches it
 LIB_RED_FILE="$RES/plan/lib-red"; rm -f "$LIB_RED_FILE"; LIB_RED_SEEN=""
@@ -618,16 +619,59 @@ keep_unit_logs() {
 }
 export -f keep_unit_logs
 # lib_units_built: the units the host library build of this job compiled (its `capi_split: <unit> rc=` lines)
-lib_units_built() { sed -n 's/^capi_split: \([a-z][a-z]*\)  *rc=-\{0,1\}[0-9].*/\1/p' "$RES/logs/lib-cpu.log" 2> /dev/null | sort -u; }
-# lib_red_scan: THE LIBRARY IS RED (header). Once a host library unit has failed (its `rc=` line is not 0) the library
-# will not be there: LIB_RED_FILE gets the reason and every module the failed units' logs name in an error (paths under
-# the staged tree, read as src-relative), rewritten whole when another unit fails. Called each scheduler turn while
-# lib-cpu runs (one sed over its log; a unit's own log only once, when it is first seen failed) and at its end.
+lib_units_built() { sed -n 's/^capi_split: \([a-z0-9_][a-z0-9_]*\)  *rc=-\{0,1\}[0-9].*/\1/p' "$RES/logs/lib-cpu.log" 2> /dev/null | sort -u; }
+# stop_fast_units <reason>: STOPPED WHEN THE HOST LIBRARY IS RED (above FAST_STOPPED). Once per job: every queued fast
+# unit leaves the queue and every running one is stopped with every process under it (each process stopped before its
+# children are listed, so none forks a new one meanwhile; then all killed): its subshell writes no rc, the scheduler
+# reaps it as rc none, and the summary counts it NOT RUN with <reason> (notrun/<unit>).
+stop_fast_units() {
+    local why=$1 line u rest=() tree i p k
+    [ -z "$FAST_STOPPED" ] || return 0
+    FAST_STOPPED=1
+    for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
+        case "$line" in
+            fastlib-*|fastchecks-*) IFS=$'\t' read -r u _ <<< "$line"; echo "$why" > "$RES/notrun/$u"; say "NOT RUN $u (queued): $why" ;;
+            *) rest+=("$line") ;;
+        esac
+    done
+    QUEUE=(${rest[@]+"${rest[@]}"})
+    for u in "${!SCHED_PID[@]}"; do
+        case "$u" in fastlib-*|fastchecks-*) ;; *) continue ;; esac
+        [ ! -f "$RES/rc/$u" ] || continue   # it ended on its own: its verdict stands
+        echo "$why" > "$RES/notrun/$u"
+        tree=("${SCHED_PID[$u]}"); i=0
+        while [ "$i" -lt ${#tree[@]} ]; do
+            p=${tree[$i]}; kill -STOP "$p" 2> /dev/null
+            for k in $(ps -e -o pid= -o ppid= 2> /dev/null | awk -v p="$p" '$2 == p {print $1}'); do tree+=("$k"); done
+            i=$(( i + 1 ))
+        done
+        kill -KILL "${tree[@]}" 2> /dev/null
+        # reaped here: the unit's subshell is this shell's child, and a zombie still answers `kill -0`, so sched_loop's
+        # reaper would wait for it for ever (run_unit note)
+        wait "${SCHED_PID[$u]}" 2> /dev/null
+        say "STOPPED $u (${#tree[@]} processes): $why"
+    done
+}
+# lib_red_scan [end <rc>]: THE LIBRARY IS RED (header). Once a host library unit has failed (its `rc=` line is not 0)
+# the library will not be there: LIB_RED_FILE gets the reason and every module the failed units' logs name in an error
+# (paths under the staged tree, read as src-relative), rewritten whole when another unit fails, and the fast units are
+# stopped (stop_fast_units). Called each scheduler turn while lib-cpu runs (one sed over its log; a unit's own log only
+# once, when it is first seen failed) and at its red end (`end <rc>`): a red end with no failed unit (the build-written
+# sources or the keys failed before any compile) is red too, the reason alone (no module), so build-cpu still takes the
+# programs that open the built units off its queue (audit w590a: the lane wrote the file only for a failed unit).
 lib_red_scan() {
     local failed u mods tmp
     [ "$LIB_QUEUED" = 1 ] || return 0
-    failed=$(sed -n 's/^capi_split: \([a-z][a-z]*\)  *rc=\([1-9][0-9]*\|-[0-9][0-9]*\) .*/\1/p' "$RES/logs/lib-cpu.log" 2> /dev/null | sort -u | tr '\n' ' ')
-    [ -n "$failed" ] && [ "$failed" != "$LIB_RED_SEEN" ] || return 0
+    failed=$(sed -n 's/^capi_split: \([a-z0-9_][a-z0-9_]*\)  *rc=\([1-9][0-9]*\|-[0-9][0-9]*\) .*/\1/p' "$RES/logs/lib-cpu.log" 2> /dev/null | sort -u | tr '\n' ' ')
+    if [ -z "$failed" ]; then
+        [ "${1:-}" = end ] && [ ! -f "$LIB_RED_FILE" ] || return 0
+        echo "the library (unit lib-cpu) did not build (rc ${2:-?}) before any unit failed (logs/lib-cpu.log)" > "$LIB_RED_FILE.tmp"
+        mv -f "$LIB_RED_FILE.tmp" "$LIB_RED_FILE"
+        say "THE LIBRARY IS RED: lib-cpu ended rc ${2:-?} with no failed unit; the check programs that open the built units are not compiled"
+        stop_fast_units "not run: the host library is red (lib-cpu rc ${2:-?}; logs/lib-cpu.log)"
+        return 0
+    fi
+    [ "$failed" != "$LIB_RED_SEEN" ] || return 0
     LIB_RED_SEEN=$failed
     mods=$(for u in $failed; do
                grep -a -o -E '[^ :]+\.mojo:[0-9]+:[0-9]+: error:' "$LIB_STORE/logs/$u.log" 2> /dev/null \
@@ -636,7 +680,8 @@ lib_red_scan() {
     tmp="$LIB_RED_FILE.tmp"
     { echo "library units ${failed% } did not compile (logs/lib-cpu.log; lib/host-identical/<unit>.log)"; [ -z "$mods" ] || echo "$mods"; } > "$tmp"
     mv -f "$tmp" "$LIB_RED_FILE"
-    say "THE LIBRARY IS RED: ${failed% } did not compile; the check programs that open the built units or import $(echo "$mods" | grep -c .) failed module(s) are not compiled"
+    say "THE LIBRARY IS RED: ${failed% } did not compile; the check programs that open the built units or import $(grep -c . <<< "$mods") failed module(s) are not compiled"
+    stop_fast_units "not run: the host library is red (units ${failed% } did not compile; logs/lib-cpu.log): the GPU targets compile the same code"
 }
 # run_unit <name>: starts the unit in the background FROM THIS SHELL (UNIT_PID), so this shell reaps it (a container's
 # pid 1 may not reap an orphan, and kill -0 answers for a zombie); the unit is over when $RES/rc/<name> exists
@@ -790,7 +835,7 @@ bytes_replan() {  # THE SECOND PLAN, BY THE BUILT LIBRARY'S BYTES (header): call
     fi
 }
 sched_on_done() {  # <name> <rc>: the check slices are queued first once the build passes and the link unit is done
-    local name=$1 rc=$2 n s est i lines u line   # (u, line: the AFTER_LIB loop; sched_loop has its own `line`)
+    local name=$1 rc=$2 n s est i lines u built_units
     if [ "$name" = lib-cpu ]; then
         # THE COMPILATION BOARD of this library build (tools/ops/compile_board.py, lane w57-board): one table per build,
         # read from the stage's own log, its /usr/bin/time report and the busy cores so far; stored with the job's
@@ -801,20 +846,17 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
             --stage-end-s "$(( $(date +%s) - START ))" --out "$RES/compile-board" \
             > "$RES/logs/compile-board.log" 2>&1 || say "the compilation board was not written (logs/compile-board.log)"
         # THE UNIT LOGS (header): every unit this build compiled, passed or failed
-        # shellcheck disable=SC2046
-        keep_unit_logs "$LIB_STORE/logs" "$RES/lib/host-identical" $(lib_units_built)
-        say "unit logs: $(ls "$RES/lib/host-identical" 2> /dev/null | grep -c '\.log$') of this build's library units in lib/host-identical/"
-        # GATED ON THE HOST LIBRARY (AFTER_LIB): the fast libraries and the fast check programs
-        if [ "$rc" = 0 ]; then
-            [ ${#AFTER_LIB[@]} -eq 0 ] || { QUEUE+=("${AFTER_LIB[@]}"); say "host library green: queued ${#AFTER_LIB[@]} fast unit(s)"; }
-        else
-            lib_red_scan
-            for line in ${AFTER_LIB[@]+"${AFTER_LIB[@]}"}; do
-                IFS=$'\t' read -r u _ <<< "$line"
-                echo "not run: the host library is red (lib-cpu rc $rc; logs/lib-cpu.log): its failed units fail the same way for the GPU targets" > "$RES/notrun/$u"
-            done
+        # (no unit compiled, every library's key held: nothing to keep. keep_unit_logs given no name copies every log
+        # of the directory, and the store's logs dir also holds the logs of units earlier jobs built: audit w590a)
+        built_units=$(lib_units_built | tr '\n' ' ')
+        if [ -n "${built_units// /}" ]; then
+            # shellcheck disable=SC2086
+            keep_unit_logs "$LIB_STORE/logs" "$RES/lib/host-identical" $built_units
         fi
-        AFTER_LIB=()
+        say "unit logs: $(ls "$RES/lib/host-identical" 2> /dev/null | grep -c '\.log$') of this build's library units in lib/host-identical/"
+        # STOPPED WHEN THE HOST LIBRARY IS RED: a red end with no unit's rc line (the build-written sources, the keys)
+        # is red too (lib_red_scan end)
+        [ "$rc" = 0 ] || lib_red_scan end "$rc"
         [ "$TIER" != compile ] || return 0
         # THE TIERS' LIBRARY is ready (or failed): the linked checks and the adapters follow it
         if [ "$rc" = 0 ]; then
@@ -1110,7 +1152,11 @@ if [ "$DO_NATIVE" = 1 ]; then
         NT=$n; NF=$f; NN=$m
         PARTS+=("native checks: $n planned, $p passed, $f failed, $m not run")
         if [ "$m" -gt 0 ]; then
-            if [ "$brc" != 0 ]; then NOTRUN_WHY+=("- $m native checks: build-cpu $([ "$brc" = none ] && echo 'was not run' || echo "failed (rc $brc)")")
+            if [ "$brc" != 0 ]; then
+                NOTRUN_WHY+=("- $m native checks: build-cpu $([ "$brc" = none ] && echo 'was not run' || echo "failed (rc $brc)")")
+                # (audit w590a: with build-cpu red too, the programs it left uncompiled because the library is red
+                # were named only as the build's failure)
+                [ ! -s "$SKIPPED_LIB" ] || NOTRUN_WHY+=("- of them $(grep -c . "$SKIPPED_LIB") not compiled: library red ($(head -n 1 "$LIB_RED_FILE" 2> /dev/null | cut -c1-200); native/logs/testsuite-skipped-lib-cpu.txt)")
             else
                 for t in "$RES"/plan/shard-*.tasks; do
                     [ -f "$t" ] || continue; u=$(basename "$t" .tasks)
@@ -1139,7 +1185,7 @@ fi
 failed_unit_lines() {
     awk -v d="$2" '
         function noerr() { print "  - unit " u ": no error line in its log (lib/" d "/" u ".log)" }
-        /^capi_split: [a-z]+ did not compile: / { if (want) noerr(); u = $2; want = 1; next }
+        /^capi_split: [a-z0-9_]+ did not compile: / { if (want) noerr(); u = $2; want = 1; next }
         want && /^capi_split:   / { sub(/^capi_split:   /, ""); print "  - unit " u ": " substr($0, 1, 220) " (lib/" d "/" u ".log)"; want = 0; next }
         want { noerr(); want = 0 }
         END { if (want) noerr() }' "$1" 2> /dev/null
