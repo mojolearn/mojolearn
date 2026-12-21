@@ -1417,6 +1417,12 @@ capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_fastica_unmixing_is_compo
 # coverage-c-fast-mcd-raw-dist-doubled: x_decomp/mcd_run.mojo:268 the kept raw distances doubled (every column);
 # covariance.fast_mcd (lane: dist doubles)
 capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_fast_mcd_raw_dist_doubled.patch	# column: cpu
+# coverage-c-hdbscan-centroid-weight-twice: hdbscan/impl/centers.mojo:47 centroid_cell counts each weight twice in the
+# denominator (every column); HDBSCAN store_centers centroids_ (lane identity.x-cluster-hdbscan-epsilon: they halve)
+capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_centroid_weight_twice.patch	# column: cpu
+# coverage-c-hdbscan-medoid-argmax: hdbscan/impl/centers.mojo:72 medoid_pick keeps the largest cost (every column);
+# HDBSCAN store_centers medoids_ (the same lane: other rows)
+capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_medoid_argmax.patch	# column: cpu
 # ---- coverage-c2 (lane coverage round 3, 2026-12-08): arms for the lanes added in round 2 / 3 and parity-large-b / -c
 # (the verify-lane driver needs each lane's CPU or GPU reference recorded first: they are OWED until the release's
 # record; the prover runs after it).

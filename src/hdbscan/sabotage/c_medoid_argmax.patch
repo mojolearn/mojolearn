@@ -1,0 +1,13 @@
+diff --git a/hdbscan/impl/centers.mojo b/hdbscan/impl/centers.mojo
+index 062168dba8..8453e06683 100644
+--- a/hdbscan/impl/centers.mojo
++++ b/hdbscan/impl/centers.mojo
+@@ -69,7 +69,7 @@ def medoid_pick(cost: F32P, labels: I32P, n: Int, c: Int) -> Int:
+     var best = -1
+     var low = _NO_COST
+     for i in range(n):  # the rows in order
+-        if Int(labels[i]) == c and (best < 0 or cost[i] < low):
++        if Int(labels[i]) == c and (best < 0 or cost[i] > low):  # SABOTAGE coverage-c-hdbscan-medoid-argmax (lane w520-s3a, 2026-12-20)
+             best = i
+             low = cost[i]
+     return best

@@ -182,3 +182,5 @@ def test_cluster_decomposition_step_functions() raises:
     _matched(String("cluster.cluster_optics_xi"))
     _matched(String("decomposition.fastica"))
     _matched(String("covariance.fast_mcd"))
+    # HDBSCAN store_centers (hdbscan/impl/centers.mojo): its existing lane keeps both kinds of center
+    _matched(String("identity.x-cluster-hdbscan-epsilon"))
