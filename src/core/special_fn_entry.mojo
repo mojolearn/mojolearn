@@ -59,7 +59,8 @@ comptime SPECIAL_FN_OPERATIONS = "1 erf; 2 erfc; 3 ndtr; 4 ndtri; 5 gammaln; 6 d
 #: the operation codes are 1 .. 17: the count the route row's entry word admits is the highest code plus one
 comptime SPECIAL_FN_OPERATION_COUNT = SP_END
 comptime SPECIAL_FN_ADDRESSES = SP_ARITY_MAX + 1
-comptime SPECIAL_FN_INTS = 10 * (SP_ARITY_MAX + 1)
+#: 10 words per argument: 10 * (SP_ARITY_MAX + 1), written out because the schema generator reads the literal
+comptime SPECIAL_FN_INTS = 30
 comptime SPECIAL_FN_FLOATS = 0
 
 #: the request's slots (module note)

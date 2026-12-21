@@ -80,7 +80,9 @@ comptime ST_PDF = 4
 comptime ST_LOGPDF = 5
 comptime ST_METHOD_COUNT = 6
 #: one past the largest operation code
-comptime ST_OPERATION_COUNT = ST_DIST_BASE + 8 * (ST_DIST_COUNT - 1) + ST_METHOD_COUNT
+#: one past the last code. Not a dense operation table (the special functions are 0 .. ST_SPECIAL_COUNT - 1, the
+#: distributions ST_DIST_BASE + 8 d + m), so it is a limit, not an operation count (tools/ops/check_hand_numbers.py).
+comptime ST_CODE_LIMIT = ST_DIST_BASE + 8 * (ST_DIST_COUNT - 1) + ST_METHOD_COUNT
 
 comptime TAILS_OPERANDS = 5
 comptime TAILS_RANK_MAX = 8
@@ -310,7 +312,7 @@ def tails_eval[OP: Int](v0: D64, v1: D64, v2: D64, v3: D64, v4: D64) -> D64:
         return d_gdtrc(v0, v1, v2)
     elif OP == ST_LOG_NDTR:
         return d_log_ndtr(v0)
-    elif OP >= ST_DIST_BASE and OP < ST_OPERATION_COUNT and (OP - ST_DIST_BASE) % 8 < ST_METHOD_COUNT:
+    elif OP >= ST_DIST_BASE and OP < ST_CODE_LIMIT and (OP - ST_DIST_BASE) % 8 < ST_METHOD_COUNT:
         return _dist_eval[(OP - ST_DIST_BASE) // 8, (OP - ST_DIST_BASE) % 8](v0, v1, v2, v3, v4)
     else:
         return D64_NAN
@@ -320,7 +322,7 @@ def tails_op_known(op: Int) -> Bool:
     """An operation code of the table (host side, once per call)."""
     if op >= 0 and op < ST_SPECIAL_COUNT:
         return True
-    return op >= ST_DIST_BASE and op < ST_OPERATION_COUNT and (op - ST_DIST_BASE) % 8 < ST_METHOD_COUNT
+    return op >= ST_DIST_BASE and op < ST_CODE_LIMIT and (op - ST_DIST_BASE) % 8 < ST_METHOD_COUNT
 
 
 @always_inline

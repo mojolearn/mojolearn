@@ -241,20 +241,20 @@ comptime _L217: StaticString = "i1516015617;s24:locally_linear_embeddings33:mani
 comptime _E218: StaticString = "i3756690939;s6:smacofi-1;i0;i38;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.i12;s6:metrici1;i3;i3;i2;i0;i2;d1;s0:i172;t4264;i4;i2;i5;i8;i165;i0;.i12;s12:n_componentsi2;i3;i3;i2;i0;i0;d2;s0:i172;t2451;i4;i2;i5;i9;i165;i1;i6;i1;i38;i1;.i12;s6:n_initi2;i3;i3;i2;i0;i0;d1;s0:i172;t2451;i4;i2;i5;i10;i165;i1;i6;i1;i38;i1;.i12;s6:n_jobsi0;i0;i0;i2;i0;i4;d0;s0:i172;t6060;i165;i1;.i12;s8:max_iteri2;i3;i3;i2;i0;i0;d300;s0:i172;t2451;i4;i2;i5;i11;i165;i1;i6;i1;i38;i1;.i12;s7:verbosei0;i0;i0;i2;i0;i0;d0;s0:i172;t13082;i165;i1;.i12;s3:epsi2;i3;i3;i2;i0;i1;x3eb0c6f7a0b5ed8ds0:i172;t3923;i4;i1;i5;i32;i165;i0;i38;i2;.i12;s12:random_statei2;i3;i3;i2;i0;i4;d0;s0:i172;t4044;i4;i2;i5;i12;i113;i13;i165;i1;i6;i1;i8;d0;i38;i1;.i12;s13:return_n_iteri1;i3;i3;i2;i0;i2;d0;s0:i172;t4264;i4;i2;i5;i14;i165;i0;.i12;s17:normalized_stressi14;i3;i3;i2;i0;i3;d0;s4:autoi172;t32198;i4;i2;i5;i15;i165;i0;i166;i64;i23;t32245;i78;i6;i1;s4:autoi2;d0;i3;t32245;i22;i16;i23;i4;i24;d1;.i78;i1;i22;i15;i23;i0;i24;d0;i22;i16;i23;i4;i24;d0;..."
 comptime _L218: StaticString = "i1516015617;s6:smacofs15:manifold.smacofs28:mojolearn.estimator_forms.v1i12;i0;i6;i32;i6;i8;s1:ni9;i0;i8;s1:di9;i1;i8;s2:r2i9;i2;i8;s2:c2i9;i3;i10;s15:dissimilaritiesi1;i0;i2;i0;i1;s1:xi6;i0;i7;i1;i13;i14;.i10;s4:initi1;i0;i2;i2;i1;s4:datai5;i1;i6;i2;i7;i3;i12;t32333;i13;i14;.i11;s1:Xi2;i0;i13;i-1;i22;i1;.i11;s6:stressi2;i1;i13;i-1;i22;i1;.i11;s6:n_iteri2;i3;i13;i-1;i22;i1;i41;i1;.i14;i3;i15;i3;i24;i1;i26;i1;."
 # neighbors.kneighbors_graph
-comptime _E351: StaticString = "i3756690939;s16:kneighbors_graphi-1;i0;i32;i1;s0:i18;i3;i19;i3;i21;i0;i12;s11:n_neighborsi2;i0;i0;i2;i0;i4;d0;s0:i172;t32481;i4;i2;i5;i3;i100;i1;i101;i1;i9;i1;i10;d1;i11;i1;i12;t32530;.i12;s4:modei3;i0;i0;i2;i0;i3;d0;t32582;i172;t32699;i4;i2;i5;i4;i166;i64;i17;t32582;i18;d0;i17;t32747;i18;d1;i23;t32758;.i12;s6:metrici3;i0;i0;i2;i0;i3;d0;t4732;i172;t33001;i4;i2;i5;i5;i166;i64;i17;t869;i18;d1;i17;s2:l2i18;d1;i17;t560;i18;d0;i17;t5009;i18;d3;i17;s2:l1i18;d3;i17;t4997;i18;d3;i17;t33049;i18;d3;i17;t7694;i18;d7;i17;s4:linfi18;d7;i17;s6:cosinei18;d2;i17;t4732;i18;d9;i17;s2:lpi18;d9;i17;t33059;i18;d8;i17;t33070;i18;d14;i17;t33084;i18;d10;i17;t33099;i18;d15;i17;t33116;i18;d6;i23;t33133;i58;i1;.i12;s1:pi2;i0;i0;i2;i0;i1;d2;s0:i172;t3923;i4;i1;i5;i24;i165;i0;i7;i1;i9;i1;i10;d0;i11;i0;i12;t33380;i13;i1;i14;x7fefffffffffffffi15;i1;i16;t33380;i38;i2;.i12;s13:metric_paramsi6;i0;i0;i2;i0;i4;d0;s0:i172;t33545;i166;i1024;i24;i1;i25;t33591;.i12;s12:include_selfi1;i0;i0;i2;i0;i2;d0;s0:i172;t4264;i4;i2;i5;i6;i165;i0;.i12;s6:n_jobsi0;i0;i0;i2;i0;i4;d0;s0:i172;t6060;i165;i1;.i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i172;t465;i166;i64;i23;t500;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.."
-comptime _L351: StaticString = "i1516015617;s16:kneighbors_graphs26:neighbors.kneighbors_graphs28:mojolearn.graph.functions.v1i15;i0;i12;i24;i8;i8;s1:ni9;i1;i8;s1:di9;i2;i10;s1:Xi1;i0;i2;i0;i1;s1:xi6;i0;i7;i1;i9;i0;i10;t33736;i13;i2;i24;i1;.i11;s5:graphi2;i0;i2;i-1;i22;i1;i7;i0;i8;i0;.i14;i3;i15;i3;i24;i1;."
+comptime _E360: StaticString = "i3756690939;s16:kneighbors_graphi-1;i0;i32;i1;s0:i18;i3;i19;i3;i21;i0;i12;s11:n_neighborsi2;i0;i0;i2;i0;i4;d0;s0:i172;t32481;i4;i2;i5;i3;i100;i1;i101;i1;i9;i1;i10;d1;i11;i1;i12;t32530;.i12;s4:modei3;i0;i0;i2;i0;i3;d0;t32582;i172;t32699;i4;i2;i5;i4;i166;i64;i17;t32582;i18;d0;i17;t32747;i18;d1;i23;t32758;.i12;s6:metrici3;i0;i0;i2;i0;i3;d0;t4732;i172;t33001;i4;i2;i5;i5;i166;i64;i17;t869;i18;d1;i17;s2:l2i18;d1;i17;t560;i18;d0;i17;t5009;i18;d3;i17;s2:l1i18;d3;i17;t4997;i18;d3;i17;t33049;i18;d3;i17;t7694;i18;d7;i17;s4:linfi18;d7;i17;s6:cosinei18;d2;i17;t4732;i18;d9;i17;s2:lpi18;d9;i17;t33059;i18;d8;i17;t33070;i18;d14;i17;t33084;i18;d10;i17;t33099;i18;d15;i17;t33116;i18;d6;i23;t33133;i58;i1;.i12;s1:pi2;i0;i0;i2;i0;i1;d2;s0:i172;t3923;i4;i1;i5;i24;i165;i0;i7;i1;i9;i1;i10;d0;i11;i0;i12;t33380;i13;i1;i14;x7fefffffffffffffi15;i1;i16;t33380;i38;i2;.i12;s13:metric_paramsi6;i0;i0;i2;i0;i4;d0;s0:i172;t33545;i166;i1024;i24;i1;i25;t33591;.i12;s12:include_selfi1;i0;i0;i2;i0;i2;d0;s0:i172;t4264;i4;i2;i5;i6;i165;i0;.i12;s6:n_jobsi0;i0;i0;i2;i0;i4;d0;s0:i172;t6060;i165;i1;.i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i172;t465;i166;i64;i23;t500;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.."
+comptime _L360: StaticString = "i1516015617;s16:kneighbors_graphs26:neighbors.kneighbors_graphs28:mojolearn.graph.functions.v1i15;i0;i12;i24;i8;i8;s1:ni9;i1;i8;s1:di9;i2;i10;s1:Xi1;i0;i2;i0;i1;s1:xi6;i0;i7;i1;i9;i0;i10;t33736;i13;i2;i24;i1;.i11;s5:graphi2;i0;i2;i-1;i22;i1;i7;i0;i8;i0;.i14;i3;i15;i3;i24;i1;."
 # neighbors.radius_neighbors_graph
-comptime _E352: StaticString = "i3756690939;s22:radius_neighbors_graphi-1;i0;i32;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:radiusi2;i0;i0;i2;i0;i4;d0;s0:i172;t3923;i4;i1;i5;i24;i165;i0;i7;i1;i100;i1;i101;i1;i9;i1;i10;d0;i11;i0;i12;t33804;i13;i1;i14;x7fefffffffffffffi15;i1;i16;t33804;i38;i2;.i12;s4:modei3;i0;i0;i2;i0;i3;d0;t32582;i172;t32699;i4;i2;i5;i3;i166;i64;i17;t32582;i18;d0;i17;t32747;i18;d1;i23;t32758;.i12;s6:metrici3;i0;i0;i2;i0;i3;d0;t4732;i172;t33916;i4;i2;i5;i4;i166;i64;i17;t869;i18;d1;i17;s2:l2i18;d1;i17;t5009;i18;d3;i17;s2:l1i18;d3;i17;t4997;i18;d3;i17;t33049;i18;d3;i17;t7694;i18;d7;i17;s4:linfi18;d7;i17;t4732;i18;d9;i17;s2:lpi18;d9;i23;t33964;i58;i1;.i12;s1:pi2;i0;i0;i2;i0;i1;d2;s0:i172;t3923;i4;i1;i5;i25;i165;i0;i7;i1;i9;i1;i10;d1;i11;i1;i12;t34148;i13;i1;i14;x7fefffffffffffffi15;i1;i16;t34148;i38;i2;.i12;s13:metric_paramsi6;i0;i0;i2;i0;i4;d0;s0:i172;t33545;i166;i1024;i24;i1;i25;t34250;.i12;s12:include_selfi1;i0;i0;i2;i0;i2;d0;s0:i172;t4264;i4;i2;i5;i5;i165;i0;.i12;s6:n_jobsi0;i0;i0;i2;i0;i4;d0;s0:i172;t6060;i165;i1;.i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i172;t465;i166;i64;i23;t500;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.."
-comptime _L352: StaticString = "i1516015617;s22:radius_neighbors_graphs32:neighbors.radius_neighbors_graphs28:mojolearn.graph.functions.v1i16;i0;i12;i24;i8;i8;s1:ni9;i1;i8;s1:di9;i2;i10;s1:Xi1;i0;i2;i0;i1;s1:xi6;i0;i7;i1;i9;i0;i10;t34401;i13;i2;i24;i1;.i11;s5:graphi2;i0;i2;i-1;i22;i1;i7;i0;i8;i0;.i14;i3;i15;i3;i24;i1;."
+comptime _E361: StaticString = "i3756690939;s22:radius_neighbors_graphi-1;i0;i32;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:radiusi2;i0;i0;i2;i0;i4;d0;s0:i172;t3923;i4;i1;i5;i24;i165;i0;i7;i1;i100;i1;i101;i1;i9;i1;i10;d0;i11;i0;i12;t33804;i13;i1;i14;x7fefffffffffffffi15;i1;i16;t33804;i38;i2;.i12;s4:modei3;i0;i0;i2;i0;i3;d0;t32582;i172;t32699;i4;i2;i5;i3;i166;i64;i17;t32582;i18;d0;i17;t32747;i18;d1;i23;t32758;.i12;s6:metrici3;i0;i0;i2;i0;i3;d0;t4732;i172;t33916;i4;i2;i5;i4;i166;i64;i17;t869;i18;d1;i17;s2:l2i18;d1;i17;t5009;i18;d3;i17;s2:l1i18;d3;i17;t4997;i18;d3;i17;t33049;i18;d3;i17;t7694;i18;d7;i17;s4:linfi18;d7;i17;t4732;i18;d9;i17;s2:lpi18;d9;i23;t33964;i58;i1;.i12;s1:pi2;i0;i0;i2;i0;i1;d2;s0:i172;t3923;i4;i1;i5;i25;i165;i0;i7;i1;i9;i1;i10;d1;i11;i1;i12;t34148;i13;i1;i14;x7fefffffffffffffi15;i1;i16;t34148;i38;i2;.i12;s13:metric_paramsi6;i0;i0;i2;i0;i4;d0;s0:i172;t33545;i166;i1024;i24;i1;i25;t34250;.i12;s12:include_selfi1;i0;i0;i2;i0;i2;d0;s0:i172;t4264;i4;i2;i5;i5;i165;i0;.i12;s6:n_jobsi0;i0;i0;i2;i0;i4;d0;s0:i172;t6060;i165;i1;.i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i172;t465;i166;i64;i23;t500;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.."
+comptime _L361: StaticString = "i1516015617;s22:radius_neighbors_graphs32:neighbors.radius_neighbors_graphs28:mojolearn.graph.functions.v1i16;i0;i12;i24;i8;i8;s1:ni9;i1;i8;s1:di9;i2;i10;s1:Xi1;i0;i2;i0;i1;s1:xi6;i0;i7;i1;i9;i0;i10;t34401;i13;i2;i24;i1;.i11;s5:graphi2;i0;i2;i-1;i22;i1;i7;i0;i8;i0;.i14;i3;i15;i3;i24;i1;."
 # random_projection.johnson_lindenstrauss_min_dim
-comptime _E430: StaticString = "i3756690939;s29:johnson_lindenstrauss_min_dimi-1;i0;i26;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:epsi2;i0;i0;i2;i0;i1;x3fb999999999999as0:i172;t34614;i4;i1;i5;i24;.i12;s9:n_samplesi2;i0;i0;i2;i0;i4;d0;s0:i172;t34614;i4;i1;i5;i25;i100;i1;i101;i1;.."
-comptime _L430: StaticString = "i1516015617;s29:johnson_lindenstrauss_min_dims47:random_projection.johnson_lindenstrauss_min_dims36:mojolearn.decomposition.functions.v1i6;i0;i6;i24;i2;i11;s12:n_componentsi0;i3;i0;i3;i9;i1;.i14;i3;i15;i3;."
+comptime _E439: StaticString = "i3756690939;s29:johnson_lindenstrauss_min_dimi-1;i0;i26;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:epsi2;i0;i0;i2;i0;i1;x3fb999999999999as0:i172;t34614;i4;i1;i5;i24;.i12;s9:n_samplesi2;i0;i0;i2;i0;i4;d0;s0:i172;t34614;i4;i1;i5;i25;i100;i1;i101;i1;.."
+comptime _L439: StaticString = "i1516015617;s29:johnson_lindenstrauss_min_dims47:random_projection.johnson_lindenstrauss_min_dims36:mojolearn.decomposition.functions.v1i6;i0;i6;i24;i2;i11;s12:n_componentsi0;i3;i0;i3;i9;i1;.i14;i3;i15;i3;."
 # models.safetensors.widen_f16
-comptime _E456: StaticString = "i3756690939;s9:widen_f16i-1;i0;i79;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.."
-comptime _L456: StaticString = "i1516015617;s9:widen_f16s28:models.safetensors.widen_f16s29:mojolearn.linalg.functions.v1i31;i0;i24;i71;i8;i8;s1:ni9;i-1;i10;s4:bitsi40960;i-1;i1;i3;i1;s4:bitsi6;i0;i11;t34654;i19;i16;i23;i17;i27;i1;.i11;s6:valuesi1;i0;i13;i9;i28;i0;.i14;i3;i15;i3;."
+comptime _E465: StaticString = "i3756690939;s9:widen_f16i-1;i0;i79;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.."
+comptime _L465: StaticString = "i1516015617;s9:widen_f16s28:models.safetensors.widen_f16s29:mojolearn.linalg.functions.v1i31;i0;i24;i71;i8;i8;s1:ni9;i-1;i10;s4:bitsi40960;i-1;i1;i3;i1;s4:bitsi6;i0;i11;t34654;i19;i16;i23;i17;i27;i1;.i11;s6:valuesi1;i0;i13;i9;i28;i0;.i14;i3;i15;i3;."
 # utils.graph.single_source_shortest_path_length
-comptime _E532: StaticString = "i3756690939;s34:single_source_shortest_path_lengthi-1;i0;i32;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:sourcei2;i0;i0;i2;i0;i4;d0;s0:i172;t18477;i4;i2;i5;i3;i100;i1;i101;i1;.i12;s6:cutoffi14;i0;i0;i2;i0;i4;d0;s0:i172;t34905;i78;i0;i22;i4;i23;i4;i24;d0;.i78;i2;i22;i4;i23;i4;i24;d1;i22;i5;i23;i0;i24;d0;..i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i172;t465;i166;i64;i23;t500;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.."
-comptime _L532: StaticString = "i1516015617;s34:single_source_shortest_path_lengths46:utils.graph.single_source_shortest_path_lengths28:mojolearn.graph.functions.v1i21;i0;i12;i24;i8;i8;s1:ni9;i1;i8;s1:mi9;i2;i10;s5:graphi1;i0;i2;i0;i1;t10738;i6;i0;i7;i1;i9;i0;i13;i14;i24;i1;.i11;s5:pathsi2;i3;i1;i-1;i22;i1;i7;i0;.i14;i3;i15;i3;i24;i1;."
+comptime _E617: StaticString = "i3756690939;s34:single_source_shortest_path_lengthi-1;i0;i32;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:sourcei2;i0;i0;i2;i0;i4;d0;s0:i172;t18477;i4;i2;i5;i3;i100;i1;i101;i1;.i12;s6:cutoffi14;i0;i0;i2;i0;i4;d0;s0:i172;t34905;i78;i0;i22;i4;i23;i4;i24;d0;.i78;i2;i22;i4;i23;i4;i24;d1;i22;i5;i23;i0;i24;d0;..i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i172;t465;i166;i64;i23;t500;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.."
+comptime _L617: StaticString = "i1516015617;s34:single_source_shortest_path_lengths46:utils.graph.single_source_shortest_path_lengths28:mojolearn.graph.functions.v1i21;i0;i12;i24;i8;i8;s1:ni9;i1;i8;s1:mi9;i2;i10;s5:graphi1;i0;i2;i0;i1;t10738;i6;i0;i7;i1;i9;i0;i13;i14;i24;i1;.i11;s5:pathsi2;i3;i1;i-1;i22;i1;i7;i0;.i14;i3;i15;i3;i24;i1;."
 
 
 def function_schema_rows_decomposition(index: Int, params: Bool) raises -> PackedText:
@@ -568,24 +568,24 @@ def function_schema_rows_decomposition(index: Int, params: Bool) raises -> Packe
         if params:
             return packed_text(_E218, _P0)
         return packed_text(_L218, _P0)
-    if index == 351:
+    if index == 360:
         if params:
-            return packed_text(_E351, _P0)
-        return packed_text(_L351, _P0)
-    if index == 352:
+            return packed_text(_E360, _P0)
+        return packed_text(_L360, _P0)
+    if index == 361:
         if params:
-            return packed_text(_E352, _P0)
-        return packed_text(_L352, _P0)
-    if index == 430:
+            return packed_text(_E361, _P0)
+        return packed_text(_L361, _P0)
+    if index == 439:
         if params:
-            return packed_text(_E430, _P0)
-        return packed_text(_L430, _P0)
-    if index == 456:
+            return packed_text(_E439, _P0)
+        return packed_text(_L439, _P0)
+    if index == 465:
         if params:
-            return packed_text(_E456, _P0)
-        return packed_text(_L456, _P0)
-    if index == 532:
+            return packed_text(_E465, _P0)
+        return packed_text(_L465, _P0)
+    if index == 617:
         if params:
-            return packed_text(_E532, _P0)
-        return packed_text(_L532, _P0)
+            return packed_text(_E617, _P0)
+        return packed_text(_L617, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the decomposition rows (an internal error: the tables of this build disagree; please report it)")

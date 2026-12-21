@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 550
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 977923814048971962LL
+#define MOJOLEARN_FUNCTION_COUNT 635
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 842344588809537486LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4540,6 +4540,121 @@
  *   output scorer               scalar I64 
  */
 
+#define MOJOLEARN_FN_METRICS_PAIRWISE_DISTANCES "metrics.pairwise_distances"
+/* metrics.pairwise_distances: Compute the distance matrix from a vector array X and optional Y (scikit-learn's pairwise_distances): the (n_samples_X, n_samples_Y) float32 matrix of the distance between each row of X and each row of Y, or of X with itself when Y is None (then symmetric with a zero diagonal, as scikit-learn computes squareform(pdist(X)) for SciPy's metrics). metric: scikit-learn's own 'cityblock', 'cosine', 'euclidean', 'haversine', 'l1', 'l2', 'manhattan', 'nan_euclidean', the SciPy metrics 'braycurtis', 'canberra', 'chebyshev', 'correlation', 'dice', 'hamming', 'jaccard', 'mahalanobis', 'matching', 'minkowski', 'rogerstanimoto', 'russellrao', 'seuclidean', 'sokalsneath', 'sqeuclidean', 'yule', or 'precomputed' (X is a distance matrix, returned after checking it is non-negative). Keyword arguments are the metric's: p (minkowski), w (weights), V (seuclidean; by default the variance of X's columns, ddof 1, and required when Y is given) and VI (mahalanobis; by default the inverse covariance of X, required when Y is given). cosine gives a zero row distance 1 (scikit-learn's), the SciPy metrics their own undefined values (NaN). Example: pairwise_distances([[2, 3], [3, 5], [5, 8]], [[1, 0], [2, 1]], metric='manhattan') is [[4, 2], [7, 5], [12, 10]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32/BOOL [m,d]
+ *   array  Y                    y          F32/BOOL [n,e] (optional)
+ *   array  w                    weights    F32 [d] (optional)
+ *   array  V                    weights    F32 [d] (optional)
+ *   array  VI                   weights    F32 [d,d] (optional)
+ *   value  metric               enum                   construct default "euclidean"
+ *   value  n_jobs               ignored                construct default null
+ *   value  ensure_all_finite    union                  construct default true
+ *   value  p                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output D                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_EUCLIDEAN_DISTANCES "metrics.euclidean_distances"
+/* metrics.euclidean_distances: Compute the distance matrix between each pair from a feature array X and Y (scikit-learn's euclidean_distances): the euclidean distance of every row of X to every row of Y (X with itself when Y is None, the diagonal exactly 0), or its square with squared=True. The distances are computed by difference over the features, so X_norm_squared and Y_norm_squared (the precomputed squared norms scikit-learn's expanded form may reuse) are accepted and do not change the result. Example: euclidean_distances([[0, 1], [1, 1]], [[0, 0]]) is [[1.0], [1.4142135]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   array  Y_norm_squared       data       F32 [...] (optional)
+ *   array  X_norm_squared       data       F32 [...] (optional)
+ *   value  squared              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output distances            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_NAN_EUCLIDEAN_DISTANCES "metrics.nan_euclidean_distances"
+/* metrics.nan_euclidean_distances: Calculate the euclidean distances in the presence of missing values (scikit-learn's nan_euclidean_distances): for each pair of rows the squared differences over the coordinates present in both, divided by the number present and multiplied by the number of features, then the root (unless squared=True); NaN where the rows share no present coordinate, and X with itself (Y None) has an exactly zero diagonal. missing_values is the value that marks a missing entry (NaN by default). copy is accepted; X is never changed. Example: nan_euclidean_distances([[0, 1], [1, nan]], [[0, 0]]) is [[1.0], [1.4142135]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  squared              truthy                 construct default false
+ *   value  missing_values       number                 construct default null
+ *   value  copy                 ignored                construct default true
+ *   value  device               device                 construct default null
+ *   output distances            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_DISTANCES_ARGMIN "metrics.pairwise_distances_argmin"
+/* metrics.pairwise_distances_argmin: Compute minimum distances between one point and a set of points (scikit-learn's pairwise_distances_argmin): for each row of X (axis=1) the index of the row of Y nearest to it under metric (with axis=0, for each row of Y the nearest row of X), int64, the lowest index on a tie (numpy's argmin). metric is any of pairwise_distances' names but 'precomputed'; metric_kwargs is a dict of the metric's numbers (Minkowski's {'p': 3}); the metric's arrays w, V and VI are passed as keyword arguments (pairwise_distances_argmin(X, Y, metric='seuclidean', V=v)). The distances are pairwise_distances', a block of rows at a time (the blocks scikit-learn's working memory sizes). Example: pairwise_distances_argmin([[0, 0], [5, 5]], [[4, 4], [1, 0]]) is [1, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32/BOOL [m,d]
+ *   array  Y                    y          F32/BOOL [n,e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   array  V                    weights    F32 [d] (optional)
+ *   array  VI                   weights    F32 [d,d] (optional)
+ *   value  axis                 number                 construct default 1
+ *   value  metric               enum                   construct default "euclidean"
+ *   value  metric_kwargs        dict                   construct default null
+ *   value  device               device                 construct default null
+ *   output argmin               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_DISTANCES_ARGMIN_MIN "metrics.pairwise_distances_argmin_min"
+/* metrics.pairwise_distances_argmin_min: Compute minimum distances between one point and a set of points (scikit-learn's pairwise_distances_argmin_min): pairwise_distances_argmin's indices and the distance to each nearest row, (argmin int64, distances float32). Example: pairwise_distances_argmin_min([[0, 0], [5, 5]], [[4, 4], [1, 0]]) is ([1, 0], [1.0, 1.4142135]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32/BOOL [m,d]
+ *   array  Y                    y          F32/BOOL [n,e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   array  V                    weights    F32 [d] (optional)
+ *   array  VI                   weights    F32 [d,d] (optional)
+ *   value  axis                 number                 construct default 1
+ *   value  metric               enum                   construct default "euclidean"
+ *   value  metric_kwargs        dict                   construct default null
+ *   value  device               device                 construct default null
+ *   output argmin               data   I64 [...]
+ *   output distances            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_DISTANCES_CHUNKED "metrics.pairwise_distances_chunked"
+/* metrics.pairwise_distances_chunked: Generate a distance matrix chunk by chunk (scikit-learn's pairwise_distances_chunked): the rows of pairwise_distances(X, Y, metric, **kwds) in consecutive blocks D_chunk, each at most working_memory MiB (scikit-learn's default 1024) of float64-sized rows and at least one row, in row order, all returned at once, so the whole matrix must fit in working_memory (a larger one is refused: pass a larger working_memory, or call pairwise_distances on row slices of X). Y None is X itself (each block X rows against all of X). reduce_func, a Python callable in scikit-learn, is not taken: reduce each block yourself (pairwise_distances_argmin gives the nearest rows directly). Keyword arguments are pairwise_distances' (p, w, V, VI).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32/BOOL [m,d]
+ *   array  Y                    y          F32/BOOL [n,e] (optional)
+ *   array  w                    weights    F32 [d] (optional)
+ *   array  V                    weights    F32 [d] (optional)
+ *   array  VI                   weights    F32 [d,d] (optional)
+ *   value  reduce_func          ignored                construct default null
+ *   value  metric               enum                   construct default "euclidean"
+ *   value  n_jobs               ignored                construct default null
+ *   value  working_memory       number                 construct default null
+ *   value  p                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output D_chunk              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_MANHATTAN_DISTANCES "metrics.pairwise.manhattan_distances"
+/* metrics.pairwise.manhattan_distances: Compute the L1 distances between the vectors in X and Y (scikit-learn's manhattan_distances): the sum of absolute differences of every row of X and every row of Y (X with itself when Y is None). Example: manhattan_distances([[1, 2], [3, 4]], [[1, 2], [0, 3]]) is [[0, 2], [4, 4]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  device               device                 construct default null
+ *   output distances            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_COSINE_DISTANCES "metrics.pairwise.cosine_distances"
+/* metrics.pairwise.cosine_distances: Compute cosine distance between samples in X and Y (scikit-learn's cosine_distances): 1 minus the cosine similarity of every row of X and every row of Y, clipped to [0, 2]; a zero row has similarity 0 (distance 1), and X with itself (Y None) has an exactly zero diagonal. Example: cosine_distances([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[1, 1], [0.42264974, 0.18350339]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  device               device                 construct default null
+ *   output distances            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_HAVERSINE_DISTANCES "metrics.pairwise.haversine_distances"
+/* metrics.pairwise.haversine_distances: Compute the Haversine distance between samples in X and Y (scikit-learn's haversine_distances): the great-circle distance on the unit sphere, 2 arcsin(sqrt(sin^2((lat2 - lat1) / 2) + cos(lat1) cos(lat2) sin^2((lon2 - lon1) / 2))), the first feature the latitude and the second the longitude, both in radians; multiply by the radius (6371 km for the Earth) for a length. X and Y have exactly two columns.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 [...]
+ */
+
 #define MOJOLEARN_FN_MODEL_SELECTION_SPLIT_DESCRIPTOR "model_selection.split_descriptor"
 /* model_selection.split_descriptor: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
@@ -7199,6 +7314,246 @@
  *   output values               data   entry [...]
  */
 
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_CDIST "spatial.distance.cdist"
+/* spatial.distance.cdist: Distance between each pair of the two collections of inputs (scipy.spatial.distance.cdist): an mA x mB float32 matrix whose (i, j) entry is the distance between row i of XA and row j of XB under `metric`. The metrics are SciPy's, with SciPy's names and aliases (case-insensitive): braycurtis, canberra, chebyshev, cityblock, correlation, cosine, dice, euclidean, hamming (matching), jaccard, jensenshannon, mahalanobis, minkowski, rogerstanimoto, russellrao, seuclidean, sokalsneath, sqeuclidean, yule. Keyword arguments are the metrics' own: p (minkowski; p = inf is the chebyshev limit), w (weights, for the metrics that take them), V (seuclidean's variances; by default the variance of each column over the rows of XA and XB, ddof 1) and VI (mahalanobis' inverse covariance; by default that of the rows of XA and XB, which then need more rows than columns). Undefined cases follow SciPy: a zero row under cosine or a constant row under correlation gives NaN. Example: cdist([[0, 0], [0, 1]], [[1, 1]]) is [[1.4142135], [1.0]]. Results are float32 (SciPy's are float64); out, when given, is a float64 array the values are written into.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  XA                   x          F32/BOOL [m,d]
+ *   array  XB                   y          F32/BOOL [n,e]
+ *   array  out                  data       F64 [...] (optional)
+ *   array  w                    weights    F32 [d] (optional)
+ *   array  V                    weights    F32 [d] (optional)
+ *   array  VI                   weights    F32 [d,d] (optional)
+ *   value  metric               enum                   construct default "euclidean"
+ *   value  p                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output Y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_PDIST "spatial.distance.pdist"
+/* spatial.distance.pdist: Pairwise distances between the observations of X (scipy.spatial.distance.pdist), as SciPy's condensed vector: the m (m - 1) / 2 distances of the pairs i < j, in row order (squareform turns it into the square matrix). The metrics and their keyword arguments are cdist's (V and VI default to those of the rows of X). Example: pdist([[0, 0], [0, 1], [1, 1]]) is [1.0, 1.4142135, 1.0]. Results are float32 (SciPy's are float64); out, when given, is a float64 vector the values are written into.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32/BOOL [m,d]
+ *   array  out                  data       F64 [...] (optional)
+ *   array  w                    weights    F32 [d] (optional)
+ *   array  V                    weights    F32 [d] (optional)
+ *   array  VI                   weights    F32 [d,d] (optional)
+ *   value  metric               enum                   construct default "euclidean"
+ *   value  p                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output Y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_SQUAREFORM "spatial.distance.squareform"
+/* spatial.distance.squareform: Convert a vector-form distance vector to a square-form distance matrix, and vice versa (scipy.spatial.distance.squareform). A 1-D condensed vector of m (m - 1) / 2 distances becomes the symmetric m x m matrix with a zero diagonal (an empty vector becomes the 1 x 1 zero matrix); a 2-D square matrix becomes its condensed vector (checked symmetric with a zero diagonal unless checks=False; a matrix of one row gives an empty vector). The values keep X's dtype (float32, float64, int32 or int64) and are copied, never converted. force: 'tomatrix' or 'tovector' refuses the other input form. Example: squareform([1.0, 2.0, 3.0]) is [[0, 1, 2], [1, 0, 3], [2, 3, 0]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32/F64/I32/I64 [...]
+ *   value  force                enum                   construct default "no"
+ *   value  checks               truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output Y                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ERF "special.erf"
+/* special.erf: The error function erf(z) = 2 / sqrt(pi) times the integral of exp(-t^2) from 0 to z, element by element (scipy.special.erf). -1 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 erf every float32 kernel of the library uses (Cephes erff); float64 or integer input gives float64 (fdlibm's erf). Example: erf([0.0, 0.5]) is [0.0, 0.5204998778130465].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  z                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ERFC "special.erfc"
+/* special.erfc: The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NDTR "special.ndtr"
+/* special.ndtr: The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NDTRI "special.ndtri"
+/* special.ndtri: The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by element (scipy.special.ndtri). -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. A float32 array gives float32 results from the library's float32 quantile (Wichura's AS 241 PPND7, about seven significant digits); float64 or integer input gives float64 (AS 241 PPND16, about sixteen). Example: ndtri([0.5, 0.975]) is [0.0, 1.959963984540054].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_GAMMALN "special.gammaln"
+/* special.gammaln: The logarithm of the absolute value of the gamma function, log|Gamma(x)|, element by element (scipy.special.gammaln). +inf at 0, at the negative integers and at +-inf; NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 log-gamma the library's float32 algorithms use (a shift to 6 and Stirling's series; about 2e-6 absolute below 6, a few ulps relative above); float64 or integer input gives float64 (a shift to 15 and Stirling's series to x^-13). Example: gammaln([1, 2, 0.5]) is [0.0, 0.0, 0.5723649429247001].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_DIGAMMA "special.digamma"
+/* special.digamma: The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.digamma, the same function as psi). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use (a shift to 6 and the asymptotic series; about 1e-6 absolute below 6); float64 or integer input gives float64 (a shift to 10 and the asymptotic series to z^-14). Example: digamma(1.0) is -0.5772156649015329.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  z                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_PSI "special.psi"
+/* special.psi: The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.psi, the same function as digamma). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use; float64 or integer input gives float64. Example: psi(1.0) is -0.5772156649015329.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  z                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_EXPIT "special.expit"
+/* special.expit: The logistic sigmoid expit(x) = 1 / (1 + exp(-x)), element by element (scipy.special.expit). 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 sigmoid every float32 kernel of the library uses; float64 or integer input gives float64. Example: expit([-1.0, 0.0, 1.0]) is [0.2689414213699951, 0.5, 0.7310585786300049].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_LOGIT "special.logit"
+/* special.logit: The logit function log(p / (1 - p)), the inverse of expit, element by element (scipy.special.logit); between 0.3 and 0.65 it is log1p(2 (p - 1/2)) - log1p(-2 (p - 1/2)), which keeps the digits the quotient would lose. -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: logit([0.25, 0.5, 0.75]) is [-1.0986122886681098, 0.0, 1.0986122886681098].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_LOG_EXPIT "special.log_expit"
+/* special.log_expit: The logarithm of the logistic sigmoid, log(expit(x)), without overflow or cancellation, element by element (scipy.special.log_expit): x - log1p(exp(x)) for x < 0, else -log1p(exp(-x)). -inf at -inf, 0 at +inf, NaN for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: log_expit(0.0) is -0.6931471805599453.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_LOG1P "special.log1p"
+/* special.log1p: log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_EXPM1 "special.expm1"
+/* special.expm1: exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_XLOGY "special.xlogy"
+/* special.xlogy: x log(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlogy). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlogy([0.0, 2.0], [0.0, 4.0]) is [0.0, 2.772588722239781].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  y                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_XLOG1PY "special.xlog1py"
+/* special.xlog1py: x log1p(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlog1py). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlog1py([0.0, 2.0], [-1.0, 1.0]) is [0.0, 1.3862943611198906].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  y                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ENTR "special.entr"
+/* special.entr: The elementwise entropy term: -x log(x) for x > 0, 0 at x = 0, -inf for x < 0, NaN for NaN (scipy.special.entr); summing it over a probability vector gives the Shannon entropy in nats. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: entr([0.0, 0.5, 1.0]) is [0.0, 0.34657359027997264, 0.0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_REL_ENTR "special.rel_entr"
+/* special.rel_entr: The elementwise relative entropy term: x log(x / y) for x > 0 and y > 0, 0 for x = 0 and y >= 0, +inf otherwise, NaN when either argument is NaN (scipy.special.rel_entr); summing it over two probability vectors gives the Kullback-Leibler divergence in nats. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: rel_entr([0.5, 0.0], [0.25, 0.5]) is [0.34657359027997264, 0.0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  y                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_SOFTPLUS "special.softplus"
+/* special.softplus: The softplus function log(1 + exp(x)) = logaddexp(0, x), element by element (scipy.special.softplus). +inf at +inf, 0 at -inf, NaN for NaN. A float32 array gives float32 results from the float32 softplus the library's float32 kernels use (log1p(exp(x)) up to x = 20, x above); float64 or integer input gives float64 (x + log1p(exp(-x)) above 0, log1p(exp(x)) below). Example: softplus([-1, 0, 1]) is [0.31326168751822286, 0.6931471805599453, 1.3132616875182228].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_I0 "special.i0"
+/* special.i0: The modified Bessel function of the first kind of order 0, I0(x), element by element (scipy.special.i0); even in x. +inf at +-inf and where it overflows (|x| above about 713), NaN for NaN. Computed in float64 by its power series in ascending terms (every term positive: no cancellation); a float32 array gives the float64 result rounded once to float32. Example: i0([0.0, 1.0]) is [1.0, 1.2660658777520082].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
 #define MOJOLEARN_FN_SPECIAL_LOGSUMEXP "special.logsumexp"
 /* special.logsumexp: Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
  *   devices cpu, gpu, modes identical, fast
@@ -7207,6 +7562,7 @@
  *   value  axis                 union                  fit_data  default null
  *   value  keepdims             truthy                 fit_data  default false
  *   value  return_sign          truthy                 fit_data  default false
+ *   value  device               device                 construct default null
  *   output res                  data   F32 [...]
  *   output sgn                  data   F32 [...]
  */
@@ -7216,6 +7572,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32 [...]
  *   value  axis                 union                  fit_data  default null
+ *   value  device               device                 construct default null
  *   output s                    data   F32 [...]
  */
 
@@ -7224,7 +7581,244 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32 [...]
  *   value  axis                 union                  fit_data  default null
+ *   value  device               device                 construct default null
  *   output s                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BETAINC "special.betainc"
+/* special.betainc: Regularized incomplete beta function I_x(a, b) = Gamma(a+b) / (Gamma(a) Gamma(b)) * integral from 0 to x of t^(a-1) (1-t)^(b-1) dt, as scipy.special.betainc: the CDF of the beta distribution, elementwise over the broadcast of a, b and x. a, b >= 0 and 0 <= x <= 1; at a = 0 or b = 0 (and infinite a or b) the pointwise limits in x SciPy states; NaN outside the domain. The same bits on every device. Example: betainc(2.2, 3.1, 0.4) is 0.49339638807619446.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  x                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BETAINCC "special.betaincc"
+/* special.betaincc: Complement of the regularized incomplete beta function, 1 - I_x(a, b), as scipy.special.betaincc, computed directly so a value near 1 of betainc keeps its digits in the complement. Same arguments and limits as betainc. Example: betaincc(0.5, 8, 0.99) is about 1.97259354e-17.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  x                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BETAINCINV "special.betaincinv"
+/* special.betaincinv: Inverse of the regularized incomplete beta function, as scipy.special.betaincinv: x with betainc(a, b, x) = y, elementwise over the broadcast of a, b and y. a, b > 0, 0 <= y <= 1 (0 at y = 0, 1 at y = 1); NaN outside. Example: betaincinv(1.2, 3.1, betainc(1.2, 3.1, 0.2)) is 0.2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  y                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BETAINCCINV "special.betainccinv"
+/* special.betainccinv: Inverse of the complemented regularized incomplete beta function, as scipy.special.betainccinv: x with betaincc(a, b, x) = y (1 at y = 0, 0 at y = 1), solved on the complement directly so a small y keeps its digits. Example: betainccinv(7, 2.5, 0.875) gives x with betaincc(7, 2.5, x) = 0.875.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  y                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_GAMMAINC "special.gammainc"
+/* special.gammainc: Regularized lower incomplete gamma function P(a, x) = 1/Gamma(a) * integral from 0 to x of t^(a-1) e^(-t) dt, as scipy.special.gammainc: the CDF of the gamma distribution, elementwise over the broadcast of a and x. a >= 0 (at a = 0, 1 for x > 0), x >= 0; NaN outside. Example: gammainc(0.5, 0.4) is 0.6289066304773024.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  x                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_GAMMAINCC "special.gammaincc"
+/* special.gammaincc: Regularized upper incomplete gamma function Q(a, x) = 1 - P(a, x), as scipy.special.gammaincc, computed directly (a tail far above the mean keeps its digits): the survival function of the gamma distribution. Example: gammaincc(0.5, 0.4) is 0.37109336952269756.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  x                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_GAMMAINCINV "special.gammaincinv"
+/* special.gammaincinv: Inverse of the regularized lower incomplete gamma function, as scipy.special.gammaincinv: x with gammainc(a, x) = y (0 at y = 0, +inf at y = 1), elementwise over the broadcast of a and y. a > 0, 0 <= y <= 1; NaN outside. Example: gammaincinv(0.5, 0.5) is 0.22746821.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  y                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_GAMMAINCCINV "special.gammainccinv"
+/* special.gammainccinv: Inverse of the regularized upper incomplete gamma function, as scipy.special.gammainccinv: x with gammaincc(a, x) = y (+inf at y = 0, 0 at y = 1), solved on the upper tail directly so a small y keeps its digits. Example: gammainccinv(0.5, 0.1) is 1.35277173.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  y                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_STDTR "special.stdtr"
+/* special.stdtr: Student t distribution cumulative distribution function, as scipy.special.stdtr: the integral from -inf to t of the t density with df degrees of freedom, elementwise over the broadcast of df and t (the normal CDF at an infinite df). df > 0; NaN outside. Example: stdtr(3, 1) is 0.8044988905221148.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  t                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_STDTRIT "special.stdtrit"
+/* special.stdtrit: The p-th quantile of the Student t distribution, as scipy.special.stdtrit: t with stdtr(df, t) = p (-inf at p = 0, +inf at p = 1), elementwise over the broadcast of df and p. Example: stdtrit(3, stdtr(3, 1)) is 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F64/F32 [...]
+ *   array  p                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_CHDTR "special.chdtr"
+/* special.chdtr: Chi square cumulative distribution function, as scipy.special.chdtr: the area under the left tail (0 to x) of the chi-square density with v degrees of freedom, gammainc(v / 2, x / 2), elementwise over the broadcast of v and x. Example: chdtr(1, 1) is 0.68268949.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  v                    data       F64/F32 [...]
+ *   array  x                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_CHDTRC "special.chdtrc"
+/* special.chdtrc: Chi square survival function, as scipy.special.chdtrc: the area under the right tail (x to inf) of the chi-square density with v degrees of freedom, gammaincc(v / 2, x / 2), computed directly. Example: chdtrc(1, 1) is 0.31731051.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  v                    data       F64/F32 [...]
+ *   array  x                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_CHDTRI "special.chdtri"
+/* special.chdtri: Inverse to chdtrc with respect to x, as scipy.special.chdtri: x with chdtrc(v, x) = p, 2 gammainccinv(v / 2, p), elementwise over the broadcast of v and p. Example: chdtri(2, 0.5) is 2 log 2 = 1.3862943611198906.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  v                    data       F64/F32 [...]
+ *   array  p                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_FDTR "special.fdtr"
+/* special.fdtr: F cumulative distribution function, as scipy.special.fdtr: the CDF of the F distribution with dfn and dfd degrees of freedom at x, betainc(dfn / 2, dfd / 2, dfn x / (dfd + dfn x)) with the complement formed directly, elementwise over the broadcast of dfn, dfd and x. Example: fdtr(1, 2, 1) is 0.5773502691896258.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  x                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_FDTRC "special.fdtrc"
+/* special.fdtrc: F survival function, as scipy.special.fdtrc: the complemented F distribution function (the integral of the density from x to inf), betainc(dfd / 2, dfn / 2, dfd / (dfd + dfn x)), elementwise over the broadcast of dfn, dfd and x. Example: fdtrc(1, 2, 1) is 0.42264973081037427.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  x                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_FDTRI "special.fdtri"
+/* special.fdtri: The p-th quantile of the F distribution, as scipy.special.fdtri: x with fdtr(dfn, dfd, x) = p (0 at p = 0, +inf at p = 1), elementwise over the broadcast of dfn, dfd and p. Example: fdtri(1, 2, 0.5) is 2/3 (fdtr(1, 2, x) = sqrt(x / (x + 2))).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  p                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_GDTR "special.gdtr"
+/* special.gdtr: Gamma distribution cumulative distribution function, as scipy.special.gdtr: the integral from 0 to x of the gamma density with rate a and shape b, gammainc(b, a x), elementwise over the broadcast of a, b and x. Example: gdtr(1, 2, 5) is 0.9595723180054873.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  x                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_GDTRC "special.gdtrc"
+/* special.gdtrc: Gamma distribution survival function, as scipy.special.gdtrc: the integral from x to inf of the gamma density with rate a and shape b, gammaincc(b, a x), elementwise over the broadcast of a, b and x. Example: gdtrc(1, 2, 5) is 0.04042768199451279.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  x                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_LOG_NDTR "special.log_ndtr"
+/* special.log_ndtr: Logarithm of the standard normal cumulative distribution function, as scipy.special.log_ndtr: log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). Real input only (a complex x is refused by its dtype). Example: log_ndtr(6) is -9.86587646e-10.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  out                  data       F64/F32 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_MANNWHITNEYU "mannwhitneyu"
@@ -7366,6 +7960,408 @@
  *   value  confidence_level     number                 fit       default 0.95
  *   output low                  data   F64 [...]
  *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_CDF "stats.beta.cdf"
+/* stats.beta.cdf: Cumulative distribution function of the beta distribution, as scipy.stats.beta.cdf(x, a, b, loc=0, scale=1): betainc(a, b, (x - loc) / scale), 0 below the support and 1 above, elementwise over the broadcast, float64. The same bits on every device. Example: stats.beta.cdf(0.5, 2.0, 2.0) is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_SF "stats.beta.sf"
+/* stats.beta.sf: Survival function (1 - cdf) of the beta distribution, as scipy.stats.beta.sf(x, a, b, loc=0, scale=1): betaincc computed directly. Example: stats.beta.sf(0.25, 2.0, 2.0) is 1 - (3/16 - 2/64) = 0.84375.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_PPF "stats.beta.ppf"
+/* stats.beta.ppf: Percent point function (inverse of cdf) of the beta distribution, as scipy.stats.beta.ppf(q, a, b, loc=0, scale=1): loc + scale betaincinv(a, b, q); loc and loc + scale at q = 0 and 1. Example: stats.beta.ppf(0.5, 2.0, 2.0) is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_ISF "stats.beta.isf"
+/* stats.beta.isf: Inverse survival function of the beta distribution, as scipy.stats.beta.isf(q, a, b, loc=0, scale=1): loc + scale betainccinv(a, b, q), solved on the complement directly. Example: stats.beta.isf(0.5, 2.0, 2.0) is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_PDF "stats.beta.pdf"
+/* stats.beta.pdf: Probability density function of the beta distribution, as scipy.stats.beta.pdf(x, a, b, loc=0, scale=1): z^(a-1) (1-z)^(b-1) / (B(a, b) scale); at the ends of the support +inf, a finite value or 0 by the shape (b at z = 0 for a = 1). Example: stats.beta.pdf(0.5, 2.0, 2.0) is 1.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_LOGPDF "stats.beta.logpdf"
+/* stats.beta.logpdf: Log of the probability density function of the beta distribution, as scipy.stats.beta.logpdf(x, a, b, loc=0, scale=1), on the prefix around the mode for large shapes. Example: stats.beta.logpdf(0.5, 2.0, 2.0) is log 1.5 = 0.4054651081081644.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_CDF "stats.chi2.cdf"
+/* stats.chi2.cdf: Cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.cdf(x, df, loc=0, scale=1): gammainc(df / 2, z / 2), z = (x - loc) / scale, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.cdf(2.0, 2.0) is 1 - exp(-1) = 0.6321205588285577.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_SF "stats.chi2.sf"
+/* stats.chi2.sf: Survival function (1 - cdf) of the chi-squared distribution, as scipy.stats.chi2.sf(x, df, loc=0, scale=1): gammaincc(df / 2, z / 2) computed directly (the p-value of a chi-square statistic). Example: stats.chi2.sf(2.0, 2.0) is exp(-1) = 0.36787944117144233.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_PPF "stats.chi2.ppf"
+/* stats.chi2.ppf: Percent point function (inverse of cdf) of the chi-squared distribution, as scipy.stats.chi2.ppf(q, df, loc=0, scale=1): loc + 2 scale gammaincinv(df / 2, q); loc and +inf at q = 0 and 1. Example: stats.chi2.ppf(0.5, 2.0) is 2 log 2 = 1.3862943611198906.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_ISF "stats.chi2.isf"
+/* stats.chi2.isf: Inverse survival function of the chi-squared distribution, as scipy.stats.chi2.isf(q, df, loc=0, scale=1): loc + 2 scale gammainccinv(df / 2, q) (special.chdtri), solved on the upper tail directly so a small q keeps its digits. Example: stats.chi2.isf(0.5, 2.0) is 1.3862943611198906.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_PDF "stats.chi2.pdf"
+/* stats.chi2.pdf: Probability density function of the chi-squared distribution, as scipy.stats.chi2.pdf(x, df, loc=0, scale=1): z^(df/2 - 1) e^(-z/2) / (2^(df/2) Gamma(df/2) scale); at z = 0, +inf for df < 2, 1/2 for df = 2, 0 above. Example: stats.chi2.pdf(2.0, 2.0) is exp(-1) / 2 = 0.18393972058572117.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_LOGPDF "stats.chi2.logpdf"
+/* stats.chi2.logpdf: Log of the probability density function of the chi-squared distribution, as scipy.stats.chi2.logpdf(x, df, loc=0, scale=1), the gamma prefix in its Stirling form for large df. Example: stats.chi2.logpdf(2.0, 2.0) is -1 - log 2 = -1.6931471805599454.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_CDF "stats.f.cdf"
+/* stats.f.cdf: Cumulative distribution function of the F distribution, as scipy.stats.f.cdf(x, dfn, dfd, loc=0, scale=1): fdtr(dfn, dfd, (x - loc) / scale), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.cdf(1.0, 1.0, 2.0) is 0.5773502691896258.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_SF "stats.f.sf"
+/* stats.f.sf: Survival function (1 - cdf) of the F distribution, as scipy.stats.f.sf(x, dfn, dfd, loc=0, scale=1): fdtrc computed directly (the p-value of an F statistic). Example: stats.f.sf(1.0, 1.0, 2.0) is 0.42264973081037427.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_PPF "stats.f.ppf"
+/* stats.f.ppf: Percent point function (inverse of cdf) of the F distribution, as scipy.stats.f.ppf(q, dfn, dfd, loc=0, scale=1): loc + scale fdtri(dfn, dfd, q); loc and +inf at q = 0 and 1. Example: stats.f.ppf(0.5, 1.0, 2.0) is 2/3.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_ISF "stats.f.isf"
+/* stats.f.isf: Inverse survival function of the F distribution, as scipy.stats.f.isf(q, dfn, dfd, loc=0, scale=1), solved on the upper tail directly (the critical value of an F test at level q). Example: stats.f.isf(0.5, 1.0, 2.0) is 2/3.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_PDF "stats.f.pdf"
+/* stats.f.pdf: Probability density function of the F distribution, as scipy.stats.f.pdf(x, dfn, dfd, loc=0, scale=1); at z = 0, +inf for dfn < 2, 1 / scale for dfn = 2, 0 above. Example: stats.f.pdf(1.0, 1.0, 2.0) is sqrt(3) / 9 = 0.19245008972987526.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_LOGPDF "stats.f.logpdf"
+/* stats.f.logpdf: Log of the probability density function of the F distribution, as scipy.stats.f.logpdf(x, dfn, dfd, loc=0, scale=1), on the beta prefix around its mode (no cancellation for large degrees of freedom). Example: stats.f.logpdf(1.0, 1.0, 2.0) is -1.5 log 3 = -1.6479184330021646.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_CDF "stats.gamma.cdf"
+/* stats.gamma.cdf: Cumulative distribution function of the gamma distribution, as scipy.stats.gamma.cdf(x, a, loc=0, scale=1): gammainc(a, (x - loc) / scale), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.cdf(1.0, 1.0) is 1 - exp(-1) = 0.6321205588285577.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_SF "stats.gamma.sf"
+/* stats.gamma.sf: Survival function (1 - cdf) of the gamma distribution, as scipy.stats.gamma.sf(x, a, loc=0, scale=1): gammaincc(a, z) computed directly. Example: stats.gamma.sf(1.0, 1.0) is exp(-1) = 0.36787944117144233.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_PPF "stats.gamma.ppf"
+/* stats.gamma.ppf: Percent point function (inverse of cdf) of the gamma distribution, as scipy.stats.gamma.ppf(q, a, loc=0, scale=1): loc + scale gammaincinv(a, q); loc and +inf at q = 0 and 1. Example: stats.gamma.ppf(0.5, 1.0) is log 2 = 0.6931471805599453.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_ISF "stats.gamma.isf"
+/* stats.gamma.isf: Inverse survival function of the gamma distribution, as scipy.stats.gamma.isf(q, a, loc=0, scale=1): loc + scale gammainccinv(a, q), solved on the upper tail directly. Example: stats.gamma.isf(0.5, 1.0) is log 2 = 0.6931471805599453.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_PDF "stats.gamma.pdf"
+/* stats.gamma.pdf: Probability density function of the gamma distribution, as scipy.stats.gamma.pdf(x, a, loc=0, scale=1): z^(a-1) e^(-z) / (Gamma(a) scale), z = (x - loc) / scale; at z = 0, +inf for a < 1, 1 / scale for a = 1, 0 above. Example: stats.gamma.pdf(1.0, 1.0) is exp(-1) = 0.36787944117144233.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_LOGPDF "stats.gamma.logpdf"
+/* stats.gamma.logpdf: Log of the probability density function of the gamma distribution, as scipy.stats.gamma.logpdf(x, a, loc=0, scale=1), the prefix in its Stirling form for large a. Example: stats.gamma.logpdf(1.0, 1.0) is -1.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_CDF "stats.norm.cdf"
+/* stats.norm.cdf: Cumulative distribution function of the normal distribution, as scipy.stats.norm.cdf(x, loc=0, scale=1): Phi((x - loc) / scale), elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.cdf(0.0) is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_SF "stats.norm.sf"
+/* stats.norm.sf: Survival function (1 - cdf) of the normal distribution, as scipy.stats.norm.sf(x, loc=0, scale=1), computed as Phi(-(x - loc) / scale) so an upper tail keeps its digits. Example: stats.norm.sf(1.959963984540054) is 0.025.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_PPF "stats.norm.ppf"
+/* stats.norm.ppf: Percent point function (inverse of cdf) of the normal distribution, as scipy.stats.norm.ppf(q, loc=0, scale=1): loc + scale Phi^-1(q); -inf and +inf at q = 0 and 1, NaN outside [0, 1]. Example: stats.norm.ppf(0.975) is 1.959963984540054.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_ISF "stats.norm.isf"
+/* stats.norm.isf: Inverse survival function (inverse of sf) of the normal distribution, as scipy.stats.norm.isf(q, loc=0, scale=1): loc - scale Phi^-1(q), the complement 1 - q never formed. Example: stats.norm.isf(0.025) is 1.959963984540054.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_PDF "stats.norm.pdf"
+/* stats.norm.pdf: Probability density function of the normal distribution, as scipy.stats.norm.pdf(x, loc=0, scale=1): exp(-z^2/2) / (sqrt(2 pi) scale), z = (x - loc) / scale. Example: stats.norm.pdf(0.0) is 0.3989422804014327.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_LOGPDF "stats.norm.logpdf"
+/* stats.norm.logpdf: Log of the probability density function of the normal distribution, as scipy.stats.norm.logpdf(x, loc=0, scale=1): -z^2/2 - log(2 pi)/2 - log(scale). Example: stats.norm.logpdf(0.0) is -0.9189385332046727.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_CDF "stats.t.cdf"
+/* stats.t.cdf: Cumulative distribution function of Student's t distribution, as scipy.stats.t.cdf(x, df, loc=0, scale=1), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.cdf(1.0, 1.0) is 0.75.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_SF "stats.t.sf"
+/* stats.t.sf: Survival function (1 - cdf) of Student's t distribution, as scipy.stats.t.sf(x, df, loc=0, scale=1), computed on the upper tail directly. Example: stats.t.sf(1.0, 1.0) is 0.25.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_PPF "stats.t.ppf"
+/* stats.t.ppf: Percent point function (inverse of cdf) of Student's t distribution, as scipy.stats.t.ppf(q, df, loc=0, scale=1): loc + scale stdtrit(df, q); -inf and +inf at q = 0 and 1. Example: stats.t.ppf(0.75, 1.0) is 1.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_ISF "stats.t.isf"
+/* stats.t.isf: Inverse survival function of Student's t distribution, as scipy.stats.t.isf(q, df, loc=0, scale=1): loc - scale stdtrit(df, q), the complement 1 - q never formed. Example: stats.t.isf(0.25, 1.0) is 1.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  q                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_PDF "stats.t.pdf"
+/* stats.t.pdf: Probability density function of Student's t distribution, as scipy.stats.t.pdf(x, df, loc=0, scale=1): Gamma((df+1)/2) / (sqrt(pi df) Gamma(df/2)) (1 + z^2/df)^(-(df+1)/2) / scale, z = (x - loc) / scale. Example: stats.t.pdf(0.0, 1.0) is 1/pi = 0.3183098861837907.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_LOGPDF "stats.t.logpdf"
+/* stats.t.logpdf: Log of the probability density function of Student's t distribution, as scipy.stats.t.logpdf(x, df, loc=0, scale=1), with log Gamma((df+1)/2) - log Gamma(df/2) in the Stirling form for large df (no cancellation of two large logs). Example: stats.t.logpdf(0.0, 1.0) is -log(pi) = -1.1447298858494002.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_LOGRANK_TEST "logrank_test"
