@@ -75,10 +75,10 @@ def k_res_scatter(n: Int32, p: Int32, picked: IP32, order: IP32, src: WP64, dst:
         cox_sch_scatter_body(q, Int(n), Int(p), picked, order, src, dst)
 
 
-def k_res_lflag(lpos: IP32, es: WP64, flags: BP8, n: Int32):
+def k_res_lflag(lpos: IP32, es: WP64, lflag8: BP8, n: Int32):
     var q = _tid()
     if q < Int(n):
-        cox_lflag_body(q, lpos, es, flags)
+        cox_lflag_body(q, lpos, es, lflag8)
 
 
 def k_res_take(picked: IP32, has_pick: Int32, lpos: IP32, order: IP32, full: WP64, cols: Int32, dst: WP64, idx: WP64,
