@@ -2292,20 +2292,24 @@ def native_archive_ann_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     return plan^
 
 
-# HDBSCAN load (`mojolearn-hdbscan-2`, old `host_archive_hdbscan` :962-1022). blocks: raw_data, then
+# HDBSCAN load (`mojolearn-hdbscan-2` / `-3`, old `host_archive_hdbscan` :962-1022). blocks: raw_data, then
 # core_distances, labels, parents, lambdas, deaths, selected_clusters, index_into_children, exemplar_idx,
-# exemplar_label_offsets; ints: the 11 saved ints; reals: alpha, cluster_selection_epsilon.
+# exemplar_label_offsets, then (`-3`) centroids and medoids or -1; ints: the 11 saved ints (12 in `-3`); reals: alpha,
+# cluster_selection_epsilon.
 
 def native_archive_hdbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                                ancestry: ArchiveClass) raises -> NativeArchivePlan:
-    """ints (11) and reals (2), the two texts, the saving class, the mode, raw_data's shape, the nine arrays'
-    sizes (the old loader's words and order)."""
+                                ancestry: ArchiveClass, version: Int) raises -> NativeArchivePlan:
+    """ints (11, or 12 for `version` 3) and reals (2), the two texts, the saving class, the mode, raw_data's shape,
+    the nine arrays' sizes (the old loader's words and order), and the two optional store_centers arrays."""
     var plan = NativeArchivePlan()
     var meta = archive_exact(members, "ints", "<i8")
     var reals = archive_exact(members, "reals", "<f8")
-    if members[meta].layout.count != 11 or members[reals].layout.count != 2:
+    # lane w520-s3a: `mojolearn-hdbscan-3` adds a twelfth int (store_centers: 0 None, 1 centroid, 2 medoid, 3 both)
+    # and the optional `centroids` / `medoids` members; a `-2` file holds eleven and neither
+    var n_ints = 12 if version >= 3 else 11
+    if members[meta].layout.count != n_ints or members[reals].layout.count != 2:
         raise Error(archive_where() + " holds " + String(members[meta].layout.count) + " ints and "
-                    + String(members[reals].layout.count) + " reals, 11 and 2 are needed")
+                    + String(members[reals].layout.count) + " reals, " + String(n_ints) + " and 2 are needed")
     var d = archive_i64(members[meta], 0)
     var selected = archive_i64(members[meta], 1)
     var condensed = archive_i64(members[meta], 4)
@@ -2332,6 +2336,19 @@ def native_archive_hdbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool
         if archive_rank(members[index]) != 1 or members[index].layout.count != sizes[i]:
             raise Error(archive_where() + " " + names[i] + " holds " + String(members[index].layout.count)
                         + " values, " + String(sizes[i]) + " are needed")
+        plan.blocks.append(index)
+    # lane w520-s3a: blocks 10 and 11, store_centers' centroids / medoids (n_clusters_ x n_features_in_ <f4), -1 when
+    # the file holds none (a `-2` file, or a fit that did not ask it or found no cluster)
+    var centers: List[String] = ["centroids", "medoids"]
+    for i in range(2):  # small-loop(two): the optional store_centers members
+        if version < 3 or not archive_has(members, centers[i]):
+            plan.blocks.append(-1)
+            continue
+        var index = archive_exact(members, centers[i], "<f4")
+        ref held = members[index].layout.shape
+        if len(held) != 2 or held[0] != selected or held[1] != d:
+            raise Error(archive_where() + " " + centers[i] + " has shape " + archive_shape_text(held) + ", ints say "
+                        + String(selected) + " clusters of " + String(d) + " features")
         plan.blocks.append(index)
     plan.ints = _archive_words_i64(members[meta])
     plan.reals = [archive_f64(members[reals], 0), archive_f64(members[reals], 1)]

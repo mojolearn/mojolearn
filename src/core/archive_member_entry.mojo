@@ -217,7 +217,7 @@ def archive_class_format(name: String) -> String:
     if name == "ExponentialSmoothing":
         return String("mojolearn-holtwinters-1")
     if name == "HDBSCAN":
-        return String("mojolearn-hdbscan-2")
+        return String("mojolearn-hdbscan-3")  # lane w520-s3a: -2 and store_centers (an older -2 file still loads)
     if name == "SCVI":
         return String(SCVI_FILE_FORMAT)  # lane nn-scvi (W6; applied by lane wire-core2)
     if _embedding_class(name):

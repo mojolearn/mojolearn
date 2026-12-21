@@ -80,7 +80,7 @@ def archive_tag_family(tag: String) -> Int:
         return MEMBER_FAMILY_GP
     if tag == "mojolearn-holtwinters-1":
         return MEMBER_FAMILY_FORECAST_X
-    if tag == "mojolearn-hdbscan-2":
+    if tag == "mojolearn-hdbscan-2" or tag == "mojolearn-hdbscan-3":  # lane w520-s3a: -3 keeps store_centers
         return MEMBER_FAMILY_HDBSCAN
     if tag == "mojolearn-embedding-1":
         return MEMBER_FAMILY_NN_LAYER

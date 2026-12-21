@@ -548,15 +548,16 @@ def archive_load_spectral(members: List[NativeArchiveDecoded], index: Int) raise
     return load^
 
 
-# ---- HDBSCAN (`mojolearn-hdbscan-2`; bindings/archive_schema_native_door.mojo `_typed_save_hdbscan`, the loader
-# bindings/host_archive_native_door.mojo `host_archive_hdbscan`; lane lack-a3) ----
+# ---- HDBSCAN (`mojolearn-hdbscan-3`, which loads `-2` too; bindings/archive_schema_native_door.mojo
+# `_typed_save_hdbscan`, the loader bindings/host_archive_native_door.mojo `host_archive_hdbscan`; lane lack-a3) ----
 #
 # The member (hdbscan/hdbscan_member.mojo, THE C FORM, an owned state fitted with prediction_data): NEW words [1]
 # min_samples (0: None), [2] min_cluster_size, [3] max_cluster_size, [4] allow_single_cluster, [5] method code, [6]
 # metric code, [7] prediction_data, [8] alpha, [9] cluster_selection_epsilon; blocks by name: HDB_BLOCK_SAVED_SCALARS
 # FAMILY+14 [n_clusters_, info[0..4], n_exemplars] (the import's SCALARS form), +9 _raw_data rows x features, +6
 # labels_, +7 core_distances_, FAMILY parents and +2 lambdas (1 x n_edges), +10 deaths, +11 selected_clusters, +12
-# exemplar_label_offsets, +13 index_into_children, +5 exemplar_idx. The file holds no probabilities_ (Python's loaded
+# exemplar_label_offsets, +13 index_into_children, +5 exemplar_idx, then (`-3`, lane w520-s3a) +15 centroids_ and +16
+# medoids_ when store_centers asked them (NEW word [11]). The file holds no probabilities_ (Python's loaded
 # model has none: refused in its words after a C load). Reads and writes the fitted state only: no fit runs.
 
 comptime _HDB_PARENTS = MEMBER_BLOCK_FAMILY
@@ -605,7 +606,13 @@ def archive_save_hdbscan(plan: MemberPlan, record: MemberSchemaRecord, state: In
     var index_into = archive_block(plan, state, _HDB_INDEX_INTO, est)
     var exemplars = archive_block(plan, state, _HDB_EXEMPLARS, est)
     var core = archive_block(plan, state, _HDB_CORE, est)
+    # lane w520-s3a: store_centers' answers, a member each when held with at least one cluster (a k = 0 answer is
+    # restored on load from the store_centers word, the twelfth int)
+    var centroids = _held_centers(plan, state, _HDB_CENTROIDS, est)
+    var medoids = _held_centers(plan, state, _HDB_MEDOIDS, est)
     var admitted = List[NativeArchiveMember]()  # name order
+    if centroids.rows > 0:
+        admitted.append(archive_view_member(String("centroids"), centroids, [centroids.rows, centroids.cols]))
     admitted.append(archive_string(String("cluster_selection_method"),
                                    _given_text(record, String("cluster_selection_method"))))
     admitted.append(archive_view_member(String("core_distances"), core, [n]))
@@ -616,6 +623,8 @@ def archive_save_hdbscan(plan: MemberPlan, record: MemberSchemaRecord, state: In
                                         [index_into.rows * index_into.cols]))
     admitted.append(archive_view_member(String("labels"), labels, [n]))
     admitted.append(archive_view_member(String("lambdas"), lambdas, [lambdas.rows * lambdas.cols]))
+    if medoids.rows > 0:
+        admitted.append(archive_view_member(String("medoids"), medoids, [medoids.rows, medoids.cols]))
     admitted.append(archive_string(String("metric"), _given_text(record, String("metric"))))
     admitted.append(archive_view_member(String("parents"), parents, [parents.rows * parents.cols]))
     admitted.append(archive_view_member(String("raw_data"), raw, [n, d]))
@@ -626,19 +635,20 @@ def archive_save_hdbscan(plan: MemberPlan, record: MemberSchemaRecord, state: In
                            Int(archive_f64_at(scalars, 5, est)), archive_word_int(record, 2),
                            -1 if samples.kind == SCHEMA_VALUE_NONE else archive_word_int(record, 1),
                            archive_word_int(record, 3), 1 if archive_word(record, 4) != 0.0 else 0,
-                           Int(archive_f64_at(scalars, 6, est))]
+                           Int(archive_f64_at(scalars, 6, est)),
+                           archive_word_int(record, 11) if len(record.words) > 11 else 0]  # w520-s3a store_centers
     var reals: List[Float64] = [archive_word(record, 8), archive_word(record, 9)]
     return native_archive_hdbscan_members(admitted^, est, archive_is_fast(plan), ints, reals)
 
 
-def archive_load_hdbscan(members: List[NativeArchiveDecoded], saved: String) raises -> ArchiveLoad:
+def archive_load_hdbscan(members: List[NativeArchiveDecoded], saved: String, version: Int) raises -> ArchiveLoad:
     """HDBSCAN.load through C: the reader's checks in their order, the saved settings by name (min_samples -1: None;
     prediction_data True, as the loader sets it), then the blocks into an owned state (the scalars first, exemplar_idx
     last), probabilities_ refused in Python's words (the file holds none)."""
     var tables = List[List[String]]()
     var plan = NativeArchivePlan()
     try:
-        plan = native_archive_hdbscan_plan(members, False, 0, archive_c_ancestry(members))
+        plan = native_archive_hdbscan_plan(members, False, 0, archive_c_ancestry(members), version)
     except error:
         raise Error(archive_c_refusal(String(error), members, tables))
     var load = ArchiveLoad(saved.copy())
@@ -659,6 +669,10 @@ def archive_load_hdbscan(members: List[NativeArchiveDecoded], saved: String) rai
              archive_value_text(archive_saved_text(members, String("cluster_selection_method"))))
     load.put(String("allow_single_cluster"), archive_value_bool(w[9] != 0))
     load.put(String("prediction_data"), archive_value_bool(True))
+    var centers = w[11] if len(w) > 11 else 0  # lane w520-s3a: store_centers (a `-2` file: None)
+    if centers == 1 or centers == 2 or centers == 3:
+        load.put(String("store_centers"), archive_value_text(String("centroid") if centers == 1 else (
+            String("medoid") if centers == 2 else String("both"))))
     ref b = plan.blocks
     var n = members[b[0]].layout.shape[0]
     var scalars: List[Float64] = [Float64(sel), Float64(sel), Float64(w[2]), Float64(w[3]), Float64(condensed),
@@ -673,6 +687,11 @@ def archive_load_hdbscan(members: List[NativeArchiveDecoded], saved: String) rai
     load.block(archive_block_of(_HDB_SELECTED, members[b[6]], 1, max(sel, 1)))
     load.block(archive_block_of(_HDB_INDEX_INTO, members[b[7]], 1, edges + 1))
     load.block(archive_block_of(_HDB_OFFSETS, members[b[9]], 1, sel + 1))
+    # lane w520-s3a: store_centers' answers (a `-3` file's centroids / medoids, before the completing block)
+    if b[10] >= 0:
+        load.block(archive_block_of(_HDB_CENTROIDS, members[b[10]], sel, d))
+    if b[11] >= 0:
+        load.block(archive_block_of(_HDB_MEDOIDS, members[b[11]], sel, d))
     load.block(archive_block_of(_HDB_EXEMPLARS, members[b[8]], 1, max(w[10], 1)))  # last: MEMBER_IMPORT_DONE
     load.not_held(String("probabilities_"))
     load.fitted_shape(d, 1, 0)
