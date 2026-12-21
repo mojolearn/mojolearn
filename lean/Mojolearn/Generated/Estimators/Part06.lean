@@ -38,10 +38,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the computation runs. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. Default: `none`. -/
+  module : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("lr_schedule", p.lrSchedule), ("accumulation_steps", p.accumulationSteps), ("maximize", p.maximize), ("resident", p.resident), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("lr_schedule", p.lrSchedule), ("accumulation_steps", p.accumulationSteps), ("maximize", p.maximize), ("resident", p.resident), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module)]
 
 /-- A new `Adam` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adam := do
@@ -229,10 +231,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the computation runs. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. Default: `none`. -/
+  module : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("lr_schedule", p.lrSchedule), ("accumulation_steps", p.accumulationSteps), ("maximize", p.maximize), ("resident", p.resident), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("lr_schedule", p.lrSchedule), ("accumulation_steps", p.accumulationSteps), ("maximize", p.maximize), ("resident", p.resident), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module)]
 
 /-- A new `AdamW` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AdamW := do
@@ -416,10 +420,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the computation runs. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: `none`. -/
+  module : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lr", p.lr), ("alpha", p.alpha), ("eps", p.eps), ("weight_decay", p.weightDecay), ("momentum", p.momentum), ("centered", p.centered), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("lr", p.lr), ("alpha", p.alpha), ("eps", p.eps), ("weight_decay", p.weightDecay), ("momentum", p.momentum), ("centered", p.centered), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module)]
 
 /-- A new `RMSprop` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RMSprop := do
@@ -521,10 +527,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the computation runs. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: `none`. -/
+  module : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lr", p.lr), ("lr_decay", p.lrDecay), ("weight_decay", p.weightDecay), ("initial_accumulator_value", p.initialAccumulatorValue), ("eps", p.eps), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("lr", p.lr), ("lr_decay", p.lrDecay), ("weight_decay", p.weightDecay), ("initial_accumulator_value", p.initialAccumulatorValue), ("eps", p.eps), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module)]
 
 /-- A new `Adagrad` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adagrad := do
@@ -619,10 +627,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the computation runs. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: `none`. -/
+  module : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lr", p.lr), ("betas", p.betas), ("weight_decay", p.weightDecay), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("lr", p.lr), ("betas", p.betas), ("weight_decay", p.weightDecay), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module)]
 
 /-- A new `Lion` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Lion := do
@@ -723,10 +733,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the computation runs. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: `none`. -/
+  module : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lr", p.lr), ("beta2_decay", p.beta2Decay), ("eps", p.eps), ("d", p.d), ("weight_decay", p.weightDecay), ("maximize", p.maximize), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("lr", p.lr), ("beta2_decay", p.beta2Decay), ("eps", p.eps), ("d", p.d), ("weight_decay", p.weightDecay), ("maximize", p.maximize), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module)]
 
 /-- A new `Adafactor` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adafactor := do
@@ -830,10 +842,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the computation runs. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: `none`. -/
+  module : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lr", p.lr), ("bias_correction", p.biasCorrection), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("grad_averaging", p.gradAveraging), ("max_grad_norm", p.maxGradNorm), ("trust_clip", p.trustClip), ("always_adapt", p.alwaysAdapt), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("lr", p.lr), ("bias_correction", p.biasCorrection), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("grad_averaging", p.gradAveraging), ("max_grad_norm", p.maxGradNorm), ("trust_clip", p.trustClip), ("always_adapt", p.alwaysAdapt), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module)]
 
 /-- A new `LAMB` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LAMB := do
@@ -934,10 +948,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the computation runs. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: `none`. -/
+  module : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module)]
 
 /-- A new `Adamax` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adamax := do
@@ -1035,10 +1051,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the computation runs. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: `none`. -/
+  module : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("momentum_decay", p.momentumDecay), ("decoupled_weight_decay", p.decoupledWeightDecay), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("momentum_decay", p.momentumDecay), ("decoupled_weight_decay", p.decoupledWeightDecay), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module)]
 
 /-- A new `NAdam` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO NAdam := do
@@ -1895,13 +1913,13 @@ def stateDict (m : Sequential) (kwargs : Kwargs := #[]) : IO Value := do
 def loadRegistry (m : Sequential) (parameters : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1208 "load_registry" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed parameters) #[("self", 6)]
 
-/-- The weight arrays in `state_dict` order, in the model's dtype. Outputs: `state`: The weight arrays in state_dict order, in the model's dtype (float32, float64 or float16). -/
-def parameters (m : Sequential) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1209 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+/-- The model's parameters, as torch.nn.Module.parameters gives them: given to an optimizer (`optim.Adam(model.parameters())`), they are the model's own, and each `step` updates the model in place; iterated, they are the weight arrays in `state_dict` order and PyTorch's layouts, in the model's dtype (read-only copies taken at the call). recurse=False yields none, since every parameter of a Sequential belongs to one of its layers. Keywords: `recurse` (default true): Include the parameters of the layers (all of a Sequential's); False yields none. Outputs: `state`: The weight arrays in state_dict order, in the model's dtype (float32, float64 or float16). -/
+def parameters (m : Sequential) (recurse : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1209 "parameters" Option.none Option.none Option.none 0 #[] (Runtime.given #[("recurse", recurse)] kwargs) (#[]) #[("state", 0)]
 
-/-- The weights as (name, array) pairs in `state_dict` order, in the model's dtype. Outputs: `state`: (name, array) pairs in state_dict order, the arrays in the model's dtype (float32, float64 or float16). -/
-def namedParameters (m : Sequential) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1210 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+/-- The model's parameters with their names, as torch.nn.Module.named_parameters gives them: given to an optimizer, they are the model's own, and each `step` updates the model in place; iterated, they are (name, array) pairs in `state_dict` order and PyTorch's layouts, in the model's dtype (read-only copies taken at the call), each name `prefix` and '.' before the state_dict name when a prefix is given. recurse=False yields none, since every parameter of a Sequential belongs to one of its layers. Keywords: `prefix` (default ""): Put with a '.' in front of every name; `recurse` (default true): Include the parameters of the layers (all of a Sequential's); False yields none; `remove_duplicate` (default true): Accepted as torch takes it; no tensor of a Sequential is shared between layers, so there is never a duplicate. Outputs: `state`: (name, array) pairs in state_dict order, the arrays in the model's dtype (float32, float64 or float16). -/
+def namedParameters (m : Sequential) («prefix» : Arg := .unset) (recurse : Arg := .unset) (removeDuplicate : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1210 "named_parameters" Option.none Option.none Option.none 0 #[] (Runtime.given #[("prefix", «prefix»), ("recurse", recurse), ("remove_duplicate", removeDuplicate)] kwargs) (#[]) #[("state", 0)]
 
 /-- Accepted as torch's `Module.to` is: `device` None or this installation's device keeps the model where it is, another device raises; `dtype` 'float32', 'float64' or 'float16' (torch's names and aliases also) converts the fitted parameters once, and later fits and predictions run in it; the optimizer state is dropped, so a following fit with resume=True raises. The model itself is returned. Keywords: `device` (default null): The library's own device (or None) keeps the model; another column's is refused naming the library that serves it; `dtype` (default null): None or 'float32' keeps the model; 'float64' (torch.float64, double) or 'float16' (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype; `non_blocking` (default false): Accepted as torch takes it; the move is synchronous; `copy` (default false): Accepted as torch takes it; the model itself is returned. Outputs: `self`: The model itself, so calls can be chained. -/
 def to (m : Sequential) (device : Arg := .unset) (dtype : Arg := .unset) (nonBlocking : Arg := .unset) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do

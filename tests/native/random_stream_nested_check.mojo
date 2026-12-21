@@ -609,7 +609,7 @@ def _parallel_scores(estimator: Int, x: List[Float32], y: List[Float32],
     kw.put_int(String("cv"), 3)
     kw.put_numbers(String("devices"), devices^)
     # lane w520-d2 (NO_DUPLICATES P3): cross_val_score's own `devices` (was parallel_model_selection.cross_val_score)
-    return pb_field(fn_call(String("cross_val_score"), kw, keys, b), String("scores"))
+    return pb_field(fn_call(String("model_selection.cross_val_score"), kw, keys, b), String("scores"))
 
 
 def _int_folds(estimator: Int, x: List[Float32], y: List[Float32]) raises -> List[Float64]:

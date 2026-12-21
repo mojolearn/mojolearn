@@ -174,6 +174,7 @@ from std.math import isfinite
 from checks.numerics import identical_mul64, identical_log64
 from x_linear.lars import LARS_RECORD_B, lars_path_words
 from x_linear.logcv import logcv_fold_ids
+from x_linear.cd import ECV_IP_WORDS  # lane w612a: the ElasticNetCV request's one int-word count
 from x_decomp.ops import FP, IP
 from x_linear.door_run import xl_class_prep_run, xl_row_weights_check
 from core.base_helpers_calls import base_gather_rows_bytes
@@ -1316,8 +1317,18 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
         unsafe_memcpy(dest=parts.unsafe_ptr() + 3 * n, src=_F32P(unsafe_from_address=roles_at), count=role_count)
     _ = len(ids)
     _ = len(roles)
-    var ip: List[Int] = [Int(p[2]), intercept, grid, folds, ratios, 1 if explicit else 0, 1 if p[5] != 0.0 else 0,
-        weighted]
+    # ECV_IP_WORDS words (x_linear/cd.mojo: the one count enetcv_fit reads, which the host entry and the device grid
+    # refuse otherwise; lane w612a): the cross-validated fit's eight, then ip[ECV_IP_PATH] 0 (the folds, no path) and
+    # ip[ECV_IP_COEF_INIT] 0, left at the fill
+    var ip = List[Int](length=ECV_IP_WORDS, fill=0)
+    ip[0] = Int(p[2])
+    ip[1] = intercept
+    ip[2] = grid
+    ip[3] = folds
+    ip[4] = ratios
+    ip[5] = 1 if explicit else 0
+    ip[6] = 1 if p[5] != 0.0 else 0
+    ip[7] = weighted
     var fp: List[Float64] = [p[3], p[4]]
     var listed = ratios + (grid if explicit else 0)
     for i in range(listed):  # driver-loop: over the l1_ratio and alpha grids

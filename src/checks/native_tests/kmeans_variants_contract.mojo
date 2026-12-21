@@ -16,6 +16,7 @@ from cluster.kmeans_variants_api import (
     MiniBatchFitRequest, MiniBatchPartialRequest, BisectFitRequest,
     BisectPredictRequest, VariantsQueryRequest,
     VARIANTS_MODE, VARIANTS_CAPABILITIES, VARIANTS_MINIBATCH_FIT,
+    VARIANTS_FIT_ADDRESSES, VARIANTS_MINIBATCH_FIT_INTS, VARIANTS_MINIBATCH_FIT_FLOATS,
 )
 from x_cluster.variants_dispatch import KMeansVariantsBackend, kmeans_variants_dispatch
 from x_cluster.entries import ENTRY_MINIBATCH, ENTRY_MINIBATCH_PARTIAL, ENTRY_BISECT, ENTRY_NEAREST, ENTRY_DISTANCES
@@ -257,9 +258,11 @@ def fixture(unit: Int) raises:
                 _ = driver.metadata(VARIANTS_MINIBATCH_FIT)
             else:
                 expected = "invalid numerical request"
-                var a: Array[Int, 3] = [101, 103, 0]
-                var p: Array[Int, 16] = [107, 109, 2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0]
-                var f: Array[Float64, 2] = [0.125, 0.25]
+                # the admission's own counts (lane w611): a request of the right size whose output address is 0,
+                # so the refusal is the null output's, not a count's
+                var a: Array[Int, VARIANTS_FIT_ADDRESSES] = [101, 103, 0]
+                var p: Array[Int, VARIANTS_MINIBATCH_FIT_INTS] = [107, 109, 2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0]
+                var f: Array[Float64, VARIANTS_MINIBATCH_FIT_FLOATS] = [0.125, 0.25]
                 _ = native_descriptor_call_fixed(entry, VARIANTS_MINIBATCH_FIT, a, p, f)
         except problem:
             caught = String(problem).find(expected) >= 0

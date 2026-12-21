@@ -28,6 +28,7 @@ from x_linear.x_linear_host_impl import (
 )
 # lane w550-a3a: the row sums of the cross-validated forms (x_linear/path_sums.mojo bodies)
 from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY
+from x_linear.linear_entry_table_ext import XL_SPEARMAN_A_SUMS, XL_SPEARMAN_ADDRESSES_SUMS  # lane w611a
 from x_linear.x_linear_host_impl import x_linear_residue_host, x_linear_hits_host, x_linear_coded_xty_host
 
 
@@ -108,7 +109,8 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == XL_OP_CLASS_PREP:
             r[] = xl_class_prep_host_run(a[0], a[1], a[2], a[3], p[0], p[1], p[2] != 0, p[3] != 0)
         elif operation == XL_OP_SPEARMAN:
-            r[] = xl_spearman_host_run(a[0], a[1], p[0], a[2] if na == 3 else 0)
+            r[] = xl_spearman_host_run(a[0], a[1], p[0],
+                                       a[XL_SPEARMAN_A_SUMS] if na == XL_SPEARMAN_ADDRESSES_SUMS else 0)
         elif operation == XL_OP_BAYES_STD:
             r[] = x_linear_bayes_std_host(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], f[0], f[1], a[5])
         elif operation == XL_OP_RESIDUE:

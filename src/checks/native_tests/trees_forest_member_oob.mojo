@@ -205,12 +205,16 @@ def _against_oracle(name: String, classifier: Bool, x: List[Float32], codes: Lis
         # (oob output, oob_score_; `_block_of` in ensemble/forest_member_run.mojo): lane META-SAVE (da3319829b, on
         # purpose: a saved forest carries its oob outputs through the walk and import) added the out-of-bag blocks to
         # the walk (lane native-fix, 2026-12-08, moved the count from 6 to 8); the node counts (2026-12-15, so a saved
-        # or cloned state keeps them) make it 9, with or without sample_weight.
+        # or cloned state keeps them) make it 9, with or without sample_weight. On purpose since then: lane w520-s4a's
+        # feature_importances_ (held by every fit from its split gains) and tree_'s node moments, and lane w610a's
+        # per-tree importances (each tree's vector, folded with the forest's; estimators_[i].feature_importances_) make
+        # it 12: the six, the importances, the per-tree importances, the node counts, the node moments, the two
+        # out-of-bag blocks.
         var walk = member_call_of(plan, state)
         walk.block = 0
         walk.flags = MEMBER_BLOCK_BY_INDEX
         _ = member_call(plan.member, MEMBER_OP_EXPORT, walk)
-        var blocks = 9
+        var blocks = 12
         require(walk.out_cols == blocks, name + ": an out-of-bag state walks " + String(walk.out_cols) + " blocks, not "
                 + String(blocks))
     finally:

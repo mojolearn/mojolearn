@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "CountVectorizer", "sklearn_tags": {"input_tags.string": true, "input_tags.two_d_array": false},
+      "conformance_skip": "own_smoke",
       "kind": 0,
       "role": "transformer",
       "modules": ["feature_extraction.text"],
@@ -62,6 +63,7 @@
     },
     {
       "name": "TfidfVectorizer", "sklearn_tags": {"input_tags.string": true, "input_tags.two_d_array": false},
+      "conformance_skip": "own_smoke",
       "kind": 1,
       "role": "transformer",
       "modules": ["feature_extraction.text"],
@@ -123,6 +125,7 @@
     },
     {
       "name": "HashingVectorizer", "sklearn_tags": {"input_tags.string": true, "input_tags.two_d_array": false, "requires_fit": false},
+      "conformance_skip": "own_smoke",
       "kind": 2,
       "role": "transformer",
       "modules": ["feature_extraction.text"],
@@ -169,6 +172,7 @@
     },
     {
       "name": "TfidfTransformer", "sklearn_tags": {"input_tags.sparse": true},
+      "conformance_skip": "own_smoke",
       "kind": 3,
       "role": "transformer",
       "modules": ["feature_extraction.text"],
@@ -206,6 +210,7 @@
     },
     {
       "name": "FeatureHasher", "sklearn_tags": {"input_tags.two_d_array": false, "requires_fit": false},
+      "conformance_skip": "own_smoke",
       "kind": 4,
       "role": "transformer",
       "modules": ["feature_extraction"],
@@ -236,6 +241,7 @@
     },
     {
       "name": "DictVectorizer", "sklearn_tags": {"input_tags.dict": true, "input_tags.two_d_array": false},
+      "conformance_skip": "own_smoke",
       "kind": 5,
       "role": "transformer",
       "modules": ["feature_extraction"],

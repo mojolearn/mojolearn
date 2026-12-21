@@ -223,6 +223,18 @@ def rf_host_export_into(
     from ensemble.forest_export_binding_impl import forest_export_tree_covers
     from ensemble.forest_importance_body import forest_export_gain  # (lane w520-s4a) the split gains
     from ensemble.forest_export_binding_impl import forest_export_node_moments  # (lane w520-s4a) tree_
+    # (lane w610) the node loop below reads `metrics` (the gains) and `counts` (gains and moments) by node. Every
+    # RfHostForest is made by `rf_host_fit`, which keeps both a node (lane w610a: the only constructor outside the
+    # checks), so these are the export's dimension checks, as the counts' below: once per export, never a crash
+    if (gains_addr != 0 or moments_addr != 0) and len(model.counts) != model.n_nodes():
+        raise Error("fitted RF node counts differ from export dimensions")
+    if gains_addr != 0 and len(model.metrics) != model.n_nodes():
+        raise Error("fitted RF split metrics differ from export dimensions")
+    var held = len(model.leaf_moments) > 0  # (lane w610a) one length test per export, was one per node
+    var units_held = len(model.leaf_units) > 0
+    if moments_addr != 0 and ((held and len(model.leaf_moments) != 2 * model.n_nodes())
+            or (units_held and len(model.leaf_units) != model.n_nodes())):
+        raise Error("fitted RF node moments differ from export dimensions")
     for t in range(len(model.offsets)):
         op[t] = model.offsets[t]
     for i in range(model.n_nodes()):
@@ -235,9 +247,8 @@ def rf_host_export_into(
                 UInt64(0) if model.left_child[i] == -1 else forest_export_gain(model.metrics[i], Int(model.counts[i])))
         if moments_addr != 0:
             # (lane w520-s4a) tree_'s node moments, in this node loop (no pass over the data)
-            var held = len(model.leaf_moments) > 0
             forest_export_node_moments(moments_addr, i, Int(model.counts[i]), model.left_child[i] == -1,
-                Int(model.leaf_units[i]) if len(model.leaf_units) > 0 else -1, model.weight_scale, held,
+                Int(model.leaf_units[i]) if units_held else -1, model.weight_scale, held,
                 model.leaf_moments[2 * i] if held else Int64(0), model.leaf_moments[2 * i + 1] if held else Int64(0),
                 model.label_scale)
     copy_forest_export_leaves(model.leaves, leaves_addr, 0)

@@ -378,7 +378,8 @@ comptime FM_BLOCK_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 33
 #: j 0 its spec words [the decision tree's member kind (0 classifier, 1 regressor), then `fm_saved_words` of this
 #: layout], j 1 the forest's scalars for one tree (trees 1, nodes the tree's, the metadata's tree count 1), j 2 its
 #: offsets [0, nodes], j 3 .. 6 its slices of colid, quesval, left_child (tree-local) and leaves, j 7 and 8 (lane
-#: w520-s4a) its slices of the node counts and of tree_'s node moments (empty when the forest holds none): the TREE family's
+#: w520-s4a) its slices of the node counts and of tree_'s node moments (empty when the forest holds none), j 9 (lane w610a)
+#: its own feature_importances_ (its row of the per-tree importances, `_lazy_importances`; empty when none): the TREE family's
 #: import takes them as a fitted tree's own (the slicing ensemble/meta_admit_result.mojo `_batched_trees` does for a
 #: Bagging's batched forest).
 comptime FM_BLOCK_ESTIMATORS = MEMBER_BLOCK_FAMILY + 100
@@ -2319,19 +2320,36 @@ def _lazy_importances(slot: _SlotPtr) raises:
     """feature_importances_ at its first read (lane w520-s4a): folded from the split gains the fit's export wrote
     (ensemble/forest_importance_body.mojo `forest_importances_from_gains`, the arithmetic of the fit-time importance
     pass), then kept in `imp` (a save writes it; the gains are dropped). Once per model; no fit pays for it."""
-    if len(slot[].imp) > 0 or len(slot[].gains) == 0:
+    if len(slot[].gains) == 0:
         return
-    slot[].imp = forest_importances_from_gains(slot[].offsets, slot[].left, slot[].colid, slot[].counts, slot[].gains,
-                                               slot[].trees, slot[].features)
+    # (lane w610a) each tree's own vector too (`tree_imp`, trees x features: the shares the fold forms anyway), so
+    # `estimators_[i].feature_importances_` is served and a save keeps it (the walk's FM_BLOCK_TREE_IMPORTANCES); a fit
+    # that computed either at the fit (parameter word 10, FM_FLAG_TREE_IMPORTANCE) keeps its own
+    if len(slot[].imp) == 0 or len(slot[].tree_imp) == 0:
+        var per_tree = List[Float32]()
+        var imp = forest_importances_from_gains(slot[].offsets, slot[].left, slot[].colid, slot[].counts,
+                                                slot[].gains, slot[].trees, slot[].features, per_tree,
+                                                len(slot[].tree_imp) == 0)
+        if len(slot[].imp) == 0:
+            slot[].imp = imp^
+        if len(slot[].tree_imp) == 0:
+            slot[].tree_imp = per_tree^
     slot[].gains = List[UInt64]()
+
+
+def _tree_imp_held(slot: _SlotPtr) -> Bool:
+    """Whether the state answers each tree's importances (FM_BLOCK_TREE_IMPORTANCES): kept (a batched Bagging's fit, an
+    import, an earlier first read) or computable at the first read from the fit's split gains (lane w610a; one length
+    test each), so the index walk counts the block the same before and after `_lazy_importances`."""
+    return len(slot[].tree_imp) > 0 or len(slot[].gains) > 0
 
 
 def _block_count(slot: _SlotPtr) -> Int:
     """The index walk's length: the six blocks, the importances when held, then (lane META-SAVE) the out-of-bag
     outputs and score when held and the fit loop when recorded. One length test each."""
     var count = _BLOCKS + 1 if _imp_held(slot) else _BLOCKS
-    if len(slot[].tree_imp) > 0:
-        count += 1  # lane w6-core: a batched Bagging's per-tree importances (FM_BLOCK_TREE_IMPORTANCES), after imp
+    if _tree_imp_held(slot):
+        count += 1  # lane w6-core: each tree's importances (FM_BLOCK_TREE_IMPORTANCES), after imp (lane w610a: every fit)
     if len(slot[].counts) > 0:
         count += 1  # THE NODE COUNTS (FM_BLOCK_NODE_COUNTS), after the per-tree importances
     if len(slot[].moments) > 0:
@@ -2357,7 +2375,7 @@ def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
         if at == 0:
             return MEMBER_BLOCK_FEATURE_IMPORTANCES
         at -= 1
-    if len(slot[].tree_imp) > 0:
+    if _tree_imp_held(slot):
         # lane w6-core (FOLLOWUPS w4-core-owed): in the walk, so a saved and reloaded batched Bagging's trees keep their
         # own feature_importances_ (ensemble/meta_admit_result.mojo `_batched_trees`); was by name only, lost at a save
         if at == 0:
@@ -2431,7 +2449,8 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
                 call[].dst = MemberMatrix(model[index], 1, _model_count(slot, index), _dtype_of(index))
     elif block == FM_BLOCK_TREE_IMPORTANCES:
         # each tree's own importances (FM_FLAG_TREE_IMPORTANCE), trees x features; by name, and in the index walk when
-        # held (lane w6-core: `_block_of`)
+        # held (lane w6-core: `_block_of`); (lane w610a) folded from the fit's split gains at the first read
+        _lazy_importances(slot)
         if len(slot[].tree_imp) == 0 or slot[].features < 1:
             raise Error("AttributeError: this " + estimator + " member was fitted without per-tree importances")
         call[].dst = MemberMatrix(Int(slot[].tree_imp.unsafe_ptr()), len(slot[].tree_imp) // slot[].features,
@@ -2454,8 +2473,10 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         _lazy_importances(slot)  # (lane w520-s4a) at the first read, from the fit's split gains
         call[].dst = MemberMatrix(Int(slot[].imp.unsafe_ptr()), 1, len(slot[].imp), MEMBER_F32)
     elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES:
-        raise Error("AttributeError: this " + estimator + " member was fitted without feature importances "
-            + "(parameter word 10)")
+        # (lane w610) every fit holds its split gains (`_imp_held`); only an imported state without saved importances
+        # (a forest made from its arrays, a model file that holds none) reaches here
+        raise Error("AttributeError: this " + estimator + " holds no feature importances: it was made from its "
+            + "arrays or loaded from a model file that holds none, not fitted")
     elif (block == FM_BLOCK_OOB or block == FM_BLOCK_OOB_SCORE) and len(slot[].oob_score) == 0:
         raise Error("AttributeError: this " + estimator + " member was fitted without out-of-bag outputs "
             + "(parameter word 11)")
@@ -2613,6 +2634,17 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             else:
                 call[].dst = MemberMatrix(Int(slot[].moments.unsafe_ptr()) + 8 * FOREST_NODE_MOMENTS * lo, nodes,
                                           FOREST_NODE_MOMENTS, MEMBER_F64)
+        elif part == 9:
+            # (lane w610a) its own feature_importances_ (scikit-learn's tree's: its normalized vector, the one the
+            # forest's averages), tree u's row of the per-tree importances (folded from the split gains at the first
+            # read, `_lazy_importances`); an empty view when the forest holds none (made from arrays without node
+            # counts): the tree then holds none either and refuses feature_importances_ in words
+            _lazy_importances(slot)
+            if len(slot[].tree_imp) == slot[].trees * slot[].features and slot[].features > 0:
+                call[].dst = MemberMatrix(Int(slot[].tree_imp.unsafe_ptr()) + 4 * u * slot[].features, 1,
+                                          slot[].features, MEMBER_F32)
+            else:
+                call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 0, MEMBER_F32)
         else:
             raise Error("member ABI: a forest member has no fitted block " + String(block))
     else:
@@ -2674,8 +2706,9 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         slot[].leaves = _copy_f32(call[].x, estimator)
     elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES:
         # (lane w520-s4a) the ExtraTrees layout too: its importances come from its split gains at the first read and a
-        # save writes them
-        slot[].imp = _copy_f32(call[].x, estimator)
+        # save writes them. (lane w610a) An empty block (an estimators_ item of a forest that holds none) leaves them
+        # absent
+        slot[].imp = List[Float32]() if call[].x.rows * call[].x.cols == 0 else _copy_f32(call[].x, estimator)
     elif block == FM_BLOCK_TREE_IMPORTANCES:
         # lane w6-core: a batched Bagging forest's per-tree importances, trees x features (the walk's block after imp;
         # block 0 cleared them first). Its shape is checked against the scalars at the completing import below

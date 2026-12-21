@@ -15,8 +15,10 @@ scaled so its largest component is 0.1 and the first update scaled by
 y's / y'y (Nocedal and Wright 6.20). An update with y's <= 1e-10 |s| |y| is
 skipped. Stops (status): 0 the OFV changed by at most tol (1 + |OFV|) on two
 accepted steps in a row; 1 the largest gradient component times
-max(1, |phi_i|) is at most tol (1 + |OFV|); 2 max_iter reached; 3 the line
-search found no decrease. The etas of each accepted point warm-start the next
+max(1, |phi_i|) is at most tol (1 + |OFV|), or (also 0) the line search found
+no decrease where the step's predicted decrease is within twice the OFV's
+resolution max(tol, NLME_OFV_FLOOR) (1 + |OFV|); 2 max_iter reached; 3 the line
+search found no decrease of a predicted decrease above that. The etas of each accepted point warm-start the next
 evaluation (the backend's `accept`).
 
 The driver arithmetic is float64 with pinned products (checks/numerics.mojo
@@ -44,8 +46,14 @@ subjects). The default tol 1e-6 is ten times that floor.
 from std.math import sqrt
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
+from cholesky.trsm_cell import trsm_term64, trsm_pivot64  # lane w612: the one substitution cell (float64)
 from nlme.layout import MQ, OUT_STRIDE, OUT_LO, ERROR_ADDITIVE, ERROR_PROPORTIONAL, COVMAT_SANDWICH, COVMAT_R, COVMAT_S
 from nlme.bounds import NlmeFree, nlme_free_phi, nlme_free_chain
+
+
+#: the OFV's relative resolution (the module note's OFV RESOLUTION: each subject's float32 evaluation, about 1e-7 of
+#: its own terms); the line search's no-decrease test reads it (lane w612a)
+comptime NLME_OFV_FLOOR = Float64(1.0e-7)
 
 
 trait NlmeObjective(Movable):
@@ -290,7 +298,16 @@ def nlme_optimize_on[B: NlmeObjective, MAPPED: Bool](mut be: B, fr: NlmeFree, ph
                 break
             t = _m(t, Float64(0.5))
         if not accepted:
-            status = 3
+            # lane w612a: a line search that finds no decrease where the full step's predicted decrease -slope is
+            # within the OFV's resolution (the module note: about NLME_OFV_FLOOR of the OFV, each subject's float32
+            # evaluation) is at the minimum to the objective's resolution: converged (status 0), as the change
+            # test would have said on the next step. Before, the outcome there was decided by the last bits of the
+            # subjects' float32 sums: lane w530-t6's fused substitution step (e2bda1de65, nlme/small_linalg.mojo
+            # chol_solve: the inner solve's eta-hat and Lambda) moved them, and the checks' FOCEI fits at tol 1e-7
+            # (the floor itself) ended at status 3 one step before the change test. A predicted decrease above
+            # the floor that no halving attains is still status 3.
+            var noise = _m(max(opts.tol, NLME_OFV_FLOOR), Float64(1.0) + abs(f))
+            status = 0 if -slope <= _m(Float64(2.0), noise) else 3
             break
         be.accept()
         # BFGS update of H with s = t d, y = gn - g
@@ -372,6 +389,10 @@ def _chol64(mut a: List[Float64], p: Int) -> Bool:
 
 
 def _chol64_inverse(l: List[Float64], p: Int) -> List[Float64]:
+    """(L L')^-1 column by column in float64: each step and pivot is the substitution cell's float64 form
+    (cholesky/trsm_cell.mojo `trsm_term64` / `trsm_pivot64`), as SAEM's `_chol_solve64` (lane w612: lane w530-t6
+    converted that solve and left this copy, a rounded product then a subtraction; bits change, every column
+    together)."""
     var inv = List[Float64](length=p * p, fill=Float64(0.0))
     var y = List[Float64](length=p, fill=Float64(0.0))
     var x = List[Float64](length=p, fill=Float64(0.0))
@@ -379,14 +400,14 @@ def _chol64_inverse(l: List[Float64], p: Int) -> List[Float64]:
         for i in range(p):  # driver-loop: over the outer parameters
             var s = Float64(1.0) if i == c else Float64(0.0)
             for k in range(i):  # driver-loop: over the outer parameters
-                s = s - _m(l[i * p + k], y[k])
-            y[i] = s / l[i * p + i]
+                s = trsm_term64(l[i * p + k], y[k], s)
+            y[i] = trsm_pivot64(s, l[i * p + i])
         for ii in range(p):  # driver-loop: over the outer parameters
             var i = p - 1 - ii
             var s = y[i]
             for k in range(i + 1, p):  # driver-loop: over the outer parameters
-                s = s - _m(l[k * p + i], x[k])
-            x[i] = s / l[i * p + i]
+                s = trsm_term64(l[k * p + i], x[k], s)
+            x[i] = trsm_pivot64(s, l[i * p + i])
         for r in range(p):  # driver-loop: over the outer parameters
             inv[r * p + c] = x[r]
     return inv^

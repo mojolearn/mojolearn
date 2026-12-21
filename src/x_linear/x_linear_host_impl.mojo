@@ -22,6 +22,8 @@ from x_linear.sgd import SGD_IP_WORDS
 from x_linear.lars import LARS_IP_WORDS  # lane w550-a3: lars_fit's flags and sample-count words
 from x_linear.isotonic import ISO_IP_WORDS  # lane w550-a3a: the isotonic fit's ordered word
 from x_linear.ridge import RIDGE_IP_WORDS  # RidgeCV / RidgeClassifierCV store_cv_results' word
+from x_linear.cd import ECV_IP_WORDS  # lane w612: enetcv_fit's path and coef_init words (ip[8], ip[9])
+from x_linear.dispatch import ALGO_ENETCV
 # lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY on the CPU column (the device kernels' bodies)
 from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
 from x_linear.tops import fold_parts
@@ -120,6 +122,14 @@ def x_linear_fit_host(
         # caller's count, which `lcv_caller_folds` reads) is unchanged; once per fit
         while len(ipl) < 8:  # small-loop(at most three words)
             ipl.append(Int32(0))
+    if a == ALGO_ENETCV and len(ipl) != ECV_IP_WORDS:
+        # ip[8] ECV_IP_PATH and ip[9] ECV_IP_COEF_INIT (x_linear/cd.mojo, lane w550-a3: enet_path / lasso_path), which
+        # `enetcv_fit` reads unconditionally: the count is ONE definition (cd.mojo ECV_IP_WORDS) that every caller
+        # sends whole (the member, lasso_path / enet_path, the checks), and another count is refused here in words
+        # (lane w612a: lane w612 padded a short request with zeros, which hid the caller that sent eight; before that
+        # the fit read two words past the caller's list); once per fit
+        raise Error("RuntimeError: mojolearn core: the ElasticNetCV request has " + String(len(ipl))
+                    + " int words; enetcv_fit reads " + String(ECV_IP_WORDS))
     if a == ALGO_BAYES or a == ALGO_ARD:
         # the compute_score flag word (x_linear/bayes_words.mojo, lane w520-s1a): a shorter request scores nothing
         var words = BAYES_FP_WORDS if a == ALGO_BAYES else ARD_FP_WORDS

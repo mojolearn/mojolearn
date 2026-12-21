@@ -60,7 +60,7 @@ gammainc(0, x) is 1 for x > 0; the inverses answer 0 and +inf (or 1) at the ends
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp,
-    dlog, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dfrom_int, dceil_int, dfrom_f32,
+    dlog, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfrom_int, dceil_int, dfrom_f32, dfloor, dto_int,
 )
 # lane w530-t1's one bodies (no cycle: special_d64 and d64_math import nothing of this file)
 from core.special_d64 import sd_gammaln, sd_log1p, sd_log1p_core, sd_erfc, sd_ndtr, sd_ndtri, sd_round_f32
@@ -457,29 +457,265 @@ def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
     return dadd(dsub(dsub(sd_gammaln(dadd(a, b)), sd_gammaln(a)), sd_gammaln(b)), powers)
 
 
+# ---------------------------------------------------------------- the large-shape routes (lane w612a, 2026-12-22)
+# Near its mean the continued fraction above takes O(sqrt(max(a, b))) terms, each with its rounding, and a factor that
+# moves by less than 2^-52 per term is taken for convergence: at a = 5e11, b = 1/2 (stdtr at 1e12 degrees of freedom)
+# it answered 0.974999312 for 0.97499999999986 and at a = b = 5e7, x = 1/2 (fdtr(1e8, 1e8, 1)) 0.49999999999854 for
+# 1/2 (the C replay of job cpc1-0002). The routes below are the standard large-parameter forms of DiDonato and Morris,
+# ACM TOMS 708 (1992), which SciPy's betainc (Boost's ibeta) also takes there:
+#   both shapes >= 100 within 3 % of min(a, b) of the mean, in lambda = (a + b) y - b: `basym`, the uniform asymptotic
+#     (Temme) expansion, TOMS 708 eq. (5.x) (its bratio's band: a0, b0 > 100 and lambda <= 0.03 min);
+#   one shape >= 15 and the other below 40, on the large shape's end of [0, 1] (x > 0.7 for a large): `bgrat`, the
+#     expansion in the large shape with the incomplete gamma Q(b, u) as its leading term, TOMS 708 section 9 (Boost's
+#     `beta_small_b_large_a_series`), the small shape first brought into (0, 1] by the exact recurrence
+#     I_x(a, c + 1) = I_x(a, c) + x^a y^c / (c B(a, c)) (Boost's `ibeta_a_step`); where the wanted value is the
+#     complement and it is the small side, the power series of I_y(b, a) for b <= 1 (TOMS 708 `bpser`);
+#   elsewhere the continued fraction (its O(sqrt) region is then never near the mean of a large shape).
+# Each route answers NaN where its prefix would underflow (exp(-f) or u^b e^-u / Gamma(b) below e^-700, far in the
+# tail), and the fraction, which converges fast there, answers instead. All on words: the same bits on every column.
+
+comptime _FIFTEEN = UInt64(0x402E000000000000)
+comptime _FORTY = UInt64(0x4044000000000000)
+comptime _HUNDRED = UInt64(0x4059000000000000)
+comptime _NEG_SEVEN_HUNDRED = UInt64(0xC085E00000000000)  # -700
+comptime _SEVEN_HUNDRED = UInt64(0x4085E00000000000)      # 700
+#: the terms of `bgrat` (TOMS 708: 30) and the even steps of `basym` (TOMS 708 num_IT = 20, arrays of 21)
+comptime _BGRAT_TERMS = 30
+comptime _BASYM_IT = 20
+
+
+def _d_bgrat(a: D64, b: D64, x: D64, y: D64) -> D64:
+    """I_x(a, b) for a >= 15, 0 < b <= 1, y = 1 - x < 0.3: TOMS 708 `bgrat` (DiDonato and Morris section 9).
+    nu = a + (b - 1) / 2, u = -nu log x, M = u^b e^-u / Gamma(b) * Gamma(a + b) / (Gamma(a) nu^b),
+    I = M sum_n p_n J_n, J_0 = Q(b, u) / (u^b e^-u / Gamma(b)),
+    J_n = ((b + 2n - 2)(b + 2n - 1) J_(n-1) + (u + b + 2n - 1) (log(x) / 2)^(2n - 2)) / (4 nu^2),
+    p_0 = 1, p_n = (b - 1) / (2n + 1)! + (1 / n) sum_(i=1)^(n-1) (i b - n) p_(n-i) / (2i + 1)!.
+    NaN where the prefix underflows (u past about 700) or the sum is not positive."""
+    var bm1 = dsub(b, D64_ONE)
+    var nu = dadd(a, dmul(D64_HALF, bm1))
+    var lnx = sd_log1p_core(dneg(y))  # log x without the rounding of x = 1 - y
+    var z = dneg(dmul(nu, lnx))
+    var log_r = dsub(dsub(dmul(b, dlog(z)), z), sd_gammaln(b))
+    if dlt(log_r, _NEG_SEVEN_HUNDRED):
+        return D64_NAN
+    var log_u = dsub(dadd(log_r, d_log_gamma_ratio(a, b)), dmul(b, dlog(nu)))
+    var j = ddiv(d_upper_gamma_q(b, z), dexp(log_r))
+    var v = ddiv(_QUARTER, dmul(nu, nu))
+    var t2 = dmul(dmul(lnx, _QUARTER), lnx)
+    var total = j
+    var t = D64_ONE
+    var cn = D64_ONE
+    var n2 = D64_ZERO
+    var c = Array[UInt64, _BGRAT_TERMS](fill=D64_ZERO)
+    var d = Array[UInt64, _BGRAT_TERMS](fill=D64_ZERO)
+    for n in range(1, _BGRAT_TERMS + 1):  # small-loop(the expansion's terms of one scalar: at most 30)
+        var bp2n = dadd(b, n2)
+        j = dmul(dadd(dmul(dmul(bp2n, dadd(bp2n, D64_ONE)), j), dmul(dadd(dadd(z, bp2n), D64_ONE), t)), v)
+        n2 = dadd(n2, D64_TWO)
+        t = dmul(t, t2)
+        cn = ddiv(cn, dmul(n2, dadd(n2, D64_ONE)))
+        var nm1 = n - 1
+        c[nm1] = cn
+        var s = D64_ZERO
+        var coef = dsub(b, dfrom_int(n))
+        for i in range(1, n):  # small-loop(the coefficient's convolution: fewer than 30 words)
+            s = dadd(s, dmul(dmul(coef, c[i - 1]), d[nm1 - i]))
+            coef = dadd(coef, b)
+        d[nm1] = dadd(dmul(bm1, cn), ddiv(s, dfrom_int(n)))
+        var dj = dmul(d[nm1], j)
+        total = dadd(total, dj)
+        if dle(dabs(dj), dmul(_EPS, total)):
+            break
+    if not dgt(total, D64_ZERO):
+        return D64_NAN
+    return dmul(dexp(log_u), total)
+
+
+def _d_bgrat_steps(a: D64, b: D64, x: D64, y: D64) -> D64:
+    """I_x(a, b) for a >= 15, 0 < b < 40, y < 0.3: `_d_bgrat` at bbar = b - n in (0, 1], plus the n exact steps
+    x^a y^c / (c B(a, c)), c = bbar .. b - 1, each from the last by the factor y (a + c) / (c + 1) (all positive)."""
+    if dle(b, D64_ONE):
+        return _d_bgrat(a, b, x, y)
+    var fb = dfloor(b)
+    var n = dto_int(fb)
+    var bbar = dsub(b, fb)
+    if deq(bbar, D64_ZERO):
+        n -= 1
+        bbar = D64_ONE
+    var base = _d_bgrat(a, bbar, x, y)
+    if disnan(base):
+        return base
+    var term = ddiv(dexp(d_beta_log_front(a, bbar, x, y)), bbar)
+    var steps = D64_ZERO
+    var cc = bbar
+    for _ in range(n):  # small-loop(the recurrence's steps of one scalar: fewer than 40)
+        steps = dadd(steps, term)
+        term = dmul(term, ddiv(dmul(y, dadd(a, cc)), dadd(cc, D64_ONE)))
+        cc = dadd(cc, D64_ONE)
+    return dadd(base, steps)
+
+
+def _d_beta_power_series(a: D64, b: D64, x: D64) -> D64:
+    """I_x(a, b) for 0 < a <= 1, b >= 15 and b x < 1 (TOMS 708 `bpser`, DLMF 8.17.7):
+    x^a Gamma(a + b) / (Gamma(a) Gamma(b)) sum_n (1 - b)_n x^n / (n! (a + n)); NaN if the sum is not positive."""
+    var log_pre = dsub(dadd(dmul(a, dlog(x)), d_log_gamma_ratio(b, a)), sd_gammaln(a))
+    var total = ddiv(D64_ONE, a)
+    var cf = D64_ONE
+    for n in range(1, _TERMS):  # small-loop(series terms of one scalar: b x < 1, so a few dozen)
+        var nn = dfrom_int(n)
+        cf = dmul(cf, ddiv(dmul(dsub(nn, b), x), nn))
+        var term = ddiv(cf, dadd(a, nn))
+        total = dadd(total, term)
+        if dlt(dabs(term), dmul(_EPS, dabs(total))):
+            break
+    if not dgt(total, D64_ZERO):
+        return D64_NAN
+    return dmul(dexp(log_pre), total)
+
+
+def _d_beta_large_small(a: D64, b: D64, x: D64, y: D64, upper: Bool) -> D64:
+    """I_x(a, b) (upper False) or its complement (upper True) for a >= 15, b < 40, y < 0.3: `_d_bgrat_steps`; the
+    complement above the mean (lambda = (a + b) y - b < 0, where it is the small side) by the power series of
+    I_y(b, a) for b <= 1, else NaN (the continued fraction answers)."""
+    var lam = dsub(dmul(dadd(a, b), y), b)
+    if upper and dlt(lam, D64_ZERO):
+        if dle(b, D64_ONE):
+            return _d_beta_power_series(b, a, y)
+        return D64_NAN
+    var v = _d_bgrat_steps(a, b, x, y)
+    if disnan(v):
+        return v
+    return dsub(D64_ONE, v) if upper else v
+
+
+def _d_basym(a: D64, b: D64, lam: D64) -> D64:
+    """I_x(a, b) for a, b >= 100 and 0 <= lam = (a + b) y - b <= 0.03 min(a, b): TOMS 708 `basym`, Temme's uniform
+    asymptotic expansion, f = a rlog1(-lam / a) + b rlog1(lam / b) (rlog1(t) = t - log(1 + t)),
+    I = (2 / sqrt pi) e^-f e^-bcorr(a, b) sum, bcorr = delta(a) + delta(b) - delta(a + b) (the Stirling tails), the sum
+    over the even and odd terms d_n w0^n J_n with J_0 = sqrt(pi) / 4 exp(f) erfc(sqrt f), J_1 = 2^-3/2 and TOMS 708's
+    recurrences for a0, b0, c, d, stopped when a pair of terms falls below 1e-16 of the sum. NaN for f above 700 (the
+    value is then below e^-700)."""
+    var f = dneg(dadd(dmul(a, _d_log1pmx(dneg(ddiv(lam, a)))), dmul(b, _d_log1pmx(ddiv(lam, b)))))
+    if dgt(f, _SEVEN_HUNDRED):
+        return D64_NAN
+    var t = dexp(dneg(f))
+    var e0 = ddiv(D64_TWO, dsqrt(_PI))  # 2 / sqrt(pi)
+    var e1 = dsqrt(_q(1, 8))           # 2^(-3/2)
+    var z0 = dsqrt(f)
+    var z = dmul(D64_HALF, ddiv(z0, e1))
+    var z2 = dadd(f, f)
+    var h: D64
+    var r1: D64
+    var w0: D64
+    if dlt(a, b):
+        h = ddiv(a, b)
+        r1 = ddiv(dsub(b, a), b)
+        w0 = ddiv(D64_ONE, dsqrt(dmul(a, dadd(h, D64_ONE))))
+    else:
+        h = ddiv(b, a)
+        r1 = ddiv(dsub(b, a), a)
+        w0 = ddiv(D64_ONE, dsqrt(dmul(b, dadd(h, D64_ONE))))
+    var r0 = ddiv(D64_ONE, dadd(h, D64_ONE))
+    var a0 = Array[UInt64, _BASYM_IT + 1](fill=D64_ZERO)
+    var b0 = Array[UInt64, _BASYM_IT + 1](fill=D64_ZERO)
+    var c = Array[UInt64, _BASYM_IT + 1](fill=D64_ZERO)
+    var d = Array[UInt64, _BASYM_IT + 1](fill=D64_ZERO)
+    a0[0] = dmul(r1, _q(2, 3))
+    c[0] = dneg(dmul(D64_HALF, a0[0]))
+    d[0] = dneg(c[0])
+    var j0 = dmul(ddiv(D64_HALF, e0), dmul(dexp(dmul(z0, z0)), sd_erfc(z0)))
+    var j1 = e1
+    var total = dadd(j0, dmul(dmul(d[0], w0), j1))
+    var s = D64_ONE
+    var h2 = dmul(h, h)
+    var hn = D64_ONE
+    var w = w0
+    var znm1 = z
+    var zn = z2
+    for n in range(2, _BASYM_IT + 1, 2):  # small-loop(the expansion's even steps of one scalar: at most 10)
+        hn = dmul(hn, h2)
+        a0[n - 1] = ddiv(dmul(dmul(r0, D64_TWO), dadd(dmul(h, hn), D64_ONE)), dfrom_int(n + 2))
+        var np1 = n + 1
+        s = dadd(s, hn)
+        a0[np1 - 1] = ddiv(dmul(dmul(r1, D64_TWO), s), dfrom_int(n + 3))
+        for i in range(n, np1 + 1):  # small-loop(two coefficients per step)
+            var r = dneg(dmul(dfrom_int(i + 1), D64_HALF))
+            b0[0] = dmul(r, a0[0])
+            for m in range(2, i + 1):  # small-loop(at most 21 words)
+                var bsum = D64_ZERO
+                for jj in range(1, m):  # small-loop(at most 20 words)
+                    var mmj = m - jj
+                    bsum = dadd(bsum, dmul(dmul(dsub(dmul(dfrom_int(jj), r), dfrom_int(mmj)), a0[jj - 1]),
+                                           b0[mmj - 1]))
+                b0[m - 1] = dadd(dmul(r, a0[m - 1]), ddiv(bsum, dfrom_int(m)))
+            c[i - 1] = ddiv(b0[i - 1], dfrom_int(i + 1))
+            var dsum = D64_ZERO
+            for jj in range(1, i):  # small-loop(at most 20 words)
+                dsum = dadd(dsum, dmul(d[i - jj - 1], c[jj - 1]))
+            d[i - 1] = dneg(dadd(dsum, c[i - 1]))
+        j0 = dadd(dmul(e1, znm1), dmul(dfrom_int(n - 1), j0))
+        j1 = dadd(dmul(e1, zn), dmul(dfrom_int(n), j1))
+        znm1 = dmul(z2, znm1)
+        zn = dmul(z2, zn)
+        w = dmul(w, w0)
+        var t0 = dmul(dmul(d[n - 1], w), j0)
+        w = dmul(w, w0)
+        var t1 = dmul(dmul(d[np1 - 1], w), j1)
+        total = dadd(total, dadd(t0, t1))
+        if dle(dadd(dabs(t0), dabs(t1)), dmul(_EPS, total)):
+            break
+    var bcorr = dsub(dadd(_d_stirling_tail(a), _d_stirling_tail(b)), _d_stirling_tail(dadd(a, b)))
+    return dmul(dmul(dmul(e0, t), dexp(dneg(bcorr))), total)
+
+
+def _d_beta_pick(a: D64, b: D64, x: D64, y: D64, upper: Bool) -> D64:
+    """I_x(a, b) (upper False) or 1 - I_x(a, b) (upper True) for a, b > 0 finite, 0 < x, y < 1, x + y = 1: the route
+    for the shapes (the block comment above), each formed on its small side and complemented once."""
+    if dge(a, _HUNDRED) and dge(b, _HUNDRED):
+        var lam = dsub(dmul(dadd(a, b), y), b)
+        var band = dmul(_q(3, 100), dmin(a, b))
+        if dge(lam, D64_ZERO):
+            if dle(lam, band):
+                var s = _d_basym(a, b, lam)  # I_x(a, b), x at or below the mean
+                if not disnan(s):
+                    return dsub(D64_ONE, s) if upper else s
+        elif dle(dneg(lam), band):
+            var s = _d_basym(b, a, dneg(lam))  # I_y(b, a) = 1 - I_x(a, b)
+            if not disnan(s):
+                return s if upper else dsub(D64_ONE, s)
+    if dge(a, _FIFTEEN) and dlt(b, _FORTY) and dlt(y, _THREE_TENTHS):
+        var s = _d_beta_large_small(a, b, x, y, upper)
+        if not disnan(s):
+            return s
+    elif dge(b, _FIFTEEN) and dlt(a, _FORTY) and dlt(x, _THREE_TENTHS):
+        var s = _d_beta_large_small(b, a, y, x, not upper)  # I_y(b, a) = 1 - I_x(a, b)
+        if not disnan(s):
+            return s
+    var bt = dexp(d_beta_log_front(a, b, x, y))
+    if dlt(x, ddiv(dadd(a, D64_ONE), dadd(dadd(a, b), D64_TWO))):
+        var lo = ddiv(dmul(bt, _d_betacf(a, b, x)), a)
+        return dsub(D64_ONE, lo) if upper else lo
+    var hi = ddiv(dmul(bt, _d_betacf(b, a, y)), b)
+    return hi if upper else dsub(D64_ONE, hi)
+
+
 def d_betainc(a: D64, b: D64, x: D64, y: D64) -> D64:
     """The regularized incomplete beta I_x(a, b) for a, b > 0 finite, 0 <= x <= 1, with y = 1 - x formed exactly by
-    the caller (core/tails64.mojo `betainc`)."""
+    the caller (core/tails64.mojo `betainc`): the route for the shapes, `_d_beta_pick`."""
     if not dgt(x, D64_ZERO):
         return D64_ZERO
     if not dgt(y, D64_ZERO):
         return D64_ONE
-    var bt = dexp(d_beta_log_front(a, b, x, y))
-    if dlt(x, ddiv(dadd(a, D64_ONE), dadd(dadd(a, b), D64_TWO))):
-        return ddiv(dmul(bt, _d_betacf(a, b, x)), a)
-    return dsub(D64_ONE, ddiv(dmul(bt, _d_betacf(b, a, y)), b))
+    return _d_beta_pick(a, b, x, y, False)
 
 
 def d_betaincc(a: D64, b: D64, x: D64, y: D64) -> D64:
-    """1 - I_x(a, b) formed directly (the fraction on the converging side, the other side's value itself)."""
+    """1 - I_x(a, b) formed directly (each route on its small side, the other side's value itself)."""
     if not dgt(x, D64_ZERO):
         return D64_ONE
     if not dgt(y, D64_ZERO):
         return D64_ZERO
-    var bt = dexp(d_beta_log_front(a, b, x, y))
-    if dlt(x, ddiv(dadd(a, D64_ONE), dadd(dadd(a, b), D64_TWO))):
-        return dsub(D64_ONE, ddiv(dmul(bt, _d_betacf(a, b, x)), a))
-    return ddiv(dmul(bt, _d_betacf(b, a, y)), b)
+    return _d_beta_pick(a, b, x, y, True)
 
 
 @always_inline

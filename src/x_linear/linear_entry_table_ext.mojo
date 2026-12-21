@@ -62,6 +62,21 @@ comptime XL_OP_RESIDUE = 11
 comptime XL_OP_HITS = 12
 comptime XL_OP_CODED_XTY = 13
 comptime XL_OPERATION_COUNT = 14
+# The word counts of XL_OP_SPEARMAN and of lane w550-a3a's three row-sum operations: THE one definition, read by the
+# admission (xl_ops_check_spans), both columns' bodies (ops_entry_host.mojo, ops_entry_device.mojo) and the typed
+# calls (door_run.mojo's fixed-size request arrays: a literal of another length does not compile; linear_fn_entry.mojo).
+# Lane w611a (2026-12-22): they were numbered by hand in the admission and again in each caller's list.
+comptime XL_SPEARMAN_ADDRESSES = 2  # x, y
+#: the optional third address (lane w550-a3a): six Int64 words of the exact sums S_xy, S_xx, S_yy
+comptime XL_SPEARMAN_A_SUMS = 2
+comptime XL_SPEARMAN_ADDRESSES_SUMS = XL_SPEARMAN_A_SUMS + 1
+comptime XL_SPEARMAN_INTS = 1  # n
+comptime XL_RESIDUE_ADDRESSES = 4  # x, wb, y, out
+comptime XL_RESIDUE_INTS = 3  # n, d, k
+comptime XL_HITS_ADDRESSES = 3  # x, wb, truth
+comptime XL_HITS_INTS = 7  # n, d, k, strict, below, above, status
+comptime XL_CODED_XTY_ADDRESSES = 3  # x, codes, out
+comptime XL_CODED_XTY_INTS = 4  # n, d, cols, shift
 # XL_OP_FLAGS bits.
 comptime XL_HAS_FIT_FOLD = 1
 #: The image's fit and decision entries read THE FOLD X WORD
@@ -119,8 +134,8 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_p = 4
     elif operation == XL_OP_SPEARMAN:
         # a third address (lane w550-a3a): six Int64 words of the exact sums S_xy, S_xx, S_yy (check_increasing's rho)
-        want_a = 3 if na == 3 else 2
-        want_p = 1
+        want_a = XL_SPEARMAN_ADDRESSES_SUMS if na == XL_SPEARMAN_ADDRESSES_SUMS else XL_SPEARMAN_ADDRESSES
+        want_p = XL_SPEARMAN_INTS
     elif operation == XL_OP_BEST_ALPHA:
         want_a = 1
         want_p = 1
@@ -129,14 +144,14 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_p = 4
         want_f = 2
     elif operation == XL_OP_RESIDUE:
-        want_a = 4
-        want_p = 3
+        want_a = XL_RESIDUE_ADDRESSES
+        want_p = XL_RESIDUE_INTS
     elif operation == XL_OP_HITS:
-        want_a = 3
-        want_p = 7
+        want_a = XL_HITS_ADDRESSES
+        want_p = XL_HITS_INTS
     elif operation == XL_OP_CODED_XTY:
-        want_a = 3
-        want_p = 4
+        want_a = XL_CODED_XTY_ADDRESSES
+        want_p = XL_CODED_XTY_INTS
     else:
         raise Error("x_linear ops: unknown operation " + String(operation))
     if na != want_a or np != want_p or nf != want_f:

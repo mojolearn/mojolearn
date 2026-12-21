@@ -21,7 +21,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 714838624908506596
+const schemaHash int64 = 902132898164432759
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -30338,17 +30338,18 @@ type SGD struct {
 	cloner[SGD]
 }
 type SGDParams struct {
-	Lr                Opt[float64]   `ml:"lr"`                 // Learning rate. Default: 0.001.
-	Momentum          Opt[float64]   `ml:"momentum"`           // Momentum factor. Default: 0.0.
-	Dampening         Opt[float64]   `ml:"dampening"`          // Dampening of the momentum. Default: 0.0.
-	WeightDecay       Opt[float64]   `ml:"weight_decay"`       // L2 penalty, added to the gradient. Default: 0.0.
-	Nesterov          Opt[bool]      `ml:"nesterov"`           // Nesterov momentum; needs momentum > 0 and dampening == 0. Default: False.
-	LrSchedule        Opt[Estimator] `ml:"lr_schedule"`        // ConstantLR, WarmupLinearLR or WarmupCosineLR (any built-in schedule); sets lr before every step. Read once here. Default: None.
-	AccumulationSteps Opt[int]       `ml:"accumulation_steps"` // Microbatches combined by step_accumulated; a power of two >= 1. Default: 1.
-	Maximize          Opt[bool]      `ml:"maximize"`           // Maximize the objective (the gradient's sign flipped inside the step). Default: False.
-	Resident          Opt[bool]      `ml:"resident"`           // Keep the optimizer state on the device between steps (None or True); False keeps it in host arrays. Default: None.
-	NumericMode       Opt[string]    `ml:"numeric_mode"`       // Numeric mode: None or this library's own. One of 'fast', 'identical'. Default: None.
-	Device            Opt[string]    `ml:"device"`             // Where the computation runs: None on this library's device. One of 'gpu', 'cpu'. Default: None.
+	Lr                Opt[float64]    `ml:"lr"`                 // Learning rate. Default: 0.001.
+	Momentum          Opt[float64]    `ml:"momentum"`           // Momentum factor. Default: 0.0.
+	Dampening         Opt[float64]    `ml:"dampening"`          // Dampening of the momentum. Default: 0.0.
+	WeightDecay       Opt[float64]    `ml:"weight_decay"`       // L2 penalty, added to the gradient. Default: 0.0.
+	Nesterov          Opt[bool]       `ml:"nesterov"`           // Nesterov momentum; needs momentum > 0 and dampening == 0. Default: False.
+	LrSchedule        Opt[Estimator]  `ml:"lr_schedule"`        // ConstantLR, WarmupLinearLR or WarmupCosineLR (any built-in schedule); sets lr before every step. Read once here. Default: None.
+	AccumulationSteps Opt[int]        `ml:"accumulation_steps"` // Microbatches combined by step_accumulated; a power of two >= 1. Default: 1.
+	Maximize          Opt[bool]       `ml:"maximize"`           // Maximize the objective (the gradient's sign flipped inside the step). Default: False.
+	Resident          Opt[bool]       `ml:"resident"`           // Keep the optimizer state on the device between steps (None or True); False keeps it in host arrays. Default: None.
+	NumericMode       Opt[string]     `ml:"numeric_mode"`       // Numeric mode: None or this library's own. One of 'fast', 'identical'. Default: None.
+	Device            Opt[string]     `ml:"device"`             // Where the computation runs: None on this library's device. One of 'gpu', 'cpu'. Default: None.
+	Module            Opt[[]ListItem] `ml:"module"`             // The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. Default: None.
 }
 type SGDBindParamsArgs struct {
 	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
@@ -30987,16 +30988,17 @@ type Adam struct {
 	cloner[Adam]
 }
 type AdamParams struct {
-	Lr                Opt[float64]   `ml:"lr"`                 // Learning rate. Default: 0.001.
-	Betas             Opt[[]float64] `ml:"betas"`              // Decay rates of the moments, each in [0, 1). Default: (0.9, 0.999).
-	Eps               Opt[float64]   `ml:"eps"`                // Added to sqrt(v). Default: 1e-08.
-	WeightDecay       Opt[float64]   `ml:"weight_decay"`       // L2 penalty, added to the gradient. Default: 0.0.
-	LrSchedule        Opt[Estimator] `ml:"lr_schedule"`        // A built-in schedule; sets lr before every step. Default: None.
-	AccumulationSteps Opt[int]       `ml:"accumulation_steps"` // A power of two >= 1. Default: 1.
-	Maximize          Opt[bool]      `ml:"maximize"`           // Maximize the objective. Default: False.
-	Resident          Opt[bool]      `ml:"resident"`           // Keep the state on the device (None or True). Default: None.
-	NumericMode       Opt[string]    `ml:"numeric_mode"`       // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device            Opt[string]    `ml:"device"`             // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Lr                Opt[float64]    `ml:"lr"`                 // Learning rate. Default: 0.001.
+	Betas             Opt[[]float64]  `ml:"betas"`              // Decay rates of the moments, each in [0, 1). Default: (0.9, 0.999).
+	Eps               Opt[float64]    `ml:"eps"`                // Added to sqrt(v). Default: 1e-08.
+	WeightDecay       Opt[float64]    `ml:"weight_decay"`       // L2 penalty, added to the gradient. Default: 0.0.
+	LrSchedule        Opt[Estimator]  `ml:"lr_schedule"`        // A built-in schedule; sets lr before every step. Default: None.
+	AccumulationSteps Opt[int]        `ml:"accumulation_steps"` // A power of two >= 1. Default: 1.
+	Maximize          Opt[bool]       `ml:"maximize"`           // Maximize the objective. Default: False.
+	Resident          Opt[bool]       `ml:"resident"`           // Keep the state on the device (None or True). Default: None.
+	NumericMode       Opt[string]     `ml:"numeric_mode"`       // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device            Opt[string]     `ml:"device"`             // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Module            Opt[[]ListItem] `ml:"module"`             // The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. Default: None.
 }
 type AdamBindParamsArgs struct {
 	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
@@ -31634,16 +31636,17 @@ type AdamW struct {
 	cloner[AdamW]
 }
 type AdamWParams struct {
-	Lr                Opt[float64]   `ml:"lr"`                 // Learning rate. Default: 0.001.
-	Betas             Opt[[]float64] `ml:"betas"`              // Decay rates of the moments, each in [0, 1). Default: (0.9, 0.999).
-	Eps               Opt[float64]   `ml:"eps"`                // Added to sqrt(v). Default: 1e-08.
-	WeightDecay       Opt[float64]   `ml:"weight_decay"`       // L2 penalty, added to the gradient. Default: 0.01.
-	LrSchedule        Opt[Estimator] `ml:"lr_schedule"`        // A built-in schedule; sets lr before every step. Default: None.
-	AccumulationSteps Opt[int]       `ml:"accumulation_steps"` // A power of two >= 1. Default: 1.
-	Maximize          Opt[bool]      `ml:"maximize"`           // Maximize the objective. Default: False.
-	Resident          Opt[bool]      `ml:"resident"`           // Keep the state on the device (None or True). Default: None.
-	NumericMode       Opt[string]    `ml:"numeric_mode"`       // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device            Opt[string]    `ml:"device"`             // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Lr                Opt[float64]    `ml:"lr"`                 // Learning rate. Default: 0.001.
+	Betas             Opt[[]float64]  `ml:"betas"`              // Decay rates of the moments, each in [0, 1). Default: (0.9, 0.999).
+	Eps               Opt[float64]    `ml:"eps"`                // Added to sqrt(v). Default: 1e-08.
+	WeightDecay       Opt[float64]    `ml:"weight_decay"`       // L2 penalty, added to the gradient. Default: 0.01.
+	LrSchedule        Opt[Estimator]  `ml:"lr_schedule"`        // A built-in schedule; sets lr before every step. Default: None.
+	AccumulationSteps Opt[int]        `ml:"accumulation_steps"` // A power of two >= 1. Default: 1.
+	Maximize          Opt[bool]       `ml:"maximize"`           // Maximize the objective. Default: False.
+	Resident          Opt[bool]       `ml:"resident"`           // Keep the state on the device (None or True). Default: None.
+	NumericMode       Opt[string]     `ml:"numeric_mode"`       // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device            Opt[string]     `ml:"device"`             // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Module            Opt[[]ListItem] `ml:"module"`             // The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. Default: None.
 }
 type AdamWBindParamsArgs struct {
 	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
@@ -32281,14 +32284,15 @@ type RMSprop struct {
 	cloner[RMSprop]
 }
 type RMSpropParams struct {
-	Lr          Opt[float64] `ml:"lr"`           // Learning rate. Default: 0.01.
-	Alpha       Opt[float64] `ml:"alpha"`        // Smoothing constant. Default: 0.99.
-	Eps         Opt[float64] `ml:"eps"`          // Term added to the denominator. Default: 1e-08.
-	WeightDecay Opt[float64] `ml:"weight_decay"` // L2 penalty. Default: 0.0.
-	Momentum    Opt[float64] `ml:"momentum"`     // Momentum factor. Default: 0.0.
-	Centered    Opt[bool]    `ml:"centered"`     // Normalize by the estimated gradient variance. Default: False.
-	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]  `ml:"device"`       // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Lr          Opt[float64]    `ml:"lr"`           // Learning rate. Default: 0.01.
+	Alpha       Opt[float64]    `ml:"alpha"`        // Smoothing constant. Default: 0.99.
+	Eps         Opt[float64]    `ml:"eps"`          // Term added to the denominator. Default: 1e-08.
+	WeightDecay Opt[float64]    `ml:"weight_decay"` // L2 penalty. Default: 0.0.
+	Momentum    Opt[float64]    `ml:"momentum"`     // Momentum factor. Default: 0.0.
+	Centered    Opt[bool]       `ml:"centered"`     // Normalize by the estimated gradient variance. Default: False.
+	NumericMode Opt[string]     `ml:"numeric_mode"` // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string]     `ml:"device"`       // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Module      Opt[[]ListItem] `ml:"module"`       // The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 }
 type RMSpropSetStateArgs struct {
 	Which Opt[int] `ml:"which"` // Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Default: 0.
@@ -32602,13 +32606,14 @@ type Adagrad struct {
 	cloner[Adagrad]
 }
 type AdagradParams struct {
-	Lr                      Opt[float64] `ml:"lr"`                        // Learning rate. Default: 0.01.
-	LrDecay                 Opt[float64] `ml:"lr_decay"`                  // Learning-rate decay per step. Default: 0.0.
-	WeightDecay             Opt[float64] `ml:"weight_decay"`              // L2 penalty. Default: 0.0.
-	InitialAccumulatorValue Opt[float64] `ml:"initial_accumulator_value"` // Starting value of the squared-gradient sum. Default: 0.0.
-	Eps                     Opt[float64] `ml:"eps"`                       // Term added to the denominator. Default: 1e-10.
-	NumericMode             Opt[string]  `ml:"numeric_mode"`              // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device                  Opt[string]  `ml:"device"`                    // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Lr                      Opt[float64]    `ml:"lr"`                        // Learning rate. Default: 0.01.
+	LrDecay                 Opt[float64]    `ml:"lr_decay"`                  // Learning-rate decay per step. Default: 0.0.
+	WeightDecay             Opt[float64]    `ml:"weight_decay"`              // L2 penalty. Default: 0.0.
+	InitialAccumulatorValue Opt[float64]    `ml:"initial_accumulator_value"` // Starting value of the squared-gradient sum. Default: 0.0.
+	Eps                     Opt[float64]    `ml:"eps"`                       // Term added to the denominator. Default: 1e-10.
+	NumericMode             Opt[string]     `ml:"numeric_mode"`              // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device                  Opt[string]     `ml:"device"`                    // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Module                  Opt[[]ListItem] `ml:"module"`                    // The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 }
 type AdagradSetStateArgs struct {
 	Which Opt[int] `ml:"which"` // Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Default: 0.
@@ -32917,11 +32922,12 @@ type Lion struct {
 	cloner[Lion]
 }
 type LionParams struct {
-	Lr          Opt[float64]   `ml:"lr"`           // Learning rate. Default: 0.0001.
-	Betas       Opt[[]float64] `ml:"betas"`        // Interpolation factor and momentum decay. Default: (0.9, 0.99).
-	WeightDecay Opt[float64]   `ml:"weight_decay"` // Decoupled weight decay. Default: 0.0.
-	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Lr          Opt[float64]    `ml:"lr"`           // Learning rate. Default: 0.0001.
+	Betas       Opt[[]float64]  `ml:"betas"`        // Interpolation factor and momentum decay. Default: (0.9, 0.99).
+	WeightDecay Opt[float64]    `ml:"weight_decay"` // Decoupled weight decay. Default: 0.0.
+	NumericMode Opt[string]     `ml:"numeric_mode"` // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string]     `ml:"device"`       // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Module      Opt[[]ListItem] `ml:"module"`       // The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 }
 type LionSetStateArgs struct {
 	Which Opt[int] `ml:"which"` // Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Default: 0.
@@ -33232,14 +33238,15 @@ type Adafactor struct {
 	cloner[Adafactor]
 }
 type AdafactorParams struct {
-	Lr          Opt[float64]   `ml:"lr"`           // Learning rate. Default: 0.01.
-	Beta2Decay  Opt[float64]   `ml:"beta2_decay"`  // Decay of the second moment; <= 0. Default: -0.8.
-	Eps         Opt[[]float64] `ml:"eps"`          // (eps0 or None, eps1). Default: None.
-	D           Opt[float64]   `ml:"d"`            // Clipping threshold of the update's RMS; >= 1. Default: 1.0.
-	WeightDecay Opt[float64]   `ml:"weight_decay"` // Decoupled weight decay; >= 0. Default: 0.0.
-	Maximize    Opt[bool]      `ml:"maximize"`     // Ascend the gradient. Default: False.
-	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Lr          Opt[float64]    `ml:"lr"`           // Learning rate. Default: 0.01.
+	Beta2Decay  Opt[float64]    `ml:"beta2_decay"`  // Decay of the second moment; <= 0. Default: -0.8.
+	Eps         Opt[[]float64]  `ml:"eps"`          // (eps0 or None, eps1). Default: None.
+	D           Opt[float64]    `ml:"d"`            // Clipping threshold of the update's RMS; >= 1. Default: 1.0.
+	WeightDecay Opt[float64]    `ml:"weight_decay"` // Decoupled weight decay; >= 0. Default: 0.0.
+	Maximize    Opt[bool]       `ml:"maximize"`     // Ascend the gradient. Default: False.
+	NumericMode Opt[string]     `ml:"numeric_mode"` // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string]     `ml:"device"`       // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Module      Opt[[]ListItem] `ml:"module"`       // The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 }
 type AdafactorSetStateArgs struct {
 	Which Opt[int] `ml:"which"` // Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Default: 0.
@@ -33568,17 +33575,18 @@ type LAMB struct {
 	cloner[LAMB]
 }
 type LAMBParams struct {
-	Lr             Opt[float64]   `ml:"lr"`              // Learning rate. Default: 0.001.
-	BiasCorrection Opt[bool]      `ml:"bias_correction"` // Adam's bias correction. Default: True.
-	Betas          Opt[[]float64] `ml:"betas"`           // Moment decays, each in [0, 1). Default: (0.9, 0.999).
-	Eps            Opt[float64]   `ml:"eps"`             // Term added to the denominator. Default: 1e-06.
-	WeightDecay    Opt[float64]   `ml:"weight_decay"`    // Weight decay. Default: 0.01.
-	GradAveraging  Opt[bool]      `ml:"grad_averaging"`  // Average the gradient into the first moment. Default: True.
-	MaxGradNorm    Opt[float64]   `ml:"max_grad_norm"`   // Clip the global gradient norm to this value; None does not clip. Default: 1.0.
-	TrustClip      Opt[bool]      `ml:"trust_clip"`      // Cap the trust ratio at 1. Default: False.
-	AlwaysAdapt    Opt[bool]      `ml:"always_adapt"`    // Apply the trust ratio also without weight decay. Default: False.
-	NumericMode    Opt[string]    `ml:"numeric_mode"`    // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device         Opt[string]    `ml:"device"`          // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Lr             Opt[float64]    `ml:"lr"`              // Learning rate. Default: 0.001.
+	BiasCorrection Opt[bool]       `ml:"bias_correction"` // Adam's bias correction. Default: True.
+	Betas          Opt[[]float64]  `ml:"betas"`           // Moment decays, each in [0, 1). Default: (0.9, 0.999).
+	Eps            Opt[float64]    `ml:"eps"`             // Term added to the denominator. Default: 1e-06.
+	WeightDecay    Opt[float64]    `ml:"weight_decay"`    // Weight decay. Default: 0.01.
+	GradAveraging  Opt[bool]       `ml:"grad_averaging"`  // Average the gradient into the first moment. Default: True.
+	MaxGradNorm    Opt[float64]    `ml:"max_grad_norm"`   // Clip the global gradient norm to this value; None does not clip. Default: 1.0.
+	TrustClip      Opt[bool]       `ml:"trust_clip"`      // Cap the trust ratio at 1. Default: False.
+	AlwaysAdapt    Opt[bool]       `ml:"always_adapt"`    // Apply the trust ratio also without weight decay. Default: False.
+	NumericMode    Opt[string]     `ml:"numeric_mode"`    // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device         Opt[string]     `ml:"device"`          // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Module         Opt[[]ListItem] `ml:"module"`          // The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 }
 type LAMBSetStateArgs struct {
 	Which Opt[int] `ml:"which"` // Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Default: 0.
@@ -33905,12 +33913,13 @@ type Adamax struct {
 	cloner[Adamax]
 }
 type AdamaxParams struct {
-	Lr          Opt[float64]   `ml:"lr"`           // Learning rate. Default: 0.002.
-	Betas       Opt[[]float64] `ml:"betas"`        // Each in [0, 1). Default: (0.9, 0.999).
-	Eps         Opt[float64]   `ml:"eps"`          // Term added to the norm. Default: 1e-08.
-	WeightDecay Opt[float64]   `ml:"weight_decay"` // L2 penalty. Default: 0.0.
-	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Lr          Opt[float64]    `ml:"lr"`           // Learning rate. Default: 0.002.
+	Betas       Opt[[]float64]  `ml:"betas"`        // Each in [0, 1). Default: (0.9, 0.999).
+	Eps         Opt[float64]    `ml:"eps"`          // Term added to the norm. Default: 1e-08.
+	WeightDecay Opt[float64]    `ml:"weight_decay"` // L2 penalty. Default: 0.0.
+	NumericMode Opt[string]     `ml:"numeric_mode"` // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string]     `ml:"device"`       // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Module      Opt[[]ListItem] `ml:"module"`       // The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 }
 type AdamaxSetStateArgs struct {
 	Which Opt[int] `ml:"which"` // Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Default: 0.
@@ -34216,14 +34225,15 @@ type NAdam struct {
 	cloner[NAdam]
 }
 type NAdamParams struct {
-	Lr                   Opt[float64]   `ml:"lr"`                     // Learning rate. Default: 0.002.
-	Betas                Opt[[]float64] `ml:"betas"`                  // Moment decays. Default: (0.9, 0.999).
-	Eps                  Opt[float64]   `ml:"eps"`                    // Term added to the denominator. Default: 1e-08.
-	WeightDecay          Opt[float64]   `ml:"weight_decay"`           // Weight decay. Default: 0.0.
-	MomentumDecay        Opt[float64]   `ml:"momentum_decay"`         // Momentum schedule decay; >= 0. Default: 0.004.
-	DecoupledWeightDecay Opt[bool]      `ml:"decoupled_weight_decay"` // Decoupled (AdamW-style) weight decay. Default: False.
-	NumericMode          Opt[string]    `ml:"numeric_mode"`           // Numeric mode. One of 'fast', 'identical'. Default: None.
-	Device               Opt[string]    `ml:"device"`                 // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Lr                   Opt[float64]    `ml:"lr"`                     // Learning rate. Default: 0.002.
+	Betas                Opt[[]float64]  `ml:"betas"`                  // Moment decays. Default: (0.9, 0.999).
+	Eps                  Opt[float64]    `ml:"eps"`                    // Term added to the denominator. Default: 1e-08.
+	WeightDecay          Opt[float64]    `ml:"weight_decay"`           // Weight decay. Default: 0.0.
+	MomentumDecay        Opt[float64]    `ml:"momentum_decay"`         // Momentum schedule decay; >= 0. Default: 0.004.
+	DecoupledWeightDecay Opt[bool]       `ml:"decoupled_weight_decay"` // Decoupled (AdamW-style) weight decay. Default: False.
+	NumericMode          Opt[string]     `ml:"numeric_mode"`           // Numeric mode. One of 'fast', 'identical'. Default: None.
+	Device               Opt[string]     `ml:"device"`                 // Where the computation runs. One of 'gpu', 'cpu'. Default: None.
+	Module               Opt[[]ListItem] `ml:"module"`                 // The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 }
 type NAdamSetStateArgs struct {
 	Which Opt[int] `ml:"which"` // Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them). Default: 0.
@@ -36509,7 +36519,7 @@ type SequentialCompileArgs struct {
 	LogInput                Opt[Value] `ml:"log_input"`                 // 'poisson_nll': the input is a log rate. Default: True.
 	Full                    Opt[Value] `ml:"full"`                      // 'poisson_nll': add the Stirling term. Default: False.
 	Margin                  Opt[Value] `ml:"margin"`                    // 'hinge_embedding' and 'multi_margin': the margin. Default: 1.0.
-	IgnoreIndex             Opt[Value] `ml:"ignore_index"`              // 'cross_entropy', 'nll', 'token_cross_entropy': the label that adds nothing. Default: None.
+	IgnoreIndex             Opt[Value] `ml:"ignore_index"`              // 'cross_entropy', 'nll', 'token_cross_entropy': the target value that adds nothing to the loss or its gradient, as torch's ignore_index (default -100); the mean is over the other targets. None reads as -100. Default: -100.
 	P                       Opt[Value] `ml:"p"`                         // 'multi_margin': 1 or 2. Default: 1.
 	Autocast                Opt[Value] `ml:"autocast"`                  // Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer runs as autocast runs it; parameters, optimizer state and the loss stay float32. Default: None.
 	GradScaler              Opt[Value] `ml:"grad_scaler"`               // Scale the loss and skip steps with non-finite gradients, as torch.amp.GradScaler (fast mode; sgd, momentum, adam, adamw, rmsprop, adagrad and adamax). Default: False.
@@ -36517,6 +36527,7 @@ type SequentialCompileArgs struct {
 	GrowthFactor            Opt[Value] `ml:"growth_factor"`             // grad_scaler: the factor the scale grows by after growth_interval finite steps (> 1). Default: 2.0.
 	BackoffFactor           Opt[Value] `ml:"backoff_factor"`            // grad_scaler: the factor the scale shrinks by after a step with non-finite gradients (< 1). Default: 0.5.
 	GrowthInterval          Opt[Value] `ml:"growth_interval"`           // grad_scaler: consecutive finite steps before the scale grows. Default: 2000.
+	Weight                  Opt[Value] `ml:"weight"`                    // 'cross_entropy', 'nll': one weight per class, as torch's weight, in the order of classes_ (the sorted labels; a label equal to ignore_index is no class). Each sample's loss is scaled by its class's weight, and the 'mean' divides by the sum of the weights of the targets that are not ignored. None: every class weighs 1. Saved and restored with the model; float32 models only, and not with devices=. Default: None.
 }
 type SequentialFitArgs struct {
 	Epochs             Opt[int]       `ml:"epochs"`               // Passes over the training data. Default: 10.
@@ -36565,6 +36576,14 @@ type SequentialLoadStateDictArgs struct {
 	Names  Opt[Value]  `ml:"names"`  // Layers whose tensors are named differently. Default: None.
 	Prefix Opt[string] `ml:"prefix"` // Put in front of every name. Default: ''.
 	Strict Opt[bool]   `ml:"strict"` // Refuse a source holding tensors the model does not use. Default: True.
+}
+type SequentialParametersArgs struct {
+	Recurse Opt[bool] `ml:"recurse"` // Include the parameters of the layers (all of a Sequential's); False yields none. Default: True.
+}
+type SequentialNamedParametersArgs struct {
+	Prefix          Opt[string] `ml:"prefix"`           // Put with a '.' in front of every name. Default: ''.
+	Recurse         Opt[bool]   `ml:"recurse"`          // Include the parameters of the layers (all of a Sequential's); False yields none. Default: True.
+	RemoveDuplicate Opt[bool]   `ml:"remove_duplicate"` // Accepted as torch takes it; no tensor of a Sequential is shared between layers, so there is never a duplicate. Default: True.
 }
 type SequentialToArgs struct {
 	Device      Opt[string] `ml:"device"`       // The library's own device (or None) keeps the model; another column's is refused naming the library that serves it. Default: None.
@@ -38085,8 +38104,9 @@ func (e *Sequential) Layers(opts ...CallOption) (Outputs, error) {
 //   - log_input: 'poisson_nll': the input is a log rate (default True).
 //   - full: 'poisson_nll': add the Stirling term (default False).
 //   - margin: 'hinge_embedding' and 'multi_margin': the margin (default 1.0).
-//   - ignore_index: 'cross_entropy', 'nll', 'token_cross_entropy': the label that adds nothing
-//     (default None).
+//   - ignore_index: 'cross_entropy', 'nll', 'token_cross_entropy': the target value that adds
+//     nothing to the loss or its gradient, as torch's ignore_index (default -100); the mean is over
+//     the other targets. None reads as -100 (default -100).
 //   - p: 'multi_margin': 1 or 2 (default 1).
 //   - autocast: Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as
 //     torch.autocast. Linear layers compute in that dtype from cast inputs and weights with float32
@@ -38100,6 +38120,11 @@ func (e *Sequential) Layers(opts ...CallOption) (Outputs, error) {
 //   - backoff_factor: grad_scaler: the factor the scale shrinks by after a step with non-finite
 //     gradients (< 1) (default 0.5).
 //   - growth_interval: grad_scaler: consecutive finite steps before the scale grows (default 2000).
+//   - weight: 'cross_entropy', 'nll': one weight per class, as torch's weight, in the order of
+//     classes_ (the sorted labels; a label equal to ignore_index is no class). Each sample's loss
+//     is scaled by its class's weight, and the 'mean' divides by the sum of the weights of the
+//     targets that are not ignored. None: every class weighs 1. Saved and restored with the model;
+//     float32 models only, and not with devices= (default None).
 //
 // Compile runs the Python method compile. Its keyword options: Args(SequentialCompileArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Sequential) Compile(opts ...CallOption) (*Sequential, error) {
@@ -38508,15 +38533,23 @@ func (e *Sequential) LoadRegistry(parameters map[string]Array, opts ...CallOptio
 	return e, nil
 }
 
-var sequentialParametersMethod = &methodInfo{name: "parameters", op: opTransform, fitOutput: 0, query: 116, takesY: false, noX: true, result: false}
+var sequentialParametersMethod = &methodInfo{name: "parameters", op: opTransform, fitOutput: 0, query: 116, takesY: false, noX: true, result: false, args: argsOf[SequentialParametersArgs]}
 
-// Parameters: The weight arrays in `state_dict` order, in the model's dtype.
+// Parameters: The model's parameters, as torch.nn.Module.parameters gives them: given to an
+// optimizer (`optim.Adam(model.parameters())`), they are the model's own, and each `step` updates
+// the model in place; iterated, they are the weight arrays in `state_dict` order and PyTorch's
+// layouts, in the model's dtype (read-only copies taken at the call). recurse=False yields none,
+// since every parameter of a Sequential belongs to one of its layers.
+//
+// Keyword options (Keyword(name, value)):
+//   - recurse: Include the parameters of the layers (all of a Sequential's); False yields none
+//     (default True).
 //
 // Outputs:
 //   - state: The weight arrays in state_dict order, in the model's dtype (float32, float64 or
 //     float16).
 //
-// Parameters runs the Python method parameters (a typed core admission: the values in Python's order, checked by the core); it returns state (data).
+// Parameters runs the Python method parameters (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SequentialParametersArgs{...}), or Arg(name, v) by name; it returns state (data).
 func (e *Sequential) Parameters(opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := modelOf(e).callAdmit(sequentialParametersMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
@@ -38529,15 +38562,27 @@ func (e *Sequential) Parameters(opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
-var sequentialNamedParametersMethod = &methodInfo{name: "named_parameters", op: opTransform, fitOutput: 0, query: 117, takesY: false, noX: true, result: false}
+var sequentialNamedParametersMethod = &methodInfo{name: "named_parameters", op: opTransform, fitOutput: 0, query: 117, takesY: false, noX: true, result: false, args: argsOf[SequentialNamedParametersArgs]}
 
-// NamedParameters: The weights as (name, array) pairs in `state_dict` order, in the model's dtype.
+// NamedParameters: The model's parameters with their names, as torch.nn.Module.named_parameters
+// gives them: given to an optimizer, they are the model's own, and each `step` updates the model in
+// place; iterated, they are (name, array) pairs in `state_dict` order and PyTorch's layouts, in the
+// model's dtype (read-only copies taken at the call), each name `prefix` and '.' before the
+// state_dict name when a prefix is given. recurse=False yields none, since every parameter of a
+// Sequential belongs to one of its layers.
+//
+// Keyword options (Keyword(name, value)):
+//   - prefix: Put with a '.' in front of every name (default "").
+//   - recurse: Include the parameters of the layers (all of a Sequential's); False yields none
+//     (default True).
+//   - remove_duplicate: Accepted as torch takes it; no tensor of a Sequential is shared between
+//     layers, so there is never a duplicate (default True).
 //
 // Outputs:
 //   - state: (name, array) pairs in state_dict order, the arrays in the model's dtype (float32,
 //     float64 or float16).
 //
-// NamedParameters runs the Python method named_parameters (a typed core admission: the values in Python's order, checked by the core); it returns state (data).
+// NamedParameters runs the Python method named_parameters (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SequentialNamedParametersArgs{...}), or Arg(name, v) by name; it returns state (data).
 func (e *Sequential) NamedParameters(opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := modelOf(e).callAdmit(sequentialNamedParametersMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)

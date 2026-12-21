@@ -25,7 +25,10 @@ ORACLES (worked here, no external library):
 from std.math import exp
 
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words
-from medimg.plan import MI_OP_REGISTER, MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, MI_MAX_LEVELS
+from medimg.plan import (
+    MI_OP_REGISTER, MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, MI_MAX_LEVELS,
+    RA_FIXED, RA_MOVING, RA_INIT, RA_RESULT, RA_VALUES, RA_LEN,
+)
 from medimg.reg_body import RC_M, RC_V, RC_SF, RC_TC, RC_HM, MI_METRIC_MEAN_SQUARES, MI_METRIC_CORRELATION
 from medimg.reg_finish import (
     MI_TRANSFORM_RIGID, MI_TRANSFORM_AFFINE, mi_transform_matrix, mi_level_coef, mi_metric_grad,
@@ -121,6 +124,18 @@ def test_mean_squares_gradient() raises:
     require(g[0] == Float32(1.5) and g[1] == Float32(-0.5), "mean squares gradient")
 
 
+def _reg_addresses(inputs: List[Int], y_out: Int, values: Int) -> List[Int]:
+    """Operation 9's addresses in medimg/plan.mojo's RA_* slots (the count check's own definition): `inputs` the
+    fixed, moving and initial parameters; return_history not asked (RA_HISTORY 0)."""
+    var a = List[Int](length=RA_LEN, fill=0)
+    a[RA_FIXED] = inputs[0]
+    a[RA_MOVING] = inputs[1]
+    a[RA_INIT] = inputs[2]
+    a[RA_RESULT] = y_out
+    a[RA_VALUES] = values
+    return a^
+
+
 def _reg_words(transform: Int, h: Int, w: Int) -> List[Int]:
     var ints: List[Int] = [2, 1, h, w, 1, h, w, transform, MI_METRIC_MEAN_SQUARES, 2, 4]
     ints.append(2)
@@ -146,9 +161,7 @@ def test_self_registration_is_identity() raises:
         var inputs: List[Int] = [Int(img.unsafe_ptr()), Int(img.unsafe_ptr()), Int(init.unsafe_ptr())]
         var tail = List[Int]()
         var y_out = List[Float32](length=12, fill=Float32(-7))
-        var a = inputs.copy()
-        a.append(Int(y_out.unsafe_ptr()))
-        a.append(Int(values.unsafe_ptr()))
+        var a = _reg_addresses(inputs, Int(y_out.unsafe_ptr()), Int(values.unsafe_ptr()))
         _ = host_operation(MI_OP_REGISTER, a, _reg_words(transform, h, w), floats)
         require(y_out[0] == Float32(1) and y_out[1] == Float32(0) and y_out[2] == Float32(0) and y_out[3] == Float32(1),
                 "self registration: the identity matrix")
@@ -159,9 +172,7 @@ def test_self_registration_is_identity() raises:
             # leaves the rest of the 12-word buffer untouched on both columns, so the tail compares fill with fill.
             var dout = List[Float32](length=12, fill=Float32(-7))
             var dvalues = List[Float32](length=MI_MAX_LEVELS, fill=Float32(-1))
-            var da = inputs.copy()
-            da.append(Int(dout.unsafe_ptr()))
-            da.append(Int(dvalues.unsafe_ptr()))
+            var da = _reg_addresses(inputs, Int(dout.unsafe_ptr()), Int(dvalues.unsafe_ptr()))
             _ = device_operation(MI_OP_REGISTER, da, _reg_words(transform, h, w), floats)
             assert_same_words[DType.float32](dout, y_out, "register: device vs host column")
             assert_same_words[DType.float32](dvalues, values, "register metric: device vs host column")
@@ -341,9 +352,7 @@ def _register(transform: Int, metric: Int, levels: Int, iterations: Int, lr: Flo
     var floats: List[Float64] = [lr, sigma0]
     for _ in range(MI_MAX_LEVELS - 1):
         floats.append(0.0)
-    var a = inputs.copy()
-    a.append(Int(y_out.unsafe_ptr()))
-    a.append(Int(values.unsafe_ptr()))
+    var a = _reg_addresses(inputs, Int(y_out.unsafe_ptr()), Int(values.unsafe_ptr()))
     _ = host_operation(MI_OP_REGISTER, a, ints, floats)
     comptime if not CPU_COLUMN_BUILD:
         # Operation 9 writes rank^2 + rank result words and leaves the rest of the buffer untouched on both columns:
@@ -351,9 +360,7 @@ def _register(transform: Int, metric: Int, levels: Int, iterations: Int, lr: Flo
         # fill, which every caller sets to -7), so the untouched tail compares fill with fill.
         var dout = List[Float32](length=len(y_out), fill=Float32(-7))
         var dvalues = List[Float32](length=len(values), fill=Float32(-1))
-        var da = inputs.copy()
-        da.append(Int(dout.unsafe_ptr()))
-        da.append(Int(dvalues.unsafe_ptr()))
+        var da = _reg_addresses(inputs, Int(dout.unsafe_ptr()), Int(dvalues.unsafe_ptr()))
         _ = device_operation(MI_OP_REGISTER, da, ints, floats)
         assert_same_words[DType.float32](dout, y_out, "register: device vs host column")
         assert_same_words[DType.float32](dvalues, values, "register metric: device vs host column")

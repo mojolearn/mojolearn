@@ -272,7 +272,7 @@ def _kernel_ridge() raises:
     for k in range(2):  # small-loop(the two degrees)
         var problem = String("")
         try:
-            var m = KernelRidge(1.0, String("poly"), None, degrees[k])
+            var m = KernelRidge(1.0, kernel=String("poly"), gamma=None, degree=degrees[k])
             m.fit(line_x(), line_y(), 8, 2)
         except e:
             problem = String(e)
@@ -281,7 +281,7 @@ def _kernel_ridge() raises:
     negative[0] = -1.0
     var chi = String("")
     try:
-        var m = KernelRidge(1.0, String("chi2"))
+        var m = KernelRidge(1.0, kernel=String("chi2"))
         m.fit(negative, line_y(), 8, 2)
     except e:
         chi = String(e)

@@ -47,6 +47,7 @@ from medimg.reg_plan import (
 )
 from medimg.plan import (
     GR_RANK, GR_FIX, GR_MOV, GR_TRANSFORM, GR_METRIC, GR_LEVELS, GR_ITERATIONS, GR_SHRINK, GF_LR, GF_SIGMA,
+    RA_FIXED, RA_MOVING, RA_INIT, RA_RESULT, RA_VALUES, RA_HISTORY,
     DW_RANK, DW_DIMS, DW_ITERATIONS, DW_HAS_INIT, DF_SIGMA, AW_RANK, AW_IN, AW_OUT, AW_ORDER, AW_MODE, AF_CVAL,
     AW_PREFILTER, CW_RANK, CW_DIMS, mi_check_dims,
 )
@@ -236,23 +237,23 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var lr = Float32(f[GF_LR])
     var np_ = mi_param_count(transform, rank)
     var params = List[Float32](length=np_, fill=Float32(0))
-    var init = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[2])
+    var init = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[RA_INIT])
     for k in range(np_):  # small-loop(at most 12 parameters)
         params[k] = init[k]
     var scale = mi_linear_scale(rank, nf)
     var terms = mi_reg_terms(metric, rank)
-    var values = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])
-    # task T17 (return_history=True): every step's metric into the host words at a[5] (levels x iterations), the value
-    # the step already downloads for its gradient; address 0 when not asked (nothing written)
-    var history = a[5]
+    var values = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[RA_VALUES])
+    # task T17 (return_history=True): every step's metric into the host words at a[RA_HISTORY] (levels x
+    # iterations), the value the step already downloads for its gradient; address 0 when not asked (nothing written)
+    var history = a[RA_HISTORY]
     var ctx = process_ctx[MI_CTX_SLOT]()
     for level in range(levels):  # driver-loop: over the pyramid levels (at most MI_MAX_LEVELS)
         var shrink = p[GR_SHRINK + level]
         var sigma = f[GF_SIGMA + level]
         var nfl = mi_level_dims(nf, shrink)
         var nml = mi_level_dims(nm, shrink)
-        var fix_l = _level_image(a[0], nf, nfl, sigma)
-        var mov_l = _level_image(a[1], nm, nml, sigma)
+        var fix_l = _level_image(a[RA_FIXED], nf, nfl, sigma)
+        var mov_l = _level_image(a[RA_MOVING], nm, nml, sigma)
         var n = mi_count(nfl)
         var n_mov = mi_count(nml)
         var pf3 = mi_pad_front(nfl)
@@ -319,7 +320,7 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var matrix = List[Float32]()
     var offset = List[Float32]()
     mi_scipy_pair(am, bv, rank, nf, matrix, offset)
-    var y_out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[3])
+    var y_out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[RA_RESULT])
     for k in range(rank * rank):  # small-loop(rank^2 words)
         y_out[k] = matrix[k]
     for i in range(rank):  # small-loop(rank words)

@@ -34,14 +34,16 @@ assertion below would still pass. Reach is therefore proved by MECHANISM, not
 by output — see `[reach]`, which uses a refusal only the device trainer raises,
 and the leaf array's single device writer.
 
-**`best_metric_val` IS EXCLUDED from every node comparison**, stated here
-rather than quietly skipped. Deviation 183's last paragraph is the reason: the
-host's is cuML's `GainPerSplit` accumulated in `Float32` from float reciprocals
-(`objectives.cuh:52-83`), the device path's is the same quantity formed in
-`Float64` from exact integers. They agree far inside the gate's resolution but
-not in the last bits. What is NOT excluded is the DECISION that field drives —
-`split_not_valid`'s gate — which arm 1b runs at its default and requires to
-agree.
+**`best_metric_val` IS COMPARED BIT FOR BIT in every node comparison** (lane
+w610a). It was excluded while the device formed the gain in `Float64` from
+exact integers and the host accumulated cuML's `GainPerSplit` in `Float32`;
+DEVIATION 183's second form computes the gain on the device from their
+expression with the host's explicit fma (`device_tree_check` asserts the same
+bits per tree), and the gain is what the export multiplies into
+feature_importances_ (ensemble/forest_importance_body.mojo
+`forest_export_gain`), a public answer that must be the same bits on every
+column. The DECISION that field drives, `split_not_valid`'s gate, is still run
+at its default by arm 1b and required to agree.
 
 SABOTAGED, ONE PER MECHANISM, AND THE ONE THAT STAYED GREEN
 ------------------------------------------------------------
@@ -157,13 +159,16 @@ def nodes_agree(
     b: TreeMetaDataNode[DType.float32],
     i: Int,
 ) -> Bool:
-    """The four fields that ARE compared. `best_metric_val` is not one of them;
-    see the module docstring."""
+    """Every node field, `best_metric_val` bit for bit included (lane w610a; see
+    the module docstring): the metric is each split's gain, which the
+    export multiplies into feature_importances_, a public answer that must be
+    the same bits on the host column and the device."""
     var x = a.sparsetree[i]
     var y = b.sparsetree[i]
     return (
         x.ColumnId() == y.ColumnId()
         and x.QueryValue().to_bits() == y.QueryValue().to_bits()
+        and x.BestMetric().to_bits() == y.BestMetric().to_bits()
         and x.LeftChildId() == y.LeftChildId()
         and x.InstanceCount() == y.InstanceCount()
     )

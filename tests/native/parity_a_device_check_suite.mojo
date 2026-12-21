@@ -241,7 +241,7 @@ def _default_device() raises:
     require(gp.runtime_vendor() == vendor, "GaussianProcessRegressor answers " + gp.runtime_vendor())
     # test_kernel_methods_device_boundary `test_default_device_is_this_installations_device`: KernelRidge fits and
     # predicts finite values on this installation's device
-    var kr = KernelRidge(1.0, String("rbf"))
+    var kr = KernelRidge(1.0, kernel=String("rbf"))
     require(kr.runtime_vendor() == vendor, "KernelRidge before fit answers " + kr.runtime_vendor())
     kr.fit(line_x(), line_y(), 8, 2)
     var pred = kr.predict(line_x(), 8, 2)

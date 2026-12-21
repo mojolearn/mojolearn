@@ -28,6 +28,7 @@ from x_linear.device import (
 )
 # lane w550-a3a: the row sums of the cross-validated forms on the device (x_linear/path_sums.mojo bodies)
 from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY
+from x_linear.linear_entry_table_ext import XL_SPEARMAN_A_SUMS, XL_SPEARMAN_ADDRESSES_SUMS  # lane w611a
 from x_linear.device import residue_device, hits_device, coded_xty_device
 from x_linear.dispatch import isotonic_abi_check, ALGO_SGD, ALGO_RIDGE
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE
@@ -258,7 +259,8 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
         elif operation == XL_OP_CLASS_PREP:
             r[] = xl_class_prep_device_run(a[0], a[1], a[2], a[3], p[0], p[1], p[2] != 0, p[3] != 0)
         elif operation == XL_OP_SPEARMAN:
-            r[] = xl_spearman_device_run(a[0], a[1], p[0], a[2] if na == 3 else 0)
+            r[] = xl_spearman_device_run(a[0], a[1], p[0],
+                                         a[XL_SPEARMAN_A_SUMS] if na == XL_SPEARMAN_ADDRESSES_SUMS else 0)
         elif operation == XL_OP_BAYES_STD:
             r[] = xl_bayes_std_device_run(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], f[0], f[1], a[5])
         elif operation == XL_OP_RESIDUE:

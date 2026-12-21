@@ -109,6 +109,10 @@ from core.segmented_sort import (
     seg_scan_key_bit_kernel,
 )
 from std.math import isfinite, isinf, sqrt
+from ensemble.forest_importance_body import (
+    forest_export_gain_of, importance_forest_total, importance_forest_word, importance_narrow, importance_node_add,
+    importance_tree_close, importance_tree_reset,
+)
 
 from ensemble.decisiontree.decisiontree import (
     CRITERION_END,
@@ -2055,7 +2059,13 @@ def compute_feature_importances_host[
         NaN (`:858-859`).
 
     DEVIATION 119d: the accumulators are `double` in their code and
-    Float64 here; only the final store narrows to `T`.
+    binary64 here; only the final store narrows to `T`. ONE BODY (lane
+    w610a): the arithmetic is ensemble/forest_importance_body.mojo's soft
+    binary64 helpers, the same the host column's `rf_host_importance` and
+    the member's first read (`forest_importances_from_gains`) fold through,
+    so every column computes the same words; this function keeps only the
+    walk over the device column's sparse trees (was its own native Float64
+    copy of the arithmetic).
 
     `per_tree` (lane w4-core-owed): each tree's own normalized vector (the
     one added to the forest accumulator: the decision tree's
@@ -2079,20 +2089,13 @@ def compute_feature_importances_host[
             + " values but n_features is "
             + String(n_cols)
         )
-    # `randomforest.cu:804`
-    var accumulated_importances = List[Float64]()
-    for _ in range(n_cols):
-        accumulated_importances.append(0.0)
+    # `randomforest.cu:804-808`: the forest's accumulator, and one tree's pair reused across the trees
+    var accumulated_importances = List[UInt64](length=n_cols, fill=UInt64(0))
+    var finite_importances = List[UInt64](length=n_cols, fill=UInt64(0))
+    var infinite_importances = List[UInt64](length=n_cols, fill=UInt64(0))
+    var share = List[UInt64](length=n_cols, fill=UInt64(0))
 
-    for t in range(len(forest.trees)):
-        # `randomforest.cu:806-808`
-        var finite_importances = List[Float64]()
-        var infinite_importances = List[Float64]()
-        for _ in range(n_cols):
-            finite_importances.append(0.0)
-            infinite_importances.append(0.0)
-        var has_infinite_importance = False
-
+    for t in range(len(forest.trees)):  # driver-loop: over the fitted trees
         # `randomforest.cu:810`
         if len(forest.trees[t].sparsetree) == 0:
             continue
@@ -2103,51 +2106,29 @@ def compute_feature_importances_host[
         # `randomforest.cu:813`
         if root_sample_count <= 0:
             continue
+        importance_tree_reset(finite_importances, infinite_importances, n_cols)
+        var has_infinite_importance = False
 
-        # `randomforest.cu:820-837`
-        for j in range(len(forest.trees[t].sparsetree)):
+        # `randomforest.cu:820-837`: the one body's node step (ensemble/forest_importance_body.mojo)
+        for j in range(len(forest.trees[t].sparsetree)):  # small-loop(the tree's nodes)
             var node = forest.trees[t].sparsetree[j]
             if not node.IsLeaf():
-                var feature_id = Int(node.ColumnId())
-                var contribution = Float64(node.BestMetric()) * Float64(
-                    Int(node.InstanceCount())
-                )
-                if isfinite(contribution):
-                    if contribution > 0.0:
-                        finite_importances[feature_id] += contribution
-                elif isinf(contribution) and contribution > 0.0:
-                    infinite_importances[feature_id] += 1.0
+                var contribution = forest_export_gain_of[dtype](node.BestMetric(), Int(node.InstanceCount()))
+                if importance_node_add(finite_importances, infinite_importances, Int(node.ColumnId()), contribution):
                     has_infinite_importance = True
 
-        # `randomforest.cu:838-839`
-        var tree_sum: Float64 = 0.0
-        for i in range(n_cols):
-            if has_infinite_importance:
-                tree_sum += infinite_importances[i]
-            else:
-                tree_sum += finite_importances[i]
-        # `randomforest.cu:846-850`
-        if tree_sum > 0:
-            for i in range(n_cols):
-                var share = (
-                    infinite_importances[i] if has_infinite_importance else finite_importances[i]
-                ) / tree_sum
-                accumulated_importances[i] += share
-                if per_tree_wanted:
-                    per_tree[t * n_cols + i] = Scalar[dtype](share)
+        # `randomforest.cu:838-850`
+        if importance_tree_close(
+            finite_importances, infinite_importances, has_infinite_importance, n_cols,
+            accumulated_importances, share,
+        ) and per_tree_wanted:
+            for i in range(n_cols):  # small-loop(the features)
+                per_tree[t * n_cols + i] = importance_narrow[dtype](share[i])
 
     # `randomforest.cu:853-866`
-    var total: Float64 = 0.0
-    for i in range(n_cols):
-        total += accumulated_importances[i]
-    if total > 0:
-        for i in range(n_cols):
-            importances[i] = Scalar[dtype](
-                accumulated_importances[i] / total
-            )
-    else:
-        for i in range(n_cols):
-            importances[i] = 0
+    var total = importance_forest_total(accumulated_importances, n_cols)
+    for i in range(n_cols):  # small-loop(the features)
+        importances[i] = importance_narrow[dtype](importance_forest_word(accumulated_importances, i, total))
 
 
 # ===========================================================================

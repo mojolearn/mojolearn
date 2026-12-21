@@ -3073,10 +3073,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the computation runs: None on this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. Default: `none`. -/
+  module : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lr", p.lr), ("momentum", p.momentum), ("dampening", p.dampening), ("weight_decay", p.weightDecay), ("nesterov", p.nesterov), ("lr_schedule", p.lrSchedule), ("accumulation_steps", p.accumulationSteps), ("maximize", p.maximize), ("resident", p.resident), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("lr", p.lr), ("momentum", p.momentum), ("dampening", p.dampening), ("weight_decay", p.weightDecay), ("nesterov", p.nesterov), ("lr_schedule", p.lrSchedule), ("accumulation_steps", p.accumulationSteps), ("maximize", p.maximize), ("resident", p.resident), ("numeric_mode", p.numericMode), ("device", p.device), ("module", p.module)]
 
 /-- A new `SGD` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SGD := do

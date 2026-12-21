@@ -13,6 +13,7 @@ classdef Adagrad < mojolearn.Model
 %     eps: Term added to the denominator (float, default 1e-10).
 %     numeric_mode: Numeric mode (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     module: The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it (estimator_list|None, default null).
 %   Methods: step, state_dict, load_state_dict, set_lr, set_lr_schedule, set_t, set_state, step_all_reduce, join, leave
 %   Fitted attributes (properties): t, lr, step_state_, resident_, sum, state, lr_schedule
 %
