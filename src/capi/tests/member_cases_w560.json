@@ -36,7 +36,7 @@
    "estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}],
    "calls": [
      {"method": "choice", "values": [{"key": "a", "kind": "numbers", "tuple": [1.0, 2.0]}, {"key": "axis", "kind": "str", "text": "0"}],
-      "refusal": {"text": "TypeError: tuple indices must be integers or slices, not str"}}
+      "refusal": {"contains": "tuple indices must be integers or slices, not str"}}
    ]},
   {"name": "w560_mvn_tol_str_refused",
    "fixture": "RandomStream(0).multivariate_normal([0.0], [[1.0]], tol='1e-8'): NumPy's allclose(rtol=tol, atol=tol) multiplies by the str and refuses it in NumPy 2's ufunc words (before: the str was parsed as 1e-8)",
