@@ -205,9 +205,11 @@ def _make_locked(store: _StoreP, mut ex: DeviceExec, req: LiveRequest) raises ->
     if form == LIVE_FORM_LAMB:
         # the table's words and the clip scale's 1.0 (autograd/nn_optim.mojo NnLamb: uploaded once a fit; here once a
         # block), through the staging words
+        # lane w605a: the wait first (the zero fills queued above, and the pinned words created by the queue), then the
+        # host writes into the pinned words, then the copies
+        ex.ctx.synchronize()
         _pcopy(FP(unsafe_from_address=Int(stage.unsafe_ptr())), FP(unsafe_from_address=Int(tab.unsafe_ptr())),
                len(tab))
-        ex.ctx.synchronize()  # the zero fills above are queued before the copies below
         ex.ctx.enqueue_copy(dst_buf=bufs[][at * _BUFFERS + _B_LAMB_TAB], src_ptr=stage.unsafe_ptr())
         small.unsafe_ptr()[0] = Float32(1.0)
         ex.ctx.enqueue_copy(dst_buf=bufs[][at * _BUFFERS + _B_LAMB_SCAL], src_ptr=small.unsafe_ptr())
