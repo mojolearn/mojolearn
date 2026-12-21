@@ -82,7 +82,8 @@ from core.label_cast import host_unique_inverse_cast
 from sequence.label_cast_device import device_unique_inverse_cast
 from sequence.seq_context import sequence_ctx
 from sequence.ops import Args, FP
-from sequence.mlp import mlp_epoch_key, _mlp_perm_mix
+from sequence.mlp import mlp_epoch_key
+from checks.fixture_rng import murmur3_fmix32
 from autograd.model_ops import op_agm_init_uniform
 from autograd.model_execution import model_class_count
 from autograd.epoch_monitor import EpochMonitor
@@ -766,8 +767,8 @@ def _perm_body(t: Int, a: WArgs):
         var l = (x >> h) & mask
         var r = x & mask
         for rd in range(6):
-            var rk = _mlp_perm_mix(k0 + UInt32(rd) * UInt32(0x9E3779B9)) ^ k1
-            var f = _mlp_perm_mix(r + rk) & mask
+            var rk = murmur3_fmix32(k0 + UInt32(rd) * UInt32(0x9E3779B9)) ^ k1
+            var f = murmur3_fmix32(r + rk) & mask
             var tmp = l ^ f
             l = r
             r = tmp

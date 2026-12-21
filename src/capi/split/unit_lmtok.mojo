@@ -27,6 +27,9 @@ from core.split_hooks_lmtok import split_hooks_answer  # generated into the spli
 from core.split_unit_fn import split_put_function_route
 from tokenizer.member_route_rows_lm1 import lm1_route_serves, lm1_route, lm1_route_refusal
 from tokenizer.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route
+# lane w550-a17: TextFeatures (78) and the text functions' table, beside the tokenizer code they read
+from tokenizer.member_route_rows_textfeat import textfeat_route_serves, textfeat_route, textfeat_route_refusal
+from tokenizer.function_rows_textfeat import fn_textfeat_route_serves, fn_textfeat_route
 from tokenizer.corpus_entry import tok_state_mint
 
 
@@ -50,6 +53,10 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_unit_hello(SPLIT_UNIT_LMTOK, aa, na)
     elif operation == SPLIT_OP_FN_ROUTE:
         var table = split_table_at(split_int(aa, na, 0))
+        if fn_textfeat_route_serves(table[]):
+            split_put_function_route(split_int(aa, na, 1), fn_textfeat_route(table[]))
+            split_put_result(result, 1)
+            return
         if not fn_lm1_route_serves(table[]):
             raise split_not_here("lmtok", "the function entry table '" + table[] + "'")
         split_put_function_route(split_int(aa, na, 1), fn_lm1_route(table[]))
@@ -60,6 +67,16 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         pass
     else:
         var family = split_int(pp, np, 0)
+        if textfeat_route_serves(family):
+            if operation == SPLIT_OP_REFUSAL:
+                split_put_text(split_int(aa, na, 0), textfeat_route_refusal(family, split_int(pp, np, 2),
+                    split_int(pp, np, 3), split_int(pp, np, 4)))
+            elif operation == SPLIT_OP_ROUTE:
+                split_put_plan(split_int(aa, na, 0), split_with_kind(textfeat_route(family, split_int(pp, np, 2),
+                    split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+            else:
+                raise split_not_here("lmtok", "operation " + String(operation))
+            return
         if not lm1_route_serves(family):
             raise split_not_here("lmtok", "the " + member_family_name(family) + " member family")
         if operation == SPLIT_OP_REFUSAL:

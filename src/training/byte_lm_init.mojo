@@ -26,8 +26,8 @@ those are where cross-vendor bit agreement actually breaks (DEVIATIONS 2260-2266
 Element `i` depends on `i` alone, so a thread layout cannot change a value and
 the device kernel is launch invariant by its SHAPE.
 
-`fmix32` is Murmur3's 32-bit finalizer, already spelled in
-`extratrees/checks/pcg_rng.mojo` for the same reason: a full-avalanche bijection
+`fmix32` is Murmur3's 32-bit finalizer, checks/fixture_rng.mojo `murmur3_fmix32` (the one
+body the extra-trees split rank calls too, for the same reason): a full-avalanche bijection
 on UInt32, so consecutive indices do not produce correlated draws.
 
 THIS MIRRORS AN EXISTING GENERATOR RATHER THAN INVENTING ONE. The retained
@@ -47,6 +47,7 @@ retained arrays hold 128 exact ones and why a draw-only implementation would dif
 precisely those four tensors.
 """
 from training.byte_lm_config import ByteConfig
+from checks.fixture_rng import murmur3_fmix32
 
 #: The identifier the retained captures record, and the contract this file
 #: implements. The gate compares it to `capture.json`'s own `initialization`.
@@ -63,19 +64,9 @@ comptime INIT_SCALE = Float32(0.0009765625)
 comptime INIT_CENTER = Int(128)
 
 
-def fmix32(x_in: UInt32) -> UInt32:
-    """Murmur3's 32-bit finalizer. A bijection, so no index collides.
-
-    Written with explicit UInt32 arithmetic: Mojo wraps on unsigned overflow,
-    which is the same modulo-2^32 the numpy generator gets from its explicit
-    `& 0xffffffff` after every step."""
-    var x = x_in
-    x = x ^ (x >> 16)
-    x = x * UInt32(0x85EBCA6B)
-    x = x ^ (x >> 13)
-    x = x * UInt32(0xC2B2AE35)
-    x = x ^ (x >> 16)
-    return x
+# Murmur3's 32-bit finalizer is checks/fixture_rng.mojo `murmur3_fmix32` (ONE BODY, audit w550-a17a: this file's
+# wrapper `fmix32` is deleted; the same five UInt32 statements, always inlined, wrapping modulo 2^32 as the numpy
+# generator's explicit `& 0xffffffff` after every step).
 
 
 def byte_init_value(index: Int, seed_xor: UInt32 = SEED_XOR_DEFAULT) -> Float32:
@@ -84,7 +75,7 @@ def byte_init_value(index: Int, seed_xor: UInt32 = SEED_XOR_DEFAULT) -> Float32:
     ONE float operation, and it is exact. `top` is an 8-bit integer, so
     `top - 128` is in [-128, 127] and dividing by 2^-10 lands on the 257-point
     dyadic grid the retained captures hold."""
-    var h = fmix32(UInt32(index + 1) ^ seed_xor)
+    var h = murmur3_fmix32(UInt32(index + 1) ^ seed_xor)
     var top = Int(h >> 24)
     return Float32(top - INIT_CENTER) * INIT_SCALE
 

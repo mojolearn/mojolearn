@@ -54,29 +54,16 @@ comptime FNV1A32_PRIME: UInt32 = 16777619
 comptime FNV1A32_BASIS: UInt32 = 2166136261
 
 
-def fmix32(h_in: UInt32) -> UInt32:
-    """murmur3's 32-bit finalizer: a full-avalanche bijection on `UInt32`.
-
-    OURS (well, Austin Appleby's), DEVIATION 464. It exists because a bare
-    fnv1a32 chain has NO avalanche on a small final word: for `txt < 256`
-    only the first byte round does anything and the trailing three rounds
-    collapse to an affine map `K + perm(txt) * C mod 2^32` with
-    `C = FNV1A32_PRIME^3`, whose high bits walk a coarse Weyl rotation
-    (`C / 2^32` is within 2^-9 of 5/16, so consecutive inputs land in ~16
-    clusters). Ranking or subsetting BY such a hash is uniform per input in
-    the marginal sense but structured JOINTLY across inputs. Running the
-    combined word through this finalizer restores full bit diffusion; it is
-    a bijection, so it cannot introduce collisions the chain did not have.
-
-    Integer-only, vendor-neutral, callable from host and device alike.
-    """
-    var h = h_in
-    h ^= h >> 16
-    h *= 0x85EBCA6B
-    h ^= h >> 13
-    h *= 0xC2B2AE35
-    h ^= h >> 16
-    return h
+# DEVIATION 464, murmur3's 32-bit finalizer (Austin Appleby's), a full-avalanche bijection on UInt32. It exists because
+# a bare fnv1a32 chain has NO avalanche on a small final word: for `txt < 256` only the first byte round does anything
+# and the trailing three rounds collapse to an affine map `K + perm(txt) * C mod 2^32` with `C = FNV1A32_PRIME^3`,
+# whose high bits walk a coarse Weyl rotation (`C / 2^32` is within 2^-9 of 5/16, so consecutive inputs land in ~16
+# clusters). Ranking or subsetting BY such a hash is uniform per input in the marginal sense but structured JOINTLY
+# across inputs. Running the combined word through the finalizer restores full bit diffusion; it is a bijection, so it
+# cannot introduce collisions the chain did not have. Integer-only, vendor-neutral, host and device alike.
+# ONE BODY (audit w550-a17a): the finalizer is checks/fixture_rng.mojo `murmur3_fmix32` (@always_inline, the same five
+# statements this file's `fmix32` held); the wrapper is deleted and its two callers (split.mojo split_tie_rank,
+# kernels/builder_kernels.mojo excess_selection_hash) import the body.
 
 
 def fnv1a32(hash: UInt32, txt: UInt32) -> UInt32:

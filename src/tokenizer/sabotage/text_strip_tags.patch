@@ -1,0 +1,12 @@
+diff --git a/tokenizer/text_features.mojo b/tokenizer/text_features.mojo
+--- a/tokenizer/text_features.mojo
++++ b/tokenizer/text_features.mojo
+@@ -156,7 +156,7 @@
+             while j < n and src[j] != 62:  # the run of characters before the first '>'
+                 j += 1
+             if j < n:
+-                out.append(32)
++                out.append(95)  # SABOTAGE text-strip-tags (lane w550-a17): a tag becomes '_' in place of a space
+                 i = j + 1
+                 continue
+         out.append(src[i])

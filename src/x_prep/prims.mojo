@@ -75,6 +75,31 @@ def sqrtf(a: Float32) -> Float32:
 
 
 @always_inline
+def row_norm_take(kind: Int, s: Float32, v: Float32) -> Float32:
+    """ONE BODY of a row's norm (sklearn `normalize`; lane w550-a17): the accumulator `s` after the value `v`, kind 0
+    l1 (|v| summed), 1 l2 (v * v summed), 2 max (the largest |v|). Normalizer's dense rows (x_prep/transform.mojo
+    `normalize_unit`) and the TF-IDF rows of a CSR (x_prep/tfidf_body.mojo) fold their values through it, in
+    ascending column order; a zero adds exactly nothing, so a CSR row's stored values give the dense row's word."""
+    if kind == 0:
+        return add(s, abs(v))
+    if kind == 1:
+        return add(s, mul(v, v))
+    if abs(v) > s:
+        return abs(v)
+    return s
+
+
+@always_inline
+def row_norm_finish(kind: Int, s: Float32) -> Float32:
+    """The divisor of a row from its accumulator: the square root for l2; a zero norm leaves the row unchanged
+    (sklearn `_handle_zeros_in_scale` for normalize: 1)."""
+    var t = sqrtf(s) if kind == 1 else s
+    if t == Float32(0):
+        return Float32(1)
+    return t
+
+
+@always_inline
 def zero_to_one(s: Float32) -> Float32:
     """sklearn `_handle_zeros_in_scale` for a float32 scale."""
     if s < mul(Float32(10), F32_EPS):

@@ -75,8 +75,11 @@ def murmur3_fmix64(x: UInt64) -> UInt64:
 # --- 32-bit mixers of one word -------------------------------------------
 
 
+@always_inline
 def murmur3_fmix32(x: UInt32) -> UInt32:
-    """Murmur3's 32-bit finalizer (16/13/16 shifts)."""
+    """Murmur3's 32-bit finalizer (16/13/16 shifts). THE ONE BODY: MurmurHash3 (core/murmur3.mojo), the
+    extra-trees split rank and selection hash, the byte LM's draw and the MLP epoch permutation call it (inlined,
+    so a kernel and the host column run the same five statements)."""
     var h = x
     h ^= h >> 16
     h *= 0x85EBCA6B

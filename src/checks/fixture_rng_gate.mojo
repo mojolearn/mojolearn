@@ -115,9 +115,7 @@ from extratrees.checks.leaf_check import mix32 as c_extratrees_checks_leaf_check
 from extratrees.checks.partition_check import mix32 as c_extratrees_checks_partition_check__mix32
 from extratrees.checks.partition_leaf_kernel_check import mix32 as c_extratrees_checks_partition_leaf_kernel_check__mix32
 from extratrees.checks.partition_multiblock_check import mix32 as c_extratrees_checks_partition_multiblock_check__mix32
-from extratrees.checks.pcg_rng import fmix32 as c_extratrees_checks_pcg_rng__fmix32
 from extratrees.checks.split_check import mix32 as c_extratrees_checks_split_check__mix32
-from training.byte_lm_init import fmix32 as c_training_byte_lm_init__fmix32
 from ensemble.checks.criteria_check import _mix as c_ensemble_checks_criteria_check__mix
 from ensemble.checks.cuml_oracle_check import _mix as c_ensemble_checks_cuml_oracle_check__mix
 from ensemble.checks.fingerprint_probe import _mix as c_ensemble_checks_fingerprint_probe__mix
@@ -713,9 +711,11 @@ def _check_modhash_salted(t: _Inputs, mut v: _Verdict):
 
 
 def _check_murmur3_fmix32(t: _Inputs, mut v: _Verdict):
-    """8 copies (+0 known findings) against `fixture_rng.murmur3_fmix32`."""
-    var bad = List[Int](length=8, fill=0)
-    var first = List[Int](length=8, fill=-1)
+    """6 copies (+0 known findings) against `fixture_rng.murmur3_fmix32` (audit w550-a17a: the two wrappers that
+    called the canonical body, extratrees/checks/pcg_rng.mojo::fmix32 and training/byte_lm_init.mojo::fmix32, are
+    deleted; their callers import the body, so no copy is left to compare)."""
+    var bad = List[Int](length=6, fill=0)
+    var first = List[Int](length=6, fill=-1)
     for r in range(t.rows()):
         var A32 = t.a32(r)
         var want = _bits(murmur3_fmix32(A32))
@@ -739,26 +739,16 @@ def _check_murmur3_fmix32(t: _Inputs, mut v: _Verdict):
             bad[4] += 1
             if first[4] < 0:
                 first[4] = r
-        if _bits(c_extratrees_checks_pcg_rng__fmix32(A32)) != want:
+        if _bits(c_extratrees_checks_split_check__mix32(A32)) != want:
             bad[5] += 1
             if first[5] < 0:
                 first[5] = r
-        if _bits(c_extratrees_checks_split_check__mix32(A32)) != want:
-            bad[6] += 1
-            if first[6] < 0:
-                first[6] = r
-        if _bits(c_training_byte_lm_init__fmix32(A32)) != want:
-            bad[7] += 1
-            if first[7] < 0:
-                first[7] = r
     v.copy("extratrees/checks/builder_check.mojo::mix32", "murmur3_fmix32", t.rows(), bad[0], first[0], False)
     v.copy("extratrees/checks/leaf_check.mojo::mix32", "murmur3_fmix32", t.rows(), bad[1], first[1], False)
     v.copy("extratrees/checks/partition_check.mojo::mix32", "murmur3_fmix32", t.rows(), bad[2], first[2], False)
     v.copy("extratrees/checks/partition_leaf_kernel_check.mojo::mix32", "murmur3_fmix32", t.rows(), bad[3], first[3], False)
     v.copy("extratrees/checks/partition_multiblock_check.mojo::mix32", "murmur3_fmix32", t.rows(), bad[4], first[4], False)
-    v.copy("extratrees/checks/pcg_rng.mojo::fmix32", "murmur3_fmix32", t.rows(), bad[5], first[5], False)
-    v.copy("extratrees/checks/split_check.mojo::mix32", "murmur3_fmix32", t.rows(), bad[6], first[6], False)
-    v.copy("training/byte_lm_init.mojo::fmix32", "murmur3_fmix32", t.rows(), bad[7], first[7], False)
+    v.copy("extratrees/checks/split_check.mojo::mix32", "murmur3_fmix32", t.rows(), bad[5], first[5], False)
 
 
 def _check_murmur3_fmix64(t: _Inputs, mut v: _Verdict):

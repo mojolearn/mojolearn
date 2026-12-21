@@ -1,0 +1,12 @@
+diff --git a/tokenizer/text_features.mojo b/tokenizer/text_features.mojo
+--- a/tokenizer/text_features.mojo
++++ b/tokenizer/text_features.mojo
+@@ -546,7 +546,7 @@
+                     continue
+                 var at = mine[].index.get(d.keys[j])
+                 if at:
+-                    mine[].df[at.value()] += 1
++                    mine[].df[at.value()] += 2  # SABOTAGE text-vocab-df (lane w550-a17): a repeated term's document frequency counted twice
+                     mine[].tf[at.value()] += d.counts[j]
+                 else:
+                     mine[].index[d.keys[j].copy()] = len(mine[].terms)

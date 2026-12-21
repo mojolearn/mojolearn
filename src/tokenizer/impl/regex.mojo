@@ -59,6 +59,57 @@ matches at a time.
 
 A byte that starts no well-formed UTF-8 sequence is a character that no class
 and no literal matches, a negated class included.
+
+THE PYTHON DIALECT (lane w550-a17, 2026-12-20: scikit-learn's text vectorizers'
+`token_pattern`, compiled by Python's `re` there). `regex_compile_python` reads
+the same compiler with Python's meaning, over the SUBSET a vectorizer pattern
+uses, and refuses everything else by name, so a pattern is matched exactly as
+Python matches it or not at all:
+  served   literals and the escapes `\\a \\f \\n \\r \\t \\v \\xHH \\uHHHH
+           \\UHHHHHHHH \\0oo` and a non-letter character escaped; `.` (not a
+           newline); classes `[..]` with ranges, negation and the escapes
+           `\\w \\W \\d \\D \\s \\S` (and `\\b`, a backspace, inside one);
+           `\\w \\W \\d \\D \\s \\S \\b \\B \\A \\Z \\z` outside; `^` the text's
+           start and `$` its end or before a final newline (no MULTILINE);
+           groups `(..)` and `(?P<name>..)` (captures), `(?:..)`, `(?#..)`;
+           the flag `(?u)` (str patterns are Unicode already); alternation,
+           leftmost-first; the quantifiers `? * + {n} {n,} {,m} {n,m}`, greedy
+           or lazy (`?` after, `{n}?` included).
+  refused  every other flag (`(?i)`, `(?m)`, `(?s)`, `(?x)`, `(?a)`, `(?L)`),
+           back references, lookaround, atomic groups and possessive
+           quantifiers, a second quantifier on one item ("multiple repeat"),
+           `\\p`, `\\N{..}`, `\\G`, `\\X` and Oniguruma's other escapes, an
+           unknown letter escape ("bad escape"), and `[`, `&&`, `||`, `--`,
+           `~~` inside a class (Python reads them as characters with a
+           FutureWarning, kept out rather than guessed), and a quantifier
+           with a varying count (`* + ? {n,m}`, greedy or lazy) on an item
+           that can match nothing (`(a?)*`, `(?:b?|a)*`): sre ends such a
+           repeat on an empty iteration and goes on, where this matcher
+           fails the iteration at its record and backtracks into the body,
+           so the two may choose different matches. Python's own errors
+           are kept: an anchor or a leading interval repeated ("nothing to
+           repeat"), a class escape in a range ("bad character range"), an
+           octal escape above 0o377, a bad or repeated group name, a `]`
+           right after `[` is a character.
+  classes  Python's str classes: `\\w` the characters str.isalnum() accepts
+           (General_Category L* and N*) and `_`; `\\d` Decimal_Number; `\\s`
+           White_Space and U+001C..U+001F (str.isspace); `\\b \\B` on that `\\w`.
+           The categories are the tokenizer's Unicode 16.0.0 tables
+           (tokenizer/impl/unicode_class.mojo UNICODE_VERSION_PINNED), the
+           version CPython 3.14's unicodedata carries; an older CPython
+           (3.12: Unicode 15.0) differs only on characters assigned since.
+  find-all `regex_find_all_python` is `re.findall`'s walk (CPython 3.7+): a
+           match may be empty right after a non-empty one; after an empty match
+           the next one must not be empty at the same place. With exactly one
+           capturing group each match answers that group's span (the text it
+           last captured on the matching path; an unset group an empty span).
+The captures are SAVE instructions on a straight path; the matcher keeps the
+first successful path's captures by an undo log that backtracking unwinds.
+Every record a pruned path meets has failed (a record still open would be a
+cycle, an empty iteration, which the refusal of a varying count over a
+nullable item rules out), so the first match found is Python's leftmost-first
+match and its captures are the ones that path set. The tokenizer's dialect never writes a SAVE and its matcher
+is compiled without the undo log (`_run[False]`): its calls cost what they did.
 """
 from std.builtin.sort import sort
 from tokenizer.impl.grapheme import GraphemeTables, grapheme_end
@@ -92,6 +143,7 @@ comptime OP_ATOMIC = 14   # x: where to go on; the body follows
 comptime OP_JOIN = 15     # z: the record of the place two paths join; then on
 comptime OP_SEARCH_START = 16  # \G
 comptime OP_CLUSTER = 17  # \X: one extended grapheme cluster
+comptime OP_SAVE = 18     # x: a capture slot (THE PYTHON DIALECT only: 2 (g - 1) opens group g, 2 (g - 1) + 1 shuts it)
 
 # syntax tree nodes
 comptime _N_EMPTY = 0
@@ -106,6 +158,7 @@ comptime _N_BEHIND = 8    # a: child, b: 1 negative
 comptime _N_ATOMIC = 9    # a: child
 comptime _N_ASSERT = 10   # a: the OP_*
 comptime _N_CLUSTER = 11  # \X
+comptime _N_CAPTURE = 12  # a: child, b: the group's number (THE PYTHON DIALECT only)
 comptime _GREEDY = 0
 comptime _LAZY = 1
 comptime _POSSESSIVE = 2
@@ -206,6 +259,8 @@ struct Regex(Copyable, Movable):
     """The program holds `\\X`: the cluster tables."""
     var set_of: Dict[Int, Int]
     """A set's hash to its index (an equal set is kept once)."""
+    var n_groups: Int
+    """THE PYTHON DIALECT: the capturing groups (0 in the tokenizer's dialect)."""
 
     def __init__(out self):
         self.op = List[Int]()
@@ -221,6 +276,7 @@ struct Regex(Copyable, Movable):
         self.uses_start = False
         self.clusters = Optional[GraphemeTables]()
         self.set_of = Dict[Int, Int]()
+        self.n_groups = 0
 
     def add_set(mut self, pairs: List[Int]) raises -> Int:
         """The index of the set (an equal one is kept once: one hash lookup, so the load stays linear in the
@@ -341,6 +397,10 @@ struct _Compiler(Movable):
     """Branches outside every such body: their records follow the inner ones."""
     var looking: Int
     """Above 0 while a lookaround's body is read (`\\G` is refused there)."""
+    var python: Bool
+    """THE PYTHON DIALECT (module note): Python's `re` meaning over its subset, the rest refused."""
+    var group_names: List[String]
+    """THE PYTHON DIALECT: the `(?P<name>..)` names read so far (a second use is Python's error)."""
 
     def __init__(out self, pattern: String):
         self.cps = List[Int]()
@@ -356,13 +416,22 @@ struct _Compiler(Movable):
         self.inner = 0
         self.pending = List[Int]()
         self.looking = 0
+        self.python = False
+        self.group_names = List[String]()
 
     # ------------------------------------------------ reading
 
     def _refuse(self, what: String) raises:
+        if self.python:
+            raise Error("ValueError: token_pattern: the pattern's " + what + " is outside the regular expressions "
+                + "the vectorizers match exactly (classes, \\w \\d \\s \\b, the quantifiers ? * + {m,n} greedy or "
+                + "lazy, alternation and groups; at character " + String(self.at) + ")")
         raise Error("tokenizer: the pattern's " + what + " is not supported (at character " + String(self.at) + ")")
 
     def _wrong(self, what: String) raises:
+        if self.python:
+            raise Error("ValueError: token_pattern is not a regular expression: " + what + " (at character "
+                + String(self.at) + ")")
         raise Error("tokenizer: the pattern is not a regular expression: " + what + " (at character "
                     + String(self.at) + ")")
 
@@ -515,6 +584,12 @@ struct _Compiler(Movable):
                 return True
             if c == ord(")"):
                 return False
+            if self.python:
+                # THE PYTHON DIALECT: `(?u)` only (a str pattern is Unicode already); every other flag refused
+                if c != ord("u") or not on:
+                    self.at -= 1
+                    self._refuse("flag (?" + (String(chr(c)) if c >= 0 else String("")) + ")")
+                continue
             if c == ord("-"):
                 on = False
             elif c == ord("i"):
@@ -536,6 +611,8 @@ struct _Compiler(Movable):
         """`(..)` in every form but the options; a capture is only a group,
         since nothing reads it."""
         self.at += 1
+        if self.python:
+            return self._python_group(tables)
         var kind = _N_EMPTY
         var negative = 0
         if self._peek() == ord("?"):
@@ -586,6 +663,57 @@ struct _Compiler(Movable):
         if kind == _N_EMPTY:
             return body
         return self._node(_Node(kind, body, negative))
+
+    def _python_group(mut self, mut tables: StepTables) raises -> Int:
+        """THE PYTHON DIALECT's groups, the `(` just read: a capture `(..)` or `(?P<name>..)` (numbered in the order
+        their `(` stand, as Python numbers them), `(?:..)`; every other group form refused by its name."""
+        var capture = True
+        if self._peek() == ord("?"):
+            var c = self._peek(1)
+            if c == ord(":"):
+                self.at += 2
+                capture = False
+            elif c == ord("P") and self._peek(2) == ord("<"):
+                self.at += 3
+                var name = String("")
+                while self._more() and self._peek() != ord(">"):  # small-loop(one group's name)
+                    var g = self._peek()
+                    # Python: the name is an identifier ("bad character in group name"); a character past ASCII is
+                    # taken as Python's identifier rule takes letters of every script
+                    var ok = g == 0x5F or (g >= 0x61 and g <= 0x7A) or (g >= 0x41 and g <= 0x5A) or g >= 0x80 or (
+                        g >= 0x30 and g <= 0x39 and name.byte_length() > 0)
+                    if not ok:
+                        self._wrong("bad character in group name")
+                    name += String(chr(g))
+                    self.at += 1
+                if not self._more() or name.byte_length() == 0:
+                    self._wrong("missing group name" if self._more() else "missing >, unterminated name")
+                for k in range(len(self.group_names)):  # small-loop(the pattern's group names)
+                    if self.group_names[k] == name:
+                        self._wrong("redefinition of group name " + name)
+                self.group_names.append(name^)
+                self.at += 1
+            elif c == ord("P") and self._peek(2) == ord("="):
+                self._refuse("back reference (?P=")
+            elif c == ord("=") or c == ord("!"):
+                self._refuse("lookahead (?" + String(chr(c)))
+            elif c == ord("<"):
+                self._refuse("lookbehind (?<")
+            elif c == ord(">"):
+                self._refuse("atomic group (?>")
+            elif c == ord("("):
+                self._refuse("conditional (?(")
+            else:
+                self._refuse("group (?" + (String(chr(c)) if c >= 0 else String("")))
+        var number = 0
+        if capture:
+            self.r.n_groups += 1
+            number = self.r.n_groups
+        var body = self._alternatives(tables)
+        self._close()
+        if not capture:
+            return body
+        return self._node(_Node(_N_CAPTURE, body, number))
 
     def _interval(self, mut lo: Int, mut hi: Int) -> Int:
         """`{n}`, `{n,}`, `{,m}` or `{n,m}` here: its length in characters, 0
@@ -639,6 +767,8 @@ struct _Compiler(Movable):
                     self.at += 1
                     mode = _LAZY
                 elif self._peek() == ord("+"):
+                    if self.python:
+                        self._refuse("possessive quantifier")
                     self.at += 1
                     mode = _POSSESSIVE
             else:
@@ -648,14 +778,30 @@ struct _Compiler(Movable):
                 if hi >= 0 and lo > hi:
                     self._refuse("interval {n,m} with n above m")
                 self.at += width
-                # {n}? is (..{n})?, as Oniguruma reads it; the loop then takes the ? as the next quantifier
-                if self._peek() == ord("?") and lo != hi:
+                # {n}? is (..{n})?, as Oniguruma reads it; the loop then takes the ? as the next quantifier.
+                # THE PYTHON DIALECT: a ? after any interval makes it lazy ({n}? matches as {n} does)
+                if self._peek() == ord("?") and (lo != hi or self.python):
                     self.at += 1
                     mode = _LAZY
+                elif self.python and self._peek() == ord("+"):
+                    self._refuse("possessive quantifier")
+            if self.python:
+                if self.nodes[node].kind == _N_ASSERT:
+                    # Python's re repeats no anchor (`^*`, `\b{2}`): "nothing to repeat"
+                    self._wrong("nothing to repeat")
+                if hi != lo and self._nullable(node):
+                    # Python's sre ends a repeat on an iteration that matched nothing and goes on with what follows
+                    # (MAX_UNTIL / MIN_UNTIL's last_ptr test); this matcher fails such an iteration at its record
+                    # (THE BOUND) and backtracks into the body: the two choose differently on `(?:b?|a)*` over "a".
+                    # A varying count over an item that can match nothing is therefore outside the exact subset
+                    self._refuse("quantifier with a varying count on an item that can match nothing")
             var repeat = _Node(_N_REPEAT, node, mode)
             repeat.lo = lo
             repeat.hi = hi
             node = self._node(repeat^)
+            if self.python and self._quantifier_ahead():
+                # Python's re refuses a quantifier on a quantified item ("multiple repeat")
+                self._wrong("multiple repeat")
         return node
 
     def _hex_digits(mut self, most: Int) -> Int:
@@ -684,6 +830,8 @@ struct _Compiler(Movable):
         if c < 0:
             self._wrong("a \\ at the end")
         self.at += 1
+        if self.python:
+            return self._python_escape(tables, c, literal, pairs)
         if c == ord("t"):
             literal = 9
         elif c == ord("n"):
@@ -765,6 +913,66 @@ struct _Compiler(Movable):
             return False
         return True
 
+    def _python_escape(mut self, mut tables: StepTables, c: Int, mut literal: Int, mut pairs: List[Int]) raises -> Bool:
+        """THE PYTHON DIALECT's escapes that are the same in and out of a class, the letter `c` just read (module
+        note); False when it is none of them (the place is then put back at the letter)."""
+        if c == ord("t"):
+            literal = 9
+        elif c == ord("n"):
+            literal = 10
+        elif c == ord("r"):
+            literal = 13
+        elif c == ord("f"):
+            literal = 12
+        elif c == ord("v"):
+            literal = 11
+        elif c == ord("a"):
+            literal = 7
+        elif c == ord("x") or c == ord("u") or c == ord("U"):
+            # Python reads exactly 2, 4 or 8 hex digits, a code point (\xE9 is U+00E9, not a byte)
+            var want = 2 if c == ord("x") else (4 if c == ord("u") else 8)
+            var began = self.at
+            literal = self._hex_digits(want)
+            if self.at - began != want:
+                self._wrong("incomplete escape \\" + String(chr(c)))
+            if literal > _TOP:
+                self._wrong("bad escape \\U (above U+10FFFF)")
+        elif c == ord("0"):
+            literal = 0
+            for _ in range(2):  # small-loop(two octal digits)
+                if self._peek() >= 48 and self._peek() <= 55:
+                    literal = literal * 8 + self._peek() - 48
+                    self.at += 1
+        elif c == ord("d") or c == ord("D"):
+            tables.need_characters()
+            pairs = tables.category_ranges(1 << UC_ND)
+            if c == ord("D"):
+                pairs = set_not(pairs)
+        elif c == ord("s") or c == ord("S"):
+            pairs = python_space_ranges()
+            if c == ord("S"):
+                pairs = set_not(pairs)
+        elif c == ord("w") or c == ord("W"):
+            pairs = python_word_ranges(tables)
+            if c == ord("W"):
+                pairs = set_not(pairs)
+        else:
+            self.at -= 1
+            return False
+        return True
+
+    def _python_letter_escape(mut self, c: Int) raises:
+        """THE PYTHON DIALECT: a letter escape this dialect does not serve, refused: Python's back references by
+        name, the escapes only Oniguruma has (outside the subset), an unknown one (Python's "bad escape")."""
+        if c >= ord("1") and c <= ord("9"):
+            self._refuse("back reference \\" + String(chr(c)))
+        if c == ord("p") or c == ord("P") or c == ord("N") or c == ord("G") or c == ord("X") or c == ord("h") or (
+            c == ord("H") or c == ord("R") or c == ord("O") or c == ord("K") or c == ord("k") or c == ord("g")
+        ) or c == ord("e") or c == ord("c") or c == ord("y") or c == ord("Y"):
+            self._refuse("escape \\" + String(chr(c)))
+        if (c >= ord("a") and c <= ord("z")) or (c >= ord("A") and c <= ord("Z")):
+            self._wrong("bad escape \\" + String(chr(c)))
+
     def _atom(mut self, mut tables: StepTables, mut literal: Int, mut node: Int) raises:
         """One item: a plain character in `literal`, anything else in `node`."""
         var c = self._peek()
@@ -777,6 +985,13 @@ struct _Compiler(Movable):
             return
         if c == ord("?") or c == ord("*") or c == ord("+"):
             self._wrong("a quantifier with nothing before it")
+        if self.python and c == ord("{"):
+            var lo = 0
+            var hi = 0
+            if self._interval(lo, hi) > 0:
+                # Python's re: an interval with no item before it ("nothing to repeat"); a brace that is no interval
+                # is a character, as there
+                self._wrong("nothing to repeat")
         self.at += 1
         if c == ord("."):
             if self.dotall:
@@ -784,9 +999,11 @@ struct _Compiler(Movable):
             else:
                 node = self._set_node(set_not([10, 10]))
         elif c == ord("^"):
-            node = self._node(_Node(_N_ASSERT, OP_LINE_START))
+            # THE PYTHON DIALECT (no MULTILINE): the text's start
+            node = self._node(_Node(_N_ASSERT, OP_TEXT_START if self.python else OP_LINE_START))
         elif c == ord("$"):
-            node = self._node(_Node(_N_ASSERT, OP_LINE_END))
+            # THE PYTHON DIALECT (no MULTILINE): the text's end or right before a final newline
+            node = self._node(_Node(_N_ASSERT, OP_TEXT_END_LINE if self.python else OP_LINE_END))
         elif c != ord("\\"):
             literal = c
         else:
@@ -797,6 +1014,18 @@ struct _Compiler(Movable):
                 return
             c = self._peek()
             self.at += 1
+            if self.python:
+                if c == ord("A"):
+                    node = self._node(_Node(_N_ASSERT, OP_TEXT_START))
+                elif c == ord("Z") or c == ord("z"):
+                    node = self._node(_Node(_N_ASSERT, OP_TEXT_END))  # Python's \Z is the text's end only
+                elif c == ord("b") or c == ord("B"):
+                    self.r.word_set = self.r.add_set(python_word_ranges(tables))
+                    node = self._node(_Node(_N_ASSERT, OP_WORD_EDGE if c == ord("b") else OP_NOT_WORD_EDGE))
+                else:
+                    self._python_letter_escape(c)
+                    literal = c
+                return
             if c == ord("A"):
                 node = self._node(_Node(_N_ASSERT, OP_TEXT_START))
             elif c == ord("z"):
@@ -854,10 +1083,18 @@ struct _Compiler(Movable):
             if not self._more():
                 self._wrong("a class without its ]")
             var c = self._peek()
-            if c == ord("]") and not (first and self._closes_later()):
+            # THE PYTHON DIALECT: a `]` right after `[` or `[^` is always a character (sre_parse); with no later `]`
+            # the class is then unterminated, as Python reports it
+            if c == ord("]") and not (first and (self.python or self._closes_later())):
                 self.at += 1
                 break
             first = False
+            if self.python and (c == ord("[") or (
+                (c == ord("&") or c == ord("|") or c == ord("-") or c == ord("~")) and self._peek(1) == c
+            )):
+                # Python reads these as characters with a FutureWarning (a later version may read nested sets):
+                # outside the subset, refused rather than guessed
+                self._refuse("'" + String(chr(c)) + ("" if c == ord("[") else String(chr(c))) + "' inside a class")
             if c == ord("&") and self._peek(1) == ord("&"):
                 self.at += 2
                 left = set_and(left, have) if joined else have.copy()
@@ -879,6 +1116,9 @@ struct _Compiler(Movable):
             var pairs = List[Int]()
             self._class_char(tables, cp, pairs)
             if cp < 0:
+                if self.python and self._peek() == ord("-") and self._peek(1) != ord("]") and self._peek(1) >= 0:
+                    # Python: a class escape (\w, \d, \s ...) cannot start a range ("bad character range")
+                    self._wrong("bad character range")
                 have = set_union(have, pairs)
                 continue
             var last = cp
@@ -891,6 +1131,9 @@ struct _Compiler(Movable):
                 var stop = -1
                 self._class_char(tables, stop, other)
                 if stop < 0:
+                    if self.python:
+                        # Python: a class escape cannot end a range either ("bad character range")
+                        self._wrong("bad character range")
                     self.at = mark  # a class after the -: the - is a character
                 else:
                     last = stop
@@ -925,13 +1168,21 @@ struct _Compiler(Movable):
             return
         c = self._peek()
         self.at += 1
+        if self.python and c != ord("b") and not (c >= ord("1") and c <= ord("7")):
+            # THE PYTHON DIALECT in a class: \b a backspace, \1..\7 octal (below); any other letter refused
+            if (c >= ord("a") and c <= ord("z")) or (c >= ord("A") and c <= ord("Z")) or c == ord("8") or c == ord("9"):
+                self._wrong("bad escape \\" + String(chr(c)) + " in a class")
+            cp = c
+            return
         if c >= ord("1") and c <= ord("7"):
             cp = c - 48
             for _ in range(2):  # small-loop(two octal digits)
                 if self._peek() >= 48 and self._peek() <= 55:
                     cp = cp * 8 + self._peek() - 48
                     self.at += 1
-            if cp > 0x7F:
+            if cp > 0xFF and self.python:
+                self._wrong("octal escape value outside of range 0-0o377")
+            if cp > 0x7F and not self.python:  # Python reads \377 as U+00FF, a code point
                 self._refuse("raw byte above 7F in octal")
         elif c == ord("b"):
             cp = 8
@@ -1005,7 +1256,7 @@ struct _Compiler(Movable):
             return False
         if k == _N_REPEAT:
             return node.lo == 0 or self._nullable(node.a)
-        if k == _N_ATOMIC:
+        if k == _N_ATOMIC or k == _N_CAPTURE:
             return self._nullable(node.a)
         return True
 
@@ -1033,7 +1284,7 @@ struct _Compiler(Movable):
         if k == _N_REPEAT:
             var one = self._length(node.a, tables)
             return one * node.lo if one >= 0 and node.lo == node.hi else -1
-        if k == _N_ATOMIC:
+        if k == _N_ATOMIC or k == _N_CAPTURE:
             return self._length(node.a, tables)
         return 0
 
@@ -1086,6 +1337,11 @@ struct _Compiler(Movable):
             var head = self._open(OP_LOOK, node.b, 0)
             self._write(node.a, tables)
             self._shut(head)
+        elif k == _N_CAPTURE:
+            # THE PYTHON DIALECT: group b's span recorded on the path (module note)
+            _ = self._emit(OP_SAVE, 2 * (node.b - 1))
+            self._write(node.a, tables)
+            _ = self._emit(OP_SAVE, 2 * (node.b - 1) + 1)
         else:
             self._write_behind(node.a, node.b, tables)
 
@@ -1377,6 +1633,32 @@ def property_set(name: String, mut tables: StepTables, posix: Bool) raises -> Li
 def regex_compile(pattern: String, mut tables: StepTables) raises -> Regex:
     """The pattern's program (module note); once per load."""
     var c = _Compiler(pattern)
+    return _compiled(c, tables)
+
+
+def regex_compile_python(pattern: String, mut tables: StepTables) raises -> Regex:
+    """The pattern's program read as Python's `re` reads it, over THE PYTHON DIALECT's subset (module note; anything
+    outside it refused by name); once per fit or construction of a vectorizer."""
+    var c = _Compiler(pattern)
+    c.python = True
+    return _compiled(c, tables)
+
+
+def python_word_ranges(mut tables: StepTables) raises -> List[Int]:
+    """THE PYTHON DIALECT's `\\w` (CPython's `_PyUnicode_IsAlpha` / `IsDecimal` / `IsDigit` / `IsNumeric` behind
+    str.isalnum, and `_`): General_Category L* and N*, and U+005F."""
+    tables.need_characters()
+    return set_union(tables.category_ranges(UC_LETTER | UC_NUMBER), [0x5F, 0x5F])
+
+
+def python_space_ranges() raises -> List[Int]:
+    """THE PYTHON DIALECT's `\\s` (str.isspace: bidirectional class WS, B or S, or Zs): White_Space and the four
+    separators U+001C..U+001F, which have bidirectional class B / S and no White_Space."""
+    return set_union(space_ranges(), [0x1C, 0x1F])
+
+
+def _compiled(mut c: _Compiler, mut tables: StepTables) raises -> Regex:
+    """The program of the pattern `c` holds (its dialect set): read, written, checked (module note)."""
     var root = c._alternatives(tables)
     if c._more():
         c._wrong("a ) without its (")
@@ -1434,6 +1716,14 @@ struct RegexScratch(Movable):
     var cluster_end: List[Int]
     """With `\\X`: per position q, the first cluster boundary at or after q (one pass over the text, Oniguruma's
     breaks)."""
+    var saves: List[Int]
+    """THE PYTHON DIALECT: the capture slots of the path being tried (-1 unset); the matched path's when it ends."""
+    var undo: List[Int]
+    """(slot, value it held) pairs, in the order the path set them: backtracking unwinds them."""
+    var next_undo: List[Int]
+    """Per alternative set aside: the undo log's length then."""
+    var forbid: Int
+    """THE PYTHON DIALECT: the start where an empty match is refused (re.findall after an empty match), -1 none."""
 
     def __init__(out self):
         self.taken = List[UInt64]()
@@ -1443,6 +1733,10 @@ struct RegexScratch(Movable):
         self.next_pos = List[Int]()
         self.next_trail = List[Int]()
         self.cluster_end = List[Int]()
+        self.saves = List[Int]()
+        self.undo = List[Int]()
+        self.next_undo = List[Int]()
+        self.forbid = -1
 
     def start(mut self, r: Regex, text: Span[UInt8, _]):
         """A new text."""
@@ -1474,10 +1768,16 @@ struct RegexScratch(Movable):
                 self.ended[at] = Int32(0)
 
 
-def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, start: Int, inner: Bool,
-         origin: Int) -> Int:
+def _run[saves: Bool = False](r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, start: Int,
+         inner: Bool, origin: Int) -> Int:
     """The end of the match of the program at `start_pc` (to its ACCEPT) from
-    `start`, or -1; `origin` is where the search began (`\\G`)."""
+    `start`, or -1; `origin` is where the search began (`\\G`). With `saves`
+    (THE PYTHON DIALECT) the captures of the path are kept in `w.saves` (an
+    undo log unwound on backtracking) and an empty match is refused when
+    `start` is `w.forbid` (re.findall's walk after an empty match); without it
+    the function compiles to what it was before the dialect (the same
+    arguments: the dialect's state is in the scratch, read only under
+    `comptime if saves`)."""
     var n = len(text)
     var floor = len(w.next_pc)
     var trail_floor = len(w.trail)
@@ -1502,10 +1802,12 @@ def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, sta
                 w.next_pc.append(r.y[pc])
                 w.next_pos.append(pos)
                 w.next_trail.append(len(w.trail))
+                comptime if saves:
+                    w.next_undo.append(len(w.undo))
                 pc = r.x[pc]
                 on = True
             elif inner and w.ended[at] > 0:
-                return _succeed(w, Int(w.ended[at]) - 1, floor, trail_floor, inner)
+                return _succeed[saves](w, Int(w.ended[at]) - 1, floor, trail_floor, inner)
         elif op == OP_JOIN:
             # a place two paths meet: reached here before, its outcome is known (or still open: then this is a
             # cycle that matched nothing, and it fails)
@@ -1517,7 +1819,7 @@ def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, sta
                 pc += 1
                 on = True
             elif inner and w.ended[at] > 0:
-                return _succeed(w, Int(w.ended[at]) - 1, floor, trail_floor, inner)
+                return _succeed[saves](w, Int(w.ended[at]) - 1, floor, trail_floor, inner)
         elif op == OP_JUMP:
             pc = r.x[pc]
             on = True
@@ -1527,15 +1829,20 @@ def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, sta
                 pc += 1
                 on = True
         elif op == OP_ACCEPT:
-            return _succeed(w, pos, floor, trail_floor, inner)
+            comptime if saves:
+                # re.findall after an empty match: an empty match at the same place is refused, the path backtracks
+                if inner or pos != start or start != w.forbid:
+                    return _succeed[saves](w, pos, floor, trail_floor, inner)
+            else:
+                return _succeed(w, pos, floor, trail_floor, inner)
         elif op == OP_ATOMIC:
-            var end = _run(r, text, w, pc + 1, pos, True, origin)
+            var end = _run[saves](r, text, w, pc + 1, pos, True, origin)
             if end >= 0:
                 pos = end
                 pc = r.x[pc]
                 on = True
         elif op == OP_LOOK:
-            if (_run(r, text, w, pc + 1, pos, True, origin) >= 0) == (r.y[pc] == 0):
+            if (_run[saves](r, text, w, pc + 1, pos, True, origin) >= 0) == (r.y[pc] == 0):
                 pc = r.x[pc]
                 on = True
         elif op == OP_BEHIND:
@@ -1544,13 +1851,28 @@ def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, sta
             while left > 0 and back > 0:  # small-loop(a lookbehind's fixed length)
                 back -= char_before(text, back)[1]
                 left -= 1
-            var found = left == 0 and _run(r, text, w, pc + 1, back, True, origin) == pos
+            var found = left == 0 and _run[saves](r, text, w, pc + 1, back, True, origin) == pos
             if found == (r.y[pc] == 0):
                 pc = r.x[pc]
                 on = True
-        elif _holds(r, text, op, pos, origin):
-            pc += 1
-            on = True
+        else:
+            comptime if saves:
+                if op == OP_SAVE:
+                    # a capture's edge on this path; the old value logged so backtracking puts it back
+                    if not inner:
+                        var slot = r.x[pc]
+                        w.undo.append(slot)
+                        w.undo.append(w.saves[slot])
+                        w.saves[slot] = pos
+                    pc += 1
+                    on = True
+                elif _holds(r, text, op, pos, origin):
+                    pc += 1
+                    on = True
+            else:
+                if _holds(r, text, op, pos, origin):
+                    pc += 1
+                    on = True
         if on:
             continue
         # this path failed: every record made since the alternative was set aside has failed for good
@@ -1562,9 +1884,15 @@ def _run(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, sta
         pos = w.next_pos.pop()
         var kept = w.next_trail.pop()
         w.trail.resize(kept, 0)
+        comptime if saves:
+            var logged = w.next_undo.pop()
+            while len(w.undo) > logged:  # small-loop(the captures set since this alternative was set aside)
+                var old = w.undo.pop()
+                var slot = w.undo.pop()
+                w.saves[slot] = old
 
 
-def _succeed(mut w: RegexScratch, end: Int, floor: Int, trail_floor: Int, inner: Bool) -> Int:
+def _succeed[saves: Bool = False](mut w: RegexScratch, end: Int, floor: Int, trail_floor: Int, inner: Bool) -> Int:
     """The records still open are the path that matched. Inside a group they
     keep where it ended; in the whole pattern they are taken back, because the
     next search may start on one of them."""
@@ -1578,6 +1906,8 @@ def _succeed(mut w: RegexScratch, end: Int, floor: Int, trail_floor: Int, inner:
     w.next_pc.resize(floor, 0)
     w.next_pos.resize(floor, 0)
     w.next_trail.resize(floor, 0)
+    comptime if saves:
+        w.next_undo.resize(floor, 0)
     return end
 
 
@@ -1628,6 +1958,48 @@ def regex_find_all(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, mut foun
         found.append(end)
         at = end
         last_end = end
+
+
+def regex_find_all_python(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, mut found: List[Int]):
+    """THE PYTHON DIALECT's `re.findall` (CPython 3.7+ `pattern_findall`): every match left to right as [start, end]
+    pairs appended to `found`; with exactly one capturing group the pair is that group's span (an unset group the
+    empty span at the match's start), else the whole match. After a non-empty match the next may be empty at its end;
+    after an empty match the next search starts at the same place and refuses an empty match there (sre's
+    must_advance). `r` holds no `\\G` and no lookbehind (the dialect refuses them), so positions only grow and every
+    record pruned is a failure under the rule its search had."""
+    var n = len(text)
+    w.start(r, text)
+    var slots = 2 * r.n_groups
+    w.saves.resize(slots, -1)
+    var at = 0
+    var must_advance = False
+    while at <= n:  # small-loop(the matches of one text)
+        var start = at
+        var end = -1
+        w.forbid = at if must_advance else -1
+        while start <= n:  # small-loop(the starting points: each branch of each is explored once)
+            for k in range(slots):  # small-loop(the capture slots: two per group)
+                w.saves[k] = -1
+            w.undo.clear()
+            w.next_undo.clear()
+            end = _run[True](r, text, w, 0, start, False, at)
+            if end >= 0 or start == n:
+                break
+            start += char_at(text, start)[1]
+        if end < 0:
+            return
+        if r.n_groups == 1:
+            if w.saves[0] >= 0 and w.saves[1] >= w.saves[0]:
+                found.append(w.saves[0])
+                found.append(w.saves[1])
+            else:
+                found.append(start)
+                found.append(start)
+        else:
+            found.append(start)
+            found.append(end)
+        must_advance = end == start
+        at = end
 
 
 def text_find_all(pattern: Span[UInt8, _], text: Span[UInt8, _], mut found: List[Int]):

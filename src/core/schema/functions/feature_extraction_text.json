@@ -1,0 +1,51 @@
+{
+  "module": "feature_extraction.text",
+  "source": "lane w550-a17 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md row A17): scikit-learn 1.9.1's sklearn/feature_extraction/text.py strip_accents_unicode, strip_accents_ascii and strip_tags, on the bodies the vectorizers use (tokenizer/text_features.mojo; the tokenizer's NFKD and combining classes, tokenizer/impl/unicode_nfc.mojo). Entry tokenizer/text_features_fn_entry.mojo (table mojolearn.feature_extraction.text.v1, routed by tokenizer/function_rows_textfeat.mojo in the lmtok unit). Each answer is ONE JSON string (the result text).",
+  "functions": [
+    {
+      "name": "strip_accents_unicode",
+      "doc": "Remove accents from a string: an ASCII string is returned as it is; any other is put in NFKD form and every combining character (nonzero canonical combining class) is dropped.",
+      "signature": ["s"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.feature_extraction.text.v1", "operation": 0, "host": "tokenizer/text_features_fn_entry.mojo textfeat_fn_entry_v1", "device": "tokenizer/text_features_fn_entry.mojo textfeat_fn_entry_v1", "layout": "descriptor", "addresses": 2, "ints": 2, "floats": 0},
+      "arrays": [],
+      "params": [
+        {"name": "s", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: strip_accents_unicode: s must be a str", "TypeError: strip_accents_unicode: s must be a str", "TypeError: strip_accents_unicode: s must be a str", "", "TypeError: strip_accents_unicode: s must be a str"], "stage": "construct", "value": "str", "doc": "The string to strip."}
+      ],
+      "texts": [{"param": "s", "address": 0, "length": {"int": 0}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "pack": {"address": 1}, "capacity": {"int": 1}, "bound": "67108864", "count": "result", "doc": "The stripped string."}],
+      "conformance": {"refusal": {"param": "s", "kind": "int", "value": 5, "text": "TypeError: strip_accents_unicode: s must be a str"},
+                      "verify": {"note": "lane w550-a17: 'caf\u00e9 na\u00efve \u00c5ngstr\u00f6m' stripped by hand: NFKD writes e + U+0301, i + U+0308, A + U+030A, o + U+0308; the four marks (classes 230) dropped: 'cafe naive Angstrom'.", "values": [{"key": "s", "kind": "str", "text": "caf\u00e9 na\u00efve \u00c5ngstr\u00f6m"}], "expect_text": "cafe naive Angstrom"}}
+    },
+    {
+      "name": "strip_accents_ascii",
+      "doc": "Transform accented characters into their ASCII letters, or nothing: the string in NFKD form with every non-ASCII character dropped.",
+      "signature": ["s"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.feature_extraction.text.v1", "operation": 1, "host": "tokenizer/text_features_fn_entry.mojo textfeat_fn_entry_v1", "device": "tokenizer/text_features_fn_entry.mojo textfeat_fn_entry_v1", "layout": "descriptor", "addresses": 2, "ints": 2, "floats": 0},
+      "arrays": [],
+      "params": [
+        {"name": "s", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: strip_accents_ascii: s must be a str", "TypeError: strip_accents_ascii: s must be a str", "TypeError: strip_accents_ascii: s must be a str", "", "TypeError: strip_accents_ascii: s must be a str"], "stage": "construct", "value": "str", "doc": "The string to strip."}
+      ],
+      "texts": [{"param": "s", "address": 0, "length": {"int": 0}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "pack": {"address": 1}, "capacity": {"int": 1}, "bound": "67108864", "count": "result", "doc": "The ASCII string."}],
+      "conformance": {"refusal": {"param": "s", "kind": "int", "value": 5, "text": "TypeError: strip_accents_ascii: s must be a str"},
+                      "verify": {"note": "lane w550-a17: 'cr\u00e8me \u00df \u2460' by hand: NFKD gives e + U+0300 (the mark dropped), \u00df has no decomposition (dropped: not ASCII), \u2460 (CIRCLED DIGIT ONE) decomposes compatibly to '1': 'creme  1'.", "values": [{"key": "s", "kind": "str", "text": "cr\u00e8me \u00df \u2460"}], "expect_text": "creme  1"}}
+    },
+    {
+      "name": "strip_tags",
+      "doc": "Basic HTML / XML tag stripper: every `<...>` run (a `<`, at least one character that is not `>`, then `>`) is replaced by one space.",
+      "signature": ["s"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.feature_extraction.text.v1", "operation": 2, "host": "tokenizer/text_features_fn_entry.mojo textfeat_fn_entry_v1", "device": "tokenizer/text_features_fn_entry.mojo textfeat_fn_entry_v1", "layout": "descriptor", "addresses": 2, "ints": 2, "floats": 0},
+      "arrays": [],
+      "params": [
+        {"name": "s", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: strip_tags: s must be a str", "TypeError: strip_tags: s must be a str", "TypeError: strip_tags: s must be a str", "", "TypeError: strip_tags: s must be a str"], "stage": "construct", "value": "str", "doc": "The string to strip."}
+      ],
+      "texts": [{"param": "s", "address": 0, "length": {"int": 0}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "pack": {"address": 1}, "capacity": {"int": 1}, "bound": "67108864", "count": "result", "doc": "The stripped string."}],
+      "conformance": {"refusal": {"param": "s", "kind": "int", "value": 5, "text": "TypeError: strip_tags: s must be a str"},
+                      "verify": {"note": "lane w550-a17: '<p>Hi <b>there</b></p><>' by hand: the four tags become spaces, '<>' holds no character and is kept: ' Hi  there  <>'.", "values": [{"key": "s", "kind": "str", "text": "<p>Hi <b>there</b></p><>"}], "expect_text": " Hi  there  <>"}}
+    }
+  ]
+}

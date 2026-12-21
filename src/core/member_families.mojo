@@ -127,7 +127,11 @@ comptime MEMBER_FAMILY_COVARIANCE = 75
 # (the retired forest predictor holder, the retired parallel query holder, the retired reference-sharded k-NN holder, the retired distributed IVF holder), merged into the
 # estimators' own `devices`; not reused, so no stale handle or route row of it can name another family
 comptime MEMBER_FAMILY_CROSS_VENDOR = 77    # lane P1c: BatchFeed, LearningRateTable, Coordinator
-comptime MEMBER_FAMILY_COUNT = 78
+# lane w550-a17 (2026-12-20): scikit-learn's text feature extraction and hashers (tokenizer/text_features_member.mojo),
+# the C library's alone (its route row names the entry directly), in the tokenizer unit beside the code it reads
+comptime MEMBER_FAMILY_TEXT_FEATURES = 78   # CountVectorizer, TfidfVectorizer, HashingVectorizer, TfidfTransformer,
+                                            # FeatureHasher, DictVectorizer
+comptime MEMBER_FAMILY_COUNT = 79
 
 
 def member_family_root0_context(family: Int) -> Bool:
@@ -331,6 +335,8 @@ def member_family_name(family: Int) -> String:
         return String("LmCausal")
     if family == MEMBER_FAMILY_CROSS_VENDOR:
         return String("CrossVendor")
+    if family == MEMBER_FAMILY_TEXT_FEATURES:
+        return String("TextFeatures")
     return String("unknown")
 
 

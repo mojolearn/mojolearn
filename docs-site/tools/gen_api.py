@@ -64,6 +64,8 @@ FAMILIES = [
     ("preprocessing", "Preprocessing", "Scalers, encoders, imputers, discretizers, pipelines and column transformers.",
      ("preprocessing", "impute", "feature_selection", "naive_bayes", "discriminant_analysis", "compose", "pipeline"),
      ("PREP", "SCALER", "SELECT", "NAIVE_BAYES", "DISCRIMINANT", "BIOMED"), {"preprocessing"}),
+    ("text_features", "Text feature extraction", "Count, TF-IDF and hashing vectorizers, feature hashing, feature mappings and their string helpers.",
+     ("feature_extraction.text", "feature_extraction"), ("TEXT_FEATURES",), set()),
     ("density", "Density estimation", "Kernel density estimation.", ("density",), ("DENSITY",), {"KernelDensity"}),
     ("time_series", "Time series", "ARIMA, exponential smoothing, decomposition and statistical forecasting models.",
      (), ("FORECAST", "FORECAST_X", "FORECAST_SEQ"), set()),
