@@ -1858,6 +1858,15 @@ def function_value(v, where):
                                                     for x in mapping.values()):
             raise TableError("%s: a dict value holds named scalar values" % where)
         return construct_value(v, where)
+    elif kind in ("numbers", "integers") and "shape" in v:
+        # lane w560-array-params: a case value of a stated shape and element type, passed as the strided descriptor
+        # (`shaped_value`; the C runner's capi/tests/function_cases_load.h `fcl_shaped` passes the same)
+        items = v.get("tuple", []) if kind == "numbers" else v.get("integers", [])
+        nested = items
+        for extent in reversed(list(v["shape"])[1:]):  # small-loop(the axes of one case value)
+            nested = [nested[k:k + extent] for k in range(0, len(nested), extent)] if extent > 0 else []
+        return construct_value({"param": v["key"], "kind": "shaped", "value": {
+            "array": nested, "dtype": v.get("dtype", "F64" if kind == "numbers" else "I64")}}, where)
     elif kind == "numbers":
         items = v.get("tuple", [])
         value = "SchemaValue(%s)" % ("_f64([%s])" % ", ".join(mojo_f64(x) for x in items) if items
