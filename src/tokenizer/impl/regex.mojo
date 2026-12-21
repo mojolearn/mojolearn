@@ -81,10 +81,23 @@ Python matches it or not at all:
            `\\p`, `\\N{..}`, `\\G`, `\\X` and Oniguruma's other escapes, an
            unknown letter escape ("bad escape"), and `[`, `&&`, `||`, `--`,
            `~~` inside a class (Python reads them as characters with a
-           FutureWarning, kept out rather than guessed).
+           FutureWarning, kept out rather than guessed), and a quantifier
+           with a varying count (`* + ? {n,m}`, greedy or lazy) on an item
+           that can match nothing (`(a?)*`, `(?:b?|a)*`): sre ends such a
+           repeat on an empty iteration and goes on, where this matcher
+           fails the iteration at its record and backtracks into the body,
+           so the two may choose different matches. Python's own errors
+           are kept: an anchor or a leading interval repeated ("nothing to
+           repeat"), a class escape in a range ("bad character range"), an
+           octal escape above 0o377, a bad or repeated group name, a `]`
+           right after `[` is a character.
   classes  Python's str classes: `\\w` the characters str.isalnum() accepts
            (General_Category L* and N*) and `_`; `\\d` Decimal_Number; `\\s`
            White_Space and U+001C..U+001F (str.isspace); `\\b \\B` on that `\\w`.
+           The categories are the tokenizer's Unicode 16.0.0 tables
+           (tokenizer/impl/unicode_class.mojo UNICODE_VERSION_PINNED), the
+           version CPython 3.14's unicodedata carries; an older CPython
+           (3.12: Unicode 15.0) differs only on characters assigned since.
   find-all `regex_find_all_python` is `re.findall`'s walk (CPython 3.7+): a
            match may be empty right after a non-empty one; after an empty match
            the next one must not be empty at the same place. With exactly one
@@ -92,9 +105,10 @@ Python matches it or not at all:
            last captured on the matching path; an unset group an empty span).
 The captures are SAVE instructions on a straight path; the matcher keeps the
 first successful path's captures by an undo log that backtracking unwinds.
-Every record a pruned path meets has failed (or is still open, a cycle), so the
-first match found is Python's leftmost-first match and its captures are the
-ones that path set. The tokenizer's dialect never writes a SAVE and its matcher
+Every record a pruned path meets has failed (a record still open would be a
+cycle, an empty iteration, which the refusal of a varying count over a
+nullable item rules out), so the first match found is Python's leftmost-first
+match and its captures are the ones that path set. The tokenizer's dialect never writes a SAVE and its matcher
 is compiled without the undo log (`_run[False]`): its calls cost what they did.
 """
 from std.builtin.sort import sort
@@ -385,6 +399,8 @@ struct _Compiler(Movable):
     """Above 0 while a lookaround's body is read (`\\G` is refused there)."""
     var python: Bool
     """THE PYTHON DIALECT (module note): Python's `re` meaning over its subset, the rest refused."""
+    var group_names: List[String]
+    """THE PYTHON DIALECT: the `(?P<name>..)` names read so far (a second use is Python's error)."""
 
     def __init__(out self, pattern: String):
         self.cps = List[Int]()
@@ -401,6 +417,7 @@ struct _Compiler(Movable):
         self.pending = List[Int]()
         self.looking = 0
         self.python = False
+        self.group_names = List[String]()
 
     # ------------------------------------------------ reading
 
@@ -658,12 +675,23 @@ struct _Compiler(Movable):
                 capture = False
             elif c == ord("P") and self._peek(2) == ord("<"):
                 self.at += 3
-                var named = False
+                var name = String("")
                 while self._more() and self._peek() != ord(">"):  # small-loop(one group's name)
-                    named = True
+                    var g = self._peek()
+                    # Python: the name is an identifier ("bad character in group name"); a character past ASCII is
+                    # taken as Python's identifier rule takes letters of every script
+                    var ok = g == 0x5F or (g >= 0x61 and g <= 0x7A) or (g >= 0x41 and g <= 0x5A) or g >= 0x80 or (
+                        g >= 0x30 and g <= 0x39 and name.byte_length() > 0)
+                    if not ok:
+                        self._wrong("bad character in group name")
+                    name += String(chr(g))
                     self.at += 1
-                if not self._more() or not named:
-                    self._wrong("a group name without its end")
+                if not self._more() or name.byte_length() == 0:
+                    self._wrong("missing group name" if self._more() else "missing >, unterminated name")
+                for k in range(len(self.group_names)):  # small-loop(the pattern's group names)
+                    if self.group_names[k] == name:
+                        self._wrong("redefinition of group name " + name)
+                self.group_names.append(name^)
                 self.at += 1
             elif c == ord("P") and self._peek(2) == ord("="):
                 self._refuse("back reference (?P=")
@@ -757,6 +785,16 @@ struct _Compiler(Movable):
                     mode = _LAZY
                 elif self.python and self._peek() == ord("+"):
                     self._refuse("possessive quantifier")
+            if self.python:
+                if self.nodes[node].kind == _N_ASSERT:
+                    # Python's re repeats no anchor (`^*`, `\b{2}`): "nothing to repeat"
+                    self._wrong("nothing to repeat")
+                if hi != lo and self._nullable(node):
+                    # Python's sre ends a repeat on an iteration that matched nothing and goes on with what follows
+                    # (MAX_UNTIL / MIN_UNTIL's last_ptr test); this matcher fails such an iteration at its record
+                    # (THE BOUND) and backtracks into the body: the two choose differently on `(?:b?|a)*` over "a".
+                    # A varying count over an item that can match nothing is therefore outside the exact subset
+                    self._refuse("quantifier with a varying count on an item that can match nothing")
             var repeat = _Node(_N_REPEAT, node, mode)
             repeat.lo = lo
             repeat.hi = hi
@@ -947,6 +985,13 @@ struct _Compiler(Movable):
             return
         if c == ord("?") or c == ord("*") or c == ord("+"):
             self._wrong("a quantifier with nothing before it")
+        if self.python and c == ord("{"):
+            var lo = 0
+            var hi = 0
+            if self._interval(lo, hi) > 0:
+                # Python's re: an interval with no item before it ("nothing to repeat"); a brace that is no interval
+                # is a character, as there
+                self._wrong("nothing to repeat")
         self.at += 1
         if c == ord("."):
             if self.dotall:
@@ -1038,7 +1083,9 @@ struct _Compiler(Movable):
             if not self._more():
                 self._wrong("a class without its ]")
             var c = self._peek()
-            if c == ord("]") and not (first and self._closes_later()):
+            # THE PYTHON DIALECT: a `]` right after `[` or `[^` is always a character (sre_parse); with no later `]`
+            # the class is then unterminated, as Python reports it
+            if c == ord("]") and not (first and (self.python or self._closes_later())):
                 self.at += 1
                 break
             first = False
@@ -1069,6 +1116,9 @@ struct _Compiler(Movable):
             var pairs = List[Int]()
             self._class_char(tables, cp, pairs)
             if cp < 0:
+                if self.python and self._peek() == ord("-") and self._peek(1) != ord("]") and self._peek(1) >= 0:
+                    # Python: a class escape (\w, \d, \s ...) cannot start a range ("bad character range")
+                    self._wrong("bad character range")
                 have = set_union(have, pairs)
                 continue
             var last = cp
@@ -1081,6 +1131,9 @@ struct _Compiler(Movable):
                 var stop = -1
                 self._class_char(tables, stop, other)
                 if stop < 0:
+                    if self.python:
+                        # Python: a class escape cannot end a range either ("bad character range")
+                        self._wrong("bad character range")
                     self.at = mark  # a class after the -: the - is a character
                 else:
                     last = stop
@@ -1127,6 +1180,8 @@ struct _Compiler(Movable):
                 if self._peek() >= 48 and self._peek() <= 55:
                     cp = cp * 8 + self._peek() - 48
                     self.at += 1
+            if cp > 0xFF and self.python:
+                self._wrong("octal escape value outside of range 0-0o377")
             if cp > 0x7F and not self.python:  # Python reads \377 as U+00FF, a code point
                 self._refuse("raw byte above 7F in octal")
         elif c == ord("b"):
@@ -1667,6 +1722,8 @@ struct RegexScratch(Movable):
     """(slot, value it held) pairs, in the order the path set them: backtracking unwinds them."""
     var next_undo: List[Int]
     """Per alternative set aside: the undo log's length then."""
+    var forbid: Int
+    """THE PYTHON DIALECT: the start where an empty match is refused (re.findall after an empty match), -1 none."""
 
     def __init__(out self):
         self.taken = List[UInt64]()
@@ -1679,6 +1736,7 @@ struct RegexScratch(Movable):
         self.saves = List[Int]()
         self.undo = List[Int]()
         self.next_undo = List[Int]()
+        self.forbid = -1
 
     def start(mut self, r: Regex, text: Span[UInt8, _]):
         """A new text."""
@@ -1711,13 +1769,15 @@ struct RegexScratch(Movable):
 
 
 def _run[saves: Bool = False](r: Regex, text: Span[UInt8, _], mut w: RegexScratch, start_pc: Int, start: Int,
-         inner: Bool, origin: Int, forbid: Int = -1) -> Int:
+         inner: Bool, origin: Int) -> Int:
     """The end of the match of the program at `start_pc` (to its ACCEPT) from
     `start`, or -1; `origin` is where the search began (`\\G`). With `saves`
     (THE PYTHON DIALECT) the captures of the path are kept in `w.saves` (an
     undo log unwound on backtracking) and an empty match is refused when
-    `start` is `forbid` (re.findall's walk after an empty match); without it
-    the function compiles to what it was before the dialect."""
+    `start` is `w.forbid` (re.findall's walk after an empty match); without it
+    the function compiles to what it was before the dialect (the same
+    arguments: the dialect's state is in the scratch, read only under
+    `comptime if saves`)."""
     var n = len(text)
     var floor = len(w.next_pc)
     var trail_floor = len(w.trail)
@@ -1771,7 +1831,7 @@ def _run[saves: Bool = False](r: Regex, text: Span[UInt8, _], mut w: RegexScratc
         elif op == OP_ACCEPT:
             comptime if saves:
                 # re.findall after an empty match: an empty match at the same place is refused, the path backtracks
-                if inner or pos != start or start != forbid:
+                if inner or pos != start or start != w.forbid:
                     return _succeed[saves](w, pos, floor, trail_floor, inner)
             else:
                 return _succeed(w, pos, floor, trail_floor, inner)
@@ -1916,13 +1976,13 @@ def regex_find_all_python(r: Regex, text: Span[UInt8, _], mut w: RegexScratch, m
     while at <= n:  # small-loop(the matches of one text)
         var start = at
         var end = -1
-        var forbid = at if must_advance else -1
+        w.forbid = at if must_advance else -1
         while start <= n:  # small-loop(the starting points: each branch of each is explored once)
             for k in range(slots):  # small-loop(the capture slots: two per group)
                 w.saves[k] = -1
             w.undo.clear()
             w.next_undo.clear()
-            end = _run[True](r, text, w, 0, start, False, at, forbid)
+            end = _run[True](r, text, w, 0, start, False, at)
             if end >= 0 or start == n:
                 break
             start += char_at(text, start)[1]
