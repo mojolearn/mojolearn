@@ -40,7 +40,7 @@ from core.host_parallel import host_parallelize
 from core.lse_line import (
     LSE_SLOTS, lse_neg_inf, lse_is_infinite, lse_load, lse_value, lse_line, lse_line_max, lse_slot_max,
     lse_best_takes, lse_slot_sum, lse_slot_park_sum, lse_slot_settle, lse_settle_value, lse_signed, lse_finish,
-    lse_div, lse_softmax_from_max, lse_log_softmax_from_max, lse_scipy_log_softmax_shift,
+    lse_div, lse_softmax_from_max, lse_log_softmax_from_max, lse_scipy_log_softmax_shift, lse_settle_products,
 )
 from sequence.fold32 import tree32
 
@@ -214,14 +214,13 @@ def lse_item[STAGE: Int, OP: Int, WEIGHTED: Bool](
                 if first >= 0:
                     word = lse_load(x, _line_base(w, t), _wi(w, LSE_W_INNER), first)
                 var r = lse_settle_value(m, word, first >= 0, signs)
-                _lse_store(t, r[0], r[1], y, sg, w)
+                var s = lse_settle_products[WEIGHTED](r[0], r[1], x, b, _line_base(w, t), _wi(w, LSE_W_INNER), n)
+                _lse_store(t, s[0], s[1], y, sg, w)
             else:
-                var total = _slot_total(ps, t)
-                comptime if WEIGHTED:
-                    var r = lse_signed(m, total)
-                    _lse_store(t, r[0], r[1], y, sg, w)
-                else:
-                    _lse_store(t, lse_finish(m, total), Float32(1.0), y, sg, w)
+                # the sign of an unweighted line is NaN for a NaN sum too (lse_signed), as the serial line's
+                var r = lse_signed(m, _slot_total(ps, t))
+                var s = lse_settle_products[WEIGHTED](r[0], r[1], x, b, _line_base(w, t), _wi(w, LSE_W_INNER), n)
+                _lse_store(t, s[0], s[1], y, sg, w)
         elif OP == LSE_OP_SOFTMAX:
             lt.unsafe_store(t, _slot_total(ps, t))
         else:
@@ -459,20 +458,31 @@ def lse_run_device[OP: Int, WEIGHTED: Bool](mut run: LseRun) raises:
     if slot_route:
         dpn.enqueue_fill(Int32(-1))
         dpw.enqueue_fill(Int32(0))
-    var a = da.unsafe_ptr()
-    var bsrc = db.unsafe_ptr()
-    var x = dx.unsafe_ptr() if run.gather_a else da.unsafe_ptr()
-    var b = dbp.unsafe_ptr() if run.gather_b else (db.unsafe_ptr() if WEIGHTED else x)
-    var y = dyp.unsafe_ptr() if run.scatter else dy.unsafe_ptr()
-    var sg = dsg.unsafe_ptr()
-    var pm = dpm.unsafe_ptr()
-    var pi = dpi.unsafe_ptr()
-    var ps = dps.unsafe_ptr()
-    var pn = dpn.unsafe_ptr()
-    var pw = dpw.unsafe_ptr()
-    var lm = dlm.unsafe_ptr()
-    var lt = dlt.unsafe_ptr()
-    var w = dw.unsafe_ptr()
+    # every pointer as an any-origin word (x/fp_dev.mojo's form): x is a's buffer and b is x's when nothing is gathered,
+    # and one buffer under two typed origins in one launch is refused as a mutable alias
+    var a: LseF = da.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var bsrc: LseF = db.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var x: LseF = a
+    if run.gather_a:
+        x = dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var b: LseF = x
+    comptime if WEIGHTED:
+        b = bsrc
+    if run.gather_b:
+        b = dbp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var y_out: LseF = dy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var y: LseF = y_out
+    if run.scatter:
+        y = dyp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var sg: LseF = dsg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pm: LseF = dpm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pi: LseI = dpi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ps: LseF = dps.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pn: LseI = dpn.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pw: LseI = dpw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var lm: LseF = dlm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var lt: LseF = dlt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var w: LseW = dw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if run.gather_a:
         _launch[LSE_ST_GATHER_A, OP, WEIGHTED](ctx, n, a, bsrc, x, b, y, sg, pm, pi, ps, pn, pw, lm, lt, w)
     comptime if WEIGHTED:
@@ -491,7 +501,7 @@ def lse_run_device[OP: Int, WEIGHTED: Bool](mut run: LseRun) raises:
         _launch[LSE_ST_LINE, OP, WEIGHTED](ctx, lines, a, bsrc, x, b, y, sg, pm, pi, ps, pn, pw, lm, lt, w)
     if run.scatter:
         # x of the scatter is the planned output, y the output in x's layout
-        _launch[LSE_ST_SCATTER, OP, WEIGHTED](ctx, n, a, bsrc, y, b, dy.unsafe_ptr(), sg, pm, pi, ps, pn, pw, lm, lt,
+        _launch[LSE_ST_SCATTER, OP, WEIGHTED](ctx, n, a, bsrc, y, b, y_out, sg, pm, pi, ps, pn, pw, lm, lt,
                                               w)
     if out_count > 0:
         ctx.enqueue_copy(dst_ptr=_addr_f(run.y), src_buf=dy)

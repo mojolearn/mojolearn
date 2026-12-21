@@ -31,7 +31,8 @@ or a tuple of ints the axes named (negative from the end; an axis out of range o
 words); `b` broadcasts with `a` (numpy's rule; shapes that do not broadcast are refused in SciPy's words) and its zeros remove
 their elements from the shifted sum (where the result is infinite, SciPy's plain-sum fallback makes a zero weight at
 +inf or NaN a NaN result: core/lse_line.mojo `lse_settle_products`); an empty reduction is -inf (sign 0) for
-logsumexp and refused in numpy's words for softmax / log_softmax (their amax), which take a scalar as it is. The FP32 difference: the computation and the result are float32 (SciPy computes in the
+logsumexp and refused in numpy's words for softmax / log_softmax (their amax), which take a scalar as it is.
+The FP32 difference: the computation and the result are float32 (SciPy computes in the
 input's float dtype, float64 for float64 input); the docstrings say so.
 
 CARE: everything here runs once per call (the shapes, the axes, at most eight words each, the run's words, the fields);
