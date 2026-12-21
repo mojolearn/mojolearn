@@ -1,0 +1,11 @@
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -1735,7 +1735,7 @@
+     cols) of a matrix or (count,) of a vector. Rank words, once per such value."""
+     if len(value.shape) > 0:
+         for k in range(len(value.shape)):  # small-loop(the axes of one array value: at most eight)
+-            sink.words.append(Float64(value.shape[k]))
++            sink.words.append(Float64(value.shape[len(value.shape) - 1 - k]))  # SABOTAGE w560-shape-tail: the extents reversed
+     elif schema_value_rank(value) == 2:
+         sink.words.append(Float64(count // value.cols))
+         sink.words.append(Float64(value.cols))

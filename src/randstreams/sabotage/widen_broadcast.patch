@@ -1,0 +1,11 @@
+--- a/randstreams/stream_member.mojo
++++ b/randstreams/stream_member.mojo
+@@ -984,7 +984,7 @@
+     var stride = List[Int](length=max(r, 1), fill=0)
+     var run = 1
+     for k in range(pr - 1, -1, -1):  # driver-loop: over the parameter's rank (at most eight)
+-        if pdims[k] != 1:
++        if pdims[k] != 0:  # SABOTAGE randstreams-widen: an extent of 1 advances (no broadcast along it)
+             stride[r - pr + k] = run
+         run *= pdims[k]
+     var out = List[Float32](unsafe_uninit_length=max(n * width, 1))

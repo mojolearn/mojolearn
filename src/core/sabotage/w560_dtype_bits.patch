@@ -1,0 +1,11 @@
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -1814,7 +1814,7 @@
+         if p.dtype_word >= 0:
+             var dtype = schema_value_dtype(value)
+             _put_at(sink, p.dtype_word, Float64(dtype))
+-            bits = _dtype_is_integer(dtype)
++            bits = False  # SABOTAGE w560-dtype-bits: an integer array's elements as float64 words where its row reads int64 bits
+         if p.rank_word >= 0:
+             _put_at(sink, p.rank_word, Float64(schema_value_rank(value)))
+         if lends:
