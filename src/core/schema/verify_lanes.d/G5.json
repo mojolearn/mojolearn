@@ -1049,8 +1049,8 @@
      "estimator": "DBSCAN", "construct": {"eps": 2.0, "min_samples": 2, "metric": "precomputed"}, "fixture": "square"},
 
     {"lane": "identity.x-cluster-hdbscan-epsilon", "old_case": "cluster.py:x-cluster-hdbscan-epsilon", "profile": "identity",
-     "note": "HDBSCAN(min_cluster_size=3, cluster_selection_epsilon=1.0, prediction_data=True): the epsilon search merging clusters below the threshold (eom); labels_ and probabilities_ digested.",
-     "estimator": "HDBSCAN", "construct": {"min_cluster_size": 3, "cluster_selection_epsilon": 1.0, "prediction_data": true}, "fixture": "shared"},
+     "note": "HDBSCAN(min_cluster_size=3, cluster_selection_epsilon=1.0, prediction_data=True): the epsilon search merging clusters below the threshold (eom); labels_ and probabilities_ digested; store_centers='both' (lane w520-s3a: scikit-learn's centroids_ and medoids_, in this existing lane's digest).",
+     "estimator": "HDBSCAN", "construct": {"min_cluster_size": 3, "cluster_selection_epsilon": 1.0, "prediction_data": true, "store_centers": "both"}, "fixture": "shared"},
 
     {"lane": "identity.x-cluster-hdbscan-epsilon.leaf", "old_case": "cluster.py:x-cluster-hdbscan-epsilon (leaf allow_single_cluster arm)", "profile": "identity",
      "note": "HDBSCAN(min_cluster_size=3, min_samples=2, cluster_selection_method='leaf', allow_single_cluster=True, cluster_selection_epsilon=1.0): the walk's root arm and the labelling's epsilon branch; labels_ digested.",

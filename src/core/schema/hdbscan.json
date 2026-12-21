@@ -11,7 +11,7 @@
       "role": "clusterer",
       "doc": "Hierarchical density-based clustering (HDBSCAN).",
       "signature": ["min_cluster_size", "min_samples", "cluster_selection_epsilon", "max_cluster_size", "metric", "metric_params", "alpha", "algorithm", "leaf_size", "n_jobs", "cluster_selection_method", "allow_single_cluster", "store_centers", "copy", "*", "prediction_data", "numeric_mode", "device"],
-      "words": 11,
+      "words": 12,
       "fixed": {"0": 0.0},
       "derived_words": {"10": {"any_not_none": ["device"]}},
       "params": [
@@ -182,12 +182,14 @@
         },
         {
           "name": "store_centers",
-          "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-          "refuse_text": "NotImplementedError: mojolearn HDBSCAN: store_centers is not implemented (centroids_ and medoids_ are not computed); only None is taken",
-          "kind_texts": ["", "", "", "", ""],
+          "type": "enum", "default": null, "pack": {"word": 11},
+          "spellings": {"centroid": 1, "medoid": 2, "both": 3},
+          "enum_text": "ValueError: The 'store_centers' parameter of HDBSCAN must be a str among {'both', 'centroid', 'medoid'} or None. Got {repr} instead.",
+          "kind_texts": ["ValueError: The 'store_centers' parameter of HDBSCAN must be a str among {'both', 'centroid', 'medoid'} or None. Got {repr} instead.", "ValueError: The 'store_centers' parameter of HDBSCAN must be a str among {'both', 'centroid', 'medoid'} or None. Got {repr} instead.", "ValueError: The 'store_centers' parameter of HDBSCAN must be a str among {'both', 'centroid', 'medoid'} or None. Got {repr} instead.", "", ""],
           "stage": "fit_data",
           "value": "str|None",
-          "doc": "Only None is taken: centroids_ and medoids_ are not computed."
+          "doc": "Which cluster centers the fit keeps: 'centroid' (centroids_: each cluster's mean weighted by probabilities_), 'medoid' (medoids_: the point of each cluster with the smallest probability-weighted sum of distances to its points), 'both', or None (neither).",
+          "note": "lane w520-s3a (2026-12-20): scikit-learn 1.9.1's store_centers (sklearn/cluster/_hdbscan/hdbscan.py:923 _weighted_cluster_center), NEW word 11 of the C form; computed once per fit by hdbscan/impl/centers.mojo (device kernels on a GPU column, the same bodies on the host column)"
         },
         {
           "name": "copy",
@@ -258,6 +260,8 @@
         {"name": "labels_", "block": "FAMILY+6", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training point, or -1 for noise."},
         {"name": "core_distances_", "block": "FAMILY+7", "shape": "[n]", "dtype": "F32", "doc": "Distance from each point to its min_samples-th nearest neighbor."},
         {"name": "probabilities_", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "doc": "Strength of each point's membership in its cluster, 0 for noise."},
+        {"name": "centroids_", "block": "FAMILY+15", "shape": "[k,d]", "dtype": "F32", "note": "lane w520-s3a: with store_centers 'centroid' or 'both' only (else AttributeError, as scikit-learn sets it only then)", "doc": "Each cluster's mean, weighted by probabilities_, (n_clusters, n_features) (with store_centers='centroid' or 'both')."},
+        {"name": "medoids_", "block": "FAMILY+16", "shape": "[k,d]", "dtype": "F32", "note": "lane w520-s3a: with store_centers 'medoid' or 'both' only (else AttributeError)", "doc": "Each cluster's medoid: its point with the smallest probability-weighted sum of euclidean distances to the cluster's points, (n_clusters, n_features) (with store_centers='medoid' or 'both')."},
         {"name": "n_clusters_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of clusters found."},
         {"name": "n_outliers_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of noise points.", "note": "the door's PACK: n_outliers_ = info[1] of the fit (old door hdbscan_fit_boundary_pack; SCALARS = [n_clusters, info[0..4]])"},
         {"name": "n_boruvka_rounds_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of Boruvka rounds the minimum spanning tree took.", "note": "old door hdbscan_fit_boundary_pack"},

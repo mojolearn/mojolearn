@@ -12,11 +12,14 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
 comptime HDBSCAN_FIT_ABI = "mojolearn.hdbscan_fit.native.v1"
-comptime HDBSCAN_FIT_COUNT = 4
+comptime HDBSCAN_FIT_COUNT = 5
 comptime HDBSCAN_FIT_MODE = 0
 comptime HDBSCAN_FIT_HOST = 1
 comptime HDBSCAN_FIT_RUN = 2
 comptime HDBSCAN_FIT_PREDICTION = 3
+#: lane w520-s3a: store_centers' centroids_ / medoids_ (hdbscan/impl/centers.mojo): a [x, labels, probabilities,
+#: centroids out (k x d f32; 0 none), medoids out (k x d f32; 0 none)] i [rows, features, clusters]
+comptime HDBSCAN_FIT_CENTERS = 4
 
 
 @fieldwise_init
@@ -201,3 +204,13 @@ struct HdbscanFitDriver(Copyable, Movable):
         var answer = native_descriptor_call_fixed(self.entry, HDBSCAN_FIT_PREDICTION, a, p, f)
         _ = plan
         return answer
+
+
+def hdbscan_centers_call(entry: NativeDescriptorCall, x: Int, labels: Int, probabilities: Int, rows: Int,
+                         features: Int, clusters: Int, centroids: Int, medoids: Int) raises:
+    """lane w520-s3a: HDBSCAN_FIT_CENTERS through the fit entry of the state's column (one call per fit with
+    store_centers): the k x d centroids and / or medoids into the caller's float32 words (0: not asked)."""
+    var a: Array[Int, 5] = [x, labels, probabilities, centroids, medoids]
+    var p: Array[Int, 3] = [rows, features, clusters]
+    var f: Array[Float64, 0] = []
+    _ = native_descriptor_call_fixed(entry, HDBSCAN_FIT_CENTERS, a, p, f)
