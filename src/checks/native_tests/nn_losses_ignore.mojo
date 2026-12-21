@@ -23,7 +23,7 @@ from std.testing import TestSuite
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
-from sequence.ops import FP, Args
+from sequence.ops import FP, Args, dummy_ptr
 from autograd.tape import Tape, Tensor
 from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM
 from autograd.model_blocks import ModelRules
@@ -164,8 +164,18 @@ def _tape_case[E: Exec](mut ex: E, which: Int, reduction: Int, p: Int) raises ->
     var loss: Tensor
     if which == 2:
         loss = nn_multi_margin_loss(tape, ex, zt, yt, Float32(0.5), p, reduction)
+    elif which == 0:
+        # lane w600a (merging w601a): the masked cross_entropy of a compiled fit is the one class-code body,
+        # Tape.cross_entropy_classes, on the (rows, 1) codes with the ignored row's code -1 (autograd/model.mojo
+        # model_loss); nn_masked_class_loss is nll's
+        var codes = List[Float32](capacity=_B)
+        for r in range(_B):  # small-loop(fixture rows)
+            codes.append(Float32(t[r]))
+        var ct = tape.tensor(ex, codes, _B, 1, False)
+        loss = tape.cross_entropy_classes(ex, zt, ct, 1 if reduction == REDUCTION_SUM else 0, True, -1, False,
+                                          dummy_ptr(), 0)
     else:
-        loss = nn_masked_class_loss(tape, ex, which == 1, reduction, zt, yt)
+        loss = nn_masked_class_loss(tape, ex, True, reduction, zt, yt)
     tape.backward_scalar_with_rules(ex, loss, ModelRules())
     var words = tape.values(ex, loss)
     var g = tape.gradients(ex, zt)

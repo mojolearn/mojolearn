@@ -9,7 +9,7 @@ import Mojolearn.Runtime
 namespace Mojolearn
 
 /-- The hash of the estimator schema these files were generated from: the loaded library must have been built from the same (checked when it loads). -/
-def schemaHash : UInt64 := 450320761679305123
+def schemaHash : UInt64 := 714838624908506596
 
 /-- The C interface version these files were generated for. -/
 def abiVersion : Nat := 15
@@ -192,6 +192,13 @@ end Mojolearn.Models.Safetensors
 
 namespace Mojolearn.Resample
 
+/-- Integrands accepted by monte_carlo_integrate, with their codes. -/
+def INTEGRANDS : Array (String × Int64) := #[("const", 0), ("sum", 1), ("product", 2)]
+
+end Mojolearn.Resample
+
+namespace Mojolearn.Stats
+
 /-- Statistic names accepted by bootstrap and permutation_test, with their integer codes. -/
 def STATISTICS : Array (String × Int64) := #[("mean", 0), ("std", 1), ("quantile", 2), ("pearson", 3), ("diff_means", 4), ("trimmed_mean", 5)]
 
@@ -201,7 +208,4 @@ def METHODS : Array (String × Int64) := #[("percentile", 0), ("basic", 1), ("bc
 /-- Alternative hypotheses accepted by bootstrap and permutation_test, with their codes. -/
 def ALTERNATIVES : Array (String × Int64) := #[("two-sided", 0), ("less", 1), ("greater", 2)]
 
-/-- Integrands accepted by monte_carlo_integrate, with their codes. -/
-def INTEGRANDS : Array (String × Int64) := #[("const", 0), ("sum", 1), ("product", 2)]
-
-end Mojolearn.Resample
+end Mojolearn.Stats

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 466
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 450320761679305123LL
+#define MOJOLEARN_SCHEMA_HASH 714838624908506596LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -9299,11 +9299,11 @@
  *   mae                MOJOLEARN_OP_PREDICT query 126 admit (, *, prediction=null, *, target=null, *, reduction="mean", *, weight=null) -> (result tensor)
  *   huber              MOJOLEARN_OP_PREDICT query 127 admit (, *, prediction=null, *, target=null, *, delta=1.0, *, reduction="mean", *, weight=null) -> (result tensor)
  *   bce_with_logits    MOJOLEARN_OP_PREDICT query 128 admit (, *, logits=null, *, target=null, *, reduction="mean", *, weight=null) -> (result tensor)
- *   cross_entropy      MOJOLEARN_OP_PREDICT query 129 admit (, *, logits=null, *, codes=null, *, reduction="mean", *, weight=null, *, probabilities=false, *, ignore_index=null, *, label_smoothing=0.0, *, class_weight=null) -> (result tensor)
+ *   cross_entropy      MOJOLEARN_OP_PREDICT query 129 admit (, *, input=null, *, target=null, *, weight=null, *, size_average=null, *, ignore_index=-100, *, reduce=null, *, reduction="mean", *, label_smoothing=0.0, *, probabilities=false, *, position_weight=null) -> (result tensor)
  *   accuracy           MOJOLEARN_OP_PREDICT query 130 admit (, *, y_true=null, *, prediction=null) -> (value scalar)
  *   log_loss           MOJOLEARN_OP_PREDICT query 131 admit (, *, y_true=null, *, probability=null) -> (value scalar)
  *   roc_auc            MOJOLEARN_OP_PREDICT query 132 admit (, *, y_true=null, *, scores=null) -> (value scalar)
- *   backward           MOJOLEARN_OP_PREDICT query 33 admit (, *, loss=null, *, accumulate=false, *, create_graph=false) -> ()
+ *   backward           MOJOLEARN_OP_PREDICT query 33 admit (, *, loss=null, *, create_graph=false) -> ()
  *   grad               MOJOLEARN_OP_PREDICT query 25 admit (, *, h=null) -> (array F32)
  *   grad_tensor        MOJOLEARN_OP_PREDICT query 34 admit (, *, h=null) -> (result tensor)
  *   vjp                MOJOLEARN_OP_PREDICT query 35 admit (, *, output=null, *, inputs=null, *, v=null, *, create_graph=false) -> (gradients tensors)
@@ -9321,7 +9321,7 @@
  *   save_state         MOJOLEARN_OP_PREDICT query 29 admit (, *, path=null, *, params=null, *, optimizer=null, *, seed=0, *, epoch=0, *, step=0) -> ()
  *   load_state         MOJOLEARN_OP_PREDICT query 30 admit (, *, path=null, *, optimizer=null, *, requires_grad=true) -> (params tensors, seed int, epoch int, step int)
  *   load_weights       MOJOLEARN_OP_PREDICT query 20 admit (, *, path=null, *, names=null, *, source=null) -> (handles tensors)
- *   zero_grad          MOJOLEARN_OP_PREDICT query 38 admit () -> ()
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 38 admit (, *, set_to_none=true) -> ()
  *   optimizer          MOJOLEARN_OP_PREDICT query 39 admit (, *, kind="adam", *, lr=0.001, *, momentum=0.0, *, nesterov=false, *, beta1=0.9, *, beta2=0.999, *, eps=1e-08, *, weight_decay=0.0, *, schedule="constant", *, step_size=1, *, gamma=0.1, *, alpha=0.99, *, centered=false, *, lr_decay=0.0, *, initial_accumulator_value=0.0, *, clip_grad_norm=null, *, clip_grad_value=null) -> (optimizer int)
  *   step               MOJOLEARN_OP_PREDICT query 40 admit (, *, optimizer=null, *, params=null) -> ()
  *   scheduler_step     MOJOLEARN_OP_PREDICT query 41 admit (, *, optimizer=null) -> ()

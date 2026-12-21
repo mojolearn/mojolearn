@@ -15,6 +15,26 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`fit_status_`** of `SVC`, `SVR` and `OneClassSVM` is 1 when the solver stopped at `max_iter`, as scikit-learn's.
 - **`optimize.minimize`** answers SciPy's `njev` for L-BFGS-B and SLSQP.
 
+### Neural networks
+
+- **An optimizer given `model.parameters()` trains the model.** `optim.Adam(model.parameters())` (or
+  `named_parameters()`, any of the ten optimizers) steps the `Sequential`'s own parameters in place, as in PyTorch:
+  each `step`, `step_accumulated`, `step_device`, `params_to_host`, `GradScaler.step` or `step_all_reduce` writes the
+  model's own storage (nothing is copied), the next `predict`, `state_dict` or `fit` sees the new weights, and a `fit`
+  or `train_step` in between is seen by the next step. Several optimizers may step one model. Before, the optimizer
+  stepped copies and the model never changed. In every language the same form is the optimizer's construction
+  keyword `module=model`. A bound step takes the gradient as one flat vector in the model's parameter order, as
+  `loss_and_grads` returns it (`loss, g = model.loss_and_grads(X, y); opt.step(g)`); per-tensor gradients are
+  refused. Iterating `parameters()` yields read-only copies taken at the call; a copy given to an optimizer as an
+  array raises instead of being stepped.
+- **`parameters(recurse=True)` and `named_parameters(prefix='', recurse=True, remove_duplicate=True)`** take
+  PyTorch's arguments.
+- **`Sequential.compile(ignore_index=-100)`** shows PyTorch's default (it was `None`, which already meant -100).
+- **`Sequential.compile(weight=...)`** weights the classes of `cross_entropy` and `nll` as PyTorch's `weight`: each
+  sample's loss is scaled by its class's weight and the mean divides by the sum of the weights of the targets that
+  are not ignored. The weights are saved and restored with the model (checkpoints and recipes). Float32 models; a
+  fit with `devices=` refuses them. Bits change only for models compiled with `weight=`.
+
 ### Single-cell front-ends
 
 - **`adapters.single_cell.name_positions`** takes a boolean `mask` (NumPy bool, R logical, Julia `Bool`) as well as

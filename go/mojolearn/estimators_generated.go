@@ -21,7 +21,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 450320761679305123
+const schemaHash int64 = 714838624908506596
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -39053,16 +39053,17 @@ type SessionBceWithLogitsArgs struct {
 	Weight    Opt[int64]  `ml:"weight"`    // One value per element of prediction, or one per row of its (rows, last axis) view, a tensor of this session: each loss is multiplied by its weight, and 'mean' divides the weighted sum by the weights' sum. None weighs every element 1. Default: None.
 }
 type SessionCrossEntropyArgs struct {
-	Reduction      Opt[string]  `ml:"reduction"`       // How the losses are combined: 'mean' (the default) or 'sum' give a one-element result; 'none' gives the losses themselves, one per element of the input (cross_entropy and nll_loss: one per position). Default: 'mean'.
-	Weight         Opt[int64]   `ml:"weight"`          // One value per position (the logits' leading axes), a tensor of this session: each position's loss is multiplied by its weight, and 'mean' divides the weighted sum by the weights' sum (with class_weight or an ignored code, by the sum over the kept positions of weight times class weight). None weighs every position 1. Default: None.
-	Probabilities  Opt[bool]    `ml:"probabilities"`   // Read codes as class probabilities (soft labels): each position's loss is -sum(codes * log_softmax(logits)) over the classes. Default: False.
-	IgnoreIndex    Opt[int]     `ml:"ignore_index"`    // A class code whose positions add nothing (loss 0, out of the mean's denominator), as torch's ignore_index; any other code outside [0, classes) raises at the session's next read of a value, naming it. None (the default): every code must be a class in [0, classes); any other, torch's -100 included, raises the same way, naming its value and position. Default: None.
+	Weight         Opt[int64]   `ml:"weight"`          // One weight per class (C values), a tensor of this session, torch's weight: each position's loss is scaled by its target's weight, and 'mean' divides by the kept positions' weights (with probabilities, by the positions). None weighs every class 1. Default: None.
+	SizeAverage    Opt[bool]    `ml:"size_average"`    // Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
+	IgnoreIndex    Opt[int]     `ml:"ignore_index"`    // A class whose positions add nothing (loss 0, out of the mean's denominator), torch's -100 by default; every position ignored gives a 'mean' of NaN, as torch. Any other class outside [0, classes) raises at the session's next read of a value, naming it. It applies to class targets only, as torch's (not with probabilities=True). None: every class must be in [0, classes), the fused route of a call without weight or label_smoothing. Default: -100.
+	Reduce         Opt[bool]    `ml:"reduce"`          // Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
+	Reduction      Opt[string]  `ml:"reduction"`       // How the losses are combined: 'mean' (the default) or 'sum' give a one-element result; 'none' gives the losses themselves, one per position. Default: 'mean'.
 	LabelSmoothing Opt[float64] `ml:"label_smoothing"` // Torch's label smoothing in [0, 1]: the target becomes (1 - label_smoothing) times the class (or the given probabilities) plus label_smoothing / classes on every class. Default: 0.0.
-	ClassWeight    Opt[int64]   `ml:"class_weight"`    // One weight per class, a tensor of this session (torch's weight): each position's loss is scaled by its class's weight, and the mean divides by the kept positions' class weights (with probabilities, by the positions). Default: None.
+	Probabilities  Opt[bool]    `ml:"probabilities"`   // Read target as class probabilities (soft labels) of the input's shape: each position's loss is -sum(target * log_softmax(input)) over the classes (torch reads a floating target of the input's shape so). Default: False.
+	PositionWeight Opt[int64]   `ml:"position_weight"` // Mojolearn's per-position weight (the input's leading axes), a tensor of this session: each position's loss is multiplied by its weight, and 'mean' divides the weighted sum by the sum over the kept positions of position_weight times the class weight. None weighs every position 1. Default: None.
 }
 type SessionBackwardArgs struct {
-	Accumulate  Opt[bool] `ml:"accumulate"`   // Add the new gradients to the stored ones (gradient accumulation over several backwards); False replaces them. Not with create_graph=True. Default: False.
-	CreateGraph Opt[bool] `ml:"create_graph"` // Record the backward itself, so the gradients (from grad_tensor) can be differentiated again; not with accumulate=True. Default: False.
+	CreateGraph Opt[bool] `ml:"create_graph"` // Record the backward itself, so the gradients (from grad_tensor) can be differentiated again; they replace the stored gradients (torch's create_graph=True adds them to .grad: call zero_grad first to have the same values). Default: False.
 }
 type SessionVjpArgs struct {
 	CreateGraph Opt[bool] `ml:"create_graph"` // Record the product, so the gradients can be differentiated again. Default: False.
@@ -39104,6 +39105,9 @@ type SessionLoadStateArgs struct {
 }
 type SessionLoadWeightsArgs struct {
 	Source Opt[string] `ml:"source"` // The source's format: 'safetensors' (a path only) or 'torch' (a mapping only); None takes 'safetensors' for a path and 'torch' for a mapping. Default: None.
+}
+type SessionZeroGradArgs struct {
+	SetToNone Opt[bool] `ml:"set_to_none"` // True (torch's default): forget the gradients, so reading one (grad, grad_tensor) raises until the next backward reaches it, where torch's .grad reads None. False: set them to zeros, so grad reads zeros, as torch's .grad does after zero_grad(set_to_none=False). Default: True.
 }
 type SessionOptimizerArgs struct {
 	Kind                    Opt[string]  `ml:"kind"`                      // The optimizer: 'sgd', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lion', 'adamax' or 'nadam', as torch.optim names them; any other name raises. Default: 'adam'.
@@ -41401,15 +41405,15 @@ func (e *Session) Index(x int64, indices []int64, opts ...CallOption) (int64, er
 
 var sessionLinearMethod = &methodInfo{name: "linear", op: opPredict, fitOutput: 0, query: 99, takesY: false, noX: true, result: false, args: argsOf[SessionLinearArgs]}
 
-// Linear: x @ weight + bias over the last axis, followed by the named `activation` when one is
-// given. `weight` is (inputs, outputs), the transpose of torch.nn.Linear's weight, and `bias` an
-// optional (1, outputs) tensor; an (..., inputs) x gives an (..., outputs) result. Returns a new
-// tensor.
+// Linear: x @ weight.T + bias over the last axis, as torch.nn.functional.linear, followed by the
+// named `activation` when one is given. `weight` is (outputs, inputs), torch.nn.Linear's weight
+// layout, and `bias` an optional (1, outputs) tensor; an (..., inputs) x gives an (..., outputs)
+// result. Returns a new tensor.
 //
 // Keyword options (Keyword(name, value)):
 //   - x: The input tensor, a tensor of this session (required).
-//   - weight: The weight, an (inputs, outputs) tensor of this session: the transpose of
-//     torch.nn.Linear's weight (required).
+//   - weight: The weight, an (outputs, inputs) tensor of this session, torch.nn.Linear's weight
+//     layout. A weight of another shape raises (required).
 //   - bias: An optional bias tensor of this session, added to the result; None adds none (default
 //     None).
 //   - activation: The activation applied to the result: None (none), 'relu', 'sigmoid', 'tanh' or
@@ -42239,49 +42243,55 @@ func (e *Session) BceWithLogits(logits int64, target int64, opts ...CallOption) 
 
 var sessionCrossEntropyMethod = &methodInfo{name: "cross_entropy", op: opPredict, fitOutput: 0, query: 129, takesY: false, noX: true, result: false, args: argsOf[SessionCrossEntropyArgs]}
 
-// CrossEntropy: The softmax cross-entropy of `logits` (rows of class scores) against the class
-// `codes`, or against class probabilities with `probabilities=True`, reduced by `reduction`, with
-// torch's `class_weight` (its weight), `ignore_index` and `label_smoothing`. With `weight` (one
-// value per position) the mean is sum(weight * loss) / sum(weight * class weight of the target).
-// Returns a new (1, 1) tensor, or with reduction='none' one loss per position in the shape of the
-// logits' leading axes.
+// CrossEntropy: The softmax cross-entropy of `input` (rows of class scores) against the classes
+// `target`, or against class probabilities with `probabilities=True`, reduced by `reduction`, as
+// torch.nn.functional.cross_entropy, with its per-class `weight`, `ignore_index` (-100 by default)
+// and `label_smoothing`: an ignored target adds no loss and no gradient and is left out of the
+// mean, which divides by the kept targets' weights; with every target ignored the mean is NaN, as
+// torch. Mojolearn's keyword-only `position_weight` (one value per position) makes the mean
+// sum(position_weight * loss) / sum(position_weight * weight of the target). Returns a new (1, 1)
+// tensor, or with reduction='none' one loss per position in the shape of the input's leading axes.
 //
 // Keyword options (Keyword(name, value)):
-//   - logits: The class scores, a (..., classes) tensor of this session: one row of scores per
+//   - input: The class scores, a (..., classes) tensor of this session: one row of scores per
 //     position of the leading axes (required).
-//   - codes: The class of each position as a float class index, one per row of logits ((rows, 1)
-//     for (rows, classes) logits); with probabilities=True, a target distribution with the logits'
-//     shape instead. A code that is not a class in [0, classes) and not ignore_index is never used;
-//     the session's next read of a value (numpy, item, grad) raises, naming its value and position
-//     (required).
+//   - target: The class of each position, one per row of input ((rows, 1) or (rows,) for (rows,
+//     classes) scores): a float class index or Session.ids; with probabilities=True, a target
+//     distribution with the input's shape instead. A class that is not in [0, classes) and not
+//     ignore_index is never used; the session's next read of a value (numpy, item, grad) raises,
+//     naming its value and position (required).
+//   - weight: One weight per class (C values), a tensor of this session, torch's weight: each
+//     position's loss is scaled by its target's weight, and 'mean' divides by the kept positions'
+//     weights (with probabilities, by the positions). None weighs every class 1 (default None).
+//   - size_average: Must be None: torch's deprecated alias for reduction; give reduction (default
+//     None).
+//   - ignore_index: A class whose positions add nothing (loss 0, out of the mean's denominator),
+//     torch's -100 by default; every position ignored gives a 'mean' of NaN, as torch. Any other
+//     class outside [0, classes) raises at the session's next read of a value, naming it. It
+//     applies to class targets only, as torch's (not with probabilities=True). None: every class
+//     must be in [0, classes), the fused route of a call without weight or label_smoothing (default
+//     -100).
+//   - reduce: Must be None: torch's deprecated alias for reduction; give reduction (default None).
 //   - reduction: How the losses are combined: 'mean' (the default) or 'sum' give a one-element
-//     result; 'none' gives the losses themselves, one per element of the input (cross_entropy and
-//     nll_loss: one per position) (default 'mean').
-//   - weight: One value per position (the logits' leading axes), a tensor of this session: each
-//     position's loss is multiplied by its weight, and 'mean' divides the weighted sum by the
-//     weights' sum (with class_weight or an ignored code, by the sum over the kept positions of
-//     weight times class weight). None weighs every position 1 (default None).
-//   - probabilities: Read codes as class probabilities (soft labels): each position's loss is
-//     -sum(codes * log_softmax(logits)) over the classes (default False).
-//   - ignore_index: A class code whose positions add nothing (loss 0, out of the mean's
-//     denominator), as torch's ignore_index; any other code outside [0, classes) raises at the
-//     session's next read of a value, naming it. None (the default): every code must be a class in
-//     [0, classes); any other, torch's -100 included, raises the same way, naming its value and
-//     position (default None).
+//     result; 'none' gives the losses themselves, one per position (default 'mean').
 //   - label_smoothing: Torch's label smoothing in [0, 1]: the target becomes (1 - label_smoothing)
 //     times the class (or the given probabilities) plus label_smoothing / classes on every class
 //     (default 0.0).
-//   - class_weight: One weight per class, a tensor of this session (torch's weight): each
-//     position's loss is scaled by its class's weight, and the mean divides by the kept positions'
-//     class weights (with probabilities, by the positions) (default None).
+//   - probabilities: Read target as class probabilities (soft labels) of the input's shape: each
+//     position's loss is -sum(target * log_softmax(input)) over the classes (torch reads a floating
+//     target of the input's shape so) (default False).
+//   - position_weight: Mojolearn's per-position weight (the input's leading axes), a tensor of this
+//     session: each position's loss is multiplied by its weight, and 'mean' divides the weighted
+//     sum by the sum over the kept positions of position_weight times the class weight. None weighs
+//     every position 1 (default None).
 //
 // Outputs:
 //   - result: The new tensor, held by this session.
 //
 // CrossEntropy runs the Python method cross_entropy (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionCrossEntropyArgs{...}), or Arg(name, v) by name; it returns result (tensor).
-func (e *Session) CrossEntropy(logits int64, codes int64, opts ...CallOption) (int64, error) {
+func (e *Session) CrossEntropy(input int64, target int64, opts ...CallOption) (int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(sessionCrossEntropyMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("logits", Int(logits)), Keyword("codes", Int(codes))}, opts...))
+	r, err := modelOf(e).callAdmit(sessionCrossEntropyMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("input", Int(input)), Keyword("target", Int(target))}, opts...))
 	if err != nil {
 		return 0, err
 	}
@@ -42359,15 +42369,18 @@ func (e *Session) RocAuc(yTrue int64, scores int64, opts ...CallOption) (float64
 var sessionBackwardMethod = &methodInfo{name: "backward", op: opPredict, fitOutput: 0, query: 33, takesY: false, noX: true, result: false, args: argsOf[SessionBackwardArgs]}
 
 // Backward: Backpropagate from the scalar tensor `loss`: the gradient of every tensor that requires
-// one is computed and stored (added to the stored gradient with `accumulate=True`, else replacing
-// it); with `create_graph=True` the backward itself is recorded so it can be differentiated again.
+// one is computed and ADDED to its stored gradient, as torch's backward accumulates into .grad;
+// `zero_grad` clears the stored gradients, so a training loop calls it before each backward as with
+// torch. `reset` also clears them: it drops the graph and each uploaded tensor starts the next
+// graph with no gradient (torch's tensors keep .grad until zero_grad). With `create_graph=True` the
+// backward itself is recorded so it can be differentiated again; its gradients replace the stored
+// ones (the session's form of torch.autograd.grad).
 //
 // Keyword options (Keyword(name, value)):
 //   - loss: The scalar to differentiate, a (1, 1) tensor of this recording session (required).
-//   - accumulate: Add the new gradients to the stored ones (gradient accumulation over several
-//     backwards); False replaces them. Not with create_graph=True (default False).
 //   - create_graph: Record the backward itself, so the gradients (from grad_tensor) can be
-//     differentiated again; not with accumulate=True (default False).
+//     differentiated again; they replace the stored gradients (torch's create_graph=True adds them
+//     to .grad: call zero_grad first to have the same values) (default False).
 //
 // Backward runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionBackwardArgs{...}), or Arg(name, v) by name.
 func (e *Session) Backward(loss int64, opts ...CallOption) error {
@@ -42805,11 +42818,18 @@ func (e *Session) LoadWeights(path string, names [][]string, opts ...CallOption)
 	return modelOf(e).callAdmit(sessionLoadWeightsMethod, arrs_, keys_, []admitOut{{kind: "tensors"}}, append([]CallOption{Keyword("path", Str(path)), Keyword("names", TupleTexts(names...))}, opts...))
 }
 
-var sessionZeroGradMethod = &methodInfo{name: "zero_grad", op: opPredict, fitOutput: 0, query: 38, takesY: false, noX: true, result: false}
+var sessionZeroGradMethod = &methodInfo{name: "zero_grad", op: opPredict, fitOutput: 0, query: 38, takesY: false, noX: true, result: false, args: argsOf[SessionZeroGradArgs]}
 
-// ZeroGrad: Set every stored gradient of the session to zero.
+// ZeroGrad: Clear every stored gradient of the session, as torch's zero_grad: the next backward
+// starts each from zero.
 //
-// ZeroGrad runs the Python method zero_grad (a typed core admission: the values in Python's order, checked by the core).
+// Keyword options (Keyword(name, value)):
+//   - set_to_none: True (torch's default): forget the gradients, so reading one (grad, grad_tensor)
+//     raises until the next backward reaches it, where torch's .grad reads None. False: set them to
+//     zeros, so grad reads zeros, as torch's .grad does after zero_grad(set_to_none=False) (default
+//     True).
+//
+// ZeroGrad runs the Python method zero_grad (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionZeroGradArgs{...}), or Arg(name, v) by name.
 func (e *Session) ZeroGrad(opts ...CallOption) error {
 	arrs_, keys_ := []Array{}, []string(nil)
 	_, err := modelOf(e).callAdmit(sessionZeroGradMethod, arrs_, keys_, []admitOut{}, opts)
@@ -45443,11 +45463,12 @@ func (e *Session) Mish(input int64, opts ...CallOption) (int64, error) {
 var sessionMultiheadAttentionMethod = &methodInfo{name: "multihead_attention", op: opPredict, fitOutput: 0, query: 1165, takesY: false, noX: true, result: false, args: argsOf[SessionMultiheadAttentionArgs]}
 
 // MultiheadAttention: Multi-head attention as torch.nn.MultiheadAttention with batch_first=True:
-// `query`, `key` and `value` projected by `in_proj_weight` and `in_proj_bias` (the (in, out) layout
-// of `linear`, the transpose of torch's), attention per head with an optional `attn_mask`, causal
-// mask (`is_causal`) and key padding (`key_lengths`), any of them together, dropout `dropout_p`
-// while training, and the output projection. `value` may be another tensor than `key`, of the key's
-// shape (query itself is the key for self-attention). Returns a new (batch, L, embed_dim) tensor.
+// `query`, `key` and `value` projected by `in_proj_weight` and `in_proj_bias` (torch's layouts: a
+// torch module's in_proj_weight and out_proj.weight are given as they are), attention per head with
+// an optional `attn_mask`, causal mask (`is_causal`) and key padding (`key_lengths`), any of them
+// together, dropout `dropout_p` while training, and the output projection. `value` may be another
+// tensor than `key`, of the key's shape (query itself is the key for self-attention). Returns a new
+// (batch, L, embed_dim) tensor.
 //
 // Keyword options (Keyword(name, value)):
 //   - query: The queries, a (batch, L, embed_dim) tensor of this session (required).
@@ -45455,16 +45476,18 @@ var sessionMultiheadAttentionMethod = &methodInfo{name: "multihead_attention", o
 //     cross-attention (required).
 //   - value: The values, usually key itself; another tensor must have the key's shape ((batch, L,
 //     embed_dim) for self-attention, (batch, S, kdim) for cross-attention) and is projected by the
-//     value columns of the same weights (the last embed_dim columns of in_proj_weight, or of the
+//     value rows of the same weights (the last embed_dim rows of in_proj_weight, or of the
 //     key/value weight). A value of another width raises: it needs a projection weight of its own
 //     (required).
 //   - num_heads: The number of heads, at least 1; it must divide embed_dim (required).
-//   - in_proj_weight: Self-attention: one (embed_dim, 3 * embed_dim) tensor with the query, key and
-//     value columns in that order (torch's in_proj_weight transposed); cross-attention: a pair
-//     (query weight (embed_dim, embed_dim), key and value weight (kdim, 2 * embed_dim)) (required).
+//   - in_proj_weight: Self-attention: one (3 * embed_dim, embed_dim) tensor with the query, key and
+//     value rows in that order, torch's in_proj_weight; cross-attention: a pair (query weight
+//     (embed_dim, embed_dim), key and value weight (2 * embed_dim, kdim), the key rows then the
+//     value rows), torch's (out, in) layout (required).
 //   - in_proj_bias: Self-attention: 3 * embed_dim values; cross-attention: a pair of embed_dim and
 //     2 * embed_dim values; None (together with out_proj_bias) for no biases (required).
-//   - out_proj_weight: The output projection, (embed_dim, embed_dim) (required).
+//   - out_proj_weight: The output projection, (embed_dim, embed_dim): torch's out_proj.weight,
+//     (out, in) (required).
 //   - out_proj_bias: The output projection's bias, embed_dim values; None together with
 //     in_proj_bias (required).
 //   - key_lengths: One float length per batch row: keys at or after a row's length are masked out

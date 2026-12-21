@@ -1,0 +1,11 @@
+--- a/autograd/row_ops.mojo
++++ b/autograd/row_ops.mojo
+@@ -225,7 +225,7 @@
+     comptime if WEIGHTED:
+         var w = ld(a.p4, y)
+         st(a.p2, t, mul(term, w))
+-        st(a.p2, rows + t, w)
++        a.p2.unsafe_store(rows + t, Float32(1))  # SABOTAGE w600-class-weight-denominator: the weighted mean over the kept count
+     else:
+         st(a.p2, t, term)
+         a.p2.unsafe_store(rows + t, Float32(1))
