@@ -1,0 +1,13 @@
+diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
+index 29794e9979..d97eec5c28 100644
+--- a/x_cluster/entries.mojo
++++ b/x_cluster/entries.mojo
+@@ -749,7 +749,7 @@ def optics_xi_entry[O: ClusterOps](mut ops: O, reach: List[Float32], ip: List[In
+         pi.append(Int32(ip[4 + n + q]))
+     var slots: List[Int] = [ops.put_i(oi), ops.put(reach), ops.put_i(pi)]
+     var labels = List[Int32]()
+-    var clusters = optics_xi_ops(ops, slots, n, fp[0], ip[1], ip[2], ip[3] != 0, labels)
++    var clusters = optics_xi_ops(ops, slots, n, fp[0], ip[1], ip[2] + 2, ip[3] != 0, labels)  # SABOTAGE coverage-c-optics-xi-min-cluster-size (lane w520-s3a, 2026-12-20)
+     var out = ClusterOut()
+     out.i.append(labels^)
+     out.i.append(clusters^)

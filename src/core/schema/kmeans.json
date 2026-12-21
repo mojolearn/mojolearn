@@ -2,7 +2,7 @@
   "family": "KMEANS",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "bindings/mojolearn/cluster.py KMeans.__init__ (n_clusters=8, init='k-means++', n_init=1, max_iter=300, tol=1e-4, random_state=0, init_centroids=None, metric='euclidean', oversampling_factor=2.0, *, verbose=0, copy_x=True, numeric_mode=None, device=None); bindings/kmeans_native_unpack.mojo:166 `kmeans_fit_init` (init, metric, oversampling_factor) and :229 `kmeans_fit_scalars` (tol, random_state as int(), then the host integers); bindings/kmeans_descriptor_boundary_door.mojo:25 `kmeans_integer`; cluster/kmeans_member.mojo (NEW words; n_clusters >= 1 refused there)",
+  "source": "bindings/mojolearn/cluster.py KMeans.__init__ (n_clusters=8, init='k-means++', n_init=1, max_iter=300, tol=1e-4, random_state=0, init_centroids=None, metric='euclidean', oversampling_factor=2.0, *, verbose=0, copy_x=True, numeric_mode=None, device=None); lane w520-s3 (2026-12-20): scikit-learn 1.9.1 sklearn/cluster/_kmeans.py:1191 KMeans(n_clusters=8, *, init='k-means++', n_init='auto', max_iter=300, tol=1e-4, verbose=0, random_state=None, copy_x=True, algorithm='lloyd'): its signature, keyword-only status, n_init 'auto' and algorithm; metric and oversampling_factor are Mojolearn extensions (cuML's names), keyword-only; bindings/kmeans_native_unpack.mojo:166 `kmeans_fit_init` (init, metric, oversampling_factor) and :229 `kmeans_fit_scalars` (tol, random_state as int(), then the host integers); bindings/kmeans_descriptor_boundary_door.mojo:25 `kmeans_integer`; cluster/kmeans_member.mojo (NEW words; n_clusters >= 1 refused there)",
   "estimators": [
     {
       "name": "KMeans",
@@ -11,17 +11,17 @@
       "doc": "K-means clustering.",
       "signature": [
         "n_clusters",
+        "*",
         "init",
         "n_init",
         "max_iter",
         "tol",
+        "verbose",
         "random_state",
-        "init_centroids",
+        "copy_x",
+        "algorithm",
         "metric",
         "oversampling_factor",
-        "*",
-        "verbose",
-        "copy_x",
         "numeric_mode",
         "device",
          "devices"
@@ -31,26 +31,6 @@
       "params": [
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
-          "name": "init_centroids",
-          "type": "array",
-          "default": null,
-          "pack": {
-            "matrix_words": 8
-          },
-          "read_when": {"param": "init", "codes": [2]},
-          "kind_texts": [
-            "",
-            "",
-            "",
-            "",
-            ""
-          ],
-          "stage": "fit",
-          "value": "array|None",
-          "doc": "Starting centers for `init='array'`.",
-          "note": "Listed BEFORE init (FILE FIX array_into): it refuses no kind, so the door's refusal order is unchanged, and its words 8.. are written before init's array form writes them (an array given AS init is the door's init_centroids: old door kmeans_native_unpack, init_centroids is then not read). Read when init's code is 2: the spelling 'array' or the int code 2 (lane adopt-py: read_when was the spelling only, so init=2 left these words unwritten and the member refused 'explicit KMeans starting centers need their given, rows and columns words'; an array given as init has no code and is not this param's)."
-        },
-        {
           "name": "init",
           "type": "union",
           "default": "k-means++",
@@ -58,13 +38,13 @@
             "matrix_words": 8
           },
           "forms": [
-            {"accept": "spelling", "spellings": {"k-means++": 0, "random": 1, "array": 2},
-             "enum_text": "mojolearn: init must be one of ['array', 'k-means++', 'random'], got {repr}",
+            {"accept": "spelling", "spellings": {"k-means++": 0, "random": 1},
+             "enum_text": "mojolearn: init must be 'k-means++', 'random' or an array of shape (n_clusters, n_features), got {repr}",
              "words": {"1": "code"}},
             {"accept": "int", "words": {"1": "value"}},
             {"accept": "array", "words": {"1": 2}}
           ],
-          "enum_text": "mojolearn: init must be one of ['array', 'k-means++', 'random'], got {repr}",
+          "enum_text": "mojolearn: init must be 'k-means++', 'random' or an array of shape (n_clusters, n_features), got {repr}",
           "kind_texts": [
             "",
             "TypeError: mojolearn core C API: init is a name or an int code, got {repr}",
@@ -74,8 +54,8 @@
           ],
           "stage": "fit",
           "value": "str|array",
-          "doc": "How the starting centers are chosen.",
-          "note": "FILE FIX array_into {code 2, param init_centroids}: a union. A name is its code in word 1 (the form words; the param's matrix_words pack is not written for it), an int is the raw code, an array is code 2 and its centres packed by the param's own pack, matrix_words 8 (C5, as old door member_kmeans_boundary_door `_start_words`). The param-level enum_text is kept: old door kmeans_native_unpack raises SCHEMA_TEXT_KMEANS_INIT_ENUM."
+          "doc": "How the starting centers are chosen: 'k-means++' (seeded k-means++, or k-means|| when oversampling_factor is positive), 'random', or an array of shape (n_clusters, n_features) holding the starting centers, as scikit-learn takes them. A callable is Python code the library cannot run and is refused.",
+          "note": "FILE FIX array_into {code 2}: a union (lane w520-s3, 2026-12-20: the separate init_centroids param and the spelling 'array' were a second way to give the same starting centers and are removed; an array given AS init is the one form, as scikit-learn's). A name is its code in word 1 (the form words; the param's matrix_words pack is not written for it), an int is the raw code, an array is code 2 and its centres packed by the param's own pack, matrix_words 8 (C5, as old door member_kmeans_boundary_door `_start_words`). The param-level enum_text is kept: old door kmeans_native_unpack raises SCHEMA_TEXT_KMEANS_INIT_ENUM."
         },
         {
           "name": "metric",
@@ -142,7 +122,8 @@
           "name": "random_state",
           "type": "number",
           "truncate": true,
-          "default": 0,
+          "default": null,
+          "none": 0,
           "pack": {
             "word_bits": 5
           },
@@ -152,11 +133,12 @@
             "",
             "",
             "ValueError: invalid literal for int() with base 10: {repr}",
-            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+            ""
           ],
           "stage": "fit_xy",
-          "value": "int",
-          "doc": "Seed for the starting centers."
+          "value": "int|None",
+          "doc": "Seed for the starting centers. None (the default) is the fixed seed 0, so an unseeded fit gives the same clusters on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int.",
+          "note": "lane w520-s3 (2026-12-20): default None as scikit-learn's, packed as 0 (AGENTS.md 'Unseeded calls: fits and searches are fixed'); the default fit gives the same words as the old default 0"
         },
         {
           "name": "n_clusters",
@@ -202,21 +184,32 @@
         },
         {
           "name": "n_init",
-          "type": "number",
-          "default": 1,
+          "type": "union",
+          "default": "auto",
           "pack": {
             "word": 2
           },
+          "forms": [
+            {"accept": "spelling", "spellings": {"auto": 0},
+             "enum_text": "ValueError: The 'n_init' parameter of KMeans must be a str among {'auto'} or an int in the range [1, inf). Got {repr} instead."},
+            {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: The 'n_init' parameter of KMeans must be a str among {'auto'} or an int in the range [1, inf). Got {repr} instead."}}
+          ],
+          "when": [
+            {"if": {"param": "@self", "in": ["auto"]}, "words": {"2": 1}},
+            {"if": {"all": [{"param": "@self", "in": ["auto"]}, {"param": "init", "in": ["random"]}]}, "words": {"2": 10}}
+          ],
+          "enum_text": "ValueError: The 'n_init' parameter of KMeans must be a str among {'auto'} or an int in the range [1, inf). Got {repr} instead.",
           "kind_texts": [
             "",
-            "TypeError: 'float' object cannot be interpreted as an integer",
-            "core host: integers expected, not booleans",
-            "TypeError: 'str' object cannot be interpreted as an integer",
-            "TypeError: 'NoneType' object cannot be interpreted as an integer"
+            "ValueError: The 'n_init' parameter of KMeans must be a str among {'auto'} or an int in the range [1, inf). Got {repr} instead.",
+            "ValueError: The 'n_init' parameter of KMeans must be a str among {'auto'} or an int in the range [1, inf). Got {repr} instead.",
+            "ValueError: The 'n_init' parameter of KMeans must be a str among {'auto'} or an int in the range [1, inf). Got {repr} instead.",
+            "ValueError: The 'n_init' parameter of KMeans must be a str among {'auto'} or an int in the range [1, inf). Got {repr} instead."
           ],
           "stage": "fit_xy",
-          "value": "int",
-          "doc": "Number of restarts."
+          "value": "int|str",
+          "doc": "Number of restarts from different starting centers; the run with the lowest inertia is kept. 'auto' (the default, as scikit-learn's) is 10 restarts with init='random' and 1 with init='k-means++' or an array.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's 'auto' (sklearn/cluster/_kmeans.py `_check_params_vs_input`, default_n_init 10 for KMeans), resolved by the two when rules into word 2 once at admission, as MiniBatchKMeans' (xcluster.json); the member reads the count as before. The default changed from 1: a default KMeans(init='random') now runs 10 restarts (bits change for it); init='k-means++' still runs 1."
         },
         {
           "name": "verbose",
@@ -247,6 +240,24 @@
           "stage": "fit",
           "value": "bool",
           "doc": "Accepted for scikit-learn compatibility; ignored."
+        },
+        {
+          "name": "algorithm",
+          "type": "enum",
+          "default": "lloyd",
+          "spellings": {"lloyd": 0, "elkan": 0},
+          "enum_text": "ValueError: The 'algorithm' parameter of KMeans must be a str among {'lloyd', 'elkan'}. Got {repr} instead.",
+          "kind_texts": [
+            "ValueError: The 'algorithm' parameter of KMeans must be a str among {'lloyd', 'elkan'}. Got {repr} instead.",
+            "ValueError: The 'algorithm' parameter of KMeans must be a str among {'lloyd', 'elkan'}. Got {repr} instead.",
+            "ValueError: The 'algorithm' parameter of KMeans must be a str among {'lloyd', 'elkan'}. Got {repr} instead.",
+            "",
+            "ValueError: The 'algorithm' parameter of KMeans must be a str among {'lloyd', 'elkan'}. Got {repr} instead."
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's KMeans algorithm (sklearn/cluster/_kmeans.py:1379), as BisectingKMeans' (xcluster.json): validated, no word; one body"
         },
         {
           "name": "numeric_mode",
@@ -412,5 +423,5 @@
       ]
     }
   ],
-  "stages": "init / init_centroids / metric / oversampling_factor: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct. n_clusters < 1: the member's own refusal (cluster/kmeans_member.mojo NEW: \"ValueError: n_clusters must be at least 1, got <n>\"), which the Python door reaches at its member NEW in fit; the schema states it with the same text so the staged C / Mojo path refuses it at fit_xy, not at construction (lane ADAPTER-GEN); its range is checked after n_init's kind (\"range_after\": the member's NEW comes after the three integers' kind checks, so a call with n_clusters < 1 and a wrongly typed max_iter reports max_iter first on every path, lane CORE-ADMIT). Explicit starting centers (lane fam1-d): init='array' (code 2) or an array given as init takes init_centroids (a float32 n_clusters x features matrix) into NEW words [8] given, [9] rows, [10] columns, then the float32 words two per word (cluster/kmeans_member.mojo NEW, core/cluster_member_words.mojo `member_words_append_f32`, as bindings/member_kmeans_boundary_door.mojo:187 packs them); the member refuses an absent array, a wrong shape and a NaN or infinity in it at its FIT, in the door's words and order (cluster/kmeans_member.mojo `_start_check`)."
+  "stages": "init / metric / oversampling_factor / algorithm: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct. n_clusters < 1: the member's own refusal (cluster/kmeans_member.mojo NEW: \"ValueError: n_clusters must be at least 1, got <n>\"), which the Python door reaches at its member NEW in fit; the schema states it with the same text so the staged C / Mojo path refuses it at fit_xy, not at construction (lane ADAPTER-GEN); its range is checked after n_init's kind (\"range_after\": the member's NEW comes after the three integers' kind checks, so a call with n_clusters < 1 and a wrongly typed max_iter reports max_iter first on every path, lane CORE-ADMIT). Explicit starting centers (lane fam1-d; lane w520-s3 2026-12-20: only as an array given AS init, scikit-learn's one form; init_centroids and the spelling 'array' are removed): the array (a float32 n_clusters x features matrix) goes into NEW words [8] given, [9] rows, [10] columns, then the float32 words two per word (cluster/kmeans_member.mojo NEW, core/cluster_member_words.mojo `member_words_append_f32`, as bindings/member_kmeans_boundary_door.mojo:187 packs them); the member refuses an absent array, a wrong shape and a NaN or infinity in it at its FIT, in the door's words and order (cluster/kmeans_member.mojo `_start_check`)."
 }

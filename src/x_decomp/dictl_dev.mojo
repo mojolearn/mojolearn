@@ -210,9 +210,12 @@ def _mb_rows(n: Int, bs: Int, st: Int) -> Int:
     return (st % nb) * bs
 
 
-def minibatch_loop_dev(mut k: DKit, Xt: DMat, mut D: DMat, a: DlArgs, bs: Int, n_steps: Int) raises -> Int:
+def minibatch_loop_dev(mut k: DKit, Xt: DMat, mut D: DMat, mut A0: DMat, mut B0: DMat, counter: DMat, a: DlArgs,
+                       bs: Int, n_steps: Int) raises -> Int:
     """MiniBatchDictionaryLearning.fit's step loop over Xt (the shuffled
-    rows): D replaced. Returns the number of steps taken (step + 1). The
+    rows): D replaced; A0 (nc x nc), B0 (m x nc) the inner statistics the caller starts (zeros for a fit), replaced
+    by the last step's, and `counter` the device resample count word, advanced (lane w520-s3: kept for partial_fit,
+    scikit-learn's `_A`, `_B`). Returns the number of steps taken (step + 1). The
     steps run on the device DL_CHECK_EVERY at a time, (D, A, B) of each in a
     ring slot and its cost and dictionary-change words in `words`; the host
     then replays the float64 forgetting average and both stop tests over the
@@ -224,13 +227,10 @@ def minibatch_loop_dev(mut k: DKit, Xt: DMat, mut D: DMat, a: DlArgs, bs: Int, n
         return 0
     var K = DL_CHECK_EVERY
     var ystd_all = row_std_dev(k, Xt)
-    var counter = k.zeros(1, 1)
     var ringD = DMat(K * nc, m)
     var ringA = DMat(K * nc, nc)
     var ringB = DMat(K * m, nc)
     var words = DMat(3 * K, 1)
-    var A0 = k.zeros(nc, nc)
-    var B0 = k.zeros(m, nc)
     var ewa = 0.0
     var have_ewa = False
     var ewa_min = 0.0
@@ -291,7 +291,11 @@ def minibatch_loop_dev(mut k: DKit, Xt: DMat, mut D: DMat, a: DlArgs, bs: Int, n
                 break
         st0 = last
     D = k.copy(DMat(rows_of=ringD, row0=(step % K) * nc, rows=nc))
-    _ = ringD^  # keep the ring past its view (see dict_learning_loop_dev)
+    A0 = k.copy(DMat(rows_of=ringA, row0=(step % K) * nc, rows=nc))
+    B0 = k.copy(DMat(rows_of=ringB, row0=(step % K) * m, rows=m))
+    _ = ringD^  # keep the rings past their views (see dict_learning_loop_dev)
+    _ = ringA^
+    _ = ringB^
     return step + 1
 
 
@@ -348,17 +352,75 @@ def dict_learning_dev_run(
 
 
 def minibatch_dev_run(
-    px: F32Ptr, pd: F32Ptr, n: Int, m: Int, nc: Int, bs: Int, n_steps: Int, a: DlArgs
+    px: F32Ptr, pd: F32Ptr, pa: Int, pb: Int, pcounter: Int, n: Int, m: Int, nc: Int, bs: Int, n_steps: Int,
+    a: DlArgs,
 ) raises -> Int:
-    """`minibatch_run` on the resident kit."""
+    """`minibatch_run` on the resident kit (pa, pb, pcounter as there: the fit's inner statistics and resample count
+    out, an address 0 skipping that one)."""
     if nc < 1 or bs < 1 or n * m > 2147483647 or nc * m > 2147483647:
         raise Error("x_decomp: minibatch dict shape out of range")
     var k = DKit()
     var X = k.upload(mat_from(px, n, m))
     var D = k.upload(mat_from(pd, nc, m))
-    var steps = minibatch_loop_dev(k, X, D, a, bs, n_steps)
+    var A = k.zeros(nc, nc)
+    var B = k.zeros(m, nc)
+    var counter = k.zeros(1, 1)
+    var steps = minibatch_loop_dev(k, X, D, A, B, counter, a, bs, n_steps)
     var hd = k.get(D)
+    # the statistics come home only when asked (MiniBatchSparsePCA asks none: no download added to its fit)
+    var ha = k.get(A) if pa != 0 else Mat(1, 1)
+    var hb = k.get(B) if pb != 0 else Mat(1, 1)
+    var hc = k.get(counter) if pcounter != 0 else Mat(1, 1)
     k.sync()
     for i in range(nc * m):
         pd.unsafe_store(i, hd.d[i])
+    _stats_out_dev(ha, hb, hc, pa, pb, pcounter, nc, m)
     return steps
+
+
+def _stats_out_dev(ha: Mat, hb: Mat, hc: Mat, pa: Int, pb: Int, pcounter: Int, nc: Int, m: Int):
+    """The downloaded inner statistics and resample count into the caller's words (an address 0 skips that one)."""
+    if pa != 0:
+        var dst = F32Ptr(unsafe_from_address=pa)
+        for i in range(nc * nc):
+            dst.unsafe_store(i, ha.d[i])
+    if pb != 0:
+        var dst = F32Ptr(unsafe_from_address=pb)
+        for i in range(m * nc):
+            dst.unsafe_store(i, hb.d[i])
+    if pcounter != 0:
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[0] = Int(hc.d[0])
+
+
+def minibatch_partial_dev_run(
+    px: F32Ptr, pd: F32Ptr, pa: F32Ptr, pb: F32Ptr, pcounter: Int, n: Int, m: Int, nc: Int, step: Int, a: DlArgs,
+) raises -> Int:
+    """`minibatch_partial_run` on the resident kit (lane w520-s3, 2026-12-20): ONE `_mb_step` of the whole batch x
+    (rows [0, n)) at step `step` from (d, a, b) into fresh matrices, the cost words not asked; d, a, b and the
+    resample count word read and replaced. Returns 1."""
+    if nc < 1 or n < 1 or n * m > 2147483647 or nc * m > 2147483647 or m * nc > 2147483647:
+        raise Error("x_decomp: minibatch dict shape out of range")
+    var k = DKit()
+    var X = k.upload(mat_from(px, n, m))
+    var D = k.upload(mat_from(pd, nc, m))
+    var A = k.upload(mat_from(pa, nc, nc))
+    var B = k.upload(mat_from(pb, m, nc))
+    var start = Mat(1, 1)
+    start.d[0] = Float32(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[0])
+    var counter = k.upload(start)
+    var ystd = row_std_dev(k, X)
+    var Dn = k.zeros(nc, m)
+    var An = k.zeros(nc, nc)
+    var Bn = k.zeros(m, nc)
+    var words = DMat(3, 1)
+    _mb_step(k, X, ystd, D, A, B, a, 0, n, step, False, counter, Dn, An, Bn, words, 0)
+    var hd = k.get(Dn)
+    var ha = k.get(An)
+    var hb = k.get(Bn)
+    var hc = k.get(counter)
+    k.sync()
+    for i in range(nc * m):
+        pd.unsafe_store(i, hd.d[i])
+    _stats_out_dev(ha, hb, hc, Int(pa), Int(pb), pcounter, nc, m)
+    _ = words^  # the cost words a step not read leaves unwritten, kept past the enqueued step
+    return 1

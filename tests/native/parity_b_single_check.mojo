@@ -351,6 +351,7 @@ def _sc_kw(prediction_data: Bool, precomputed: Bool) -> Kw:
     if precomputed:
         kw.put_text(String("affinity"), String("precomputed"))
     else:
+        kw.put_text(String("affinity"), String("nearest_neighbors"))  # lane w520-s3: the default is scikit-learn's 'rbf'
         kw.put_int(String("n_neighbors"), 8)
     if prediction_data:
         kw.put_bool(String("prediction_data"), True)

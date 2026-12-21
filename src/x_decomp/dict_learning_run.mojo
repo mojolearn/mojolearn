@@ -34,7 +34,7 @@ from std.memory import unsafe_memcpy
 from x_decomp.decomp_kit_run import (
     DKit, DK_SUB, DK_ADD, DK_MUL, DK_DIV, DK_MAXS, DK_MINS, DK_SCALE, DK_SOFT, DK_SQ, DK_SQRT, DK_SELECT,
 )
-from x_decomp.descriptor_schema import XD_DICT_LEARNING, XD_DICT_MINIBATCH
+from x_decomp.descriptor_schema import XD_DICT_LEARNING, XD_DICT_MINIBATCH, XD_DICT_MB_PARTIAL
 
 
 struct EncodeWords(Copyable, Movable):
@@ -309,8 +309,34 @@ struct MiniBatchWords(Copyable, Movable):
         self.tol = tol
 
 
+struct MiniBatchFit(Movable):
+    """A mini-batch dictionary fit (lane w520-s3, 2026-12-20): the dictionary and the steps taken, and with `stats`
+    asked the inner statistics A (nc x nc) and B (m x nc) as host kit matrices and the resample count the fit ends
+    with (scikit-learn's `_A`, `_B`, which `partial_fit` continues from); a, b -1 and counter 0 when not asked."""
+    var d: Int
+    var steps: Int
+    var a: Int
+    var b: Int
+    var counter: Int
+
+    def __init__(out self, d: Int, steps: Int, a: Int, b: Int, counter: Int):
+        self.d = d
+        self.steps = steps
+        self.a = a
+        self.b = b
+        self.counter = counter
+
+
 def dl_minibatch_fit(mut kit: DKit, x: Int, nc: Int, dict_init: Int, words: MiniBatchWords) raises -> Tuple[Int, Int]:
-    # MiniBatchDictionaryLearning.fit's steps on X (n x m): (D, n_steps_).
+    # MiniBatchDictionaryLearning.fit's steps on X (n x m): (D, n_steps_), no inner statistics kept (MiniBatchSparsePCA)
+    var fit = dl_minibatch_fit_stats(kit, x, nc, dict_init, words, False)
+    return (fit.d, fit.steps)
+
+
+def dl_minibatch_start(mut kit: DKit, x: Int, nc: Int, dict_init: Int) raises -> Int:
+    """The starting dictionary (nc x m) of a mini-batch dictionary fit and of a first partial_fit (scikit-learn's
+    `_initialize_dict`): dict_init when given, else S V^T of the thin SVD of X, cut to nc rows or padded with zero
+    rows (lane w520-s3: moved out of the fit so both run one body)."""
     var n = kit.nrows(x)
     var m = kit.ncols(x)
     var d: Int
@@ -325,6 +351,16 @@ def dl_minibatch_fit(mut kit: DKit, x: Int, nc: Int, dict_init: Int, words: Mini
     else:
         var pad = kit.zeros(nc - kit.nrows(d), m)
         d = kit.vstack([d, pad])
+    return d
+
+
+def dl_minibatch_fit_stats(mut kit: DKit, x: Int, nc: Int, dict_init: Int, words: MiniBatchWords,
+                           stats: Bool) raises -> MiniBatchFit:
+    # MiniBatchDictionaryLearning.fit's steps on X (n x m); with `stats` the inner statistics and the resample count
+    # come back too (one more nc x nc and m x nc host matrix, written by the same step loop, read by nobody else)
+    var n = kit.nrows(x)
+    var m = kit.ncols(x)
+    var d = dl_minibatch_start(kit, x, nc, dict_init)
     var xt = x
     if words.shuffle:
         var draws = kit.rand(1, n, words.seed, 50, 0)
@@ -335,10 +371,51 @@ def dl_minibatch_fit(mut kit: DKit, x: Int, nc: Int, dict_init: Int, words: Mini
     var params: List[Int] = [n, m, nc, words.method, 0, words.transform_max_iter, Int(words.positive_dict),
                              Int(words.positive_code), words.seed, -1, words.patience, words.batch, words.steps]
     var floats: List[Float64] = [words.alpha, words.tol]
+    var a = -1
+    var b = -1
+    var counter_word = List[Int](length=1, fill=0)
     var addresses: List[Int] = [kit.at(xt), kit.at(d)]
+    if stats:
+        a = kit.zeros(nc, nc)
+        b = kit.zeros(m, nc)
+        addresses.append(kit.at(a))
+        addresses.append(kit.at(b))
+        addresses.append(Int(counter_word.unsafe_ptr()))
+    else:
+        addresses.append(0)
+        addresses.append(0)
+        addresses.append(0)
     var step = kit.xd(XD_DICT_MINIBATCH, addresses, params, floats) - 1
     kit.wrote_host(d)
-    return (d, step + 1)
+    if stats:
+        kit.wrote_host(a)
+        kit.wrote_host(b)
+    return MiniBatchFit(d, step + 1, a, b, counter_word[0])
+
+
+def dl_minibatch_partial(mut kit: DKit, x: Int, d: Int, a: Int, b: Int, counter: Int, step: Int,
+                         words: MiniBatchWords) raises -> MiniBatchFit:
+    """MiniBatchDictionaryLearning.partial_fit's step (lane w520-s3, 2026-12-20): the whole of X (n x m, in order)
+    one batch at step `step` (n_steps_ before the call) from the dictionary d (nc x m) and the inner statistics a
+    (nc x nc), b (m x nc) with resample count `counter`; the new ones come back as host kit matrices (steps 1). ONE
+    owner call (XD_DICT_MB_PARTIAL), the fit's step statements (x_decomp/dictl.mojo `minibatch_step`). Once per
+    partial_fit."""
+    var n = kit.nrows(x)
+    var m = kit.ncols(x)
+    var nc = kit.nrows(d)
+    var dh = kit.copy_host(d)
+    var ah = kit.copy_host(a)
+    var bh = kit.copy_host(b)
+    var counter_word = List[Int](length=1, fill=counter)
+    var params: List[Int] = [n, m, nc, words.method, 0, words.transform_max_iter, Int(words.positive_dict),
+                             Int(words.positive_code), words.seed, -1, words.patience, step]
+    var floats: List[Float64] = [words.alpha, words.tol]
+    var addresses: List[Int] = [kit.at(x), kit.at(dh), kit.at(ah), kit.at(bh), Int(counter_word.unsafe_ptr())]
+    _ = kit.xd(XD_DICT_MB_PARTIAL, addresses, params, floats)
+    kit.wrote_host(dh)
+    kit.wrote_host(ah)
+    kit.wrote_host(bh)
+    return MiniBatchFit(dh, 1, ah, bh, counter_word[0])
 
 
 def dl_normalize(mut kit: DKit, c: Int) raises -> Int:

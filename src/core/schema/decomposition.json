@@ -63,17 +63,18 @@
         {
           "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
           "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
+          "refuse_when": [{"if": {"param": "@self", "in": ["LU", "none"]}, "text": "NotImplementedError: mojolearn: power_iteration_normalizer={repr} is refused: every power iteration of the randomized solver re-orthonormalizes by QR here; pass 'auto' or 'QR'"}],
           "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
           "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
           "stage": "fit_data", "value": "str",
-          "doc": "Normalizer between power iterations for 'randomized'."
+          "doc": "Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused."
         },
         {
           "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 8}, "low_bits": 32,
           "note": "core-owed-a (2026-12-11): this and the other randomized-solver params (power_iteration_normalizer, n_oversamples, the power iterations) are read and refused by their kind on EVERY solver, as scikit-learn validates them; they had read_when {solver in [randomized]}, so a non-integer or a hooked object was accepted unread under the exact solver. Their words are read by the member only on the randomized routes (decomposition/decomposition_member.mojo), so an exact fit is unchanged.",
           "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
           "stage": "fit_data", "value": "int|None",
-          "doc": "Seed for 'randomized'; None means seed 0."
+          "doc": "Seed for svd_solver='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {
           "name": "n_oversamples", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
@@ -112,6 +113,16 @@
          "doc": "Fit as fit does and return the projection of the training rows, as transform gives it, from the same call."},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]",
          "doc": "Map projected rows back to the feature space: X @ components_ + mean_ (the whitening undone first when whiten is True). X has n_components columns. Returns a float32 array of shape (n_samples, n_features); the variance in the dropped components is lost. Raises NotFittedError before fit."},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+         "note": "lane w520-s3a (2026-12-20; scikit-learn 1.9.1 sklearn/decomposition/_pca.py score_samples): the probabilistic PCA log-likelihood of each row, decomposition/decomposition_member.mojo `_pca_factor`, FactorAnalysis's query body (x_decomp/fa_owner.mojo `pca_factor_query_run`)",
+         "doc": "The log-likelihood of each row of X under the probabilistic PCA model (a Gaussian with mean mean_ and covariance get_covariance()). Returns a float32 array of shape (n_samples,). Raises NotFittedError before fit."},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64",
+         "note": "lane w520-s3a: the mean of score_samples (scikit-learn's PCA.score), the same body",
+         "doc": "The average log-likelihood of the rows of X under the probabilistic PCA model. Returns a float. Raises NotFittedError before fit."},
+        {"name": "get_covariance", "doc": "The covariance the fitted model implies, components_.T @ diag(explained_variance_ - noise_variance_) @ components_ + noise_variance_ * I (scikit-learn's PCA.get_covariance; the components scaled by the square root of their explained variance first when whiten is True), float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises NotFittedError before fit.", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
+         "note": "lane w520-s3a: the member's TRANSFORM query 1 (decomposition/decomposition_member.mojo `_pca_factor`), FactorAnalysis's get_covariance body with PCA's factor rows and noise; no X; the caller sizes dst n_features_in_ x n_features_in_"},
+        {"name": "get_precision", "doc": "The inverse of get_covariance, the model's precision matrix, float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises NotFittedError before fit.", "op": "TRANSFORM", "query": 2, "inputs": [], "output": "F32[d,d]",
+         "note": "lane w520-s3a: the member's TRANSFORM query 2 (`_pca_factor`), FactorAnalysis's get_precision body; no X"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as old door feature_names_pack `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
          "doc": "The names of the output columns of transform: the class name in lower case followed by the column number from 0, one per row of components_ (pca0, pca1, ... for PCA). input_features is checked against the fitted features and not used. Returns an array of str. Raises NotFittedError before fit.",
@@ -152,7 +163,7 @@
           "doc": "Only 0.0 is accepted (it is ARPACK's tolerance)."
         },
         {
-          "name": "algorithm", "type": "enum", "default": "covariance_eigh", "pack": {"word": 4},
+          "name": "algorithm", "type": "enum", "default": "randomized", "pack": {"word": 4},
           "spellings": {"covariance_eigh": 0, "jacobi": 0, "randomized": 2},
           "enum_text": "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver",
           "kind_texts": [
@@ -163,7 +174,8 @@
             "NotImplementedError: mojolearn TruncatedSVD: algorithm={repr} is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). 'arpack' (implicitly restarted Lanczos) is a different algorithm, so it is refused rather than replaced by another solver"
           ],
           "stage": "fit", "value": "str",
-          "doc": "'covariance_eigh' and 'jacobi' run the exact solver; 'randomized' runs the randomized SVD."
+          "doc": "'randomized' (the default, as scikit-learn's) runs the randomized SVD of Halko et al. with n_iter power iterations and n_oversamples extra vectors; 'covariance_eigh' (also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X. scikit-learn's 'arpack' is a different algorithm and is refused.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's default 'randomized' (sklearn/decomposition/_truncated_svd.py); was 'covariance_eigh'. Bits change for a default-constructed TruncatedSVD (the randomized solver is the default now)"
         },
         {
           "name": "numeric_mode", "type": "mode", "default": null,
@@ -181,10 +193,11 @@
         {
           "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
           "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
+          "refuse_when": [{"if": {"param": "@self", "in": ["LU", "none"]}, "text": "NotImplementedError: mojolearn: power_iteration_normalizer={repr} is refused: every power iteration of the randomized solver re-orthonormalizes by QR here; pass 'auto' or 'QR'"}],
           "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
           "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
           "stage": "fit_data", "value": "str",
-          "doc": "Normalizer between power iterations for 'randomized'."
+          "doc": "Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused."
         },
         {
           "name": "n_iter", "type": "union", "default": 5,
@@ -208,7 +221,7 @@
           "note": "core-owed-a (2026-12-11): this and the other randomized-solver params (power_iteration_normalizer, n_oversamples, the power iterations) are read and refused by their kind on EVERY solver, as scikit-learn validates them; they had read_when {solver in [randomized]}, so a non-integer or a hooked object was accepted unread under the exact solver. Their words are read by the member only on the randomized routes (decomposition/decomposition_member.mojo), so an exact fit is unchanged.",
           "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
           "stage": "fit_data", "value": "int|None",
-          "doc": "Seed for 'randomized'."
+          "doc": "Seed for algorithm='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {
           "name": "device", "type": "device", "default": null,

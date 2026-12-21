@@ -1,0 +1,13 @@
+diff --git a/x_cluster/meanshift.mojo b/x_cluster/meanshift.mojo
+index d284bc5004..41a20440cc 100644
+--- a/x_cluster/meanshift.mojo
++++ b/x_cluster/meanshift.mojo
+@@ -46,7 +46,7 @@ def x_slot_copy[O: ClusterOps](mut ops: O, x: List[Float32], x_slot: Int, count:
+ def estimate_bandwidth_ops[O: ClusterOps](
+     mut ops: O, x: List[Float32], n: Int, d: Int, quantile: Float64, x_slot: Int = -1
+ ) raises -> Float32:
+-    var k = Int(Float64(n) * quantile)
++    var k = Int(Float64(n) * quantile) + 1  # SABOTAGE coverage-c-estimate-bandwidth-next-neighbor (lane w520-s3a, 2026-12-20)
+     if k < 1:
+         k = 1
+     var xs = x_slot_or_put(ops, x, x_slot)

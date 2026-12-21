@@ -12,6 +12,13 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_CLUSTER
+# lane w520-s3a: this unit's function table (mojolearn.cluster.functions.v1: the clustering fits' steps as scikit-learn's
+# functions), its route (SPLIT_OP_FN_ROUTE) and its functions' packed rows (core/function_schema_rows_cluster.mojo, generated)
+from core.split_unit import SPLIT_OP_FN_ROUTE, split_table_at
+from core.split_unit_fn import split_put_function_route
+from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
+from core.function_schema_rows_cluster import function_schema_rows_cluster
+from cluster.function_rows_cluster import fn_cluster_route_serves, fn_cluster_route
 # wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
 # (core/member_schema_rows_cluster.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
@@ -151,6 +158,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
                     split_int(pp, np, 3), split_int(pp, np, 4), seed_at[],
                 )
             return
+    if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # lane w520-s3a: twice per function per process (its plan's build)
+        schema_rows_put(function_schema_rows_cluster(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
+        return
     if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
         schema_rows_put(schema_rows_cluster(split_int(pp, np, 1)), aa, na)
         return
@@ -177,12 +187,24 @@ def _kmeans_answer(operation: Int, family: Int, aa: Int, na: Int, pp: Int, np: I
         raise split_not_here("cluster", "operation " + String(operation))
 
 
+def _function_route(table_at: Int, route_at: Int) raises:
+    var table = split_table_at(table_at)
+    if fn_cluster_route_serves(table[]):
+        split_put_function_route(route_at, fn_cluster_route(table[]))
+    else:
+        raise split_not_here("cluster", "the function entry table '" + table[] + "'")
+
+
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:  # audit2-seams: first (per public call), before VERIFY and HELLO
         _seam(aa, na, pp, np)
         return
     if operation == SPLIT_OP_VERIFY:
         verify_cluster_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_cluster.mojo)
+        return
+    if operation == SPLIT_OP_FN_ROUTE:  # lane w520-s3a: the cluster function table
+        _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
+        split_put_result(result, 1)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_CLUSTER, aa, na)

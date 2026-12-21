@@ -28,7 +28,7 @@ from x_decomp.dictl import DlArgs
 from x_decomp.pls import PlsArgs
 from x_decomp.descriptor_ops import xd_f32, xd_i32, xd_float
 from x_decomp.descriptor_schema import (
-    XD_ALS_FIT, XD_RANDOMIZED_SVD, XD_TOPN_DESC, XD_GATHER, XD_LU_GESV, xd_dim,
+    XD_ALS_FIT, XD_RANDOMIZED_SVD, XD_TOPN_DESC, XD_GATHER, XD_LU_GESV, XD_DICT_MB_PARTIAL, xd_dim,
 )
 
 comptime F64Out = MutPointer[Float64, MutUntrackedOrigin]
@@ -37,7 +37,8 @@ comptime I32Out = MutPointer[Int32, MutUntrackedOrigin]
 
 
 def xd_is_owner_op(op: Int) -> Bool:
-    return op >= XD_ALS_FIT and op <= XD_RANDOMIZED_SVD
+    # lane w520-s3: XD_DICT_MB_PARTIAL (94) sits above the range, past the device-resident operations
+    return (op >= XD_ALS_FIT and op <= XD_RANDOMIZED_SVD) or op == XD_DICT_MB_PARTIAL
 
 
 def xd_f64(address: Int) raises -> F64Out:

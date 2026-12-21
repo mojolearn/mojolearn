@@ -27338,3 +27338,23 @@ each marker now live. Nothing here was deleted or rewritten.
 - Why: "Parameters are what people expect" (AGENTS.md part 2): the reference's names, no extra spelling.
 - Bits: none move (each was ignored or refused).
 - Recoverable at: `064887f131` (the branch base of lane/w520-s5). No patch: not an experiment.
+## SCIKIT-LEARN ALIGNMENT, cluster / decomposition / manifold: public names removed or moved (2026-12-20, lane w520-s3)
+
+- What they were, and where the one remaining name is (docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md; AGENTS.md "No
+  duplicates" and "Parameters are what people expect"; no alias is kept):
+  - `KMeans(init_centroids=...)` and the spelling `init='array'`: a second way to give the starting centers. The one form
+    is scikit-learn's, the array given AS `init` (the same NEW words: core/schema/kmeans.json `init`, matrix_words 8).
+  - `SpectralEmbedding(verbose=...)`: not a scikit-learn parameter; it was accepted and ignored.
+  - `AgglomerativeClustering(c=...)`: cuML's k-NN graph knob, accepted only at its default 15 and read by nothing.
+  - The top-level functions `randomized_svd` and `sparse_encode` now live in `mojolearn.decomposition` only
+    (core/schema/functions/decomposition_module.json), `johnson_lindenstrauss_min_dim` in `mojolearn.random_projection`
+    only (functions/random_projection.json), and `metrics.trustworthiness` in `mojolearn.manifold` only
+    (functions/manifold.json): the modules a scikit-learn user imports them from. Same entries, operations and words.
+- Callers moved in the same change: the verify lanes that named them (verify_lanes.d G1 identity.kmeans-array, G3, G4,
+  G5), the C case files (capi/tests/member_cases_csmoke_a.json, member_cases_conv_c.json, member_cases_old_python.json,
+  function_conformance_f3b.json, function_conformance_metrics.json, default_cases_listed.json), the native checks
+  (tests/native/boundary_models_lifetime_check.mojo, parity_a_tail2_check_suite.mojo) and the bench tools.
+- Bits: none move for these names (the same words reach the same members and entries). Verify lanes named by a
+  function's path are renamed with it (their references are recorded again at the release).
+- Recoverable at: `064887f131` (the branch base). Patch (the reverse of the schema changes):
+  `~/mojolearn-evidence/w520-s3/W520_S3_SKLEARN_ALIGNMENT_NAMES.patch`. Not an experiment: no guard row.

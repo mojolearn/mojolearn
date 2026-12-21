@@ -175,6 +175,33 @@
         {"name": "log_likelihood", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1,
          "doc": "(-sum(emp_cov * precision) + log det(precision) - d log(2 pi)) / 2; -inf when the precision's determinant is not positive."}
       ]
+    },
+    {
+      "name": "fast_mcd",
+      "doc": "The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.",
+      "note": "lane w520-s3a: MinCovDet's own fast_mcd step, operation 14 of mojolearn.estimator_forms.v1 (decomposition/forms_entry.mojo): its raw_location_, raw_covariance_, raw_support_ and the raw distances it keeps (_raw_dist); necessary beside MinCovDet: scikit-learn has both names",
+      "signature": ["X", "support_fraction", "cov_computation_method", "random_state", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.estimator_forms.v1", "operation": 14, "host": "decomposition/forms_entry.mojo estimator_forms_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 32, "floats": 6},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The rows, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "support_fraction", "type": "number", "default": null, "none": 0, "none_flag_word": 8, "text_read": "float", "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The share of rows in the support; None: (n_samples + n_features + 1) / 2 rows."},
+        {"name": "cov_computation_method", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn fast_mcd: cov_computation_method is the empirical covariance only (a callable is Python code the library cannot run); leave it out", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "callable|None", "doc": "The empirical covariance only (scikit-learn's default, empirical_covariance)."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 10, "truncate": true, "text_read": "int", "pack": {"int": 9}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Seed of the random starts. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None."}
+      ],
+      "outputs": [
+        {"name": "location", "kind": "data", "entry": true, "dtype": "F32", "doc": "The raw robust location, (n_features,)."},
+        {"name": "covariance", "kind": "data", "entry": true, "dtype": "F32", "doc": "The raw robust covariance, (n_features, n_features)."},
+        {"name": "support", "kind": "data", "entry": true, "dtype": "entry", "doc": "The rows of the raw support (a boolean mask)."},
+        {"name": "dist", "kind": "data", "entry": true, "dtype": "F32", "doc": "The squared Mahalanobis distance of every row under the raw estimate."}
+      ],
+      "conformance": {"refusal": {"param": "support_fraction", "kind": "str", "value": "half", "text": "ValueError: could not convert string to float: 'half'"},
+        "verify": {"note": "lane w520-s3a: one feature [1, 2, 3, 6] at support_fraction 1.0 (every row): location [3], covariance [[3.5]], support all True, dist [8/7, 2/7, 0, 18/7] (worked by hand from scikit-learn's fast_mcd; judged in verify_lanes.d/G1.json)", "values": [{"key": "support_fraction", "kind": "float", "number": 1.0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 6.0]}]}}
     }
   ]
 }

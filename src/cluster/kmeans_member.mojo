@@ -19,8 +19,8 @@ starting centers), [2] n_init, [3] max_iter, [4] tol,
 `bitcast[DType.float64](Int64(seed))`), [6] metric (0 'euclidean' /
 'l2_expanded', 1 'l2_sqrt_expanded'), [7] oversampling_factor.
 With init 2 (lane mf-clu6) the starting centers follow as DATA read once at
-the caller's UNPACK: [8] 1 given / 0 absent (`init='array'` without
-`init_centroids`), [9] their rows, [10] their columns, then their float32
+the caller's UNPACK: [8] 1 given / 0 absent (init code 2 given
+without an array; lane w520-s3: init_centroids and the spelling 'array' removed), [9] their rows, [10] their columns, then their float32
 words packed two per word (core/cluster_member_words.mojo). The fit raises
 the class's own door's refusals in its order (bindings/kmeans_native_pack.mojo
 `_kmeans_fit`): n_clusters above the rows, the absent centers, their shape
@@ -377,13 +377,13 @@ def _start_check(slot: _Slot, k: Int, cols: Int, tested: Bool) raises:
     against (n_clusters, features of X), then a NaN or an infinity (skipped
     when `tested`: KMEANS_START_TESTED, the caller's admission scanned them)."""
     if not slot[].start_given:
-        raise Error("mojolearn: init='array' needs init_centroids")
+        raise Error("mojolearn: init code 2 needs the starting centers: give them as an array, init=<(n_clusters, n_features) array>")
     if slot[].start_rows != k or slot[].start_cols != cols:
-        raise Error("mojolearn: init_centroids must be (" + String(k) + ", " + String(cols) + "), got ("
+        raise Error("mojolearn: the starting centers given as init must be (" + String(k) + ", " + String(cols) + "), got ("
             + String(slot[].start_rows) + ", " + String(slot[].start_cols) + ")")
     if not tested and not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].start.unsafe_ptr())),
             k * cols):
-        raise Error("Input init_centroids contains NaN or infinity (" + String(_EST) + ").")
+        raise Error("Input init contains NaN or infinity (" + String(_EST) + ").")
 
 
 def _weights(call: _Call, fold: KMeansFoldStore, rows: Int, what: String) raises -> Int:

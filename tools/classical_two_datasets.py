@@ -652,11 +652,6 @@ def params_record(obj):
     for k, v in raw.items():
         if k in rec["params"] and getattr(v, "ndim", 0) >= 1 and hasattr(v, "shape"):
             rec["params"][k] = _array_tag(v)
-    # ours takes k-means' shared rows as init='array' plus init_centroids; the
-    # opponents take the array as init. Both are the same rows.
-    if rec["library"] == "mojolearn" and rec["params"].get("init") == "array" \
-            and isinstance(rec["params"].get("init_centroids"), str):
-        rec["params"]["init"] = rec["params"]["init_centroids"]
     return rec
 
 

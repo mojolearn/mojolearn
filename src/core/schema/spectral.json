@@ -10,7 +10,7 @@
       "kind": 0,
       "role": "clusterer",
       "doc": "Spectral clustering on a graph affinity.",
-      "signature": ["n_clusters", "*", "n_components", "random_state", "n_neighbors", "n_init", "eigen_tol", "affinity", "assign_labels", "eigen_solver", "gamma", "degree", "coef0", "kernel_params", "n_jobs", "verbose", "prediction_data", "devices"],
+      "signature": ["n_clusters", "*", "eigen_solver", "n_components", "random_state", "n_init", "gamma", "affinity", "n_neighbors", "eigen_tol", "assign_labels", "degree", "coef0", "kernel_params", "n_jobs", "verbose", "prediction_data", "devices"],
       "words": 12,
       "fixed": {"0": 0.0},
       "params": [
@@ -18,7 +18,7 @@
         {
           "name": "affinity",
           "type": "enum",
-          "default": "nearest_neighbors",
+          "default": "rbf",
           "pack": {"word": 8},
           "spellings": {"nearest_neighbors": 0, "precomputed": 1, "rbf": 2, "precomputed_nearest_neighbors": 3},
           "enum_text": "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column.",
@@ -31,7 +31,8 @@
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "How the graph is built: 'nearest_neighbors', 'precomputed', 'rbf' or 'precomputed_nearest_neighbors'."
+          "doc": "How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors'.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's default 'rbf' (sklearn/cluster/_spectral.py); was 'nearest_neighbors' (cuML's). Bits change for a default-constructed SpectralClustering"
         },
         {
           "name": "assign_labels",
@@ -78,7 +79,7 @@
         {
           "name": "gamma",
           "type": "number",
-          "default": null,
+          "default": 1.0,
           "none": 1.0,
           "pack": {"word": 10},
           "read_when": {"param": "affinity", "codes": [2]},
@@ -90,36 +91,38 @@
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "stage": "fit",
           "value": "float|None",
-          "doc": "Kernel coefficient of the 'rbf' affinity (None is 1.0)."
+          "doc": "Kernel coefficient of the 'rbf' affinity; 1.0 (the default, as scikit-learn's). None is also 1.0. Another value with another affinity is refused (it would not be read)."
         },
         {
           "name": "degree",
           "type": "refuse_unless_default",
-          "refuse_if": "not_none",
-          "default": null,
-          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: degree is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'",
+          "refuse_if": "differs_from_default",
+          "default": 3,
+          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: degree={repr} is refused; it parameterizes the polynomial kernel affinity, which is not offered (affinity is 'rbf', 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors')",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
-          "value": "float|None",
-          "doc": "Must be None."
+          "value": "float",
+          "doc": "Degree of scikit-learn's polynomial kernel affinity, which is not offered: only the default 3 is taken.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's default 3 (was None, refused unless None)"
         },
         {
           "name": "coef0",
           "type": "refuse_unless_default",
-          "refuse_if": "not_none",
-          "default": null,
-          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: coef0 is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'",
+          "refuse_if": "differs_from_default",
+          "default": 1,
+          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: coef0={repr} is refused; it parameterizes the polynomial and sigmoid kernel affinities, which are not offered (affinity is 'rbf', 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors')",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
-          "value": "float|None",
-          "doc": "Must be None."
+          "value": "float",
+          "doc": "Zero coefficient of scikit-learn's polynomial and sigmoid kernel affinities, which are not offered: only the default 1 is taken.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's default 1 (was None, refused unless None)"
         },
         {
           "name": "kernel_params",
           "type": "refuse_unless_default",
           "refuse_if": "not_none",
           "default": null,
-          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: kernel_params is refused; it parameterizes an RBF or polynomial affinity, and affinity is restricted to 'nearest_neighbors' and 'precomputed'",
+          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: kernel_params is refused; it carries the keywords of a kernel affinity scikit-learn builds by name or by a callable, and the affinities offered take their settings by their own parameters (gamma, n_neighbors)",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "dict|None",
@@ -127,43 +130,44 @@
         },
         {
           "name": "n_jobs",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "ignored",
           "default": null,
-          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: n_jobs is refused; the work is on the GPU and there is no host thread pool to size",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "int|None",
-          "doc": "Must be None."
+          "doc": "Accepted for scikit-learn compatibility; the work runs on every core of the device."
         },
         {
           "name": "verbose",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": false,
-          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: verbose is refused; nothing in this path prints. Set MOJOLEARN_IDENTITY_TRACE=<path> for the identity card instead",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "Must be False."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed."
         },
         {
           "name": "eigen_tol",
-          "type": "number",
-          "default": 1e-05,
+          "type": "union",
+          "default": "auto",
           "pack": {"word": 5},
+          "forms": [
+            {"accept": "spelling", "spellings": {"auto": 0}, "enum_text": "mojolearn SpectralClustering: eigen_tol={repr} must be 'auto' or a positive float", "words": {"5": 1e-05}},
+            {"accept": "number",
+             "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralClustering: eigen_tol must be positive, got {repr_float}; 0 turns off the eigensolver's convergence test ('auto', the default, is 1e-05)"},
+             "nan_refused": true}
+          ],
           "kind_texts": [
             "",
             "",
+            "mojolearn SpectralClustering: eigen_tol={repr} must be 'auto' or a positive float",
             "",
-            "NotImplementedError: mojolearn SpectralClustering: eigen_tol={repr} is refused. cuML maps 'auto' to a tolerance of 0.0, which turns off the eigensolver's convergence test, so the solve runs to its iteration limit. Pass a positive float; 1e-05 is this class's default.",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
           ],
-          "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralClustering: eigen_tol must be positive, got {repr_float}; 0 turns off the eigensolver's convergence test (1e-05 is the default)"},
-          "nan_refused": true,
           "stage": "fit",
-          "value": "float",
-          "doc": "Convergence tolerance of the Lanczos eigensolver; must be positive."
+          "value": "float|str",
+          "doc": "Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's default 'auto', packed as the old default 1e-05 (the same words), as SpectralEmbedding's eigen_tol form"
         },
         {
           "name": "random_state",
@@ -177,7 +181,7 @@
           "max": {"value": 4294967296, "inclusive": false, "text": "mojolearn SpectralClustering: random_state must satisfy 0 <= random_state < 2**32, got {repr} (cuML's check_random_seed refuses the same range)"},
           "stage": "fit",
           "value": "int|None",
-          "doc": "Seed; None is 0."
+          "doc": "Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {
           "name": "n_clusters",
@@ -255,7 +259,7 @@
       "kind": 1,
       "role": "transformer",
       "doc": "Spectral embedding for non-linear dimensionality reduction.",
-      "signature": ["n_components", "*", "affinity", "random_state", "n_neighbors", "gamma", "eigen_solver", "eigen_tol", "n_jobs", "verbose"],
+      "signature": ["n_components", "*", "affinity", "gamma", "random_state", "eigen_solver", "eigen_tol", "n_neighbors", "n_jobs"],
       "words": 17,
       "fixed": {"0": 1.0, "7": -1.0, "12": 1.0, "13": 1.0, "15": -1.0, "16": 1.0},
       "note": "parity-main G16 (2026-12-08): words 15 (-1: no metrics-store slot) and 16 (_SE_KEEP_KNN, spectral/spectral_member.mojo:215, read at :417-419 and :1190) are packed so the member keeps the 'precomputed_nearest_neighbors' affinity it builds, as origin/main's class published it in affinity_matrix_ (old door cfb_spectral_door `_knn_affinity` and the device route's :1453, both with the class's fields); the n x n float32 block is kept once per fit, for that affinity only.",
@@ -307,7 +311,7 @@
         {
           "name": "eigen_tol",
           "type": "union",
-          "default": null,
+          "default": "auto",
           "none": 9.999999747378752e-06,
           "pack": {"word": 5},
           "forms": [
@@ -367,10 +371,9 @@
           "max": {"value": 4294967296, "inclusive": false, "text": "mojolearn SpectralEmbedding: random_state must satisfy 0 <= random_state < 2**32, got {repr}"},
           "stage": "fit",
           "value": "int|None",
-          "doc": "Seed; None is 0."
+          "doc": "Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
-        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
-        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; nothing is printed."}
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},

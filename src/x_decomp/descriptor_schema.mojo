@@ -111,7 +111,7 @@ comptime XD_ALS_FIT = 57          # a: [c, x, y, losses(f64), loop ns out(int64;
 comptime XD_TOPN_DESC = 58        # a: [x, skip (0: none), dst(int32)] i: [m, n]       -> count
 comptime XD_GATHER = 59           # a: [src, idx(int32), dst] i: [count]
 comptime XD_DICT_LEARNING = 60    # a: [x, code, d, errs(f64), ne out(int64)] i: [n, m, nc, algo, max_iter, enc_iter, pos_dict, pos_code, seed, nnz, max_no_imp] f: [alpha, tol] -> ii
-comptime XD_DICT_MINIBATCH = 61   # a: [x, d] i: [the 11 words of XD_DICT_LEARNING, bs, n_steps] f: [alpha, tol] -> steps
+comptime XD_DICT_MINIBATCH = 61   # a: [x, d, A out (nc x nc f32; 0: none), B out (m x nc f32; 0: none), resample count out (int64; 0: none)] i: [the 11 words of XD_DICT_LEARNING, bs, n_steps] f: [alpha, tol] -> steps (lane w520-s3: the inner statistics out, kept for partial_fit)
 comptime XD_MCD = 62              # a: [x, loc, cov, sup(int32), dist] i: [n, d, h, seed, n_sub, n_ss, h_sub, n_trials, n_m, h_m, n_best_m]
 comptime XD_CONSISTENCY_FACTOR = 63  # a: [dst out(f64)] f: [p, num, den]
 comptime XD_CHI2_QUANTILE = 64    # a: [dst out(f64)] f: [dof, upper]
@@ -137,7 +137,7 @@ comptime XD_R_SIGNS = 73          # a: [r, c] i: [n]
 # parameter list and one float list per call), appended. Typed requests and
 # their packing: core/decomp_factor_api.mojo; bodies:
 # x_decomp/descriptor_factor_ops.mojo (both images, one generic body).
-comptime XD_ICA_FIT = 74          # a: [x, w_init (0: drawn), components, mixing, whitening, mean, sources, loop ns out(int64; 0: none)] i: [n, d, nc, whiten, seed, algorithm, fun, max_iter, project] f: [alpha, tol] -> n_iter
+comptime XD_ICA_FIT = 74          # a: [x, w_init (0: drawn), components, mixing, whitening, mean, sources, loop ns out(int64; 0: none), unmixing W out (nc x nc f32; 0: none; lane w520-s3a)] i: [n, d, nc, whiten, seed, algorithm, fun, max_iter, project] f: [alpha, tol] -> n_iter
 comptime XD_ICA_PROJECT = 75      # a: [x, matrix, mean, dst] i: [inverse, n, width, rows, whiten]
 comptime XD_FA_FIT = 76           # a: [x, psi0, components, noise, mean, loglike(f64)] i: [n, d, nc, max_iter, rotation] f: [tol] -> n_iter
 comptime XD_FA_QUERY = 77         # a: [x, components, noise, mean, dst, value out(f64)] i: [op, n, d, nc]
@@ -168,8 +168,11 @@ comptime XD_DEV_LU_GESV = 90      # a: [info] i: [a id, b id, x id, n, nrhs]
 comptime XD_DEV_LU_FACTOR_IN = 91 # a: [info] i: [ia (holds A), ilu, ipv, n]   (LU_RESIDENT_ENTRIES)
 comptime XD_DEV_LU_SOLVE_IN = 92  # i: [ilu, ipv, ia, ib, ix, n, nrhs, refine]  (LU_RESIDENT_ENTRIES)
 comptime XD_DEV_TOPN_ROWS = 93    # i: [s id, skip id, ids id, scores id, rows, m, w, skip mode]  (select_dev.mojo)
+# lane w520-s3 (2026-12-20): MiniBatchDictionaryLearning.partial_fit's one step (x_decomp/dictl.mojo `minibatch_partial_run`,
+# dictl_dev.mojo `minibatch_partial_dev_run`), an owner operation (`xd_is_owner_op`)
+comptime XD_DICT_MB_PARTIAL = 94  # a: [x, d (in/out), A (in/out, nc x nc f32), B (in/out, m x nc f32), resample count (in/out int64)] i: [the 11 words of XD_DICT_LEARNING, step] f: [alpha, tol] -> 1
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 93) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 94) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -297,7 +300,9 @@ def xd_schema(op: Int) -> Int:
     if op == XD_DICT_LEARNING:
         return 8590655493  # (5, 11, 2)
     if op == XD_DICT_MINIBATCH:
-        return 8590786562  # (2, 13, 2)
+        return 8590786565  # (5, 13, 2)
+    if op == XD_DICT_MB_PARTIAL:
+        return 8590721029  # (5, 12, 2)
     if op == XD_MCD:
         return 720901  # (5, 11, 0)
     if op == XD_CONSISTENCY_FACTOR:
@@ -347,7 +352,7 @@ def xd_schema(op: Int) -> Int:
     # The last int word of ICA_FIT, ICA_PROJECT, FA_FIT and FA_QUERY (lane vdf-scope-neural3): X's resident pool
     # id (a fold the XDecomp member took on the device), -1: X is a[0].
     if op == XD_ICA_FIT:
-        return 8590589960  # (8, 10, 2)
+        return 8590589961  # (9, 10, 2)
     if op == XD_ICA_PROJECT:
         return 393220  # (4, 6, 0)
     if op == XD_FA_FIT:
