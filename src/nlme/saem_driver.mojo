@@ -48,6 +48,7 @@ FOCEI ones at the conditional modes (nlme/fit.mojo nlme_fit_on's tail).
 from std.math import sqrt
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
+from cholesky.trsm_cell import trsm_term64, trsm_pivot64  # lane w530-t6: the one substitution cell (float64)
 from nlme.arith import ml, dv
 from nlme.layout import MQ, MC, OUT_LO, COVMAT_SANDWICH, ERROR_ADDITIVE, ERROR_PROPORTIONAL
 from nlme.driver import (
@@ -207,19 +208,22 @@ def _target(cls: SaemClasses, sa: List[Float64], u: Int, b: Int) -> Float64:
 
 
 def _chol_solve64(l: List[Float64], n: Int, b: List[Float64]) -> List[Float64]:
+    """(L L') x = b in float64: each step and pivot is the substitution cell's float64 form
+    (cholesky/trsm_cell.mojo `trsm_term64` / `trsm_pivot64`: t - pinned(l * x), t / d; lane w530-t6: the same words
+    this loop wrote, now from the one cell)."""
     var y = List[Float64](length=n, fill=Float64(0.0))
     for i in range(n):  # driver-loop: over the unknowns
         var s = b[i]
         for k in range(i):  # driver-loop: over the unknowns
-            s = s - _m(l[i * n + k], y[k])
-        y[i] = s / l[i * n + i]
+            s = trsm_term64(l[i * n + k], y[k], s)
+        y[i] = trsm_pivot64(s, l[i * n + i])
     var x = List[Float64](length=n, fill=Float64(0.0))
     for ii in range(n):  # driver-loop: over the unknowns
         var i = n - 1 - ii
         var s = y[i]
         for k in range(i + 1, n):  # driver-loop: over the unknowns
-            s = s - _m(l[k * n + i], x[k])
-        x[i] = s / l[i * n + i]
+            s = trsm_term64(l[k * n + i], x[k], s)
+        x[i] = trsm_pivot64(s, l[i * n + i])
     return x^
 
 

@@ -7,6 +7,9 @@ array, in the family's pinned float32 arithmetic and a fixed loop order, so
 the device thread and the host task produce the same bits. No allocation."""
 from nlme.arith import ml, ad, sb, dv, lg, sq, is_finite32
 from nlme.layout import MQ
+from checks.numerics import ftz
+# lane w530-t6: the one substitution cell (`chol_solve`)
+from cholesky.trsm_cell import trsm_step, trsm_pivot
 
 comptime Mat5 = Array[Float32, MQ * MQ]
 comptime Vec8 = SIMD[DType.float32, 8]
@@ -49,20 +52,23 @@ def chol_logdet(l: Mat5, q: Int) -> Float32:
 
 @always_inline
 def chol_solve(l: Mat5, q: Int, b: Vec8) -> Vec8:
-    """x with (L L') x = b."""
+    """x with (L L') x = b. Each step and each pivot is the one substitution cell (cholesky/trsm_cell.mojo; lane
+    w530-t6: was `sb(s, ml(l, y))`, a rounded product then a rounded subtraction, and an unflushed quotient: bits
+    change, the same on every column). y and x are the cell's flushed outputs, so a step flushes only L's entry: two
+    flushes and one fused multiply-add per step, where the old step took two flushes, a multiply and a subtraction."""
     var y = Vec8(0.0)
     for i in range(q):
-        var s = b[i]
+        var s = ftz(b[i])
         for k in range(i):
-            s = sb(s, ml(l[i * MQ + k], y[k]))
-        y[i] = dv(s, l[i * MQ + i])
+            s = trsm_step(ftz(l[i * MQ + k]), y[k], s)
+        y[i] = trsm_pivot(s, l[i * MQ + i])
     var x = Vec8(0.0)
     for ii in range(q):
         var i = q - 1 - ii
         var s = y[i]
         for k in range(i + 1, q):
-            s = sb(s, ml(l[k * MQ + i], x[k]))
-        x[i] = dv(s, l[i * MQ + i])
+            s = trsm_step(ftz(l[k * MQ + i]), x[k], s)
+        x[i] = trsm_pivot(s, l[i * MQ + i])
     return x
 
 
