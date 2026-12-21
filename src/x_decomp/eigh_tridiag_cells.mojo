@@ -533,16 +533,17 @@ def td_count_item(dd: F32Ptr, ee: F32Ptr, n: Int, xh: Float32, xl: Float32, k: I
 def td_sel_bisect_index(u: Int, il: Int, count: Int, n: Int, vectors: Bool) -> Int:
     """Bisection unit u's eigenvalue index for the selection [il, il + count): eigenvalues only, units 0 .. count - 1
     are il .. il + count - 1; with vectors, units 0 .. count + 1 are il - 1 .. il + count (`td_gap_item` reads the
-    neighbours) and units count + 2, count + 3 are 0 and n - 1 (its scale and `info[0]`); -1: no index."""
+    neighbours) and units count + 2, count + 3 are 0 and n - 1 (its scale and `info[0]`) when the units before do not
+    already hold them; -1: no index (so no index is bisected twice)."""
     if not vectors:
         return il + u if u < count else -1
     if u < count + 2:
         var k = il - 1 + u
         return k if (k >= 0 and k < n) else -1
     if u == count + 2:
-        return 0
+        return 0 if il - 1 > 0 else -1
     if u == count + 3:
-        return n - 1
+        return n - 1 if il + count < n - 1 else -1
     return -1
 
 
