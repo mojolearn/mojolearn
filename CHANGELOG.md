@@ -287,6 +287,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   return `metric_history`, the metric of every step.
 - **Generation scores.** `CausalLM.generate` takes Hugging Face's `output_scores`, `output_logits` and
   `return_dict_in_generate`, and then also returns each generated token's `scores` and `logits`.
+- **Out-of-bag score of the random survival forest.** `RandomSurvivalForest(oob_score=True)` sets scikit-survival's
+  `oob_prediction_` (each sample's risk score averaged over the trees that left it out of their bootstrap sample) and
+  `oob_score_` (their concordance index with the training data). The bootstrap samples are drawn again from the
+  fit's seed after the fit; a forest fitted without `oob_score` does no extra work and keeps nothing for it.
+- **Cox model residuals.** `CoxPHFitter.compute_residuals(X, durations, kind, ...)` returns lifelines' martingale,
+  deviance, score, Schoenfeld, scaled Schoenfeld and delta-beta residuals of the training data, in lifelines' row
+  order with each row's position in `X`, ties handled as the model was fitted, with strata, weights and entry times.
 
 ### Reproducible randomness
 
