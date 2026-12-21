@@ -8,7 +8,7 @@ tools/release_capi.py.
 For a re-freeze or a --retool at a commit that changes no input of a shipped file, it prints one line per part with
 what ran or will run and what was carried and from where, and exits:
     0   every count is known and is zero: 0 shipped inputs changed, 0 units compiled on Linux, 0 on the Mac, 0 fronts
-        relinked, 0 verify lanes on cpu / cuda / hip / metal, 0 fast checks, 0 device checks, 0 box jobs,
+        relinked, 0 verify lanes on cpu / cpu-arm64-macos / cuda / hip / metal, 0 fast checks, 0 device checks, 0 box jobs,
         0 files uploaded (each one is on its release with its sha256)
     1   a count is not zero: the line names the part, the count and the reason (which file, which unit, which check)
     2   a count is not known yet (a build of this freeze has not run): the line says which step gives it
