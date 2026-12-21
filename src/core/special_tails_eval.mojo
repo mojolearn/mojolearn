@@ -1,0 +1,357 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE PUBLIC TAIL FUNCTIONS, ONE ELEMENT (lane w530-t2, 2026-12-20; task T2 of the expose list): the operation codes
+of the table `mojolearn.special.tails.v1`, the formula of each (`tails_eval[OP]`, a compile-time choice: one formula
+per instantiated loop or kernel, AGENTS.md part 6), and the one element step (`tails_element[OP]`) that the host loop
+(core/special_tails_host.mojo) and the device kernel (core/special_tails_device.mojo) both call, so the two columns run
+the same operations on the same words. The math is core/tails_d64.mojo's, the one body.
+
+THE OPERATIONS.
+   0 .. 18  scipy.special: betainc, betaincc, betaincinv, betainccinv, gammainc, gammaincc, gammaincinv,
+            gammainccinv, stdtr, stdtrit, chdtr, chdtrc, chdtri, fdtr, fdtrc, fdtri, gdtr, gdtrc, log_ndtr; operands in
+            SciPy's order in slots 0, 1, 2
+  32 + 8 d + m  scipy.stats.<d>.<m>: d 0 norm, 1 t, 2 chi2, 3 f, 4 beta, 5 gamma; m 0 cdf, 1 sf, 2 ppf, 3 isf, 4 pdf,
+            5 logpdf; operands x (or q) in slot 0, the shape parameters in slots 1, 2, loc in slot 3, scale in slot 4
+  The stats functions follow scipy.stats.rv_continuous: x' = (x - loc) / scale; NaN for a NaN argument, a scale that
+  is not positive or a shape outside its domain; cdf / sf of x' outside the support 0 / 1 (1 / 0); ppf and isf of q
+  outside [0, 1] NaN, at 0 and 1 the ends of the support moved by loc and scale; pdf = exp(logpdf), logpdf less
+  log(scale).
+
+THE PLAN (TAILS_PLAN_WORDS 64-bit words, made once per call by core/special_tails_entry.mojo): 0 the element count n,
+1 the result's rank, 2 .. 9 its extents, 10 the result is float32 (1) or float64 (0), then per operand k (0 .. 4) at
+11 + 12 k: its mode (0 absent: its default word, 1 one element, 2 the result's shape in row-major order, 3 broadcast:
+element strides per result axis), its dtype (1 float64, 2 float32), its default word (a binary64 word), its element
+count, then eight strides (0 on a broadcast axis). The element step reads each operand at its offset (an integer
+unravel of the element index for mode 3 only), widens a float32 exactly, evaluates, canonicalizes a NaN (`dcanon`: one
+NaN word on every column) and writes the binary64 word or its float32 rounding (round to nearest even, integer
+narrowing: the same word on every column).
+
+No state, no allocation, no launch: a body that inlines into the host loop and every kernel.
+"""
+from std.memory import bitcast
+from core.d64_words import D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul
+from core.d64_words import ddiv, dexp, dlog
+from core.d64_words import disnan, dlt, dgt, deq, dneg, dcanon
+from core.cast_in import f64_to_f32_bits, f32_to_f64_bits
+from core.tails_d64 import (
+    d_betainc_pub, d_betaincc_pub, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammaincinv,
+    d_gammainccinv, d_stdtr, d_stdtrit, d_chdtr, d_chdtrc, d_chdtri, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gdtr,
+    d_gdtrc, d_log_ndtr, d_ndtr, d_ndtri, d_norm_logpdf, d_t_logpdf, d_chi2_logpdf, d_f_logpdf, d_beta_logpdf,
+    d_gamma_logpdf,
+)
+
+comptime ST_BETAINC = 0
+comptime ST_BETAINCC = 1
+comptime ST_BETAINCINV = 2
+comptime ST_BETAINCCINV = 3
+comptime ST_GAMMAINC = 4
+comptime ST_GAMMAINCC = 5
+comptime ST_GAMMAINCINV = 6
+comptime ST_GAMMAINCCINV = 7
+comptime ST_STDTR = 8
+comptime ST_STDTRIT = 9
+comptime ST_CHDTR = 10
+comptime ST_CHDTRC = 11
+comptime ST_CHDTRI = 12
+comptime ST_FDTR = 13
+comptime ST_FDTRC = 14
+comptime ST_FDTRI = 15
+comptime ST_GDTR = 16
+comptime ST_GDTRC = 17
+comptime ST_LOG_NDTR = 18
+#: the special functions are codes 0 .. ST_SPECIAL_COUNT - 1
+comptime ST_SPECIAL_COUNT = 19
+#: the distribution functions are ST_DIST_BASE + 8 d + m
+comptime ST_DIST_BASE = 32
+comptime ST_NORM = 0
+comptime ST_T = 1
+comptime ST_CHI2 = 2
+comptime ST_F = 3
+comptime ST_BETA = 4
+comptime ST_GAMMA = 5
+comptime ST_DIST_COUNT = 6
+comptime ST_CDF = 0
+comptime ST_SF = 1
+comptime ST_PPF = 2
+comptime ST_ISF = 3
+comptime ST_PDF = 4
+comptime ST_LOGPDF = 5
+comptime ST_METHOD_COUNT = 6
+#: one past the largest operation code
+comptime ST_OPERATION_COUNT = ST_DIST_BASE + 8 * (ST_DIST_COUNT - 1) + ST_METHOD_COUNT
+
+comptime TAILS_OPERANDS = 5
+comptime TAILS_RANK_MAX = 8
+comptime TP_N = 0
+comptime TP_RANK = 1
+comptime TP_EXT = 2
+comptime TP_OUT_F32 = 10
+comptime TP_OPS = 11
+comptime TP_OP_WORDS = 12
+comptime TP_MODE = 0
+comptime TP_DTYPE = 1
+comptime TP_DEFAULT = 2
+comptime TP_COUNT = 3
+comptime TP_STRIDES = 4
+comptime TAILS_PLAN_WORDS = TP_OPS + TAILS_OPERANDS * TP_OP_WORDS
+comptime TM_ABSENT = 0
+comptime TM_ONE = 1
+comptime TM_SAME = 2
+comptime TM_BROADCAST = 3
+comptime TD_F64 = 1
+comptime TD_F32 = 2
+
+comptime TailsP = MutPointer[UInt64, MutAnyOrigin]
+
+
+# ================================================================ the distributions, standardized
+
+
+@always_inline
+def _dist_ok[DIST: Int](s1: D64, s2: D64) -> Bool:
+    """The shape parameters are in their domain (false for NaN: a word comparison)."""
+    comptime if DIST == ST_NORM:
+        return True
+    elif DIST == ST_T:
+        return dgt(s1, D64_ZERO)
+    elif DIST == ST_CHI2 or DIST == ST_GAMMA:
+        return dgt(s1, D64_ZERO) and not deq(s1, D64_INF)
+    else:
+        return dgt(s1, D64_ZERO) and dgt(s2, D64_ZERO) and not deq(s1, D64_INF) and not deq(s2, D64_INF)
+
+
+@always_inline
+def _dist_lower[DIST: Int]() -> D64:
+    """The lower end of the standardized support."""
+    comptime if DIST == ST_NORM or DIST == ST_T:
+        return D64_NEG_INF
+    else:
+        return D64_ZERO
+
+
+@always_inline
+def _dist_upper[DIST: Int]() -> D64:
+    """The upper end of the standardized support."""
+    comptime if DIST == ST_BETA:
+        return D64_ONE
+    else:
+        return D64_INF
+
+
+def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
+    """The standardized CDF (0 below a support that starts at 0, 1 at and past the beta's 1)."""
+    comptime if DIST == ST_NORM:
+        return d_ndtr(z)
+    elif DIST == ST_T:
+        return d_stdtr(s1, z)
+    else:
+        if not dgt(z, D64_ZERO):
+            return D64_ZERO
+        comptime if DIST == ST_CHI2:
+            return d_chdtr(s1, z)
+        elif DIST == ST_F:
+            return d_fdtr(s1, s2, z)
+        elif DIST == ST_BETA:
+            return D64_ONE if not dlt(z, D64_ONE) else d_betainc_pub(s1, s2, z)
+        else:
+            return d_gammainc(s1, z)
+
+
+def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
+    """The standardized survival function, formed directly (never 1 - cdf)."""
+    comptime if DIST == ST_NORM:
+        return d_ndtr(dneg(z))
+    elif DIST == ST_T:
+        return d_stdtr(s1, dneg(z))
+    else:
+        if not dgt(z, D64_ZERO):
+            return D64_ONE
+        comptime if DIST == ST_CHI2:
+            return d_chdtrc(s1, z)
+        elif DIST == ST_F:
+            return d_fdtrc(s1, s2, z)
+        elif DIST == ST_BETA:
+            return D64_ZERO if not dlt(z, D64_ONE) else d_betaincc_pub(s1, s2, z)
+        else:
+            return d_gammaincc(s1, z)
+
+
+def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64) -> D64:
+    """0 < q < 1."""
+    comptime if DIST == ST_NORM:
+        return d_ndtri(q)
+    elif DIST == ST_T:
+        return d_stdtrit(s1, q)
+    elif DIST == ST_CHI2:
+        return dmul(D64_TWO, d_gammaincinv(dmul(D64_HALF, s1), q))
+    elif DIST == ST_F:
+        return d_fdtri(s1, s2, q)
+    elif DIST == ST_BETA:
+        return d_betaincinv(s1, s2, q)
+    else:
+        return d_gammaincinv(s1, q)
+
+
+def _std_isf[DIST: Int](q: D64, s1: D64, s2: D64) -> D64:
+    """0 < q < 1: the ppf of 1 - q, the complement never formed."""
+    comptime if DIST == ST_NORM:
+        return dneg(d_ndtri(q))
+    elif DIST == ST_T:
+        return dneg(d_stdtrit(s1, q))
+    elif DIST == ST_CHI2:
+        return d_chdtri(s1, q)
+    elif DIST == ST_F:
+        return d_fdtri_c(s1, s2, q)
+    elif DIST == ST_BETA:
+        return d_betainccinv(s1, s2, q)
+    else:
+        return d_gammainccinv(s1, q)
+
+
+def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
+    comptime if DIST == ST_NORM:
+        return d_norm_logpdf(z)
+    elif DIST == ST_T:
+        return d_t_logpdf(s1, z)
+    elif DIST == ST_CHI2:
+        return d_chi2_logpdf(s1, z)
+    elif DIST == ST_F:
+        return d_f_logpdf(s1, s2, z)
+    elif DIST == ST_BETA:
+        return d_beta_logpdf(s1, s2, z)
+    else:
+        return d_gamma_logpdf(s1, z)
+
+
+def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale: D64) -> D64:
+    """scipy.stats.<DIST>.<METHOD>(x, shapes, loc, scale) (the module note)."""
+    if disnan(x) or disnan(loc) or disnan(scale) or not dgt(scale, D64_ZERO) or not _dist_ok[DIST](s1, s2):
+        return D64_NAN
+    comptime if METHOD == ST_PPF or METHOD == ST_ISF:
+        if dlt(x, D64_ZERO) or dgt(x, D64_ONE):
+            return D64_NAN
+        var v: D64
+        comptime if METHOD == ST_PPF:
+            if deq(x, D64_ZERO):
+                v = _dist_lower[DIST]()
+            elif deq(x, D64_ONE):
+                v = _dist_upper[DIST]()
+            else:
+                v = _std_ppf[DIST](x, s1, s2)
+        else:
+            if deq(x, D64_ONE):
+                v = _dist_lower[DIST]()
+            elif deq(x, D64_ZERO):
+                v = _dist_upper[DIST]()
+            else:
+                v = _std_isf[DIST](x, s1, s2)
+        return dadd(loc, dmul(scale, v))
+    else:
+        var z = ddiv(dsub(x, loc), scale)
+        comptime if METHOD == ST_CDF:
+            return _std_cdf[DIST](z, s1, s2)
+        elif METHOD == ST_SF:
+            return _std_sf[DIST](z, s1, s2)
+        else:
+            var lp = dsub(_std_logpdf[DIST](z, s1, s2), dlog(scale))
+            comptime if METHOD == ST_LOGPDF:
+                return lp
+            else:
+                if deq(lp, D64_NEG_INF):
+                    return D64_ZERO
+                if deq(lp, D64_INF):
+                    return D64_INF
+                return dexp(lp)
+
+
+# ================================================================ one operation, one element
+
+
+@always_inline
+def tails_eval[OP: Int](v0: D64, v1: D64, v2: D64, v3: D64, v4: D64) -> D64:
+    """Operation OP (the module note) on its operands; the unused slots are ignored."""
+    comptime if OP == ST_BETAINC:
+        return d_betainc_pub(v0, v1, v2)
+    elif OP == ST_BETAINCC:
+        return d_betaincc_pub(v0, v1, v2)
+    elif OP == ST_BETAINCINV:
+        return d_betaincinv(v0, v1, v2)
+    elif OP == ST_BETAINCCINV:
+        return d_betainccinv(v0, v1, v2)
+    elif OP == ST_GAMMAINC:
+        return d_gammainc(v0, v1)
+    elif OP == ST_GAMMAINCC:
+        return d_gammaincc(v0, v1)
+    elif OP == ST_GAMMAINCINV:
+        return d_gammaincinv(v0, v1)
+    elif OP == ST_GAMMAINCCINV:
+        return d_gammainccinv(v0, v1)
+    elif OP == ST_STDTR:
+        return d_stdtr(v0, v1)
+    elif OP == ST_STDTRIT:
+        return d_stdtrit(v0, v1)
+    elif OP == ST_CHDTR:
+        return d_chdtr(v0, v1)
+    elif OP == ST_CHDTRC:
+        return d_chdtrc(v0, v1)
+    elif OP == ST_CHDTRI:
+        return d_chdtri(v0, v1)
+    elif OP == ST_FDTR:
+        return d_fdtr(v0, v1, v2)
+    elif OP == ST_FDTRC:
+        return d_fdtrc(v0, v1, v2)
+    elif OP == ST_FDTRI:
+        return d_fdtri(v0, v1, v2)
+    elif OP == ST_GDTR:
+        return d_gdtr(v0, v1, v2)
+    elif OP == ST_GDTRC:
+        return d_gdtrc(v0, v1, v2)
+    elif OP == ST_LOG_NDTR:
+        return d_log_ndtr(v0)
+    elif OP >= ST_DIST_BASE and OP < ST_OPERATION_COUNT and (OP - ST_DIST_BASE) % 8 < ST_METHOD_COUNT:
+        return _dist_eval[(OP - ST_DIST_BASE) // 8, (OP - ST_DIST_BASE) % 8](v0, v1, v2, v3, v4)
+    else:
+        return D64_NAN
+
+
+def tails_op_known(op: Int) -> Bool:
+    """An operation code of the table (host side, once per call)."""
+    if op >= 0 and op < ST_SPECIAL_COUNT:
+        return True
+    return op >= ST_DIST_BASE and op < ST_OPERATION_COUNT and (op - ST_DIST_BASE) % 8 < ST_METHOD_COUNT
+
+
+@always_inline
+def _operand(plan: TailsP, k: Int, i: Int, src: TailsP) -> D64:
+    """Operand k's word for element i (the plan's mode, dtype and strides)."""
+    var base = TP_OPS + k * TP_OP_WORDS
+    var mode = Int(plan[base + TP_MODE])
+    if mode == TM_ABSENT:
+        return plan[base + TP_DEFAULT]
+    var off = 0
+    if mode == TM_SAME:
+        off = i
+    elif mode == TM_BROADCAST:
+        var rem = i
+        var rank = Int(plan[TP_RANK])
+        for back in range(rank):  # small-loop(the result's axes, at most eight, last first)
+            var d = rank - 1 - back
+            var e = Int(plan[TP_EXT + d])
+            off += (rem % e) * Int(plan[base + TP_STRIDES + d])
+            rem = rem // e
+    if Int(plan[base + TP_DTYPE]) == TD_F32:
+        return f32_to_f64_bits(UInt64(src.bitcast[UInt32]()[off]))
+    return src[off]
+
+
+@always_inline
+def tails_element[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP,
+                           dst: TailsP):
+    """Element i of operation OP: read the operands, evaluate, write the canonical word (or its float32 rounding)."""
+    var r = dcanon(tails_eval[OP](_operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2),
+                                  _operand(plan, 3, i, o3), _operand(plan, 4, i, o4)))
+    if Int(plan[TP_OUT_F32]) != 0:
+        dst.bitcast[UInt32]()[i] = f64_to_f32_bits(r)
+    else:
+        dst[i] = r
