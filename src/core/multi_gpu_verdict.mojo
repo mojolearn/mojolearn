@@ -17,14 +17,14 @@ WHAT PASSES (`xv_verdict`), in the order the refusals are reported:
      are NVIDIA ("cuda") and AMD ("hip"), never two of one vendor; the vendor the Coordinator recorded for the name each
      worker joined with (the worker's hello, again its library's word) is that worker's; every worker's vendor has its
      own machine's reference on a GPU column;
-  5. THE WORKERS TRAINED AT THE SAME TIME, judged on ONE clock, the Coordinator's (`xv_same_time_refusal`): in every
+  5. the Coordinator drove every round of the case with every worker joined: its rows are the case's rounds, each row
+     holds one state per worker, and it admitted each worker by the name it joined with (`xv_rounds_refusal`);
+  6. THE WORKERS TRAINED AT THE SAME TIME, judged on ONE clock, the Coordinator's (`xv_same_time_refusal`): in every
      round of every session the Coordinator received the commit of every admitted worker inside that round (its
      `applied_<name>` mark, milliseconds after the round began, not after the round ended): the lockstep cannot advance
      a round without every worker, so a run of one machine after the other never has them. The two machines' wall
      clocks are never compared with each other (a skew of minutes neither passes a sequential run nor fails a
      simultaneous one); each role's own start and end (its machine's clock) are required for the record only;
-  6. the Coordinator drove every round of the case with every worker joined: its rows are the case's rounds, each row
-     holds one state per worker, and it admitted each worker by the name it joined with (`xv_rounds_refusal`);
   7. every worker and every reference equals the anchor after every step (the per-step digests, when the anchor has
      them) and at the end (the final digest), and each worker's per-step digests are the states the Coordinator
      received from it: DIFFER names the first role and step that does not.
@@ -215,7 +215,7 @@ def xv_cross_refusal(workers: List[XvRole], references: List[XvRole], coordinato
 
 
 def xv_same_time_refusal(workers: List[XvRole], coordinator: XvCoordinator, rounds: Int) -> String:
-    """THE SAME-TIME RULE (module note rule 5): every role recorded its own span for the record (start and end in unix
+    """THE SAME-TIME RULE (module note rule 6): every role recorded its own span for the record (start and end in unix
     milliseconds of its machine, end not before start; never compared across machines), and on the Coordinator's one
     clock every round of every session holds a receipt of every admitted worker's commit inside that round. The words
     of the refusal, else "". A run of one machine after the other fails here in words, whatever the two clocks read."""
@@ -319,12 +319,12 @@ def xv_verdict(anchor: XvRole, setup_error: String, workers: List[XvRole], refer
         var vendors = xv_cross_refusal(workers, references, coordinator)
         if vendors.byte_length() > 0:
             return XvVerdict(String(XV_REFUSED), vendors^)
-    var same_time = xv_same_time_refusal(workers, coordinator, rounds)
-    if same_time.byte_length() > 0:
-        return XvVerdict(String(XV_REFUSED), same_time^)
     var joined = xv_rounds_refusal(coordinator, workers, rounds)
     if joined.byte_length() > 0:
         return XvVerdict(String(XV_REFUSED), joined^)
+    var same_time = xv_same_time_refusal(workers, coordinator, rounds)
+    if same_time.byte_length() > 0:
+        return XvVerdict(String(XV_REFUSED), same_time^)
     for t in range(len(workers)):  # small-loop(the workers: two)
         var differ = _against(workers[t], anchor)
         if differ.byte_length() > 0:

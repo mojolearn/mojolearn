@@ -50,12 +50,16 @@ port: the case's first port (the transformer's second session listens on port + 
 Coordinator's listening address; address: the Coordinator's host as a worker reaches it (127.0.0.1 when not given;
 host=any listens on every address; the Coordinator and the workers speak TCP: training/cross_vendor_socket_run.mojo).
 timeout: the join's connect, accept and round timeout in seconds (default 120). gpu, driver: the caller's probe of the
-machine's GPU model and driver, one word each (spaces as `_`), recorded. Every role records its span (`start_ms`,
-`end_ms`: unix milliseconds, CLOCK_REALTIME) and the Coordinator its rows of every session (the workers it admitted,
-their declared vendors, one state per worker per round). THE COMPARE (on either machine, with every role's document
-copied beside its unit document) applies THE VERDICT (core/multi_gpu_verdict.mojo `xv_verdict`: the anchor, the setup,
-the refusals, with cross=vendors two different vendors' GPUs and each machine's reference, THE TIME OVERLAP, every
-round joined, every per-step and final digest equal). cross=rehearsal (one machine, tools/ops/cross_vendor_once.sh
+machine's GPU model and driver, one word each (spaces as `_`), recorded and never judged: the vendor a role ran on is
+its LIBRARY's (the install block's vendor and column, and the vendor word a Worker declares in its hello: both the
+compiled vendor, core/member_route_rule.mojo MEMBER_ROUTE_VENDOR). Every role records its span (`start_ms`, `end_ms`:
+unix milliseconds of its own machine, CLOCK_REALTIME, for the record) and the Coordinator its rows of every session
+(the workers it admitted, their declared vendors, one state per worker per round, and on ITS clock the milliseconds
+after each round began at which it received each worker's commit: `received_ms`, `step_ms`). THE COMPARE (on either
+machine, with every role's document copied beside its unit document) applies THE VERDICT
+(core/multi_gpu_verdict.mojo `xv_verdict`: the anchor, the setup, the refusals, with cross=vendors an NVIDIA GPU and an
+AMD GPU and each machine's reference, THE SAME TIME on the Coordinator's one clock (never the two machines' clocks
+against each other), every round joined, every per-step and final digest equal). cross=rehearsal (one machine, tools/ops/cross_vendor_once.sh
 rehearse) accepts equal vendors and any column and is never a repository record. tamper=yes moves worker 1's final
 digest by one hex digit (`xv_tampered`): the compare must then say DIFFER (the rehearsal runs it). A role refused, or a
 worker / Coordinator whose run failed, writes its document with the words and then raises (the entry answers 1), so the
@@ -208,9 +212,9 @@ def _run_node(mut doc: JsonDoc, label: String, count: Int, run: _Run) -> Int:
 
 
 def _wall_ms() -> Int:
-    """Unix time in milliseconds (CLOCK_REALTIME, clock 0 on Linux and macOS): a role's start and end, compared across
-    the two machines by the compare's time-overlap rule (their clocks are NTP-kept, seconds apart at most, against
-    roles that run for minutes). 0 when the clock cannot be read (the compare refuses a span of 0). Twice per role."""
+    """Unix time in milliseconds (CLOCK_REALTIME, clock 0 on Linux and macOS): a role's start and end, for the record.
+    Never compared across machines (the same-time rule reads the Coordinator's own receipts: module note). 0 when the
+    clock cannot be read (the compare refuses a span of 0). Twice per role and session."""
     var stamp = List[Int64](length=2, fill=Int64(0))  # struct timespec: seconds, nanoseconds (LP64)
     if external_call["clock_gettime", c_int](c_int(0), stamp.unsafe_ptr()) != 0:
         return 0
@@ -295,6 +299,43 @@ def _ints_named(kept: List[ResultArray], name: String) -> List[Int]:
         out.append(Int(words[i]))
     _ = len(f.data)  # read through `words` above
     return out^
+
+
+def _floats_named(kept: List[ResultArray], name: String) -> List[Float64]:
+    """The float64 elements of field `name` (its rows x cols when it states them), in order; empty when absent or not
+    float64."""
+    var out = List[Float64]()
+    var at = _field_at(kept, name)
+    if at < 0 or kept[at].dtype != MEMBER_F64:
+        return out^
+    ref f = kept[at]
+    var n = len(f.data) // 8
+    if f.rows > 0:
+        n = min(n, f.rows * max(f.cols, 1))
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(f.data.unsafe_ptr()))
+    for i in range(n):  # small-loop(one field's values: the session's rounds x timing marks)
+        out.append(words[i])
+    _ = len(f.data)  # read through `words` above
+    return out^
+
+
+def _text_at(values: List[String], wanted: String) -> Int:
+    """The index of `wanted` in `values`, -1 when absent."""
+    for i in range(len(values)):  # small-loop(a session's timing marks or names: a few)
+        if values[i] == wanted:
+            return i
+    return -1
+
+
+def _ms_at(values: List[Float64], at: Int) -> Int:
+    """Element `at` of a Coordinator's timing (seconds, rounded to 3 decimals) in whole milliseconds; -1 when there is
+    no such element or it is not a finite nonnegative number."""
+    if at < 0 or at >= len(values):
+        return -1
+    var seconds = values[at]
+    if not (seconds >= 0.0 and seconds < 1.0e9):
+        return -1
+    return Int(seconds * 1000.0 + 0.5)
 
 
 def _text_array(mut doc: JsonDoc, values: List[String]) -> Int:
@@ -765,13 +806,32 @@ def _coordinator_session(mut doc: JsonDoc, sessions: Int, host: String, port: In
             var done = _run_method(coordinator, String("run"), List[String](), List[SchemaValue](),
                                    List[VerifyArray](), none)
             _free_held(done.made)
-            json_put(doc, node, String("rows"), json_add_int(doc, len(_ints_named(done.kept, String("step")))))
-            json_put(doc, node, String("completed"), _int_array(doc, _ints_named(done.kept, String("step"))))
-            json_put(doc, node, String("workers"), _text_array(doc, _texts_named(done.kept, String("workers"))))
+            var completed = _ints_named(done.kept, String("step"))
+            var names = _texts_named(done.kept, String("workers"))
+            json_put(doc, node, String("rows"), json_add_int(doc, len(completed)))
+            json_put(doc, node, String("completed"), _int_array(doc, completed))
+            json_put(doc, node, String("workers"), _text_array(doc, names))
             json_put(doc, node, String("vendors"), _text_array(doc, _texts_named(done.kept, String("vendors"))))
             json_put(doc, node, String("states"), _text_array(doc, _texts_named(done.kept, String("state"))))
             json_put(doc, node, String("worker_states"), _text_array(doc, _texts_named(done.kept,
                                                                                       String("worker_states"))))
+            # THE RECEIPTS ON THE COORDINATOR'S CLOCK (the same-time rule, core/multi_gpu_verdict.mojo rule 6): each
+            # row's `applied_<name>` timing mark (seconds after the round began at which the Coordinator received that
+            # worker's commit) of every admitted worker, as whole milliseconds, rows x workers in the order of
+            # `workers` (-1 when the mark is missing), and each row's `step_seconds` (the round's length)
+            var marks = _texts_named(done.kept, String("timing_keys"))
+            var timing = _floats_named(done.kept, String("timing"))
+            var width = len(marks)
+            var at_step = _text_at(marks, String("step_seconds"))
+            var received = List[Int](capacity=len(completed) * max(len(names), 1))
+            var lengths = List[Int](capacity=len(completed))
+            for r in range(len(completed)):  # small-loop(the session's rounds: three at most)
+                lengths.append(_ms_at(timing, r * width + at_step) if at_step >= 0 else -1)
+                for k in range(len(names)):  # small-loop(the admitted workers: two)
+                    var at = _text_at(marks, String("applied_") + names[k])
+                    received.append(_ms_at(timing, r * width + at) if at >= 0 else -1)
+            json_put(doc, node, String("received_ms"), _int_array(doc, received))
+            json_put(doc, node, String("step_ms"), _int_array(doc, lengths))
         except run_error:
             failure = String(run_error)
         _free_handle(coordinator)
@@ -1053,6 +1113,10 @@ def _read_role(path: String, label: String) -> XvRole:
         var at = json_member(doc, root, String("device"))
         if at >= 0:
             got.device = json_number_int(doc, at)
+        var which = json_member(doc, root, String("worker"))
+        if which >= 0:
+            # the name the worker joined the Coordinator with (`_lm_worker`, `_joined`: cross-vendor-<worker>)
+            got.joined_as = String("cross-vendor-") + String(json_number_int(doc, which))
         var install = json_member(doc, root, String("install"))
         got.vendor = json_string(doc, json_member(doc, install, String("vendor")))
         got.column = json_string(doc, json_member(doc, install, String("column")))
@@ -1067,9 +1131,20 @@ def _read_role(path: String, label: String) -> XvRole:
                       + "writing it or was stopped: its log): " + String(error))
 
 
+def _ints_member(doc: JsonDoc, node: Int, name: String) raises -> List[Int]:
+    var out = List[Int]()
+    var at = json_member(doc, node, name)
+    for i in range(json_count(doc, at)):  # small-loop(a session's rows or receipts: a few)
+        out.append(json_number_int(doc, json_item(doc, at, i)))
+    return out^
+
+
 def _read_coordinator(path: String) -> XvCoordinator:
     """The Coordinator's document as the verdict reads it: its refusal and span, every session's rows summed, the
-    sessions whose rows do not hold one state per worker, and the workers' names and vendors it admitted."""
+    sessions whose rows do not hold one state per worker, the workers' names and vendors it admitted (its first
+    session's order), every row's state of each worker in that order, and its receipts: a worker's commit received
+    inside its round on the Coordinator's clock (0 <= received_ms <= the round's step_ms). A later session that admitted
+    other names is said in words (`reading`)."""
     try:
         var doc = JsonDoc()
         var root = json_parse(doc, _text_list(_read_text(path)))
@@ -1083,10 +1158,31 @@ def _read_coordinator(path: String) -> XvCoordinator:
             var node = json_item(doc, sessions, s)
             var rows = _int_member(doc, node, String("rows"))
             got.rounds += rows
-            if len(_strings_member(doc, node, String("worker_states"))) != rows * workers:
+            var states = _strings_member(doc, node, String("worker_states"))
+            var names = _strings_member(doc, node, String("workers"))
+            var received = _ints_member(doc, node, String("received_ms"))
+            var lengths = _ints_member(doc, node, String("step_ms"))
+            if len(states) != rows * workers or len(names) != workers:
                 got.uneven += 1
-            got.names = _strings_member(doc, node, String("workers"))
-            got.vendors = _strings_member(doc, node, String("vendors"))
+                continue
+            if s == 0:
+                got.names = names.copy()
+                got.vendors = _strings_member(doc, node, String("vendors"))
+            var order = List[Int](capacity=len(got.names))
+            for k in range(len(got.names)):  # small-loop(the admitted workers: two)
+                var j = _text_at(names, got.names[k])
+                if j < 0 and got.reading.byte_length() == 0:
+                    got.reading = (String("the Coordinator's session ") + String(s + 1) + " admitted no worker named '"
+                                   + got.names[k] + "' of its first session")
+                order.append(j)
+            for r in range(rows):  # small-loop(the session's rounds: three at most)
+                for k in range(len(order)):  # small-loop(the admitted workers: two)
+                    var j = order[k]
+                    got.states.append(states[r * workers + j].copy() if j >= 0 else String(""))
+                    var at = r * workers + j
+                    if (j >= 0 and at < len(received) and r < len(lengths) and received[at] >= 0
+                            and lengths[r] >= 0 and received[at] <= lengths[r]):
+                        got.receipts += 1
         return got^
     except error:
         return XvCoordinator(String("no readable document ") + path + " (its process failed before writing it or "
@@ -1104,6 +1200,8 @@ def _role_node(mut doc: JsonDoc, role: XvRole) -> Int:
         json_put(doc, node, String("error"), json_add_string(doc, role.error))
     if role.skipped.byte_length() > 0:
         json_put(doc, node, String("not_on_column"), json_add_string(doc, role.skipped))
+    if role.joined_as.byte_length() > 0:
+        json_put(doc, node, String("joined_as"), json_add_string(doc, role.joined_as))
     json_put(doc, node, String("device"), json_add_int(doc, role.device))
     json_put(doc, node, String("vendor"), json_add_string(doc, role.vendor))
     json_put(doc, node, String("column"), json_add_string(doc, role.column))
@@ -1119,6 +1217,8 @@ def _coordinator_node(mut doc: JsonDoc, got: XvCoordinator) -> Int:
     json_put(doc, node, String("rounds"), json_add_int(doc, got.rounds))
     json_put(doc, node, String("workers"), _text_array(doc, got.names))
     json_put(doc, node, String("vendors"), _text_array(doc, got.vendors))
+    # the commits received inside their round on the Coordinator's clock (the same-time rule)
+    json_put(doc, node, String("receipts"), json_add_int(doc, got.receipts))
     json_put(doc, node, String("start_ms"), json_add_int(doc, got.start_ms))
     json_put(doc, node, String("end_ms"), json_add_int(doc, got.end_ms))
     if got.error.byte_length() > 0:
