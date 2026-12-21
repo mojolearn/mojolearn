@@ -176,8 +176,9 @@ def _cholesky(ns: WP64, big_p: Int, damp: Bool, mu: D64) -> Bool:
 @always_inline
 def _chol_solve(ns: WP64, big_p: Int):
     """delta solves L L^T delta = grad (survival/cox.mojo `chol_solve`): each step and pivot is the substitution
-    cell's double-word form (cholesky/trsm_cell.mojo `trsm_term_d64` / `trsm_pivot_d64`; lane w530-t6: the words
-    `dsub(v, dmul(l, y))` and `ddiv` this loop wrote, now from the one cell, host and every GPU)."""
+    cell's double-word form (cholesky/trsm_cell.mojo `trsm_term_d64` / `trsm_pivot_d64`: one fused step, then the
+    division; lane w530-t6: was `dsub(v, dmul(l, y))`, the product rounded first: bits change, host and every GPU
+    alike)."""
     var lw = ns_l(big_p)
     var g = ns_grad(big_p)
     var y = ns_y(big_p)

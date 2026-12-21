@@ -48,6 +48,7 @@ from core.soft_f64 import (
     sf64_sub,
     sf64_mul,
     sf64_div,
+    sf64_fma,
     sf64_sqrt,
     sf64_exp,
     sf64_log,
@@ -133,6 +134,18 @@ def ddiv(a: D64, b: D64) -> D64:
         return sf64_div(a, b)
     else:
         return dw(dv(a) / dv(b))
+
+
+@always_inline
+def dfma(a: D64, b: D64, c: D64) -> D64:
+    """a * b + c in ONE rounding (IEEE fusedMultiplyAdd), asked for by name: never the silent contraction the pins
+    above forbid (lane w530-t6: the float64 substitution step, cholesky/trsm_cell.mojo `trsm_term_d64`). The binary64
+    unit's fused multiply-add on the host, NVIDIA and AMD; `sf64_fma` (correctly rounded integer arithmetic) on Apple:
+    IEEE-754 fixes the result, so the same word on every column."""
+    comptime if is_apple_gpu():
+        return sf64_fma(a, b, c)
+    else:
+        return dw(fma(dv(a), dv(b), dv(c)))
 
 
 @always_inline

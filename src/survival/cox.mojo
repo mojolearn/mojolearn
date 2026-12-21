@@ -1226,8 +1226,8 @@ def cholesky(a: List[Float64], p: Int) raises -> List[Float64]:
 
 def chol_solve(lower: List[Float64], b: List[Float64], p: Int) -> List[Float64]:
     """(L L^T) x = b in float64: each step and pivot is the substitution cell's float64 form
-    (cholesky/trsm_cell.mojo `trsm_term64` / `trsm_pivot64`, t - pinned(l * x) and t / d; lane w530-t6: the words
-    this loop wrote, `v -= mul(l, y)` and `v / l`, now from the one cell)."""
+    (cholesky/trsm_cell.mojo `trsm_term64` / `trsm_pivot64`: t - l * x in one rounding, then t / d; lane w530-t6: was
+    `v -= mul(l, y)`, the product rounded first: bits change, the same on every column)."""
     var y = List[Float64](length=p, fill=0.0)
     for i in range(p):  # small-loop(p: forward substitution)
         var v = b[i]

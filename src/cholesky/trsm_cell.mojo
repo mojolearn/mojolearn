@@ -23,11 +23,12 @@ A substitution row i is, in this order and nothing else:
 so the answer of a row is a pure function of its inputs and of this order: the same bits on the CPU column and on
 every GPU vendor, whatever the launch shape, the block width or the number of right-hand sides solved beside it.
 
-THE FLOAT64 FORM. The float64 solves (Cox and AFT Newton steps, the SAEM OMEGA update, GBDT's leaf system) run over
-the core's one software double (core/d64_words.mojo: the binary64 unit on the host, NVIDIA and AMD, correctly rounded
-integer arithmetic on Apple, the same word everywhere): `trsm_term_d64` = t - pinned(l * x) (the product never fused
-into the subtraction), `trsm_pivot_d64` = t / d. `trsm_term64` / `trsm_pivot64` are the same words on Float64 values
-(a bitcast each way: free).
+THE FLOAT64 FORM. The float64 solves (Cox and AFT Newton steps, the SAEM OMEGA update, GBDT's leaf system, host and
+device) run over the core's one software double (core/d64_words.mojo: the binary64 unit on the host, NVIDIA and AMD,
+correctly rounded integer arithmetic on Apple, the same word everywhere): `trsm_term_d64` = t - l * x in ONE rounding
+(`dfma`, the correctly rounded step, as in float32), `trsm_pivot_d64` = t / d. `trsm_term64` / `trsm_pivot64` are the
+same words on Float64 values (a bitcast each way: free). Before this lane the Cox, AFT and SAEM copies rounded the
+product first and GBDT's fused it: the one form is the fused, correctly rounded one (bits change for the three).
 
 Nothing here launches, allocates or imports Python: every caller inlines it (host loop and device kernel alike).
 """
@@ -35,7 +36,7 @@ Nothing here launches, allocates or imports Python: every caller inlines it (hos
 # fused step; the clean cell does not call it)
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_mul_add_simd
 from core.host_simd_identical import ftz_v
-from core.d64_words import D64, dsub, dmul, ddiv, dw, dv
+from core.d64_words import D64, dfma, dneg, ddiv, dw, dv
 
 
 @always_inline
@@ -90,8 +91,9 @@ def trsm_pivot_lanes[w: Int](t: SIMD[DType.float32, w], d: Float32) -> SIMD[DTyp
 
 @always_inline
 def trsm_term_d64(l: D64, x: D64, t: D64) -> D64:
-    """The float64 step over the core's double words: t - l * x, the product pinned (never fused)."""
-    return dsub(t, dmul(l, x))
+    """The float64 step over the core's double words: t - l * x in ONE rounding (`dfma`, the correctly rounded form,
+    as the float32 step), the same word on every column."""
+    return dfma(dneg(l), x, t)
 
 
 @always_inline

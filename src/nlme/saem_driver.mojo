@@ -209,8 +209,8 @@ def _target(cls: SaemClasses, sa: List[Float64], u: Int, b: Int) -> Float64:
 
 def _chol_solve64(l: List[Float64], n: Int, b: List[Float64]) -> List[Float64]:
     """(L L') x = b in float64: each step and pivot is the substitution cell's float64 form
-    (cholesky/trsm_cell.mojo `trsm_term64` / `trsm_pivot64`: t - pinned(l * x), t / d; lane w530-t6: the same words
-    this loop wrote, now from the one cell)."""
+    (cholesky/trsm_cell.mojo `trsm_term64` / `trsm_pivot64`: t - l * x in one rounding, then t / d; lane w530-t6: was
+    `s - _m(l, y)`, the product rounded first: bits change)."""
     var y = List[Float64](length=n, fill=Float64(0.0))
     for i in range(n):  # driver-loop: over the unknowns
         var s = b[i]

@@ -56,6 +56,7 @@ and the pairwise oracle is not implemented. It is in `gbdt/NOT_IMPLEMENTED.tsv`.
 """
 
 from std.math import fma, sqrt
+from cholesky.trsm_cell import trsm_term64, trsm_pivot64  # lane w530-t6: the one substitution cell (float64)
 
 
 def solve_linear_system_cholesky(
@@ -116,18 +117,22 @@ def solve_linear_system_cholesky(
             matrix[i * n + j] = t / ljj
 
     # ---- dpotrs: forward substitution, then back substitution -----------
+    # Each step and pivot is the one substitution cell's float64 form (cholesky/trsm_cell.mojo `trsm_term64` /
+    # `trsm_pivot64`: one fused multiply-add, then the division; lane w530-t6: the words this loop wrote, `fma(-l, y,
+    # t)` and `t / d`, now from the cell; the device twin, gbdt/methods/leaves_estimation/device_walker.mojo, calls
+    # the same cell over the double words)
     # solve `L y = b`
     for i in range(n):
         var t = target[i]
         for k in range(i):
-            t = fma(-matrix[i * n + k], target[k], t)
-        target[i] = t / matrix[i * n + i]
+            t = trsm_term64(matrix[i * n + k], target[k], t)
+        target[i] = trsm_pivot64(t, matrix[i * n + i])
     # solve `L^T x = y`
     for ii in range(n):
         var i = n - 1 - ii
         var t = target[i]
         for k in range(i + 1, n):
-            t = fma(-matrix[k * n + i], target[k], t)
-        target[i] = t / matrix[i * n + i]
+            t = trsm_term64(matrix[k * n + i], target[k], t)
+        target[i] = trsm_pivot64(t, matrix[i * n + i])
 
     return 0

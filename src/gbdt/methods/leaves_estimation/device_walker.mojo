@@ -59,6 +59,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
+from cholesky.trsm_cell import trsm_term_d64, trsm_pivot_d64  # lane w530-t6: the one substitution cell (dpotrs)
 from core.soft_f64 import (
     SF64_ZERO,
     sf64_add,
@@ -1392,18 +1393,20 @@ def multi_walker_block_solve_kernel(
                 i += nt
             barrier()
         if tid == 0 and info[0] == Int32(0):
-            # dpotrs: L y = b, then L^T x = y
+            # dpotrs: L y = b, then L^T x = y, each step and pivot the one substitution cell over the double words
+            # (cholesky/trsm_cell.mojo `trsm_term_d64` / `trsm_pivot_d64`, lane w530-t6: the fused step and the
+            # correctly rounded division sf64_fma / sf64_div computed here, the same words, the host's cell)
             for i in range(k):
                 var t = sg[sl + i]
                 for kk in range(i):
-                    t = sf64_fma(sf64_neg(sg[i * k + kk]), sg[sl + kk], t)
-                sg[sl + i] = sf64_div(t, sg[i * k + i])
+                    t = trsm_term_d64(sg[i * k + kk], sg[sl + kk], t)
+                sg[sl + i] = trsm_pivot_d64(t, sg[i * k + i])
             for ii in range(k):
                 var i = k - 1 - ii
                 var t = sg[sl + i]
                 for kk in range(i + 1, k):
-                    t = sf64_fma(sf64_neg(sg[kk * k + i]), sg[sl + kk], t)
-                sg[sl + i] = sf64_div(t, sg[i * k + i])
+                    t = trsm_term_d64(sg[kk * k + i], sg[sl + kk], t)
+                sg[sl + i] = trsm_pivot_d64(t, sg[i * k + i])
     if tid == 0:
         if info[0] != Int32(0):
             not_pd_acc.unsafe_store(leaf, not_pd_acc.unsafe_load(leaf) + 1)
@@ -1475,17 +1478,18 @@ def multi_walker_thread_solve_kernel(
                     t = sf64_fma(sf64_neg(sg[i * k + kk]), sg[j * k + kk], t)
                 sg[i * k + j] = sf64_div(t, ljj)
         if info == 0:
+            # dpotrs on the one substitution cell (lane w530-t6; the same words, as the shared-memory kernel above)
             for i in range(k):
                 var t = sv[i]
                 for kk in range(i):
-                    t = sf64_fma(sf64_neg(sg[i * k + kk]), sv[kk], t)
-                sv[i] = sf64_div(t, sg[i * k + i])
+                    t = trsm_term_d64(sg[i * k + kk], sv[kk], t)
+                sv[i] = trsm_pivot_d64(t, sg[i * k + i])
             for ii in range(k):
                 var i = k - 1 - ii
                 var t = sv[i]
                 for kk in range(i + 1, k):
-                    t = sf64_fma(sf64_neg(sg[kk * k + i]), sv[kk], t)
-                sv[i] = sf64_div(t, sg[i * k + i])
+                    t = trsm_term_d64(sg[kk * k + i], sv[kk], t)
+                sv[i] = trsm_pivot_d64(t, sg[i * k + i])
     if info != 0:
         not_pd_acc.unsafe_store(leaf, not_pd_acc.unsafe_load(leaf) + 1)
     for i in range(k):
