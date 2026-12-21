@@ -25,6 +25,26 @@ words (LIVE_W_*); every answer is written into the caller's Int64 words at LIVE_
 
 The layout key changes when the model's description words change (its layers or its input width): a bound optimizer
 compares it every step and refuses a model whose parameters are no longer the tensors it was bound to.
+
+THE STEP IN THE MODEL'S OWN LIBRARY (lane w605, 2026-12-22). VIEW / DONE hand the optimizer the model's HOST storage;
+on a GPU library that storage is the stale side of the model's training session (sequence/
+model_train_session_device.mojo) and every step paid an upload and a download of the whole model. Since w605 the
+bound optimizer's update runs where the model's storage lives, on every column: the optimizer sends the model a STEP
+request and the model's library (its model entry's MODEL_LIVE_STEP, sequence/model_live_device.mojo on a GPU column,
+sequence/model_live_host.mojo on the CPU column; the one body sequence/model_live_step.mojo) runs the compiled fit's
+own update kernels (op_opt, lamb_core, adafactor_update, the fit's clip and the GradScaler's unscale) on the session's
+device buffers in place, with the optimizer's state kept in ONE BLOCK per optimizer in that library (allocated once,
+at the optimizer's first step there; persistent across steps; freed by RELEASE when the optimizer goes). The words
+of these calls are LIVE_W_REQUEST .. LIVE_W_FLOATS_COUNT (an Int64 request and its Float64 scalars, laid out by the
+LS_* words below); the answers are LIVE_A_OWNER .. LIVE_A_COEF.
+
+  LIVE_OP_OPEN    the model's storage made ready for steps (a GPU column: its training session opened, the parameters
+                  uploaded ONCE; the CPU column: nothing); answer [LIVE_A_OWNER] the model's session owner word,
+                  [LIVE_A_TOKEN] its session token, [LIVE_A_PARAMS] / [LIVE_A_COUNT] / [LIVE_A_KEY] as VIEW.
+  LIVE_OP_STEP    one request of LS_PHASE (the step, a device unscale, a gradient's upload or download, the block's
+                  state read or written, the block released) over the models the request names (the first is the
+                  called model, the others opened by OPEN in the same optimizer call).
+  LIVE_OP_SETTLE  params_to_host(): the model's session settled (its parameters into params_).
 """
 
 #: the model member's query of this protocol; above every schema query of Sequential (0 .. 127)
@@ -33,17 +53,96 @@ comptime LIVE_QUERY = 200
 comptime LIVE_OP_LAYOUT = 0
 comptime LIVE_OP_VIEW = 1
 comptime LIVE_OP_DONE = 2
+# lane w605: the step in the model's own library (module note)
+comptime LIVE_OP_OPEN = 3
+comptime LIVE_OP_STEP = 4
+comptime LIVE_OP_SETTLE = 5
 #: the call's float64 words (addresses are below 2^53, exact)
 comptime LIVE_W_OP = 0
 comptime LIVE_W_ANSWER = 1    # the address of the LIVE_ANSWERS Int64 answer words
 comptime LIVE_W_SHAPES = 2    # LIVE_OP_LAYOUT: the Int shape words' address
 comptime LIVE_W_CAPACITY = 3  # LIVE_OP_LAYOUT: their capacity
-comptime LIVE_WORDS = 4
+comptime LIVE_W_REQUEST = 4   # LIVE_OP_STEP: the Int64 request words' address (LS_*)
+comptime LIVE_W_REQUEST_COUNT = 5
+comptime LIVE_W_FLOATS = 6    # LIVE_OP_STEP: the Float64 scalar words' address (LF_*)
+comptime LIVE_W_FLOATS_COUNT = 7
+#: the words of LAYOUT / VIEW / DONE (the first four); OPEN / STEP / SETTLE send all eight
+comptime LIVE_WORDS_VIEW = 4
+comptime LIVE_WORDS = 8
 #: the answer words
 comptime LIVE_A_PARAMS = 0
 comptime LIVE_A_COUNT = 1
 comptime LIVE_A_KEY = 2
 comptime LIVE_A_TENSORS = 3
-comptime LIVE_ANSWERS = 4
+comptime LIVE_A_OWNER = 4     # OPEN: the model's session owner word (its member slot's address)
+comptime LIVE_A_TOKEN = 5     # OPEN: its session token (0 on the CPU column: no session)
+comptime LIVE_A_FOUND = 6     # STEP (a device unscale): 1 when a gradient word was not finite
+comptime LIVE_A_NORM = 7      # STEP with the clip: the total norm's float32 bits
+comptime LIVE_A_COEF = 8      # STEP with the clip: the clip coefficient's float32 bits
+comptime LIVE_ANSWERS = 9
 #: a tensor's shape record: [offset, rank] then its rank dims
 comptime LIVE_SHAPE_HEAD = 2
+
+# ---------------------------------------------------------------- lane w605: THE STEP REQUEST (Int64 words)
+#: LS_PHASE values
+comptime LIVE_PHASE_STEP = 0        # [the device gradient unscaled] [the clip] the update
+comptime LIVE_PHASE_UNSCALE = 1     # GradScaler.unscale_ of a device gradient only (answers LIVE_A_FOUND)
+comptime LIVE_PHASE_GRADS_UP = 2    # grads_to_device: the host gradient into the block's kept gradient
+comptime LIVE_PHASE_GRADS_DOWN = 3  # grads_to_host: the block's kept gradient into the host gradient
+comptime LIVE_PHASE_STATE_GET = 4   # the block's state into the optimizer's host words (LS state entries)
+comptime LIVE_PHASE_STATE_PUT = 5   # the optimizer's host words into the block's state (creates the block)
+comptime LIVE_PHASE_RELEASE = 6     # the optimizer's block freed
+#: LS_FORM values: which of the compiled fit's update bodies
+comptime LIVE_FORM_OPT = 0          # op_opt over ranges (SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adamax, NAdam)
+comptime LIVE_FORM_LAMB = 1         # lamb_core over every tensor
+comptime LIVE_FORM_ADAFACTOR = 2    # adafactor_update per tensor
+#: LS_GRAD values: where the step's gradient is
+comptime LIVE_GRAD_HOST = 0         # one host float32 vector per model (params_ order)
+comptime LIVE_GRAD_DEVICE = 1       # one device array per model (its device address; CUDA / ROCm, this device)
+comptime LIVE_GRAD_KEPT = 2         # the block's kept gradient (grads_to_device)
+#: the request's head words
+comptime LS_PHASE = 0
+comptime LS_KEY = 1         # the optimizer's key (its C state handle): one block per key
+comptime LS_FORM = 2
+comptime LS_MODELS = 3      # M models (M entries of LS_MODEL_WORDS after the head)
+comptime LS_N = 4           # the block's floats: the packed tensors of every model
+comptime LS_PACKED = 5      # 0: one model whose tensors tile its storage (stepped in place); 1: packed copies
+comptime LS_GRAD = 6        # LIVE_GRAD_*
+comptime LS_CLIP = 7        # 1: clip_grad_norm_(max_norm) before the update (LF_MAX_NORM)
+comptime LS_SCALED = 8      # 1: unscale the device gradient first (GradScaler.step; LF_INV_SCALE)
+comptime LS_WRITE_BACK = 9  # 1: the clipped gradient written back into the caller's gradient storage
+comptime LS_NEGATE = 10     # 1: maximize (the update reads -g; the caller's gradient is never written by it)
+comptime LS_RANGES = 11     # R update ranges (LIVE_FORM_OPT), LS_RANGE_WORDS each
+comptime LS_RUNS = 12       # Q packing runs (LS_RUN_WORDS each): a model's contiguous tensors
+comptime LS_TENSORS = 13    # T tensors (LAMB, Adafactor; LS_TENSOR_WORDS each)
+comptime LS_SLOTS = 14      # the state slots the form keeps: bit 0 S1, bit 1 S2, bit 2 S3
+comptime LS_T = 15          # the one-based step (LAMB, Adafactor)
+comptime LS_LAMB_FLAGS = 16  # LAMB's flags (sequence/lamb_core.mojo)
+comptime LS_STATES = 17     # E state entries (STATE_GET / STATE_PUT; LS_STATE_WORDS each)
+comptime LS_HEAD = 18
+#: per model (M of them): its session owner word, its session token, its params_ floats, the host address of its
+#: params_ (the CPU column steps it in place), its gradient's address (host or device; 0 for the kept gradient)
+comptime LS_MODEL_WORDS = 5
+comptime LS_M_OWNER = 0
+comptime LS_M_TOKEN = 1
+comptime LS_M_N = 2
+comptime LS_M_PARAMS = 3
+comptime LS_M_GRAD = 4
+#: per packing run: [model, offset in its params_ (floats), offset in the block (floats), floats]
+comptime LS_RUN_WORDS = 4
+#: per update range: [block offset lo, hi, op_opt kind, flags, op_opt's step word]; its scalars at LF_RANGE + 8 r
+comptime LS_RANGE_WORDS = 5
+#: per tensor: [block offset, rows R, cols C (0: a vector)]
+comptime LS_TENSOR_WORDS = 3
+#: per state entry: [slot 0 .. 2, block offset, floats, host address]
+comptime LS_STATE_WORDS = 4
+
+# ---------------------------------------------------------------- lane w605: THE STEP'S SCALARS (Float64 words)
+comptime LF_MAX_NORM = 0     # clip_grad_norm_'s max_norm (LS_CLIP)
+comptime LF_INV_SCALE = 1    # 1 / the GradScaler's scale, the host's float32 (LS_SCALED, LIVE_PHASE_UNSCALE)
+comptime LF_FILL = 2         # S2's first value when the block is made (Adagrad's initial_accumulator_value)
+comptime LF_FORM = 3         # LAMB: lr, beta1, beta2, eps, weight_decay, max_grad_norm, bc1, bc2;
+                             # Adafactor: lr, beta2_decay, eps1, eps2, clip threshold, weight_decay
+comptime LF_RANGE = 11       # op_opt range r at LF_RANGE + LF_RANGE_WORDS r: lr, f1, f2, eps, weight_decay, f5,
+                             # f6, f7 (the host scalars of the step, computed by the optimizer as opt_scalars does)
+comptime LF_RANGE_WORDS = 8
