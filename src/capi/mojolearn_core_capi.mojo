@@ -5173,11 +5173,20 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
         accept = 1 << MEMBER_DATETIME_NS
     # lane runtime-decisions: an ARRAY of rank 3 .. 8 is taken in the X_STEPS form (rows its leading axis, cols the
     # rest, row-major: the form python_capi's `_pack_array` sends a dense one in), so no adapter reshapes it first (a
-    # forecaster's (series, n_obs, n_exog) regressors: Lean's `exogRows`, MATLAB's `exog_rows`); other kinds 1 or 2
-    var ranks = 0x1FE if kind == SCHEMA_VALUE_ARRAY else ADMIT_RANK_1_OR_2
+    # forecaster's (series, n_obs, n_exog) regressors: Lean's `exogRows`, MATLAB's `exog_rows`); NUMBERS and DATETIMES
+    # 1 or 2. Lane w560-array-params: an INTEGERS array of rank 3 .. 8 too (it was refused here before any row was
+    # known): its true shape rides in the value (below), and a row that does not ask for it refuses it in these same
+    # words (core/member_schema.mojo `_rank_refused`), so nothing reshapes it silently
+    var ranks = 0x1FE if (kind == SCHEMA_VALUE_ARRAY or kind == CAPI_VALUE_INTEGERS) else ADMIT_RANK_1_OR_2
     var a = admission_array(desc, accept, ranks, name, True, False, held)
     var count = a.rows * a.cols
     var columns = a.cols if a.rank >= 2 else 0
+    # lane w560-array-params (THE ARRAY'S OWN SHAPE): the descriptor's rank and extents (words 2 and 6 .. 13), read
+    # once per such value (at most eight words), kept in the value beside its X_STEPS form; nothing per element
+    var shape = List[Int](capacity=max(a.rank, 1))
+    var desc_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+    for k in range(a.rank):  # small-loop(the axes of one named value: at most eight)
+        shape.append(Int(desc_words[6 + k]))
     var fortran = (a.dtype & ADMIT_LAYOUT_COLUMN_MAJOR) != 0
     var views = List[Float64](capacity=count)
     var exact = List[Int64]()
@@ -5218,6 +5227,8 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
     else:
         whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, columns, List[String]())
     whole.exact = exact^
+    whole.shape = shape^
+    whole.elem_dtype = source  # (the caller's element type, descriptor word 1: MOJOLEARN_DTYPE_*)
     return whole^
 
 
