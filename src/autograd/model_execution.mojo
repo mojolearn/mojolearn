@@ -24,6 +24,7 @@ from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS, nn_train_admit  # l
 from autograd.nn_pgseq import PgSeqTable, pgseq_table  # nn-blocks-pgseq
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS, nn_loss_admit  # lane p090n-loss2
 from autograd.amp_words import AmpConfig, NN_AMP_MARK, NN_AMP_WORDS, nn_amp_admit  # lane mixed-precision
+from autograd.sequential_compile_words import seq_compile_cw_at  # lane w600a (S2): the per-class weights' block
 from autograd.cast_ops import gather_labels
 from autograd.profile import ag_profile_on, ag_profile_reset, ag_profile_report
 from autograd.sliding_window import SWI_MARK, model_sliding_window_native  # nn-3d-infer
@@ -171,6 +172,15 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
             amp.growth_interval = Int(fp[groups_at + 6])
         groups_at += NN_AMP_WORDS
         grouped = len(fp) > groups_at
+    # lane w600a (S2): compile(weight=)'s per-class weights may follow, before the groups' (one compare a fit when absent;
+    # autograd/sequential_compile_words.mojo SEQ_CW_MARK)
+    var class_weight = List[Float32]()
+    if grouped and seq_compile_cw_at(fp, groups_at) >= 0:
+        var nw = Int(fp[groups_at + 1])
+        for k in range(nw):  # small-loop(the classes' weights, once per fit)
+            class_weight.append(Float32(fp[groups_at + 2 + k]))
+        groups_at += 2 + nw
+        grouped = len(fp) > groups_at
     for i in range(FIT_FLOATS, table_end):  # driver-loop: admitted native model scalar words
         table.append(Float32(fp[i]))
     var spec = parse_model(prog, table)
@@ -198,6 +208,7 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
     cfg.margin_p = margin_p
     cfg.token_ignore = token_mask  # the masked LM head form, decided once a fit by what compile was asked
     cfg.amp = amp  # lane mixed-precision (off when absent)
+    cfg.class_weight = class_weight^  # lane w600a (S2): empty when compile had no weight
     if ip[3] == NN_OPT_ADAFACTOR:
         var run = 0
         for i in range(spec.n_layers()):  # driver-loop: parameter shapes, once per fit

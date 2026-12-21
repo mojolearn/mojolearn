@@ -3400,9 +3400,12 @@ def check_wave1_method(e, m, w):
             problem(w, "python_tuple_keyword is {<Python argument>: [the keywords its tuple items are]}")
     # (2026-12-16, lane w407a: "list" / "lists" / "bytes_list", Python's list of a tokenizer's ids, of a batch's id
     # lists cut by the counts output, of pretokenize's pieces cut at the RESULT's offsets, as 0.9.0 answered them)
+    # (lane w600, S1: "module_values" / "module_items", Sequential.parameters / named_parameters: the model's own
+    # parameters, which an optimizer binds to (python_capi `_ModuleParameters`), iterated as the fields' values / pairs)
     if "python_result" in m and m["python_result"] not in ("dict", "iter_values", "iter_items", "flat_dict",
                                                               "names_dict", "names_values", "names_items",
-                                                              "list", "lists", "bytes_list", "text_list"):
+                                                              "list", "lists", "bytes_list", "text_list",
+                                                              "module_values", "module_items"):
         # (lane wire-gen2, nn2a2: Sequential.parameters / named_parameters: the fields' values / (name, value) pairs)
         # (lane integ2, nn2b2 W2: "flat_dict", the fields' dotted names nested back into Python's dict: a torch
         # optimizer's state_dict, rank-1 fields lists, betas / scalars tuples, a dict's leaves numbered ".k")
@@ -3410,8 +3413,9 @@ def check_wave1_method(e, m, w):
                    "nested), \"iter_values\" or \"iter_items\" (an iterator of the fields' values / (name, value) "
                    "pairs), or \"names_dict\" / \"names_values\" / \"names_items\" (the same three forms in the order "
                    "the RESULT's TEXT names field gives), \"list\" / \"lists\" / \"bytes_list\" (ids, id lists cut by "
-                   "the counts output, pieces cut at the offsets field) or \"text_list\" (the U8 output cut by the "
-                   "lengths output, each piece one UTF-8 text)")
+                   "the counts output, pieces cut at the offsets field), \"text_list\" (the U8 output cut by the "
+                   "lengths output, each piece one UTF-8 text) or \"module_values\" / \"module_items\" (a model's own "
+                   "parameters, which an optimizer binds to, iterated as the fields' read-only values / pairs)")
     # lane integ2 (nn2b2 W2; manifest only): a method Python does not offer (the adapter calls it itself: bind_params,
     # an ImportedProgram's io), the attributes built from its JSON output, a property that `del` resets (the setter
     # called with None)

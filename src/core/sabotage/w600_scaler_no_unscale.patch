@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -3088,7 +3088,7 @@
+         if arr.count != 2 * J:
+             raise Error("ValueError: GradScaler.step: one gradient vector of the model's parameters is taken; got "
+                         + String(opt[].live.saved_count))
+-        _scaler_grads(slot, arr, J, "GradScaler.step")
++        _scaler_grads(slot, arr, 2 * J, "GradScaler.step")  # SABOTAGE w600-scaler-no-unscale: no gradient unscaled
+         if amp_scaler_step_begin(slot[].scaler, handle, slot[].gs_grads, slot[].gs_counts):
+             stepped = True
+             call[].block = Q_STEP

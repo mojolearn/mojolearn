@@ -72,6 +72,7 @@ from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
 from core.member_schema import schema_find
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_schema_types import SCHEMA_NONE_UNSET
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST  # lane w600a: a keep list
 # lane split-seams-b: the schedule words from their light module (no training import)
 from core.schedule_words import SCHEMA_NONE_NAN_BITS, optimizer_schedule_config_kind
 from core.member_families import MEMBER_FAMILY_NLME
@@ -1710,6 +1711,11 @@ def member_state_kept_handles(params: List[SchemaParam], keys: List[String], val
         for k in range(len(keys)):  # small-loop(the given values)
             if keys[k] == params[j].name and values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0:
                 handles.append(Int(values[k].handles[0]))
+            elif keys[k] == params[j].name and values[k].kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+                # lane w600a: a "keep" LIST (an optimizer's `module`, several Sequentials): each state held
+                for i in range(len(values[k].handles)):  # small-loop(the listed states: one to a few)
+                    if values[k].handles[i] > 0:
+                        handles.append(Int(values[k].handles[i]))
     return handles^
 
 
