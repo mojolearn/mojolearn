@@ -166,12 +166,12 @@ struct LxHost(LxColumn):
     def predict(mut self, d: Int, tn: Int, coef: Int, intercept: Int, dst: Int) raises:
         var f = self._f()
         var x = self._xp()
-        var out = FP(unsafe_from_address=dst)
+        var y_out = FP(unsafe_from_address=dst)
         var units = self.n * tn
 
-        def task(k: Int) {imm f, imm x, imm out, imm d, imm tn, imm coef, imm intercept, imm units}:
+        def task(k: Int) {imm f, imm x, imm y_out, imm d, imm tn, imm coef, imm intercept, imm units}:
             for u in range(k * LX_HOST_CHUNK, min((k + 1) * LX_HOST_CHUNK, units)):  # the task's (row, target)
-                lx_predict_cell(x, f + coef, f + intercept, d, tn, u, out)
+                lx_predict_cell(x, f + coef, f + intercept, d, tn, u, y_out)
 
         host_parallelize(task, _tasks(units, LX_HOST_CHUNK))
 
@@ -187,7 +187,7 @@ struct LxHost(LxColumn):
 
         host_parallelize(task, units)
 
-    def subsets(mut self, units: Int, m: Int, idx: Int, d: Int, tn: Int, intercept: Bool, scr: Int, out: Int) raises:
+    def subsets(mut self, units: Int, m: Int, idx: Int, d: Int, tn: Int, intercept: Bool, scr: Int, dst: Int) raises:
         var f = self._f()
         var ip = self._i()
         var x = self._xp()
@@ -198,8 +198,8 @@ struct LxHost(LxColumn):
         var per = lx_subset_scratch(m, p, tn)
 
         def task(u: Int) {imm f, imm ip, imm x, imm y, imm sw, imm hw, imm m, imm idx, imm d, imm tn, imm intercept,
-                          imm scr, imm out, imm p, imm per}:
-            lx_subset_lstsq(x, y, sw, hw, ip, idx + u * m, m, d, tn, intercept, f, scr + u * per, f, out + u * p * tn)
+                          imm scr, imm dst, imm p, imm per}:
+            lx_subset_lstsq(x, y, sw, hw, ip, idx + u * m, m, d, tn, intercept, f, scr + u * per, f, dst + u * p * tn)
 
         host_parallelize(task, units)
 
@@ -252,9 +252,9 @@ struct LxHost(LxColumn):
 
         host_parallelize(task, blocks)
 
-    def stack_solve(mut self, blocks: Int, p: Int, tn: Int, stack: Int, scr: Int, out: Int) raises:
+    def stack_solve(mut self, blocks: Int, p: Int, tn: Int, stack: Int, scr: Int, dst: Int) raises:
         var f = self._f()
-        lx_stack_solve(f + stack, blocks, p, tn, f, scr, f, out)
+        lx_stack_solve(f + stack, blocks, p, tn, f, scr, f, dst)
 
     def count_le(mut self, src: Int, count: Int, center: Float32, absdev: Bool, key: UInt32) raises -> Int:
         var v = self._yp() if src < 0 else self._f() + src

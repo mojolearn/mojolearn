@@ -93,10 +93,10 @@ def lx_mt_kernel(x: FP, y: FP, sw: FP, has_w: Int32, f: FP, ip: IP, desc: Int32,
     mt_problem(t, x, y, sw, has_w != 0, f + Int(roles), f, ip + Int(desc), lay, p)
 
 
-def lx_predict_kernel(x: FP, f: FP, out: FP, d: Int32, tn: Int32, coef: Int32, intercept: Int32, units: Int32):
+def lx_predict_kernel(x: FP, f: FP, y_out: FP, d: Int32, tn: Int32, coef: Int32, intercept: Int32, units: Int32):
     var u = _tid()
     if u < Int(units):
-        lx_predict_cell(x, f + Int(coef), f + Int(intercept), Int(d), Int(tn), u, out)
+        lx_predict_cell(x, f + Int(coef), f + Int(intercept), Int(d), Int(tn), u, y_out)
 
 
 def lx_draw_kernel(ip: IP, n: Int32, seed_lo: UInt32, seed_hi: UInt32, stream0: Int32, m: Int32, comb: Int32,
@@ -111,13 +111,13 @@ def lx_draw_kernel(ip: IP, n: Int32, seed_lo: UInt32, seed_hi: UInt32, stream0: 
 
 
 def lx_subsets_kernel(x: FP, y: FP, sw: FP, f: FP, ip: IP, m: Int32, idx: Int32, d: Int32, tn: Int32, has_w: Int32,
-                      intercept: Int32, scr: Int32, out: Int32, units: Int32):
+                      intercept: Int32, scr: Int32, dst: Int32, units: Int32):
     var u = _tid()
     if u < Int(units):
         var p = Int(d) + 1 if intercept != 0 else Int(d)
         var per = lx_subset_scratch(Int(m), p, Int(tn))
         lx_subset_lstsq(x, y, sw, has_w != 0, ip, Int(idx) + u * Int(m), Int(m), Int(d), Int(tn), intercept != 0, f,
-                        Int(scr) + u * per, f, Int(out) + u * p * Int(tn))
+                        Int(scr) + u * per, f, Int(dst) + u * p * Int(tn))
 
 
 def lx_trials_kernel(x: FP, y: FP, sw: FP, f: FP, n: Int32, d: Int32, tn: Int32, has_w: Int32, intercept: Int32,
@@ -148,9 +148,9 @@ def lx_blocks_kernel(x: FP, y: FP, sw: FP, f: FP, n: Int32, rows: Int32, d: Int3
                    intercept != 0, f, Int(scr) + b * per, f, Int(stack) + b * p * cols)
 
 
-def lx_stack_kernel(f: FP, blocks: Int32, p: Int32, tn: Int32, stack: Int32, scr: Int32, out: Int32):
+def lx_stack_kernel(f: FP, blocks: Int32, p: Int32, tn: Int32, stack: Int32, scr: Int32, dst: Int32):
     if _tid() == 0:
-        lx_stack_solve(f + Int(stack), Int(blocks), Int(p), Int(tn), f, Int(scr), f, Int(out))
+        lx_stack_solve(f + Int(stack), Int(blocks), Int(p), Int(tn), f, Int(scr), f, Int(dst))
 
 
 def lx_count_kernel(f: FP, y: FP, src: Int32, parts: IP, count: Int32, center: Float32, absdev: Int32, key: UInt32,
@@ -391,10 +391,10 @@ struct LxDevice(LxColumn):
             self._i(), Int32(self.n), UInt32(seed & 0xFFFFFFFF), UInt32((seed >> 32) & 0xFFFFFFFF), Int32(stream0),
             Int32(m), Int32(Int(comb)), Int32(idx), Int32(units), grid_dim=_grid(units), block_dim=LX_TPB)
 
-    def subsets(mut self, units: Int, m: Int, idx: Int, d: Int, tn: Int, intercept: Bool, scr: Int, out: Int) raises:
+    def subsets(mut self, units: Int, m: Int, idx: Int, d: Int, tn: Int, intercept: Bool, scr: Int, dst: Int) raises:
         self.ctx.enqueue_function[lx_subsets_kernel](
             self._xp(), self._yp(), self._wp(), self._f(), self._i(), Int32(m), Int32(idx), Int32(d), Int32(tn),
-            Int32(Int(self.has_w)), Int32(Int(intercept)), Int32(scr), Int32(out), Int32(units),
+            Int32(Int(self.has_w)), Int32(Int(intercept)), Int32(scr), Int32(dst), Int32(units),
             grid_dim=_grid(units), block_dim=LX_TPB)
 
     def trials(mut self, units: Int, d: Int, tn: Int, intercept: Bool, coef: Int, squared: Bool, thr: Float32,
@@ -416,9 +416,9 @@ struct LxDevice(LxColumn):
             Int32(Int(self.has_w)), Int32(Int(intercept)), Int32(mask), Int32(scr), Int32(stack), Int32(blocks),
             grid_dim=_grid(blocks), block_dim=LX_TPB)
 
-    def stack_solve(mut self, blocks: Int, p: Int, tn: Int, stack: Int, scr: Int, out: Int) raises:
+    def stack_solve(mut self, blocks: Int, p: Int, tn: Int, stack: Int, scr: Int, dst: Int) raises:
         self.ctx.enqueue_function[lx_stack_kernel](
-            self._f(), Int32(blocks), Int32(p), Int32(tn), Int32(stack), Int32(scr), Int32(out), grid_dim=1,
+            self._f(), Int32(blocks), Int32(p), Int32(tn), Int32(stack), Int32(scr), Int32(dst), grid_dim=1,
             block_dim=1)
 
     def count_le(mut self, src: Int, count: Int, center: Float32, absdev: Bool, key: UInt32) raises -> Int:

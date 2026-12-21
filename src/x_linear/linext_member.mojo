@@ -129,7 +129,7 @@ def _one_target(kind: Int) -> Bool:
 # ---------------------------------------------------------------- NEW: the words and the CV forms' tails
 
 
-def _tail(source: _F64P, count_word: Float64, mut cursor: Int, total: Int, mut out: List[Float64]) raises:
+def _tail(source: _F64P, count_word: Float64, mut cursor: Int, total: Int, mut values: List[Float64]) raises:
     """One packed list: count >= 0 values at the cursor (then the cursor moves past them), or -count lent float64
     values at the address word at the cursor (one word)."""
     if count_word >= 0.0:
@@ -137,7 +137,7 @@ def _tail(source: _F64P, count_word: Float64, mut cursor: Int, total: Int, mut o
         if cursor + count > total:
             raise Error("member ABI: a LinearExt member's list words end early")
         for k in range(count):  # small-loop(one parameter list, once per construction)
-            out.append(source[cursor + k])
+            values.append(source[cursor + k])
         cursor += count
         return
     var count = Int(-count_word)
@@ -145,7 +145,7 @@ def _tail(source: _F64P, count_word: Float64, mut cursor: Int, total: Int, mut o
         raise Error("member ABI: a LinearExt member's lent list word is missing")
     var lent = _F64P(unsafe_from_address=Int(source[cursor]))
     for k in range(count):  # small-loop(one parameter list, once per construction)
-        out.append(lent[k])
+        values.append(lent[k])
     cursor += 1
 
 

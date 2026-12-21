@@ -61,8 +61,8 @@ trait LxColumn(Movable):
         lexicographic order (`comb`) or the first m words of stream stream0 + u's permutation (`lx_subset_draw`)."""
         ...
 
-    def subsets(mut self, units: Int, m: Int, idx: Int, d: Int, tn: Int, intercept: Bool, scr: Int, out: Int) raises:
-        """Each subset's least squares (`lx_subset_lstsq`), one unit per subset: p x T words each at out."""
+    def subsets(mut self, units: Int, m: Int, idx: Int, d: Int, tn: Int, intercept: Bool, scr: Int, dst: Int) raises:
+        """Each subset's least squares (`lx_subset_lstsq`), one unit per subset: p x T words each at dst."""
         ...
 
     def trials(mut self, units: Int, d: Int, tn: Int, intercept: Bool, coef: Int, squared: Bool, thr: Float32,
@@ -79,7 +79,7 @@ trait LxColumn(Movable):
         """The consensus refit's first stage (`lx_block_r`), one unit per block of `rows` rows."""
         ...
 
-    def stack_solve(mut self, blocks: Int, p: Int, tn: Int, stack: Int, scr: Int, out: Int) raises:
+    def stack_solve(mut self, blocks: Int, p: Int, tn: Int, stack: Int, scr: Int, dst: Int) raises:
         """The second stage (`lx_stack_solve`): ONE unit, the stacked blocks' p x p factor (blocks * p rows)."""
         ...
 
