@@ -10,7 +10,8 @@
  * library's own output.
  *
  *   predict    case predict_relu (7 x 5 -> linear(8) relu linear(3)): the planted parameters (per Linear its weight
- *              (in, out) row-major, then its bias) uploaded with Session.tensor, Session.linear twice (activation
+ *              planted (in, out) row-major, uploaded transposed in torch's (out, in) layout, which Session.linear
+ *              takes; then its bias) uploaded with Session.tensor, Session.linear twice (activation
  *              'relu' on the first), numpy of the result against the fixture at its rtol / atol
  *   capture    the same composition in an inference session captured (inputs [x], outputs [o]) into a Program; its
  *              run on the same X equals numpy(o) BIT FOR BIT; saved and loaded back (Session.load_program), the loaded
@@ -208,15 +209,29 @@ static void nn1_numpy(int64_t family, int64_t state, int64_t h, float *dst, int6
                 dst_ranks, dst_shapes, dst_dtypes, NULL, NULL));
 }
 
-/* the planted parameters of linear(H) relu linear(O) on F inputs: W1 (F, H), b1 (1, H), W2 (H, O), b2 (1, O) */
+/* the planted parameters of linear(H) relu linear(O) on F inputs, planted as W1 (F, H), b1 (1, H), W2 (H, O),
+ * b2 (1, O); Session.linear takes torch's (out, in) weight (lane w601), so `hold` keeps W1 as (H, F) and W2 as
+ * (O, H): the planted words placed at their transposed positions (no arithmetic on a value) */
 static void nn1_params(int64_t family, int64_t state, const uint32_t *bits, int f, int h, int o, int grad, float *hold,
                        int64_t ids[4]) {
     int n = f * h + h + h * o + o;
     for (int i = 0; i < n; i++) hold[i] = nn1_f32(bits[i]);
-    ids[0] = nn1_tensor(family, state, hold, f, h, grad);
+    for (int r = 0; r < f; r++)
+        for (int c = 0; c < h; c++) hold[c * f + r] = nn1_f32(bits[r * h + c]);
+    for (int r = 0; r < h; r++)
+        for (int c = 0; c < o; c++) hold[f * h + h + c * h + r] = nn1_f32(bits[f * h + h + r * o + c]);
+    ids[0] = nn1_tensor(family, state, hold, h, f, grad);
     ids[1] = nn1_tensor(family, state, hold + f * h, 1, h, grad);
-    ids[2] = nn1_tensor(family, state, hold + f * h + h, h, o, grad);
+    ids[2] = nn1_tensor(family, state, hold + f * h + h, o, h, grad);
     ids[3] = nn1_tensor(family, state, hold + f * h + h + h * o, 1, o, grad);
+}
+
+/* Session.numpy of an (cols, rows) torch-layout weight into dst in the planted (rows, cols) order (lane w601) */
+static void nn1_numpy_t(int64_t family, int64_t state, int64_t h, float *dst, int rows, int cols) {
+    static float t[64];
+    nn1_numpy(family, state, h, t, (int64_t)rows * cols);
+    for (int r = 0; r < rows; r++)
+        for (int c = 0; c < cols; c++) dst[r * cols + c] = t[c * rows + r];
 }
 
 /* ---- predict, capture, run, save / load */
@@ -366,9 +381,9 @@ static void nn1_sgd_case(void) {
         OK(nn1_call(family, state, NN1_Q_RESET, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL,
                     NULL, NULL, NULL, NULL));
     }
-    nn1_numpy(family, state, p[0], after, 40);
+    nn1_numpy_t(family, state, p[0], after, 5, 8);
     nn1_numpy(family, state, p[1], after + 40, 8);
-    nn1_numpy(family, state, p[2], after + 48, 16);
+    nn1_numpy_t(family, state, p[2], after + 48, 8, 2);
     nn1_numpy(family, state, p[3], after + 64, 2);
     /* lane nn1b: a parameter after the steps is its start (exact float32) minus lr times the summed gradients; the
      * session's gradient of one weight sums ROWS products through the backward of mse, the second linear and relu
