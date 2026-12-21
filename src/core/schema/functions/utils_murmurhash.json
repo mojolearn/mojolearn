@@ -1,0 +1,23 @@
+{
+  "module": "utils",
+  "source": "lane w550-a17 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md row A17): scikit-learn 1.9.1's sklearn/utils/murmurhash.pyx murmurhash3_32 over core/murmur3.mojo (MurmurHash3_x86_32, the body FeatureHasher and HashingVectorizer hash with). Kept in its own file so lane A19's functions/utils.json and this row never edit one file. Entry tokenizer/text_features_fn_entry.mojo operation 3.",
+  "functions": [
+    {
+      "name": "murmurhash3_32",
+      "doc": "The 32-bit MurmurHash3 (x86) of `key` with `seed`: an int is hashed as its four little-endian int32 bytes, a str by its UTF-8 bytes (bytes as given). Returns a signed int32 value, or with positive=True the same bits as an unsigned value in [0, 2**32).",
+      "signature": ["key", "seed", "positive"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.feature_extraction.text.v1", "operation": 3, "host": "tokenizer/text_features_fn_entry.mojo textfeat_fn_entry_v1", "device": "tokenizer/text_features_fn_entry.mojo textfeat_fn_entry_v1", "layout": "descriptor", "addresses": 2, "ints": 4, "floats": 0},
+      "arrays": [],
+      "params": [
+        {"name": "key", "type": "union", "required": true, "default": null, "forms": [{"accept": "int", "words": {"0": -1, "1": "value"}}, {"accept": "text"}], "kind_texts": ["", "TypeError: key with type float is not supported. Explicit conversion to bytes is required", "TypeError: key with type bool is not supported. Explicit conversion to bytes is required", "", "TypeError: key with type NoneType is not supported. Explicit conversion to bytes is required"], "stage": "construct", "value": "int|str|bytes", "doc": "The key: an int32 (hashed as its four bytes) or a str / bytes (hashed as its UTF-8 bytes)."},
+        {"name": "seed", "type": "number", "default": 0, "pack": {"int": 2}, "kind_texts": ["", "TypeError: seed must be an int", "TypeError: seed must be an int", "TypeError: seed must be an int", "TypeError: seed must be an int"], "min": {"value": 0, "inclusive": true, "text": "OverflowError: can't convert negative value to unsigned int"}, "stage": "construct", "value": "int", "doc": "The hash's seed, an unsigned 32-bit int."},
+        {"name": "positive", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the hash as an unsigned int (else signed)."}
+      ],
+      "texts": [{"param": "key", "address": 0, "length": {"int": 0}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "I64", "pack": {"address": 1}, "shape": "scalar", "count": "result", "doc": "The hash."}],
+      "conformance": {"refusal": {"param": "key", "kind": "float", "value": 1.5, "text": "TypeError: key with type float is not supported. Explicit conversion to bytes is required"},
+                      "verify": {"note": "lane w550-a17: scikit-learn's own docstring answer, murmurhash3_32(b'Hello World!', seed=42) == 3565178 (the str and its bytes hash alike)", "values": [{"key": "key", "kind": "str", "text": "Hello World!"}, {"key": "seed", "kind": "int", "value": 42}], "expect": [3565178]}}
+    }
+  ]
+}
