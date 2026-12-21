@@ -56,9 +56,10 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
 from core.member_families import MEMBER_FAMILY_TSNE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -67,6 +68,10 @@ from x_ann.neighbors_entry_table_ann import ann_tsne_fit_call
 from x_decomp.decomp_entry_table_pca import pca_fit_owned_call
 from x_ann.mani_tsne_run import TSNE_INIT_ARRAY, TSNE_INIT_PCA, tsne_check_input_status, tsne_fit_tests_input
 from x_ann.mani_tsne_run import tsne_resolve_fit_words, tsne_init_shape_matches, tsne_init_shape_refusal
+from x_ann.mani_tsne_run import TS_ITER_CHECK
+# store_history (lane w530-t11): the FIT option word 0 (core/schema/tsne.json "pack": {"fit_option": 0}), read once
+# per fit; the KL every TS_ITER_CHECK steps
+comptime _FIT_OPTION_HISTORY = 0
 
 comptime TSNE_KIND = 0
 #: `call.flags` of MEMBER_OP_FIT (family-local; lane fam1-e, 2026-12-06): the state's NEW words are the SCHEMA'S
@@ -110,6 +115,7 @@ struct TsneMemberSlot(Copyable, Movable, Defaultable):
     # state's scalars come from a fit (an import's do not: no loop to report)
     var loop: List[Float64]
     var loop_kept: Bool
+    var history: FitHistory  # store_history (lane w530-t11): [KL, steps run] every TS_ITER_CHECK steps
 
     def __init__(out self):
         self.fitted = False
@@ -120,6 +126,7 @@ struct TsneMemberSlot(Copyable, Movable, Defaultable):
         self.saved = List[Float64]()
         self.loop = List[Float64]()
         self.loop_kept = False
+        self.history = FitHistory()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -128,7 +135,8 @@ struct TsneMemberSlot(Copyable, Movable, Defaultable):
 # moved from the slot to the store's cell); name and version moved together.
 # V2: slot saved (lane cfix-e); V3: slot loop, loop_kept (pass 3, lane M-MANI: `fit_loop_`)
 # V4 (lane fix-slots, 2026-12-06): lane M-MANI (`loop`, `loop_kept`) moved the layout from the recorded V2 / 3; name and version both 4
-comptime _STORE = MemberStore[TsneMemberSlot, "MojolearnTsneMemberStoreV5", 5, "TSNE", _CHUNK, _INDEX_SPAN]
+# V6 (lane w530-t11): the slot gained `history` (store_history).
+comptime _STORE = MemberStore[TsneMemberSlot, "MojolearnTsneMemberStoreV6", 6, "TSNE", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[TsneMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -239,13 +247,19 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     var kl = List[Float32](length=1, fill=Float32(0.0))
     var loop_ns = List[Int](length=1, fill=0)  # the gradient loop's nanoseconds (`fit_loop_`)
     var finite_flag = 1 if tsne_fit_tests_input(mode) else 0
+    # store_history (lane w530-t11): one read of the option per fit; one row per TS_ITER_CHECK steps
+    var history = 0
+    slot[].history.clear()
+    if history_asked(call, _FIT_OPTION_HISTORY):
+        slot[].history.begin(2, iterations // TS_ITER_CHECK + 1)
+        history = slot[].history.address()
     # x, y0, y_out, kl_out; n, d, max_iter, exploration_iters, init mode, random_state low, high, n_components,
     # finite flag; perplexity, early_exaggeration, learning_rate, post_exaggeration_learning_rate_factor
     var tested = ann_tsne_fit_call(call[].route.entry.call, call[].x.data, start_address, Int(embedding.unsafe_ptr()),
                                    Int(kl.unsafe_ptr()), n, d, Int(bitcast[DType.int64](w[2])),
                                    Int(bitcast[DType.int64](w[3])), w[4], w[5], w[6], w[7], mode,
                                    Int(w[9]), Int(w[10]), k, finite_flag,
-                                   Int(loop_ns.unsafe_ptr()))
+                                   Int(loop_ns.unsafe_ptr()), history)
     _ = start^  # read through its address by the fit above
     _ = resolved^  # `w` read the resolved words through their address above (THE LAST-USE RULE)
     if tsne_fit_tests_input(mode):
@@ -279,10 +293,15 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("NotFittedError: this TSNE member is not fitted yet")
     var block = call[].block
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    var count = 2 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if by_index:
-        if block < 0 or block > 1:
-            raise Error("member ABI: a TSNE member has two fitted blocks")
-        block = MEMBER_BLOCK_SCALARS if block == 0 else TSNE_BLOCK_EMBEDDING
+        if block < 0 or block >= count:
+            raise Error("member ABI: a TSNE member has " + String(count) + " fitted blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (TSNE_BLOCK_EMBEDDING if block == 1 else MEMBER_BLOCK_HISTORY)
+    if block == MEMBER_BLOCK_HISTORY:
+        history_export(slot[].history, call)  # store_history's rows; rows 0 without it (history_ None)
+        call[].out_cols = count
+        return
     if block == MEMBER_BLOCK_SCALARS and by_index:
         # a save / the fitted digest: the seven words with the loop's nanoseconds [4] zeroed (THE SAVED SCALARS)
         slot[].saved = slot[].scalars.copy()
@@ -304,12 +323,15 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         raise Error("member ABI: a TSNE member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 2
+    call[].out_cols = count
 
 
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
-    """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
-    if call[].block == MEMBER_BLOCK_SCALARS:
+    """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state. The
+    walk's first block (the scalars) forgets a history; a saved one comes last."""
+    if call[].block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)
+    elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != TSNE_SCALAR_COUNT:
             raise Error("member ABI: the TSNE scalars block is " + String(TSNE_SCALAR_COUNT) + " host float64 words")
         var source = _F64P(unsafe_from_address=call[].x.data)
@@ -319,6 +341,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].fitted = False
         slot[].loop_kept = False  # (lane M-MANI) an imported state reports no fit loop
         slot[].scalars = scalars^
+        slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
     elif call[].block == TSNE_BLOCK_EMBEDDING:
         _dense(call[].x, "a fitted block")
         var count = call[].x.rows * call[].x.cols
