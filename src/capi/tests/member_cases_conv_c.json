@@ -30671,7 +30671,7 @@
   },
   {
    "name": "fn276_parallel_queries_radius_rows_are_the_estimators",
-   "fixture": "test_parity_parallel.py:102-122 (archive) test_parallel_queries_radius_rows_are_the_estimators[(True, False), (True, True), (False, False)]: ParallelQueries(RadiusNeighbors(radius=1.2).fit(X[:150]), devices=[0], rows_per_shard=8).query(X[150:], method='radius_neighbors', return_distance, sort_results) gives the estimator's own radius_neighbors rows: row starts, indices and (with distances) distances, bits. The old 200 x 4 rows were a numpy draw: two lcg arrays (150 fitted, 50 queried) here (checks-fn 276)",
+   "fixture": "test_parity_parallel.py:102-122 (archive) test_parallel_queries_radius_rows_are_the_estimators[(True, False), (True, True), (False, False)]: ParallelQueries(RadiusNeighbors(radius=1.2).fit(X[:150]), devices=[0], rows_per_shard=8).query(X[150:], method='radius_neighbors', return_distance, sort_results) gives the estimator's own radius_neighbors rows: row starts, indices and (with distances) distances, bits. The old 200 x 4 rows were a numpy draw: two lcg arrays (150 fitted, 50 queried) here (checks-fn 276). Lane w540-p4 (NO_DUPLICATES P4): ParallelQueries is NearestNeighbors' own devices, so the second state is NearestNeighbors(radius=1.2, devices=[0], rows_per_shard=8) fitted on the same rows, and its own radius_neighbors is held to the plain one's",
    "calls": [
     {
      "make": {
@@ -30708,11 +30708,12 @@
     },
     {
      "make": {
-      "estimator": "ParallelQueries",
+      "estimator": "NearestNeighbors",
       "construct": [
        {
-        "param": "estimator",
-        "ref": "$m"
+        "param": "radius",
+        "kind": "float",
+        "value": 1.2
        },
        {
         "param": "devices",
@@ -30729,6 +30730,26 @@
       ]
      },
      "as": "$pq"
+    },
+    {
+     "method": "fit",
+     "on": "$pq",
+     "arrays": [
+      {
+       "key": "X",
+       "dtype": "F32",
+       "shape": [
+        150,
+        4
+       ],
+       "fill": {
+        "rule": "lcg",
+        "seed": 9,
+        "lo": -2,
+        "hi": 2
+       }
+      }
+     ]
     },
     {
      "method": "radius_neighbors",
@@ -30764,14 +30785,9 @@
      ]
     },
     {
-     "method": "query",
+     "method": "radius_neighbors",
      "on": "$pq",
      "values": [
-      {
-       "key": "method",
-       "kind": "str",
-       "text": "radius_neighbors"
-      },
       {
        "key": "return_distance",
        "kind": "bool",
@@ -30848,14 +30864,9 @@
      ]
     },
     {
-     "method": "query",
+     "method": "radius_neighbors",
      "on": "$pq",
      "values": [
-      {
-       "key": "method",
-       "kind": "str",
-       "text": "radius_neighbors"
-      },
       {
        "key": "return_distance",
        "kind": "bool",
@@ -30932,14 +30943,9 @@
      ]
     },
     {
-     "method": "query",
+     "method": "radius_neighbors",
      "on": "$pq",
      "values": [
-      {
-       "key": "method",
-       "kind": "str",
-       "text": "radius_neighbors"
-      },
       {
        "key": "return_distance",
        "kind": "bool",
