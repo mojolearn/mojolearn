@@ -29,10 +29,32 @@ table = _load("gen_verify_table")
 
 
 def test_a_three_dimensional_keyword_is_shaped():
-    out = table.keyword_values({"lam": {"array": [[[1.0]], [[47.5]]]}}, "lane")
+    # ONE form (audit w560a): a float64 array of rank 3 is its plain nested list, as a vector and a matrix are
+    out = table.keyword_values({"lam": [[[1.0]], [[47.5]]]}, "lane")
     assert out == [{"param": "lam", "kind": "shaped", "value": {"array": [[[1.0]], [[47.5]]]}}]
     flat, shape, dtype = table.shaped_value(out[0]["value"], "lane")
     assert (flat, shape, dtype) == ([1.0, 47.5], [2, 1, 1], table.DTYPE_CODES["F64"])
+
+
+@pytest.mark.parametrize("value", [{"array": [[[1.0]], [[47.5]]]}, {"array": [1.0, 2.0], "dtype": "F64"}])
+def test_a_wrapped_float64_array_is_refused(value):
+    # the plain nested list is the float64 form: {"array": ...} only carries another element type, and the old matrix
+    # wrapper {"array": rows} never reads a rank-3 list as rows of lists
+    with pytest.raises(table.TableError):
+        table.keyword_values({"lam": value}, "lane")
+
+
+def test_the_member_generator_takes_the_same_form():
+    gen = _load("gen_member_schema")
+    lam = {"name": "lam", "type": "union", "value": "float|array"}
+    del gen._PROBLEMS[:]
+    out = gen._verify_values("RandomStream.poisson", {"lam": [[[1.0]], [[47.5]]]}, "lane", [lam])
+    assert out == [{"param": "lam", "kind": "shaped", "value": {"array": [[[1.0]], [[47.5]]]}}]
+    out = gen._verify_values("RandomStream.choice", {"lam": {"array": [10, 20], "dtype": "I32"}}, "lane", [lam])
+    assert out == [{"param": "lam", "kind": "shaped", "value": {"array": [10, 20], "dtype": "I32"}}]
+    assert gen._PROBLEMS == []
+    assert gen._verify_values("RandomStream.poisson", {"lam": {"array": [1.0], "dtype": "F64"}}, "lane", [lam]) == []
+    assert any("plain nested list" in x for x in gen._PROBLEMS)
 
 
 def test_an_int32_vector_is_shaped_with_its_dtype():

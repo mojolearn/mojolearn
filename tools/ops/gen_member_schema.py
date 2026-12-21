@@ -9751,22 +9751,31 @@ def _verify_values(target, values, where, params):
                 item["cols"] = 0
             out.append(item)
             continue
-        if (isinstance(value, dict) and "array" in value and set(value) <= {"array", "dtype"}
-                and isinstance(value["array"], list)):
-            # lane w560-array-params: {"array": nested, "dtype"?} a verify keyword's array. A float64 vector or matrix
-            # is the plain ARRAY it holds; one of rank 3 or more, or of another element type, is a SHAPED value
-            # (tools/ops/gen_verify_table.py `shaped_value`: the strided descriptor an adapter passes) on a param that
-            # takes an array
-            rank = _verify_rank(value["array"])
-            if "dtype" in value or rank not in (1, 2):
-                if _construct_kind(p, [0.0]) not in ("array", "numbers") or not 1 <= rank <= 8 or value.get(
-                        "dtype", "F64") not in VERIFY_SHAPED_DTYPES:
-                    problem(where, "%s = {\"array\": nested lists of rank 1 .. 8, \"dtype\": %s} on a param that "
-                            "takes an array" % (name, " | ".join(VERIFY_SHAPED_DTYPES)))
-                    continue
-                out.append({"param": name, "kind": "shaped", "value": value})
+        # lane w560-array-params, as its audit made it ONE form: a verify keyword's array is the plain nested list it
+        # always was (a vector, a matrix) and, of rank 3 .. 8, the same plain nested list, then a SHAPED float64 value
+        # (tools/ops/gen_verify_table.py `shaped_value`: the strided descriptor an adapter passes); only an element
+        # type other than float64 wraps it, {"array": nested, "dtype": "I32" | ...} (dtype required, never "F64": the
+        # plain list is that form). Either goes to a param that takes an array
+        shaped = None
+        if isinstance(value, dict) and isinstance(value.get("array"), list):
+            if set(value) != {"array", "dtype"} or value["dtype"] not in VERIFY_SHAPED_DTYPES \
+                    or value["dtype"] == "F64":
+                problem(where, "%s = {\"array\": nested lists, \"dtype\": %s}: an array of another element type than "
+                        "float64 (a float64 array is its plain nested list)"
+                        % (name, " | ".join(d for d in VERIFY_SHAPED_DTYPES if d != "F64")))
                 continue
-            value = value["array"]
+            shaped = dict(value)
+        elif isinstance(value, list) and value and isinstance(value[0], list) and value[0] \
+                and isinstance(value[0][0], list):
+            shaped = {"array": value}  # rank 3 or more (checked below)
+        if shaped is not None:
+            rank = _verify_rank(shaped["array"])
+            if _construct_kind(p, [0.0]) not in ("array", "numbers") or not 1 <= rank <= 8:
+                problem(where, "%s = an array of rank %d: a rectangular nested list of numbers of rank 1 .. 8 on a "
+                        "param that takes an array" % (name, rank))
+                continue
+            out.append({"param": name, "kind": "shaped", "value": shaped})
+            continue
         kind = _construct_kind(p, value)
         if kind is None:
             problem(where, "%s = %r is not one of its value types %r" % (name, value, p.get("value")))

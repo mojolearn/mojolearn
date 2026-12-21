@@ -2158,21 +2158,29 @@ def keyword_values(keywords, where):
             kind = "tree"  # lane trees-multi2: a list of dicts (a multi-output classifier's class_weight)
         elif isinstance(value, dict) and set(value) == {"bytes"}:
             kind = "bytes"  # lane integ2 (lm1b W-V1): {"bytes": [hex texts]}
-        elif (isinstance(value, dict) and set(value) <= {"array", "dtype"} and "array" in value
-              and isinstance(value["array"], list)
-              and ("dtype" in value or _nested_rank(value["array"]) not in (1, 2))):
-            # lane w560-array-params: {"array": nested lists of any rank, "dtype": "I32" | "F32" | ...} an array of its
-            # own SHAPE and ELEMENT TYPE (a rank of 3 or more, or a dtype other than float64), passed as the C
-            # library's strided descriptor, as an adapter passes a caller's array (core/verify_c.mojo `add`)
-            shaped_value(value, "%s: keyword %s" % (where, name))  # (refuses a form it cannot pass, here)
-            out.append({"param": name, "kind": "shaped", "value": value})
+        elif ((isinstance(value, dict) and set(value) == {"array", "dtype"} and isinstance(value["array"], list))
+              or (isinstance(value, list) and value and isinstance(value[0], list) and value[0]
+                  and isinstance(value[0][0], list))):
+            # lane w560-array-params (ONE form with tools/ops/gen_member_schema.py `_verify_values`, its audit): an
+            # array of rank 3 .. 8 is its plain nested list (float64), an array of another element type than float64
+            # {"array": nested, "dtype": "I32" | "F32" | ...} (never "F64": the plain list is that form); either is
+            # a SHAPED value, passed as the C library's strided descriptor, as an adapter passes a caller's array
+            # (core/verify_c.mojo `add`)
+            shaped = dict(value) if isinstance(value, dict) else {"array": value}
+            if shaped.get("dtype") == "F64":
+                raise TableError("%s: keyword %s: a float64 array is its plain nested list (no dtype)" % (where, name))
+            shaped_value(shaped, "%s: keyword %s" % (where, name))  # (refuses a form it cannot pass, here)
+            out.append({"param": name, "kind": "shaped", "value": shaped})
             continue
         elif isinstance(value, dict) and set(value) == {"array"} and isinstance(value["array"], list):
             # lane coverage round 2: {"array": [[...], ...]} an ARRAY construct value (an estimator's conformance
             # construct form, ExponentialSmoothing's endog), for a function lane's make
             rows = value["array"]
-            if not rows or not all(isinstance(r, list) and len(r) == len(rows[0]) for r in rows):
-                raise TableError("%s: keyword %s's array is a list of equal rows" % (where, name))
+            if not rows or not all(isinstance(r, list) and len(r) == len(rows[0]) for r in rows) \
+                    or _nested_rank(rows) != 2:
+                # (audit w560a: a matrix of numbers only; an array of rank 3 .. 8 is its plain nested list, above,
+                # never read here as a matrix of lists)
+                raise TableError("%s: keyword %s's array is a list of equal rows of numbers" % (where, name))
             out.append({"param": name, "kind": "array", "value": rows, "cols": len(rows[0])})
             continue
         else:
