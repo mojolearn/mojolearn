@@ -413,13 +413,13 @@ def tdf_run_host(mut run: TdRun, mut fields: FnResult) raises:
 
     host_parallelize(bis, nb * units, 64 * 40 * n * nb * units)
 
-    def val(t: Int) {imm n, imm m, imm wh, imm wl, imm info, imm wf, imm plan, imm vectors}:
+    def value_task(t: Int) {imm n, imm m, imm wh, imm wl, imm info, imm wf, imm plan, imm vectors}:
         if vectors:
             _f_value_unit[True](t, n, m, wh, wl, info, wf, plan)
         else:
             _f_value_unit[False](t, n, m, wh, wl, info, wf, plan)
 
-    host_parallelize(val, nb * m, 16 * nb * m)
+    host_parallelize(value_task, nb * m, 16 * nb * m)
     if vectors:
         var cells = nb * n * m
         var dphl = List[Float32](length=cells, fill=Float32(0.0))
