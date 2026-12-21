@@ -35,6 +35,11 @@ comptime FM_BLOCK_TREE_IMPORTANCES = 89
 #: TreeExplainer made without background data (shap's path-dependent covers: xtrees/explain_member.mojo), by a
 #: Bagging's tree slices and by an AdaBoost round's import.
 comptime FM_BLOCK_NODE_COUNTS = 92
+#: (lane w520-s4a) tree_'s NODE MOMENTS: float64 nodes x 4 [rows, W, sum w y, sum w y^2] (ensemble/forest_export_binding_impl.mojo
+#: `forest_export_node_moments`: the rows every node saw, a leaf's weight and a regression leaf's dequantized label sum and
+#: second moment, written by the export's node loop from the leaf pass's words), kept by every fit and saved in the model
+#: file; MEMBER_BLOCK_FAMILY 64 + 34. A state imported from a file written before them holds none (tree_ refused).
+comptime FM_BLOCK_NODE_MOMENTS = 98
 
 
 # (lane w520-s4a) moved here unchanged from ensemble/forest_member_run.mojo (which imports it back), so the GBDT
