@@ -194,6 +194,17 @@ NOT_MEASURED = (
      "(one body), timed by the kNN lanes"),
     ("mojolearn.neighbors.radius_neighbors_graph", "the function form of NearestNeighbors.radius_neighbors_graph "
      "(one body), timed by the radius-neighbors lane"),
+    # lane w530-t9 (2026-12-20): SciPy's scipy.cluster.hierarchy on the agglomerative body
+    ("mojolearn.cluster.hierarchy.linkage", "SciPy's linkage: AgglomerativeClustering's merge loop (one body, "
+     "x_cluster/agglo.mojo agglo_tree), timed by the agglomerative lanes"),
+    ("mojolearn.cluster.hierarchy.fcluster", "flat clusters of a given linkage matrix: n - 1 rows, a walk per leaf; "
+     "no board dataset holds a linkage matrix"),
+    ("mojolearn.cluster.hierarchy.cophenet", "the cophenetic distances of a given linkage matrix (one write per pair); "
+     "no board dataset holds a linkage matrix"),
+    ("mojolearn.cluster.hierarchy.leaves_list", "the leaf order of a given linkage matrix (a walk per leaf); no board "
+     "dataset holds a linkage matrix"),
+    ("mojolearn.cluster.hierarchy.inconsistent", "the inconsistency statistics of a given linkage matrix (a bounded "
+     "walk per merge); no board dataset holds a linkage matrix"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),
