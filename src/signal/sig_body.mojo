@@ -279,25 +279,158 @@ comptime SIG_DETREND_NONE = 0
 comptime SIG_DETREND_CONSTANT = 1
 comptime SIG_DETREND_LINEAR = 2
 
+# ---------------------------------------------------------------- the trend of a piece (detrend, welch's segments)
+# ONE BODY for scipy.signal.detrend and the detrend inside welch, periodogram, csd, spectrogram, stft and the
+# multitaper means (lane w530-t15, 2026-12-20; before, welch_stat_point summed a segment in one ascending loop and
+# there was no public detrend). A piece of `count` samples (a whole line, a part between two breakpoints, a segment):
+#   runs: samples [r TREND_CHUNK, min(count, (r + 1) TREND_CHUNK)), each summed ascending from +0 (`trend_run`):
+#         total_r = sum v_i, tilt_r = sum (i - c) v_i (linear only; i counts from the piece's first sample)
+#   meet: total = ((+0 + total_0) + total_1) + ..., tilt the same, runs ascending (`trend_meet` / welch's loop)
+#   mean = total / count, slope = tilt / S (0 when count < 2: one point is its own line, as SciPy's least squares)
+#   with c = (count - 1) / 2 (exact in float32) and S = count (count^2 - 1) / 12 (sig_plan.mojo welch_sxx, float64
+#   rounded once on the host); value_i = v_i - (mean + slope (i - c)) (`trend_value`).
+# The order is a function of count and TREND_CHUNK only: a GPU sums the runs in parallel and meets them in the same
+# order a host task does, so every column gives the same words; welch's one thread per segment walks the same runs.
+
+#: Samples per run of a trend's sums (the fixed order of every column; module note above).
+comptime TREND_CHUNK = 1024
+
+
+@always_inline
+def trend_run(x: SigPtr, line: Int, n: Int, inner: Int, base: Int, lo: Int, hi: Int, linear: Bool, centre: Float32,
+              mut total: Float32, mut tilt: Float32):
+    """The run of samples lo .. hi - 1 of the piece whose first sample is `base` of line `line`, ascending from +0:
+    total = sum v_i, tilt = sum (i - centre) v_i (linear only, else +0)."""
+    total = Float32(0)
+    tilt = Float32(0)
+    for i in range(lo, hi):  # the run's samples, ascending (one fixed order)
+        var v = sig_x(x, line, base + i, n, inner)
+        total = ftz(total + v)
+        if linear:
+            tilt = ftz(tilt + sig_mul(ftz(Float32(i) - centre), v))
+
+
+@always_inline
+def trend_finish(total: Float32, tilt: Float32, count: Int, linear: Bool, sxx: Float32, mut mean: Float32,
+                 mut slope: Float32):
+    """The piece's mean and slope from its met sums (slope +0 unless linear with at least two samples)."""
+    mean = ftz(identical_div(total, Float32(count)))
+    slope = Float32(0)
+    if linear and count > 1:
+        slope = ftz(identical_div(tilt, sxx))
+
+
+@always_inline
+def trend_value(v: Float32, mean: Float32, slope: Float32, i: Int, centre: Float32, linear: Bool) -> Float32:
+    """Sample i of a piece less its trend: v - (mean + slope (i - centre)) (constant: v - mean)."""
+    var trend = mean
+    if linear:
+        trend = ftz(trend + sig_mul(slope, ftz(Float32(i) - centre)))
+    return ftz(v - trend)
+
+
+@always_inline
+def trend_whole(x: SigPtr, line: Int, n: Int, inner: Int, base: Int, count: Int, linear: Bool, centre: Float32,
+                sxx: Float32, mut mean: Float32, mut slope: Float32):
+    """A piece's mean and slope by one walker: its runs in order, met ascending (the order the parallel stages of
+    `detrend_run_point` / `detrend_meet_point` make)."""
+    var total = Float32(0)
+    var tilt = Float32(0)
+    var lo = 0
+    while lo < count:  # the runs, ascending
+        var hi = min(count, lo + TREND_CHUNK)
+        var rt = Float32(0)
+        var rl = Float32(0)
+        trend_run(x, line, n, inner, base, lo, hi, linear, centre, rt, rl)
+        total = ftz(total + rt)
+        tilt = ftz(tilt + rl)
+        lo = hi
+    trend_finish(total, tilt, count, linear, sxx, mean, slope)
+
 
 @always_inline
 def welch_stat_point(x: SigPtr, stats: SigPtr, line: Int, s: Int, u: Int, n: Int, inner: Int, nperseg: Int,
                      step: Int, detrend: Int, centre: Float32, sxx: Float32):
     """The trend of segment s of line `line` (unit u = line nseg + s): stats[2 u] = mean, stats[2 u + 1] = slope
-    (0 unless linear)."""
-    var base = s * step
+    (0 unless linear). `trend_whole` over the segment: the public detrend's words for the same samples."""
+    var mean = Float32(0)
+    var slope = Float32(0)
+    trend_whole(x, line, n, inner, s * step, nperseg, detrend == SIG_DETREND_LINEAR, centre, sxx, mean, slope)
+    stats.unsafe_store(2 * u, mean)
+    stats.unsafe_store(2 * u + 1, slope)
+
+
+# ---------------------------------------------------------------- scipy.signal.detrend (lane w530-t15)
+# The pieces of a line: [start_p, start_{p+1}) for p < P, from the breakpoints (one piece, the whole line, for
+# type='constant' or no breakpoint). Tables the host makes once per call: `starts` (P + 1 Int32 words, the last n),
+# `runs` (P + 1 Int32 words: the first run of each piece in the line's run list, the last T, the runs per line),
+# `cs` (2 P float32 words: the centre and S of each piece). Three stages, each one unit per word it writes:
+#   detrend_run_point    unit (line, run)    the run's partial sums into part[2 (line T + run)]
+#   detrend_meet_point   unit (line, piece)  the piece's runs met ascending -> its mean and slope
+#   detrend_point        unit (line, t)      sample t less the trend of its piece
+
+
+comptime SigIPtr = MutPointer[Int32, MutAnyOrigin]
+
+
+@always_inline
+def detrend_piece_of(starts: SigIPtr, pieces: Int, t: Int) -> Int:
+    """The piece holding sample t: the last p with starts[p] <= t (binary search; pieces are not empty)."""
+    var lo = 0
+    var hi = pieces - 1
+    while lo < hi:  # the halvings (log2 of the piece count)
+        var mid = (lo + hi + 1) // 2
+        if Int(starts.unsafe_load(mid)) <= t:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
+
+
+@always_inline
+def detrend_run_point(x: SigPtr, part: SigPtr, starts: SigIPtr, runs: SigIPtr, cs: SigPtr, pieces: Int,
+                      total_runs: Int, linear: Bool, line: Int, r: Int, n: Int, inner: Int):
+    """Run r (0 <= r < total_runs, the runs of every piece in order) of line `line`: its partial sums."""
+    var p = detrend_piece_of(runs, pieces, r)
+    var base = Int(starts.unsafe_load(p))
+    var count = Int(starts.unsafe_load(p + 1)) - base
+    var lo = (r - Int(runs.unsafe_load(p))) * TREND_CHUNK
+    var rt = Float32(0)
+    var rl = Float32(0)
+    trend_run(x, line, n, inner, base, lo, min(count, lo + TREND_CHUNK), linear, ftz(cs.unsafe_load(2 * p)), rt, rl)
+    var at = 2 * (line * total_runs + r)
+    part.unsafe_store(at, rt)
+    part.unsafe_store(at + 1, rl)
+
+
+@always_inline
+def detrend_meet_point(part: SigPtr, stats: SigPtr, starts: SigIPtr, runs: SigIPtr, cs: SigPtr, pieces: Int,
+                       total_runs: Int, linear: Bool, line: Int, p: Int):
+    """Piece p of line `line`: its runs' sums met ascending from +0, then its mean and slope into
+    stats[2 (line P + p)] (`trend_finish`)."""
     var total = Float32(0)
     var tilt = Float32(0)
-    for i in range(nperseg):  # the segment's sums, ascending
-        var v = sig_x(x, line, base + i, n, inner)
-        total = ftz(total + v)
-        if detrend == SIG_DETREND_LINEAR:
-            tilt = ftz(tilt + sig_mul(ftz(Float32(i) - centre), v))
-    stats.unsafe_store(2 * u, ftz(identical_div(total, Float32(nperseg))))
+    for r in range(Int(runs.unsafe_load(p)), Int(runs.unsafe_load(p + 1))):  # the piece's runs, ascending
+        var at = 2 * (line * total_runs + r)
+        total = ftz(total + part.unsafe_load(at))
+        tilt = ftz(tilt + part.unsafe_load(at + 1))
+    var mean = Float32(0)
     var slope = Float32(0)
-    if detrend == SIG_DETREND_LINEAR:
-        slope = ftz(identical_div(tilt, sxx))
-    stats.unsafe_store(2 * u + 1, slope)
+    var count = Int(starts.unsafe_load(p + 1)) - Int(starts.unsafe_load(p))
+    trend_finish(total, tilt, count, linear, ftz(cs.unsafe_load(2 * p + 1)), mean, slope)
+    stats.unsafe_store(2 * (line * pieces + p), mean)
+    stats.unsafe_store(2 * (line * pieces + p) + 1, slope)
+
+
+@always_inline
+def detrend_point(x: SigPtr, y: SigPtr, stats: SigPtr, starts: SigIPtr, cs: SigPtr, pieces: Int, linear: Bool,
+                  line: Int, t: Int, n: Int, inner: Int):
+    """Sample t of line `line` less the trend of its piece (`trend_value`)."""
+    var p = detrend_piece_of(starts, pieces, t)
+    var at = 2 * (line * pieces + p)
+    var v = trend_value(sig_x(x, line, t, n, inner), stats.unsafe_load(at), stats.unsafe_load(at + 1),
+                        t - Int(starts.unsafe_load(p)), ftz(cs.unsafe_load(2 * p)), linear)
+    y.unsafe_store(sig_at(line, t, n, inner), v)
 
 
 @always_inline
@@ -318,10 +451,9 @@ def welch_seg_point(x: SigPtr, segs: SigPtr, win: SigPtr, stats: SigPtr, line: I
     reads the extended signal (`virt_value`; edge 0 for welch, csd and spectrogram)."""
     var v = virt_value(x, line, n, inner, edge, padtype, s * step + i)
     if detrend != SIG_DETREND_NONE:
-        var trend = stats.unsafe_load(2 * u)
-        if detrend == SIG_DETREND_LINEAR:
-            trend = ftz(trend + sig_mul(stats.unsafe_load(2 * u + 1), ftz(Float32(i) - centre)))
-        v = ftz(v - trend)
+        # `trend_value`: the public detrend's word for this sample (one body)
+        v = trend_value(v, stats.unsafe_load(2 * u), stats.unsafe_load(2 * u + 1), i, centre,
+                        detrend == SIG_DETREND_LINEAR)
     segs.unsafe_store(u * nperseg + i, sig_mul(v, ftz(win.unsafe_load(i))))
 
 
@@ -412,6 +544,136 @@ def istft_point(xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j
     y.unsafe_store(line * n_out + j, ftz(identical_div(acc, ftz(norm.unsafe_load(j)))))
 
 
+# ---------------------------------------------------------------- convolve, correlate (scipy.signal; lane w530-t15)
+# ONE BODY for the N-d convolution of the public convolve / correlate (method 'direct') and cwt's numpy.convolve
+# (`_cwt_conv`, the 1-D line form, the same term in the same order). The full result of in1 (extents s1) and in2 (s2)
+# has extents s1 + s2 - 1; word k of it is
+#     sum over the kernel positions m with 0 <= m <= s2 - 1 and 0 <= k - m <= s1 - 1 of in1[k - m] g[m]
+# taken in g's C order ascending (`conv_term` from +0), g = in2 (convolve) or in2 reversed on every axis
+# (correlate: g[m] = in2[s2 - 1 - m], so correlate(a, b) is convolve(a, b reversed) word for word). A mode is a
+# window of the full result: per axis the output's extent and the full index of its first word (signal/fn_entry.mojo
+# `_conv_geometry`: full 0; same (s2 - 1) // 2; valid min(s1, s2) - 1). THE GEOMETRY (Int64 words, made once per call):
+#   [0] r (0 .. 8), [1 ..] s1, [1 + r ..] s2, [1 + 2 r ..] the output's extents, [1 + 3 r ..] the starts,
+#   [1 + 4 r ..] the FFT method's padded extents f (method 'fft' only)
+# METHOD 'fft' (scipy.signal.fftconvolve's sequence over the FFT family's passes, x_fft/fft_body.mojo): both inputs
+# zero-padded to f (each extent the smallest 2^a 3^b 5^c >= s1 + s2 - 1), the real pass along the last axis then the
+# complex passes along the others, the spectra multiplied word by word (`fftconv_mul_point`), the inverse passes (the
+# last one complex-to-real, times 1 / prod(f)), the window of the mode cut out (`fftconv_crop_point`, rounded half to
+# even when both inputs were integers, as SciPy rounds). Its words differ from 'direct' in rounding only, and are the
+# same on every column.
+
+#: The largest rank of a convolution (the C interface's array rank bound).
+comptime CONV_RANK_MAX = 8
+comptime SigLPtr = MutPointer[Int64, MutAnyOrigin]
+
+
+@always_inline
+def conv_term(acc: Float32, xv: Float32, gv: Float32) -> Float32:
+    """One term of a convolution sum: acc + x g, the product pinned, both flushed."""
+    return ftz(acc + sig_mul(xv, gv))
+
+
+@always_inline
+def conv_point(a: SigPtr, k: SigPtr, g: SigLPtr, flip: Bool, o: Int) -> Float32:
+    """Output word o (C order over the output's extents) of the convolution of the module note: the kernel positions
+    that meet a sample, ascending in g's C order, from +0. Rank 0 is the product a[0] k[0]."""
+    var r = Int(g.unsafe_load(0))
+    var lo = Array[Int, CONV_RANK_MAX](fill=0)
+    var hi = Array[Int, CONV_RANK_MAX](fill=0)
+    var full = Array[Int, CONV_RANK_MAX](fill=0)
+    var m = Array[Int, CONV_RANK_MAX](fill=0)
+    var rest = o
+    var d = r - 1
+    while d >= 0:  # driver-loop: over the axes (at most 8), the last one fastest
+        var od = Int(g.unsafe_load(1 + 2 * r + d))
+        var q = rest % od
+        rest = rest // od
+        var kd = q + Int(g.unsafe_load(1 + 3 * r + d))
+        var s1 = Int(g.unsafe_load(1 + d))
+        var s2 = Int(g.unsafe_load(1 + r + d))
+        lo[d] = max(0, kd - s1 + 1)
+        hi[d] = min(s2 - 1, kd)
+        if lo[d] > hi[d]:
+            return Float32(0)
+        full[d] = kd
+        m[d] = lo[d]
+        d -= 1
+    var acc = Float32(0)
+    while True:  # the kernel positions of the box, g's C order ascending
+        var ia = 0
+        var ik = 0
+        var sa = 1
+        var sk = 1
+        var e = r - 1
+        while e >= 0:  # driver-loop: over the axes (at most 8)
+            var s1 = Int(g.unsafe_load(1 + e))
+            var s2 = Int(g.unsafe_load(1 + r + e))
+            ia += (full[e] - m[e]) * sa
+            ik += ((s2 - 1 - m[e]) if flip else m[e]) * sk
+            sa *= s1
+            sk *= s2
+            e -= 1
+        acc = conv_term(acc, ftz(a.unsafe_load(ia)), ftz(k.unsafe_load(ik)))
+        var c = r - 1
+        while c >= 0:  # the odometer's carry, last axis fastest
+            m[c] += 1
+            if m[c] <= hi[c]:
+                break
+            m[c] = lo[c]
+            c -= 1
+        if c < 0:
+            break
+    return acc
+
+
+@always_inline
+def fftconv_mul_point(sa: SigPtr, sb: SigPtr, dst: SigPtr, i: Int):
+    """Spectrum word i of fftconvolve: (ar + i ai)(br + i bi) = (ar br - ai bi) + i (ar bi + ai br), every product
+    pinned."""
+    var ar = ftz(sa.unsafe_load(2 * i))
+    var ai = ftz(sa.unsafe_load(2 * i + 1))
+    var br = ftz(sb.unsafe_load(2 * i))
+    var bi = ftz(sb.unsafe_load(2 * i + 1))
+    dst.unsafe_store(2 * i, ftz(sig_mul(ar, br) - sig_mul(ai, bi)))
+    dst.unsafe_store(2 * i + 1, ftz(sig_mul(ar, bi) + sig_mul(ai, br)))
+
+
+@always_inline
+def round_half_even(v: Float32) -> Float32:
+    """numpy.round of a float32: the nearest integer, a tie to the even one (|v| >= 2^23 is already an integer)."""
+    var av = v if v >= Float32(0) else -v
+    if not (av < Float32(8388608)):
+        return v
+    var f = Float32(Int(av))  # av < 2^23: the integer part, exact
+    var rem = ftz(av - f)
+    var r = f
+    if rem > Float32(0.5) or (rem == Float32(0.5) and (Int(f) & 1) == 1):
+        r = ftz(f + Float32(1))
+    if r == Float32(0):
+        return Float32(0)  # +0: SciPy answers an integer there, which has no signed zero
+    return r if v >= Float32(0) else -r
+
+
+@always_inline
+def fftconv_crop_point(src: SigPtr, dst: SigPtr, g: SigLPtr, rounded: Bool, o: Int):
+    """Output word o of fftconvolve's mode: the full result's word at the output's position plus the starts, read in
+    the padded array of extents f (C order); rounded half to even when `rounded`."""
+    var r = Int(g.unsafe_load(0))
+    var rest = o
+    var at = 0
+    var stride = 1
+    var d = r - 1
+    while d >= 0:  # driver-loop: over the axes (at most 8), the last one fastest
+        var od = Int(g.unsafe_load(1 + 2 * r + d))
+        var q = rest % od
+        rest = rest // od
+        at += (q + Int(g.unsafe_load(1 + 3 * r + d))) * stride
+        stride *= Int(g.unsafe_load(1 + 4 * r + d))
+        d -= 1
+    var v = ftz(src.unsafe_load(at))
+    dst.unsafe_store(o, round_half_even(v) if rounded else v)
+
+
 # ---------------------------------------------------------------- wavelets (pywt's dwt / idwt / cwt)
 
 comptime SIG_EXT_ZERO = 0
@@ -492,12 +754,13 @@ def idwt_point(ca: SigPtr, cd: SigPtr, rlo: SigPtr, rhi: SigPtr, flen: Int, line
 
 @always_inline
 def _cwt_conv(x: SigPtr, f: SigPtr, m_len: Int, line: Int, m: Int, n: Int, inner: Int) -> Float32:
-    """numpy.convolve(x, f) at m: sum_k x_{m-k} f_k over the overlap, k ascending."""
+    """numpy.convolve(x, f) at m: sum_k x_{m-k} f_k over the overlap, k ascending: `conv_term` in the order of
+    `conv_point` (the public convolve's 1-D words; lane w530-t15 folded the copy of its term that lived here)."""
     var acc = Float32(0)
     var k_lo = max(0, m - n + 1)
     var k_hi = min(m_len - 1, m)
     for k in range(k_lo, k_hi + 1):  # the overlap, ascending
-        acc = ftz(acc + sig_mul(sig_x(x, line, m - k, n, inner), ftz(f.unsafe_load(k))))
+        acc = conv_term(acc, sig_x(x, line, m - k, n, inner), ftz(f.unsafe_load(k)))
     return acc
 
 

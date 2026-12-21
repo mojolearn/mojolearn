@@ -264,6 +264,23 @@ NOT_MEASURED = (
      "the lanes whose calls run it: the classifiers' predict_proba rows, attention and the Session's softmax"),
     ("mojolearn.special.log_softmax", "the plain-array form of the one log-softmax body (core/lse_line.mojo), timed "
      "inside the lanes whose calls run it: the neighbors' predict_log_proba rows and the Session's log_softmax"),
+    # lane w530-t15 (2026-12-20): scipy.signal / scipy.integrate names on the signal family's bodies
+    ("mojolearn.signal.detrend", "the public form of the trend body welch, periodogram, csd, spectrogram and stft "
+     "run on every segment (signal/sig_body.mojo trend_*), timed inside the spectral lanes"),
+    ("mojolearn.signal.convolve", "the N-d convolution body (signal/sig_body.mojo conv_point, cwt's term) and the FFT "
+     "family's passes; no board dataset is a convolution"),
+    ("mojolearn.signal.correlate", "convolve's body with the kernel reversed (one body); no board dataset is a "
+     "correlation"),
+    ("mojolearn.signal.zpk2tf", "a filter-design conversion: a polynomial of a few dozen roots, no data loop to time"),
+    ("mojolearn.signal.zpk2sos", "a filter-design conversion: the pairing butter / cheby1 / cheby2 run for output='sos', "
+     "a few dozen roots"),
+    ("mojolearn.signal.sos2tf", "a filter-design conversion: a product of a few second-order sections"),
+    ("mojolearn.integrate.trapezoid", "the trapezoid body and sum metrics.auc runs (core/trapezoid_body.mojo), timed by "
+     "the auc lanes"),
+    ("mojolearn.integrate.cumulative_trapezoid", "the trapezoid body's running sums (one body with trapezoid); no board "
+     "dataset is a sampled integral"),
+    ("mojolearn.integrate.simpson", "Simpson panels on the trapezoid's sum (signal/integ_body.mojo); no board dataset "
+     "is a sampled integral"),
     ("mojolearn.utils.graph.single_source_shortest_path_length", "scikit-learn's graph utility (sklearn.utils.graph, "
      "no estimator of its own): the breadth-first levels of one source, the same entry and arcs as "
      "sparse.csgraph.dijkstra(unweighted=True, indices=source), whose arcs the isomap lane times; one level pass per "
