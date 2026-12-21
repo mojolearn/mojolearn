@@ -5590,19 +5590,23 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
     var weighted = call[].weights.rows > 0
     if weighted and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows * call[].weights.cols != rows):
         raise Error("ValueError: sample_weight holds one float32 per row of X")
-    var staged_call = call[]
-    staged_call.block = META_QUERY_ADA_STAGED
+    # MemberCall is Movable only: the stages are asked on the caller's own call with its dst swapped for the stage
+    # buffer and put back after (forest_member_run.mojo `_rte_transform`'s precedent); `which` names the query.
     var codes = List[Int32](length=max(rows * m, 1), fill=Int32(0))
     var values = List[Float32](length=max(rows * m, 1), fill=0.0)
+    var held_dst = call[].dst
     if classifier:
-        staged_call.dst = MemberMatrix(Int(codes.unsafe_ptr()), rows, m, MEMBER_I32)
+        call[].dst = MemberMatrix(Int(codes.unsafe_ptr()), rows, m, MEMBER_I32)
     else:
-        staged_call.dst = MemberMatrix(Int(values.unsafe_ptr()), rows, m, MEMBER_F32)
-    _staged_ada(slot, _CallPtr(unsafe_from_address=Int(UnsafePointer(to=staged_call))), META_QUERY_ADA_STAGED)
+        call[].dst = MemberMatrix(Int(values.unsafe_ptr()), rows, m, MEMBER_F32)
+    try:
+        _staged_ada(slot, call, META_QUERY_ADA_STAGED)
+    finally:
+        call[].dst = held_dst
     var scores = List[Float64](length=m, fill=0.0)
     var total_w = 0.0
-    var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].weights.data) if weighted else (
-        MutPointer[Float32, MutUntrackedOrigin]())
+    # unweighted: the address is never read (every read below is under `weighted`)
+    var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].weights.data if weighted else 0)
     for r in range(rows):  # native data loop (the weights' total, fixed order)
         total_w += Float64(w[r]) if weighted else 1.0
     if classifier:
