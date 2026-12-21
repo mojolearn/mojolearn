@@ -378,7 +378,9 @@ def _in_table(op: String) -> Bool:
         or op == "Range" or op == "IsNaN" or op == "Bernoulli" or op == "Resize" or op == "Upsample"
         or op == "Einsum"
         # lane onnx-ops-4 (after lane onnx-ops-3's): the general ScatterND; NonMaxSuppression behind its switch
-        or op == "ScatterND" or (IMPORT_NMS_PADDED and op == "NonMaxSuppression"))
+        or op == "ScatterND" or (IMPORT_NMS_PADDED and op == "NonMaxSuppression")
+        # lane w527 (after lane onnx-ops-4's): GatherElements, one gather on the executor (_Low._gather_elements)
+        or op == "GatherElements")
 
 
 # ------------------------------------------------------------ the analysis --
@@ -1945,6 +1947,10 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         if op == "NonMaxSuppression":
             res.append(self._nms(n))
             return res^
+        # lane w527: tested after every older op's branch
+        if op == "GatherElements":
+            res.append(self._gather_elements(n))
+            return res^
         raise Error("no lowering for " + op)
 
     # ---------------------------------------------------------- op helpers
@@ -2019,6 +2025,39 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
                 hs.append(pieces[j])
         var axes = List[Int]()
         for j in range(k):  # cpu-route: model graph lowered on the host (indexed axes)
+            axes.append(_sax(j, r))
+        var y = self.op(OPS_INDEX, hs, axes, List[Float32]())  # flat ids and one gather on the executor
+        return self.fit(y, n.outputs[0])
+
+    def _gather_elements(mut self, n: GNode) raises -> Int:
+        """GatherElements (lane w527, 2026-12-20): output position p reads the data at p with its `axis` coordinate
+        replaced by indices[p]. One session index over every axis of the data (OPS_INDEX: GatherND's flat ids, one
+        launch per index tensor, then the embedding's gather; the same bodies on the device and the host column):
+        the indices on `axis`, and on every other axis j the positions 0 .. si[j] - 1 laid along axis j (a
+        description uploaded once at import as a parameter and broadcast by strides, never expanded). A negative
+        index counts from the end; one outside its axis is refused (constant indices by the resolve, computed ones by
+        the gather when the program runs). With every input constant the node runs once at import (`cur_const`) and
+        the program reads its result as a parameter; integer data and indices are folded by the resolve and need no
+        node at all."""
+        var dn = _in(n, 0)
+        var ids = _in(n, 1)
+        var r = self.rank(dn)
+        var ax = _norm(_ai(self.g[], n, "axis", 0), r)
+        var si = self.c.shape(ids)
+        var hx = self.get(dn)
+        var hi = self.get(ids)
+        if self.a.pad.padded(ids):
+            # index rows past a NonMaxSuppression count name position 0, always valid (autograd/import_padded.mojo)
+            hi = self._pad_zero(ids, hi)
+        var hs: List[Int] = [hx]
+        var axes = List[Int]()
+        for j in range(r):  # driver-loop: over the axes of one node
+            if j == ax:
+                hs.append(hi)
+            else:
+                var along = List[Int](length=r, fill=1)
+                along[j] = si[j]
+                hs.append(self.upload_ints(_range(0, si[j]), along))
             axes.append(_sax(j, r))
         var y = self.op(OPS_INDEX, hs, axes, List[Float32]())  # flat ids and one gather on the executor
         return self.fit(y, n.outputs[0])

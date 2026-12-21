@@ -15,8 +15,9 @@ node keeps that property when each output row reads only the same row of its inp
 (the other operands broadcast along the axis), Cast, column picks (Gather or Slice on another axis, Squeeze,
 Unsqueeze, Reshape and Transpose that keep the axis whole), Concat on another axis of values that follow the same
 rows, reductions over other axes, MatMul and Gemm with the rows on the left, and the gathers BY the selected
-indices (Gather and GatherND of any tensor, whose index rows past the count are replaced by 0 before the gather, so
-they always name a valid position). A Slice of the rows themselves (start >= 0, step 1, a non-negative end or
+indices (Gather, GatherND and GatherElements of any tensor, whose index rows past the count are replaced by 0 before
+the gather, so they always name a valid position; a GatherElements of selected rows on another axis than its own
+keeps them too). A Slice of the rows themselves (start >= 0, step 1, a non-negative end or
 ONNX's count) moves `off`. The count itself (Shape of a padded value, a "dyn" folded integer) is exact as data
 (the sum of the valid rows, computed on the executor) and, used to size a later op (ConstantOfShape, Expand,
 Reshape, Range(start, count, 1), a Slice end), gives a value of the fixed length whose rows past the count are
@@ -378,6 +379,21 @@ def _rule(mut p: PadInfo, g: OnnxGraph, c: RCtx, n: GNode, op: String) raises:
         if _ai(g, n, "batch_dims", 0) != 0 or p.ax(idx) >= _rank(c, idx) - 1:
             raise _refuse(op, "the selected rows must be an index axis other than the last (batch_dims 0)")
         p.mark(o, p.ax(idx), p.src[idx], p.off[idx])
+        return
+    if op == "GatherElements":
+        # lane w527: output position p has the indices' coordinates, and the data's on every axis but `axis`
+        var idx = n.inputs[1]
+        var axn = _norm_axis(_ai(g, n, "axis", 0), _rank(c, x))
+        if p.padded(idx):
+            if p.padded(x):
+                raise _refuse(op, "a gather of selected rows by selected indices is not supported")
+            # the index rows past the count are replaced by 0 before the gather (autograd/import_lower.mojo
+            # `_gather_elements`), so they name a valid position
+            p.mark(o, p.ax(idx), p.src[idx], p.off[idx])
+            return
+        if p.ax(x) == axn:
+            raise _refuse(op, "a pick of the selected rows by fixed positions (a position may be past the count)")
+        p.mark(o, p.ax(x), p.src[x], p.off[x])
         return
     if op == "Slice":
         var r = _rank(c, x)
