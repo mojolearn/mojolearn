@@ -247,7 +247,7 @@ comptime LN_RW_R = 8
 
 @always_inline
 def coop_rw_total(v: Float32) -> Float32:
-    """`tree32` (sequence/fold32.mojo) on the cell: level h (16, 8, 4, 2, 1) gives lane j the sum
+    """`tree32` (core/fold32.mojo) on the cell: level h (16, 8, 4, 2, 1) gives lane j the sum
     add(p[j], p[j ^ h]); for j < h that is the tree's add(p[j], p[j + h]), and
     for j >= h the same two operands (an IEEE add is commutative, so the
     lane's word is bit-identical to its partner's). After five levels every

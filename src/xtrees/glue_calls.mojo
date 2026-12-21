@@ -30,7 +30,8 @@ from xtrees.glue_abi import (
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
-    XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY,
+    XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
+    XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB, XT_ONEHOT_LEAVES_CSR,
 )
 
 
@@ -45,6 +46,40 @@ def xt_forest_auxiliary(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, 
     var ints: Array[Int, 5] = [n, d, trees, outputs, flag]
     var floats: Array[Float64, 5] = [Float64(n), Float64(d), Float64(trees), Float64(outputs), Float64(flag)]
     return xt_glue(glue, XT_FOREST_AUXILIARY, addrs, ints, floats)
+
+
+def xt_forest_decision_path(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, left: Int, leaves: Int, x: Int,
+                            parent: Int, starts: Int, columns: Int, n: Int, d: Int, trees: Int, outputs: Int,
+                            rf_input: Bool, phase: Int) raises -> Int:
+    """XT_FOREST_DECISION_PATH (lane w520-s4a): one phase of decision_path (0 the int64 row starts into `starts`, 1
+    the int64 node columns into `columns`, the starts read back), over inline envelopes. Answers the rows."""
+    var addrs: Array[Int, 9] = [offsets, colid, quesval, left, leaves, x, parent, starts, columns]
+    var flag = 1 if rf_input else 0
+    var ints: Array[Int, 6] = [n, d, trees, outputs, flag, phase]
+    var floats: Array[Float64, 6] = [Float64(n), Float64(d), Float64(trees), Float64(outputs), Float64(flag),
+                                     Float64(phase)]
+    return xt_glue(glue, XT_FOREST_DECISION_PATH, addrs, ints, floats)
+
+
+def xt_forest_log_proba(glue: EntryRef, buf: Int, n: Int) raises -> Int:
+    """XT_FOREST_LOG_PROBA (lane w520-s4a): the log of n float64 probabilities in place on the glue's device."""
+    var addrs: Array[Int, 1] = [buf]
+    var ints: Array[Int, 1] = [n]
+    var floats: Array[Float64, 1] = [Float64(n)]
+    return xt_glue(glue, XT_FOREST_LOG_PROBA, addrs, ints, floats)
+
+
+def xt_forest_et_oob(glue: EntryRef, forest: List[Int], x: Int, y: Int, out: Int, score: Int, trees: Int,
+                     outputs: Int, rows: Int, cols: Int, classifier: Bool, seed: Int, tree_start: Int,
+                     max_samples: Int, row_major: Bool) raises -> Int:
+    """XT_FOREST_ET_OOB (lane w520-s4a): ExtraTrees' out-of-bag outputs and score; answers the valid rows."""
+    var addrs: Array[Int, 9] = [forest[0], forest[1], forest[2], forest[3], forest[4], x, y, out, score]
+    var flag = 1 if classifier else 0
+    var ints: Array[Int, 9] = [trees, outputs, rows, cols, flag, seed, tree_start, max_samples, 1 if row_major else 0]
+    var floats: Array[Float64, 9] = [Float64(trees), Float64(outputs), Float64(rows), Float64(cols), Float64(flag),
+                                     Float64(seed), Float64(tree_start), Float64(max_samples),
+                                     Float64(1 if row_major else 0)]
+    return xt_glue(glue, XT_FOREST_ET_OOB, addrs, ints, floats)
 
 
 def xt_fast_switches(glue: EntryRef) raises -> Int:
@@ -276,6 +311,15 @@ def xt_onehot_leaves(glue: EntryRef, nodes: Int, tree_base: Int, node_col: Int, 
     var ints: Array[Int, 3] = [n, n_trees, n_cols]
     var floats: Array[Float64, 3] = [Float64(n), Float64(n_trees), Float64(n_cols)]
     return xt_glue(glue, XT_ONEHOT_LEAVES, addrs, ints, floats)
+
+
+def xt_onehot_leaves_csr(glue: EntryRef, nodes: Int, tree_base: Int, node_col: Int, indices: Int, indptr: Int,
+                         data: Int, n: Int, n_trees: Int, n_cols: Int) raises -> Int:
+    """XT_ONEHOT_LEAVES_CSR (lane w520-s4a): the one-hot leaf embedding as CSR arrays."""
+    var addrs: Array[Int, 6] = [nodes, tree_base, node_col, indices, indptr, data]
+    var ints: Array[Int, 3] = [n, n_trees, n_cols]
+    var floats: Array[Float64, 3] = [Float64(n), Float64(n_trees), Float64(n_cols)]
+    return xt_glue(glue, XT_ONEHOT_LEAVES_CSR, addrs, ints, floats)
 
 
 def xt_oob_r2(glue: EntryRef, acc: Int, counts: Int, y: Int, pred: Int, words: Int, flags: Int, n: Int) raises -> Int:

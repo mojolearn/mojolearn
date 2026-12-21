@@ -363,7 +363,7 @@ checks/native_tests/oracle_model_selection.mojo	core/sabotage/faults_msel_kfold_
 checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/linalg_qr_geqrf_row_cpu.patch
 # faults-linalg-qr-r-tail-cpu: x_decomp/pca_full_oracle.mojo:201 (reflector tail counted twice); names: linalg.qr ('r' tall), linalg.svdvals, linalg.svd(compute_uv=False); C smoke: not caught
 checks/native_tests/oracle_linalg_dense.mojo	decomposition/sabotage/linalg_qr_r_tail_cpu.patch
-# faults-linalg-eigh-uplo-cpu: x_decomp/host.mojo:441 (UPLO triangle swapped); names: linalg.eigh; C smoke: function_conformance_f3a.json eigh UPLO='U' row catches it
+# faults-linalg-eigh-uplo-cpu: x_decomp/host.mojo:441 (UPLO triangle swapped); names: linalg.eigh, linalg.eigvalsh (lower=False reaches uplo 2; audit w530-t8a: SciPy's keyword, was numpy's UPLO); C smoke: function_conformance_f3a.json eigh lower=False row catches it
 checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/linalg_eigh_uplo_cpu.patch
 # faults-linalg-svd-v-cpu: x_decomp/host.mojo:683 (HostExec.svd returns V transposed); names: linalg.svd (compute_uv=True); C smoke: not caught (S only)
 checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/linalg_svd_v_cpu.patch
@@ -372,7 +372,7 @@ checks/native_tests/linalg_device_arrays_gpu.mojo	core/sabotage/linalg_qr_apply_
 checks/native_tests/linalg_numpy_contract_gpu.mojo	core/sabotage/linalg_qr_apply_tail_gpu.patch
 # faults-linalg-qr-geqrf-row-gpu: x_decomp/qr_sliced_device.mojo:281 (device geqrf skips row k); names: linalg.qr (complete, raw, reduced wide, wide 'r'); C smoke: not caught
 checks/native_tests/linalg_numpy_contract_gpu.mojo	x_decomp/sabotage/linalg_qr_geqrf_row_gpu.patch
-# faults-linalg-eigh-uplo-gpu: x_decomp/device.mojo:3029 (device UPLO mirror swapped); names: linalg.eigh; C smoke: eigh UPLO='U' row catches it
+# faults-linalg-eigh-uplo-gpu: x_decomp/device.mojo:3029 (device UPLO mirror swapped); names: linalg.eigh, linalg.eigvalsh; C smoke: eigh lower=False row catches it
 checks/native_tests/linalg_numpy_contract_gpu.mojo	x_decomp/sabotage/linalg_eigh_uplo_gpu.patch
 # faults-linalg-matmul-k-gpu: gemm/host_entry.mojo:171 (k - 1 terms); names: linalg.matmul (and top-level matmul); C smoke: matmul rows catch it
 checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_k_gpu.patch

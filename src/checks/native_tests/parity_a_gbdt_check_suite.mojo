@@ -23,7 +23,7 @@ is the adapter's mapping, not checked here: plan 6b lists the core texts that lo
     6-9    min_child_hessian -1, inf, NaN, 1e39 (above Float32.MAX_FINITE): "min_child_hessian must be finite
            nonnegative and <= Float32.MAX_FINITE or None"
     10     min_child_hessian 1 under SymmetricTree: "requires Depthwise or Lossguide"
-    11     min_child_hessian 1 under Depthwise with the default score (Cosine): "requires NewtonL2 or NewtonCosine"
+    11     min_child_hessian 1 under Depthwise with the default score (Cosine): admitted (a bound on the summed weight)
     12     min_child_hessian 1 under Depthwise, NewtonL2, loss MAE: "supports RMSE, Logloss, CrossEntropy, lambdarank
            and rank_xendcg"
     13, 14 min_child_hessian 1 under Depthwise / NewtonL2 / RMSE and Lossguide / NewtonCosine / Logloss: admitted
@@ -127,9 +127,10 @@ def store_case(unit: Int) raises:
         v[_HESSIAN] = _f(1.0)
         want = String("min_child_hessian requires Depthwise or Lossguide")
     elif unit == 11:
+        # (lane w520-s4a) admitted: under the first-order default score the bound reads each child's summed weight
+        # (gbdt/options/child_hessian.mojo), the scikit-learn classes' min_samples_leaf
         v[_HESSIAN] = _f(1.0)
         v[_GROW] = _t("Depthwise")
-        want = String("min_child_hessian requires NewtonL2 or NewtonCosine")
     elif unit == 12:
         v[_HESSIAN] = _f(1.0)
         v[_GROW] = _t("Depthwise")

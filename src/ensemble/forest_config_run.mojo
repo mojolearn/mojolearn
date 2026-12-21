@@ -24,7 +24,7 @@ Each function is a per-fit scalar decision over about twenty parameter
 slots; there is no independent work to split across cores.
 """
 from std.math import sqrt, isinf, isnan
-from checks.numerics import portable_log2_64
+from checks.numerics import portable_log2_64, identical_mul64
 from core.entry_table import EntryRef
 from ensemble.forest_calls import xf_dt_default_bins
 from ensemble.forest_fit_request import ForestFitArgs
@@ -152,11 +152,11 @@ def _slot_float(mut ints: List[Int], mut floats: List[Float64], mut bad: List[UI
     bad[k] = UInt8(0)
 
 
-def _bootstrap_rows(fraction: Float64, rows: Int) raises -> Int:
+def forest_bootstrap_rows(fraction: Float64, rows: Int) raises -> Int:
     """`extratrees._n_samples_bootstrap` of a float `max_samples`:
     max(int(fraction * rows), 1), with Python's refusals of a product that
     has no integer."""
-    var product = fraction * Float64(rows)
+    var product = identical_mul64(fraction, Float64(rows))  # pinned: it decides the draw count (2026-12-22 rule)
     if isnan(product):
         raise Error("ValueError: cannot convert float NaN to integer")
     if isinf(product):
@@ -182,7 +182,7 @@ def forest_request(config: ForestConfig, key: EntryRef, rows: Int, cols: Int, cl
         if config.refusal != "":
             raise Error(config.refusal)
         if config.rows_fraction != 0.0:
-            _slot_int(ints, floats, bad, FOREST_ET_SLOT_BOOTSTRAP_ROWS, _bootstrap_rows(config.rows_fraction, rows))
+            _slot_int(ints, floats, bad, FOREST_ET_SLOT_BOOTSTRAP_ROWS, forest_bootstrap_rows(config.rows_fraction, rows))
         if config.refusal_late != "":
             raise Error(config.refusal_late)
         if unweighted:

@@ -16,7 +16,8 @@ CauseSpecificCoxFitter reads each cause's params / se from `cox_fit_summary`'s r
 from std.math import inf, sqrt
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from survival.common import I32P, mul, expd, logd, tasks_for, normal_quantile, normal_two_sided, chi2_sf
+from survival.common import I32P, mul, expd, logd, tasks_for, normal_quantile
+from core.tails64 import chi2_sf, normal_sf2  # the one tail body (survival/common.mojo's aliases removed)
 from survival.run import naive_variance
 
 
@@ -62,7 +63,7 @@ def cox_fit_summary(out_beta: List[Float64], out_std: List[Float64], out_varianc
         s.hr[j] = expd(s.params[j])
         s.se[j] = sqrt(out_variance[j * p + j])
         s.z[j] = s.params[j] / s.se[j]
-        s.pv[j] = normal_two_sided(s.z[j])
+        s.pv[j] = normal_sf2(s.z[j])
         s.lo[j] = s.params[j] - mul(q, s.se[j])
         s.hi[j] = s.params[j] + mul(q, s.se[j])
         s.ci[2 * j] = s.lo[j]

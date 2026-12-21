@@ -85,7 +85,7 @@
     "revision": "30b0a37ccaaa32f332884b96992754e246e48c5f",
     "weights": "model.safetensors"
    },
-   "status": "unverified: not yet run on NVIDIA and AMD",
+   "status": "unverified: no identical-mode run",
    "versions": {}
   },
   {

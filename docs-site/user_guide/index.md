@@ -15,11 +15,13 @@ single_cell
 decomposition
 linear_algebra
 neighbors
+distances
 gaussian_process
 time_series
 state_space
 signal
 statistics
+distributions
 bayes
 conformal
 causal
@@ -33,6 +35,8 @@ astro
 pde
 random_streams
 fft
+tridiagonal_eigen
+special
 fingerprints
 preprocessing
 single_cell_preprocessing

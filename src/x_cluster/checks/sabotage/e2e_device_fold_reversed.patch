@@ -1,17 +1,8 @@
 diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
-index f14f8e8ecc..cbecef34ca 100644
+index ee6309ec30..65c6f10722 100644
 --- a/x_cluster/device_ops.mojo
 +++ b/x_cluster/device_ops.mojo
-@@ -196,7 +196,7 @@ comptime XC_PHASES_ON = is_defined["MOJOLEARN_XC_PHASES"]()
- def _nearest_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, labels: IPtr, dist: FPtr):
-     var t = _tid()
-     if t < Int(na):
--        nearest_row(a, b, Int(nb), Int(d), labels, dist, t)
-+        nearest_row[True](a, b, Int(nb), Int(d), labels, dist, t)
- 
- 
- def _sqrt_kernel(x: FPtr, n: Int32):
-@@ -278,7 +278,7 @@ def _meanshift_kernel(
+@@ -281,7 +281,7 @@ def _meanshift_kernel(
  ):
      var t = _tid()
      if t < Int(ns):
@@ -20,7 +11,7 @@ index f14f8e8ecc..cbecef34ca 100644
  
  
  # lane/neural-pass111 (2026-10-02): one BLOCK per seed, IDENTICAL bits.
-@@ -583,7 +583,7 @@ def _ap_a_gated_kernel(r: FPtr, a: FPtr, n: Int32, damping: Float32, st: IPtr):
+@@ -584,7 +584,7 @@ def _ap_a_gated_kernel(r: FPtr, a: FPtr, n: Int32, damping: Float32, st: IPtr):
          return
      var t = _tid()
      if t < Int(n):
@@ -29,7 +20,7 @@ index f14f8e8ecc..cbecef34ca 100644
  
  
  def _ap_e_conv_gated_kernel(a: FPtr, r: FPtr, n: Int32, e: IPtr, ring: IPtr, ci: Int32, it: Int32, st: IPtr):
-@@ -623,7 +623,7 @@ def _ap_decide_kernel(ci: Int32, it: Int32, st: IPtr):
+@@ -624,7 +624,7 @@ def _ap_decide_kernel(ci: Int32, it: Int32, st: IPtr):
  def _ap_a_kernel(r: FPtr, a: FPtr, n: Int32, damping: Float32):
      var t = _tid()
      if t < Int(n):
@@ -38,7 +29,7 @@ index f14f8e8ecc..cbecef34ca 100644
  
  
  def _ap_noise_kernel(s: FPtr, m: Int64, seed: UInt64):
-@@ -641,7 +641,7 @@ def _ap_e_kernel(a: FPtr, r: FPtr, n: Int32, e: IPtr):
+@@ -642,7 +642,7 @@ def _ap_e_kernel(a: FPtr, r: FPtr, n: Int32, e: IPtr):
  def _gauss_q_kernel(x: FPtr, n: Int32, d: Int32, means: FPtr, pchol: FPtr, kc: Int32, dst: FPtr):
      var t = _tid()
      if t < Int(n) * Int(kc):
@@ -47,29 +38,11 @@ index f14f8e8ecc..cbecef34ca 100644
  
  
  def _resp_kernel(q: FPtr, c: FPtr, n: Int32, kc: Int32, lpn: FPtr):
-@@ -907,7 +907,7 @@ def _dot_groups_kernel(a: FPtr, b: FPtr, n: Int32, g: Int32, parts: FPtr):
- def _pdist_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, metric: Int32, p: Float32, dst: FPtr):
-     var t = _tid()
-     if t < Int(na) * Int(nb):
--        pdist_cell(a, Int(na), b, Int(nb), Int(d), Int(metric), p, dst, t)
-+        pdist_cell[True](a, Int(na), b, Int(nb), Int(d), Int(metric), p, dst, t)
- 
- 
- def _descend_kernel(x: FPtr, n: Int32, d: Int32, centers: FPtr, nodes: IPtr, labels: IPtr):
 diff --git a/x_cluster/kpp_device.mojo b/x_cluster/kpp_device.mojo
-index 35472928e6..221059971e 100644
+index efd86d15d1..fc6506a5f9 100644
 --- a/x_cluster/kpp_device.mojo
 +++ b/x_cluster/kpp_device.mojo
-@@ -42,7 +42,7 @@ def _tid() -> Int:
- def _sqdist_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst: FPtr):
-     var t = _tid()
-     if t < Int(na) * Int(nb):
--        sqdist_cell(a, Int(na), b, Int(nb), Int(d), dst, t)
-+        sqdist_cell[True](a, Int(na), b, Int(nb), Int(d), dst, t)
- 
- 
- def _gather_rows_kernel(src: FPtr, d: Int32, idx: IPtr, m: Int32, dst: FPtr):
-@@ -105,7 +105,8 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst:
+@@ -108,7 +108,8 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst:
              sa[u] = ftz(a[min(ra, NA - 1) * D + f0 + min(k, kc - 1)]) if (ok and ra < NA) else Float32(0)
              sb[u] = ftz(b[min(rb, NB - 1) * D + f0 + min(k, kc - 1)]) if (ok and rb < NB) else Float32(0)
          barrier()

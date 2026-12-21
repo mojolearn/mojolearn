@@ -139,13 +139,6 @@ def sc_meta_coord(c: Int, d: Int, n_comp: Int, dim: Int, seed_lo: UInt32, seed_h
 
 
 @always_inline
-def sc_sq_step(acc: Float32, a: Float32, b: Float32) -> Float32:
-    """One coordinate of a squared distance, folded in coordinate order."""
-    var diff = ftz(a - b)
-    return ftz(identical_mul_add(diff, diff, acc))
-
-
-@always_inline
 def sc_data_range(min_sq: Float32) -> Float32:
     """Half the smallest positive centroid distance; `1` when no other
     centroid is at a positive distance (umap-learn's `min()` of an empty set

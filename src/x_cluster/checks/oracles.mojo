@@ -17,8 +17,9 @@ from x_decomp.ff import FF, ff_add, ff_div, ff_mul, ff_neg, ff_sqrt, ff_sub
 
 # DEVIATION 5100 (fold order) and 5101 (contraction): squared distance
 def oracle_sqdist(a: List[Float32], na: Int, b: List[Float32], nb: Int, d: Int, order: Int = 0) -> List[Float32]:
-    """order 0: the pinned spelling (ascending, pinned product); 1: descending;
-    2: fused multiply-add into the chain."""
+    """order 0: the body's spelling (ascending, one fused multiply-add per term: distance_cells.mojo, lane w530-t3);
+    1: descending;
+    2: the product rounded before the add (the spelling the lane had before lane w530-t3)."""
     var out = List[Float32](capacity=na * nb)
     for i in range(na):
         for j in range(nb):
@@ -27,9 +28,9 @@ def oracle_sqdist(a: List[Float32], na: Int, b: List[Float32], nb: Int, d: Int, 
                 var f = d - 1 - q if order == 1 else q
                 var t = ftz(ftz(a[i * d + f]) - ftz(b[j * d + f]))
                 if order == 2:
-                    acc = ftz(fma(t, t, acc))
-                else:
                     acc = ftz(acc + ftz(identical_mul(t, t)))
+                else:
+                    acc = ftz(fma(t, t, acc))
             out.append(acc)
     return out^
 
@@ -85,7 +86,7 @@ def oracle_meanshift(
                 var dd = Float32(0)
                 for f in range(d):
                     var t = ftz(ftz(c[f]) - ftz(x[p * d + f]))
-                    dd = ftz(dd + ftz(identical_mul(t, t)))
+                    dd = ftz(fma(t, t, dd))  # lane w530-t3: the shared body's fused step
                 if identical_sqrt(dd) <= bw:
                     within += 1
                     for f in range(d):
@@ -95,8 +96,8 @@ def oracle_meanshift(
             var sh = Float32(0)
             for f in range(d):
                 var m = ftz(identical_div(acc[f], Float32(within)))
-                var t = ftz(m - c[f])
-                sh = ftz(sh + ftz(identical_mul(t, t)))
+                var t = ftz(m - ftz(c[f]))
+                sh = ftz(fma(t, t, sh))
                 c[f] = m
             if identical_sqrt(sh) <= stop or completed == max_iter:
                 break
@@ -285,7 +286,9 @@ def oracle_moments(
     return out^
 
 
-# DEVIATION 5111: the non-euclidean metrics (OPTICS's metric option)
+# DEVIATION 5111: the non-euclidean metrics (OPTICS's metric option); lane w530-t3: restated from the reference as
+# neighbors/impl/distance/detail/distance_cells.mojo now computes them (the products of cosine folded by fused
+# multiply-adds, the [0, 2] clip of SciPy / scikit-learn, no clamp of the other metrics)
 def oracle_pdist(
     a: List[Float32], na: Int, b: List[Float32], nb: Int, d: Int, metric: Int, p: Float32, descending: Bool = False
 ) -> List[Float32]:
@@ -311,18 +314,23 @@ def oracle_pdist(
                 elif metric == 3:
                     v = ftz(v + ftz(identical_pow(t, p)))
                 else:
-                    dot = ftz(dot + ftz(identical_mul(x, y)))
-                    n1 = ftz(n1 + ftz(identical_mul(x, x)))
-                    n2 = ftz(n2 + ftz(identical_mul(y, y)))
+                    dot = ftz(fma(x, y, dot))
+                    n1 = ftz(fma(x, x, n1))
+                    n2 = ftz(fma(y, y, n2))
             if metric == 3:
                 v = ftz(identical_pow(v, ftz(identical_div(Float32(1), p))))
             elif metric == 4:
-                if n1 == Float32(0) or n2 == Float32(0):
+                var nx = ftz(identical_sqrt(n1))
+                var ny = ftz(identical_sqrt(n2))
+                if nx == Float32(0) or ny == Float32(0):
                     v = Float32(1)
                 else:
-                    var den = ftz(identical_mul(identical_sqrt(n1), identical_sqrt(n2)))
-                    v = ftz(Float32(1) - ftz(identical_div(dot, den)))
-            out.append(v if v > Float32(0) else Float32(0))
+                    v = ftz(Float32(1) - ftz(identical_div(dot, ftz(identical_mul(nx, ny)))))
+                    if v < Float32(0):
+                        v = Float32(0)
+                    if v > Float32(2):
+                        v = Float32(2)
+            out.append(v)
     return out^
 
 

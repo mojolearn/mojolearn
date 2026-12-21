@@ -29,7 +29,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   from there too instead of from a copy inside the library. The files ship once: in the `mojolearn-core` wheel on
   Linux and the `mojolearn` wheel on macOS (each about 28 MB larger), in the core native archive and the MATLAB
   toolbox; the GPU wheels, the other language packages and the Homebrew formula carry no copy of their own.
-- **ONNX import:** `CastLike`, and `Cast` of integer values to bool (the cast an attention mask takes).
+- **ONNX import:** `CastLike`, and `Cast` of integer values to bool (the cast an attention mask takes);
+  `GatherElements` (any rank and axis, int32 or int64 indices, negative indices counting from the end); constant
+  `GatherND` indices out of range are refused when the model is imported, as `Gather`'s are.
 - **Release checks** use one real pretrained network and one real tokenizer file beside tree-model import and the
   byte language model.
 - **The verify functions are one module.** `verify_lanes`, `verify_compare`, `verify_model`, `verify_recipe` and the
@@ -37,6 +39,52 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `verification.recipe` and so on, in every language (`verification$lanes` in R, `Verification.lanes` in Julia);
   `verify()` stays at the top level and `python -m mojolearn verify` and every `verify-...` command are unchanged.
   `activity_begin`, `activity_end` and `mode_policy_mask` are now in the module `diagnostics`. The old names are gone.
+
+### Distances
+
+- **Pairwise distances as functions.** `spatial.distance.cdist`, `pdist` and `squareform` with SciPy's names, metrics,
+  aliases and arguments (`p`, `w`, `V`, `VI`, `out`), and scikit-learn's `metrics.pairwise_distances`,
+  `euclidean_distances`, `nan_euclidean_distances`, `pairwise_distances_argmin`, `pairwise_distances_argmin_min`,
+  `pairwise_distances_chunked` and `metrics.pairwise.manhattan_distances`, `cosine_distances` and
+  `haversine_distances`, on the CPU and every GPU, with the same bits on each
+  ([Distances](docs-site/user_guide/distances.md)). `pairwise_distances_chunked` returns its blocks together,
+  so a matrix larger than `working_memory` is refused; `pairwise_distances_argmin(_min)` take the metric's arrays
+  `w`, `V` and `VI` as keyword arguments.
+- **One distance computation everywhere.** These functions, the neighbors searches, KDE, OPTICS, MeanShift, Affinity
+  Propagation, FlowSOM, Isomap, MDS, KNNImputer, the spatial statistics, the covariance Mahalanobis distances, the
+  approximate neighbors (IVF, CAGRA, t-SNE), UMAP, the ball cover, DBSCAN, KDE, the Gaussian mixture E-step and the
+  silhouette and trustworthiness scores
+  compute a distance with the same code. Results of OPTICS, MeanShift, Affinity Propagation, FlowSOM, Isomap and MDS
+  with a Minkowski or cosine metric, and of the neighbors searches with the correlation metric, change in their last
+### Special functions
+
+- **`special`, a new module with scipy.special's names.** `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`
+  (also `psi`), `expit`, `logit`, `log_expit`, `log1p`, `expm1`, `xlogy`, `xlog1py`, `entr`, `rel_entr`, `softplus`
+  and `i0`, as ufuncs over arrays of any rank with NumPy's broadcasting and `out=`, float32 and float64, on the CPU
+  and every GPU, the same bits on each. They are the functions the library's own algorithms compute, and those
+  algorithms now share them: the t, F and chi-square tails, bioequivalence, npde's tests, the scorecard,
+  Gaussian-process classification, BayesianGaussianMixture, KernelDensity's normalization, PCA's
+  `n_components='mle'`, the Poisson GLMM's log-likelihood, QuantileTransformer's normal output, RobustScaler's
+  `unit_variance`, the convergence diagnostics' rank normalization, Platt scaling, the survival models and the float64
+  Sequential models' erfc, expm1 and log1p each ran their own copy of one of these functions before. Their results
+  change in the last bits, on every device together; npde's t and chi-square tests no longer switch to a normal
+  approximation above 100 degrees of freedom, and `gammaln` and `digamma` of a negative non-integer give SciPy's
+  values where the float32 log-gamma gave NaN.
+- **The distribution tails.** `special.betainc`, `betaincc`, `betaincinv`, `betainccinv`, `gammainc`, `gammaincc`,
+  `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`, `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`,
+  `gdtrc` and `log_ndtr`, with SciPy's names and the same ufunc form, and the distribution methods `cdf`, `sf`,
+  `ppf`, `isf`, `pdf` and `logpdf` of `stats.norm`, `stats.t`, `stats.chi2`, `stats.f`, `stats.beta` and
+  `stats.gamma` with SciPy's arguments in SciPy's order, `loc` and `scale`
+  ([Distribution functions](docs-site/user_guide/distributions.md)). They are the same code as every p-value the
+  statistical tests, feature selection, the scorecard and the survival models report, so a test's p-value and the
+  tail of its statistic agree to the last bit. The incomplete gamma uses Temme's uniform asymptotic expansion near
+  its mean for shapes above 20, as SciPy does, so chi-square and gamma tails keep their digits at any number of
+  degrees of freedom (`gammaincc(1e10, 1e10)` is right to the last digit); complements and upper inverses are computed
+  directly instead of as one minus the other: p-values change in their last bits, on every device together, and
+  small ones by more. A float32 call computes in float64 and rounds once.
+- **One dtype rule and one `device` keyword for `special`.** Every `special` function combines dtypes as NumPy 2
+  does: a Python number does not widen a float32 array (`special.stdtr(10, t32)` is float32). Every `special`
+  function takes `device=`, as `linalg` and `fft` functions do.
 
 ### Linear algebra
 
@@ -76,6 +124,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   32-slot order on every device). Edge cases follow SciPy: a weighted sum whose result is infinite is NaN where a
   zero weight meets an infinite or NaN element (SciPy falls back to the plain sum there), the sign is NaN for a NaN
   sum, and softmax / log_softmax refuse an empty reduction as numpy does.
+- **`linalg.eigh_tridiagonal` and `linalg.eigvalsh_tridiagonal`** with SciPy's names and parameters (`eigvals_only`,
+  `select` 'a' / 'v' / 'i' with `select_range`, `check_finite`, `tol`, `lapack_driver`, batches of matrices), on the
+  CPU and every GPU. Float32 input runs the tridiagonal step of `linalg.eigh` and of the Lanczos solves (bisection
+  and twisted vectors); float64 input runs the step behind `signal.windows.dpss` (bisection and inverse iteration),
+  now one computation for both, reading the matrix from arrays (the tapers keep their values). Each eigenvector's
+  sign is fixed (its largest entry positive); `lapack_driver` 'stemr', 'sterf', 'stev' and 'stevd' are refused
+  for n > 1 (a 1 x 1 matrix answers with any driver, as SciPy's quick exit does).
+- **`linalg.eigh` takes SciPy's parameters, and `linalg.eigvalsh` is added.** `eigh(a, b=None, *, lower=True,
+  eigvals_only=False, overwrite_a=False, overwrite_b=False, type=1, check_finite=True, subset_by_index=None,
+  subset_by_value=None, driver=None)` as `scipy.linalg.eigh`, with stacks of matrices; numpy's `UPLO` keyword is
+  gone (`UPLO='U'` is `lower=False`). `eigvalsh` returns the eigenvalues alone. Both run the same Jacobi as before
+  (the default call gives the same values); the generalized problem (`b`) and the named LAPACK drivers are refused
+  in words, after SciPy's own checks of them.
 
 ### Hierarchical clustering
 

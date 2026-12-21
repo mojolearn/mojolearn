@@ -1,5 +1,4 @@
 diff --git a/x_decomp/host.mojo b/x_decomp/host.mojo
-index 753df14b13..1131a1b6eb 100644
 --- a/x_decomp/host.mojo
 +++ b/x_decomp/host.mojo
 @@ -37,6 +37,7 @@ from std.sys.compile import is_defined
@@ -10,9 +9,9 @@ index 753df14b13..1131a1b6eb 100644
  from core.host_finite_scan import host_all_finite_f32
  from core.host_parallel import host_parallelize
  from core.host_predict_threads import host_predict_chunk, host_predict_task_count
-@@ -345,13 +346,15 @@ struct HostExec(Exec):
+@@ -361,13 +362,15 @@ struct HostExec(Exec):
      def sqdist(a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, kind: Int = 0, pw: Float32 = Float32(2)) raises:
-         if kind == 0:
+         if kind == XD_DIST_SQEUCLIDEAN:
              # the cell's arithmetic and order, SIMD across outputs (x_decomp/host_simd.mojo)
 -            var bt = sqdist_prepare(b, nb, d)
 -            var pbt = F32Ptr(unsafe_from_address=Int(bt.unsafe_ptr()))
@@ -21,7 +20,7 @@ index 753df14b13..1131a1b6eb 100644
 -
 -            xd_parallel(sq, sqdist_task_count(na))
 -            _ = bt^
-+            # SABOTAGE (end to end): features DESCENDING on the host column only
++            # SABOTAGE (end to end; recut by lane w530-t3): features DESCENDING on the host column only
 +            for i in range(na):
 +                for j in range(nb):
 +                    var acc = Float32(0)
@@ -32,4 +31,4 @@ index 753df14b13..1131a1b6eb 100644
 +                    dst.unsafe_store(i * nb + j, acc)
              return
  
-         def pd(i: Int) {imm a, imm b, imm dst, imm nb, imm d, imm kind, imm pw}:
+         # lane w530-t3: the metric chosen once per call into its compile-time instance (`_host_dist`)

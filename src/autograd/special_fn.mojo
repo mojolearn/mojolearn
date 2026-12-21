@@ -22,13 +22,13 @@
 # checks/native_tests/special_fn.mojo): x >= 6, a relative error of a few ulps (the series' five roundings, one
 # log); 0 < x < 6, an absolute error of a few ulps of S(z) for z in [6, 7) (S - log P cancels near the zeros at 1
 # and 2), at most ~2e-6. torch.lgamma in float32 is within the same order. x = 0 gives +inf; x = +inf gives +inf;
-# x < 0 and NaN give NaN (the domain of the count likelihoods is x >= 0; the negative axis is not served).
+# NaN gives NaN; x < 0 has the reflection formula and +inf at the poles (lane w530-t1: SciPy's and torch's words).
 #
 # digamma(x) = psi(x), x > 0. THE SHIFT: the same z, with P and its derivative D = dP/dx updated together
 # (D = D z + P before P = P z), so the recurrence's sum of 1/(x + k) is D / P: one division instead of six. Then
 #     psi(x) = log z - 1/(2 z) - 1/(12 z^2) + 1/(120 z^4) - 1/(252 z^6) - D / P.
-# The next term, 1/(240 z^8), is below 2.5e-9 at z = 6. x = 0 gives -inf; x = +inf gives +inf; x < 0 and NaN give
-# NaN. ACCURACY: a relative error of a few ulps for x >= 6; below 6 a few ulps of log z absolute (~1e-6), plus a
+# The next term, 1/(240 z^8), is below 2.5e-9 at z = 6. x = 0 gives -inf; x = +inf gives +inf; NaN gives
+# NaN; x < 0 the reflection formula, NaN at the negative integers. ACCURACY: a relative error of a few ulps for x >= 6; below 6 a few ulps of log z absolute (~1e-6), plus a
 # relative ulp or two of D / P, which dominates as x -> 0 (psi(x) ~ -1/x).
 #
 # trigamma(x) = psi'(x), x > 0 (digamma's derivative; the VJP of digamma). The shift adds 1/(x + k)^2 for each

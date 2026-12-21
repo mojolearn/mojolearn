@@ -16,7 +16,8 @@ block sums) is gone with this: bits change on every column together.
 
 The cells below are the ones both columns of that seeding read, moved here unchanged so the host column of KMeans (a
 leaf other groups import) runs the same words as the device:
-  sq_dist_rows / sqdist_cell   squared euclidean distance by difference, features ascending (was x_cluster/bodies.mojo)
+  sq_dist_rows / sqdist_cell   squared euclidean distance by difference, features ascending (was x_cluster/bodies.mojo;
+                               row-index forms of distance_cells.mojo `sqeuclidean_rows`, the one distance body)
   the float-float fold         FOLD_CHUNK / FOLD_LANES, the FM_* element modes, ff_elem .. ff_of_f64 and
                                kpp_search_cell (was x_cluster/post_bodies.mojo, whose module note describes the fold)
   pp_chunk_lane_sum .. pp_scan_value   the k-means|| selection scan's per-lane steps (lane one-body-2, 2026-12-02):
@@ -25,9 +26,11 @@ leaf other groups import) runs the same words as the device:
                                block width, `PLUS_PLUS_TPB` on both sides
 
 Nothing here imports a GPU module; imports only the floor (checks/), the decomposition leaves x_decomp/ff.mojo and
-x_decomp/host_cells.mojo, and the cluster leaf cluster/impl/detail/host_rng.mojo.
+x_decomp/host_cells.mojo, the cluster leaf cluster/impl/detail/host_rng.mojo and the neighbors leaf
+neighbors/impl/distance/detail/distance_cells.mojo (the one distance body).
 """
 from checks.numerics import ftz, identical_mul, identical_sqrt, identical_log64
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
 from x_decomp.ff import FF, ff_add, ff_div, ff_f32, ff_mul, two_prod
 from x_decomp.host_cells import host_cells
 from cluster.impl.detail.host_rng import HostRng
@@ -63,28 +66,25 @@ def pp_scan_value(base: Float32, carry: Float32, inc: Float32) -> Float32:
     return base + carry + inc
 
 
-# DEVIATION 5100 (fold order: features ascending) and 5101 (contraction:
-# the product pinned, never fused into the chain). IDENTITY_PATHS row 110;
-# check x_cluster/checks/dist_check.mojo.
+# DEVIATION 5100 (fold order: features ascending). IDENTITY_PATHS row 110; check x_cluster/checks/dist_check.mojo.
+# Lane w530-t3 (2026-12-20): THE ONE pairwise distance body, neighbors/impl/distance/detail/distance_cells.mojo
+# `sqeuclidean_rows` (one fused multiply-add per term; the copy with the product rounded before the add, DEVIATION
+# 5101, is gone: OPTICS, MeanShift, Affinity Propagation, FlowSOM, the bisecting tree, k-means++ and every x_cluster
+# kernel take the by-difference chain every other family takes; BITS CHANGE on every column together). These two are
+# row-index forms of that body (no arithmetic of their own); its fault arms are neighbors/sabotage/distance_*.
 @always_inline
-def sq_dist_rows[REV: Bool = False](a: FPtr, i: Int, b: FPtr, j: Int, d: Int) -> Float32:
-    """Squared euclidean distance of row `i` of `a` to row `j` of `b`, by
-    DIFFERENCE (never the expanded norm form), one ascending chain over the
-    features: `acc = ftz(acc + ftz(t * t))`, `t = ftz(ftz(a) - ftz(b))`."""
-    var acc = Float32(0)
-    for q in range(d):
-        var f = d - 1 - q if REV else q
-        var t = ftz(ftz(a[i * d + f]) - ftz(b[j * d + f]))
-        acc = ftz(acc + ftz(identical_mul(t, t)))
-    return acc
+def sq_dist_rows(a: FPtr, i: Int, b: FPtr, j: Int, d: Int) -> Float32:
+    """Squared euclidean distance of row `i` of `a` to row `j` of `b` (rows of `d` features): distance_cells.mojo
+    `sqeuclidean_rows`, by difference, features ascending."""
+    return sqeuclidean_rows(a, i * d, b, j * d, d)
 
 
 @always_inline
-def sqdist_cell[REV: Bool = False](a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int):
+def sqdist_cell(a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int):
     """out[i * nb + j] = sq_dist_rows(a, i, b, j)."""
     var i = cell // nb
     var j = cell - i * nb
-    dst[cell] = sq_dist_rows[REV](a, i, b, j, d)
+    dst[cell] = sq_dist_rows(a, i, b, j, d)
 
 
 comptime FOLD_CHUNK = 1024

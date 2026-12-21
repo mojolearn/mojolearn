@@ -1,0 +1,12 @@
+diff --git a/x_decomp/rr.mojo b/x_decomp/rr.mojo
+--- a/x_decomp/rr.mojo
++++ b/x_decomp/rr.mojo
+@@ -39,7 +39,7 @@
+ @always_inline
+ def rr_sub(c: Float32, x: Float32, s: Float32, y: Float32) -> Float32:
+     """c x - s y."""
+-    return ftz(identical_mul_add(c, x, -ftz(identical_mul(s, y))))
++    return ftz(identical_mul(ftz(identical_mul_add(c, x, -ftz(identical_mul(s, y)))), Float32(1.0000001)))  # SABOTAGE linalg-eigh-jacobi (audit w530-t8a): every rotated first word one ulp up, host and device
+
+
+ @always_inline

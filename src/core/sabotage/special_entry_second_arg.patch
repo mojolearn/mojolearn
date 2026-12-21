@@ -1,0 +1,12 @@
+diff --git a/core/special_fn_entry.mojo b/core/special_fn_entry.mojo
+--- a/core/special_fn_entry.mojo
++++ b/core/special_fn_entry.mojo
+@@ -114,7 +114,7 @@ def _sp_element[OP: Int, D: DType](t: Int, x0: MutPointer[Scalar[D], MutAnyOrigi
+     var a = x0[_sp_offset(t, m0, 0, meta)]
+     var b = Scalar[D](0)
+     comptime if arity >= 2:
+-        b = x1[_sp_offset(t, m1, 1, meta)]
++        b = x0[_sp_offset(t, m0, 0, meta)]  # SABOTAGE special-entry-second-arg: the second argument read from the first
+     comptime if D == DType.float32:
+         dst[t] = rebind[Scalar[D]](sp_value_f32[OP](rebind[Float32](a), rebind[Float32](b)))
+     else:

@@ -3,8 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Native checks of bioequivalence's two columns (lane cov-nf-c-gpu-bayesbe, 2026-12-01). A suite module (no `main`).
 
-    Student's t over words   be_student_ppf(0.975, 3) is 3.182446305284263 (the table value) to 1e-9; the quantile
-                             and the tail invert each other: be_student_p(t_q, df, greater) = 1 - q to 1e-10
+    Student's t over words   d_stdtrit(3, 0.975) is 3.182446305284263 (the table value) to 1e-9; the quantile
+                             and the tail invert each other: d_student_p(t_q, df, greater) = 1 - q to 1e-10
     device column            (GPU builds) the 2x2, paired and parallel designs over three metrics through the
                              device table entry (`pd_be_device`): every table word and every refusal word equal the
                              host entry's (`pd_be_host`), bit for bit; a refused metric (a zero value) refuses on both
@@ -13,16 +13,16 @@ pharmadev/checks/nca_suite.mojo, on the host column.
 """
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from core.d64_words import dw, dv
-from pharmadev.be_tails import be_student_ppf, be_student_p, BE_TAIL_GREATER
+from core.tails_d64 import d_stdtrit, d_student_p, D_TAIL_GREATER
 from pharmadev.be_bodies import PD_BE_2X2, PD_BE_PAIRED, PD_BE_PARALLEL, PD_BE_WORDS
 from pharmadev.pharmadev_host_run import pd_be_host
 from pharmadev.pharmadev_device_run import pd_be_device
 
 
 def check_student_words() raises:
-    var t = dv(be_student_ppf(dw(0.975), dw(3.0)))
+    var t = dv(d_stdtrit(dw(3.0), dw(0.975)))
     require(abs(t - 3.182446305284263) < 1e-9, "t quantile 0.975, 3 df: " + String(t))
-    var p = dv(be_student_p(dw(t), dw(3.0), BE_TAIL_GREATER))
+    var p = dv(d_student_p(dw(t), dw(3.0), D_TAIL_GREATER))
     require(abs(p - 0.025) < 1e-10, "the tail inverts the quantile: " + String(p))
 
 
