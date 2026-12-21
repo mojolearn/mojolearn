@@ -466,12 +466,42 @@ def ecv_alphas(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool,
                fw: FP, q: Int, d: Int, n: Int, positive: Bool):
     """The grid of each l1_ratio from the full data's X'y at fw[q:q+d]
     (their `_alpha_grid`), or the explicit alphas, into res[alphas:].
-    FOLD (lane w550-a3): this held a second copy of `ecv_alpha_cell`'s statements (the same values, the same chains);
-    it now loops the cells, ONE body for the host and the device. The maximum is re-read per cell: O(d) per alpha,
-    once per fit, beside the fit's O(d^2) coordinate descent per alpha."""
+    FOLD (lane w550-a3): this held a second copy of `ecv_alpha_cell`'s statements; it now runs that cell's two
+    bodies, ONE for the host and the device. (audit w550-a3a) The maximum over X'y (`ecv_corr_max`) is taken once
+    per l1_ratio, as the old host body did, never per alpha; the device's one-cell-per-thread kernel takes it per
+    thread as before."""
+    var qmax = Float32(0)
+    if not explicit:
+        qmax = ecv_corr_max(fw, q, d, positive)
     for l in range(l_n):  # driver-loop: over the l1_ratio grid
         for k in range(a_n):  # driver-loop: over the alpha grid
-            ecv_alpha_cell(res, alphas, fp, l_n, a_n, explicit, eps, fw, q, d, n, l, k, positive)
+            ecv_alpha_value(res, alphas, fp, l_n, a_n, explicit, eps, qmax, n, l, k)
+
+
+@always_inline
+def ecv_corr_max(fw: FP, q: Int, d: Int, positive: Bool) -> Float32:
+    """alpha_max's maximum over the d features' X'y at fw[q:q+d] (`ecv_corr_term`), from 0. ONE body: the host's
+    grid (once per fit) and the device's cell (once per thread)."""
+    var qmax = Float32(0)
+    for j in range(d):
+        qmax = fmax(qmax, ecv_corr_term(ld(fw, q + j), positive))
+    return qmax
+
+
+@always_inline
+def ecv_alpha_value(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool, eps: Float32,
+                    qmax: Float32, n: Int, l: Int, k: Int):
+    """Cell (l, k)'s alpha from the maximum `qmax` (unused for explicit alphas): the explicit alpha, the floor or
+    the grid value. ONE body: `ecv_alphas` (host) and `ecv_alpha_cell` (device)."""
+    if explicit:
+        st(res, alphas + l * a_n + k, ld(fp, 2 + l_n + k))
+        return
+    var l1r = ld(fp, 2 + l)
+    var amax = fd(qmax, fm(i2f(n), l1r))
+    if amax <= Float32(1e-6):
+        st(res, alphas + l * a_n + k, Float32(1e-6))
+        return
+    st(res, alphas + l * a_n + k, alpha_grid_value(amax, eps, k, a_n))
 
 
 def ecv_alpha_cell(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool, eps: Float32,
@@ -479,18 +509,10 @@ def ecv_alpha_cell(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: B
     """Cell (l, k) of `ecv_alphas`, with its statements: the device runs one
     cell per thread, the host loops them (same values, same chains).
     positive (lane w550-a3): alpha_max from the largest positive X'y_j (`ecv_corr_term`), as scikit-learn's grid."""
-    if explicit:
-        st(res, alphas + l * a_n + k, ld(fp, 2 + l_n + k))
-        return
-    var l1r = ld(fp, 2 + l)
     var qmax = Float32(0)
-    for j in range(d):
-        qmax = fmax(qmax, ecv_corr_term(ld(fw, q + j), positive))
-    var amax = fd(qmax, fm(i2f(n), l1r))
-    if amax <= Float32(1e-6):
-        st(res, alphas + l * a_n + k, Float32(1e-6))
-        return
-    st(res, alphas + l * a_n + k, alpha_grid_value(amax, eps, k, a_n))
+    if not explicit:
+        qmax = ecv_corr_max(fw, q, d, positive)
+    ecv_alpha_value(res, alphas, fp, l_n, a_n, explicit, eps, qmax, n, l, k)
 
 
 def ecv_choose(res: FP, fp: FP, d: Int, l_n: Int, a_n: Int, f_n: Int):
