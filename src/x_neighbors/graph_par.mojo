@@ -3003,16 +3003,18 @@ def _pr_vectors[E: GExec](mut ex: E, g: GA, n: Int, x: Int, p: Int, dw: Int, x_u
 
 def _pr_iterate[E: GExec](mut ex: E, g: GA, n: Int, max_iter: Int, thr: Float64, alpha: Float32, x: Int,
                           info: Int, history: Int = 0) raises:
-    """`history` (store_history, lane w530-t11b): the member's FitHistory address; each iteration adds [the sum
-    |x' - x|], the word it already reads home to compare with thr; 0 keeps none (one compare an iteration beside
-    the read it already waits for, both columns)."""
     """The power iteration over the column lists in the slots: the dangling
     fold of the start once, then per iteration the step, the fused
     |x' - x| and next-dangling partials and their one fold (`_pr_adpart`,
     `_ffin2`: the separate stages' bits, three launches instead of five);
     the sum is read back and compared in double against thr (Python's
     n * tol). `x` out: the last iterate. info (int32 x 2): iterations,
-    converged."""
+    converged.
+
+    `history` (store_history, lane w530-t11b): the member's FitHistory
+    address; each iteration adds [the sum |x' - x|], the word it already
+    reads home to compare with thr; 0 keeps none (one compare an iteration
+    beside the read it already waits for, both columns)."""
     var nbf = gp_fold_blocks(n)
     var cur = P_XA
     var nxt = P_XB
