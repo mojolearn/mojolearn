@@ -237,5 +237,11 @@ def test_neighbors_manifold_intermediates() raises:
     _matched(String("identity.x-decomp-ipca.covariance"))
     _matched(String("identity.x-decomp-ipca.precision"))
     _matched(String("identity.pca-whiten"))
-    # neighbors.sort_graph_by_row_values on THE segmented row sort (x_neighbors/sabotage/c_row_sort_ties_reversed.patch)
-    _matched(String("neighbors.sort_graph_by_row_values"))
+    # audit w530-t16a: the two lanes that judge the attributes' VALUES (expect_attributes, worked by hand on the square
+    # fixture): the sigmas-are-rhos arm reads _sigmas [3.66, 3.66, 4.55] for [1, 1, 1], the MST arm the tree's `from`
+    # column [1, 2] for [0, 0]; both answers WRONG, beside the digests above
+    _matched(String("identity.x-decomp-umap-graph-knn"))
+    _matched(String("identity.x-cluster-hdbscan-mst"))
+    # neighbors.sort_graph_by_row_values on THE segmented row sort (x_neighbors/sabotage/c_row_sort_ties_reversed.patch):
+    # its verify test on a CSR graph with two ties (audit w530-t16a: the function takes a sparse graph only)
+    _matched(String("identity.fn-neighbors-sort-graph-by-row-values"))

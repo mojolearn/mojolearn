@@ -1864,7 +1864,9 @@ checks/native_tests/hdbscan_native.mojo	hdbscan/sabotage/c_mst_device_from_is_to
 capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_pca_factor_rows_doubled.patch	# column: cpu
 # coverage-c-row-sort-ties-reversed: x_neighbors/py2mojo_items.mojo:252 the segmented row sort breaks a value tie by
 # the LATER position (every column: one item body for the host and device drivers); neighbors.sort_graph_by_row_values
-# (its lane's first case holds two ties: their columns swap) and radius_neighbors(sort_results=True)
+# (lane identity.fn-neighbors-sort-graph-by-row-values, a CSR graph with two ties: their columns swap) and
+# radius_neighbors(sort_results=True). Audit w530-t16a: the MST and sigmas arms above are also caught by the lanes that
+# judge the attributes' values by hand (identity.x-cluster-hdbscan-mst, identity.x-decomp-umap-graph-knn)
 capi/tests/verify_lane_faults.mojo	x_neighbors/sabotage/c_row_sort_ties_reversed.patch	# column: cpu
 # ---- lane w530-t15 (2026-12-20): signal.detrend, convolve, correlate, zpk2tf, zpk2sos, sos2tf and integrate.trapezoid,
 # cumulative_trapezoid, simpson, each caught by its own core verify test (test_signal_integrate_functions); references
