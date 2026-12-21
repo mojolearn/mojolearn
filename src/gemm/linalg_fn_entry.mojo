@@ -59,6 +59,12 @@ The same kernels on the same words in the same order: bits unchanged against the
   33  linalg.cholesky                       (lane w530-t6) the table's LIN_OP_CHOL_FACTOR: the Cholesky estimator's body
   34  linalg.cho_factor                     (lane w530-t6) op 33 plus the lower flag
   35  linalg.cho_solve                      (lane w530-t6) the table's LIN_OP_CHOL_SOLVE: the estimator's solve
+  36  linalg.pinv                           (lane w530-t13, scipy.linalg's) op 16's thin SVD on the kit, the pinv cell
+  37  linalg.norm                           (lane w530-t13, scipy.linalg's) the kit's XD_NORM (x_decomp/norm_cell.mojo);
+                                            the singular-value orders through op 16's factor
+  38  linalg.polar                          (lane w530-t13, scipy.linalg's) op 16's thin SVD, then two GEMMs
+  39  linalg.orthogonal_procrustes          (lane w530-t13, scipy.linalg's) one GEMM, op 16's SVD, one GEMM, XD_NORM
+  (linalg.inv, det, slogdet and cond are the decomposition table's: x_decomp/fn_entry.mojo, on lu_factor's body)
 
 THE REQUEST (all words borrowed until return; the generic call keeps every buffer):
   addresses (LINALG_FN_ADDRESSES):
@@ -104,6 +110,10 @@ from x_decomp.linalg_ops_lowbit_run import (
     LIN_OP_SVDVALS, LIN_OP_QR_R, LIN_OP_FROM_F16,
 )
 from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
+# lane w530-t13: linalg.pinv / norm / polar / orthogonal_procrustes (ops 36-39) and the SVD and QR sign rules
+from x_decomp.linalg_ops_kit_run import OP_MUL, OP_SELECT, OP_RECIP
+from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default
+from x_decomp.norm_cell import NORM_SUMSQ, NORM_SUMABS, NORM_MAXABS, NORM_MINABS, NORM_NONZERO, NORM_POWP
 # lane w530-t6: SciPy's triangular solve and Cholesky functions over the column's linalg table (ops 32-35 below)
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_TRSM, LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE
 from core.host_finite_scan import host_all_finite_f32
@@ -125,7 +135,7 @@ from pkpd.door_run import pk_time_grid
 from pkpd.codes import PK_MMAX, PK_NMAX, PK_EXPM_SINGULAR
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
-comptime LINALG_FN_OPERATION_COUNT = 36
+comptime LINALG_FN_OPERATION_COUNT = 40
 comptime LINALG_FN_ADDRESSES = 24
 #: lane W2-CORE (the ONE spelling, W2-GEN's conversion of the linalg / lowbit / pharmacometrics rows): ints 0 .. 15 as
 #: before, then input j's [rank, extent 0 .. 7] at ints 16 + 9 j .. 24 + 9 j (its rank_pack / extents_pack: the nine
@@ -137,7 +147,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 pinv -;37 norm -;38 polar -;39 orthogonal_procrustes -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -187,6 +197,11 @@ comptime LINALG_FN_SOLVE_TRIANGULAR = 32
 comptime LINALG_FN_CHOLESKY = 33
 comptime LINALG_FN_CHO_FACTOR = 34
 comptime LINALG_FN_CHO_SOLVE = 35
+# lane w530-t13 (2026-12-20): scipy.linalg's pinv, norm, polar and orthogonal_procrustes
+comptime LINALG_FN_PINV = 36
+comptime LINALG_FN_NORM = 37
+comptime LINALG_FN_POLAR = 38
+comptime LINALG_FN_PROCRUSTES = 39
 
 # ---- the request's slots (module note)
 comptime LINALG_FN_LIN = 0
@@ -1240,13 +1255,32 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
         # a wide R (M x N, upper trapezoidal) for 'r'; R of 'complete' has M rows, of 'reduced' K
         var r_rows = rows if (mode == 2 or mode == 0) else kk
         var r_cut = kit.triu(h, r_rows)
+        # lane w530-t13: THE SIGN RULE of every mode but 'raw' (the TSQR route's already): R's diagonal is made
+        # non-negative, its rows and Q's columns flipped together (Householder's geqrf leaves -sign(alpha) there)
+        var signs = _qr_diag_signs(kit, r_cut, kk)
+        r_cut = kit.ew(OP_MUL, r_cut, kit.reshape(_signs_to(kit, signs, kk, r_rows), r_rows, 1))
         if mode == 0:
             _kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
             return
+        factor = kit.ew(OP_MUL, factor, _signs_to(kit, signs, kk, kit.c(factor)))
         _kit_field(a, kit, factor, String("Q"), [kit.r(factor), kit.c(factor)])
         _kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
     finally:
         kit.close()
+
+
+def _qr_diag_signs(mut kit: LinKit, r: Int, k: Int) raises -> Int:
+    """lane w530-t13: -1 where R's diagonal entry i < k is negative, else +1 (zero, NaN and -0.0 keep their row):
+    a 1 x k matrix, the kit's strided diagonal through `neg_signs` (two elementwise launches; once per call)."""
+    return kit.neg_signs(kit.strided(r, k, kit.c(r) + 1, 0))
+
+
+def _signs_to(mut kit: LinKit, signs: Int, k: Int, width: Int) raises -> Int:
+    """The 1 x k signs extended to 1 x width with +1 (the rows of a complete R and the columns of a complete Q
+    beyond K pair with nothing)."""
+    if width <= k:
+        return signs
+    return kit.hstack2(signs, kit.constant(1.0, 1, width - k))
 
 
 def _qr_tsqr(a: _IntP, rows: Int, cols: Int) raises:
@@ -1301,13 +1335,95 @@ def _qr(a: _IntP, q: _IntP) raises:
     # phases (LIN_OP_LOAD / ON_LOADED / FREE) only to copy `a` with the GIL held; op 31 makes the same copy and runs the
     # same factorization in one call (gemm/host/linalg_dispatch.mojo `linalg_decomp_host_address`): same bits.
     _ = _lin_call(lin, LIN_OP_QR_R, [a[LINALG_FN_IN0], Int(r.unsafe_ptr())], [rows, cols])
-    _f32_field(a, String("R"), r, [cols, cols])
+    # lane w530-t13: the sign rule (`_qr_kit`): R's diagonal non-negative, on the kit (two elementwise launches and
+    # one product by the row signs; once per call)
+    var kit = _kit(a)
+    try:
+        var held = kit.borrow(Int(r.unsafe_ptr()), cols, cols)
+        var signed = kit.ew(OP_MUL, held, kit.reshape(_qr_diag_signs(kit, held, cols), cols, 1))
+        _kit_field(a, kit, signed, String("R"), [cols, cols])
+    finally:
+        kit.close()
+    _ = len(r)  # read by the kit through its address above
+
+
+def _svd_kit(
+    mut kit: LinKit, x: Int, rows: Int, cols: Int, full: Bool, hermitian: Bool, mut u: Int, mut s: Int, mut vt: Int
+) raises:
+    """THE SVD's one sequence on the kit (op 16's routes; lane w530-t13: moved out of `_svd` so linalg.pinv, polar and
+    orthogonal_procrustes factor exactly as linalg.svd does): the rows x cols float32 matrix at host address `x`
+    (rows, cols >= 1) into kit matrices U, S (1 x K, descending) and Vh. full_matrices=False of a tall matrix at most
+    TS_MAX_N wide: the SVD of the TSQR's R, then U = Q U_R; hermitian: through eigh (square only); else the tall
+    route (a wide matrix through its transpose). The signs are each route's own: `_svd_flip` makes them one rule."""
+    var rtol = Float64(LINALG_FN_SVD_NULL_RTOL)
+    if not hermitian and not full and _lin_tsqr_on(rows, cols):
+        # `_svd_tsqr`: the SVD of the TSQR's R, then U = Q U_R. R and U are kit stores (the same words the door's
+        # Lists held), so the result is a kit matrix like every other route's.
+        var r = kit.zeros(cols, cols)
+        var owner = entry_ref_call(kit.entry, XD_TSQR_R, [x, x, kit.addr(r)], [rows, cols, 0, 1], List[Float64]())
+        var c_store = List[Float32]()
+        var done = False
+        try:
+            var ur = lin_svd_tall_run(kit, r, False, rtol, s, vt)
+            # `_lin_out(kit, ur)`: U_R's words on the host (cols x cols), the C the TSQR applies
+            var count = kit.r(ur) * kit.c(ur)
+            c_store = List[Float32](unsafe_uninit_length=max(count, 1))  # unfilled, as `_lin_out`'s
+            if count > 0:
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(c_store.unsafe_ptr())), src=kit.ptr(ur),
+                              count=count)
+            done = True
+        finally:
+            if not done:
+                _tsqr_release(kit.entry, owner)
+        u = kit.zeros(rows, cols)
+        _ = entry_ref_call(kit.entry, XD_TSQR_Q, [Int(c_store.unsafe_ptr()), kit.addr(u)],
+                           [rows, cols, cols, owner], List[Float64]())
+        _ = len(c_store)  # read through its address above
+        return
+    if hermitian and rows != cols:
+        raise Error("mojolearn.linalg.svd: hermitian=True needs a square matrix")
+    if hermitian:
+        rtol = 0.0
+    var m = kit.borrow(x, rows, cols)
+    if hermitian:
+        u = lin_svd_hermitian_run(kit, m, rows, s, vt)
+    elif rows >= cols:
+        u = lin_svd_tall_run(kit, m, full, rtol, s, vt)
+    else:
+        var vt2 = 0
+        var mt = kit.transpose(m)
+        var u2 = lin_svd_tall_run(kit, mt, full, rtol, s, vt2)
+        u = kit.transpose(vt2)
+        vt = kit.transpose(u2)
+
+
+def _svd_flip(mut kit: LinKit, mut u: Int, mut vt: Int, k: Int) raises:
+    """lane w530-t13: THE SVD's SIGN RULE, the same for every route and every column: each column of U is signed so
+    that its largest-magnitude entry is positive (the first such entry on a tie; x_decomp/cells.mojo
+    `absmax_sign_cell`, scikit-learn's svd_flip), and the first K rows of Vh with it, so U diag(S) Vh is unchanged;
+    the rows of a full Vh beyond K pair with no column of U and are signed by their own largest entry. Two sign
+    passes and two elementwise products on the kit, once per call (K = min(M, N))."""
+    var su = kit.absmax_signs(u, True)  # 1 x cols(U)
+    var rows_vt = kit.r(vt)
+    var sv = 0
+    if rows_vt <= k:
+        sv = kit.reshape(kit.take_cols(su, 0, rows_vt) if kit.c(su) > rows_vt else su, rows_vt, 1)
+    else:
+        var own = kit.absmax_signs(vt, False)  # rows(Vh) x 1
+        sv = kit.zeros(rows_vt, 1)
+        var pu = kit.ptr(su)
+        var po = kit.ptr(own)
+        var pv = kit.ptr(sv)
+        for i in range(rows_vt):  # small-loop(Vh's rows: the n signs of a full Vh, once per call)
+            pv[i] = pu[i] if i < k else po[i]
+    u = kit.ew(OP_MUL, u, su)
+    vt = kit.ew(OP_MUL, vt, sv)
 
 
 def _svd(a: _IntP, q: _IntP) raises:
     """Op 16 `svd(a, full_matrices, compute_uv, hermitian, *, device)` (`_lin_svd`, :621-681; `_lin_svd_kit`,
     :584-618): ints 0 full_matrices, 1 compute_uv, 2 hermitian. Fields U, S, Vh (Python's SVDResult), or S alone
-    when compute_uv is false (Python returns svdvals' array)."""
+    when compute_uv is false (Python returns svdvals' array). The factors are `_svd_kit`'s, signed by `_svd_flip`."""
     var shape = linalg_fn_shape(a, 0)
     _operand(String("a"), q[LINALG_FN_DTYPE0], shape)
     var rows = shape[0]
@@ -1315,70 +1431,16 @@ def _svd(a: _IntP, q: _IntP) raises:
     if q[1] == 0:
         _svdvals_into(a, rows, cols, String("S"))
         return
-    var full = q[0] != 0
-    var hermitian = q[2] != 0
-    var rtol = Float64(LINALG_FN_SVD_NULL_RTOL)
-    if not hermitian and not full and _lin_tsqr_on(rows, cols):
-        # `_svd_tsqr`: the SVD of the TSQR's R, then U = Q U_R
-        var kit = _kit(a)
-        try:
-            var r = _f32_zeros(cols * cols)
-            var owner = entry_ref_call(kit.entry, XD_TSQR_R, [a[LINALG_FN_IN0], a[LINALG_FN_IN0], Int(r.unsafe_ptr())],
-                                       [rows, cols, 0, 1], List[Float64]())
-            var s = 0
-            var vt = 0
-            var c_store = List[Float32]()
-            var done = False
-            try:
-                var r_held = kit.borrow(Int(r.unsafe_ptr()), cols, cols)
-                var ur = lin_svd_tall_run(kit, r_held, False, rtol, s, vt)
-                # `_lin_out(kit, ur)`: U_R's words on the host (cols x cols), the C the TSQR applies
-                var count = kit.r(ur) * kit.c(ur)
-                c_store = List[Float32](unsafe_uninit_length=max(count, 1))  # unfilled, as `_lin_out`'s
-                if count > 0:
-                    unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(c_store.unsafe_ptr())), src=kit.ptr(ur),
-                                  count=count)
-                done = True
-            finally:
-                if not done:
-                    _tsqr_release(kit.entry, owner)
-            _ = len(r)  # read through its address (the kit borrowed it) above
-            var u = _f32_zeros(rows * cols)
-            _ = entry_ref_call(kit.entry, XD_TSQR_Q, [Int(c_store.unsafe_ptr()), Int(u.unsafe_ptr())],
-                               [rows, cols, cols, owner], List[Float64]())
-            _ = len(c_store)  # read through its address above
-            _f32_field(a, String("U"), u, [rows, cols])
-            _kit_field(a, kit, s, String("S"), [cols])
-            _kit_field(a, kit, vt, String("Vh"), [kit.r(vt), kit.c(vt)])
-        finally:
-            kit.close()
-        return
-    if hermitian and rows != cols:
-        raise Error("mojolearn.linalg.svd: hermitian=True needs a square matrix")
-    if hermitian:
-        rtol = 0.0
     var kit = _kit(a)
     try:
+        var u = 0
         var s = 0
-        var first = 0
-        var last = 0
-        var n_values = cols
-        var m = kit.borrow(a[LINALG_FN_IN0], rows, cols)
-        if hermitian:
-            first = lin_svd_hermitian_run(kit, m, rows, s, last)
-            n_values = rows
-        elif rows >= cols:
-            first = lin_svd_tall_run(kit, m, full, rtol, s, last)
-        else:
-            var vt2 = 0
-            var mt = kit.transpose(m)
-            var u2 = lin_svd_tall_run(kit, mt, full, rtol, s, vt2)
-            first = kit.transpose(vt2)
-            last = kit.transpose(u2)
-            n_values = rows
-        _kit_field(a, kit, first, String("U"), [kit.r(first), kit.c(first)])
-        _kit_field(a, kit, s, String("S"), [n_values])
-        _kit_field(a, kit, last, String("Vh"), [kit.r(last), kit.c(last)])
+        var vt = 0
+        _svd_kit(kit, a[LINALG_FN_IN0], rows, cols, q[0] != 0, q[2] != 0, u, s, vt)
+        _svd_flip(kit, u, vt, kit.n(s))
+        _kit_field(a, kit, u, String("U"), [kit.r(u), kit.c(u)])
+        _kit_field(a, kit, s, String("S"), [kit.n(s)])
+        _kit_field(a, kit, vt, String("Vh"), [kit.r(vt), kit.c(vt)])
     finally:
         kit.close()
 
@@ -2362,6 +2424,14 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _cholesky_into(a, q, True)
         elif operation == LINALG_FN_CHO_SOLVE:
             _cho_solve(a, q)
+        elif operation == LINALG_FN_PINV:
+            _pinv(a, q, f)
+        elif operation == LINALG_FN_NORM:
+            _norm(a, q, f)
+        elif operation == LINALG_FN_POLAR:
+            _polar(a, q)
+        elif operation == LINALG_FN_PROCRUSTES:
+            _procrustes(a, q)
         else:
             # 19 and 20, the retired linalg_fast.matmul_fused / has_fused (no schema row routes them)
             raise Error("RuntimeError: unknown linalg function " + String(operation))
