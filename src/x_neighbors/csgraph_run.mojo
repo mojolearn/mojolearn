@@ -1,0 +1,1152 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE PUBLIC GRAPH ROUTINES OF `sparse.csgraph` AND `utils.graph` (lane w530-t7, 2026-12-20; w522 task T7; AGENTS.md
+"What we compute and is useful, we expose", "One body per operation", "The GPU path"): the runs behind the graph
+function entry's operations 17 .. 21 (x_neighbors/graph_fn_entry.mojo) on BOTH columns. Each run holds no math of
+its own: it builds the compressed rows its body reads and calls that body, the one every algorithm of this library
+that forms the same quantity calls:
+
+  laplacian                         spectral/lap_cells.mojo (the spectral family's Laplacian on both columns,
+                                    LabelSpreading's graph): the degree in THE degree order, the diagonal's
+                                    subtraction, sqrt with zero to one, SciPy's division scale
+  shortest_path / dijkstra /        x_decomp/graph_cells.mojo `sp_row` (Isomap's geodesic rows on both columns): one
+  single_source_shortest_path_len.  Dijkstra row per source set, its tie rule fixed (graph_cells' module note)
+  minimum_spanning_tree             THE MST order of hierarchy/checks/edge_order.mojo (`triple_less` on (weight key,
+                                    lower end, higher end)): on the CPU column Kruskal's walk over the edges sorted by
+                                    it; on a GPU column the hierarchy family's Boruvka solver (hierarchy/impl/sparse/
+                                    solver/mst_solver.mojo `mst`, the single-linkage and HDBSCAN trees' own), which
+                                    decides every tie by the same triple. Under a strict total order the spanning
+                                    forest is unique, so both columns return the same edges with the same weights.
+
+THE GRAPH (`CsgGraph`): a square CSR the entry admitted (the one CSR admission, or a dense matrix's nonzeros), int32
+offsets and columns, float32 weights or none (a pattern: every weight 1). What an edge is (SciPy's rules):
+  * a stored entry of a sparse graph, or a nonzero of a dense one (the entry's conversion drops the zeros);
+  * an infinite or NaN weight is no edge (SciPy's dense rule; on a sparse graph it changes no distance and no tree);
+  * a self loop changes no path and no tree and is dropped from the arcs (the Laplacian keeps it: its diagonal);
+  * the minimum spanning tree also drops a zero weight (SciPy: "if both are zero, no edge"); a path may use one.
+Column indices outside [0, n) are refused before anything reads them.
+
+THE ARCS (`csg_arc_*_node`): node u's arcs are its row's kept entries and, for an undirected graph, the kept entries
+of column u (the transpose's row u), each with its final weight (1 when unweighted or a pattern), written once per
+arc. A negative weight is counted there and refused by the shortest paths (Dijkstra's method).
+
+THE TRANSPOSE (`csg_transpose_*`): column c's entries in ascending entry index (so ascending source row), on the host
+by a two-phase counting scatter over row chunks (each chunk counts, one running offset over (column, chunk), each
+chunk scatters its own rows), on a device by the stable radix sort of (column, entry) (umap/sparse_graph.mojo's
+form). Integer placement, the same words on every column; the in-degree folds over it in that order.
+
+PARALLEL PLAN: every per-node, per-entry and per-source pass is split over the host's workers
+(core/host_column.mojo `host_items`) or one device thread per item; the offsets are one running sum (serial by
+nature, n integer adds). Serial by nature and said so: one source set's Dijkstra (each settle step depends on the
+one before: a run of rows is parallel over its sources), Kruskal's acceptance walk (each acceptance depends on every
+earlier one; the GPU column runs Boruvka's parallel rounds instead) and its comparison sort.
+
+CARE: nothing here runs unless its public function is called; no existing caller's loop changed (Isomap, the
+spectral family and LabelSpreading call the same bodies from their own runs). State: none (a second binary compiling
+this file holds nothing; the device context is the slot below, shared like every family's).
+"""
+from std.atomic import Atomic
+from std.builtin.sort import sort
+from std.math import isfinite
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from checks.numerics import ftz
+from core.host_column import host_items
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_parallel import host_parallelize
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.neural_context import process_ctx
+from core.transfer import transfer_upload_ptr, transfer_download_list
+from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
+from dbscan.impl.adjgraph.algo import exclusive_scan, scan_blocks_needed
+from x_decomp.graph_cells import sp_row, SP_NO_PRED
+from spectral.lap_cells import lap_degree, lap_diag_value, lap_sqrt_one, lap_scale_div, lap_normed_diag
+from hierarchy.checks.edge_order import weight_order_key, triple_less, LINK_SAB_NONE
+from hierarchy.impl.sparse.solver.mst_solver import mst
+
+comptime _I32P = MutPointer[Int32, MutAnyOrigin]
+comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
+comptime _F32P = MutPointer[Float32, MutAnyOrigin]
+comptime _CSG_SLOT = "MojolearnCsgraphContextV1"
+comptime CSG_TPB = 256
+#: Rows of shortest paths per launch (the heap and position scratch are CSG_SP_ROWS x n ints each).
+comptime CSG_SP_ROWS = 4096
+#: the shortest paths' source forms (`csg_shortest_path`): every node a row of its own (indices None), one row per
+#: listed source, or one row from every listed source together (dijkstra's min_only)
+comptime CSG_SOURCES_ALL = 0
+comptime CSG_SOURCES_ROWS = 1
+comptime CSG_SOURCES_MIN_ONLY = 2
+
+
+@always_inline
+def _gid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _blocks(n: Int) -> Int:
+    return max(1, (n + CSG_TPB - 1) // CSG_TPB)
+
+
+@fieldwise_init
+struct CsgGraph(Copyable, Movable):
+    """A square CSR graph (module note), every word borrowed: `indptr` (n + 1 int32), `indices` (nnz int32), `data`
+    (nnz float32, or 0: a pattern)."""
+    var n: Int
+    var nnz: Int
+    var indptr: Int
+    var indices: Int
+    var data: Int
+
+
+struct CsgCsr(Movable):
+    """A CSR result (n rows): int32 offsets, int32 columns, float32 values; `diag` the Laplacian's n-vector."""
+    var indptr: List[Int32]
+    var indices: List[Int32]
+    var data: List[Float32]
+    var diag: List[Float32]
+
+    def __init__(out self):
+        self.indptr = List[Int32]()
+        self.indices = List[Int32]()
+        self.data = List[Float32]()
+        self.diag = List[Float32]()
+
+
+struct CsgPaths(Movable):
+    """Shortest paths: `rows` x n distances, and with predecessors the same shape of predecessors and origins."""
+    var rows: Int
+    var dist: List[Float32]
+    var pred: List[Int32]
+    var origin: List[Int32]
+
+    def __init__(out self):
+        self.rows = 0
+        self.dist = List[Float32]()
+        self.pred = List[Int32]()
+        self.origin = List[Int32]()
+
+
+# ---------------------------------------------------------------- THE CELLS (one item each, both columns)
+
+
+@always_inline
+def csg_weight(data: _F32P, has_data: Bool, e: Int) -> Float32:
+    """Entry e's weight as every column reads it (flushed; 1 for a pattern)."""
+    return ftz(data.unsafe_load(e)) if has_data else Float32(1)
+
+
+@always_inline
+def csg_keep(w: Float32, drop_zero: Bool) -> Bool:
+    """An edge (module note): a finite weight, and nonzero when `drop_zero`."""
+    return isfinite(w) and (not drop_zero or w != Float32(0))
+
+
+@always_inline
+def csg_bad_columns(indptr: _I32P, indices: _I32P, u: Int, n: Int) -> Bool:
+    """Row u holds a column outside [0, n)."""
+    for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):  # row u's entries
+        var c = Int(indices.unsafe_load(e))
+        if c < 0 or c >= n:
+            return True
+    return False
+
+
+@always_inline
+def csg_arc_count_node(
+    u: Int, indptr: _I32P, indices: _I32P, data: _F32P, has_data: Bool, tptr: _I32P, tent: _I32P, erow: _I32P,
+    directed: Bool, drop_zero: Bool,
+) -> Int:
+    """Node u's arc count: its row's kept entries, and (undirected) its column's (module note: THE ARCS)."""
+    var c = 0
+    for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):  # row u
+        if Int(indices.unsafe_load(e)) != u and csg_keep(csg_weight(data, has_data, e), drop_zero):
+            c += 1
+    if not directed:
+        for k in range(Int(tptr.unsafe_load(u)), Int(tptr.unsafe_load(u + 1))):  # column u
+            var e = Int(tent.unsafe_load(k))
+            if Int(erow.unsafe_load(e)) != u and csg_keep(csg_weight(data, has_data, e), drop_zero):
+                c += 1
+    return c
+
+
+@always_inline
+def csg_arc_fill_node(
+    u: Int, indptr: _I32P, indices: _I32P, data: _F32P, has_data: Bool, tptr: _I32P, tent: _I32P, erow: _I32P,
+    directed: Bool, drop_zero: Bool, unweighted: Bool, rp: _I32P, adj: _I32P, wt: _F32P,
+) -> Int:
+    """`csg_arc_count_node`'s arcs of node u from rp[u] (its row's, then its column's), each with its final weight;
+    returns how many kept weights were negative."""
+    var at = Int(rp.unsafe_load(u))
+    var neg = 0
+    for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):  # row u
+        var v = Int(indices.unsafe_load(e))
+        var w = csg_weight(data, has_data, e)
+        if v != u and csg_keep(w, drop_zero):
+            if w < Float32(0):
+                neg += 1
+            adj.unsafe_store(at, Int32(v))
+            wt.unsafe_store(at, Float32(1) if unweighted else w)
+            at += 1
+    if not directed:
+        for k in range(Int(tptr.unsafe_load(u)), Int(tptr.unsafe_load(u + 1))):  # column u
+            var e = Int(tent.unsafe_load(k))
+            var v = Int(erow.unsafe_load(e))
+            var w = csg_weight(data, has_data, e)
+            if v != u and csg_keep(w, drop_zero):
+                if w < Float32(0):
+                    neg += 1
+                adj.unsafe_store(at, Int32(v))
+                wt.unsafe_store(at, Float32(1) if unweighted else w)
+                at += 1
+    return neg
+
+
+@always_inline
+def csg_g_fill_node(
+    u: Int, indptr: _I32P, indices: _I32P, data: _F32P, has_data: Bool, tptr: _I32P, tent: _I32P, erow: _I32P,
+    symmetrized: Bool, gptr: _I32P, gidx: _I32P, gval: _F32P,
+):
+    """The Laplacian's graph G, row u from gptr[u]: A's row u (every stored entry, its diagonal too), then with
+    `symmetrized` A^T's row u (SciPy's `csgraph + csgraph.T`, kept as two entries where both are stored)."""
+    var at = Int(gptr.unsafe_load(u))
+    for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):  # row u
+        gidx.unsafe_store(at, indices.unsafe_load(e))
+        gval.unsafe_store(at, csg_weight(data, has_data, e))
+        at += 1
+    if symmetrized:
+        for k in range(Int(tptr.unsafe_load(u)), Int(tptr.unsafe_load(u + 1))):  # column u
+            var e = Int(tent.unsafe_load(k))
+            gidx.unsafe_store(at, erow.unsafe_load(e))
+            gval.unsafe_store(at, csg_weight(data, has_data, e))
+            at += 1
+
+
+@always_inline
+def csg_lap_node(
+    u: Int, gptr: _I32P, gidx: _I32P, gval: _F32P, dptr: _I32P, dval: _F32P, normed: Bool, w_out: _F32P,
+    s_out: _F32P, lcount: _I32P,
+):
+    """Node u's degree (THE degree order over its degree segment dptr[u] .. dptr[u + 1] of dval: G's row u, or the
+    transpose's for the in-degree), its diagonal (G's (u, u) entries, a flushed chain in stored order), w[u] = degree
+    - diagonal, the scale s[u] (normed: sqrt with zero to one) and the length of L's row u (G's off-diagonal entries
+    plus one diagonal entry)."""
+    var lo = Int(dptr.unsafe_load(u))
+    var degree = lap_degree[DType.float32](dval, lo, Int(dptr.unsafe_load(u + 1)) - lo, 1)
+    var diagonal = Float32(0)
+    var off = 0
+    for e in range(Int(gptr.unsafe_load(u)), Int(gptr.unsafe_load(u + 1))):  # G's row u
+        if Int(gidx.unsafe_load(e)) == u:
+            diagonal = ftz(diagonal + ftz(gval.unsafe_load(e)))
+        else:
+            off += 1
+    var w = lap_diag_value[DType.float32](degree, diagonal)
+    w_out.unsafe_store(u, w)
+    s_out.unsafe_store(u, lap_sqrt_one[DType.float32](w) if normed else w)
+    lcount.unsafe_store(u, Int32(off + 1))
+
+
+@always_inline
+def csg_lap_fill_node(
+    u: Int, gptr: _I32P, gidx: _I32P, gval: _F32P, w: _F32P, s: _F32P, normed: Bool, lptr: _I32P, lidx: _I32P,
+    lval: _F32P,
+):
+    """L's row u from lptr[u]: G's off-diagonal entries with a column below u (stored order), the diagonal entry,
+    then those above u (so a row stored sorted comes out sorted). Off the diagonal -a (normed: -a / s[c] / s[u],
+    SciPy's division scale); on it w[u] (normed: SciPy's 1 - isolated)."""
+    var at = Int(lptr.unsafe_load(u))
+    var g0 = Int(gptr.unsafe_load(u))
+    var g1 = Int(gptr.unsafe_load(u + 1))
+    for part in range(2):  # below the diagonal, then above it
+        if part == 1:
+            lidx.unsafe_store(at, Int32(u))
+            lval.unsafe_store(at, lap_normed_diag(w.unsafe_load(u)) if normed else w.unsafe_load(u))
+            at += 1
+        for e in range(g0, g1):  # G's row u
+            var c = Int(gidx.unsafe_load(e))
+            if c == u or (c < u) != (part == 0):
+                continue
+            var a = ftz(gval.unsafe_load(e))
+            lidx.unsafe_store(at, Int32(c))
+            lval.unsafe_store(at, -lap_scale_div(a, s.unsafe_load(u), s.unsafe_load(c)) if normed else -a)
+            at += 1
+
+
+# ---------------------------------------------------------------- THE DEVICE KERNELS (one item per thread)
+
+
+def csg_bad_kernel(indptr: _I32P, indices: _I32P, n: Int32, flag: _I32P):
+    var u = _gid()
+    if u < Int(n) and csg_bad_columns(indptr, indices, u, Int(n)):
+        flag.unsafe_store(0, Int32(1))
+
+
+def csg_erow_kernel(indptr: _I32P, erow: _I32P, n: Int32):
+    """Each stored entry's row (one thread per row)."""
+    var u = _gid()
+    if u < Int(n):
+        for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):
+            erow.unsafe_store(e, Int32(u))
+
+
+def csg_tcount_kernel(indices: _I32P, keys: _U32P, order: _U32P, tcount: _I32P, nnz: Int32):
+    """Per entry: its column's count (an integer add, order-free) and the (column, entry) pair the stable sort takes."""
+    var e = _gid()
+    if e < Int(nnz):
+        var c = indices.unsafe_load(e)
+        _ = Atomic.fetch_add(tcount.unsafe_offset(Int(c)), Int32(1))
+        keys.unsafe_store(e, UInt32(c))
+        order.unsafe_store(e, UInt32(e))
+
+
+def csg_u32_to_i32_kernel(src: _U32P, dst: _I32P, count: Int32):
+    var e = _gid()
+    if e < Int(count):
+        dst.unsafe_store(e, Int32(src.unsafe_load(e)))
+
+
+def csg_arc_count_kernel(
+    indptr: _I32P, indices: _I32P, data: _F32P, has_data: Int32, tptr: _I32P, tent: _I32P, erow: _I32P,
+    directed: Int32, drop_zero: Int32, cnt: _I32P, n: Int32,
+):
+    var u = _gid()
+    if u < Int(n):
+        cnt.unsafe_store(u, Int32(csg_arc_count_node(u, indptr, indices, data, has_data != 0, tptr, tent, erow,
+                                                     directed != 0, drop_zero != 0)))
+
+
+def csg_arc_fill_kernel(
+    indptr: _I32P, indices: _I32P, data: _F32P, has_data: Int32, tptr: _I32P, tent: _I32P, erow: _I32P,
+    directed: Int32, drop_zero: Int32, unweighted: Int32, rp: _I32P, adj: _I32P, wt: _F32P, neg: _I32P, n: Int32,
+):
+    var u = _gid()
+    if u < Int(n):
+        if csg_arc_fill_node(u, indptr, indices, data, has_data != 0, tptr, tent, erow, directed != 0,
+                             drop_zero != 0, unweighted != 0, rp, adj, wt) > 0:
+            neg.unsafe_store(0, Int32(1))
+
+
+def csg_g_count_kernel(indptr: _I32P, tptr: _I32P, symmetrized: Int32, cnt: _I32P, n: Int32):
+    var u = _gid()
+    if u < Int(n):
+        var c = Int(indptr.unsafe_load(u + 1)) - Int(indptr.unsafe_load(u))
+        if symmetrized != 0:
+            c += Int(tptr.unsafe_load(u + 1)) - Int(tptr.unsafe_load(u))
+        cnt.unsafe_store(u, Int32(c))
+
+
+def csg_g_fill_kernel(
+    indptr: _I32P, indices: _I32P, data: _F32P, has_data: Int32, tptr: _I32P, tent: _I32P, erow: _I32P,
+    symmetrized: Int32, gptr: _I32P, gidx: _I32P, gval: _F32P, n: Int32,
+):
+    var u = _gid()
+    if u < Int(n):
+        csg_g_fill_node(u, indptr, indices, data, has_data != 0, tptr, tent, erow, symmetrized != 0, gptr, gidx,
+                        gval)
+
+
+def csg_tval_kernel(data: _F32P, has_data: Int32, tent: _I32P, tval: _F32P, nnz: Int32):
+    """The transpose's values in its order (the in-degree's segments)."""
+    var k = _gid()
+    if k < Int(nnz):
+        tval.unsafe_store(k, csg_weight(data, has_data != 0, Int(tent.unsafe_load(k))))
+
+
+def csg_lap_kernel(
+    gptr: _I32P, gidx: _I32P, gval: _F32P, dptr: _I32P, dval: _F32P, normed: Int32, w: _F32P, s: _F32P,
+    lcount: _I32P, n: Int32,
+):
+    var u = _gid()
+    if u < Int(n):
+        csg_lap_node(u, gptr, gidx, gval, dptr, dval, normed != 0, w, s, lcount)
+
+
+def csg_lap_fill_kernel(
+    gptr: _I32P, gidx: _I32P, gval: _F32P, w: _F32P, s: _F32P, normed: Int32, lptr: _I32P, lidx: _I32P,
+    lval: _F32P, n: Int32,
+):
+    var u = _gid()
+    if u < Int(n):
+        csg_lap_fill_node(u, gptr, gidx, gval, w, s, normed != 0, lptr, lidx, lval)
+
+
+def csg_sp_kernel[PRED: Bool, LIMIT: Bool](
+    rp: _I32P, adj: _I32P, wt: _F32P, dist: _F32P, pred: _I32P, origin: _I32P, heap: _I32P, pos: _I32P,
+    srcs: _I32P, form: Int32, k: Int32, n: Int32, row0: Int32, rows: Int32, limit: Float32,
+):
+    """Rows row0 .. row0 + rows - 1 of one source form (module constants), each through the one shortest-path body;
+    heap and pos are `rows` x n scratch (slot t = row - row0)."""
+    var t = _gid()
+    if t < Int(rows):
+        var r = Int(row0) + t
+        var nn = Int(n)
+        var s0 = r
+        var sc = 0
+        if form == Int32(CSG_SOURCES_ROWS):
+            s0 = Int(srcs.unsafe_load(r))
+        elif form == Int32(CSG_SOURCES_MIN_ONLY):
+            s0 = 0
+            sc = Int(k)
+        _ = sp_row[PRED, LIMIT](rp, adj, wt, dist, pred, origin, heap, pos, srcs, s0, sc, r * nn, t * nn, t * nn,
+                                nn, Float32.MAX * Float32(2), limit)
+
+
+def csg_mst_key_kernel(src: _I32P, dst: _I32P, lo: _U32P, hi: _U32P, perm: _U32P, m: Int32):
+    var e = _gid()
+    if e < Int(m):
+        var a = src.unsafe_load(e)
+        var b = dst.unsafe_load(e)
+        lo.unsafe_store(e, UInt32(a if a < b else b))
+        hi.unsafe_store(e, UInt32(b if a < b else a))
+        perm.unsafe_store(e, UInt32(e))
+
+
+def csg_mst_relo_kernel(lo: _U32P, perm: _U32P, keys: _U32P, m: Int32):
+    """The lower ends in the order the first (stable) sort left, the second sort's keys."""
+    var e = _gid()
+    if e < Int(m):
+        keys.unsafe_store(e, lo.unsafe_load(Int(perm.unsafe_load(e))))
+
+
+def csg_mst_out_kernel(
+    lo: _U32P, hi: _U32P, w: _F32P, perm: _U32P, rows: _I32P, cols: _I32P, vals: _F32P, rcount: _I32P, m: Int32,
+):
+    """The tree's edges in (lower end, higher end) order: the CSR's columns and values, and each row's count."""
+    var e = _gid()
+    if e < Int(m):
+        var p = Int(perm.unsafe_load(e))
+        var r = Int32(lo.unsafe_load(p))
+        rows.unsafe_store(e, r)
+        cols.unsafe_store(e, Int32(hi.unsafe_load(p)))
+        vals.unsafe_store(e, w.unsafe_load(p))
+        _ = Atomic.fetch_add(rcount.unsafe_offset(Int(r)), Int32(1))
+
+
+# ---------------------------------------------------------------- the host column's passes
+
+
+def _ip(lst: List[Int32]) -> _I32P:
+    return _I32P(unsafe_from_address=Int(lst.unsafe_ptr()))
+
+
+def _fp(lst: List[Float32]) -> _F32P:
+    return _F32P(unsafe_from_address=Int(lst.unsafe_ptr()))
+
+
+def _offsets(counts: List[Int32], n: Int) raises -> List[Int32]:
+    """n counts as n + 1 offsets: one running sum (serial by nature: each offset is the sum of every count before
+    it), refused past the int32 offsets the cells read."""
+    var off = List[Int32](length=n + 1, fill=Int32(0))
+    var run = 0
+    for u in range(n):  # the running sum
+        run += Int(counts[u])
+        if run > 2147483647:
+            raise Error("ValueError: mojolearn: the graph has more than 2**31 - 1 entries after its expansion")
+        off[u + 1] = Int32(run)
+    return off^
+
+
+def _host_check_columns(g: CsgGraph) raises:
+    var flags = List[Int32](length=max(g.n, 1), fill=Int32(0))
+    var pf = _ip(flags)
+    var ip = _I32P(unsafe_from_address=g.indptr)
+    var ix = _I32P(unsafe_from_address=g.indices)
+    var n = g.n
+
+    def body(u: Int) {imm pf, imm ip, imm ix, imm n}:
+        if csg_bad_columns(ip, ix, u, n):
+            pf.unsafe_store(u, Int32(1))
+
+    host_items(body, n, g.nnz + n)
+    for u in range(n):  # the flags (one compare each)
+        if flags[u] != 0:
+            raise Error("ValueError: mojolearn: the graph holds a column index outside 0 .. " + String(n - 1))
+
+
+def csg_transpose_host(g: CsgGraph, mut tptr: List[Int32], mut tent: List[Int32], mut erow: List[Int32]) raises:
+    """The transpose's offsets, each column's entries (as entry indices) in ascending entry order, and each entry's
+    row (module note: THE TRANSPOSE; the columns were checked first)."""
+    var n = g.n
+    var nnz = g.nnz
+    var ip = _I32P(unsafe_from_address=g.indptr)
+    var ix = _I32P(unsafe_from_address=g.indices)
+    erow = List[Int32](length=max(nnz, 1), fill=Int32(0))
+    tent = List[Int32](length=max(nnz, 1), fill=Int32(0))
+    tptr = List[Int32](length=n + 1, fill=Int32(0))
+    var tasks = max(1, host_predict_task_count_work(n, nnz + n))
+    var chunk = max(1, host_predict_chunk(n, tasks))
+    tasks = max(1, (n + chunk - 1) // chunk)
+    var counts = List[Int32](length=max(tasks * n, 1), fill=Int32(0))
+    var pc = _ip(counts)
+    var pr = _ip(erow)
+
+    def count(t: Int) {imm ip, imm ix, imm pc, imm pr, imm chunk, imm n}:
+        for u in range(t * chunk, min(n, (t + 1) * chunk)):  # the chunk's rows
+            for e in range(Int(ip.unsafe_load(u)), Int(ip.unsafe_load(u + 1))):  # row u
+                var c = Int(ix.unsafe_load(e))
+                pc.unsafe_store(t * n + c, pc.unsafe_load(t * n + c) + 1)
+                pr.unsafe_store(e, Int32(u))
+
+    host_parallelize(count, tasks, nnz)
+    var run = 0
+    for c in range(n):  # the running offset over (column, chunk): serial by nature
+        tptr[c] = Int32(run)
+        for t in range(tasks):
+            var k = Int(counts[t * n + c])
+            counts[t * n + c] = Int32(run)
+            run += k
+    tptr[n] = Int32(run)
+    var pt = _ip(tent)
+
+    def scatter(t: Int) {imm ip, imm ix, imm pc, imm pt, imm chunk, imm n}:
+        for u in range(t * chunk, min(n, (t + 1) * chunk)):  # the chunk's rows, ascending
+            for e in range(Int(ip.unsafe_load(u)), Int(ip.unsafe_load(u + 1))):  # row u, ascending
+                var c = Int(ix.unsafe_load(e))
+                var at = Int(pc.unsafe_load(t * n + c))
+                pt.unsafe_store(at, Int32(e))
+                pc.unsafe_store(t * n + c, Int32(at + 1))
+
+    host_parallelize(scatter, tasks, nnz)
+    _ = counts^
+
+
+def _host_arcs(
+    g: CsgGraph, directed: Bool, drop_zero: Bool, unweighted: Bool, tptr: List[Int32], tent: List[Int32],
+    erow: List[Int32], mut rp: List[Int32], mut adj: List[Int32], mut wt: List[Float32],
+) raises -> Int:
+    """The arcs on the host (node tasks); returns the count of negative kept weights."""
+    var n = g.n
+    var ip = _I32P(unsafe_from_address=g.indptr)
+    var ix = _I32P(unsafe_from_address=g.indices)
+    var dp = _F32P(unsafe_from_address=g.data)
+    var has_data = g.data != 0
+    var tp = _ip(tptr)
+    var te = _ip(tent)
+    var er = _ip(erow)
+    var cnt = List[Int32](length=max(n, 1), fill=Int32(0))
+    var pc = _ip(cnt)
+
+    def count(u: Int) {imm ip, imm ix, imm dp, imm has_data, imm tp, imm te, imm er, imm directed, imm drop_zero,
+                       imm pc}:
+        pc.unsafe_store(u, Int32(csg_arc_count_node(u, ip, ix, dp, has_data, tp, te, er, directed, drop_zero)))
+
+    host_items(count, n, 2 * g.nnz + n)
+    rp = _offsets(cnt, n)
+    var ne = Int(rp[n])
+    adj = List[Int32](length=max(ne, 1), fill=Int32(0))
+    wt = List[Float32](length=max(ne, 1), fill=Float32(0))
+    var prp = _ip(rp)
+    var pa = _ip(adj)
+    var pw = _fp(wt)
+
+    def fill(u: Int) {imm ip, imm ix, imm dp, imm has_data, imm tp, imm te, imm er, imm directed, imm drop_zero,
+                      imm unweighted, imm prp, imm pa, imm pw, imm pc}:
+        pc.unsafe_store(u, Int32(csg_arc_fill_node(u, ip, ix, dp, has_data, tp, te, er, directed, drop_zero,
+                                                   unweighted, prp, pa, pw)))
+
+    host_items(fill, n, 2 * g.nnz + n)
+    var neg = 0
+    for u in range(n):  # the per-node negative counts
+        neg += Int(cnt[u])
+    return neg
+
+
+# ---------------------------------------------------------------- the device column's passes
+
+
+def _dev_ctx() raises -> DeviceContext:
+    return process_ctx[_CSG_SLOT]()
+
+
+def _dev_scan(ctx: DeviceContext, mut counts: DeviceBuffer[DType.int32], n: Int) raises -> DeviceBuffer[DType.int32]:
+    """Exclusive scan of `n` counts into `n + 1` offsets (total last)."""
+    var off = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var bs = ctx.enqueue_create_buffer[DType.int32](scan_blocks_needed(n) + 1)
+    exclusive_scan(ctx, off, counts, bs, n)
+    _ = bs^
+    return off^
+
+
+def _dev_word(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], at: Int) raises -> Int:
+    var sub = buf.create_sub_buffer[DType.int32](at, 1)
+    var got = transfer_download_list[DType.int32](ctx, sub, 1)
+    _ = sub^
+    return Int(got[0])
+
+
+struct _DevGraph(Movable):
+    """The graph on the device, its transpose and each entry's row (`with_t`)."""
+    var n: Int
+    var nnz: Int
+    var has_data: Int32
+    var indptr: DeviceBuffer[DType.int32]
+    var indices: DeviceBuffer[DType.int32]
+    var data: DeviceBuffer[DType.float32]
+    var tptr: DeviceBuffer[DType.int32]
+    var tent: DeviceBuffer[DType.int32]
+    var erow: DeviceBuffer[DType.int32]
+
+    def __init__(out self, ctx: DeviceContext, g: CsgGraph, with_t: Bool) raises:
+        # every buffer made in a local first (a refusal leaves no half-made graph), the fields set once at the end
+        var cap = max(g.nnz, 1)
+        var indptr = transfer_upload_ptr[DType.int32](ctx, MutPointer[Int32, MutUntrackedOrigin](
+            unsafe_from_address=g.indptr), g.n + 1, g.n + 1)
+        var indices = transfer_upload_ptr[DType.int32](ctx, MutPointer[Int32, MutUntrackedOrigin](
+            unsafe_from_address=g.indices), g.nnz, cap)
+        var data = ctx.enqueue_create_buffer[DType.float32](1)
+        if g.data != 0:
+            data = transfer_upload_ptr[DType.float32](ctx, MutPointer[Float32, MutUntrackedOrigin](
+                unsafe_from_address=g.data), g.nnz, cap)
+        # the columns checked before anything reads them
+        var flag = ctx.enqueue_create_buffer[DType.int32](1)
+        ctx.enqueue_memset(flag, Int32(0))
+        ctx.enqueue_function[csg_bad_kernel](indptr.unsafe_ptr(), indices.unsafe_ptr(), Int32(g.n),
+                                             flag.unsafe_ptr(), grid_dim=_blocks(g.n), block_dim=CSG_TPB)
+        var bad = _dev_word(ctx, flag, 0) != 0
+        _ = flag^
+        if bad:
+            raise Error("ValueError: mojolearn: the graph holds a column index outside 0 .. " + String(g.n - 1))
+        var erow = ctx.enqueue_create_buffer[DType.int32](cap)
+        var tent = ctx.enqueue_create_buffer[DType.int32](cap)
+        var tcount = ctx.enqueue_create_buffer[DType.int32](max(g.n, 1))
+        ctx.enqueue_memset(tcount, Int32(0))
+        if with_t:
+            ctx.enqueue_function[csg_erow_kernel](indptr.unsafe_ptr(), erow.unsafe_ptr(), Int32(g.n),
+                                                  grid_dim=_blocks(g.n), block_dim=CSG_TPB)
+            var keys = ctx.enqueue_create_buffer[DType.uint32](cap)
+            var order = ctx.enqueue_create_buffer[DType.uint32](cap)
+            var tkeys = ctx.enqueue_create_buffer[DType.uint32](cap)
+            var torder = ctx.enqueue_create_buffer[DType.uint32](cap)
+            var sort_counts = ctx.enqueue_create_buffer[DType.int32](max(frs_counts_len(cap), 1))
+            if g.nnz > 0:
+                ctx.enqueue_function[csg_tcount_kernel](indices.unsafe_ptr(), keys.unsafe_ptr(), order.unsafe_ptr(),
+                                                        tcount.unsafe_ptr(), Int32(g.nnz), grid_dim=_blocks(g.nnz),
+                                                        block_dim=CSG_TPB)
+                # a stable sort of (column, entry): each column's entries in ascending entry index
+                fast_radix_sort_pairs_u32(ctx, g.nnz, keys, order, tkeys, torder, sort_counts)
+                ctx.enqueue_function[csg_u32_to_i32_kernel](order.unsafe_ptr(), tent.unsafe_ptr(), Int32(g.nnz),
+                                                            grid_dim=_blocks(g.nnz), block_dim=CSG_TPB)
+            ctx.synchronize()
+            _ = keys^
+            _ = order^
+            _ = tkeys^
+            _ = torder^
+            _ = sort_counts^
+        # the transpose's offsets (all zero without it: no column is read then)
+        var tptr = _dev_scan(ctx, tcount, g.n)
+        ctx.synchronize()
+        _ = tcount^
+        self.n = g.n
+        self.nnz = g.nnz
+        self.has_data = Int32(1) if g.data != 0 else Int32(0)
+        self.indptr = indptr^
+        self.indices = indices^
+        self.data = data^
+        self.tptr = tptr^
+        self.tent = tent^
+        self.erow = erow^
+
+
+struct _DevArcs(Movable):
+    var rp: DeviceBuffer[DType.int32]
+    var adj: DeviceBuffer[DType.int32]
+    var wt: DeviceBuffer[DType.float32]
+    var count: Int
+    var negative: Bool
+
+    def __init__(out self, ctx: DeviceContext, mut dg: _DevGraph, directed: Bool, drop_zero: Bool,
+                 unweighted: Bool) raises:
+        var n = dg.n
+        var cnt = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+        var d = Int32(1) if directed else Int32(0)
+        var z = Int32(1) if drop_zero else Int32(0)
+        var uw = Int32(1) if unweighted else Int32(0)
+        ctx.enqueue_function[csg_arc_count_kernel](
+            dg.indptr.unsafe_ptr(), dg.indices.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data, dg.tptr.unsafe_ptr(),
+            dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), d, z, cnt.unsafe_ptr(), Int32(n), grid_dim=_blocks(n),
+            block_dim=CSG_TPB)
+        var rp = _dev_scan(ctx, cnt, n)
+        var count = _dev_word(ctx, rp, n)
+        var cap = max(count, 1)
+        var adj = ctx.enqueue_create_buffer[DType.int32](cap)
+        var wt = ctx.enqueue_create_buffer[DType.float32](cap)
+        var neg = ctx.enqueue_create_buffer[DType.int32](1)
+        ctx.enqueue_memset(neg, Int32(0))
+        ctx.enqueue_function[csg_arc_fill_kernel](
+            dg.indptr.unsafe_ptr(), dg.indices.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data, dg.tptr.unsafe_ptr(),
+            dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), d, z, uw, rp.unsafe_ptr(), adj.unsafe_ptr(),
+            wt.unsafe_ptr(), neg.unsafe_ptr(), Int32(n), grid_dim=_blocks(n), block_dim=CSG_TPB)
+        var negative = _dev_word(ctx, neg, 0) != 0
+        _ = neg^
+        _ = cnt^
+        self.rp = rp^
+        self.adj = adj^
+        self.wt = wt^
+        self.count = count
+        self.negative = negative
+
+
+# ---------------------------------------------------------------- laplacian
+
+
+def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool) raises -> CsgCsr:
+    """`scipy.sparse.csgraph.laplacian(csgraph, normed, use_out_degree, symmetrized=)` as a CSR L (n x n) and its
+    n-vector (`diag`: SciPy's return_diag, the degrees less the diagonal, or the scales when normed) (module note)."""
+    var n = g.n
+    var res = CsgCsr()
+    var need_t = symmetrized or not out_degree
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _host_check_columns(g)
+        var tptr = List[Int32](length=n + 1, fill=Int32(0))
+        var tent = List[Int32](length=1, fill=Int32(0))
+        var erow = List[Int32](length=1, fill=Int32(0))
+        if need_t:
+            csg_transpose_host(g, tptr, tent, erow)
+        var ip = _I32P(unsafe_from_address=g.indptr)
+        var ix = _I32P(unsafe_from_address=g.indices)
+        var dp = _F32P(unsafe_from_address=g.data)
+        var has_data = g.data != 0
+        var gcount = List[Int32](length=max(n, 1), fill=Int32(0))
+        for u in range(n):  # the row lengths (two subtractions each)
+            var c = Int(ip.unsafe_load(u + 1)) - Int(ip.unsafe_load(u))
+            if symmetrized:
+                c += Int(tptr[u + 1]) - Int(tptr[u])
+            gcount[u] = Int32(c)
+        var gptr = _offsets(gcount, n)
+        var gm = Int(gptr[n])
+        var gidx = List[Int32](length=max(gm, 1), fill=Int32(0))
+        var gval = List[Float32](length=max(gm, 1), fill=Float32(0))
+        var tp = _ip(tptr)
+        var te = _ip(tent)
+        var er = _ip(erow)
+        var pg = _ip(gptr)
+        var pgi = _ip(gidx)
+        var pgv = _fp(gval)
+
+        def gfill(u: Int) {imm ip, imm ix, imm dp, imm has_data, imm tp, imm te, imm er, imm symmetrized, imm pg,
+                           imm pgi, imm pgv}:
+            csg_g_fill_node(u, ip, ix, dp, has_data, tp, te, er, symmetrized, pg, pgi, pgv)
+
+        host_items(gfill, n, gm + n)
+        # the degree segments: G's rows (out-degree, or the symmetrized graph), else the transpose's
+        var tval = List[Float32](length=1, fill=Float32(0))
+        var dptr = pg
+        var dval = pgv
+        if not out_degree and not symmetrized:
+            tval = List[Float32](length=max(g.nnz, 1), fill=Float32(0))
+            var ptv = _fp(tval)
+            var nnz = g.nnz
+
+            def tv(k: Int) {imm dp, imm has_data, imm te, imm ptv}:
+                ptv.unsafe_store(k, csg_weight(dp, has_data, Int(te.unsafe_load(k))))
+
+            host_items(tv, nnz, nnz)
+            dptr = tp
+            dval = ptv
+        var w = List[Float32](length=max(n, 1), fill=Float32(0))
+        var s = List[Float32](length=max(n, 1), fill=Float32(0))
+        var lcount = List[Int32](length=max(n, 1), fill=Int32(0))
+        var pw = _fp(w)
+        var ps = _fp(s)
+        var plc = _ip(lcount)
+
+        def lap(u: Int) {imm pg, imm pgi, imm pgv, imm dptr, imm dval, imm normed, imm pw, imm ps, imm plc}:
+            csg_lap_node(u, pg, pgi, pgv, dptr, dval, normed, pw, ps, plc)
+
+        host_items(lap, n, gm + 40 * n)
+        res.indptr = _offsets(lcount, n)
+        var lm = Int(res.indptr[n])
+        res.indices = List[Int32](length=max(lm, 1), fill=Int32(0))
+        res.data = List[Float32](length=max(lm, 1), fill=Float32(0))
+        var pl = _ip(res.indptr)
+        var pli = _ip(res.indices)
+        var plv = _fp(res.data)
+
+        def lfill(u: Int) {imm pg, imm pgi, imm pgv, imm pw, imm ps, imm normed, imm pl, imm pli, imm plv}:
+            csg_lap_fill_node(u, pg, pgi, pgv, pw, ps, normed, pl, pli, plv)
+
+        host_items(lfill, n, gm + n)
+        res.diag = s^
+        _ = w^
+        _ = tval^
+        _ = gptr^
+        _ = gidx^
+        _ = gval^
+        _ = tptr^
+        _ = tent^
+        _ = erow^
+        _ = lcount^
+        return res^
+    else:
+        var ctx = _dev_ctx()
+        var dg = _DevGraph(ctx, g, need_t)
+        var sy = Int32(1) if symmetrized else Int32(0)
+        var nm = Int32(1) if normed else Int32(0)
+        var gcount = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+        ctx.enqueue_function[csg_g_count_kernel](dg.indptr.unsafe_ptr(), dg.tptr.unsafe_ptr(), sy,
+                                                 gcount.unsafe_ptr(), Int32(n), grid_dim=_blocks(n),
+                                                 block_dim=CSG_TPB)
+        var gptr = _dev_scan(ctx, gcount, n)
+        var gm = _dev_word(ctx, gptr, n)
+        var gidx = ctx.enqueue_create_buffer[DType.int32](max(gm, 1))
+        var gval = ctx.enqueue_create_buffer[DType.float32](max(gm, 1))
+        ctx.enqueue_function[csg_g_fill_kernel](
+            dg.indptr.unsafe_ptr(), dg.indices.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data, dg.tptr.unsafe_ptr(),
+            dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), sy, gptr.unsafe_ptr(), gidx.unsafe_ptr(), gval.unsafe_ptr(),
+            Int32(n), grid_dim=_blocks(n), block_dim=CSG_TPB)
+        var tval = ctx.enqueue_create_buffer[DType.float32](max(g.nnz, 1))
+        var in_degree = not out_degree and not symmetrized
+        if in_degree and g.nnz > 0:
+            ctx.enqueue_function[csg_tval_kernel](dg.data.unsafe_ptr(), dg.has_data, dg.tent.unsafe_ptr(),
+                                                  tval.unsafe_ptr(), Int32(g.nnz), grid_dim=_blocks(g.nnz),
+                                                  block_dim=CSG_TPB)
+        var w = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+        var s = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+        var lcount = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+        if in_degree:
+            ctx.enqueue_function[csg_lap_kernel](gptr.unsafe_ptr(), gidx.unsafe_ptr(), gval.unsafe_ptr(),
+                                                 dg.tptr.unsafe_ptr(), tval.unsafe_ptr(), nm, w.unsafe_ptr(),
+                                                 s.unsafe_ptr(), lcount.unsafe_ptr(), Int32(n), grid_dim=_blocks(n),
+                                                 block_dim=CSG_TPB)
+        else:
+            ctx.enqueue_function[csg_lap_kernel](gptr.unsafe_ptr(), gidx.unsafe_ptr(), gval.unsafe_ptr(),
+                                                 gptr.unsafe_ptr(), gval.unsafe_ptr(), nm, w.unsafe_ptr(),
+                                                 s.unsafe_ptr(), lcount.unsafe_ptr(), Int32(n), grid_dim=_blocks(n),
+                                                 block_dim=CSG_TPB)
+        var lptr = _dev_scan(ctx, lcount, n)
+        var lm = _dev_word(ctx, lptr, n)
+        var lidx = ctx.enqueue_create_buffer[DType.int32](max(lm, 1))
+        var lval = ctx.enqueue_create_buffer[DType.float32](max(lm, 1))
+        ctx.enqueue_function[csg_lap_fill_kernel](gptr.unsafe_ptr(), gidx.unsafe_ptr(), gval.unsafe_ptr(),
+                                                  w.unsafe_ptr(), s.unsafe_ptr(), nm, lptr.unsafe_ptr(),
+                                                  lidx.unsafe_ptr(), lval.unsafe_ptr(), Int32(n),
+                                                  grid_dim=_blocks(n), block_dim=CSG_TPB)
+        res.indptr = transfer_download_list[DType.int32](ctx, lptr, n + 1)
+        res.indices = transfer_download_list[DType.int32](ctx, lidx, lm)
+        res.data = transfer_download_list[DType.float32](ctx, lval, lm)
+        res.diag = transfer_download_list[DType.float32](ctx, s, n)
+        ctx.synchronize()
+        _ = dg^
+        _ = gcount^
+        _ = gptr^
+        _ = gidx^
+        _ = gval^
+        _ = tval^
+        _ = w^
+        _ = s^
+        _ = lcount^
+        _ = lptr^
+        _ = lidx^
+        _ = lval^
+        return res^
+
+
+# ---------------------------------------------------------------- shortest paths
+
+
+def csg_shortest_path(
+    g: CsgGraph, directed: Bool, unweighted: Bool, form: Int, sources: List[Int32], want_pred: Bool,
+    has_limit: Bool, limit: Float32, who: String,
+) raises -> CsgPaths:
+    """Shortest paths by the one Dijkstra body (module note) for one source form (CSG_SOURCES_*): `rows` x n
+    distances (+inf unreached), and with `want_pred` the predecessors (SciPy's -9999 for none) and the origins (the
+    source each path starts from: min_only's `sources`). A negative weight is refused in `who`'s words."""
+    var n = g.n
+    var k = len(sources)
+    var res = CsgPaths()
+    res.rows = n if form == CSG_SOURCES_ALL else (1 if form == CSG_SOURCES_MIN_ONLY else k)
+    var rows = res.rows
+    var lim = limit if has_limit else Float32(0)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _host_check_columns(g)
+        var tptr = List[Int32](length=n + 1, fill=Int32(0))
+        var tent = List[Int32](length=1, fill=Int32(0))
+        var erow = List[Int32](length=1, fill=Int32(0))
+        if not directed:
+            csg_transpose_host(g, tptr, tent, erow)
+        var rp = List[Int32]()
+        var adj = List[Int32]()
+        var wt = List[Float32]()
+        if _host_arcs(g, directed, False, unweighted, tptr, tent, erow, rp, adj, wt) > 0 and not unweighted:
+            raise Error("ValueError: " + who + ": the graph has negative edge weights; Dijkstra's method needs "
+                + "non-negative weights (the Bellman-Ford and Johnson methods are not available)")
+        res.dist = List[Float32](length=max(rows * n, 1), fill=Float32(0))
+        if want_pred:
+            res.pred = List[Int32](length=max(rows * n, 1), fill=SP_NO_PRED)
+            res.origin = List[Int32](length=max(rows * n, 1), fill=SP_NO_PRED)
+        else:
+            res.pred = List[Int32](length=1, fill=SP_NO_PRED)
+            res.origin = List[Int32](length=1, fill=SP_NO_PRED)
+        var prp = _ip(rp)
+        var pa = _ip(adj)
+        var pw = _fp(wt)
+        var pd = _fp(res.dist)
+        var pp = _ip(res.pred)
+        var po = _ip(res.origin)
+        var srcs = sources.copy()
+        if len(srcs) == 0:
+            srcs.append(Int32(0))
+        var psrc = _ip(srcs)
+        var unreached = Float32.MAX * Float32(2)
+
+        def row(r: Int) {imm prp, imm pa, imm pw, imm pd, imm pp, imm po, imm psrc, imm form, imm k, imm n,
+                         imm want_pred, imm has_limit, imm lim, imm unreached}:
+            var heap = List[Int32](length=max(n, 1), fill=Int32(0))
+            var pos = List[Int32](length=max(n, 1), fill=Int32(0))
+            var ph = _ip(heap)
+            var pq = _ip(pos)
+            var s0 = r
+            var sc = 0
+            if form == CSG_SOURCES_ROWS:
+                s0 = Int(psrc.unsafe_load(r))
+            elif form == CSG_SOURCES_MIN_ONLY:
+                s0 = 0
+                sc = k
+            if want_pred:
+                if has_limit:
+                    _ = sp_row[True, True](prp, pa, pw, pd, pp, po, ph, pq, psrc, s0, sc, r * n, 0, 0, n, unreached,
+                                           lim)
+                else:
+                    _ = sp_row[True, False](prp, pa, pw, pd, pp, po, ph, pq, psrc, s0, sc, r * n, 0, 0, n,
+                                            unreached, lim)
+            else:
+                if has_limit:
+                    _ = sp_row[False, True](prp, pa, pw, pd, pp, po, ph, pq, psrc, s0, sc, r * n, 0, 0, n,
+                                            unreached, lim)
+                else:
+                    _ = sp_row[False, False](prp, pa, pw, pd, pp, po, ph, pq, psrc, s0, sc, r * n, 0, 0, n,
+                                             unreached, lim)
+            _ = heap^
+            _ = pos^
+
+        host_items(row, rows, rows * (len(adj) + n))
+        _ = srcs^
+        _ = rp^
+        _ = adj^
+        _ = wt^
+        _ = tptr^
+        _ = tent^
+        _ = erow^
+        return res^
+    else:
+        var ctx = _dev_ctx()
+        var dg = _DevGraph(ctx, g, not directed)
+        var arcs = _DevArcs(ctx, dg, directed, False, unweighted)
+        if arcs.negative and not unweighted:
+            raise Error("ValueError: " + who + ": the graph has negative edge weights; Dijkstra's method needs "
+                + "non-negative weights (the Bellman-Ford and Johnson methods are not available)")
+        var cells = max(rows * n, 1)
+        var dist = ctx.enqueue_create_buffer[DType.float32](cells)
+        var pred = ctx.enqueue_create_buffer[DType.int32](cells if want_pred else 1)
+        var origin = ctx.enqueue_create_buffer[DType.int32](cells if want_pred else 1)
+        var srcs = sources.copy()
+        if len(srcs) == 0:
+            srcs.append(Int32(0))
+        var dsrc = transfer_upload_ptr[DType.int32](ctx, MutPointer[Int32, MutUntrackedOrigin](
+            unsafe_from_address=Int(srcs.unsafe_ptr())), len(srcs), len(srcs))
+        var chunk = max(1, min(max(rows, 1), CSG_SP_ROWS))
+        var heap = ctx.enqueue_create_buffer[DType.int32](max(chunk * n, 1))
+        var pos = ctx.enqueue_create_buffer[DType.int32](max(chunk * n, 1))
+        var r0 = 0
+        var f = Int32(form)
+        while r0 < rows:  # driver-loop: over the launches of CSG_SP_ROWS source rows
+            var nr = min(chunk, rows - r0)
+            if want_pred and has_limit:
+                ctx.enqueue_function[csg_sp_kernel[True, True]](
+                    arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), arcs.wt.unsafe_ptr(), dist.unsafe_ptr(),
+                    pred.unsafe_ptr(), origin.unsafe_ptr(), heap.unsafe_ptr(), pos.unsafe_ptr(), dsrc.unsafe_ptr(), f,
+                    Int32(k), Int32(n), Int32(r0), Int32(nr), lim, grid_dim=_blocks(nr), block_dim=CSG_TPB)
+            elif want_pred:
+                ctx.enqueue_function[csg_sp_kernel[True, False]](
+                    arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), arcs.wt.unsafe_ptr(), dist.unsafe_ptr(),
+                    pred.unsafe_ptr(), origin.unsafe_ptr(), heap.unsafe_ptr(), pos.unsafe_ptr(), dsrc.unsafe_ptr(), f,
+                    Int32(k), Int32(n), Int32(r0), Int32(nr), lim, grid_dim=_blocks(nr), block_dim=CSG_TPB)
+            elif has_limit:
+                ctx.enqueue_function[csg_sp_kernel[False, True]](
+                    arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), arcs.wt.unsafe_ptr(), dist.unsafe_ptr(),
+                    pred.unsafe_ptr(), origin.unsafe_ptr(), heap.unsafe_ptr(), pos.unsafe_ptr(), dsrc.unsafe_ptr(), f,
+                    Int32(k), Int32(n), Int32(r0), Int32(nr), lim, grid_dim=_blocks(nr), block_dim=CSG_TPB)
+            else:
+                ctx.enqueue_function[csg_sp_kernel[False, False]](
+                    arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), arcs.wt.unsafe_ptr(), dist.unsafe_ptr(),
+                    pred.unsafe_ptr(), origin.unsafe_ptr(), heap.unsafe_ptr(), pos.unsafe_ptr(), dsrc.unsafe_ptr(), f,
+                    Int32(k), Int32(n), Int32(r0), Int32(nr), lim, grid_dim=_blocks(nr), block_dim=CSG_TPB)
+            r0 += nr
+        res.dist = transfer_download_list[DType.float32](ctx, dist, rows * n)
+        if want_pred:
+            res.pred = transfer_download_list[DType.int32](ctx, pred, rows * n)
+            res.origin = transfer_download_list[DType.int32](ctx, origin, rows * n)
+        ctx.synchronize()
+        _ = dg^
+        _ = arcs^
+        _ = dist^
+        _ = pred^
+        _ = origin^
+        _ = dsrc^
+        _ = srcs^
+        _ = heap^
+        _ = pos^
+        return res^
+
+
+# ---------------------------------------------------------------- minimum spanning tree
+
+
+def csg_minimum_spanning_tree(g: CsgGraph) raises -> CsgCsr:
+    """`scipy.sparse.csgraph.minimum_spanning_tree(csgraph)` (module note): the spanning forest of the undirected
+    graph (an edge's weight the smaller nonzero of its two stored directions), each tree edge stored once at (lower
+    end, higher end), rows and columns ascending; ties by THE MST order (weight, lower end, higher end)."""
+    var n = g.n
+    var res = CsgCsr()
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _host_check_columns(g)
+        var ip = _I32P(unsafe_from_address=g.indptr)
+        var ix = _I32P(unsafe_from_address=g.indices)
+        var dp = _F32P(unsafe_from_address=g.data)
+        var has_data = g.data != 0
+        # the candidate edges: every kept off-diagonal entry as (lower, higher, weight) (both directions of a pair
+        # are candidates; Kruskal takes the first in THE MST order, which is the smaller weight)
+        var lo = List[Int32](capacity=max(g.nnz, 1))
+        var hi = List[Int32](capacity=max(g.nnz, 1))
+        var wv = List[Float32](capacity=max(g.nnz, 1))
+        for u in range(n):  # Kruskal's input list (serial: its order is the entries')
+            for e in range(Int(ip.unsafe_load(u)), Int(ip.unsafe_load(u + 1))):
+                var v = Int(ix.unsafe_load(e))
+                var w = csg_weight(dp, has_data, e)
+                if v != u and csg_keep(w, True):
+                    lo.append(Int32(min(u, v)))
+                    hi.append(Int32(max(u, v)))
+                    wv.append(w)
+        var m = len(lo)
+        var order = List[Int](capacity=max(m, 1))
+        for e in range(m):  # the candidates' indices
+            order.append(e)
+        var plo = _ip(lo)
+        var phi = _ip(hi)
+        var pwv = _fp(wv)
+
+        def before(a: Int, b: Int) {imm plo, imm phi, imm pwv} -> Bool:
+            # THE MST order; equal triples (one pair stored twice with one weight) by entry, so the sort is total
+            if triple_less(weight_order_key(pwv[a]), plo[a], phi[a], weight_order_key(pwv[b]), plo[b], phi[b]):
+                return True
+            if triple_less(weight_order_key(pwv[b]), plo[b], phi[b], weight_order_key(pwv[a]), plo[a], phi[a]):
+                return False
+            return a < b
+
+        sort(Span(unsafe_ptr=order.unsafe_ptr(), length=m), before)
+        # Kruskal's walk (serial by nature): a union-find with path halving; the root a find returns does not
+        # depend on the halving, so neither does an acceptance
+        var parent = List[Int](capacity=max(n, 1))
+        for u in range(n):
+            parent.append(u)
+        var take = List[Int](capacity=max(n, 1))
+        for q in range(m):
+            var e = order[q]
+            var a = Int(lo[e])
+            var b = Int(hi[e])
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            while parent[b] != b:
+                parent[b] = parent[parent[b]]
+                b = parent[b]
+            if a == b:
+                continue
+            if a < b:
+                parent[b] = a
+            else:
+                parent[a] = b
+            take.append(e)
+            if len(take) == n - 1:
+                break
+        # the tree as a CSR: rows by the lower end, columns ascending
+        var t = len(take)
+
+        def by_pos(a: Int, b: Int) {imm plo, imm phi} -> Bool:
+            if plo[a] != plo[b]:
+                return plo[a] < plo[b]
+            return phi[a] < phi[b]
+
+        sort(Span(unsafe_ptr=take.unsafe_ptr(), length=t), by_pos)
+        var rcount = List[Int32](length=max(n, 1), fill=Int32(0))
+        res.indices = List[Int32](length=max(t, 1), fill=Int32(0))
+        res.data = List[Float32](length=max(t, 1), fill=Float32(0))
+        for q in range(t):  # the tree's edges (at most n - 1)
+            var e = take[q]
+            rcount[Int(lo[e])] += 1
+            res.indices[q] = hi[e]
+            res.data[q] = wv[e]
+        res.indptr = _offsets(rcount, n)
+        _ = lo^
+        _ = hi^
+        _ = wv^
+        _ = order^
+        return res^
+    else:
+        var ctx = _dev_ctx()
+        var dg = _DevGraph(ctx, g, True)
+        var arcs = _DevArcs(ctx, dg, False, True, False)
+        # the tree has at most n - 1 edges: its CSR buffers are sized by n before the solve
+        var cap = max(n, 1)
+        var rows = ctx.enqueue_create_buffer[DType.int32](cap)
+        var cols = ctx.enqueue_create_buffer[DType.int32](cap)
+        var vals = ctx.enqueue_create_buffer[DType.float32](cap)
+        var rcount = ctx.enqueue_create_buffer[DType.int32](cap)
+        ctx.enqueue_memset(rcount, Int32(0))
+        var m = 0
+        if n > 1 and arcs.count > 0:
+            # the hierarchy family's Boruvka (its single-linkage and HDBSCAN trees'), every tie by THE MST order
+            var color = ctx.enqueue_create_buffer[DType.int32](n)
+            var tree = mst(ctx, arcs.rp, arcs.adj, arcs.wt, n, arcs.count, color, symmetrize_output=False,
+                           initialize_colors=True, iterations=0, tpb=CSG_TPB, sabotage=LINK_SAB_NONE)
+            m = tree.n_edges
+            if m > n - 1:
+                raise Error("RuntimeError: mojolearn: minimum_spanning_tree: the solver returned " + String(m)
+                    + " edges for " + String(n) + " nodes; please report it")
+            if m > 0:
+                var lo = ctx.enqueue_create_buffer[DType.uint32](m)
+                var hi = ctx.enqueue_create_buffer[DType.uint32](m)
+                var hkeys = ctx.enqueue_create_buffer[DType.uint32](m)
+                var perm = ctx.enqueue_create_buffer[DType.uint32](m)
+                var keys = ctx.enqueue_create_buffer[DType.uint32](m)
+                var tkeys = ctx.enqueue_create_buffer[DType.uint32](m)
+                var tperm = ctx.enqueue_create_buffer[DType.uint32](m)
+                var sort_counts = ctx.enqueue_create_buffer[DType.int32](max(frs_counts_len(m), 1))
+                ctx.enqueue_function[csg_mst_key_kernel](tree.src.unsafe_ptr(), tree.dst.unsafe_ptr(),
+                                                         lo.unsafe_ptr(), hi.unsafe_ptr(), perm.unsafe_ptr(),
+                                                         Int32(m), grid_dim=_blocks(m), block_dim=CSG_TPB)
+                # (lower, higher) order: a stable sort by the higher end, then a stable sort by the lower end
+                ctx.enqueue_copy(dst_buf=hkeys, src_buf=hi)
+                fast_radix_sort_pairs_u32(ctx, m, hkeys, perm, tkeys, tperm, sort_counts)
+                ctx.enqueue_function[csg_mst_relo_kernel](lo.unsafe_ptr(), perm.unsafe_ptr(), keys.unsafe_ptr(),
+                                                          Int32(m), grid_dim=_blocks(m), block_dim=CSG_TPB)
+                fast_radix_sort_pairs_u32(ctx, m, keys, perm, tkeys, tperm, sort_counts)
+                ctx.enqueue_function[csg_mst_out_kernel](lo.unsafe_ptr(), hi.unsafe_ptr(), tree.weights.unsafe_ptr(),
+                                                         perm.unsafe_ptr(), rows.unsafe_ptr(), cols.unsafe_ptr(),
+                                                         vals.unsafe_ptr(), rcount.unsafe_ptr(), Int32(m),
+                                                         grid_dim=_blocks(m), block_dim=CSG_TPB)
+                ctx.synchronize()
+                _ = lo^
+                _ = hi^
+                _ = hkeys^
+                _ = perm^
+                _ = keys^
+                _ = tkeys^
+                _ = tperm^
+                _ = sort_counts^
+            ctx.synchronize()
+            _ = tree^
+            _ = color^
+        var rptr = _dev_scan(ctx, rcount, n)
+        res.indptr = transfer_download_list[DType.int32](ctx, rptr, n + 1)
+        res.indices = transfer_download_list[DType.int32](ctx, cols, m)
+        res.data = transfer_download_list[DType.float32](ctx, vals, m)
+        ctx.synchronize()
+        _ = dg^
+        _ = arcs^
+        _ = rows^
+        _ = cols^
+        _ = vals^
+        _ = rcount^
+        _ = rptr^
+        return res^
