@@ -44,6 +44,8 @@ from std.memory import bitcast
 
 from checks.numerics import (
     ftz,
+    ftz_nonneg,
+    ftz_simd,
     identical_div,
     identical_log,
     identical_mul,
@@ -137,11 +139,27 @@ def pd_inf() -> Float32:
 
 
 @always_inline
-def l2_unexp_core(acc: Float32, x: Float32, y: Float32) -> Float32:
+def l2_unexp_core[NONNEG: Bool = False](acc: Float32, x: Float32, y: Float32) -> Float32:
     """`t = ftz(x - y); acc = ftz(fma(t, t, acc))`: the squared euclidean chain's step (IDENTITY_PATHS row 9's one
-    rounding)."""
+    rounding). NONNEG (a compile-time choice of the caller, audit w530-t3a): the result's flush spelled
+    `ftz_nonneg` (one unsigned compare; the same word as `ftz` for a sum of squares from +0, which this is), the
+    spelling the ANN kernels were measured with (lane ann-apple2); every other caller takes the default."""
     var t = ftz(x - y)
-    return ftz(identical_mul_add(t, t, acc))
+    comptime if NONNEG:
+        return ftz_nonneg(identical_mul_add(t, t, acc))
+    else:
+        return ftz(identical_mul_add(t, t, acc))
+
+
+@always_inline
+def l2_unexp_core_simd[w: Int](
+    acc: SIMD[DType.float32, w], x: SIMD[DType.float32, w], y: SIMD[DType.float32, w]
+) -> SIMD[DType.float32, w]:
+    """`l2_unexp_core` lane by lane on ANY column (`ftz_simd`, checks/numerics.mojo: `ftz` per lane), for the
+    device tiles that hold a vector of cells (KDE's tiled kernels, DBSCAN's eps rows): each lane computes exactly
+    the scalar step's word (audit w530-t3a moved those kernels' inline copies here)."""
+    var t = ftz_simd[w](x - y)
+    return ftz_simd[w](identical_mul_add_simd[w](t, t, acc))
 
 
 @always_inline
