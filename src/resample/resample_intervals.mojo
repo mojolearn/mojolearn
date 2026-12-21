@@ -42,9 +42,9 @@ p-value's and bias percentile's integer counts.
 
 DEVIATION 1699. **BCa, CLOSED 2026-09-28 BY DEVIATION 5410.** Until then
 `method='BCa'` was refused by name in both modes for want of one function,
-`ndtri`; it now ships for the three statistics that have a jackknife arm
-(mean, std, diff_means) and is refused by name for the others
-(`bca_validate`).
+`ndtri`; it now ships for every statistic (lane w602, T2, 2026-12-22: 'BCa'
+is SciPy's default method, so pearson, quantile and trimmed_mean gained
+their jackknife arms; `bca_validate`).
 
 WHAT SciPy DOES (`_resampling.py::_bca_interval`):
 
@@ -113,7 +113,9 @@ ITS `+1`. Their expression (`_resampling.py::permutation_test`) is
 
 The `+1` in both places is the standard mid-p correction for a randomised
 test ([2], [3] in their docstring) and is applied only when the test is NOT
-exhaustive; this lane never enumerates, so it is always applied. `gamma`
+exhaustive; since lane w602 (T2) the exact test enumerates every distinct
+rearrangement when they number at most n_resamples, as SciPy's, and then
+drops it (`adjustment` 0). `gamma`
 exists because two theoretically equal statistics can be numerically distinct;
 at float32 `eps*100` is 1.1920929e-05, larger than float64's, and it is
 computed from OUR dtype rather than copied from theirs. The two-sided value is
@@ -124,7 +126,7 @@ them is the easy mistake here.
 =================================================================
 """
 
-from max.gpu import block_idx, thread_idx
+from max.gpu import block_dim, block_idx, thread_idx
 
 from metrics.checks.pinned_sum import (
     PINNED_SUM_W,
@@ -145,13 +147,16 @@ from checks.numerics import (
     identical_sqrt,
 )
 from resample.resample_statistics import (
+    RESAMPLE_MAX_SORT_CELLS,
     STAT_DIFF_MEANS,
     STAT_MEAN,
+    STAT_PEARSON,
     STAT_STD,
     _block_broadcast,
     _mean_of_sum,
     quantile_of_sorted_host,
     stat_name,
+    stat_needs_sort,
 )
 
 
@@ -222,22 +227,24 @@ def alternative_from_name(name: String) raises -> Int:
 def bca_validate(statistic: Int, n: Int) raises:
     """DEVIATION 1699 (closed 2026-09-28 by DEVIATION 5410): what BCa can be
     asked for, in one place so the wording is the same on the device path and
-    the host. The jackknife has arms for `mean`, `std` and `diff_means`
-    (`jackknife_stat_kernel`); the order statistics (`quantile`,
-    `trimmed_mean`) would need a per-leave-one-out sort and `pearson` a
-    two-pass paired arm, so those three are REFUSED BY NAME for BCa (SciPy
-    computes them)."""
-    if statistic != STAT_MEAN and statistic != STAT_STD and statistic != STAT_DIFF_MEANS:
+    the host. Lane w602 (T2, 2026-12-22: 'BCa' is SciPy's default `method`):
+    every statistic has a jackknife arm -- `mean`, `std`, `diff_means` and
+    `pearson` fold in `jackknife_stat_kernel`, `quantile` and `trimmed_mean`
+    read the sorted sample with one observation left out
+    (`jackknife_rows_kernel` + `order_stat_kernel`, whose n x (n - 1) cells
+    RESAMPLE_MAX_SORT_CELLS bounds) -- so nothing is refused by name any
+    more; what is left is the observations each leave-one-out sample needs."""
+    if stat_needs_sort(statistic) and n * (n - 1) > RESAMPLE_MAX_SORT_CELLS:
         raise Error(
-            "bootstrap: method='BCa' is REFUSED BY NAME for statistic '"
+            "bootstrap: method='BCa' with statistic '"
             + stat_name(statistic)
-            + "': its acceleration needs the n leave-one-out statistics, and"
-            " the jackknife has arms for mean, std and diff_means only"
-            " (jackknife_stat_kernel; an order statistic needs a per-sample"
-            " sort, pearson a paired two-pass arm). Use method='percentile'"
-            " or 'basic' for this statistic."
+            + "' needs the n leave-one-out samples sorted, and n * (n - 1) = "
+            + String(n * (n - 1))
+            + " exceeds RESAMPLE_MAX_SORT_CELLS = "
+            + String(RESAMPLE_MAX_SORT_CELLS)
+            + "; use method='percentile' or 'basic' for a sample this long."
         )
-    var need = 3 if statistic == STAT_STD else 2
+    var need = 3 if statistic == STAT_STD or statistic == STAT_PEARSON else 2
     if n < need:
         raise Error(
             "bootstrap: method='BCa' needs at least "
@@ -394,6 +401,7 @@ def permutation_pvalue(
     n_resamples: Int,
     observed: Float32,
     alternative: Int,
+    adjustment: Int = 1,
 ) -> PValue:
     """SciPy's `permutation_test` p-value.
 
@@ -402,9 +410,10 @@ def permutation_pvalue(
         p_greater = (count(null >= observed - gamma) + 1) / (n + 1)
         two_sided = min(p_less, p_greater) * 2, clipped to [0, 1]
 
-    `adjustment = 1` unconditionally: their `exact_test` arm enumerates all
-    partitions and this lane never does (`_all_partitions_concatenated` is
-    not implemented; see resample/NOT_IMPLEMENTED.tsv).
+    `adjustment` is SciPy's: 1 for a sampled null, 0 for the exact test
+    (lane w602, T2: every distinct rearrangement enumerated,
+    `exact_minor_positions` / `exact_flip`), whose p-value is then the
+    exact share count / n_max.
 
     THE COMPARISONS ARE COMPARISONS, so nothing here can move between
     vendors. The two divisions are `identical_div` because a vendor may
@@ -423,7 +432,7 @@ def permutation_pvalue(
             n_less += 1
         if v >= b[1]:
             n_greater += 1
-    return permutation_pvalue_of_counts(n_less, n_greater, n_resamples, alternative)
+    return permutation_pvalue_of_counts(n_less, n_greater, n_resamples, alternative, adjustment)
 
 
 def permutation_bounds(observed: Float32) -> Tuple[Float32, Float32]:
@@ -434,13 +443,15 @@ def permutation_bounds(observed: Float32) -> Tuple[Float32, Float32]:
 
 
 def permutation_pvalue_of_counts(
-    n_less: Int, n_greater: Int, n_resamples: Int, alternative: Int
+    n_less: Int, n_greater: Int, n_resamples: Int, alternative: Int, adjustment: Int = 1
 ) -> PValue:
     """`permutation_pvalue` from its two counts (the device path counts on
-    the device, `resample/device_post.mojo::device_counts`)."""
-    var denom = Float32(n_resamples + 1)
-    var p_less = ftz(identical_div(Float32(n_less + 1), denom))
-    var p_greater = ftz(identical_div(Float32(n_greater + 1), denom))
+    the device, `resample/device_post.mojo::device_counts`). `adjustment`:
+    SciPy's, 1 sampled, 0 exact (`n_resamples` is then the n_max
+    enumerated)."""
+    var denom = Float32(n_resamples + adjustment)
+    var p_less = ftz(identical_div(Float32(n_less + adjustment), denom))
+    var p_greater = ftz(identical_div(Float32(n_greater + adjustment), denom))
     var p: Float32
     if alternative == ALT_LESS:
         p = p_less
@@ -511,14 +522,15 @@ def jackknife_stat_kernel[stat: Int, tpb: Int](
     for block `i`, and the divisor is `n - 1`. Same multiset, same divisor,
     one tree for every `i`.
 
-    Three arms, matching what BCa is ever asked for here: `mean`, `std`
-    (ddof=1) and the paired `diff_means`. The order statistics and pearson
-    have no jackknife arm, so BCa refuses them by name (`bca_validate`); an
-    order statistic's arm needs the sort path.
+    Four arms: `mean`, `std` (ddof=1), the paired `diff_means` and (lane
+    w602, T2) the paired `pearson`, two-pass as `bootstrap_stat_kernel`'s
+    arm: the two means over the kept rows, then the three centred products'
+    trees, a constant column the canonical NaN (DEVIATION 1696). The order
+    statistics' jackknife reads the sorted sample (`jackknife_rows_kernel`).
     """
     comptime assert (
-        stat == STAT_MEAN or stat == STAT_STD or stat == STAT_DIFF_MEANS
-    ), "jackknife_stat_kernel: mean, std and diff_means are the arms"
+        stat == STAT_MEAN or stat == STAT_STD or stat == STAT_DIFF_MEANS or stat == STAT_PEARSON
+    ), "jackknife_stat_kernel: mean, std, diff_means and pearson are the arms"
     comptime lanes = PINNED_SUM_W // tpb
     var left_out = Int(block_idx.x)
     var n = Int(n_in)
@@ -537,7 +549,7 @@ def jackknife_stat_kernel[stat: Int, tpb: Int](
             var i = c * PINNED_SUM_W + tid + lane * tpb
             if i < n and i != left_out:
                 v0[lane] = ftz(x.unsafe_load(i * d))
-                comptime if stat == STAT_DIFF_MEANS:
+                comptime if stat == STAT_DIFF_MEANS or stat == STAT_PEARSON:
                     v1[lane] = ftz(x.unsafe_load(i * d + 1))
         var t0 = virtual_block_sum[tpb](v0)
         var t1 = virtual_block_sum[tpb](v1)
@@ -568,9 +580,64 @@ def jackknife_stat_kernel[stat: Int, tpb: Int](
                 ssd = ftz(ssd + ts)
         if tid == 0:
             value = ftz(identical_sqrt(ftz(identical_div(ssd, Float32(m - 1)))))
+    comptime if stat == STAT_PEARSON:
+        var mxb = _block_broadcast[tpb](_mean_of_sum(s0, m))
+        var myb = _block_broadcast[tpb](_mean_of_sum(s1, m))
+        var sxy = Float32(0.0)
+        var sxx = Float32(0.0)
+        var syy = Float32(0.0)
+        for c3 in range(chunks):
+            var vxy = SIMD[DType.float32, lanes](0.0)
+            var vxx = SIMD[DType.float32, lanes](0.0)
+            var vyy = SIMD[DType.float32, lanes](0.0)
+            comptime for lane in range(lanes):
+                var i3 = c3 * PINNED_SUM_W + tid + lane * tpb
+                if i3 < n and i3 != left_out:
+                    var dx = ftz(ftz(x.unsafe_load(i3 * d)) - mxb)
+                    var dy = ftz(ftz(x.unsafe_load(i3 * d + 1)) - myb)
+                    vxy[lane] = ftz(identical_mul(dx, dy))
+                    vxx[lane] = ftz(identical_mul(dx, dx))
+                    vyy[lane] = ftz(identical_mul(dy, dy))
+            var txy = virtual_block_sum[tpb](vxy)
+            var txx = virtual_block_sum[tpb](vxx)
+            var tyy = virtual_block_sum[tpb](vyy)
+            if tid == 0:
+                sxy = ftz(sxy + txy)
+                sxx = ftz(sxx + txx)
+                syy = ftz(syy + tyy)
+        if tid == 0:
+            if sxx == Float32(0.0) or syy == Float32(0.0):
+                value = canonicalize_nan(Float32(0.0) / Float32(0.0))
+            else:
+                # DEVIATION 1695: ONE sqrt of the product, as bootstrap_stat_kernel's arm
+                value = ftz(identical_div(sxy, ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))))
 
     if tid == 0:
         theta_i.unsafe_store(left_out, canonicalize_nan(value))
+
+
+def jackknife_rows_kernel(
+    rows: MutPointer[Float32, MutAnyOrigin],
+    sorted_x: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+):
+    """The order statistics' jackknife samples (lane w602, T2): row j of the
+    n x (n - 1) output is the SORTED sample with its j-th value left out,
+    `rows[j (n - 1) + t] = sorted_x[t if t < j else t + 1]`, so every row is
+    already ascending and `order_stat_kernel` reads it as a replicate's
+    sorted segment (one body: the bootstrap's own quantile and trimmed-mean
+    lines). The leave-one-out statistics come out in the sorted sample's
+    order; `bca_acceleration`'s sums read them in that order on every column.
+    One thread per cell; no fold."""
+    var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var n = Int(n_in)
+    var m = n - 1
+    if m < 1 or tid >= n * m:
+        return
+    var j = tid // m
+    var t = tid % m
+    var src = t if t < j else t + 1
+    rows.unsafe_store(tid, sorted_x.unsafe_load(src))
 
 
 def bca_acceleration(theta_jack: List[Float32], n: Int) raises -> Float32:
