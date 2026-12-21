@@ -376,8 +376,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
 # V3 (audit lane XG, wave 6): the slot gained `pending_fit` / `pending_prediction`; a new name, so no image built
 # with the V2 layout ever shares this store.
 # V4 (lane M-HDB, pass 3): the slot gained THE C FORM's fields (`owned` ... `notices`); a new name again.
-# V7 (lane w530-t16): the slot gained gen_min_span_tree's `mst_from` / `mst_to` / `mst_distance`; name and version
-# moved together.
+# V7 (lane w530-t16): the slot gained gen_min_span_tree's `mst_from` / `mst_to` / `mst_distance` / `mst_table`; name
+# and version moved together.
 comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV7", 7, "HDBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HdbscanMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
