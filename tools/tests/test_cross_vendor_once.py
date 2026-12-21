@@ -23,8 +23,9 @@ def test_plan_names_every_step_and_runs_nothing():
     r = _run("plan")
     assert r.returncode == 0
     for word in ("rehearse [--column cpu|gpu]", "prepare <commit> <worktree>", "train <commit>",
-                 "record <commit> --tag", "transformer", "cross=rehearsal", "tamper=yes"):
-        assert word in r.stdout
+                 "record <commit> --tag", "transformer", "cross=rehearsal", "tamper=yes", "--timeout S",
+                 "THE REQUIRED REHEARSAL IS --column gpu", "Apple GPU", "never sufficient"):
+        assert word in r.stdout, word
 
 
 def test_refusals_say_what_is_missing():
@@ -36,7 +37,21 @@ def test_refusals_say_what_is_missing():
     assert "--port is 1024 .." in _run("rehearse", "--port", "65533").stderr
     assert "--wait-min is a number" in _run("train", "HEAD", "--wait-min", "soon").stderr
     assert "--column is cpu or gpu" in _run("rehearse", "--column", "metal").stderr
+    assert "--timeout is a number of seconds" in _run("train", "HEAD", "--timeout", "1h").stderr
+    assert "--timeout is 60 seconds or more" in _run("rehearse", "--timeout", "5").stderr
+    assert "no commit nosuchcommit here" in _run("train", "nosuchcommit").stderr
     assert "plan | rehearse | prepare" in _run("rent").stderr
+
+
+def test_the_scripts_use_no_gnu_only_forms():
+    """The driver runs on the Mac (bash 3.2, BSD grep / sed / date), the job also there in a rehearsal: no GNU-only
+    grep word boundary or alternation in a basic pattern, no in-place sed, no GNU date or readlink forms, no `wait -n`
+    (bash 4.3)."""
+    for path in (DRIVER, JOB):
+        for n, line in enumerate(path.read_text().splitlines(), 1):
+            code = line.split("#", 1)[0] if not line.lstrip().startswith("#") else ""
+            for bad in ("\\b", "\\|", "sed -i", "date -d", "readlink -f", "wait -n", "declare -A", "mapfile", "${!"):
+                assert bad not in code, f"{path.name}:{n} uses {bad!r}: {line.strip()}"
 
 
 def test_nothing_runs_it_automatically():
@@ -87,9 +102,9 @@ def _fake_python(tmp_path, record):
 
 
 def _record(commit, status="PASS", form="cross-vendor", cases=("cross_vendor.transformer",
-                                                                 "distributed.uninterrupted_replay")):
+                                                                 "distributed.uninterrupted_replay"), first="MATCH"):
     return {"format": "mojolearn-cross-vendor-training/1", "form": form, "commit": commit, "status": status,
-            "cases": [{"case": c, "verdict": "MATCH"} for c in cases]}
+            "cases": [{"case": c, "verdict": first if i == 0 else "MATCH"} for i, c in enumerate(cases)]}
 
 
 def test_record_copies_only_a_passing_cross_vendor_record_of_the_commit(tmp_path):
@@ -108,6 +123,8 @@ def test_record_copies_only_a_passing_cross_vendor_record_of_the_commit(tmp_path
         r = _run("record", head, "--tag", "t",
                  env=_fake_python(tmp_path / "e", _record(head, cases=("distributed.uninterrupted_replay",))))
         assert r.returncode == 2 and "holds no transformer case" in r.stderr
+        r = _run("record", head, "--tag", "t", env=_fake_python(tmp_path / "n", _record(head, first="NOT_ON_COLUMN")))
+        assert r.returncode == 2 and "the transformer case is NOT_ON_COLUMN, not MATCH" in r.stderr
         assert before is None or target.read_bytes() == before, "a refused record changed the repository's"
         assert before is not None or not target.exists(), "a refused record was written"
         r = _run("record", head, "--tag", "t", env=_fake_python(tmp_path / "d", _record(head)))
@@ -133,4 +150,7 @@ def test_the_driver_and_the_job_name_the_same_cases_and_ports():
     assert 'CASES="0,1,2"' in driver and "NPORTS=6" in driver
     assert driver.count("XV_CASES=") >= 3   # the pod's roles, the droplet's roles, the rehearsal
     assert "XV_CASES:?" in job and "PORT + 2 * case_" in job
-    assert "trap close_all EXIT" in driver
+    assert "trap close_all EXIT" in driver and "trap stop_roles EXIT" in job
+    # both machines' roles get the same join timeout, and the droplet starts only once the pod runs its job
+    assert driver.count("XV_TIMEOUT=$xt") == 2
+    assert driver.index("runs: the droplet's roles start now") < driver.index("XV_ROLES=worker:1,reference:1")
