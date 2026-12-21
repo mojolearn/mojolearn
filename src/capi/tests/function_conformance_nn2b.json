@@ -61,14 +61,14 @@
     {
       "function": "cross_entropy",
       "fixture": "torch's cross_entropy of equal logits [[0, 0]] for target 0: log 2 = 0.6931471805599453 (the float32 loss widened: within 1e-6)",
-      "arrays": [{"key": "logits", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}, {"key": "targets", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}, {"key": "target", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
       "expect": [{"name": "loss", "values": [0.6931471805599453], "tolerance": 1e-06}]
     },
     {
       "function": "cross_entropy",
       "fixture": "bindings/training_cross_entropy_native_door.mojo:100 (reduction='none' with return_grad)",
       "values": [{"key": "reduction", "kind": "str", "text": "none"}, {"key": "return_grad", "kind": "bool", "integer": 1}],
-      "arrays": [{"key": "logits", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}, {"key": "targets", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}, {"key": "target", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
       "refusal": "NotImplementedError: cross_entropy reduction='none' has no backward"
     },
     {

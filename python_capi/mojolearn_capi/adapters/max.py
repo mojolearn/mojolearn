@@ -17,7 +17,8 @@ realized MAX ``Tensor``) as it is, and answer MAX buffers when its first array a
 - A buffer in host memory is read where it lies, without a copy. A buffer on a GPU given to an estimator or a
   function is first copied to host memory by MAX itself (``Buffer.to(CPU())``): one copy, made by MAX.
 - :func:`run` runs an imported program (``mojolearn.import_model``) on MAX buffers that are on the GPU Mojolearn runs
-  on, without a copy: the inputs are read on the device and the outputs are MAX buffers MAX allocates there.
+  on, without a trip through host memory: each input is copied once on the device into the program's input buffer,
+  and each output is copied once on the device into a MAX buffer MAX allocates there.
 - :func:`to_array` and :func:`to_buffer` convert explicitly: a MAX buffer to a NumPy array over the same memory (a
   GPU buffer copied to the host by MAX first), and a Mojolearn result to a host MAX buffer over the same memory.
 
@@ -106,7 +107,10 @@ _runtime._HOST_FORMS["max"] = _host_buffer
 
 
 def run(program, *buffers):
-    """Run an imported program on MAX buffers, on their accelerator, without a copy.
+    """Run an imported program on MAX buffers, on their accelerator, without a trip through host memory.
+
+    Each input is copied once on the device into the program's input buffer, and each output is copied once on the
+    device into the MAX buffer returned.
 
     Parameters
     ----------

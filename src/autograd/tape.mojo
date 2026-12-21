@@ -30,10 +30,13 @@ from autograd.loss_ops import (
     OP_LS_CE_FWD, OP_LS_CE_VJP, LS_MSE, LS_MAE, LS_HUBER,
     LS_BCE_LOGITS, ls_check_param,
 )
+from autograd.loss_ops import (
+    OP_LS_CE_KEPT_FWD, OP_LS_CE_KEPT_WFWD, OP_LS_CE_KEPT_VJP, OP_LS_CE_KEPT_WVJP, OP_LS_CE_KEPT_MEAN,
+)
 from autograd.data_ops import OP_AG_DROPOUT_FWD, OP_AG_DROPOUT_VJP, DROPOUT, dropout_args
 from std.memory import unsafe_memcmp
 from autograd.pass1_ops import OP_P1_SCE_VJP
-from autograd.composed_ops import OP_AGC_LINEAR_PAIR
+from autograd.composed_ops import OP_AGC_LINEAR_PAIR, OP_AGC_LINEAR_PAIR_T
 # session-ops-verify begin: the composed-model lane's runner sabotage switches only (off in every build)
 from autograd.session_ops_verify import (
     SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE, SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE_HOST,
@@ -57,6 +60,11 @@ from autograd.higher_ops import EXPAND, CLAMP, OP_HO_CLAMP_VJP
 
 comptime _INFERRED_REFUSAL = "tensor was computed in inference mode (no_grad) and has no graph: call record() and run the forward again to differentiate it"
 comptime _STALE_REFUSAL = "output depends on a tensor marked mutated after it was used: record the graph again"
+# Tape.cross_entropy_classes' reductions: autograd/losses.mojo REDUCTION_MEAN / _SUM / _NONE (losses imports the
+# tape, so the words are repeated here)
+comptime _CE_MEAN = 0
+comptime _CE_SUM = 1
+comptime _CE_NONE = 3
 
 # Lane ag-pass5-composed (2026-10-19, PASS5_IDEAS idea 5), default on:
 # PASS-THROUGH GRADIENTS ARE BORROWED, NOT COPIED. backward_from's seed
@@ -1023,6 +1031,21 @@ struct Tape(Movable):
         if self._recorded_live and i < len(self._grad_node):
             self._grad_node[i] = -1
 
+    def zero_gradient[E: Exec](mut self, mut ex: E, x: Tensor) raises:
+        """Set a differentiable leaf's gradient to zeros (torch's zero_grad(set_to_none=False), lane w601):
+        `gradient` reads the zeros and a backward that accumulates adds to them. One fill launch."""
+        var i = self._check(x)
+        if self._nodes[i].op != LEAF:
+            raise Error("zero_gradient takes a leaf tensor")
+        if self._nodes[i].inferred or not self._nodes[i].requires_grad:
+            return
+        self._nodes[i].grad = self._nodes[i].own_grad
+        _fill(ex, self._nodes[i].own_grad, self._nodes[i].rows * self._nodes[i].cols)
+        self._nodes[i].grad_ready = True
+        self._nodes[i].grad_preact = False
+        if self._recorded_live and i < len(self._grad_node):
+            self._grad_node[i] = -1
+
     def preactivation_gradient(self, x: Tensor) raises -> FP:
         """Return the gradient with respect to a linear output's pre-activation.
 
@@ -1718,7 +1741,7 @@ struct Tape(Movable):
 
     def linear[E: Exec](
         mut self, mut ex: E, x: Tensor, weight: Tensor, bias: Optional[Tensor] = None,
-        activation: Int = 0, l2: Float32 = 0, divisor: Float32 = 0,
+        activation: Int = 0, l2: Float32 = 0, divisor: Float32 = 0, weight_out_in: Bool = False,
     ) raises -> Tensor:
         """A dense layer, activation(x @ weight + bias), recorded as one node.
 
@@ -1727,7 +1750,8 @@ struct Tape(Movable):
 
         Args:
             x: The (rows, inputs) input.
-            weight: The (inputs, outputs) weights.
+            weight: The (inputs, outputs) weights ((outputs, inputs) with
+                weight_out_in).
             bias: An optional (1, outputs) bias.
             activation: 0 (none), RELU, SIGMOID, TANH or SOFTMAX from
                 autograd.ops.
@@ -1736,6 +1760,12 @@ struct Tape(Movable):
                 (x^T dZ + l2 * weight) / divisor and its bias gradient is
                 the column sum of dZ divided by `divisor` (dZ the gradient
                 with respect to the pre-activation). 0 leaves both unscaled.
+            weight_out_in: The weight is (outputs, inputs), torch's
+                F.linear layout: the result is x @ weight^T + bias, the
+                GEMM reading the weight through its strides (no copy, the
+                same k order and words as a dense (inputs, outputs) weight),
+                and the weight's gradient is dZ^T x, (outputs, inputs).
+                Not with l2 or divisor (lane w601, Session.linear).
 
         Returns:
             The (rows, outputs) activated output.
@@ -1745,7 +1775,7 @@ struct Tape(Movable):
             var h = tape.linear(ex, x, w1, b1, RELU)
             var logits = tape.linear(ex, h, w2, b2)
         """
-        return self._linear_to(ex, x, weight, bias, activation, l2, divisor, dummy_ptr(), False)
+        return self._linear_to(ex, x, weight, bias, activation, l2, divisor, dummy_ptr(), False, weight_out_in)
 
     def linear_into[E: Exec](
         mut self, mut ex: E, x: Tensor, weight: Tensor, bias: Optional[Tensor], activation: Int,
@@ -1758,11 +1788,11 @@ struct Tape(Movable):
         `weight` and `bias` with variable_into to have their gradients land
         in caller storage as well.
         """
-        return self._linear_to(ex, x, weight, bias, activation, l2, divisor, output, True)
+        return self._linear_to(ex, x, weight, bias, activation, l2, divisor, output, True, False)
 
     def _linear_to[E: Exec](
         mut self, mut ex: E, x: Tensor, weight: Tensor, bias: Optional[Tensor], activation: Int,
-        l2: Float32, divisor: Float32, into: FP, use_into: Bool,
+        l2: Float32, divisor: Float32, into: FP, use_into: Bool, weight_out_in: Bool,
     ) raises -> Tensor:
         # LAUNCHES PER DENSE LAYER (lane ag-fusion2, read from the code).
         # Hand-assembled MLP (sequence/mlp_fit.mojo, AUTOGRAD_MLP_OFF, deleted 2026-10-19):
@@ -1798,14 +1828,24 @@ struct Tape(Movable):
         var a = self._nodes[a_at]
         var w_at = self._use(ex, weight)
         var w = self._nodes[w_at]
-        if a.cols != w.rows:
+        # lane w601: torch's (outputs, inputs) weight is B(k, n) = W[n * inputs + k], read through
+        # the GEMM's strides (no copy, the dense form's k order and words); resolved once per call
+        var w_in = w.cols if weight_out_in else w.rows
+        if a.cols != w_in:
+            if weight_out_in:
+                raise Error("linear: input columns must equal weight columns (the weight is (outputs, inputs))")
             raise Error("linear: input columns must equal weight rows")
         var act = _linear_act(activation)
         if divisor < 0 or (l2 != 0 and not (divisor > 0)):
             raise Error("linear: divisor must be positive when l2 is set, and never negative")
+        if weight_out_in and (l2 != 0 or divisor != 0):
+            raise Error("linear: l2 and divisor take the (inputs, outputs) weight layout")
         var rows = a.rows
-        var cols = w.cols
+        var cols = w.rows if weight_out_in else w.cols
         var inner = a.cols
+        # the weight's B strides: (cols, 1) dense (inputs, outputs); (1, inner) for (outputs, inputs)
+        var wbk = 1 if weight_out_in else cols
+        var wbn = inner if weight_out_in else 1
         self._shape(rows, cols)
         var parents = List[Tensor]()
         parents.append(x)
@@ -1821,10 +1861,10 @@ struct Tape(Movable):
                 raise Error("linear: bias must have shape (1, outputs)")
             parents.append(bt)
             # the GEMM, its bias and (not softmax) its activation: one launch
-            _gemm_epi(ex, a.value, w.value, output, rows, cols, inner, inner, 1, cols, 1,
+            _gemm_epi(ex, a.value, w.value, output, rows, cols, inner, inner, 1, wbk, wbn,
                       EPI_BIAS_ACT, b.value, 0 if act == ACT_SOFTMAX else act, Float32(0.0), Float32(0.0))
         else:
-            _gemm(ex, output, a.value, w.value, rows, cols, inner, inner, 1, cols, 1)
+            _gemm(ex, output, a.value, w.value, rows, cols, inner, inner, 1, wbk, wbn)
             if act != ACT_IDENTITY and act != ACT_SOFTMAX:
                 var f = Args()
                 f.p0 = output
@@ -1842,6 +1882,8 @@ struct Tape(Movable):
         saved.i0 = act
         if bias:
             saved.i1 = 1
+        if weight_out_in:
+            saved.i2 = 1  # lane w601: the weight is (outputs, inputs); _linear_vjp reads it so
         saved.f0 = l2
         saved.f1 = divisor
         var shape = self._lead_shape(a_at, cols)  # rank-N metadata only
@@ -2076,6 +2118,84 @@ struct Tape(Movable):
             args.i2 = 1
         ex.launch[OP_LS_CE_FWD](args, a.rows)
         return self._record(ex, output, a.rows, 1, LOSS_CE, [logits, codes], Args())
+
+    def cross_entropy_classes[E: Exec](
+        mut self, mut ex: E, logits: Tensor, codes: Tensor, reduction: Int, has_ignore: Bool, ignore_index: Int,
+        weighted: Bool, weight: FP, code_flag: Int,
+    ) raises -> Tensor:
+        """torch.nn.functional.cross_entropy of logits (rows, classes) against class codes (rows, 1, float values)
+        with ignore_index and a per-class weight, as one fused node (lane w601a, 2026-12-22): THE ONE BODY of the
+        class-code cross-entropy of Session.cross_entropy, the top-level cross_entropy and a compiled model's loss.
+
+        A row whose code is `ignore_index` (given when `has_ignore`; a value outside [0, classes)) contributes a zero
+        loss and a zero gradient and is left out of the mean; `weighted`: `weight` holds the classes' weights
+        (executor words, read only, no gradient) and row t's loss is w[y_t] times its term, the mean divided by the
+        kept rows' weight sum (torch's weighted mean). `reduction`: 0 mean, 1 sum, 3 none (autograd/losses.mojo
+        REDUCTION_*: the (rows, 1) losses). Every row ignored (or kept rows of weight sum 0) gives the mean as the
+        quiet NaN word, as torch does, with +0.0 gradients on ignored rows. Any other code that is not a class
+        gives NaN and, with `code_flag` (a session's flag word, 0 for none), sets it (the deferred code check).
+
+        Launches: forward one row launch (two words a row: the loss and the kept weight), then for 'mean' one
+        fold of both halves (the same launches as the fold of the losses alone) and one one-thread step; backward
+        one row launch. With no weight and no ignored row the loss and the gradient are the words of
+        cross_entropy_rows then mean: the same row term, the same fold, the same factor identical_div(1, rows).
+        """
+        var a_at = self._use(ex, logits)
+        var a = self._nodes[a_at]
+        var b_at = self._use(ex, codes)
+        var b = self._nodes[b_at]
+        if b.rows != a.rows or b.cols != 1:
+            raise Error("cross-entropy codes must have shape (rows, 1)")
+        if b.requires_grad:
+            raise Error("cross-entropy codes cannot require a gradient")
+        if Int(a.value) == Int(b.value):
+            raise Error("cross-entropy logits and codes must be distinct tensors")
+        if reduction != _CE_MEAN and reduction != _CE_SUM and reduction != _CE_NONE:
+            raise Error("cross-entropy reduction must be mean (0), sum (1) or none (3)")
+        var rows = a.rows
+        var terms = self._alloc(ex, 2 * rows)
+        var args = Args()
+        args.p0 = a.value
+        args.p1 = b.value
+        args.p2 = terms
+        args.i1 = a.cols
+        args.i5 = rows
+        if has_ignore:
+            args.i3 = ignore_index
+            args.i4 = 1
+        if code_flag != 0:
+            args.p3 = FP(unsafe_from_address=code_flag)
+            args.i2 = 1
+        var saved = Args()
+        # i7 = 1 marks this form of LOSS_CE (the kept rows); i0 the upstream's form of row_ops ce_kept_row_scale
+        saved.i7 = 1
+        if weighted:
+            args.p4 = weight
+            saved.p0 = weight
+            saved.i1 = 1
+            ex.launch[OP_LS_CE_KEPT_WFWD](args, rows)
+        else:
+            ex.launch[OP_LS_CE_KEPT_FWD](args, rows)
+        if reduction == _CE_NONE:
+            saved.i0 = 0
+            return self._record(ex, terms, rows, 1, LOSS_CE, [logits, codes], saved)
+        var output = self._alloc(ex, 1)
+        if reduction == _CE_SUM:
+            saved.i0 = 1
+            self._fold(ex, output, terms, rows, 1, AXIS_ALL, Float32(1))
+            return self._record(ex, output, 1, 1, LOSS_CE, [logits, codes], saved)
+        # 'mean': the losses and the kept weights, a (2, rows) source folded along its columns in one fold
+        var sums = self._alloc(ex, 2)
+        self._fold(ex, sums, terms, 2, rows, AXIS_COLS, Float32(1))
+        var inv = self._alloc(ex, 1)
+        var m = Args()
+        m.p0 = sums
+        m.p1 = output
+        m.p2 = inv
+        ex.launch[OP_LS_CE_KEPT_MEAN](m, 1)
+        saved.i0 = 2
+        saved.p1 = inv
+        return self._record(ex, output, 1, 1, LOSS_CE, [logits, codes], saved)
 
     def softmax_cross_entropy[E: Exec](mut self, mut ex: E, logits: Tensor, codes: Tensor) raises -> Tensor:
         """Mean softmax cross-entropy of logits (rows, classes) against class
@@ -2437,7 +2557,12 @@ struct Tape(Movable):
         var fi = x.cols
         var fo = n.cols
         var divisor = n.saved.f1
-        if edge == 1:
+        # lane w601: a node whose weight is (outputs, inputs) (torch's layout; never with l2 or a
+        # divisor) takes dW = dz^T x into that layout and dX = dz W with W read densely
+        var out_in = n.saved.i2 == 1
+        if edge == 1 and out_in:
+            _gemm(ex, dst, dz, x.value, fo, fi, rows, 1, fo, fi, 1)
+        elif edge == 1:
             # dW = x^T dz (+ l2 W) / divisor
             if divisor > 0:
                 # (fuse_db: + db = colsum(dz) / divisor from the same launch)
@@ -2475,13 +2600,17 @@ struct Tape(Movable):
             # and x's gradient holds its pre-activation gradient: the hand
             # path's EPI_ACT_BWD (act' read from x's output values).
             var x_act = x.saved.i0
+            # W^T(k, n) = W(n, k) of a dense (inputs, outputs) W: strides (1, fo); a dense
+            # (outputs, inputs) W is read as it lies: (fi, 1)
+            var wbk = fi if out_in else 1
+            var wbn = 1 if out_in else fo
             if first and consumers[xi] == 1 and x.op == LINEAR and x_act != ACT_SOFTMAX:
-                _gemm_epi(ex, dz, w.value, dst, rows, fi, fo, fo, 1, 1, fo,
+                _gemm_epi(ex, dz, w.value, dst, rows, fi, fo, fo, 1, wbk, wbn,
                           EPI_ACT_BWD, x.value, x_act, Float32(0.0), Float32(0.0))
                 if x_act != ACT_IDENTITY:
                     self._nodes[xi].grad_preact = True
             else:
-                _gemm(ex, dst, dz, w.value, rows, fi, fo, fo, 1, 1, fo)
+                _gemm(ex, dst, dz, w.value, rows, fi, fo, fo, 1, wbk, wbn)
 
     def _borrows(self, p: _Node) -> Bool:
         """AUTOGRAD_GRAD_ALIAS: whether node p may take a pass-through
@@ -2521,6 +2650,9 @@ struct Tape(Movable):
         var db = False
         var alpha = Float32(0.0)
         var divisor = Float32(0.0)
+        # lane w601a: torch's (outputs, inputs) weight (Session.linear, multihead_attention) pairs too: its dX reads
+        # W through the strides (fi, 1) and its dW is dz^T x; the words are _linear_vjp's (one compare a node)
+        var out_in = n.op == LINEAR and n.saved.i2 == 1
         if n.op == LINEAR:
             var xa = x.saved.i0
             # _linear_vjp edge 0's epilogue rule
@@ -2561,7 +2693,10 @@ struct Tape(Movable):
             a.p5 = contributions[2]
             a.i6 = 1
             threads += fo
-        ex.launch[OP_AGC_LINEAR_PAIR](a, threads)
+        if out_in:
+            ex.launch[OP_AGC_LINEAR_PAIR_T](a, threads)
+        else:
+            ex.launch[OP_AGC_LINEAR_PAIR](a, threads)
         if dx_epi != 0 and x_act != ACT_IDENTITY:
             self._nodes[xi].grad_preact = True
         paired[0] = True
@@ -2902,7 +3037,18 @@ struct Tape(Movable):
                         a.p2 = n.grad
                         a.p3 = contribution
                         a.i1 = p.cols
-                        ex.launch[OP_LS_CE_VJP](a, p.rows)
+                        if n.saved.i7 == 1:
+                            # cross_entropy_classes (one compare of a saved word per node and backward): the kept
+                            # rows' (softmax - onehot) * g in one launch, +0.0 on ignored rows
+                            a.p4 = n.saved.p0
+                            a.p5 = n.saved.p1
+                            a.i7 = n.saved.i0
+                            if n.saved.i1 == 1:
+                                ex.launch[OP_LS_CE_KEPT_WVJP](a, p.rows)
+                            else:
+                                ex.launch[OP_LS_CE_KEPT_VJP](a, p.rows)
+                        else:
+                            ex.launch[OP_LS_CE_VJP](a, p.rows)
                     elif n.op == LOSS_SCE:
                         # the logits only (edge 0), in one launch: the mean's
                         # factor rides in the row body (autograd/pass1_ops.mojo)

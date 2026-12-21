@@ -6,7 +6,8 @@ Each is imported by name and needs its framework installed; importing ``mojolear
 
 - ``adapters.anndata``: AnnData objects with Scanpy's and Squidpy's function and slot names (``pp``, ``tl``, ``gr``).
 - ``adapters.mudata``: MuData objects, one modality at a time or on the joint slots.
-- ``adapters.max``: MAX ``Buffer`` objects in and out, without a copy where the memory allows it.
+- ``adapters.max``: MAX ``Buffer`` objects in and out: a host buffer read where it lies, a GPU buffer copied to the
+  host once by MAX for an estimator, and copied once on the device (no host trip) for an imported program's run.
 - ``adapters.torch``: names the Torch entry points (tensors are accepted by every estimator directly).
 
 They compute and decide nothing: every default, keyword mapping, input choice, refusal and output key comes from

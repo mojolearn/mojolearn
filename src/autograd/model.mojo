@@ -2291,6 +2291,17 @@ def model_loss[E: Exec](
     if cfg.loss == LOSS_CROSS_ENTROPY:
         if _fused_codes(cfg):
             # target holds the (B, 1) codes as float values
+            if cfg.masked or len(cfg.class_weight) > 0:
+                # lane w600a (merging w601a): ignore_index (its class dropped, its rows' codes -1:
+                # autograd/nn_losses3.mojo nn_ignore_class_drop) and / or compile(weight=) (one weight a class of
+                # classes_, the ignored label no class, so no entry to drop): THE ONE class-code cross-entropy body,
+                # torch's weighted mean over the kept targets (NaN when their weights sum to 0). One length test a
+                # call for every other fit; the default keeps softmax_cross_entropy (the same row body, one launch
+                # fewer)
+                var weighted = len(cfg.class_weight) > 0
+                var wp = FP(unsafe_from_address=cfg.class_weight_dev) if weighted else dummy_ptr()
+                return tape.cross_entropy_classes(ex, pred, target, 1 if cfg.reduction == REDUCTION_SUM else 0, True,
+                                                  -1, weighted, wp, 0)
             if cfg.reduction == REDUCTION_SUM:
                 return cross_entropy(tape, ex, pred, target, REDUCTION_SUM)
             return tape.softmax_cross_entropy(ex, pred, target)
@@ -3561,8 +3572,10 @@ def _model_fit_state[
             raise Error("ValueError: Sequential.fit: compile(weight=) holds " + String(len(cfg.class_weight))
                         + " weights; the model scores " + String(spec.out_features()) + " classes (one weight a "
                         + "class, as torch's weight)")
-    if cfg.masked or weighted:
-        cfg.loss = LOSS_NLL_IGNORE if cfg.loss == LOSS_NLL else LOSS_CE_IGNORE
+    # lane w600a (merging w601a): cross_entropy keeps its code and its class-code target, and model_loss runs the ONE
+    # class-code body (Tape.cross_entropy_classes) for a masked or weighted fit; nll's masked form is its own code
+    if (cfg.masked or weighted) and cfg.loss == LOSS_NLL:
+        cfg.loss = LOSS_NLL_IGNORE
     var cw_dev = dummy_ptr()
     if weighted:
         # uploaded ONCE a fit (the executor's words; host or device), read by every batch's loss in place

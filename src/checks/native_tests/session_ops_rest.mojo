@@ -224,12 +224,13 @@ def _case(which: Int) raises -> _Case:
         c.add(normal(10, 105), xd^, _K_TRAIN)
         return c^
     if which == 6:
-        # self-attention, E 4, 2 heads, causal, biases: [x, x, in_proj (4, 12), out_proj (4, 4), b_in 12, b_out 4]
+        # self-attention, E 4, 2 heads, causal, biases: [x, x, in_proj (12, 4), out_proj (4, 4), b_in 12, b_out 4]
+        # (torch's layouts, which the Session takes; the Sequential side gets their transposes, _t)
         var c = _Case("multihead_attention self causal", SOR_MHA, False)
         var xd: List[Int] = [2, 3, 4]
         c.add(normal(24, 106), xd^, _K_TRAIN)
         c.add(List[Float32](), List[Int](), _K_SAME0)
-        var wi: List[Int] = [4, 12]
+        var wi: List[Int] = [12, 4]
         var wo: List[Int] = [4, 4]
         var bi: List[Int] = [12, 1]
         var bo: List[Int] = [4, 1]
@@ -240,14 +241,15 @@ def _case(which: Int) raises -> _Case:
         c.admit = which   # num_heads 2, is_causal, no dropout, training False (_admitted)
         return c^
     if which == 7:
-        # cross-attention, kdim 6, key_lengths [5, 3]: [x, m, Wq, [Wk | Wv], out_proj, bq, [bk | bv], b_out, lengths]
+        # cross-attention, kdim 6, key_lengths [5, 3]: [x, m, Wq, [Wk; Wv] (8, 6), out_proj, bq, [bk | bv], b_out,
+        # lengths] (torch's layouts; the Sequential side gets their transposes, _t)
         var c = _Case("multihead_attention cross key_lengths", SOR_MHA, False)
         var xd: List[Int] = [2, 3, 4]
         var md: List[Int] = [2, 5, 6]
         c.add(normal(24, 107), xd^, _K_TRAIN)
         c.add(normal(60, 207), md^, _K_TRAIN)
         var wq: List[Int] = [4, 4]
-        var wkv: List[Int] = [6, 8]
+        var wkv: List[Int] = [8, 6]
         var wo: List[Int] = [4, 4]
         var bq: List[Int] = [4, 1]
         var bkv: List[Int] = [8, 1]
@@ -571,6 +573,16 @@ def _slice(a: List[Float32], start: Int, n: Int) -> List[Float32]:
     return out^
 
 
+def _t(a: List[Float32], rows: Int, cols: Int) -> List[Float32]:
+    """The (cols, rows) transpose of the row-major (rows, cols) `a` (lane w601: Session.multihead_attention takes
+    torch's (out, in) weights, Sequential's layer the (in, out) ones; a weight and its gradient move between them)."""
+    var out = List[Float32](capacity=rows * cols)
+    for c in range(cols):  # small-loop(fixture)
+        for r in range(rows):  # small-loop(fixture)
+            out.append(a[r * cols + c])
+    return out^
+
+
 def _seeded_backward[E: Exec](mut tape: Tape, mut ex: E, y: Tensor, seed: List[Float32]) raises:
     var r = tape.rows(y)
     var cols = tape.cols(y)
@@ -663,16 +675,17 @@ def _tape_run[E: Exec](mut ex: E, which: Int, c: _Case, seed: List[Float32]) rai
         var wo: List[Float32]
         var b_in: List[Float32]
         var bo: List[Float32]
+        # the case's weights are torch's (out, in) (the Session's); Sequential's params_ hold the (in, out) ones
         if self_attn:
-            w_in = ins[2].v.copy()
-            wo = ins[3].v.copy()
+            w_in = _t(ins[2].v, 12, 4)
+            wo = _t(ins[3].v, 4, 4)
             b_in = ins[4].v.copy()
             bo = ins[5].v.copy()
         else:
             m = _leaf(tape, ex, ins[1].v, ins[1].dims, True)
             ms = _nd(tape, ex, m, ins[1].dims)
-            w_in = _concat(ins[2].v, ins[3].v)
-            wo = ins[4].v.copy()
+            w_in = _concat(_t(ins[2].v, 4, 4), _t(ins[3].v, 8, 6))
+            wo = _t(ins[4].v, 4, 4)
             b_in = _concat(ins[5].v, ins[6].v)
             bo = ins[7].v.copy()
         var pv = _concat(_concat(_concat(w_in, wo), b_in), bo)
@@ -694,16 +707,27 @@ def _tape_run[E: Exec](mut ex: E, which: Int, c: _Case, seed: List[Float32]) rai
         r.grads.append(tape.gradients(ex, x))
         var gw = _download(ex, Gr, nP)
         var at = 0
+        # each weight's gradient back in torch's (out, in) layout: the (in, out) one's transpose
         if self_attn:
             var sizes: List[Int] = [48, 16, 12, 4]
+            var in_rows: List[Int] = [4, 4, 0, 0]
             for k in range(4):  # small-loop(4 parameters)
-                r.grads.append(_slice(gw, at, sizes[k]))
+                var g = _slice(gw, at, sizes[k])
+                if in_rows[k] > 0:
+                    r.grads.append(_t(g, in_rows[k], sizes[k] // in_rows[k]))
+                else:
+                    r.grads.append(g^)
                 at += sizes[k]
         else:
             r.grads.append(tape.gradients(ex, m))
             var sizes: List[Int] = [16, 48, 16, 4, 8, 4]
+            var in_rows: List[Int] = [4, 6, 4, 0, 0, 0]
             for k in range(6):  # small-loop(6 parameters)
-                r.grads.append(_slice(gw, at, sizes[k]))
+                var g = _slice(gw, at, sizes[k])
+                if in_rows[k] > 0:
+                    r.grads.append(_t(g, in_rows[k], sizes[k] // in_rows[k]))
+                else:
+                    r.grads.append(g^)
                 at += sizes[k]
             ex.free(lbuf)
         ex.free(P)

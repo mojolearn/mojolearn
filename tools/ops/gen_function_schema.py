@@ -366,7 +366,7 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # (FunctionOutputSpec.one_item_itself)
                "one_item_itself",
                # lane old-python-core: {"name": <class>, "fields": [names]}: a fixed-length output as Python's named
-               # tuple of floats (resample.bootstrap's confidence_interval: scipy's ConfidenceInterval(low, high), as
+               # tuple of floats (stats.bootstrap's confidence_interval: scipy's ConfidenceInterval(low, high), as
                # the old bindings/mojolearn/resample.py:65)
                "python_namedtuple",
                # lane wiring-core (G18 W4): the member family (a MEMBER_FAMILY_ suffix) of the state handle a scalar I64

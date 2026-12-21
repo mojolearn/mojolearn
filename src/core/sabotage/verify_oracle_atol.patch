@@ -1,12 +1,11 @@
 diff --git a/core/verify_run.mojo b/core/verify_run.mojo
 --- a/core/verify_run.mojo
 +++ b/core/verify_run.mojo
-@@ -2287,7 +2287,7 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
-                 want = _moved(want, tol)
-             # lane verify-in-core round 3 (sub-lane P3; sub-lane C3's ask): an oracle may state -inf / inf (an exact
-             # match: inf - inf is NaN), and a NaN answer never passes (NaN > atol was False: it passed)
--            if got != want and not (abs(got - want) <= tol):
-+            if not (abs(got - want) < tol):  # SABOTAGE faults-verify-oracle-atol (lane core-verify-commands, 2026-12-07; recut by lane verify-in-core round 3, and for `_leading_check` on 2026-12-14): the oracle's comparison exclusive and the exact-match pass gone (an exact answer refused)
+@@ -2697,6 +2697,6 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
+             # lane w601a: a NaN expectation (the lane's "nan", written as its word) passes only against a NaN answer
+             var nan_ok = isnan(want) and isnan(got)
+-            if not nan_ok and got != want and not (abs(got - want) <= tol):
++            if not (abs(got - want) < tol):  # SABOTAGE faults-verify-oracle-atol (lane core-verify-commands, 2026-12-07; recut by lane verify-in-core round 3, for `_leading_check` on 2026-12-14, and by lane w601a on 2026-12-22): the oracle's comparison exclusive and the exact-match pass gone (an exact answer refused)
                  raise Error("ValueError: " + _WORDS + lane.name + ": its answer '" + fields[k].name + "'[" + String(i)
                      + "] is " + String(got) + ", the oracle says " + String(want) + " (atol " + String(tol) + ")")
          _ = len(fields[k].data)  # read through `p` above

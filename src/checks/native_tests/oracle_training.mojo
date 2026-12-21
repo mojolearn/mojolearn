@@ -17,7 +17,8 @@ Each case calls the RUN the CPU door hands its admitted words to:
 - an optimizer: training/host/optimizer_public_host.mojo `public_step_host` (the CPU kernels' `step`), STEPS times
   over caller-owned tensors and host state arrays, as `opt.step(grads, max_norm)`;
 - `clip_grad_norm_`: `public_clip_host`;
-- `cross_entropy`: training/mojolearn_training_host_impl.mojo `ce_loss_host_into` (the CPU entry the door calls);
+- `cross_entropy`: autograd/ce_classes_call.mojo `ce_classes_call` on the host executor (the one cross-entropy body
+  the CPU column's entry runs, Session.cross_entropy's; lane w601a);
 - the primitives: training/host/native_primitive_dispatch.mojo `host_primitive_operation` (the CPU provider table,
   operations 0, 1, 2, 3, 4, 5, 9, 11).
 The fixture words are gen_training.py's (its docstring). The files are independent units across the host cores
@@ -36,7 +37,8 @@ from training.optimizer_schedule_plan import (
 )
 from training.optimizer_public_common import PublicStep, OptHyper
 from training.host.optimizer_public_host import public_step_host, public_clip_host
-from training.mojolearn_training_host_impl import ce_loss_host_into
+from autograd.ce_classes_call import ce_classes_call
+from sequence.exec import HostExec
 from training.host.native_primitive_dispatch import host_primitive_operation
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -207,15 +209,21 @@ def _ce(c: OracleCase) raises -> List[List[Float64]]:
     var loss = _zeros(1)
     var rows = _zeros(n)
     var dl = _zeros(n * vocab if want != 0 else 1)
-    var rp = Optional[_F32P]()
-    if reduction == 0:
-        rp = _F32P(unsafe_from_address=Int(rows.unsafe_ptr()))
-    _ = ce_loss_host_into(_F32P(unsafe_from_address=Int(loss.unsafe_ptr())), rp,
-                          _F32P(unsafe_from_address=Int(dl.unsafe_ptr())), Int(logits.unsafe_ptr()),
-                          Int(targets.unsafe_ptr()), n, vocab, c.word("IGNORE", -100), reduction,
-                          c.word("NUM_ITEMS", 0), want, Float32(c.real("SMOOTH", 0.0)))
+    # lane w601a: the endpoint's ONE BODY (autograd/ce_classes_call.mojo, what training/fn_entry_nn2b.mojo
+    # _cross_entropy runs on the CPU column; was the primitive table's ce_loss_host_into); WEIGHTED cases carry the
+    # class weights as their third input. The fixture's reduction words 0 none, 1 sum, 2 mean; the body's 3, 1, 0.
+    var weights = List[Float32]()
+    if c.word("WEIGHTED", 0) != 0:
+        weights = c.ins[2].words.copy()
+    var body_reduction = 3 if reduction == 0 else (1 if reduction == 1 else 0)
+    var host = HostExec()
+    ce_classes_call(host, Int(logits.unsafe_ptr()), Int(targets.unsafe_ptr()),
+                    Int(weights.unsafe_ptr()) if len(weights) > 0 else 0, n, vocab, c.word("IGNORE", -100),
+                    body_reduction, c.word("NUM_ITEMS", 0), Float32(c.real("SMOOTH", 0.0)), want != 0,
+                    Int(loss.unsafe_ptr()), Int(rows.unsafe_ptr()), Int(dl.unsafe_ptr()))
     _ = len(logits)
     _ = len(targets)
+    _ = len(weights)
     var res = List[List[Float64]]()
     res.append(widen(loss))
     res.append(widen(rows))

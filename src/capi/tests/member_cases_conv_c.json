@@ -7441,7 +7441,7 @@
      ],
      "arrays": [
       {
-       "key": "logits",
+       "key": "input",
        "dtype": "F32",
        "shape": [
         2,
@@ -7455,7 +7455,7 @@
        ]
       },
       {
-       "key": "targets",
+       "key": "target",
        "dtype": "I32",
        "shape": [
         2
@@ -7481,7 +7481,7 @@
      ],
      "arrays": [
       {
-       "key": "logits",
+       "key": "input",
        "dtype": "F32",
        "shape": [
         2,
@@ -7495,7 +7495,7 @@
        ]
       },
       {
-       "key": "targets",
+       "key": "target",
        "dtype": "I32",
        "shape": [
         2
@@ -7521,7 +7521,7 @@
      ],
      "arrays": [
       {
-       "key": "logits",
+       "key": "input",
        "dtype": "F32",
        "shape": [
         2,
@@ -7535,7 +7535,7 @@
        ]
       },
       {
-       "key": "targets",
+       "key": "target",
        "dtype": "I32",
        "shape": [
         2
@@ -7561,7 +7561,7 @@
      ],
      "arrays": [
       {
-       "key": "logits",
+       "key": "input",
        "dtype": "F32",
        "shape": [
         2,
@@ -7575,7 +7575,7 @@
        ]
       },
       {
-       "key": "targets",
+       "key": "target",
        "dtype": "I32",
        "shape": [
         2
@@ -34964,10 +34964,10 @@
   },
   {
    "name": "fn444_bootstrap_paired_columns_another_construction",
-   "fixture": "test_parity_resample_c6.py:37-49 (archive) test_paired_true_on_two_columns_is_another_construction: bootstrap((x, y), statistic='diff_means', paired=False, n_resamples=3000, random_state=4) and bootstrap(stack([x[:450], y], 1), statistic='diff_means', n_resamples=3000, random_state=4) give different distributions. The old x (700, gamma) and y (450, normal) were numpy draws: here period-7 tiles (x of 0.8 .. 4.1, y of -2.25 .. 3.0), so the stacked columns are the interleaved period-14 tile of the same values; the two samples of the unpaired call are two 'data' arrays (function_conformance_parity_resample.json's form) (checks-fn 444)",
+   "fixture": "test_parity_resample_c6.py:37-49 (archive) test_paired_true_on_two_columns_is_another_construction: bootstrap((x, y), statistic='diff_means', paired=False, n_resamples=3000, random_state=4) and bootstrap(stack([x[:450], y], 1), statistic='diff_means', n_resamples=3000, random_state=4) give different distributions. The old x (700, gamma) and y (450, normal) were numpy draws: here period-7 tiles (x of 0.8 .. 4.1, y of -2.25 .. 3.0); the two samples of the unpaired call are two 'data' arrays (function_conformance_parity_resample.json's form) (checks-fn 444). Lane w602 (T2): stats.bootstrap in SciPy's form: the paired call is data = (x[:450], y) with paired=True (the entry stacks the pairs; was one (450, 2) array), rng for random_state, the field bootstrap_distribution",
    "calls": [
     {
-     "function": "resample.bootstrap",
+     "function": "stats.bootstrap",
      "as": "$u",
      "values": [
       {
@@ -34986,7 +34986,7 @@
        "integer": 3000
       },
       {
-       "key": "random_state",
+       "key": "rng",
        "kind": "int",
        "integer": 4
       }
@@ -35033,7 +35033,7 @@
      ]
     },
     {
-     "function": "resample.bootstrap",
+     "function": "stats.bootstrap",
      "values": [
       {
        "key": "statistic",
@@ -35041,12 +35041,17 @@
        "text": "diff_means"
       },
       {
+       "key": "paired",
+       "kind": "bool",
+       "integer": 1
+      },
+      {
        "key": "n_resamples",
        "kind": "int",
        "integer": 3000
       },
       {
-       "key": "random_state",
+       "key": "rng",
        "kind": "int",
        "integer": 4
       }
@@ -35056,25 +35061,36 @@
        "key": "data",
        "dtype": "F32",
        "shape": [
-        450,
-        2
+        450
        ],
        "fill": {
         "rule": "tile",
         "values": [
          0.8,
-         1.5,
          2.6,
-         -2.25,
          1.3,
-         3.0,
          4.1,
-         0.5,
          0.4,
-         -0.75,
          1.9,
+         3.2
+        ]
+       }
+      },
+      {
+       "key": "data",
+       "dtype": "F32",
+       "shape": [
+        450
+       ],
+       "fill": {
+        "rule": "tile",
+        "values": [
+         1.5,
+         -2.25,
+         3.0,
+         0.5,
+         -0.75,
          2.5,
-         3.2,
          1.0
         ]
        }
@@ -35082,8 +35098,8 @@
      ],
      "expect": [
       {
-       "of": "distribution",
-       "differs_from": "$u.distribution"
+       "of": "bootstrap_distribution",
+       "differs_from": "$u.bootstrap_distribution"
       }
      ]
     }
@@ -41145,7 +41161,7 @@
      ],
      "arrays": [
       {
-       "key": "logits",
+       "key": "input",
        "dtype": "F32",
        "shape": [
         4,
@@ -41167,7 +41183,7 @@
        ]
       },
       {
-       "key": "targets",
+       "key": "target",
        "dtype": "I32",
        "shape": [
         4
@@ -41206,7 +41222,7 @@
      ],
      "arrays": [
       {
-       "key": "logits",
+       "key": "input",
        "dtype": "F32",
        "shape": [
         4,
@@ -41228,7 +41244,7 @@
        ]
       },
       {
-       "key": "targets",
+       "key": "target",
        "dtype": "I32",
        "shape": [
         4
@@ -41276,7 +41292,7 @@
      ],
      "arrays": [
       {
-       "key": "logits",
+       "key": "input",
        "dtype": "F32",
        "shape": [
         4,
@@ -41298,7 +41314,7 @@
        ]
       },
       {
-       "key": "targets",
+       "key": "target",
        "dtype": "I32",
        "shape": [
         4
@@ -41349,7 +41365,7 @@
      ],
      "arrays": [
       {
-       "key": "logits",
+       "key": "input",
        "dtype": "F32",
        "shape": [
         4,
@@ -41371,7 +41387,7 @@
        ]
       },
       {
-       "key": "targets",
+       "key": "target",
        "dtype": "I32",
        "shape": [
         4
@@ -41410,7 +41426,7 @@
      ],
      "arrays": [
       {
-       "key": "logits",
+       "key": "input",
        "dtype": "F32",
        "shape": [
         4,
@@ -41432,7 +41448,7 @@
        ]
       },
       {
-       "key": "targets",
+       "key": "target",
        "dtype": "I32",
        "shape": [
         4
@@ -41479,7 +41495,7 @@
      ],
      "arrays": [
       {
-       "key": "logits",
+       "key": "input",
        "dtype": "F32",
        "shape": [
         4,
@@ -41501,7 +41517,7 @@
        ]
       },
       {
-       "key": "targets",
+       "key": "target",
        "dtype": "I32",
        "shape": [
         4

@@ -178,7 +178,6 @@ from resample.resample_statistics import (
     MC_F_CONST,
     MC_F_PRODUCT,
     MC_F_SUM,
-    RESAMPLE_MAX_SORT_CELLS,
     STAT_DIFF_MEANS,
     STAT_MEAN,
     STAT_PEARSON,
@@ -186,6 +185,8 @@ from resample.resample_statistics import (
     STAT_STD,
     STAT_TRIMMED_MEAN,
     _mean_of_sum,
+    exact_partition_count,
+    exact_sign_count,
     mc_closed_form,
     perm_select_stat_kernel,
     quantile_position,
@@ -786,12 +787,15 @@ def check_resample_refusals() raises:
     except e:
         named += 1
 
-    # (7) BCa for a statistic with no jackknife arm (DEVIATION 1699).
+    # (7) BCa whose leave-one-out samples are too short for the statistic (lane w602, T2: every statistic has a
+    #     jackknife arm since 'BCa' became the default method, so what is refused is std's two observations: each
+    #     leave-one-out sample of one value has no ddof=1 deviation).
+    var two_values: List[Float32] = [Float32(1.0), Float32(2.0)]
     try:
         var _r5 = bootstrap_host(
-            x, n, d, STAT_QUANTILE, 16, CHECK_SEED, METHOD_BCA
+            two_values, 2, 1, STAT_STD, 16, CHECK_SEED, METHOD_BCA
         )
-        missed += "BCa-quantile "
+        missed += "BCa-std-two "
     except e:
         named += 1
 
@@ -814,20 +818,9 @@ def check_resample_refusals() raises:
     except e:
         named += 1
 
-    # (10) the sort-path ceiling.
-    try:
-        var _r8 = bootstrap_host(
-            x,
-            n,
-            d,
-            STAT_QUANTILE,
-            RESAMPLE_MAX_SORT_CELLS,
-            CHECK_SEED,
-            METHOD_PERCENTILE,
-        )
-        missed += "sort-cells "
-    except e:
-        named += 1
+    # (10) (lane w602a, T2: deleted. The sort path's n_resamples * n ceiling is gone: the replicates are sorted in
+    # chunks of at most RESAMPLE_MAX_SORT_CELLS // n (estimator.mojo `_bootstrap_theta`), so this call now RUNS; the
+    # ceiling left is one replicate of n > RESAMPLE_MAX_SORT_CELLS values, a 4M-value sample too large for a check.)
 
     # (11) trimmed_mean cutting everything.
     try:
@@ -885,7 +878,7 @@ def check_resample_refusals() raises:
         + "]: "
         + String(named)
         + " refusals by name (n_resamples 0 and negative, unknown"
-        " method/statistic/alternative, inf and NaN in the sample, BCa for an order statistic in"
+        " method/statistic/alternative, inf and NaN in the sample, BCa of std over two observations in"
         " BOTH modes, a column the sample lacks, confidence_level at 1,"
         " the sort ceiling, a trim that cuts everything,"
         " pearson under the independent null, an"
@@ -2232,6 +2225,58 @@ def check_jackknife_and_bca() raises:
     )
 
 
+def check_exact_counts() raises:
+    """SciPy's exact-test decision (`n_resamples >= n_max`, scipy/stats/_resampling.py `_calculate_null_both`,
+    `_calculate_null_pairings`) as the entry computes it ONCE per call (lane w602a, T2): `exact_partition_count`
+    and `exact_sign_count` return n_max when it is at most the cap and 0 otherwise, and they SATURATE: a count that
+    would pass 2^62 (or whose unranking would) answers 0 (sampled), never a wrapped small number that would start an
+    astronomical enumeration. Worked by hand: C(5, 2) = 10, C(4, 2) = 6, C(10, 5) = 252, C(50, 25) =
+    126410606437752; C(64, 32) = 1832624140942590534 is below 2^62 but its unranking product C * 64 is not; C(200,
+    100) ~ 9.05e58 passes any Int64."""
+    var cases: List[Int] = [
+        # n_pooled, n_x, cap, expected
+        5, 2, 9999, 10,
+        5, 2, 10, 10,
+        5, 2, 9, 0,
+        4, 2, 6, 6,
+        4, 2, 5, 0,
+        10, 5, 252, 252,
+        10, 5, 251, 0,
+        10, 3, 9999, 120,
+        50, 25, 1 << 62, 126410606437752,
+        64, 32, 1 << 62, 0,
+        200, 100, 9999, 0,
+        200, 100, 1 << 62, 0,
+        3000, 1500, 1 << 62, 0,
+    ]
+    for k in range(len(cases) // 4):  # small-loop(the hand-worked cases)
+        var got = exact_partition_count(cases[4 * k], cases[4 * k + 1], cases[4 * k + 2])
+        if got != cases[4 * k + 3]:
+            raise Error(
+                "check_exact_counts: exact_partition_count(" + String(cases[4 * k]) + ", " + String(cases[4 * k + 1])
+                + ", " + String(cases[4 * k + 2]) + ") = " + String(got) + ", expected " + String(cases[4 * k + 3])
+            )
+    var signs: List[Int] = [
+        # n, cap, expected (2**n, SciPy's factorial(2)**n)
+        3, 8, 8,
+        3, 7, 0,
+        13, 9999, 8192,
+        13, 8191, 0,
+        14, 9999, 0,
+        62, 1 << 62, 1 << 62,
+        63, 1 << 62, 0,
+        64, 1 << 62, 0,
+        1000, 1 << 62, 0,
+    ]
+    for k in range(len(signs) // 3):  # small-loop(the hand-worked cases)
+        var got2 = exact_sign_count(signs[3 * k], signs[3 * k + 1])
+        if got2 != signs[3 * k + 2]:
+            raise Error(
+                "check_exact_counts: exact_sign_count(" + String(signs[3 * k]) + ", " + String(signs[3 * k + 1])
+                + ") = " + String(got2) + ", expected " + String(signs[3 * k + 2])
+            )
+
+
 def check_bca_interval() raises:
     """DEVIATION 1699's endpoints, closed by DEVIATION 5410, against a
     HAND-WORKED example and two properties.
@@ -2840,6 +2885,7 @@ def run_checks() raises:  # lane w50-core: was main(); its TestSuite entry is ch
     check_monte_carlo_vs_closed_form()
     check_jackknife_and_bca()
     check_bca_interval()
+    check_exact_counts()
     check_launch_invariance()
     check_card_is_emitted()
     check_resample_sabotages()

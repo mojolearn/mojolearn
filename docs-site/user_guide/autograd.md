@@ -73,7 +73,7 @@ W = rng.standard_normal((4, 3), dtype=np.float32)
 
 with ops.Session() as s:
     x = s.tensor(X)
-    h = s.linear(x, s.tensor(W), activation="relu")   # relu(X @ W)
+    h = s.linear(x, s.tensor(W.T.copy()), activation="relu")   # relu(X @ W): torch's (out, in) weight
     p = s.softmax(h)
     total = s.scalar(s.sum(h))      # one value back, for a branch in your code
     probs = s.numpy(p)              # (64, 3) float32
@@ -116,8 +116,11 @@ with ops.Session(record=True) as s:
 
 The optimizers and schedules are the ones `Sequential` uses: the same model, data, starting weights and
 options give the same weights, bit for bit. `optimizer_state` returns a parameter's state for a
-checkpoint and `load_optimizer_state` restores it. To sum the gradients of several losses before one
-step, call `zero_grad`, then `backward(loss, accumulate=True)` for each loss.
+checkpoint and `load_optimizer_state` restores it. As in PyTorch, `backward` adds the new gradients to
+the stored ones: `zero_grad` (or `reset`, which also drops the graph) clears them before a step's
+backward, and calling `backward` for several losses before one step sums their gradients. After
+`zero_grad()` reading a gradient raises until the next `backward` (PyTorch's `.grad` is `None`);
+`zero_grad(set_to_none=False)` sets the gradients to zeros instead.
 
 ## What is available
 
@@ -149,9 +152,10 @@ X = rng.standard_normal((128, 4), dtype=np.float32)
 y = ((X[:, 0] > 0) == (X[:, 1] > 0)).astype(np.float32).reshape(-1, 1)   # class codes 0 and 1
 
 params = {
-    "W0": 0.1 * rng.standard_normal((4, 2), dtype=np.float32), "b0": np.zeros((1, 2), np.float32),
-    "W1": 0.1 * rng.standard_normal((4, 2), dtype=np.float32), "b1": np.zeros((1, 2), np.float32),
-    "Wg": 0.1 * rng.standard_normal((4, 2), dtype=np.float32), "bg": np.zeros((1, 2), np.float32),
+    # linear weights in PyTorch's (out_features, in_features) layout, as torch.nn.functional.linear takes them
+    "W0": 0.1 * rng.standard_normal((2, 4), dtype=np.float32), "b0": np.zeros((1, 2), np.float32),
+    "W1": 0.1 * rng.standard_normal((2, 4), dtype=np.float32), "b1": np.zeros((1, 2), np.float32),
+    "Wg": 0.1 * rng.standard_normal((2, 4), dtype=np.float32), "bg": np.zeros((1, 2), np.float32),
 }
 FIRST = np.array([[1.0], [0.0]], np.float32)    # picks gate column 0
 SECOND = np.array([[0.0], [1.0]], np.float32)   # picks gate column 1
@@ -235,7 +239,7 @@ images = rng.standard_normal((8, 1, 8, 8), dtype=np.float32)        # (batch, ch
 left, right = images[:, 0, :4].mean(axis=(1, 2)), images[:, 0, 4:].mean(axis=(1, 2))
 codes = (left > right).astype(np.float32).reshape(-1, 1)             # one class code per image
 K = 0.3 * rng.standard_normal((4, 1, 3, 3), dtype=np.float32)        # 4 filters of 3 x 3
-W = 0.1 * rng.standard_normal((64, 2), dtype=np.float32)             # 4 x 4 x 4 features -> 2 classes
+W = 0.1 * rng.standard_normal((2, 64), dtype=np.float32)             # 4 x 4 x 4 features -> 2 classes, (out, in)
 
 with ops.Session(record=True) as s:
     k = s.tensor(K, requires_grad=True)
@@ -245,7 +249,7 @@ with ops.Session(record=True) as s:
     h = s.max_pool2d(h, 2)                                           # (8, 4, 4, 4)
     logits = s.linear(s.flatten(h), w)                               # (8, 64) -> (8, 2)
     s.backward(s.cross_entropy(logits, s.tensor(codes)))
-    grad_k, grad_kb, grad_w = s.grad(k), s.grad(kb), s.grad(w)       # (4, 1, 3, 3), (1, 4), (64, 2)
+    grad_k, grad_kb, grad_w = s.grad(k), s.grad(kb), s.grad(w)       # (4, 1, 3, 3), (1, 4), (2, 64)
 
 Q = rng.standard_normal((2, 4, 6, 4), dtype=np.float32)              # (batch, heads, queries, features)
 Kv = rng.standard_normal((2, 4, 6, 4), dtype=np.float32)             # keys, also used as values
@@ -314,8 +318,8 @@ A Hessian-vector product by hand, then the same in one call:
 rng = np.random.default_rng(0)
 X = rng.standard_normal((64, 4), dtype=np.float32)
 Y = rng.standard_normal((64, 1), dtype=np.float32)
-W0 = rng.standard_normal((4, 1), dtype=np.float32)
-V = rng.standard_normal((4, 1), dtype=np.float32)
+W0 = rng.standard_normal((1, 4), dtype=np.float32)   # linear's (out, in) weight, as torch's
+V = rng.standard_normal((1, 4), dtype=np.float32)
 
 with ops.Session(record=True) as s:
     x, y = s.tensor(X), s.tensor(Y)
@@ -325,8 +329,9 @@ with ops.Session(record=True) as s:
     s.backward(loss, create_graph=True)   # the gradients are tensors now
     g = s.grad_tensor(w)                  # dL/dw, differentiable
     v = s.tensor(V)                       # the direction
+    s.zero_grad()                         # backward adds to stored gradients, as torch's
     s.backward(s.sum(s.mul(g, v)))        # a second backward
-    hv = s.grad(w)                        # H v, (4, 1)
+    hv = s.grad(w)                        # H v, (1, 4)
 
     (hv_handle,) = s.hvp(loss, [w], [v])  # the same product in one call
     hv2 = s.numpy(hv_handle)
@@ -344,7 +349,7 @@ the derivative of `output` along one direction per input, as a handle of `output
 ```python
 with ops.Session(record=True) as s:
     x = s.tensor(X, requires_grad=True)
-    w = s.tensor(W0)
+    w = s.tensor(W0.T.copy())                          # (4, 1) for matmul
     out = s.tanh(s.matmul(x, w))                       # (64, 1)
     (jt_v,) = s.vjp(out, [x], s.full((64, 1), 1.0))   # (64, 4)
     j_u = s.jvp(out, [x], [s.tensor(np.ones((64, 4), dtype=np.float32))])  # (64, 1)
@@ -363,7 +368,7 @@ Xc = np.linspace(-3, 3, 128, dtype=np.float32).reshape(-1, 1)   # collocation po
 F = np.sin(Xc)
 
 with ops.Session(record=True) as s:
-    w1 = s.tensor(0.5 * rng.standard_normal((1, 16), dtype=np.float32), requires_grad=True)
+    w1 = s.tensor(0.5 * rng.standard_normal((16, 1), dtype=np.float32), requires_grad=True)   # (out, in)
     b1 = s.tensor(np.zeros((1, 16), dtype=np.float32), requires_grad=True)
     w2 = s.tensor(0.5 * rng.standard_normal((16, 1), dtype=np.float32), requires_grad=True)
     x, f = s.tensor(Xc, requires_grad=True), s.tensor(F)
@@ -375,6 +380,7 @@ with ops.Session(record=True) as s:
         s.backward(s.sum(du), create_graph=True)
         d2u = s.grad_tensor(x)                                       # d2u/dx2 per row
         r = s.add(d2u, f)                                            # the residual u'' + sin(x)
+        s.zero_grad()                                                # only the loss's gradients below
         s.backward(s.mean(s.mul(r, r)))                              # a third backward
         s.step(opt, [w1, b1, w2])
         s.reset()
@@ -416,7 +422,7 @@ from mojolearn import ops
 
 rng = np.random.default_rng(0)
 K = 0.3 * rng.standard_normal((4, 1, 3, 3), dtype=np.float32)       # 4 filters of 3 x 3
-W = 0.1 * rng.standard_normal((64, 2), dtype=np.float32)            # 4 x 4 x 4 features -> 2 classes
+W = 0.1 * rng.standard_normal((2, 64), dtype=np.float32)            # 4 x 4 x 4 features -> 2 classes, (out, in)
 batch1 = rng.standard_normal((8, 1, 8, 8), dtype=np.float32)
 batch2 = rng.standard_normal((8, 1, 8, 8), dtype=np.float32)
 
@@ -478,8 +484,9 @@ float64 tensors are converted to float32 on the device. A missing tensor, a tens
 and (unless `strict=False`) a tensor the model does not use raise an error that names it. After
 loading, `predict` uses the weights, and the next `fit` starts from them.
 
-In a session, `load_weights` writes named tensors into tensors you made with `tensor`. Add
-`"transpose"` to load a PyTorch linear weight into the `(inputs, outputs)` weight `linear` takes.
+In a session, `load_weights` writes named tensors into tensors you made with `tensor`. `linear` takes
+PyTorch's `(out_features, in_features)` weight, as `torch.nn.functional.linear` does, so a PyTorch linear
+weight loads as it is; add `"transpose"` to load one into the `(inputs, outputs)` weight a `matmul` takes.
 
 <!-- block: import-weights -->
 ```python
@@ -500,12 +507,11 @@ logits = imported.predict(X_new)
 
 # the same weights in a session
 with ops.Session() as s:
-    w1 = s.tensor(np.zeros((4, 16), dtype=np.float32))
+    w1 = s.tensor(np.zeros((16, 4), dtype=np.float32))
     b1 = s.tensor(np.zeros((1, 16), dtype=np.float32))
-    w2 = s.tensor(np.zeros((16, 2), dtype=np.float32))
+    w2 = s.tensor(np.zeros((2, 16), dtype=np.float32))
     b2 = s.tensor(np.zeros((1, 2), dtype=np.float32))
-    s.load_weights(state, [(w1, "0.weight", "transpose"), (b1, "0.bias"),
-                           (w2, "2.weight", "transpose"), (b2, "2.bias")])
+    s.load_weights(state, [(w1, "0.weight"), (b1, "0.bias"), (w2, "2.weight"), (b2, "2.bias")])
     hidden = s.linear(s.tensor(X_new), w1, b1, activation="relu")
     logits_session = s.numpy(s.linear(hidden, w2, b2))
 ```

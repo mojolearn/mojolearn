@@ -2524,8 +2524,9 @@ SESSION_OPS = [
     ("topk", ["self", "x", "k", "axis", "largest", "sorted"]),
     ("gather", ["self", "x", "axis", "index"]),
     ("logsumexp", ["self", "x", "axis", "keepdims"]),
-    ("cross_entropy", ["self", "logits", "codes", "reduction", "weight", "probabilities",
-                       "ignore_index", "label_smoothing", "class_weight"]),
+    # torch.nn.functional.cross_entropy's order, then Mojolearn's keyword-only probabilities and position_weight
+    ("cross_entropy", ["self", "input", "target", "weight", "size_average", "ignore_index", "reduce", "reduction",
+                       "label_smoothing", "probabilities", "position_weight"]),
     ("max_pool1d", _MAX), ("max_pool2d", _MAX), ("max_pool3d", _MAX),
     ("avg_pool1d", _AVG[:-1]), ("avg_pool2d", _AVG), ("avg_pool3d", _AVG),
     ("adaptive_avg_pool1d", ["self", "x", "output_size"]),

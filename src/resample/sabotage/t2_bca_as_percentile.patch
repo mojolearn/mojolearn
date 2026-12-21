@@ -1,0 +1,13 @@
+diff --git a/resample/resample_intervals.mojo b/resample/resample_intervals.mojo
+--- a/resample/resample_intervals.mojo
++++ b/resample/resample_intervals.mojo
+@@ -689,7 +689,7 @@
+             canonicalize_nan(alpha_1), canonicalize_nan(alpha_2), z0,
+             Interval(nan_end, nan_end),
+         )
+-    var lo = quantile_of_sorted_host(sorted_dist, 0, n_resamples, alpha_1)
+-    var hi = quantile_of_sorted_host(sorted_dist, 0, n_resamples, alpha_2)
++    var lo = quantile_of_sorted_host(sorted_dist, 0, n_resamples, alpha)  # SABOTAGE t2-bca-as-percentile (lane w602; recut lane w602a): BCa reads the percentile levels
++    var hi = quantile_of_sorted_host(sorted_dist, 0, n_resamples, ftz(Float32(1.0) - alpha))
+     return BcaEnds(alpha_1, alpha_2, z0, Interval(lo, hi))
+

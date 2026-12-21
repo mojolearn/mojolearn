@@ -938,7 +938,7 @@ def check_clip_loss() raises:
     # the ignored row +0.0 stored (loss_grad_reference)
     var logits = List[Float32](length=12, fill=Float32(0.5))
     var targets: List[Int] = [1, -100, 3]
-    var lk: List[String] = ["logits", "targets"]
+    var lk: List[String] = ["input", "target"]  # torch's names since lane w601
     var cb = Block()
     cb.f32(logits, ints2(3, 4))
     cb.i64(targets, ints1(3))
@@ -1081,7 +1081,7 @@ def check_refusals() raises:
     zb.f32(_zeros(4), ints1(4))
     refused_with(fn_call_refusal(String("clip_grad_norm_"), kw_float("max_norm", 0.0), _grads_keys(1), zb),
                  "max_norm must be > 0", "clip max_norm 0")
-    var lk: List[String] = ["logits", "targets"]
+    var lk: List[String] = ["input", "target"]  # torch's names since lane w601
     var logits = List[Float32](length=12, fill=Float32(0.5))
     var targets: List[Int] = [1, -100, 3]
     var nk = kw_text("reduction", "none")

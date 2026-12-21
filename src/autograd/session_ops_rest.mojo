@@ -51,9 +51,8 @@ from autograd.import_api import imp_unary, imp_binary
 from autograd.import_ops import IMP_MISH, IMP_PRELU
 from autograd.nn_attention import nn_mha_core, nn_pos_enc_forward, NN_MHA_BIAS, NN_MHA_CAUSAL, NN_MHA_KEY_PADDING, NN_PE_MAX_LEN
 from autograd.losses import smooth_l1, kl_div, binary_cross_entropy_with_logits, REDUCTION_NONE
-from autograd.session_loss_options import (
-    SLO_NO_IGNORE, slo_class_loss, slo_leading_shape, slo_kl_div_log_target, slo_bce_with_logits, slo_codes_ids,
-)
+from autograd.session_loss_options import slo_kl_div_log_target, slo_bce_with_logits
+from autograd.ce_classes_body import SLO_NO_IGNORE, slo_class_loss, slo_leading_shape, slo_codes_ids
 from autograd.rankn_api import rn_as_shape
 from autograd.nn_ctc import ctc_loss, ctc_pack_targets, ctc_refuse_rows
 from autograd.nn_ctc_ops import CTC_LABELS
@@ -311,8 +310,10 @@ def sor_multihead_attention[E: Exec](
     value: Optional[Tensor] = None,
 ) raises -> Tensor:
     """Sequential's multihead_attention layer (nn_mha_core) on query (B, T, E) and keys/values `memory`
-    (B, S, kdim; the query itself for self-attention), the weights as session tensors in the (in, out)
-    layout of Session.linear."""
+    (B, S, kdim; the query itself for self-attention), the weights as session tensors in torch's (out, in)
+    layout (lane w601): in_proj_weight (3E, E) with the rows [q; k; v], or the pair Wq (E, E) and [Wk; Wv]
+    (2E, kdim); out_proj_weight (E, E), torch's out_proj.weight. nn_mha_core reads them through the GEMM's
+    strides (weights_out_in), no copy per call."""
     var name = String("multihead_attention")
     var qs = tape.shape_of(query)
     if qs.ndim != 3:
@@ -331,14 +332,15 @@ def sor_multihead_attention[E: Exec](
         S = ms.d[1]
         kd = ms.d[2]
     if self_attention:
-        if _count(tape, w_in) != Ed * 3 * Ed or tape.cols(w_in) != 3 * Ed:
-            _refuse(name, "in_proj_weight must be (embed_dim, 3 * embed_dim): the (in, out) layout, the "
-                    + "transpose of PyTorch's (3 * embed_dim, embed_dim)")
+        if _count(tape, w_in) != Ed * 3 * Ed or tape.rows(w_in) != 3 * Ed:
+            _refuse(name, "in_proj_weight must be (3 * embed_dim, embed_dim), PyTorch's layout: the rows "
+                    + "[query; key; value]")
     else:
         if tape.rows(w_in) != Ed or tape.cols(w_in) != Ed:
             _refuse(name, "the query projection must be (embed_dim, embed_dim)")
-        if tape.rows(w_kv.value()) != kd or tape.cols(w_kv.value()) != 2 * Ed:
-            _refuse(name, "the key/value projection must be (kdim, 2 * embed_dim), the columns [key | value]")
+        if tape.rows(w_kv.value()) != 2 * Ed or tape.cols(w_kv.value()) != kd:
+            _refuse(name, "the key/value projection must be (2 * embed_dim, kdim), PyTorch's layout: the rows "
+                    + "[key; value]")
     if tape.rows(wo) != Ed or tape.cols(wo) != Ed:
         _refuse(name, "out_proj_weight must be (embed_dim, embed_dim)")
     var flags = 0
@@ -393,7 +395,7 @@ def sor_multihead_attention[E: Exec](
                     + "): a value of another width needs its own projection weight, which this layout does not hold")
     var cur = ShapeN.matrix(T, Ed)
     return nn_mha_core(tape, ex, cur, num_heads, flags, dropout_p, query, memory, w_in, b_in_row, w_kv, b_kv_row, wo,
-                       bo_row, training, seed, counter, lengths, mask, mask_bool, value)
+                       bo_row, training, seed, counter, lengths, mask, mask_bool, value, weights_out_in=True)
 
 
 def sor_positional_encoding[E: Exec](
@@ -483,34 +485,9 @@ def sor_nll_loss[E: Exec](
                           slo_leading_shape(s), code_flag)
 
 
-def sor_cross_entropy_classes[E: Exec](
-    mut tape: Tape, mut ex: E, logits: Tensor, codes: Tensor, codes_are_ids: Bool, reduction: Int, has_ignore: Bool,
-    ignore_index: Int, class_weight: Optional[Tensor], position_weight: Optional[Tensor], smoothing: Float32,
-    code_flag: Int = 0,
-) raises -> Tensor:
-    """Session.cross_entropy over class codes with torch's options: logits (..., C), one code a position (float
-    class values, or Session.ids), class weights (C), ignore_index, label_smoothing in [0, 1], the session's
-    per-position weight; log_softmax over the classes, then the general class loss
-    (autograd/session_loss_options.mojo slo_class_loss). A code that is neither a class nor ignore_index sets the
-    session's code flag (no launch, no wait of its own) and is refused by value and position at the session's next
-    read-back (the deferred code check)."""
-    var name = String("cross_entropy")
-    var zs = tape.shape_of(logits)
-    var N = zs.rows()
-    var C = zs.cols()
-    if C < 1:
-        _refuse(name, "logits need at least one class")
-    if _count(tape, codes) != N:
-        _refuse(name, "codes must hold one class code per position of the logits (" + String(N) + ")")
-    var words = tape.value_of(ex, codes)
-    var ids = words
-    if not codes_are_ids:
-        ids = slo_codes_ids(tape, ex, words, N)
-    var ignore = ignore_index if has_ignore else SLO_NO_IGNORE
-    var z = rn_as_shape(tape, ex, logits, ShapeN.matrix(N, C))
-    var logp = tape.log_softmax(ex, z)
-    return slo_class_loss(tape, ex, logp, ids, N, C, class_weight, ignore, smoothing, reduction, position_weight,
-                          slo_leading_shape(zs), code_flag)
+# lane w601a: sor_cross_entropy_classes moved to autograd/session_loss_options.mojo slo_cross_entropy_classes (the
+# Session and the top-level mojolearn.cross_entropy call it there; this module's closure is too wide for the
+# training unit).
 
 
 def _as_values[E: Exec](mut tape: Tape, mut ex: E, t: Tensor, is_ids: Bool) raises -> FP:

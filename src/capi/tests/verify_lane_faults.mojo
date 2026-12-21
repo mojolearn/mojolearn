@@ -251,6 +251,29 @@ def test_cluster_hierarchy_functions() raises:
     _matched(String("cluster.hierarchy.inconsistent"))
 
 
+def test_session_torch_conventions() raises:
+    # lane w601 (PyTorch alignment Task N, N1-N3): the Session's torch conventions, each lane's answer worked by hand
+    # in torch's (core/schema/verify_lanes.d/nn_session_torch.json); their arms: autograd/sabotage/
+    # c_session_linear_layout_in_out.patch (linear's (in, out) reading: the non-square lanes refused, the square one
+    # WRONG), c_session_mha_out_proj_in_out.patch (out_proj.weight read transposed: WRONG),
+    # c_session_ce_class_weight_per_position.patch (the class weight read per position: refused),
+    # c_session_ce_ignore_index_none.patch (the -100 refused at the read), c_session_backward_replaces.patch
+    # (backward-accumulates WRONG) and c_session_zero_grad_keeps.patch (backward-zero-grad WRONG)
+    var names: List[String] = [
+        "identity.session-torch.linear-nonsquare", "identity.session-torch.linear-square",
+        "identity.session-torch.linear-weight-grad", "identity.session-torch.mha-torch-weights",
+        "identity.session-torch.ce-class-weight-ignore", "identity.session-torch.ce-class-weight-none",
+        "identity.session-torch.backward-accumulates", "identity.session-torch.backward-zero-grad",
+        # lane w601a: the fused class loss (Tape.cross_entropy_classes) of Session.cross_entropy and the top-level
+        # cross_entropy; arms autograd/sabotage/c_session_ce_mean_counts_ignored.patch (ce-ignore-mean and
+        # weighted-ignore WRONG) and c_session_ce_grad_unweighted.patch (ce-weight-grad and weighted-ignore WRONG)
+        "identity.session-torch.ce-ignore-mean", "identity.session-torch.ce-all-ignored",
+        "identity.session-torch.ce-weight-grad", "identity.cross-entropy-arms.weighted-ignore",
+        "identity.cross-entropy-arms.all-ignored"]
+    for i in range(len(names)):  # small-loop(the lanes, one run each)
+        _matched(names[i])
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
 

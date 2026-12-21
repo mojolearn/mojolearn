@@ -50,11 +50,16 @@ from std.math import nan
 from checks.numerics import identical_log
 from autograd.ops import OP_AG_SOFTMAX_FWD, OP_AG_SOFTMAX_VJP
 from autograd.loss_ops import OP_LS_CE_FWD, OP_LS_CE_VJP, OP_LS_METRIC_TERM
+from autograd.loss_ops import (
+    OP_LS_CE_KEPT_FWD, OP_LS_CE_KEPT_WFWD, OP_LS_CE_KEPT_VJP, OP_LS_CE_KEPT_WVJP,
+)
 from autograd.pass1_ops import OP_P1_SCE_VJP
 from autograd.row_ops import (
     ROW_COOP, ROW_L, row_div, row_softmax_vjp_out,
     row_softmax_vjp_term, ce_code_flag,
 )
+from autograd.row_ops import CE_KEPT_NAN_BITS, ce_kept_ignored, ce_kept_row_scale, ce_kept_zero_weight
+from std.memory import bitcast
 from core.lse_line import (
     LSE_SLOTS, lse_best_takes, lse_slot_max, lse_slot_sum, lse_slot_park_sum, lse_div, lse_exp,
 )
@@ -456,6 +461,61 @@ def coop_row_ce_fwd(row: Int, lane: Int, a: Args):
 
 
 @always_inline
+def coop_row_ce_kept_fwd[WEIGHTED: Bool](row: Int, lane: Int, a: Args):
+    """row_ce_kept_fwd's row on the cell (autograd/row_ops.mojo has the slots): coop_row_ce_fwd's term, lane 0
+    stores the term (times w[y]) and the kept weight; an ignored or refused code is stored by lane 0 alone."""
+    var cols = a.i1
+    var rows = a.i5
+    var base = row * cols
+    var code = ld(a.p1, row)
+    var y = Int(code)
+    if y < 0 or y >= cols or Float32(y) != code:
+        if lane == 0:
+            if ce_kept_ignored(a, code):
+                a.p2.unsafe_store(row, Float32(0))
+                a.p2.unsafe_store(rows + row, Float32(0))
+            else:
+                a.p2.unsafe_store(row, nan[DType.float32]())
+                a.p2.unsafe_store(rows + row, nan[DType.float32]())
+                ce_code_flag(a)
+        return
+    var m = ld(a.p0, base + coop_row_best(a.p0, base, cols, lane))
+    var ls = ftz(identical_log(coop_row_expsum(a.p0, base, cols, m, lane)))
+    if lane == 0:
+        var term = sub(ls, sub(ld(a.p0, base + y), m))
+        comptime if WEIGHTED:
+            var w = ld(a.p4, y)
+            st(a.p2, row, mul(term, w))
+            st(a.p2, rows + row, w)
+        else:
+            st(a.p2, row, term)
+            a.p2.unsafe_store(rows + row, Float32(1))
+
+
+@always_inline
+def coop_row_ce_kept_grad[WEIGHTED: Bool](row: Int, lane: Int, a: Args):
+    """row_ce_kept_grad's row on the cell: +0.0 on an ignored row, the quiet NaN word on a kept row of a mean whose
+    kept weights sum to 0, else coop_row_ce_grad with the row's scale (row_ops ce_kept_row_scale)."""
+    var cols = a.i1
+    var base = row * cols
+    var code = ld(a.p1, row)
+    var y = Int(code)
+    if y < 0 or y >= cols or Float32(y) != code:
+        var c = lane
+        while c < cols:
+            a.p3.unsafe_store(base + c, Float32(0))
+            c += COOP_W
+        return
+    if ce_kept_zero_weight(a):
+        var c = lane
+        while c < cols:
+            a.p3.unsafe_store(base + c, bitcast[DType.float32](CE_KEPT_NAN_BITS))
+            c += COOP_W
+        return
+    coop_row_ce_grad(row, lane, a, ce_kept_row_scale[WEIGHTED](a, row, y))
+
+
+@always_inline
 def coop_row_ce_grad(row: Int, lane: Int, a: Args, g: Float32):
     """row_ce_grad's row on the cell: (softmax - onehot) * g into p3."""
     var cols = a.i1
@@ -605,6 +665,14 @@ def apply_coop[OP: Int](cell: Int, lane: Int, a: Args):
         coop_row_ce_grad(cell, lane, a, ld(a.p2, cell))
     elif ROW_COOP and OP == OP_P1_SCE_VJP:
         coop_row_ce_grad(cell, lane, a, mul(ld(a.p2, 0), a.f0))
+    elif ROW_COOP and OP == OP_LS_CE_KEPT_FWD:
+        coop_row_ce_kept_fwd[False](cell, lane, a)
+    elif ROW_COOP and OP == OP_LS_CE_KEPT_WFWD:
+        coop_row_ce_kept_fwd[True](cell, lane, a)
+    elif ROW_COOP and OP == OP_LS_CE_KEPT_VJP:
+        coop_row_ce_kept_grad[False](cell, lane, a)
+    elif ROW_COOP and OP == OP_LS_CE_KEPT_WVJP:
+        coop_row_ce_kept_grad[True](cell, lane, a)
     elif ROW_COOP and OP == OP_LS_METRIC_TERM:
         # routed only for MT_ARGMAX_EQUAL (sequence/exec_device.mojo)
         coop_row_argmax_equal(cell, lane, a)

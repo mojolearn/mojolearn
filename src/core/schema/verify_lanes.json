@@ -21,7 +21,7 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
-       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
+       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 3]}], "as": "$w1"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 5]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$b"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 2]}], "as": "$w2"},
        {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w1"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
@@ -42,7 +42,7 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
-       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
+       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 3]}], "as": "$w1"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 5]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$b"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 2]}], "as": "$w2"},
        {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w1"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
@@ -63,7 +63,7 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
-       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
+       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 3]}], "as": "$w1"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 5]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$b"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 2]}], "as": "$w2"},
        {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w1"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
@@ -85,7 +85,7 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
-       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
+       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 3]}], "as": "$w1"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 5]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$b"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 2]}], "as": "$w2"},
        {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w1"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
@@ -108,7 +108,7 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
-       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
+       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 3]}], "as": "$w1"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 5]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$b"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 2]}], "as": "$w2"},
        {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w1"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
@@ -128,7 +128,7 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
-       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
+       {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 3]}], "as": "$w1"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 5]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$b"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [5, 2]}], "as": "$w2"},
        {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w1"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
@@ -323,12 +323,12 @@
      ]},
 
     {"lane": "partitioned.pipeline_forward", "profile": "partitioned", "old_case": "pipeline_numpy_forward",
-     "note": "The old dense / tanh / dense program (w0 = arange(8)/32 as (2,4), bias 1/8, the output weight v0 (4,2)) partitioned over three stages (tensor_shards 1, microbatches 3) and run on eleven rows; the digest is the prediction (its bits; the old NumPy float64 oracle with rtol 2e-6 is a tolerance check, which the core verify's bits replace: the reference is recorded on the CPU column and every column must match it). v0's first column is (1, 0, 0, 0) so the tamper, which moves v0[0][0] by one unit in its last place, moves output column 0 exactly (a moved word multiplied by 1 with nothing larger added); v0's second column is the old arange(8)/64's.",
+     "note": "The old dense / tanh / dense program (w0 = arange(8)/32 as (2,4), given to Session.linear transposed, (4,2), torch's (out, in) layout, bias 1/8, the output weight v0 (4,2)) partitioned over three stages (tensor_shards 1, microbatches 3) and run on eleven rows; the digest is the prediction (its bits; the old NumPy float64 oracle with rtol 2e-6 is a tolerance check, which the core verify's bits replace: the reference is recorded on the CPU column and every column must match it). v0's first column is (1, 0, 0, 0) so the tamper, which moves v0[0][0] by one unit in its last place, moves output column 0 exactly (a moved word multiplied by 1 with nothing larger added); v0's second column is the old arange(8)/64's.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
        {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [1.0, 0.015625, 0.0, 0.046875, 0.0, 0.078125, 0.0, 0.109375]}], "as": "$v"},
-       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 0.03125, 0.0625, 0.09375, 0.125, 0.15625, 0.1875, 0.21875]}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.125, 0.03125, 0.15625, 0.0625, 0.1875, 0.09375, 0.21875]}], "as": "$w"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 4]}, {"key": "value", "kind": "float", "number": 0.125}], "as": "$b"},
        {"method": "linear", "values": [{"key": "x", "ref": "$a"}, {"key": "weight", "ref": "$w"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
        {"method": "tanh", "values": [{"key": "x", "ref": "$l"}], "as": "$t"},
@@ -344,7 +344,7 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
-       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 0.03125, 0.0625, 0.09375, 0.125, 0.15625, 0.1875, 0.21875]}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.125, 0.03125, 0.15625, 0.0625, 0.1875, 0.09375, 0.21875]}], "as": "$w"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 4]}, {"key": "value", "kind": "float", "number": 0.125}], "as": "$b"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.015625, 0.03125, 0.046875, 0.0625, 0.078125, 0.09375, 0.109375]}], "as": "$v"},
        {"method": "linear", "values": [{"key": "x", "ref": "$a"}, {"key": "weight", "ref": "$w"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
@@ -365,7 +365,7 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
-       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 0.03125, 0.0625, 0.09375, 0.125, 0.15625, 0.1875, 0.21875]}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.125, 0.03125, 0.15625, 0.0625, 0.1875, 0.09375, 0.21875]}], "as": "$w"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 4]}, {"key": "value", "kind": "float", "number": 0.125}], "as": "$b"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.015625, 0.03125, 0.046875, 0.0625, 0.078125, 0.09375, 0.109375]}], "as": "$v"},
        {"method": "linear", "values": [{"key": "x", "ref": "$a"}, {"key": "weight", "ref": "$w"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
@@ -386,7 +386,7 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
-       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 0.03125, 0.0625, 0.09375, 0.125, 0.15625, 0.1875, 0.21875]}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.125, 0.03125, 0.15625, 0.0625, 0.1875, 0.09375, 0.21875]}], "as": "$w"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 4]}, {"key": "value", "kind": "float", "number": 0.125}], "as": "$b"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.015625, 0.03125, 0.046875, 0.0625, 0.078125, 0.09375, 0.109375]}], "as": "$v"},
        {"method": "linear", "values": [{"key": "x", "ref": "$a"}, {"key": "weight", "ref": "$w"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
@@ -408,7 +408,7 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
-       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 0.03125, 0.0625, 0.09375, 0.125, 0.15625, 0.1875, 0.21875]}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.125, 0.03125, 0.15625, 0.0625, 0.1875, 0.09375, 0.21875]}], "as": "$w"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 4]}, {"key": "value", "kind": "float", "number": 0.125}], "as": "$b"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.015625, 0.03125, 0.046875, 0.0625, 0.078125, 0.09375, 0.109375]}], "as": "$v"},
        {"method": "linear", "values": [{"key": "x", "ref": "$a"}, {"key": "weight", "ref": "$w"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
@@ -431,7 +431,7 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
-       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 0.03125, 0.0625, 0.09375, 0.125, 0.15625, 0.1875, 0.21875]}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.125, 0.03125, 0.15625, 0.0625, 0.1875, 0.09375, 0.21875]}], "as": "$w"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 4]}, {"key": "value", "kind": "float", "number": 0.125}], "as": "$b"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.015625, 0.03125, 0.046875, 0.0625, 0.078125, 0.09375, 0.109375]}], "as": "$v"},
        {"method": "linear", "values": [{"key": "x", "ref": "$a"}, {"key": "weight", "ref": "$w"}, {"key": "bias", "ref": "$b"}], "as": "$l"},
@@ -758,7 +758,7 @@
      ]},
 
     {"lane": "graph.gradient_accumulate", "profile": "graph", "old_case": "gradient_diagnostics (backward(accumulate=True); lane parity-large-c)",
-     "note": "graph.gradient_diagnostics' loss sum(x * x), backward, then backward(accumulate=True): grad(x) is 2 * 2x = [-16, 0, 12, -8] (the oracle). Tamper: x's first word.",
+     "note": "graph.gradient_diagnostics' loss sum(x * x), backward, then backward again (it adds to the stored gradient, as torch's; lane w601a: the accumulate= keyword is gone): grad(x) is 2 * 2x = [-16, 0, 12, -8] (the oracle). Tamper: x's first word.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [-16.0, 0.0, 12.0, -8.0], "atol": 0.0},
      "calls": [
@@ -766,7 +766,7 @@
        {"method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$x"}], "as": "$sq"},
        {"method": "sum", "values": [{"key": "x", "ref": "$sq"}], "as": "$loss"},
        {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
-       {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}, {"key": "accumulate", "kind": "bool", "integer": 1}]},
+       {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
        {"method": "grad", "values": [{"key": "h", "ref": "$x"}], "digest": true}
      ]},
 

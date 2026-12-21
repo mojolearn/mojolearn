@@ -36,6 +36,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import FnArray, fn_array, fn_text, FnResult, FnIntPtr, FN_F32, FN_F64, FN_I64, FN_U8
 from core.fn_words import fn_given
+from core.member_dtypes import MEMBER_BOOL
 from core.tensor_view import shape_text
 from core.labels_score_keys import ScoreLabelKey
 from formats.single_cell_plan import single_cell_plan
@@ -160,8 +161,10 @@ def _name_positions(a: FnIntPtr, q: FnIntPtr, output: String) raises -> Int:
     if fn_given(q, _Q_MISSING_GIVEN):
         text = fn_text(a[_A_MISSING], q[_Q_MISSING_LEN])
     var mask = fn_array(a, q, _A_ARRAY, _Q_ARRAY_RANK, _Q_ARRAY_DTYPE)
-    if mask.given() and mask.dtype != FN_U8:
-        raise Error("TypeError: name_positions: the mask is a uint8 array of 0 / 1 entries")
+    # lane w603 (2026-12-22): a one-byte boolean mask (MEMBER_BOOL, 0 false) is read as the same bytes as uint8 0 / 1
+    # (single_cell_names.mojo `name_positions` counts entries != 0); no adapter converts its bool array any more
+    if mask.given() and mask.dtype != FN_U8 and mask.dtype != MEMBER_BOOL:
+        raise Error("TypeError: name_positions: the mask is a boolean or uint8 array of 0 / 1 entries")
     var positions = name_positions(index, names, names_given, mask.address, mask.count(), mask.given(), text)
     var out_names: List[String] = [output.copy()]
     var out_dtypes: List[Int] = [FN_I64]
