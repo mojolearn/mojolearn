@@ -1109,6 +1109,11 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     var hw = List[Float32]()
     var hvi = List[Float32]()
     var metric = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, pa, pq, pf, pl, hx, hy, hw, hvi, who)
+    # lane w612a: aa, qq and ff named after the call that reads them through pa, pq and pf (their last named use was
+    # the address, so Mojo freed them before `_prepare` read the swapped request: AGENTS.md part 6)
+    _ = len(aa)
+    _ = len(qq)
+    _ = len(ff)
     var m = pl.m
     var n = pl.n
     if n < 1:
