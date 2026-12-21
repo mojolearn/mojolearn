@@ -14,7 +14,7 @@ from x_decomp.pca_randomized_dev import DevRDev
 from x_decomp.als_dev import als_fit_dev_run
 from x_decomp.dictl_dev import dict_learning_dev_run, minibatch_dev_run
 from x_decomp.kit_device import mcd_dev_check, mcd_dev_run
-from x_decomp.chi2_dev import chi2_quantile_dev_run, consistency_factor_dev_run
+from x_decomp.chi2 import chi2_quantile, consistency_factor_run  # lane w530-t2: the one tail body, host scalars on every column (x_decomp/chi2_dev.mojo deleted)
 from x_decomp.pls_dev import pls_fit_dev_run
 from x_decomp.s_linalg_fast import LU_RESIDENT_ENTRIES, dev_lu_factor_run, dev_lu_solve_run
 from x_decomp.descriptor_ops import xd_f32, xd_i32, xd_float
@@ -51,10 +51,10 @@ def xd_owner_device_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises 
         mcd_dev_check(q)
         return mcd_dev_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_i32(a[3]), xd_f32(a[4]), q)
     if op == XD_CONSISTENCY_FACTOR:
-        xd_f64(a[0])[0] = consistency_factor_dev_run(xd_float(floats, 0), xd_float(floats, 1), xd_float(floats, 2))
+        xd_f64(a[0])[0] = consistency_factor_run(xd_float(floats, 0), xd_float(floats, 1), xd_float(floats, 2))
         return 0
     if op == XD_CHI2_QUANTILE:
-        xd_f64(a[0])[0] = chi2_quantile_dev_run(xd_float(floats, 0), xd_float(floats, 1))
+        xd_f64(a[0])[0] = chi2_quantile(xd_float(floats, 0), xd_float(floats, 1))
         return 0
     if op == XD_PLS_FIT:
         # i[9] / i[10] (lane vdf-scope-pls): the centred X / Y's pool ids, read in place; -1: a[0] / a[1].
