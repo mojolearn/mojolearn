@@ -453,7 +453,7 @@ def _tuned_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
     elif _cv_words(e.name, cv, TUNED_CV_WORDS, folds, spec) == _CV_PREFIT:
         # cv='prefit': refit must be False and the estimator fitted, both refused by the fit in scikit-learn's words
         # (ensemble/ensemble_member.mojo `_fit_tuned`); the fitted copy is adopted at the construction
-        # (core/member_host_params.mojo `member_host_adopt`)
+        # (core/member_host_params.mojo `member_host_adopt_fitted`)
         cv_kind = TUN_CV_PREFIT
     var store = _final(e, given, "store_cv_results")
     if store.kind != SCHEMA_VALUE_BOOL:
