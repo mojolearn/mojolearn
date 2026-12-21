@@ -638,7 +638,7 @@ def test_a_library_named_for_the_audits_and_not_there_is_a_refusal(tmp_path):
 def test_the_jobs_run_the_second_plan_and_build_the_libraries_side_by_side():
     job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
     assert '--built-bytes "$BUILT_BYTES" > "$RES/logs/evidence-plan-bytes.log"' in job
-    assert job.index("bytes_replan\n") < job.index('CASE_UNITS=$(tr -d')       # before the verify scope and the adapters
+    assert job.index("bytes_replan\n") < job.index('CASE_UNITS=$( { tr -d')       # before the verify scope and the adapters
     assert '[ -f "$RES/plan/lib-planned" ]; return; fi' in job
     assert '${BUILT_BYTES:+--built-bytes "$EV/built-bytes.json"}' in job
     tiers = (ROOT / "tools/ops/check_tiers.py").read_text()
