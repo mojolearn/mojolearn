@@ -23,7 +23,11 @@ THE TABLE: what None means, per caller group
                         (dbscan/density_member.mojo `_kde_sample`: scikit-learn's global
                         generator, new draws each call), GaussianMixture.sample
                         (mixture/mixture_member.mojo `_sample`, the same reason) and
-                        BayesianGaussianMixture.sample (x_cluster/xcluster_member.mojo `_bgmm_sample`)
+                        BayesianGaussianMixture.sample (x_cluster/xcluster_member.mojo `_bgmm_sample`),
+                        stats.bootstrap's resamples and stats.permutation_test's random
+                        rearrangements with rng=None (resample/fn_entry.mojo `_seed`: SciPy's
+                        default_rng(None), new draws each call; the exact permutation test
+                        reads no seed; lane w602a, T2)
   SEED_NONE_SEARCH   1  RandomizedSearchCV's candidate sampling ONLY (the cv splitter it is  fixed seed 0
                         given keeps that splitter's own rule)
   SEED_NONE_MODEL    2  every estimator fit: MLP*, CNNClassifier, Conv1d/Conv2d, GCNConv,     fixed seed 0
