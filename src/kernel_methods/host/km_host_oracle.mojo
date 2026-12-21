@@ -77,7 +77,7 @@ from kernel_methods.epilogue_cells import krr_weight_cell, rbf_proj_chain, rbf_f
 from kernel_methods.kernel_cells import (
     km_chi2_cell, km_dot_cell, exp_kernel_cell, laplacian_rows_cell, poly_epilogue_cell, tanh_epilogue_cell,
 )
-from neighbors.impl.distance.detail.distance_cells import cosine_similarity_rows, cosine_similarity_finish
+from neighbors.impl.distance.detail.distance_cells import cosine_similarity_rows, cosine_similarity_roots
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.numerics import (
@@ -247,6 +247,27 @@ def kmh_row_norms(x: List[Float32], n_rows: Int, k: Int) -> List[Float32]:
     return out^
 
 
+#: The host column of kernel_methods/checks/kernel_matrix.mojo KM_COSINE_CELL (audit w530-t4a; ON by default, the
+#: one pairwise kernel body's cosine similarity): `-D MOJOLEARN_KM_COSINE_CELL_OFF` takes the replaced route on this
+#: column as the device takes it (`_kmh_cosine_rows` on both operands, then the pinned GEMM), the owed A/B's B arm.
+comptime KMH_COSINE_CELL = not is_defined["MOJOLEARN_KM_COSINE_CELL_OFF"]()
+
+
+def _kmh_cosine_rows(x: List[Float32], rows: Int, k: Int) -> List[Float32]:
+    """`cosine_rows_kernel` (KMH_COSINE_CELL's B arm): each row over its l2 norm, a zero row as is."""
+    var norms = kmh_row_norms(x, rows, k)
+    var out = List[Float32](capacity=rows * k)
+    for r in range(rows):
+        var q = ftz(norms[r])
+        for c in range(k):
+            var v = ftz(x[r * k + c])
+            if q == Float32(0.0):
+                out.append(v)
+            else:
+                out.append(ftz(identical_div(v, ftz(identical_sqrt(q)))))
+    return out^
+
+
 def kmh_kernel_matrix(
     kernel: Int,
     degree: Int,
@@ -329,7 +350,10 @@ def kmh_kernel_matrix(
     if kernel == KMH_KERNEL_COSINE:
         # the device route (kernel_matrix.mojo, lane w530-t4): in IDENTICAL at k <= KMH_DOT_CELL_MAX_D the body's
         # cosine similarity cell by cell (`cosine_similarity_rows`), otherwise the pinned GEMM of the raw rows and
-        # the body's quotient over the squared row norms (`cosine_similarity_finish`)
+        # the body's similarity over the root row norms, taken once per row (`cosine_similarity_roots`; audit
+        # w530-t4a). KMH_COSINE_CELL off: the replaced route, normalize then the pinned GEMM (the owed A/B's B arm).
+        comptime if not KMH_COSINE_CELL:
+            return gemm_oracle(_kmh_cosine_rows(a, m, k), _kmh_cosine_rows(b, n, k), OP_NT, m, n, k)
         comptime if KMH_DOT_CELL:
             if k <= KMH_DOT_CELL_MAX_D:
                 var outc = List[Float32](length=m * n, fill=Float32(0.0))
@@ -358,9 +382,28 @@ def kmh_kernel_matrix(
         var cdot = host_gemm_identical(a, b, OP_NT, m, n, k)
         var cna = kmh_row_norms(a, m, k)
         var cnb = kmh_row_norms(b, n, k)
-        for i in range(m):  # driver-loop: the host column's epilogue over the m x n cells (the device's one launch)
+        var ocp = host_list_ptr(cdot)
+        var nap = host_list_ptr(cna)
+        var nbp = host_list_ptr(cnb)
+
+        def _cos_roots(t: Int) {imm nap, imm nbp, imm m}:
+            # `cosine_roots_kernel`: each squared row norm replaced by its root, once per row
+            if t < m:
+                nap.unsafe_store(t, ftz(identical_sqrt(nap.unsafe_load(t))))
+            else:
+                nbp.unsafe_store(t - m, ftz(identical_sqrt(nbp.unsafe_load(t - m))))
+
+        host_parallelize(_cos_roots, m + n, m + n)
+
+        def _cos_epilogue(i: Int) {imm ocp, imm nap, imm nbp, imm n}:
+            # `cosine_epilogue_kernel`'s cells of row i
             for j in range(n):
-                cdot[i * n + j] = cosine_similarity_finish(cdot[i * n + j], cna[i], cnb[j])
+                ocp.unsafe_store(i * n + j, cosine_similarity_roots(ocp.unsafe_load(i * n + j), nap.unsafe_load(i),
+                                                                    nbp.unsafe_load(j)))
+
+        host_parallelize(_cos_epilogue, m, m * n)
+        _ = len(cna)  # `nap` / `nbp` read them through the tasks
+        _ = len(cnb)
         return cdot^
     comptime if KMH_DOT_CELL:
         if (
@@ -398,25 +441,41 @@ def kmh_kernel_matrix(
     if kernel == KMH_KERNEL_RBF:
         var na = kmh_row_norms(a, m, k)
         var nb = kmh_row_norms(b, n, k)
-        var gain = Float32(gamma)
-        for i in range(m):
+        var neg_gain = -Float32(gamma)
+        var rdp = host_list_ptr(dot)
+        var nap = host_list_ptr(na)
+        var nbp = host_list_ptr(nb)
+
+        def _rbf_rows(i: Int) {imm rdp, imm nap, imm nbp, imm n, imm neg_gain}:
+            # rows across the host's cores (audit w530-t4a; the cells are independent)
             for j in range(n):
                 var t = i * n + j
                 # svm rbf_kernel_expanded_kernel's expanded squared distance, then the one pairwise kernel body's
                 # epilogue (lane w530-t4; the same statements)
                 var s = ftz(
-                    ftz(ftz(na[i]) + ftz(nb[j])) - ftz(Float32(2.0) * ftz(dot[t]))
+                    ftz(ftz(nap.unsafe_load(i)) + ftz(nbp.unsafe_load(j))) - ftz(Float32(2.0) * ftz(rdp.unsafe_load(t)))
                 )
-                dot[t] = exp_kernel_cell[False](-gain, s)
+                rdp.unsafe_store(t, exp_kernel_cell[False](neg_gain, s))
+
+        host_parallelize(_rbf_rows, m, m * n)
+        _ = len(na)  # `nap` / `nbp` read them through the tasks
+        _ = len(nb)
         return dot^
     var gain = Float32(gamma)
     var offset = Float32(coef0)
-    for t in range(m * n):
-        # the device epilogue kernels' bodies (lane w530-t4; the same statements)
-        if kernel == KMH_KERNEL_SIGMOID:
-            dot[t] = tanh_epilogue_cell(dot[t], gain, offset)
-        else:
-            dot[t] = poly_epilogue_cell(dot[t], gain, offset, degree)
+    var sigmoid = kernel == KMH_KERNEL_SIGMOID
+    var edp = host_list_ptr(dot)
+
+    def _epilogue_rows(i: Int) {imm edp, imm n, imm gain, imm offset, imm degree, imm sigmoid}:
+        # the device epilogue kernels' bodies (lane w530-t4; the same statements), rows across the host's cores
+        for j in range(n):
+            var t = i * n + j
+            if sigmoid:
+                edp.unsafe_store(t, tanh_epilogue_cell(edp.unsafe_load(t), gain, offset))
+            else:
+                edp.unsafe_store(t, poly_epilogue_cell(edp.unsafe_load(t), gain, offset, degree))
+
+    host_parallelize(_epilogue_rows, m, m * n)
     return dot^
 
 
