@@ -239,9 +239,9 @@ def special_trigamma(x_in: Float32) -> Float32:
 
 
 # ---------------------------------------------------------------- the float32 incomplete beta (lane w530-t1)
-# THE ONE FLOAT32 I_x(a, b): the public `special.betainc` on float32 arrays and the float32 callers that evaluate it per
-# element (mcrisk/copula.mojo's Student CDF, once per sample and dimension, and many times in its quantile's
-# bisection), where the float64 body (core/special_d64.mojo `sd_betainc`) would cost a binary64 continued fraction per
+# THE ONE FLOAT32 I_x(a, b) of the float32 callers that evaluate it per element (mcrisk/copula.mojo's Student CDF, once
+# per sample and dimension, and many times in its quantile's bisection; lane w530-t1a: no public row reads it, the
+# public `special.betainc` being the distribution-tail table's, lane w530-t2), where the float64 body (core/special_d64.mojo `sd_betainc`) would cost a binary64 continued fraction per
 # element (soft binary64 on Apple, the slow double unit of the measurement GPUs). Numerical Recipes 3rd ed. 6.4:
 # the front factor x^a (1 - x)^b / B(a, b) from this file's log-gamma, then `betacf`'s continued fraction (modified
 # Lentz, stopped at relative step 3e-7 or 300 terms) on the side of the mean that converges, the symmetry
