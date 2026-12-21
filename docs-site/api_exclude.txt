@@ -14,8 +14,21 @@
 # REMOVE AFTER THE GPU GATES: every line of this group leaves when the release's GPU checks pass (the verify of the
 # NVIDIA and AMD columns, whose multi-driver check runs every multi-device driver with two ranks on one GPU).
 # Its test runs at the release's GPU check; only the CPU column is recorded today.
-ParallelByteLanguageModelTrainer	its test runs at the release's GPU check: its 11 verify tests are GPU only
-parallel_training	its test runs at the release's GPU check: it holds only ParallelByteLanguageModelTrainer
+LanguageModelTrainer.train_step_from	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
+LanguageModelTrainer.set_lr	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
+LanguageModelTrainer.shard_gradient	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
+LanguageModelTrainer.apply_gradient	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
+LanguageModelTrainer.fold_reset	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
+LanguageModelTrainer.shard_gradient_fold	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
+LanguageModelTrainer.fold_add	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
+LanguageModelTrainer.fold_export	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
+LanguageModelTrainer.optimizer_ownership	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
+LanguageModelTrainer.model_ownership	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
+LanguageModelTrainer.shard_losses_	its test runs at the release's GPU check: set by a step with devices (its verify tests are GPU only)
+LanguageModelTrainer.__init__:devices	a record only: its test runs at the release's GPU check (the verify tests of LanguageModelTrainer with devices are GPU only)
+LanguageModelTrainer.__init__:logical_shards	a record only: as devices
+LanguageModelTrainer.__init__:pool_optimizer	a record only: as devices
+LanguageModelTrainer.__init__:schedule	a record only: as devices
 device_plan_log	its test runs at the release's GPU check: it reports the device plans the multi-device fits bound since the last call (process state: no verify test records it)
 Worker	its test runs at the release's GPU check: its verify test needs a GPU and runs with a Coordinator peer
 Coordinator	its test runs at the release's GPU check: it runs only with workers (Worker's GPU verify test)

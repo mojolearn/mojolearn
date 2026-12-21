@@ -93,29 +93,30 @@ stack with dropout 0.1. Existing model admission restrictions still apply.
 ## Byte LM and one-GPU replay
 
 ```python
-from mojolearn.parallel_training import ParallelByteLanguageModelTrainer
+from mojolearn import LanguageModelTrainer
 
-initial = existing_trainer.state_dict()
-with ParallelByteLanguageModelTrainer(
-    initial, devices=(0, 1), logical_shards=8,
-) as trainer:
-    result = trainer.train_step(microbatches)  # exactly 8, in logical order
-    checkpoint = trainer.checkpoint()
-    gradients = trainer.export_gradients()
+trainer = LanguageModelTrainer(parameters, data_schedule=schedule, shape=shape,
+                               devices=(0, 1), logical_shards=8)
+result = trainer.train_step(ids)        # 8 * shape.batch rows, shard k = rows k*batch .. (k+1)*batch
+result["loss"]                          # the row-weighted mean of the 8 shard losses
+trainer.shard_losses_                   # each shard's loss, in shard order
+trainer.export_checkpoint("ckpt.json")
+gradients = trainer.export_gradients()  # the reduced gradient the step applied
 
-# Exactly the same logical microbatch shape, count and order on one device.
-with ParallelByteLanguageModelTrainer.from_checkpoint(
-    checkpoint, devices=(0,),
-) as replay:
-    replay.train_step(next_microbatches)
+# Exactly the same logical shard count, shape and order on one device.
+replay = LanguageModelTrainer.from_checkpoint("ckpt.json", devices=(0,), logical_shards=8)
+replay.train_step(next_ids)
 ```
 
-Each microbatch is `(shape.batch, shape.length + 1)` int32 token IDs. The
-starting model, moments, optimizer configuration and data bytes must agree.
-The logical shard count belongs to the checkpoint; physical GPU count does
-not. The caller owns data scheduling and must supply the next logical window.
-Checkpoints here are Python dictionaries with portable array bytes, not a new
-on-disk serialization format. Export before `close()`, which releases state.
+`ids` is `(logical_shards * shape.batch, shape.length + 1)` int32 token IDs, the
+shards contiguous in row order. The starting model, moments, optimizer
+configuration and data bytes must agree. The logical shard count is a setting of
+the trainer; physical GPU count does not change the result. The caller owns data
+scheduling and must supply the next logical window. The training state is placed
+on the devices once, at the first step, and kept; `close()` releases it.
+(Until 2026-12-20 this was the class `ParallelByteLanguageModelTrainer(state, ...)`
+with its own checkpoint envelope; it is now `LanguageModelTrainer(devices=...)`,
+whose checkpoints are the ordinary trainer's.)
 
 The first gradient is copied unchanged. Each later add is
 `ftz(fma(1, ftz(total), ftz(shard)))` in FP32, with logical shards visited in
@@ -463,7 +464,7 @@ capacity, performance scaling or new cross-vendor identity.
 
 ### Byte-LM optimizer-state pooling
 
-`ParallelByteLanguageModelTrainer` owns AdamW moment buffers and rollback
+`LanguageModelTrainer(devices=...)` owns AdamW moment buffers and rollback
 copies in disjoint contiguous parameter ranges by default. Each GPU computes
 the original microbatch gradient; the existing ordered full-gradient sum stays
 unchanged. All ranges are snapshotted before any update. Each owner runs the
@@ -545,20 +546,20 @@ and recovery gates, retaining the earlier output hashes; its evidence is in
 
 ### Layer-owned byte-LM model training
 
-`ParallelByteLanguageModelTrainer(state, schedule="model_pool")` places decoder
+`LanguageModelTrainer(..., devices=..., schedule="model_pool")` places decoder
 layers on separate GPUs. Canonical parameters, AdamW moments, gradients and
 rollback state are partitioned; no GPU owns a complete model replica. Layer
 kernel weight copies and saved forward/backward stages stay with their owner.
 The first selected device owns the embedding and language-model head.
 
 ```python
-from mojolearn import ParallelByteLanguageModelTrainer
+from mojolearn import LanguageModelTrainer
 
-with ParallelByteLanguageModelTrainer(state, devices=(0, 1), logical_shards=3,
-                                      schedule="model_pool") as trainer:
-    result = trainer.train_step([microbatch0, microbatch1, microbatch2])
-    checkpoint = trainer.checkpoint()
-    ownership = trainer.model_ownership()
+trainer = LanguageModelTrainer(parameters, data_schedule=schedule, shape=shape,
+                               devices=(0, 1), logical_shards=3, schedule="model_pool")
+result = trainer.train_step(ids)        # 3 * shape.batch rows
+trainer.export_checkpoint("ckpt.json")
+ownership = trainer.model_ownership()
 ```
 
 The initial schedule visits layers sequentially and copies activations and
@@ -570,9 +571,9 @@ fit their owner. The current admission permits up to one more GPU than decoder l
 independent of GPU count, so two GPUs can jointly train one microbatch.
 
 All owners snapshot before any update; a failed update restores every chunk.
-The canonical checkpoint retains `mojolearn.parallel-byte-lm.v1` and can move
-between this schedule and the `"replica"` and `"offload"` schedules without
-changing the logical shard order. `model_ownership()` reports actual canonical buffer
+The trainer's checkpoint can move between this schedule and the `"replica"` and
+`"offload"` schedules without changing the logical shard order (restore it with
+the same `logical_shards`). `model_ownership()` reports actual canonical buffer
 allocations, excluding kernel weight copies, activations and workspaces.
 
 Qualification and capacity receipts live in
@@ -586,7 +587,7 @@ or eliminate the remaining root allocations in classical/tree estimators.
 
 ### One-GPU replay with host offload
 
-`ParallelByteLanguageModelTrainer(..., schedule="offload")` replays the same
+`LanguageModelTrainer(..., devices=(0,), schedule="offload")` replays the same
 ordered checkpoint while keeping canonical parameters, moments, gradient sums
 and saved layer inputs in host memory. It loads one decoder layer at a time;
 backward reconstructs that layer's original forward stages from the saved
@@ -595,13 +596,12 @@ All arithmetic, including each sequential gradient add and AdamW update, uses
 the existing GPU kernels. Host work copies bytes and stages the transaction.
 
 ```python
-from mojolearn import ParallelByteLanguageModelTrainer
+from mojolearn import LanguageModelTrainer
 
-with ParallelByteLanguageModelTrainer.from_checkpoint(
-    checkpoint, devices=(0,), schedule="offload",
-) as replay:
-    replay.train_step(next_microbatches)
-    continued = replay.checkpoint()
+replay = LanguageModelTrainer.from_checkpoint("ckpt.json", devices=(0,), logical_shards=3,
+                                              schedule="offload")
+replay.train_step(next_ids)
+replay.export_checkpoint("continued.json")
 ```
 
 Exactly one physical device is required. Logical microbatch count, order,
