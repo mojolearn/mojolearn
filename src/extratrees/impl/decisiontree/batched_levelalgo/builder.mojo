@@ -9399,10 +9399,14 @@ def train_forest_regression_device_timed(
         )
         var d_visit = ctx.enqueue_create_buffer[DType.int32](n_alloc)
         # (w570) a single-output leaf's label sum q and second moment z, two int64 words a node (`_leaf_single_body`;
-        # z is a sum of q^2 and does not fit the node range's int32 words): one word for a multi-output group, whose
-        # kernels take none
-        var take_moments = dataset.n_outputs == Int32(1) and total_nodes > 0
-        var d_moments = ctx.enqueue_create_buffer[DType.int64](2 * n_alloc if dataset.n_outputs == Int32(1) else 1)
+        # z is a sum of q^2 and does not fit the node range's int32 words). (w570a) None for a multi-output group, whose
+        # kernels take none: such a fit allocates nothing for it
+        var single_out = dataset.n_outputs == Int32(1)
+        var take_moments = single_out and total_nodes > 0
+        var d_moments = Optional[DeviceBuffer[DType.int64]]()
+        if single_out:
+            var dm = ctx.enqueue_create_buffer[DType.int64](2 * n_alloc)
+            d_moments = Optional(dm^)
         if use_lp:
             lp.enqueue_scatter(ctx, d_nodes, d_ranges, total_nodes)
         else:
@@ -9449,16 +9453,18 @@ def train_forest_regression_device_timed(
                     LEAF_SAB_NONE,
                     dataset.weights_ptr(),
                     d_units.unsafe_ptr(),
-                    d_moments.unsafe_ptr(),
+                    d_moments.value().unsafe_ptr(),  # single output: allocated above
                     grid_dim=(total_nodes, 1, 1),
                     block_dim=(TPB, 1, 1),
                 )
             if total_nodes > 0:
                 ctx.enqueue_copy(dst_buf=h_units, src_buf=d_units)
             # (lane w520-s4a) the leaves' [q, z] (`_leaf_single_body`), back in this drain
-            var h_moments = ctx.enqueue_create_host_buffer[DType.int64](2 * n_alloc if take_moments else 1)
+            var h_moments = Optional[HostBuffer[DType.int64]]()  # (w570a) None unless the moments are taken
             if take_moments:
-                ctx.enqueue_copy(dst_buf=h_moments, src_buf=d_moments)
+                var hm = ctx.enqueue_create_host_buffer[DType.int64](2 * n_alloc)
+                ctx.enqueue_copy(dst_buf=hm, src_buf=d_moments.value())
+                h_moments = Optional(hm^)
             if use_lp:
                 lp.download_trees(
                     ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids,
@@ -9470,7 +9476,7 @@ def train_forest_regression_device_timed(
                 )
             _et_take_leaf_units(h_units, out, g, Float32(dataset.weight_scale))
             if take_moments:
-                _et_take_leaf_moments(h_moments, out, g, Float32(scale * Float64(dataset.weight_scale)
+                _et_take_leaf_moments(h_moments.value(), out, g, Float32(scale * Float64(dataset.weight_scale)
                                       if dataset.weighted else scale), Float32(dataset.weight_scale)
                                       if dataset.weighted else Float32(0))
             _ = h_moments^
@@ -9505,14 +9511,16 @@ def train_forest_regression_device_timed(
                     # label's own units -- DEVIATION 179.
                     Float32(1.0 / scale),
                     LEAF_SAB_NONE,
-                    d_moments.unsafe_ptr(),
+                    d_moments.value().unsafe_ptr(),  # single output: allocated above
                     grid_dim=(total_nodes, 1, 1),
                     block_dim=(TPB, 1, 1),
                 )
             # (lane w520-s4a) the leaves' [q, z] (`_leaf_single_body`), back in this drain
-            var h_moments = ctx.enqueue_create_host_buffer[DType.int64](2 * n_alloc if take_moments else 1)
+            var h_moments = Optional[HostBuffer[DType.int64]]()  # (w570a) None unless the moments are taken
             if take_moments:
-                ctx.enqueue_copy(dst_buf=h_moments, src_buf=d_moments)
+                var hm = ctx.enqueue_create_host_buffer[DType.int64](2 * n_alloc)
+                ctx.enqueue_copy(dst_buf=hm, src_buf=d_moments.value())
+                h_moments = Optional(hm^)
             if use_lp:
                 lp.download_trees(
                     ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids,
@@ -9523,7 +9531,7 @@ def train_forest_regression_device_timed(
                     ctx, queues, d_leaves, total_nodes, k_out, out
                 )
             if take_moments:
-                _et_take_leaf_moments(h_moments, out, g, Float32(scale * Float64(dataset.weight_scale)
+                _et_take_leaf_moments(h_moments.value(), out, g, Float32(scale * Float64(dataset.weight_scale)
                                       if dataset.weighted else scale), Float32(dataset.weight_scale)
                                       if dataset.weighted else Float32(0))
             _ = h_moments^
