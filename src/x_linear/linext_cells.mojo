@@ -12,7 +12,7 @@ kernel (one thread per unit, x_linear/linext_device.mojo) and by the host column
 (x_linear/linext_host.mojo, split across the host's workers). A cell's statements fix its fold order (every sum
 ascending over its index), so the CPU and every GPU vendor give the same bits. The bodies of other operations are
 CALLED, never copied: the OMP pursuit is x_decomp/cells.mojo `omp_row_path` (sparse_encode's), the multi-task sweep
-solver/impl/cd_multitask.mojo, the random subsets randstreams/stream.mojo's counter-based permutation, the arithmetic
+solver/impl/cd_gram_rows.mojo, the random subsets randstreams/stream.mojo's counter-based permutation, the arithmetic
 x_decomp/ops.mojo's seams (flushed operands, pinned products and multiply-adds, portable sqrt).
 
 DATA. X is n x d row-major float32, Y n x T row-major (T = 1 for a vector y), sample weights n words (a cell told

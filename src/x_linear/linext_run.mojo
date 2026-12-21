@@ -234,7 +234,7 @@ def omp_cv_on[C: LxColumn](mut col: C, n: Int, d: Int, center: Bool, folds: Int,
 def mt_fit_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, alpha: Float64, l1_ratio: Float64,
                            max_iter: Int, tol: Float64) raises -> LxFitted:
     """MultiTaskElasticNet.fit: the all-rows split's centred Gram, one path problem of one alpha from zero
-    (solver/impl/cd_multitask.mojo). coef T x d (W transposed on the column), scalars [n_iter_, dual_gap_ / n, eps_
+    (solver/impl/cd_gram_rows.mojo). coef T x d (W transposed on the column), scalars [n_iter_, dual_gap_ / n, eps_
     (tol ||Y||_F^2)]."""
     var sw = lx_split_words(d, tn)
     var roles = 0

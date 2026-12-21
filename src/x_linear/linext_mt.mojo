@@ -19,7 +19,7 @@ from x_linear.team import Team
 from x_linear.linext_cells import (
     lx_split_words, lx_sb_g, lx_sb_xty, lx_sb_cnt, lx_yn2_total, lx_intercept_cell, lx_test_row_sse, lx_test,
 )
-from solver.impl.cd_multitask import mt_gram_cd
+from solver.impl.cd_gram_rows import gram_cd_team
 
 comptime MT_DESC = 6
 
@@ -86,7 +86,7 @@ def mt_problem(t: Team, x: FP, y: FP, sw: FP, has_w: Bool, roles: FP, ws: FP, de
         var alpha = ld(ws, aoff + a)
         var l1 = fm(fm(alpha, l1r), nrows)
         var l2 = fm(fm(alpha, fs(Float32(1), l1r)), nrows)
-        it = mt_gram_cd(t, ws, gg, q, qw, w, old, d, tn, yn2, l1, l2, lay.max_iter, lay.tol, gap)
+        it = gram_cd_team[0](t, ws, gg, q, qw, w, old, d, tn, yn2, l1, l2, lay.max_iter, lay.tol, False, gap)
         t.sync()
         for tt in range(t.tid, tn, t.nt):
             st(ws, bb + tt, lx_intercept_cell(ws, lay.sb, s, d, tn, ws, w, True, tt) if lay.center else Float32(0))
