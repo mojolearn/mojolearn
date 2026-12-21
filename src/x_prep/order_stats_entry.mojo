@@ -35,7 +35,7 @@ numpy's semantics, kept: `axis` None reduces every axis, an int or a tuple of in
 range or named twice refused in numpy's words); q in [0, 1] (percentile: [0, 100], divided by 100 in float64 first, as
 numpy's true_divide) and of rank 0 .. 2; a line holding a NaN answers NaN (`quantile`, `percentile`, `median`), the
 nan* forms skip NaN and answer NaN for a line with none; an empty reduction is refused by `quantile` / `percentile`
-in numpy's IndexError words and answers NaN for the medians, and the nan* quantiles of an empty array answer numpy's
+(an IndexError, as numpy's, in our own words) and answers NaN for the medians, and the nan* quantiles of an empty array answer numpy's
 `nanmean` of it (NaN, a's reduced shape, no q axes). `weights` (numpy's weighted 'inverted_cdf') and `out` are refused
 by name (the schema's refuse texts). THE FP32 DIFFERENCE: the values are compared and interpolated in float32 (numpy
 computes in the input's float dtype, float64 for float64 input) and subnormal values are flushed to zero; the
@@ -56,7 +56,9 @@ from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.prep_scprep_run import sp_rank_pairs_stages
 from x_prep.sc_prep import SP_GROUP_START, SP_ZERO, SP_SCATTER, SP_ORDER_GATHER, SP_ORDER_QUANTILE
-from x_prep.order_quantile import ORDER_METHODS, ORDER_OMIT_NAN, ORDER_MEDIAN
+from x_prep.order_quantile import (
+    ORDER_METHODS, ORDER_OMIT_NAN, ORDER_MEDIAN, ORDER_PICKED, ORDER_PICK_WORDS, order_pick,
+)
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 
 comptime ORDER_FN_ABI = "mojolearn.array.order_stats.v1"
@@ -144,20 +146,20 @@ def _int32_word(u: UInt64) -> Int:
     return v
 
 
-def _q_words(a: FnIntPtr, q: FnIntPtr, op: Int, mut qdims: List[Int]) raises -> List[Int]:
-    """The q values as float64 bit patterns, two int32 words each (high, low), after numpy's checks: rank 0 .. 2, and
-    0 <= q <= 1 (percentile: q / 100 in float64 first, numpy's true_divide, correctly rounded over soft_f64 words so
-    every CPU architecture divides alike). Once per call over the q values."""
+def _q_bits(a: FnIntPtr, q: FnIntPtr, op: Int, mut qdims: List[Int]) raises -> List[UInt64]:
+    """The q values as float64 bit patterns after numpy's checks: rank 0 .. 2, and 0 <= q <= 1 (percentile: q / 100 in
+    float64 first, numpy's true_divide, correctly rounded over soft_f64 words so every CPU architecture divides
+    alike). Once per call over the q values."""
     var qa = fn_array(a, q, _A_Q, _Q_Q_RANK, -1)
     if not qa.given():
-        raise Error("TypeError: " + _name(op) + "() missing required argument 'q'")
+        raise Error("TypeError: " + _name(op) + "() missing 1 required positional argument: 'q'")
     if qa.rank() > 2:
         raise Error("ValueError: q must be a scalar or 1d")
     qdims = qa.dims.copy()
     var count = qa.count()
     var percent = op == ORDER_OP_PERCENTILE or op == ORDER_OP_NANPERCENTILE
     var src = FnF64Ptr(unsafe_from_address=qa.address)
-    var words = List[Int](capacity=2 * max(count, 1))
+    var bits = List[UInt64](capacity=max(count, 1))
     for k in range(count):  # driver-loop: over the q values (parameters, not data)
         var b = bitcast[DType.uint64](src[k])
         if percent:
@@ -166,8 +168,28 @@ def _q_words(a: FnIntPtr, q: FnIntPtr, op: Int, mut qdims: List[Int]) raises -> 
             if percent:
                 raise Error("ValueError: Percentiles must be in the range [0, 100]")
             raise Error("ValueError: Quantiles must be in the range [0, 1]")
-        words.append(_int32_word(b >> UInt64(32)))
-        words.append(_int32_word(b & UInt64(0xFFFFFFFF)))
+        bits.append(b)
+    return bits^
+
+
+def _q_words(bits: List[UInt64], omit: Bool, line: Int, method: Int) -> List[Int]:
+    """The QW words of SP_ORDER_QUANTILE (x_prep/order_quantile.mojo), once per call over the q values. `quantile` /
+    `percentile` (every answered line has the same length `line`): each q's pick, order_pick run here once per q
+    (ORDER_PICK_WORDS words; the mode gets ORDER_PICKED). The nan* forms: each q's float64 bits as two words (high,
+    low), picked per line by the unit (each line's count of values that are not NaN is its own)."""
+    var words = List[Int](capacity=ORDER_PICK_WORDS * max(len(bits), 1))
+    for k in range(len(bits)):  # driver-loop: over the q values (parameters, not data)
+        var b = bits[k]
+        if omit:
+            words.append(_int32_word(b >> UInt64(32)))
+            words.append(_int32_word(b & UInt64(0xFFFFFFFF)))
+        else:
+            var pk = order_pick(line, b, method)
+            words.append(pk.lo)
+            words.append(pk.hi)
+            words.append(_int32_word(UInt64(bitcast[DType.uint32](pk.t))))
+            words.append(_int32_word(UInt64(bitcast[DType.uint32](pk.omt))))
+            words.append(pk.flags)
     return words^
 
 
@@ -184,10 +206,10 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if method < 0 or method >= ORDER_METHODS:
         raise Error("RuntimeError: mojolearn." + name + " entry: method word " + String(method))
     var qdims = List[Int]()
-    var qwords = List[Int]()
+    var qbits = List[UInt64]()
     if not is_median:
-        qwords = _q_words(a, q, op, qdims)
-    var nq = len(qwords) // 2 if not is_median else 1
+        qbits = _q_bits(a, q, op, qdims)
+    var nq = len(qbits) if not is_median else 1
     var reduced = _reduced_axes(a, q, rank)
     var keepdims = q[_Q_KEEPDIMS] != 0
     # the planned array: the kept axes (C order), then the reduced axes; B lines of L values
@@ -222,8 +244,11 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         return
     if line == 0:
         if not is_median:
-            # numpy's take of index -1 from the empty reduced axis (its _quantile)
-            raise Error("IndexError: index -1 is out of bounds for axis 0 with size 0")
+            # audit w530-t20a: our own words. numpy also refuses an empty reduction (its _quantile indexes the empty
+            # axis), but whether its partition or its index raises first is decided in numpy's C code, which is not
+            # readable here, so its exact message is not claimed
+            raise Error("IndexError: mojolearn." + name + ": the reduced axes hold no values, so there is no "
+                + name + " to take")
         # the median of an empty line is numpy's mean of an empty slice: NaN
         _fill_nan(fields.alloc(0, red_shape), lines)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
@@ -280,6 +305,12 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         prep_program_stage(prog.program, SP_GROUP_START, 2 * lines, key, -1, line, 1, start, pairs)
         prep_program_stage(prog.program, SP_ZERO, total, zero, 0)
         prep_program_stage(prog.program, SP_SCATTER, total, key, zero, ranks, line, 1, start, seg)
+        # the q words: one pick per q, computed here once (quantile / percentile), or the q bits (the nan* forms)
+        var qwords = List[Int]()
+        if not is_median:
+            qwords = _q_words(qbits, omit, line, method)
+            if not omit:
+                mode |= ORDER_PICKED
         var qw = prog.put_ints(qwords)
         var out = prog.alloc(answers)
         prep_program_stage(prog.program, SP_ORDER_QUANTILE, answers, seg, line, start, lines, qw, mode, out)
