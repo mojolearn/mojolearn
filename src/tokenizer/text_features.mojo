@@ -958,41 +958,64 @@ def text_python_type_text(r: TextRecords, it: TextRecordItem) -> String:
     return "<class '" + it.text + "'>"
 
 
+def _dict_sample(r: TextRecords, s: Int, separator: String, fitting: Bool, mut fs: List[String],
+                 mut vs: List[Float64]) raises:
+    """One DictVectorizer sample's entries (`dict_vectorizer_features`)."""
+    if r.kinds[s] != TF_SAMPLE_DICT:
+        raise Error("AttributeError: '" + r.type_names[s] + "' object has no attribute 'items'")
+    for i in range(r.starts[s], r.starts[s + 1]):  # the sample's entries
+        ref it = r.items[i]
+        if it.vkind == TF_VALUE_TEXT:
+            fs.append(it.key + separator + it.text)
+            vs.append(1.0)
+        elif it.vkind == TF_VALUE_NUMBER:
+            fs.append(it.key.copy())
+            vs.append(it.number)
+        elif it.vkind == TF_VALUE_NONE:
+            fs.append(it.key.copy())
+            vs.append(nan[DType.float64]())
+        elif it.vkind == TF_VALUE_TEXTS:
+            for j in range(len(it.subs)):  # the list value's strs
+                fs.append(it.key + separator + it.subs[j])
+                vs.append(1.0)
+        elif it.text == "dict":
+            if fitting:
+                raise Error("TypeError: Unsupported value type <class 'dict'> for " + it.key + ".\n"
+                    + "Mapping objects are not supported.")
+            raise Error("TypeError: Unsupported value Type <class 'dict'> for " + it.key + ".\n"
+                + "<class 'dict'> objects are not supported.")
+        else:
+            raise Error("TypeError: Unsupported type " + text_python_type_text(r, it) + " in iterable value. "
+                + "Only iterables of string are supported.")
+
+
 def dict_vectorizer_features(r: TextRecords, separator: String, mut feats: List[List[String]],
                              mut values: List[List[Float64]], fitting: Bool) raises:
     """DictVectorizer's (feature, value) entries of every sample, in order (`fit` / `_transform`): a str value
     `f + separator + v` with 1; a number its feature `f` with the value (None NaN, as numpy's float(None)); a list or
-    tuple of str one `f + separator + vv` each with 1; anything else refused in scikit-learn's words."""
-    feats.clear()
-    values.clear()
-    for s in range(len(r.kinds)):  # the samples, in order
-        if r.kinds[s] != TF_SAMPLE_DICT:
-            raise Error("AttributeError: '" + r.type_names[s] + "' object has no attribute 'items'")
-        var fs = List[String]()
-        var vs = List[Float64]()
-        for i in range(r.starts[s], r.starts[s + 1]):  # the sample's entries
-            ref it = r.items[i]
-            if it.vkind == TF_VALUE_TEXT:
-                fs.append(it.key + separator + it.text)
-                vs.append(1.0)
-            elif it.vkind == TF_VALUE_NUMBER:
-                fs.append(it.key.copy())
-                vs.append(it.number)
-            elif it.vkind == TF_VALUE_NONE:
-                fs.append(it.key.copy())
-                vs.append(nan[DType.float64]())
-            elif it.vkind == TF_VALUE_TEXTS:
-                for j in range(len(it.subs)):  # the list value's strs
-                    fs.append(it.key + separator + it.subs[j])
-                    vs.append(1.0)
-            elif it.text == "dict":
-                if fitting:
-                    raise Error("TypeError: Unsupported value type <class 'dict'> for " + it.key + ".\n"
-                        + "Mapping objects are not supported.")
-                raise Error("TypeError: Unsupported value Type <class 'dict'> for " + it.key + ".\n"
-                    + "<class 'dict'> objects are not supported.")
-            else:
-                raise Error("TypeError: Unsupported type " + text_python_type_text(r, it) + " in iterable value. "
-                    + "Only iterables of string are supported.")
-        feats.append(fs^)
-        values.append(vs^)
+    tuple of str one `f + separator + vv` each with 1; anything else refused in scikit-learn's words. The samples on
+    the host's cores, each into its own row; the first refusal in sample order is raised (audit w550-a17a: was one
+    serial loop)."""
+    var n = len(r.kinds)
+    feats = List[List[String]](length=n, fill=List[String]())
+    values = List[List[Float64]](length=n, fill=List[Float64]())
+    var errors = List[String](length=n, fill=String(""))
+    var r_at = UnsafePointer(to=r)
+    var sep_at = UnsafePointer(to=separator)
+    var feats_at = Int(feats.unsafe_ptr())
+    var values_at = Int(values.unsafe_ptr())
+    var errors_at = Int(errors.unsafe_ptr())
+
+    def _sample(s: Int) {imm r_at, imm sep_at, imm feats_at, imm values_at, imm errors_at, imm fitting}:
+        try:
+            var mf = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=feats_at) + s
+            var mv = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=values_at) + s
+            _dict_sample(r_at[], s, sep_at[], fitting, mf[], mv[])
+        except error:
+            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + s)[] = String(error)
+
+    if n > 0:
+        host_parallelize(_sample, n, len(r.items))
+    for s in range(n):  # the first refusal, in sample order
+        if errors[s].byte_length() > 0:
+            raise Error(errors[s])
