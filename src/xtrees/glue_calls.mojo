@@ -30,7 +30,7 @@ from xtrees.glue_abi import (
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
-    XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY,
+    XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
 )
 
 
@@ -45,6 +45,19 @@ def xt_forest_auxiliary(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, 
     var ints: Array[Int, 5] = [n, d, trees, outputs, flag]
     var floats: Array[Float64, 5] = [Float64(n), Float64(d), Float64(trees), Float64(outputs), Float64(flag)]
     return xt_glue(glue, XT_FOREST_AUXILIARY, addrs, ints, floats)
+
+
+def xt_forest_decision_path(glue: EntryRef, offsets: Int, colid: Int, quesval: Int, left: Int, leaves: Int, x: Int,
+                            parent: Int, starts: Int, columns: Int, n: Int, d: Int, trees: Int, outputs: Int,
+                            rf_input: Bool, phase: Int) raises -> Int:
+    """XT_FOREST_DECISION_PATH (lane w520-s4a): one phase of decision_path (0 the int64 row starts into `starts`, 1
+    the int64 node columns into `columns`, the starts read back), over inline envelopes. Answers the rows."""
+    var addrs: Array[Int, 9] = [offsets, colid, quesval, left, leaves, x, parent, starts, columns]
+    var flag = 1 if rf_input else 0
+    var ints: Array[Int, 6] = [n, d, trees, outputs, flag, phase]
+    var floats: Array[Float64, 6] = [Float64(n), Float64(d), Float64(trees), Float64(outputs), Float64(flag),
+                                     Float64(phase)]
+    return xt_glue(glue, XT_FOREST_DECISION_PATH, addrs, ints, floats)
 
 
 def xt_fast_switches(glue: EntryRef) raises -> Int:

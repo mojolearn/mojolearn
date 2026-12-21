@@ -6,6 +6,8 @@ Outputs are row-major. A zero output address requests no allocation/write.
 """
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 comptime AuxI32 = MutPointer[Int32, MutAnyOrigin]
 comptime AuxF32 = MutPointer[Float32, MutAnyOrigin]
@@ -107,3 +109,81 @@ def forest_auxiliary_host(forest: List[Int], x: Int, leaf_out: Int, prefix_out: 
         if not ok:
             raise Error("forest auxiliary outputs require valid finite trees and input")
     _ = sums^  # segfaults-4: written only through `totals`; keep it alive past the row loop
+
+
+# ---- DECISION PATH (lane w520-s4a): scikit-learn's decision_path of a flat forest, the CSR indicator of the nodes each
+# row passes through, root first within each tree, a tree's node columns from its `offsets` start. The one body of the
+# device (ensemble/forest_auxiliary_device.mojo `forest_decision_path_device`) and the host column
+# (`forest_decision_path_host`): a row's path through tree t is its leaf (the traversal `forest_auxiliary_row`
+# reaches) and the leaf's ancestors in the parent table the caller builds once from left_child (a driver pass over
+# the model's nodes).
+comptime AuxI64 = MutPointer[Int64, MutAnyOrigin]
+#: the two phases of one decision_path: the row starts (indptr, rows + 1 int64 words), then the columns (indices)
+comptime FOREST_PATH_STARTS = 0
+comptime FOREST_PATH_COLUMNS = 1
+
+
+@always_inline
+def forest_path_length(parent: AuxI32, lo: Int, leaf: Int) -> Int:
+    """The nodes of a path from tree-local node `leaf` up to its root (the tree's nodes start at `lo`)."""
+    var n = 0
+    var node = leaf
+    while node >= 0:
+        n += 1
+        node = Int(parent[lo + node])
+    return n
+
+
+@always_inline
+def forest_path_write(parent: AuxI32, lo: Int, leaf: Int, depth: Int, columns: AuxI64, at: Int):
+    """The path's `depth` node columns, root first, into columns[at .. at + depth)."""
+    var node = leaf
+    var k = at + depth - 1
+    while node >= 0:
+        columns[k] = Int64(lo + node)
+        k -= 1
+        node = Int(parent[lo + node])
+
+
+def forest_decision_path_host(forest: List[Int], parent: Int, x: Int, rows: Int, features: Int, trees: Int,
+                              outputs: Int, rf_input: Bool, phase: Int, starts: Int, columns: Int) raises:
+    """The host column's decision_path (the section note): the leaves by `forest_auxiliary_host`, then phase
+    FOREST_PATH_STARTS the row starts (`starts`, rows + 1 int64, the running sum serial by nature) or
+    FOREST_PATH_COLUMNS the columns (`columns`, the row starts read back from `starts`)."""
+    if rows == 0:
+        return
+    var leaves = List[Int32](length=rows * trees, fill=Int32(0))
+    forest_auxiliary_host(forest, x, Int(leaves.unsafe_ptr()), 0, 0, rows, features, trees, outputs, rf_input)
+    var up = AuxI32(unsafe_from_address=parent)
+    var first = AuxI32(unsafe_from_address=forest[0])
+    var row_starts = AuxI64(unsafe_from_address=starts)
+    var leaf_of = leaves.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tasks = host_predict_task_count_work(rows, rows * trees)
+    var chunk = host_predict_chunk(rows, tasks)
+    var columns_p = columns
+    var phase_starts = phase == FOREST_PATH_STARTS
+
+    def task(unit: Int) {imm up, imm first, imm row_starts, imm leaf_of, imm chunk, imm rows, imm trees, imm columns_p,
+                         imm phase_starts}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            if phase_starts:
+                var n = 0
+                for t in range(trees):  # small-loop(the trees of one row)
+                    n += forest_path_length(up, Int(first[t]), Int(leaf_of[r * trees + t]))
+                row_starts[r + 1] = Int64(n)
+            else:
+                var out = AuxI64(unsafe_from_address=columns_p)
+                var at = Int(row_starts[r])
+                for t in range(trees):  # small-loop(the trees of one row)
+                    var lo = Int(first[t])
+                    var leaf = Int(leaf_of[r * trees + t])
+                    var depth = forest_path_length(up, lo, leaf)
+                    forest_path_write(up, lo, leaf, depth, out, at)
+                    at += depth
+
+    host_parallelize(task, tasks)
+    if phase_starts:
+        row_starts[0] = 0
+        for r in range(rows):  # native data loop (the running sum of the row counts: serial by nature)
+            row_starts[r + 1] += row_starts[r]
+    _ = len(leaves)

@@ -42,10 +42,10 @@ from xtrees.glue_abi import (
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_TREE_SHAP_CACHE_VALUES,
     XT_TREE_SHAP_CACHE_INTERACTIONS, XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_VALUES, XT_IMPORT_SHAP_INTERACTIONS,
     XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_LOAD, XT_IMPORT_RELEASE, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
-    XT_FAST_SWITCHES, XT_FOREST_AUXILIARY,
+    XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
 )
-from ensemble.forest_auxiliary_device import forest_auxiliary_device
-from ensemble.forest_auxiliary_units import forest_auxiliary_host
+from ensemble.forest_auxiliary_device import forest_auxiliary_device, forest_decision_path_device
+from ensemble.forest_auxiliary_units import forest_auxiliary_host, forest_decision_path_host
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
 from xtrees.tree_import_shap_device import (
@@ -205,6 +205,35 @@ def forest_auxiliary_run(c: XtCall) raises -> Int:
         else:
             forest_auxiliary_host(addresses, _a(c, 5), _a(c, 6), _a(c, 7),
                                   _a(c, 8), n, d, trees, outputs, _i(c, 4) != 0)
+    return n
+
+
+def forest_decision_path_run(c: XtCall) raises -> Int:
+    """XT_FOREST_DECISION_PATH (lane w520-s4a): scikit-learn's decision_path of a flat forest, phase 0 the int64 row
+    starts, phase 1 the int64 node columns (ensemble/forest_auxiliary_units.mojo DECISION PATH), on the glue's device
+    or the host column by the build-time `XTREES_DEVICE_OPS` choice, as `forest_auxiliary_run`. Answers n."""
+    _need(c, 6, "x_trees_forest_decision_path")
+    if c.n_addrs != 9:
+        raise Error("forest decision_path requires five model addresses, X, the parent table and two outputs")
+    var addresses = List[Int]()
+    for i in range(5):  # driver-loop: over fixed call structure, small-loop(the five forest address words)
+        addresses.append(_a(c, i))
+    var n = _api_count(_i(c, 0), "x_trees_forest_decision_path")
+    var d = _i(c, 1)
+    var trees = _i(c, 2)
+    var outputs = _i(c, 3)
+    var phase = _i(c, 5)
+    if d < 1 or trees < 1 or outputs < 1 or (phase != 0 and phase != 1):
+        raise Error("forest decision_path requires positive dimensions and a phase 0 or 1")
+    if n > 2147483647 or d > 2147483647 or trees > 2147483647:
+        raise Error("forest decision_path dimensions exceed Int32")
+    if n > 0:
+        comptime if XTREES_DEVICE_OPS:
+            forest_decision_path_device(addresses, _a(c, 6), _a(c, 5), n, d, trees, outputs, _i(c, 4) != 0, phase,
+                                        _a(c, 7), _a(c, 8))
+        else:
+            forest_decision_path_host(addresses, _a(c, 6), _a(c, 5), n, d, trees, outputs, _i(c, 4) != 0, phase,
+                                      _a(c, 7), _a(c, 8))
     return n
 
 
@@ -2172,6 +2201,8 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return fast_switches_run(c)
     if op == XT_FOREST_AUXILIARY:
         return forest_auxiliary_run(c)
+    if op == XT_FOREST_DECISION_PATH:
+        return forest_decision_path_run(c)
     raise Error("x_trees glue: unknown operation " + String(op))
 
 

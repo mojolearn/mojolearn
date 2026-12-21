@@ -132,7 +132,11 @@ comptime XT_FAST_SWITCHES = 88
 # [offsets, colid, quesval, left_child, leaves, x, leaf_out, prefix_out, pred_out] (an output address 0 is not
 # requested), ints [n, d, trees, outputs, rf_input]; answers n (xtrees/glue_runs.mojo `forest_auxiliary_run`).
 comptime XT_FOREST_AUXILIARY = 89
-comptime XT_OP_COUNT = 90
+# (lane w520-s4a) scikit-learn's decision_path of a flat forest on the glue's own device (or the host column): addresses
+# [offsets, colid, quesval, left_child, leaves, x, parent, starts, columns], ints [n, d, trees, outputs, rf_input, phase]
+# (phase 0 the int64 row starts, 1 the int64 node columns; xtrees/glue_runs.mojo `forest_decision_path_run`)
+comptime XT_FOREST_DECISION_PATH = 90
+comptime XT_OP_COUNT = 91
 
 
 struct XtCall(Copyable, Movable):

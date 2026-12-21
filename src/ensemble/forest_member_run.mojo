@@ -193,7 +193,7 @@ from core.member_abi import (
     MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_NONE, member_score_lengths_refusal, MEMBER_PROBA_F32_EXACT,
 )
 from xtrees.ops import tree_shape
-from xtrees.glue_calls import xt_forest_auxiliary, xt_apply
+from xtrees.glue_calls import xt_forest_auxiliary, xt_apply, xt_forest_decision_path
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run
 from xtrees.trees_forest_run import trees_check_features
 from core.fit_loop_clock import FitLoop
@@ -2812,8 +2812,8 @@ def _decision_path[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, 
     path ends where apply says; the path is the leaf's ancestors, read from a parent table built once per call from
     `_left_child` (a node's children are `left` and `left + 1`). The CSR words, root first within each tree and a
     tree's node columns from its `_offsets` start, go into the slot (`path_*`, the RESULT's blocks). The parent table
-    is a driver pass over the model's nodes; the counts and the columns are two passes over the rows split over the
-    host workers; the row starts' running sum is serial by nature (one add per row)."""
+    is a driver pass over the model's nodes; the leaves, the row counts, their prefix sum and the columns run on the
+    glue's device (XT_FOREST_DECISION_PATH, lane w520-s4a), or the host column from the same bodies."""
     _require_fitted(slot, estimator)
     if not call[].route.has_third:
         raise Error("NotImplementedError: mojolearn: this " + estimator + " member's route names no x_trees glue "
@@ -2853,67 +2853,18 @@ def _decision_path[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, 
     slot[].path_indices = List[Int64](length=1, fill=0)
     if rows == 0:
         return
-    var leaves = List[Int32](length=rows * trees, fill=Int32(0))
-    var wrote = xt_forest_auxiliary(call[].route.third, model[0], model[1], model[2], model[3], model[4],
-                                    call[].x.data, Int(leaves.unsafe_ptr()), 0, 0, rows, features, trees, outputs,
-                                    rf_input)
-    if wrote != rows:
-        raise Error("RuntimeError: forest auxiliary wrote " + String(wrote) + " of " + String(rows) + " rows")
-    var tasks = host_predict_task_count_work(rows, rows * trees)
-    var chunk = host_predict_chunk(rows, tasks)
-    var lp = Int(leaves.unsafe_ptr())
-    var pp = Int(parent.unsafe_ptr())
-    var op = model[0]
-    var ip = Int(slot[].path_indptr.unsafe_ptr())
-
-    def count(unit: Int) {imm lp, imm pp, imm op, imm ip, imm chunk, imm rows, imm trees}:
-        var leaf_of = _I32P(unsafe_from_address=lp)
-        var up = _I32P(unsafe_from_address=pp)
-        var first = _I32P(unsafe_from_address=op)
-        var counts = _I64P(unsafe_from_address=ip)
-        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            var n = 0
-            for t in range(trees):  # small-loop(the trees of one row)
-                var lo = Int(first[t])
-                var node = Int(leaf_of[r * trees + t])
-                while node >= 0:  # small-loop(one path, leaf to root)
-                    n += 1
-                    node = Int(up[lo + node])
-            counts[r + 1] = Int64(n)
-
-    host_parallelize(count, tasks)
-    for r in range(rows):  # native data loop (the running sum of the row counts: serial by nature)
-        slot[].path_indptr[r + 1] += slot[].path_indptr[r]
+    # (lane w520-s4a) THE CSR ON THE GLUE'S DEVICE (or the host column from the same bodies:
+    # ensemble/forest_auxiliary_units.mojo DECISION PATH): the row starts by the device's prefix sum, one download, then
+    # the columns, one download; nothing per row here (was: the leaves downloaded and the paths walked on the host)
+    _ = xt_forest_decision_path(call[].route.third, model[0], model[1], model[2], model[3], model[4], call[].x.data,
+                                Int(parent.unsafe_ptr()), Int(slot[].path_indptr.unsafe_ptr()), 0, rows, features,
+                                trees, outputs, rf_input, 0)
     var nnz = Int(slot[].path_indptr[rows])
     slot[].path_indices = List[Int64](length=max(nnz, 1), fill=0)
-    var xp = Int(slot[].path_indices.unsafe_ptr())
-
-    def fill(unit: Int) {imm lp, imm pp, imm op, imm ip, imm xp, imm chunk, imm rows, imm trees}:
-        var leaf_of = _I32P(unsafe_from_address=lp)
-        var up = _I32P(unsafe_from_address=pp)
-        var first = _I32P(unsafe_from_address=op)
-        var row_starts = _I64P(unsafe_from_address=ip)
-        var columns = _I64P(unsafe_from_address=xp)
-        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            var at = Int(row_starts[r])
-            for t in range(trees):  # small-loop(the trees of one row)
-                var lo = Int(first[t])
-                var depth = 0
-                var node = Int(leaf_of[r * trees + t])
-                while node >= 0:  # small-loop(one path's length)
-                    depth += 1
-                    node = Int(up[lo + node])
-                node = Int(leaf_of[r * trees + t])
-                var k = at + depth - 1
-                while node >= 0:  # small-loop(one path, written root first from its end)
-                    columns[k] = Int64(lo + node)
-                    k -= 1
-                    node = Int(up[lo + node])
-                at += depth
-
-    host_parallelize(fill, tasks)
-    _ = len(leaves)  # read by the tasks through their addresses
-    _ = len(parent)
+    _ = xt_forest_decision_path(call[].route.third, model[0], model[1], model[2], model[3], model[4], call[].x.data,
+                                Int(parent.unsafe_ptr()), Int(slot[].path_indptr.unsafe_ptr()),
+                                Int(slot[].path_indices.unsafe_ptr()), rows, features, trees, outputs, rf_input, 1)
+    _ = len(parent)  # read by the glue through its address
 
 
 def _log_in_place(view: MemberMatrix, estimator: String) raises:
