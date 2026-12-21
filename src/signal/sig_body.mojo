@@ -649,6 +649,8 @@ def round_half_even(v: Float32) -> Float32:
     var r = f
     if rem > Float32(0.5) or (rem == Float32(0.5) and (Int(f) & 1) == 1):
         r = ftz(f + Float32(1))
+    if r == Float32(0):
+        return Float32(0)  # +0: SciPy answers an integer there, which has no signed zero
     return r if v >= Float32(0) else -r
 
 

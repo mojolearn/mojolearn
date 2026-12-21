@@ -172,7 +172,8 @@ def _simpson_finish(s: D64, y: IntegPtr, x: IntegPtr, has_x: Bool, dx: D64, xb: 
     var alpha = _quot0(dadd(dmul(D64_TWO, h1sq), three_h0h1), dmul(_W_SIX, dadd(h1, h0)))
     var beta = _quot0(dadd(h1sq, three_h0h1), dmul(_W_SIX, h0))
     var eta = _quot0(dmul(D64_ONE, dmul(h1sq, h1)), dmul(dmul(_W_SIX, h0), dadd(h0, h1)))
-    return dadd(result, dsub(dadd(dmul(alpha, y1), dmul(beta, y2)), dmul(eta, y3)))
+    # SciPy: result += alpha y[-1] + beta y[-2] - eta y[-3], then result += val with val = 0.0 (a -0 becomes +0)
+    return dadd(dadd(result, dsub(dadd(dmul(alpha, y1), dmul(beta, y2)), dmul(eta, y3))), D64_ZERO)
 
 
 @always_inline
