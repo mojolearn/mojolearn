@@ -1,0 +1,98 @@
+{
+ "source": "lane w550-a2 (2026-12-20): the feature selectors scikit-learn has and Mojolearn lacked (SelectPercentile, SelectFpr, SelectFdr, SelectFwe, GenericUnivariateSelect on SelectKBest's body; SelectFromModel, RFECV, SequentialFeatureSelector on the RFE kind): their refusals in scikit-learn's words, a fitted attribute worked by hand and the model file round trips. The six-row fixture is identity.fs-select-percentile's (core/schema/verify_lanes.d/G2.json: F-values 1.1e4, 1.5, 0, 0.375 by hand), the eight-row one identity.fs-select-from-model's (column 0 separates y exactly, columns 1 and 2 nothing).",
+ "cases": [
+  {"name": "w550_select_percentile_fit_save",
+   "fixture": "SelectPercentile(percentile=50) on the six-row fixture: the percentile of the F-values at 50 is 0.9375, so columns 0 and 1 are kept (transform 6 x 2); pvalues_ in [0, 1]; n_features_in_ 4; the model file round trip transforms to the same words",
+   "estimator": "SelectPercentile", "construct": [{"param": "percentile", "kind": "int", "value": 50}],
+   "calls": [
+     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}]},
+     {"method": "transform", "as": "$out", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}],
+      "expect": [{"shape": [6, 2]}, {"values": [0.0, 0.0, 0.25, 1.0, 0.5, 2.0, 10.0, 1.0, 10.25, 2.0, 10.5, 3.0], "tolerance": 0}]},
+     {"attribute": "pvalues_", "expect": [{"range": [0, 1]}]},
+     {"attribute": "n_features_in_", "expect": [{"values": [4]}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "estimator": "SelectPercentile", "as": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}], "expect": [{"same_as": "$out"}]}
+   ]},
+  {"name": "w550_select_fpr_without_pvalues",
+   "fixture": "SelectFpr(score_func='r_regression'): r_regression returns no p-values, so the rule's compare is refused in scikit-learn's words (its pvalues_ is None)",
+   "estimator": "SelectFpr", "construct": [{"param": "score_func", "kind": "str", "value": "r_regression"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}],
+      "refusal": {"text": "TypeError: '<' not supported between instances of 'NoneType' and 'float'"}}
+   ]},
+  {"name": "w550_generic_all_without_k_best",
+   "fixture": "GenericUnivariateSelect(mode='fpr', param='all'): 'all' is a k_best count only, refused at the fit naming the mode that reads it",
+   "estimator": "GenericUnivariateSelect", "construct": [{"param": "mode", "kind": "str", "value": "fpr"}, {"param": "param", "kind": "str", "value": "all"}],
+   "calls": [
+     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}],
+      "refusal": {"text": "TypeError: GenericUnivariateSelect param='all' is read by mode='k_best' only; give the mode's number (a percentile or an alpha)"}}
+   ]},
+  {"name": "w550_generic_k_best_float_param",
+   "fixture": "GenericUnivariateSelect(mode='k_best', param=1.5): scikit-learn's k_best slices an index array by the param, which refuses a non-integer in these words",
+   "estimator": "GenericUnivariateSelect", "construct": [{"param": "mode", "kind": "str", "value": "k_best"}, {"param": "param", "kind": "float", "value": 1.5}],
+   "calls": [
+     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}],
+      "refusal": {"text": "TypeError: slice indices must be integers or None or have an __index__ method"}}
+   ]},
+  {"name": "w550_select_percentile_out_of_range",
+   "fixture": "SelectPercentile(percentile=101): scikit-learn's parameter constraint, in its words",
+   "estimator": "SelectPercentile", "construct": [{"param": "percentile", "kind": "int", "value": 101}],
+   "calls": [
+     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}],
+      "refusal": {"text": "ValueError: The 'percentile' parameter of SelectPercentile must be a float in the range [0.0, 100.0]. Got 101 instead."}}
+   ]},
+  {"name": "w550_select_from_model_threshold_save",
+   "fixture": "SelectFromModel(DecisionTreeRegressor(max_depth=1)) on the eight-row fixture: feature_importances_ [1, 0, 0], threshold_ their float64 mean 1/3 exactly (one division of 1 by 3), get_support [1, 0, 0]; the model file round trip (the META walk: the estimator, the selection and its tail) transforms to the same words and keeps threshold_",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$tree"},
+     {"make": {"estimator": "SelectFromModel", "construct": [{"param": "estimator", "ref": "$tree"}]}, "as": "$s"},
+     {"method": "fit", "on": "$s", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+     {"attribute": "threshold_", "on": "$s", "expect": [{"values": [0.3333333333333333], "tolerance": 1e-12}]},
+     {"method": "transform", "on": "$s", "as": "$x0", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}],
+      "expect": [{"shape": [8, 1]}, {"values": [0.0, 6.0, 1.0, 7.0, 0.0, 6.0, 1.0, 7.0], "tolerance": 0}]},
+     {"save": true, "on": "$s", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+     {"load": "$blob", "estimator": "SelectFromModel", "as": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}], "expect": [{"same_as": "$x0"}]},
+     {"attribute": "threshold_", "on": "$l", "expect": [{"values": [0.3333333333333333], "tolerance": 1e-12}]}
+   ]},
+  {"name": "w550_select_from_model_threshold_text",
+   "fixture": "SelectFromModel(threshold='max'): scikit-learn's `_calculate_threshold` words for a text that is neither 'mean', 'median' nor a scaled reference, raised at the fit",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$tree"},
+     {"make": {"estimator": "SelectFromModel", "construct": [{"param": "estimator", "ref": "$tree"}, {"param": "threshold", "kind": "str", "value": "max"}]}, "as": "$s"},
+     {"method": "fit", "on": "$s", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}],
+      "refusal": {"text": "ValueError: Expected threshold='mean' or threshold='median' got max"}}
+   ]},
+  {"name": "w550_rfecv_count_and_results",
+   "fixture": "RFECV(DecisionTreeRegressor(max_depth=1), cv=2) on the eight-row fixture: every count scores R^2 1.0 on both folds, so the fewest columns win: n_features_ 1, support_ [1, 0, 0]; cv_results_ n_features [1, 2, 3] and mean_test_score [1, 1, 1] (identity.fs-rfecv's note)",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$tree"},
+     {"make": {"estimator": "RFECV", "construct": [{"param": "estimator", "ref": "$tree"}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$r"},
+     {"method": "fit", "on": "$r", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+     {"attribute": "n_features_", "on": "$r", "expect": [{"values": [1]}]},
+     {"attribute": "support_", "on": "$r", "expect": [{"values": [1, 0, 0]}]}
+   ]},
+  {"name": "w550_sequential_count_too_large",
+   "fixture": "SequentialFeatureSelector(n_features_to_select=3) over three features: scikit-learn's words (the count must be below n_features), raised at the fit",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$tree"},
+     {"make": {"estimator": "SequentialFeatureSelector", "construct": [{"param": "estimator", "ref": "$tree"}, {"param": "n_features_to_select", "kind": "int", "value": 3}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$q"},
+     {"method": "fit", "on": "$q", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}],
+      "refusal": {"text": "ValueError: n_features_to_select must be < n_features."}}
+   ]},
+  {"name": "w550_sequential_fit_save",
+   "fixture": "SequentialFeatureSelector(DecisionTreeRegressor(max_depth=1), n_features_to_select=1, cv=2) on the eight-row fixture: column 0 is chosen (identity.fs-sequential-forward's note): n_features_to_select_ 1, transform column 0; the model file round trip (no nested estimator: scikit-learn's keeps none) transforms to the same words",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$tree"},
+     {"make": {"estimator": "SequentialFeatureSelector", "construct": [{"param": "estimator", "ref": "$tree"}, {"param": "n_features_to_select", "kind": "int", "value": 1}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$q"},
+     {"method": "fit", "on": "$q", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+     {"attribute": "n_features_to_select_", "on": "$q", "expect": [{"values": [1]}]},
+     {"method": "transform", "on": "$q", "as": "$x0", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}],
+      "expect": [{"values": [0.0, 6.0, 1.0, 7.0, 0.0, 6.0, 1.0, 7.0], "tolerance": 0}]},
+     {"save": true, "on": "$q", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+     {"load": "$blob", "estimator": "SequentialFeatureSelector", "as": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}], "expect": [{"same_as": "$x0"}]}
+   ]}
+ ]
+}
