@@ -1,0 +1,12 @@
+diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
+--- a/xtrees/ops_device_elem.mojo
++++ b/xtrees/ops_device_elem.mojo
+@@ -1558,7 +1558,7 @@ def threshold_row(s: UInt64, threshold: UInt64, neg: Int32, pos: Int32, strict: Int32) -> Int32:
+         return neg
+     if strict != 0:
+         return pos if sf64_lt(threshold, s) else neg
+-    return neg if sf64_lt(s, threshold) else pos
++    return pos if sf64_lt(threshold, s) else neg  # SABOTAGE (threshold-strict): at the threshold is negative
+
+
+ def ovo_vote_kernel(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], n: Int64,

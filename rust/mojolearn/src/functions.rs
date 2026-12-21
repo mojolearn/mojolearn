@@ -12851,6 +12851,111 @@ pub mod ensemble {
 
 }
 
+/// The public module `feature_extraction`.
+pub mod feature_extraction {
+    /// The public module `text`.
+    pub mod text {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Remove accents from a string: an ASCII string is returned as it is; any other is put in NFKD form and every combining character (nonzero canonical combining class) is dropped.
+        ///
+        /// Its outputs: `value` (data). Optional arguments through [`StripAccentsUnicode`].
+        pub fn strip_accents_unicode<'a>(s: &str) -> StripAccentsUnicode<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"s", Value::Text(s.to_owned()));
+            StripAccentsUnicode { call }
+        }
+
+        /// The call of [`strip_accents_unicode`]: its optional arguments, then [`StripAccentsUnicode::call`].
+        #[must_use]
+        pub struct StripAccentsUnicode<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> StripAccentsUnicode<'a> {
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STRIP_ACCENTS_UNICODE)
+            }
+        }
+
+        static F_STRIP_ACCENTS_UNICODE: FunctionCell = FunctionCell::new(c"feature_extraction.text.strip_accents_unicode");
+
+        /// Transform accented characters into their ASCII letters, or nothing: the string in NFKD form with every non-ASCII character dropped.
+        ///
+        /// Its outputs: `value` (data). Optional arguments through [`StripAccentsAscii`].
+        pub fn strip_accents_ascii<'a>(s: &str) -> StripAccentsAscii<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"s", Value::Text(s.to_owned()));
+            StripAccentsAscii { call }
+        }
+
+        /// The call of [`strip_accents_ascii`]: its optional arguments, then [`StripAccentsAscii::call`].
+        #[must_use]
+        pub struct StripAccentsAscii<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> StripAccentsAscii<'a> {
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STRIP_ACCENTS_ASCII)
+            }
+        }
+
+        static F_STRIP_ACCENTS_ASCII: FunctionCell = FunctionCell::new(c"feature_extraction.text.strip_accents_ascii");
+
+        /// Basic HTML / XML tag stripper: every `<...>` run (a `<`, at least one character that is not `>`, then `>`) is replaced by one space.
+        ///
+        /// Its outputs: `value` (data). Optional arguments through [`StripTags`].
+        pub fn strip_tags<'a>(s: &str) -> StripTags<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"s", Value::Text(s.to_owned()));
+            StripTags { call }
+        }
+
+        /// The call of [`strip_tags`]: its optional arguments, then [`StripTags::call`].
+        #[must_use]
+        pub struct StripTags<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> StripTags<'a> {
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STRIP_TAGS)
+            }
+        }
+
+        static F_STRIP_TAGS: FunctionCell = FunctionCell::new(c"feature_extraction.text.strip_tags");
+
+    }
+
+}
+
 /// The public module `feature_selection`.
 pub mod feature_selection {
     #[allow(unused_imports)]
@@ -15554,6 +15659,200 @@ pub mod image {
     }
 
     static F_RESAMPLE_TO_SPACING: FunctionCell = FunctionCell::new(c"image.resample_to_spacing");
+
+}
+
+/// The public module `inspection`.
+pub mod inspection {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// Feature importances: how much the estimator's score drops when one column's rows are shuffled.
+    ///
+    /// Its outputs: `importances_mean` (data), `importances_std` (data), `importances` (data). Optional arguments through [`PermutationImportance`].
+    pub fn permutation_importance<'a>(estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> PermutationImportance<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"estimator", estimator.into());
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        PermutationImportance { call }
+    }
+
+    /// The call of [`permutation_importance`]: its optional arguments, then [`PermutationImportance::call`].
+    #[must_use]
+    pub struct PermutationImportance<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PermutationImportance<'a> {
+        /// None (the estimator's own score), a scorer name, or a make_scorer specification (default `None`).
+        pub fn scoring(mut self, scoring: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"scoring", scoring.into());
+            self
+        }
+
+        /// How many times each column is shuffled. At least 1 (default `5`).
+        pub fn n_repeats(mut self, n_repeats: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_repeats", Value::Int(n_repeats));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility: the shuffled blocks are batched into the estimator's own calls, which use every core (default `None`).
+        pub fn n_jobs(mut self, n_jobs: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Seed of the shuffles and of max_samples' rows; None draws a new seed at each call, so pass an int for a reproducible result. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, so the importances differ from scikit-learn's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"random_state", random_state.into());
+            self
+        }
+
+        /// the array `sample_weight` (F32).
+        pub fn sample_weight(mut self, sample_weight: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"sample_weight", sample_weight.into());
+            self
+        }
+
+        /// The rows each shuffle is scored on: an int count (at most n_samples) or a fraction in (0, 1] of the rows, drawn once without replacement (default `1.0`).
+        pub fn max_samples(mut self, max_samples: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"max_samples", max_samples.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PERMUTATION_IMPORTANCE)
+        }
+    }
+
+    static F_PERMUTATION_IMPORTANCE: FunctionCell = FunctionCell::new(c"inspection.permutation_importance");
+
+    /// Partial dependence of the estimator's response on one or more features, averaged over the data (method='brute').
+    ///
+    /// Its outputs: `grid_values` (data), `average` (data), `individual` (data). Optional arguments through [`PartialDependence`].
+    pub fn partial_dependence<'a>(estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>, features: impl Into<Value>) -> PartialDependence<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"estimator", estimator.into());
+        call.array(c"X", x.into());
+        call.value(c"features", features.into());
+        PartialDependence { call }
+    }
+
+    /// The call of [`partial_dependence`]: its optional arguments, then [`PartialDependence::call`].
+    #[must_use]
+    pub struct PartialDependence<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PartialDependence<'a> {
+        /// the array `sample_weight` (F32).
+        pub fn sample_weight(mut self, sample_weight: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"sample_weight", sample_weight.into());
+            self
+        }
+
+        /// A mask of n_features bools or column numbers: a categorical feature's grid is its unique values (default `None`).
+        pub fn categorical_features(mut self, categorical_features: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"categorical_features", categorical_features.into());
+            self
+        }
+
+        /// Only None is accepted: features are column numbers (default `None`).
+        pub fn feature_names(mut self, feature_names: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"feature_names", feature_names.into());
+            self
+        }
+
+        /// A classifier's response: 'auto' is predict_proba when it has one, else decision_function. A regressor's is predict ('auto' only) (default `'auto'`).
+        pub fn response_method(mut self, response_method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"response_method", Value::Text(response_method.to_owned()));
+            self
+        }
+
+        /// The lower and upper percentiles (scipy's mquantiles) between which a feature's evenly spaced grid lies (default `(0.05, 0.95)`).
+        pub fn percentiles(mut self, percentiles: &[f64]) -> Self {
+            let call = &mut self.call;
+            call.value(c"percentiles", Value::Numbers(percentiles.to_vec()));
+            self
+        }
+
+        /// The grid points per feature; a feature with fewer unique values uses them (default `100`).
+        pub fn grid_resolution(mut self, grid_resolution: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"grid_resolution", Value::Int(grid_resolution));
+            self
+        }
+
+        /// Only None is accepted: each feature's grid is built from X (default `None`).
+        pub fn custom_values(mut self, custom_values: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"custom_values", custom_values.into());
+            self
+        }
+
+        /// 'brute' (and 'auto', which is 'brute' here): the estimator's response over the data at each grid point. 'recursion', the trees' weighted traversal, is refused in words naming 'brute' (default `'auto'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// 'average' (the mean response), 'individual' (every row's response) or 'both' (default `'average'`).
+        pub fn kind(mut self, kind: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"kind", Value::Text(kind.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PARTIAL_DEPENDENCE)
+        }
+    }
+
+    static F_PARTIAL_DEPENDENCE: FunctionCell = FunctionCell::formed(c"inspection.partial_dependence", &[], &[OutputForm { name: "grid_values", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -43709,6 +44008,57 @@ pub mod stats {
 
 /// The public module `utils`.
 pub mod utils {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// The 32-bit MurmurHash3 (x86) of `key` with `seed`: an int is hashed as its four little-endian int32 bytes, a str by its UTF-8 bytes (bytes as given). Returns a signed int32 value, or with positive=True the same bits as an unsigned value in [0, 2**32).
+    ///
+    /// Its outputs: `value` (scalar). Optional arguments through [`Murmurhash332`].
+    pub fn murmurhash3_32<'a>(key: impl Into<Value>) -> Murmurhash332<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"key", key.into());
+        Murmurhash332 { call }
+    }
+
+    /// The call of [`murmurhash3_32`]: its optional arguments, then [`Murmurhash332::call`].
+    #[must_use]
+    pub struct Murmurhash332<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Murmurhash332<'a> {
+        /// The hash's seed, an unsigned 32-bit int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        pub fn seed(mut self, seed: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"seed", seed.into());
+            self
+        }
+
+        /// Answer the hash as an unsigned int (else signed) (default `False`).
+        pub fn positive(mut self, positive: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"positive", Value::Bool(positive));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MURMURHASH3_32)
+        }
+    }
+
+    static F_MURMURHASH3_32: FunctionCell = FunctionCell::new(c"utils.murmurhash3_32");
+
     /// The public module `graph`.
     pub mod graph {
         #[allow(unused_imports)]

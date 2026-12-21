@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 48282526836267538
+const SCHEMA_HASH = 1137631829626150338
 const _ABI_VERSION = 15
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072,)
@@ -223,6 +223,13 @@ const OD_TYPES = ["None", "IncToDec", "Iter"]
 end # module Ensemble
 export Ensemble
 
+"""The public module `FeatureExtractionText` of the Mojolearn core (Python's `mojolearn.feature_extraction.text`): its functions and constants."""
+module FeatureExtractionText
+import ..Mojolearn
+
+end # module FeatureExtractionText
+export FeatureExtractionText
+
 """The public module `FeatureSelection` of the Mojolearn core (Python's `mojolearn.feature_selection`): its functions and constants."""
 module FeatureSelection
 import ..Mojolearn
@@ -257,6 +264,13 @@ import ..Mojolearn
 
 end # module Image
 export Image
+
+"""The public module `Inspection` of the Mojolearn core (Python's `mojolearn.inspection`): its functions and constants."""
+module Inspection
+import ..Mojolearn
+
+end # module Inspection
+export Inspection
 
 """The public module `Integrate` of the Mojolearn core (Python's `mojolearn.integrate`): its functions and constants."""
 module Integrate
@@ -609,6 +623,13 @@ import ..Mojolearn
 
 end # module UtilsGraph
 export UtilsGraph
+
+"""The public module `Utils` of the Mojolearn core (Python's `mojolearn.utils`): its functions and constants."""
+module Utils
+import ..Mojolearn
+
+end # module Utils
+export Utils
 
 """The public module `ModelsConfig` of the Mojolearn core (Python's `mojolearn.models.config`): its functions and constants."""
 module ModelsConfig

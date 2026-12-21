@@ -1997,6 +1997,34 @@ capi/tests/verify_lane_faults.mojo	signal/sabotage/c_integ_simpson_weight.patch	
 # coverage-c-integ-run-no-x-gpu: signal/device/sig_device.mojo sig_integ_run_kernel ignores x (device only);
 # integrate.simpson and cumulative_trapezoid with x on a GPU column
 capi/tests/verify_lane_faults.mojo	signal/sabotage/c_integ_run_no_x_gpu.patch	# column: gpu
+
+# ---- lane w550-a17 (text feature extraction): the native check of the bodies catches each arm on the host column
+# w550-murmur3-mix: core/murmur3.mojo _mix_block rotation 14 for 13; the published MurmurHash3 vectors move
+checks/native_tests/text_features_check.mojo	core/sabotage/murmur3_mix.patch
+# w550-tfidf-idf: x_prep/tfidf_body.mojo tfidf_idf without the smoothing term; ln(5 / 2) + 1 reads ln(4) + 1
+checks/native_tests/text_features_check.mojo	x_prep/sabotage/tfidf_idf.patch
+# w550-regex-python-group-end: the group's end over its start; the one-group spans move
+checks/native_tests/text_features_check.mojo	tokenizer/sabotage/regex_python_group_end.patch
+# w550-text-vocab-df: a repeated term's document frequency counted twice; 'a' reads df 3
+checks/native_tests/text_features_check.mojo	tokenizer/sabotage/text_vocab_df.patch
+# w550-text-strip-tags: '_' for a tag; strip_tags' answer moves
+checks/native_tests/text_features_check.mojo	tokenizer/sabotage/text_strip_tags.patch
+# lane w550-a7 ovo-vote (audit w550-a7a: the body moved to the glue): xtrees/ops_device_elem.mojo ovo_vote_row gives a
+# pair's vote for its first class to its second (host column and kernel alike); OneVsOneClassifier predict /
+# decision_function (the meta-estimator's verify cases also move)
+checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/ovo_vote.patch
+# lane w550-a7 ecoc-nearest-tie: xtrees/ops_device_elem.mojo ecoc_nearest_row gives a tie to the last class;
+# OutputCodeClassifier.predict
+checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/ecoc_nearest_tie.patch
+# lane w550-a7 threshold-strict: xtrees/ops_device_elem.mojo threshold_row makes a score at the threshold negative;
+# FixedThresholdClassifier / TunedThresholdClassifierCV predict and the tuned candidates' labels
+checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/threshold_strict.patch
+# lane w550-a7 interp-right-end: ensemble/meta_more_run.mojo interp measures from the wrong knot;
+# TunedThresholdClassifierCV's folds' interpolated scores (best_threshold_, best_score_, cv_results_)
+checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/interp_right_end.patch
+# lane w550-a7 self-select-below: ensemble/meta_more_run.mojo self_select labels the rows below the threshold;
+# SelfTrainingClassifier.fit (transduction_, labeled_iter_)
+checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/self_select_below.patch
 # ---- lane w550-a6 (2026-12-20): metrics.confusion_matrix_at_thresholds, metric_at_thresholds, consensus_score and
 # calibration.calibration_curve, each caught by its own core verify test (test_metrics_thresholds_calibration_consensus);
 # references OWED until the release's record. The C replay (capi/tests/function_conformance_w550_a6.json) judges the

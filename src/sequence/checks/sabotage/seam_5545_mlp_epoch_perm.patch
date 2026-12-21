@@ -8,6 +8,6 @@ index d6c472be8..6ba20f92d 100644
          var r = x & mask
 -        for rd in range(6):
 +        for rd in range(5):  # SABOTAGE 5545: a Feistel round dropped
-             var rk = _mlp_perm_mix(k0 + UInt32(rd) * UInt32(0x9E3779B9)) ^ k1
-             var f = _mlp_perm_mix(r + rk) & mask
+             var rk = murmur3_fmix32(k0 + UInt32(rd) * UInt32(0x9E3779B9)) ^ k1
+             var f = murmur3_fmix32(r + rk) & mask
              var tmp = l ^ f

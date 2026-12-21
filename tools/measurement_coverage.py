@@ -353,6 +353,27 @@ NOT_MEASURED = (
      "no estimator of its own): the breadth-first levels of one source, the same entry and arcs as "
      "sparse.csgraph.dijkstra(unweighted=True, indices=source), whose arcs the isomap lane times; one level pass per "
      "depth, no opponent cell on the board's terms (lane w530-t7)"),
+    # lane w550-a17: scikit-learn's text feature extraction and hashers (family TEXT_FEATURES): host string work by
+    # nature (analysis, vocabulary, hashing) on the tokenizer's code; the board holds no text dataset to time them on
+    ("mojolearn.CountVectorizer", "text analysis and counting on the host's cores (strings); "
+     "no board dataset is a text corpus (lane w550-a17)"),
+    ("mojolearn.TfidfVectorizer", "CountVectorizer's counts then TfidfTransformer's body; no "
+     "board dataset is a text corpus (lane w550-a17)"),
+    ("mojolearn.HashingVectorizer", "text analysis and MurmurHash3 columns on the host's cores, "
+     "then the Normalizer's row body; no board dataset is a text corpus (lane w550-a17)"),
+    ("mojolearn.TfidfTransformer", "one pass over a count matrix's stored values (idf, the row "
+     "norms: the Normalizer's body); no board dataset is a count matrix of documents (lane w550-a17)"),
+    ("mojolearn.FeatureHasher", "string features hashed on the host (MurmurHash3); no board dataset "
+     "is a list of feature mappings (lane w550-a17)"),
+    ("mojolearn.DictVectorizer", "feature mappings to columns on the host (strings); no board "
+     "dataset is a list of feature mappings (lane w550-a17)"),
+    ("mojolearn.feature_extraction.text.strip_accents_unicode", "one string's NFKD and mark removal; no compute a "
+     "board times (lane w550-a17)"),
+    ("mojolearn.feature_extraction.text.strip_accents_ascii", "one string's NFKD and ASCII filter; no compute a board "
+     "times (lane w550-a17)"),
+    ("mojolearn.feature_extraction.text.strip_tags", "one string's tag scan; no compute a board times "
+     "(lane w550-a17)"),
+    ("mojolearn.utils.murmurhash3_32", "one integer hash of one key; no compute a board times (lane w550-a17)"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),
@@ -531,6 +552,28 @@ API_NOT_MEASURED = (
                                     "timed on its own lane; no compute of its own"),
     ("mojolearn.TransformedTargetRegressor", "a composition container: the target transform and the regressor's "
                                              "fit, each timed on its own lane; no compute of its own"),
+    # lane w550-a7 (2026-12-20): the new meta-estimators fit and ask clones of their base estimator, each the base's
+    # own lane; what they add between the members' calls is a per-row vote, code or threshold on the host, no kernel
+    ("mojolearn.OneVsOneClassifier", "a meta-estimator: one clone of its base per class pair, each the base's own "
+                                     "lane; the vote adds no kernel"),
+    ("mojolearn.OutputCodeClassifier", "a meta-estimator: one clone of its base per code column, each the base's "
+                                       "own lane; the nearest code adds no kernel"),
+    ("mojolearn.ClassifierChain", "a meta-estimator: one clone of its base per output along the chain, each the "
+                                  "base's own lane; no compute of its own"),
+    ("mojolearn.RegressorChain", "a meta-estimator: one clone of its base per output along the chain, each the "
+                                 "base's own lane; no compute of its own"),
+    ("mojolearn.SelfTrainingClassifier", "a meta-estimator: its base's fits and predict_proba over the rounds, each "
+                                         "the base's own lane; no compute of its own"),
+    ("mojolearn.FixedThresholdClassifier", "a meta-estimator: its base's fit and scores, the base's own lane; the "
+                                           "threshold compare adds no kernel"),
+    ("mojolearn.TunedThresholdClassifierCV", "a meta-estimator: its base's fold fits and scores, the base's own lane, "
+                                             "and the scorer's metric per candidate threshold (its own lane)"),
+    ("mojolearn.FrozenEstimator", "a container of an already fitted estimator: every call is that estimator's own "
+                                  "lane; fit does nothing"),
+    ("mojolearn.inspection.permutation_importance", "a fitted estimator's batched predicts and the scorer's metric "
+                                                    "per shuffled block, each timed on its own lane"),
+    ("mojolearn.inspection.partial_dependence", "a fitted estimator's batched predicts over the grid, its own lane; "
+                                                "the average adds no kernel"),
     # lane w36-tools (2026-12-12): the composition containers' constructor functions (Pipeline / FeatureUnion /
     # ColumnTransformer with generated step names); the container they return is the n/a row above
     ("mojolearn.make_pipeline", "constructs a Pipeline (the composition container above); no compute"),

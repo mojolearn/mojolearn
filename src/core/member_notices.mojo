@@ -163,6 +163,14 @@ comptime MEMBER_NOTICE_MVN_NOT_PSD = 28
 #: strictly inverse of each other. If you are sure you want to proceed regardless, set 'check_inverse=False'."
 #: (sklearn/preprocessing/_function_transformer.py `_check_inverse_transform`). a, b unused.
 comptime MEMBER_NOTICE_FUNC_INVERSE = 29
+#: SelfTrainingClassifier.fit (audit w550-a7a; ensemble/ensemble_member.mojo `_fit_self`): y holds no unlabelled row
+#: (no -1); scikit-learn's UserWarning "y contains no unlabeled samples" (sklearn/semi_supervised/_self_training.py
+#: fit). a, b unused.
+comptime MEMBER_NOTICE_SELF_NO_UNLABELED = 30
+#: SelfTrainingClassifier.fit with criterion='k_best' and k_best above the unlabelled rows; scikit-learn's UserWarning
+#: "k_best is larger than the amount of unlabeled samples. All unlabeled samples will be labeled in the first
+#: iteration". a, b unused.
+comptime MEMBER_NOTICE_SELF_K_BEST = 31
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold
 #: warning and refusals (model_selection/_validation.py

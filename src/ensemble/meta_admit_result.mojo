@@ -122,6 +122,12 @@ from ensemble.ensemble_member import (
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR  # lane w25-pipeline: named_steps
 from core.meta_words import META_UNION, META_COLUMNS  # lane w25-pipeline: named_transformers(_), transformers_
 from core.meta_words import META_TTR  # lane w25-pipeline: regressor_, transformer_
+# lane w550-a7: THE MORE KINDS' estimators_, estimator_, classes_ and cv_results_
+from core.meta_words import (
+    META_OVO, META_ECOC, META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR, META_SELF_TRAINING, META_FIXED_THRESHOLD,
+    META_TUNED_THRESHOLD,
+)
+from ensemble.ensemble_member import meta_state_more_words
 from core.member_schema_types import SCHEMA_HANDLE_PASSTHROUGH  # lane w25-pipeline: a 'passthrough' step
 # lane seams (2026-12-10): the owner's steps through the digest's seam (core/seam_verify.mojo: the direct call in the
 # single library, the prep unit in a split build), not the owner's module (rule b)
@@ -524,10 +530,59 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
         if name == "estimators_" and (vote or stack or kind == META_OVR or kind == META_MULTI_CLASSIFIER
                                       or kind == META_MULTI_REGRESSOR or kind == META_BAG_CLASSIFIER
                                       or kind == META_BAG_REGRESSOR or kind == META_ADA_CLASSIFIER
-                                      or kind == META_ADA_REGRESSOR):
+                                      or kind == META_ADA_REGRESSOR or kind == META_OVO or kind == META_ECOC
+                                      or kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR):
+            # (lane w550-a7: a one-vs-one pair, a code column's unit, a chain member, in unit order)
             var count = view.bases if stack else len(view.states)
             if (kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR) and view.batched:
                 _batched_trees(record, view, handles, families)
+                return _handles_result(String("estimators_"), handles, families)
+            if kind == META_ECOC:
+                # audit w550-a7a: one entry per code column, in column order, as scikit-learn's list (code_size_
+                # entries); a column with one bit for every class is scikit-learn's private `_ConstantPredictor`,
+                # which no public class of this library is: its entry is None (handle 0, family -1, the form
+                # named_estimators_' 'drop' takes), its bit answered by the code book (`_predict_ecoc`)
+                var more = meta_state_more_words(entry[].state)
+                var k_e = Int(more[0])
+                var m_e = Int(more[1])
+                # a unit's classes_ are scikit-learn's code values: [-1, 1] for a base with decision_function (a
+                # code book of -1 / 1), else [0, 1] (the unit was fitted on the codes 0 / 1 of those values)
+                var low = Int64(0)
+                for i in range(k_e * m_e):  # small-loop(the book's words: is -1 the low code)
+                    if more[2 + i] < 0.0:
+                        low = Int64(-1)
+                var code_words: List[UInt64] = [bitcast[DType.uint64](low), bitcast[DType.uint64](Int64(1))]
+                var code_labels = List[MemberLabels]()
+                code_labels.append(MemberLabels(MEMBER_I64, code_words^))
+                for c in range(m_e):  # driver-loop: over the code columns (one clone, or None, each)
+                    var u = Int(more[2 + k_e * m_e + c])
+                    if u < 0:
+                        handles.append(0)
+                        families.append(-1)
+                    else:
+                        handles.append(_clone_unit_labeled(record, view, u, foreign, code_labels))
+                        families.append(view.plans[u].family)
+                return _handles_result(String("estimators_"), handles, families)
+            if kind == META_CHAIN_CLASSIFIER:
+                # audit w550-a7a: a chain member's classes_ are its output's LABEL values (scikit-learn's
+                # `estimator.classes_` of the member fitted on Y[:, order_[j]]), as every other meta-estimator's
+                # members report labels, not the codes 0 .. k-1 it was fitted on; float64, as the chain's Y
+                var more = meta_state_more_words(entry[].state)
+                var t = Int(more[0])
+                var starts = List[Int](capacity=t)
+                var at = 1 + 2 * t
+                for o in range(t):  # small-loop(the outputs: their first label word)
+                    starts.append(at)
+                    at += Int(more[1 + t + o])
+                for u in range(count):  # driver-loop: over the chain members (one clone each)
+                    var o = Int(more[1 + u])
+                    var words = List[UInt64](capacity=Int(more[1 + t + o]))
+                    for c in range(Int(more[1 + t + o])):  # small-loop(one output's labels)
+                        words.append(bitcast[DType.uint64](more[starts[o] + c]))
+                    var own = List[MemberLabels]()
+                    own.append(MemberLabels(MEMBER_F64, words^))
+                    handles.append(_clone_unit_labeled(record, view, u, foreign, own))
+                    families.append(view.plans[u].family)
                 return _handles_result(String("estimators_"), handles, families)
             for u in range(count):  # driver-loop: over the fitted nested members (one clone each)
                 handles.append(_clone_unit(record, view, u, foreign))
@@ -572,10 +627,17 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             handles.append(_ovr_label_binarizer(record, view, lb_family))
             families.append(lb_family)
             return _handles_result(String("label_binarizer_"), handles, families)
-        if name == "estimator_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR):
+        if name == "estimator_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR
+                                     or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
+                                     or kind == META_TUNED_THRESHOLD):
+            # (lane w550-a7: SelfTraining's and the threshold classifiers' fitted estimator_, unit 0)
             handles.append(_clone_unit(record, view, 0, foreign))
             families.append(view.plans[0].family)
             return _handles_result(String("estimator_"), handles, families)
+        if name == "classes_" and kind == META_CHAIN_CLASSIFIER:
+            return _chain_classes(entry[].state)  # lane w550-a7: each output's labels, by output
+        if name == "cv_results_" and kind == META_TUNED_THRESHOLD:
+            return _tuned_cv_results(entry[].state, record.name)  # lane w550-a7
         if name == "cv_results_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR):
             # lane w550-a2: RFECV's cv_results_ from the state's tail (ensemble/ensemble_member.mojo `_rfecv_tail`)
             return _rfecv_results(_export_view(entry[].plan, entry[].state, META_BLOCK_RFE_TAIL))
@@ -790,6 +852,60 @@ def _multi_classes(record: MemberSchemaRecord, view: MetaStateView) raises -> Li
     return out^
 
 
+def _f64_field(var name: String, values: List[Float64]) -> ResultArray:
+    """One float64 RESULT field (little-endian words)."""
+    var data = List[UInt8](capacity=8 * len(values))
+    for i in range(len(values)):  # driver-loop: over one field's values (once per read)
+        var bits = bitcast[DType.uint64](values[i])
+        for b in range(8):  # small-loop(one float64's bytes, little-endian)
+            data.append(UInt8((bits >> UInt64(8 * b)) & 255))
+    return ResultArray(name^, MEMBER_F64, 1, len(values), 0, data^)
+
+
+def _chain_classes(state: Int) raises -> List[ResultArray]:
+    """ClassifierChain.classes_ (lane w550-a7; scikit-learn's list of each chain member's classes, `[estimator.classes_
+    for estimator in self.estimators_]`, in CHAIN order): `classes_` float64, each member's labels one after the other
+    (its output's values, from the chain's fitted words [t, order, counts by output, values by output]), and
+    `class_counts` int64 [t], the form MultiOutputClassifier's classes_ takes (the core cuts them by `split_fields`)."""
+    var more = meta_state_more_words(state)
+    var t = Int(more[0])
+    var starts = List[Int](capacity=t)
+    var at = 1 + 2 * t
+    for o in range(t):  # small-loop(the outputs: their first label word)
+        starts.append(at)
+        at += Int(more[1 + t + o])
+    var values = List[Float64]()
+    var counts = List[Int]()
+    for j in range(t):  # small-loop(the chain members, in chain order)
+        var o = Int(more[1 + j])
+        var count = Int(more[1 + t + o])
+        for c in range(count):  # small-loop(one output's labels)
+            values.append(more[starts[o] + c])
+        counts.append(count)
+    var out = List[ResultArray]()
+    out.append(_f64_field(String("classes_"), values))
+    out.append(_i64_field(String("class_counts"), counts))
+    return out^
+
+
+def _tuned_cv_results(state: Int, name: String) raises -> List[ResultArray]:
+    """TunedThresholdClassifierCV.cv_results_ (lane w550-a7): the dict {'thresholds', 'scores'} of a fit with
+    store_cv_results=True, two float64 fields; scikit-learn's AttributeError otherwise (the attribute is not set)."""
+    var more = meta_state_more_words(state)
+    var m = Int(more[2]) if len(more) > 2 else 0
+    if m == 0:
+        raise Error("AttributeError: '" + name + "' object has no attribute 'cv_results_'")
+    var thresholds = List[Float64](capacity=m)
+    var scores = List[Float64](capacity=m)
+    for i in range(m):  # small-loop(the decision thresholds)
+        thresholds.append(more[3 + i])
+        scores.append(more[3 + m + i])
+    var out = List[ResultArray]()
+    out.append(_f64_field(String("thresholds"), thresholds))
+    out.append(_f64_field(String("scores"), scores))
+    return out^
+
+
 def _nested_of(view: MetaStateView, u: Int) -> Int:
     """The record's nested estimator (its schema index, keys, values) nested member `u` was cloned from: a vote's
     and a stack's members in order (the final last), every unit kind's one base."""
@@ -807,6 +923,14 @@ def _clone_unit(record: MemberSchemaRecord, view: MetaStateView, u: Int, foreign
     nested META the other library made (`foreign`, its plan made from a foreign pair's copy) is handed out BY THAT
     LIBRARY (core/member_meta_archive.mojo `meta_foreign_fitted_handle`; was refused in META_STATE_OTHER_LIBRARY's
     words by this library's walk of its state)."""
+    return _clone_unit_labeled(record, view, u, foreign, List[MemberLabels]())
+
+
+def _clone_unit_labeled(record: MemberSchemaRecord, view: MetaStateView, u: Int, foreign: MetaForeignNested,
+                        given: List[MemberLabels]) raises -> Int:
+    """`_clone_unit` with the labels `given` (audit w550-a7a: an OutputCodeClassifier unit's code values, a
+    ClassifierChain member's output labels, read from the META's fitted words by the caller), or the kind's own labels
+    when `given` is empty."""
     if u < 0 or u >= len(view.states) or view.states[u] == 0:
         raise Error("RuntimeError: mojolearn core C API: the meta-estimator holds no fitted nested member " + String(u))
     var n = _nested_of(view, u)
@@ -815,9 +939,14 @@ def _clone_unit(record: MemberSchemaRecord, view: MetaStateView, u: Int, foreign
     var kind = view.kind
     var k = view.classes
     var labels = List[MemberLabels]()
-    if kind == META_OVR:
+    if len(given) > 0:
+        labels = given.copy()
+    elif kind == META_OVR or kind == META_OVO or kind == META_ECOC:
+        # (lane w550-a7: a one-vs-one pair is fitted on the codes 0 / 1 too, scikit-learn's pair classes_ [0, 1])
         var two: List[Int32] = [Int32(0), Int32(1)]
         labels = _code_labels(two, 2)
+    elif kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
+        labels = _own_labels(record, 0, _held(view, u), k)  # lane w550-a7: estimator_ on the meta's own classes
     elif kind == META_RFE_CLASSIFIER or kind == META_CALIBRATED:
         labels = _own_labels(record, 0, _held(view, u), k)
     elif kind == META_PIPE_CLASSIFIER and view.plans[u].classes > 0:
@@ -901,6 +1030,18 @@ def _unit_shape(record: MemberSchemaRecord, view: MetaStateView, u: Int) -> List
             classes = held_count
     elif kind == META_TTR and u == 0:
         pass  # the regressor sees X as given
+    elif kind == META_OVO or kind == META_ECOC:
+        # lane w550-a7: a pair or a code column's unit sees X as given, one binary output
+        outputs = 1 if outputs > 0 else 0
+        classes = 2
+    elif kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
+        pass  # lane w550-a7: estimator_ sees X as given, the meta's classes
+    elif kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        # audit w550-a7a: chain member u sees X and the u columns the earlier members added (scikit-learn's
+        # `X_aug[:, : (X.shape[1] + chain_idx)]`), one output: its own class count (a classifier), none (a regressor)
+        features += u
+        outputs = 1 if outputs > 0 else 0
+        classes = view.plans[u].classes if (kind == META_CHAIN_CLASSIFIER and u < len(view.plans)) else 0
     else:
         return out^
     out.append(features)

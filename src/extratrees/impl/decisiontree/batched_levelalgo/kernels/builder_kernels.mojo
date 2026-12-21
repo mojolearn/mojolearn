@@ -94,9 +94,9 @@ from ensemble.pcg_body import PCGenerator
 from ensemble.pcg_body import custom_next_uniform_int_u64 as uniform_int_u64
 from extratrees.checks.pcg_rng import (
     FNV1A32_BASIS,
-    fmix32,
     fnv1a32,
 )
+from checks.fixture_rng import murmur3_fmix32
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -194,7 +194,7 @@ def excess_selection_hash(
     """DEVIATION 215's selection key: which `k` of the uniques survive when the excess sampler drew MORE than `k`. The fix: rank the uniques by THIS keyed hash instead of by column id, and keep the `k` smallest BY HASH -- a uniform `k`-subset of the uniques, deterministic from `(tree, node, col)` alone, identical on host and device, and free of any cross-thread draw order."""
     var h = excess_selection_hash_raw(tree_id, node_id, col)
     comptime if ET_SELECTION_HASH_FINALIZED:
-        return fmix32(h)
+        return murmur3_fmix32(h)
     return h
 
 

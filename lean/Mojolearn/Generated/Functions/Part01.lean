@@ -221,31 +221,47 @@ def catboostAutoLearningRate (loss : Arg) (nRows : Arg) (iterations : Arg) (useB
 
 end Mojolearn.Ensemble
 
+namespace Mojolearn.FeatureExtraction.Text
+
+/-- Remove accents from a string: an ASCII string is returned as it is; any other is put in NFKD form and every combining character (nonzero canonical combining class) is dropped. Python's `feature_extraction.text.strip_accents_unicode`; returns its output. -/
+def stripAccentsUnicode (s : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 125 "feature_extraction.text.strip_accents_unicode" (#[]) (Runtime.given #[("s", s)] kwargs)
+
+/-- Transform accented characters into their ASCII letters, or nothing: the string in NFKD form with every non-ASCII character dropped. Python's `feature_extraction.text.strip_accents_ascii`; returns its output. -/
+def stripAccentsAscii (s : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 126 "feature_extraction.text.strip_accents_ascii" (#[]) (Runtime.given #[("s", s)] kwargs)
+
+/-- Basic HTML / XML tag stripper: every `<...>` run (a `<`, at least one character that is not `>`, then `>`) is replaced by one space. Python's `feature_extraction.text.strip_tags`; returns its output. -/
+def stripTags (s : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 127 "feature_extraction.text.strip_tags" (#[]) (Runtime.given #[("s", s)] kwargs)
+
+end Mojolearn.FeatureExtraction.Text
+
 namespace Mojolearn.FeatureSelection
 
 /-- ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32. Arrays: `X` (F32), `y` (labels/text). Python's `feature_selection.f_classif`; returns its output (several: `Value.fields` by name: f_statistic, p_values). -/
 def fClassif (X : NDArray) (y : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 125 "feature_selection.f_classif" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 128 "feature_selection.f_classif" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32. Arrays: `X` (F32), `y` (labels/text). Python's `feature_selection.chi2`; returns its output (several: `Value.fields` by name: chi2, p_values). -/
 def chi2 (X : NDArray) (y : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 126 "feature_selection.chi2" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 129 "feature_selection.chi2" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32. Arrays: `X` (F32), `y` (F32). Python's `feature_selection.f_regression`; returns its output (several: `Value.fields` by name: f_statistic, p_values). -/
 def fRegression (X : NDArray) (y : NDArray) (center : Arg := .unset) (forceFinite : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 127 "feature_selection.f_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("center", center), ("force_finite", forceFinite), ("device", device)] kwargs)
+  Runtime.function 130 "feature_selection.f_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("center", center), ("force_finite", forceFinite), ("device", device)] kwargs)
 
 /-- Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32. Arrays: `X` (F32), `y` (F32). Python's `feature_selection.r_regression`; returns its output. -/
 def rRegression (X : NDArray) (y : NDArray) (center : Arg := .unset) (forceFinite : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 128 "feature_selection.r_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("center", center), ("force_finite", forceFinite), ("device", device)] kwargs)
+  Runtime.function 131 "feature_selection.r_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("center", center), ("force_finite", forceFinite), ("device", device)] kwargs)
 
 /-- Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats. Arrays: `X` (F32), `y` (labels/text). Python's `feature_selection.mutual_info_classif`; returns its output. -/
 def mutualInfoClassif (X : NDArray) (y : NDArray) (discreteFeatures : Arg := .unset) (nNeighbors : Arg := .unset) (copy : Arg := .unset) (randomState : Arg := .unset) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 129 "feature_selection.mutual_info_classif" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("discrete_features", discreteFeatures), ("n_neighbors", nNeighbors), ("copy", copy), ("random_state", randomState), ("n_jobs", nJobs), ("device", device)] kwargs)
+  Runtime.function 132 "feature_selection.mutual_info_classif" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("discrete_features", discreteFeatures), ("n_neighbors", nNeighbors), ("copy", copy), ("random_state", randomState), ("n_jobs", nJobs), ("device", device)] kwargs)
 
 /-- Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats. Arrays: `X` (F32), `y` (F32). Python's `feature_selection.mutual_info_regression`; returns its output. -/
 def mutualInfoRegression (X : NDArray) (y : NDArray) (discreteFeatures : Arg := .unset) (nNeighbors : Arg := .unset) (copy : Arg := .unset) (randomState : Arg := .unset) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 130 "feature_selection.mutual_info_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("discrete_features", discreteFeatures), ("n_neighbors", nNeighbors), ("copy", copy), ("random_state", randomState), ("n_jobs", nJobs), ("device", device)] kwargs)
+  Runtime.function 133 "feature_selection.mutual_info_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("discrete_features", discreteFeatures), ("n_neighbors", nNeighbors), ("copy", copy), ("random_state", randomState), ("n_jobs", nJobs), ("device", device)] kwargs)
 
 end Mojolearn.FeatureSelection
 
@@ -253,75 +269,75 @@ namespace Mojolearn.Fft
 
 /-- One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True). Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.fft`; returns its output. -/
 def fft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 131 "fft.fft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 134 "fft.fft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so ifft(fft(a)) returns a to float32 rounding. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifft`; returns its output. -/
 def ifft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 132 "fft.ifft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 135 "fft.ifft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfft`; returns its output. -/
 def rfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 133 "fft.rfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 136 "fft.rfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Inverse of rfft (numpy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms). Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfft`; returns its output. -/
 def irfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 134 "fft.irfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 137 "fft.irfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Transform of a Hermitian-symmetric signal given by its first half (numpy.fft.hfft): irfft of conj(a) with the norm's direction swapped; real result. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.hfft`; returns its output. -/
 def hfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 135 "fft.hfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 138 "fft.hfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Inverse of hfft (numpy.fft.ihfft): conj(rfft(a, n)) with the norm's direction swapped; the n // 2 + 1 complex terms. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ihfft`; returns its output. -/
 def ihfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 136 "fft.ihfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 139 "fft.ihfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- N-dimensional discrete Fourier transform (numpy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.fftn`; returns its output. -/
 def fftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 137 "fft.fftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 140 "fft.fftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- N-dimensional inverse discrete Fourier transform (numpy.fft.ifftn); takes the parameters of fftn. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifftn`; returns its output. -/
 def ifftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 138 "fft.ifftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 141 "fft.ifftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- N-dimensional discrete Fourier transform of real input (numpy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfftn`; returns its output. -/
 def rfftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 139 "fft.rfftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 142 "fft.rfftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Inverse of rfftn (numpy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1). Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfftn`; returns its output. -/
 def irfftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 140 "fft.irfftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 143 "fft.irfftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Two-dimensional discrete Fourier transform (numpy.fft.fft2): fftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.fft2`; returns its output. -/
 def fft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 141 "fft.fft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 144 "fft.fft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Two-dimensional inverse discrete Fourier transform (numpy.fft.ifft2): ifftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifft2`; returns its output. -/
 def ifft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 142 "fft.ifft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 145 "fft.ifft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfft2`; returns its output. -/
 def rfft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 143 "fft.rfft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 146 "fft.rfft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Inverse of rfft2 (numpy.fft.irfft2): irfftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfft2`; returns its output. -/
 def irfft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 144 "fft.irfft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 147 "fft.irfft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Sample frequencies of fft (numpy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n. Python's `fft.fftfreq`; returns its output. -/
 def fftfreq (n : Arg) (d : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 145 "fft.fftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("device", device)] kwargs)
+  Runtime.function 148 "fft.fftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("device", device)] kwargs)
 
 /-- Sample frequencies of rfft (numpy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1. Python's `fft.rfftfreq`; returns its output. -/
 def rfftfreq (n : Arg) (d : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 146 "fft.rfftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("device", device)] kwargs)
+  Runtime.function 149 "fft.rfftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("device", device)] kwargs)
 
 /-- Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default every axis. Arrays: `x` (F32/C64). Python's `fft.fftshift`; returns its output. -/
 def fftshift (x : NDArray) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 147 "fft.fftshift" (#[("x", (Option.some x))]) (Runtime.given #[("axes", axes), ("device", device)] kwargs)
+  Runtime.function 150 "fft.fftshift" (#[("x", (Option.some x))]) (Runtime.given #[("axes", axes), ("device", device)] kwargs)
 
 /-- Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2. Arrays: `x` (F32/C64). Python's `fft.ifftshift`; returns its output. -/
 def ifftshift (x : NDArray) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 148 "fft.ifftshift" (#[("x", (Option.some x))]) (Runtime.given #[("axes", axes), ("device", device)] kwargs)
+  Runtime.function 151 "fft.ifftshift" (#[("x", (Option.some x))]) (Runtime.given #[("axes", axes), ("device", device)] kwargs)
 
 end Mojolearn.Fft
 
@@ -329,46 +345,34 @@ namespace Mojolearn
 
 /-- Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional). Arrays: `pos` (F32), `field` (F32), `binEdges` (F32, optional), `direction` (F32, optional), `angles` (F32, optional). Python's `vario_estimate`; returns its output (several: `Value.fields` by name: bin_center, gamma, counts). -/
 def varioEstimate (pos : NDArray) (field : NDArray) (binEdges : Option NDArray := Option.none) (samplingSize : Arg := .unset) (samplingSeed : Arg := .unset) (estimator : Arg := .unset) (latlon : Arg := .unset) (direction : Option NDArray := Option.none) (angles : Option NDArray := Option.none) (anglesTol : Arg := .unset) (bandwidth : Arg := .unset) (noData : Arg := .unset) (mask : Arg := .unset) (meshType : Arg := .unset) (returnCounts : Arg := .unset) (mean : Arg := .unset) (normalizer : Arg := .unset) (trend : Arg := .unset) (fitNormalizer : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 149 "vario_estimate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("pos", (Option.some pos)), ("field", (Option.some field))]) "bin_edges" binEdges) "direction" direction) "angles" angles) (Runtime.given #[("sampling_size", samplingSize), ("sampling_seed", samplingSeed), ("estimator", estimator), ("latlon", latlon), ("angles_tol", anglesTol), ("bandwidth", bandwidth), ("no_data", noData), ("mask", mask), ("mesh_type", meshType), ("return_counts", returnCounts), ("mean", mean), ("normalizer", normalizer), ("trend", trend), ("fit_normalizer", fitNormalizer), ("device", device)] kwargs)
+  Runtime.function 152 "vario_estimate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("pos", (Option.some pos)), ("field", (Option.some field))]) "bin_edges" binEdges) "direction" direction) "angles" angles) (Runtime.given #[("sampling_size", samplingSize), ("sampling_seed", samplingSeed), ("estimator", estimator), ("latlon", latlon), ("angles_tol", anglesTol), ("bandwidth", bandwidth), ("no_data", noData), ("mask", mask), ("mesh_type", meshType), ("return_counts", returnCounts), ("mean", mean), ("normalizer", normalizer), ("trend", trend), ("fit_normalizer", fitNormalizer), ("device", device)] kwargs)
 
 /-- Standard bin edges for vario_estimate, as GSTools' standard_bins. Arrays: `pos` (F32, optional). Python's `standard_bins`; returns its output. -/
 def standardBins (pos : Option NDArray := Option.none) (dim : Arg := .unset) (latlon : Arg := .unset) (meshType : Arg := .unset) (fieldShape : Arg := .unset) (maxDist : Arg := .unset) (binNo : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 150 "standard_bins" (Runtime.pushOptionalArray (#[]) "pos" pos) (Runtime.given #[("dim", dim), ("latlon", latlon), ("mesh_type", meshType), ("field_shape", fieldShape), ("max_dist", maxDist), ("bin_no", binNo), ("device", device)] kwargs)
+  Runtime.function 153 "standard_bins" (Runtime.pushOptionalArray (#[]) "pos" pos) (Runtime.given #[("dim", dim), ("latlon", latlon), ("mesh_type", meshType), ("field_shape", fieldShape), ("max_dist", maxDist), ("bin_no", binNo), ("device", device)] kwargs)
 
 /-- Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn. Arrays: `knn` (I32). Python's `shared_neighbors_graph`; returns its output. -/
 def sharedNeighborsGraph (knn : NDArray) (pruneSnn : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 151 "shared_neighbors_graph" (#[("knn", (Option.some knn))]) (Runtime.given #[("prune_snn", pruneSnn), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 154 "shared_neighbors_graph" (#[("knn", (Option.some knn))]) (Runtime.given #[("prune_snn", pruneSnn), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `tanimoto_similarity`; returns its output. -/
 def tanimotoSimilarity (X : NDArray) (Y : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 152 "tanimoto_similarity" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 155 "tanimoto_similarity" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `minmax_similarity`; returns its output. -/
 def minmaxSimilarity (X : NDArray) (Y : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 153 "minmax_similarity" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 156 "minmax_similarity" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Pairwise fingerprint distances: one minus the Tanimoto or MinMax index. Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `fingerprint_distances`; returns its output. -/
 def fingerprintDistances (X : NDArray) (Y : Option NDArray := Option.none) (metric : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 154 "fingerprint_distances" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("metric", metric), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 157 "fingerprint_distances" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("metric", metric), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `fingerprint_kneighbors`; returns its output (several: `Value.fields` by name: distances, indices). -/
 def fingerprintKneighbors (X : NDArray) (Y : Option NDArray := Option.none) (nNeighbors : Arg := .unset) (metric : Arg := .unset) (returnDistance : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 155 "fingerprint_kneighbors" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("n_neighbors", nNeighbors), ("metric", metric), ("return_distance", returnDistance), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 158 "fingerprint_kneighbors" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("n_neighbors", nNeighbors), ("metric", metric), ("return_distance", returnDistance), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `fingerprint_radius_neighbors_graph`; returns its output. -/
 def fingerprintRadiusNeighborsGraph (X : NDArray) (Y : Option NDArray := Option.none) (radius : Arg := .unset) (metric : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 156 "fingerprint_radius_neighbors_graph" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("radius", radius), ("metric", metric), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances. Arrays: `coords` (F32). Python's `spatial_neighbors`; returns its output (several: `Value.fields` by name: connectivities, distances). -/
-def spatialNeighbors (coords : NDArray) (coordType : Arg := .unset) (nNeighs : Arg := .unset) (radius : Arg := .unset) (delaunay : Arg := .unset) (nRings : Arg := .unset) (percentile : Arg := .unset) (transform : Arg := .unset) (setDiag : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 157 "spatial_neighbors" (#[("coords", (Option.some coords))]) (Runtime.given #[("coord_type", coordType), ("n_neighs", nNeighs), ("radius", radius), ("delaunay", delaunay), ("n_rings", nRings), ("percentile", percentile), ("transform", transform), ("set_diag", setDiag), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values. Arrays: `X` (F32), `connectivities` (F32), `genes` (I32, optional). Python's `spatial_autocorr`; returns its output (several: `Value.fields` by name: genes, I, C, pval_norm, var_norm, pval_z_sim, pval_sim, var_sim, pval_rand, var_rand, pval_norm_fdr_bh, pval_z_sim_fdr_bh, pval_sim_fdr_bh, pval_rand_fdr_bh, pval_norm_bonferroni, pval_z_sim_bonferroni, pval_sim_bonferroni, pval_rand_bonferroni). -/
-def spatialAutocorr (X : NDArray) (connectivities : NDArray) (genes : Option NDArray := Option.none) (mode : Arg := .unset) (transformation : Arg := .unset) (nPerms : Arg := .unset) (twoTailed : Arg := .unset) (corrMethod : Arg := .unset) (seed : Arg := .unset) (alternative : Arg := .unset) (nJobs : Arg := .unset) (backend : Arg := .unset) (showProgressBar : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 158 "spatial_autocorr" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("connectivities", (Option.some connectivities))]) "genes" genes) (Runtime.given #[("mode", mode), ("transformation", transformation), ("n_perms", nPerms), ("two_tailed", twoTailed), ("corr_method", corrMethod), ("seed", seed), ("alternative", alternative), ("n_jobs", nJobs), ("backend", backend), ("show_progress_bar", showProgressBar), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections). Arrays: `coords` (F32), `clusters` (labels/text), `support` (F32, optional). Python's `ripley`; returns its output (several: `Value.fields` by name: F_stat, G_stat, L_stat, K_stat, sims_stat, bins, pvalues, clusters, area). -/
-def ripley (coords : NDArray) (clusters : NDArray) (mode : Arg := .unset) (metric : Arg := .unset) (nNeigh : Arg := .unset) (nSimulations : Arg := .unset) (nObservations : Arg := .unset) (maxDist : Arg := .unset) (nSteps : Arg := .unset) (seed : Arg := .unset) (support : Option NDArray := Option.none) (area : Arg := .unset) (edgeCorrection : Arg := .unset) (window : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 159 "ripley" (Runtime.pushOptionalArray (#[("coords", (Option.some coords)), ("clusters", (Option.some clusters))]) "support" support) (Runtime.given #[("mode", mode), ("metric", metric), ("n_neigh", nNeigh), ("n_simulations", nSimulations), ("n_observations", nObservations), ("max_dist", maxDist), ("n_steps", nSteps), ("seed", seed), ("area", area), ("edge_correction", edgeCorrection), ("window", window), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 159 "fingerprint_radius_neighbors_graph" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("radius", radius), ("metric", metric), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn

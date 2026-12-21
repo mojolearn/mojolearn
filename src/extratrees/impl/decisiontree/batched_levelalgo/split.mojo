@@ -71,7 +71,8 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from extratrees.checks.pcg_rng import FNV1A32_BASIS, fmix32, fnv1a32
+from extratrees.checks.pcg_rng import FNV1A32_BASIS, fnv1a32
+from checks.fixture_rng import murmur3_fmix32
 
 
 
@@ -93,7 +94,7 @@ def split_tie_salt_for(tree_id: UInt32, node_id: UInt32) -> UInt32:
 
 def split_tie_rank(tie_salt: UInt32, colid: Int32) -> UInt32:
     """DEVIATION 463's rank: one more fnv1a32 round for the column, then the `fmix32` avalanche (DEVIATION 464's lesson: an un-finalized fnv chain on a small word is a Weyl rotation, not a permutation)."""
-    return fmix32(fnv1a32(tie_salt, colid.cast[DType.uint32]()))
+    return murmur3_fmix32(fnv1a32(tie_salt, colid.cast[DType.uint32]()))
 
 
 def keyed_tie_wins(tie_salt: UInt32, cand: Split, best: Split) -> Bool:

@@ -17,7 +17,7 @@ the product's float32 normal quantile and CDF (checks/numerics.mojo
 from std.memory import bitcast
 from checks.numerics import ftz, identical_log1p, identical_ndtri, identical_ndtr
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canonical_nan, RUN, run_block
-from x_prep.prims import add, acc_add, sub, mul, div, logf, expf, sqrtf, zero_to_one
+from x_prep.prims import add, acc_add, sub, mul, div, logf, expf, sqrtf, zero_to_one, row_norm_take, row_norm_finish
 from x_prep.pt_center import PT_SCORE_STABLE, center_log, center_apply, center_inverse
 
 #: norm.ppf(1e-7 - eps) and its mirror: QuantileTransformer's normal clip.
@@ -860,18 +860,11 @@ def normalize_unit(t: Int, f: FP, q: IP):
     var X = p(q, 0) + t * d
     var kind = p(q, 3)
     var s = Float32(0)
+    # ONE BODY (lane w550-a17): the norm's fold and divisor are x_prep/prims.mojo `row_norm_take` / `row_norm_finish`
+    # (the same statements in the same order; TF-IDF's CSR rows call them too)
     for c in range(d):
-        var v = ld(f, X + c)
-        if kind == 0:
-            s = add(s, abs(v))
-        elif kind == 1:
-            s = add(s, mul(v, v))
-        elif abs(v) > s:
-            s = abs(v)
-    if kind == 1:
-        s = sqrtf(s)
-    if s == Float32(0):
-        s = Float32(1)
+        s = row_norm_take(kind, s, ld(f, X + c))
+    s = row_norm_finish(kind, s)
     for c in range(d):
         st(f, p(q, 4) + t * d + c, div(ld(f, X + c), s))
 

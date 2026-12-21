@@ -25,20 +25,20 @@ comptime _L86: StaticString = "i1516015617;s21:cluster_optics_dbscans29:cluster.
 comptime _E87: StaticString = "i3254603273;s17:cluster_optics_xii-1;i0;i20;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i23;t301;.i12;s11:min_samplesi14;i3;i3;i2;i0;i4;d0;s0:i176;t2470;i4;i1;i5;i19;i104;i1;i38;i2;i78;i2;i22;i6;i23;i4;i24;d0;i22;i19;i23;i0;i24;d0;.i78;i3;i22;i6;i23;i4;i24;d1;i22;i19;i23;i0;i24;d0;..i12;s16:min_cluster_sizei14;i3;i3;i2;i0;i4;d0;s0:i176;t2744;i4;i1;i5;i16;i38;i2;i78;i0;i22;i7;i23;i4;i24;d2;.i78;i2;i22;i7;i23;i4;i24;d0;i22;i16;i23;i0;i24;d0;.i78;i3;i22;i7;i23;i4;i24;d1;i22;i16;i23;i0;i24;d0;..i12;s2:xii2;i3;i3;i2;i0;i1;x3fa999999999999as0:i176;t1879;i4;i1;i5;i17;i169;i0;i38;i2;.i12;s22:predecessor_correctioni1;i3;i3;i2;i0;i2;d1;s0:i176;t2964;i4;i2;i5;i8;i169;i0;.."
 comptime _L87: StaticString = "i1516015617;s17:cluster_optics_xis25:cluster.cluster_optics_xis30:mojolearn.cluster.functions.v1i4;i0;i4;i16;i4;i8;s1:ni9;i0;i10;s12:reachabilityi1;i0;i1;i0;i1;s4:datai6;i0;i13;i2;.i10;s11:predecessori8;i3;i1;i3;i1;s4:datai6;i0;i13;i4;i20;t2987;.i10;s8:orderingi8;i3;i1;i2;i1;s4:datai6;i0;i13;i4;i20;t3081;.i11;s6:labelsi2;i2;i13;i-1;i22;i1;.i11;s8:clustersi2;i2;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 # cluster.hierarchy.linkage
-comptime _E163: StaticString = "i3254603273;s7:linkagei-1;i0;i10;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i105;i1;i23;t301;.i12;s6:methodi3;i3;i3;i2;i0;i3;d0;s6:singlei176;t3395;i4;i2;i5;i3;i170;i64;i105;i1;i17;s4:wardi18;d0;i17;t3442;i18;d1;i17;t3453;i18;d2;i17;s6:singlei18;d3;i17;t3463;i18;d4;i17;t3474;i18;d5;i17;s6:mediani18;d6;i23;t3485;.i12;s6:metrici3;i3;i3;i2;i0;i3;d0;t3522;i176;t3784;i4;i2;i5;i4;i170;i64;i105;i1;i17;t3522;i18;d-1;i17;t3831;i18;d-2;i17;t3846;i18;d1;i17;t3858;i18;d2;i17;t3870;i18;d3;i17;s6:cosinei18;d4;i23;t3882;.i12;s16:optimal_orderingi6;i0;i0;i2;i0;i2;d0;s0:i176;t2964;i169;i0;i105;i1;i24;i1;i25;t4139;.."
-comptime _L163: StaticString = "i1516015617;s7:linkages25:cluster.hierarchy.linkages32:mojolearn.hierarchy.functions.v1i0;i0;i4;i8;i2;i8;s1:mi9;i0;i8;s1:di9;i1;i10;s1:yi1;i0;i12;i0;i1;s1:xi6;i0;i7;i1;i10;t4405;i12;t4483;i13;i14;i19;i2;.i11;s1:Zi2;i1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
+comptime _E166: StaticString = "i3254603273;s7:linkagei-1;i0;i10;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i105;i1;i23;t301;.i12;s6:methodi3;i3;i3;i2;i0;i3;d0;s6:singlei176;t3395;i4;i2;i5;i3;i170;i64;i105;i1;i17;s4:wardi18;d0;i17;t3442;i18;d1;i17;t3453;i18;d2;i17;s6:singlei18;d3;i17;t3463;i18;d4;i17;t3474;i18;d5;i17;s6:mediani18;d6;i23;t3485;.i12;s6:metrici3;i3;i3;i2;i0;i3;d0;t3522;i176;t3784;i4;i2;i5;i4;i170;i64;i105;i1;i17;t3522;i18;d-1;i17;t3831;i18;d-2;i17;t3846;i18;d1;i17;t3858;i18;d2;i17;t3870;i18;d3;i17;s6:cosinei18;d4;i23;t3882;.i12;s16:optimal_orderingi6;i0;i0;i2;i0;i2;d0;s0:i176;t2964;i169;i0;i105;i1;i24;i1;i25;t4139;.."
+comptime _L166: StaticString = "i1516015617;s7:linkages25:cluster.hierarchy.linkages32:mojolearn.hierarchy.functions.v1i0;i0;i4;i8;i2;i8;s1:mi9;i0;i8;s1:di9;i1;i10;s1:yi1;i0;i12;i0;i1;s1:xi6;i0;i7;i1;i10;t4405;i12;t4483;i13;i14;i19;i2;.i11;s1:Zi2;i1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 # cluster.hierarchy.fcluster
-comptime _E164: StaticString = "i3254603273;s8:fclusteri-1;i0;i10;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i105;i1;i23;t301;.i12;s1:ti2;i3;i3;i2;i0;i4;d0;s0:i176;t1879;i4;i1;i5;i8;i169;i0;i104;i1;i105;i1;i38;i2;.i12;s9:criterioni3;i3;i3;i2;i0;i3;d0;t4530;i176;t4599;i4;i2;i5;i3;i170;i64;i105;i1;i17;t4530;i18;d0;i17;t4646;i18;d1;i17;t4657;i18;d2;i17;t4668;i18;d3;i17;t4679;i18;d4;i23;t4700;.i12;s5:depthi2;i3;i3;i2;i0;i0;d2;s0:i176;t714;i4;i2;i5;i2;i169;i1;i6;i1;i105;i1;i38;i1;.."
-comptime _L164: StaticString = "i1516015617;s8:fclusters26:cluster.hierarchy.fclusters32:mojolearn.hierarchy.functions.v1i1;i0;i4;i8;i2;i8;s1:mi9;i0;i8;s1:wi9;i5;i8;s2:rwi9;i6;i10;s1:Zi1;i0;i2;i0;i1;s4:datai6;i0;i7;i1;i10;t4758;i12;t4813;i13;i14;.i10;s1:Ri1;i0;i2;i1;i1;s4:datai5;i1;i6;i0;i7;i2;i10;t4892;i13;i2;i20;t4960;.i10;s8:monocriti1;i0;i1;i2;i1;s4:datai5;i1;i6;i0;i13;i2;i20;t5043;.i11;s1:Ti2;i2;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
+comptime _E167: StaticString = "i3254603273;s8:fclusteri-1;i0;i10;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i105;i1;i23;t301;.i12;s1:ti2;i3;i3;i2;i0;i4;d0;s0:i176;t1879;i4;i1;i5;i8;i169;i0;i104;i1;i105;i1;i38;i2;.i12;s9:criterioni3;i3;i3;i2;i0;i3;d0;t4530;i176;t4599;i4;i2;i5;i3;i170;i64;i105;i1;i17;t4530;i18;d0;i17;t4646;i18;d1;i17;t4657;i18;d2;i17;t4668;i18;d3;i17;t4679;i18;d4;i23;t4700;.i12;s5:depthi2;i3;i3;i2;i0;i0;d2;s0:i176;t714;i4;i2;i5;i2;i169;i1;i6;i1;i105;i1;i38;i1;.."
+comptime _L167: StaticString = "i1516015617;s8:fclusters26:cluster.hierarchy.fclusters32:mojolearn.hierarchy.functions.v1i1;i0;i4;i8;i2;i8;s1:mi9;i0;i8;s1:wi9;i5;i8;s2:rwi9;i6;i10;s1:Zi1;i0;i2;i0;i1;s4:datai6;i0;i7;i1;i10;t4758;i12;t4813;i13;i14;.i10;s1:Ri1;i0;i2;i1;i1;s4:datai5;i1;i6;i0;i7;i2;i10;t4892;i13;i2;i20;t4960;.i10;s8:monocriti1;i0;i1;i2;i1;s4:datai5;i1;i6;i0;i13;i2;i20;t5043;.i11;s1:Ti2;i2;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 # cluster.hierarchy.cophenet
-comptime _E165: StaticString = "i3254603273;s8:copheneti-1;i0;i10;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i105;i1;i23;t301;.."
-comptime _L165: StaticString = "i1516015617;s8:cophenets26:cluster.hierarchy.cophenets32:mojolearn.hierarchy.functions.v1i2;i0;i4;i8;i2;i8;s1:mi9;i0;i8;s1:wi9;i5;i8;s1:pi9;i4;i10;s1:Zi1;i0;i2;i0;i1;s4:datai6;i0;i7;i1;i10;t4758;i12;t4813;i13;i14;.i10;s1:Yi1;i0;i1;i3;i1;s4:datai5;i1;i6;i2;i10;t4405;i13;i14;.i11;s1:ci2;i1;i13;i-1;i22;i1;i41;i1;.i11;s1:di2;i1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;i26;i1;."
+comptime _E168: StaticString = "i3254603273;s8:copheneti-1;i0;i10;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i105;i1;i23;t301;.."
+comptime _L168: StaticString = "i1516015617;s8:cophenets26:cluster.hierarchy.cophenets32:mojolearn.hierarchy.functions.v1i2;i0;i4;i8;i2;i8;s1:mi9;i0;i8;s1:wi9;i5;i8;s1:pi9;i4;i10;s1:Zi1;i0;i2;i0;i1;s4:datai6;i0;i7;i1;i10;t4758;i12;t4813;i13;i14;.i10;s1:Yi1;i0;i1;i3;i1;s4:datai5;i1;i6;i2;i10;t4405;i13;i14;.i11;s1:ci2;i1;i13;i-1;i22;i1;i41;i1;.i11;s1:di2;i1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;i26;i1;."
 # cluster.hierarchy.leaves_list
-comptime _E166: StaticString = "i3254603273;s11:leaves_listi-1;i0;i10;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i105;i1;i23;t301;.."
-comptime _L166: StaticString = "i1516015617;s11:leaves_lists29:cluster.hierarchy.leaves_lists32:mojolearn.hierarchy.functions.v1i3;i0;i4;i8;i2;i8;s1:mi9;i0;i8;s1:wi9;i5;i10;s1:Zi1;i0;i2;i0;i1;s4:datai6;i0;i7;i1;i10;t4758;i12;t4813;i13;i14;.i11;s6:leavesi2;i2;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
+comptime _E169: StaticString = "i3254603273;s11:leaves_listi-1;i0;i10;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i105;i1;i23;t301;.."
+comptime _L169: StaticString = "i1516015617;s11:leaves_lists29:cluster.hierarchy.leaves_lists32:mojolearn.hierarchy.functions.v1i3;i0;i4;i8;i2;i8;s1:mi9;i0;i8;s1:wi9;i5;i10;s1:Zi1;i0;i2;i0;i1;s4:datai6;i0;i7;i1;i10;t4758;i12;t4813;i13;i14;.i11;s6:leavesi2;i2;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 # cluster.hierarchy.inconsistent
-comptime _E167: StaticString = "i3254603273;s12:inconsistenti-1;i0;i10;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i105;i1;i23;t301;.i12;s1:di2;i3;i3;i2;i0;i0;d2;s0:i176;t714;i4;i2;i5;i2;i169;i1;i6;i1;i105;i1;i38;i1;.."
-comptime _L167: StaticString = "i1516015617;s12:inconsistents30:cluster.hierarchy.inconsistents32:mojolearn.hierarchy.functions.v1i4;i0;i4;i8;i2;i8;s1:mi9;i0;i8;s1:wi9;i5;i10;s1:Zi1;i0;i2;i0;i1;s4:datai6;i0;i7;i1;i10;t4758;i12;t4813;i13;i14;.i11;s1:Ri2;i1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
+comptime _E170: StaticString = "i3254603273;s12:inconsistenti-1;i0;i10;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i105;i1;i23;t301;.i12;s1:di2;i3;i3;i2;i0;i0;d2;s0:i176;t714;i4;i2;i5;i2;i169;i1;i6;i1;i105;i1;i38;i1;.."
+comptime _L170: StaticString = "i1516015617;s12:inconsistents30:cluster.hierarchy.inconsistents32:mojolearn.hierarchy.functions.v1i4;i0;i4;i8;i2;i8;s1:mi9;i0;i8;s1:wi9;i5;i10;s1:Zi1;i0;i2;i0;i1;s4:datai6;i0;i7;i1;i10;t4758;i12;t4813;i13;i14;.i11;s1:Ri2;i1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 
 
 def function_schema_rows_cluster(index: Int, params: Bool) raises -> PackedText:
@@ -64,18 +64,6 @@ def function_schema_rows_cluster(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E87, _P0)
         return packed_text(_L87, _P0)
-    if index == 163:
-        if params:
-            return packed_text(_E163, _P0)
-        return packed_text(_L163, _P0)
-    if index == 164:
-        if params:
-            return packed_text(_E164, _P0)
-        return packed_text(_L164, _P0)
-    if index == 165:
-        if params:
-            return packed_text(_E165, _P0)
-        return packed_text(_L165, _P0)
     if index == 166:
         if params:
             return packed_text(_E166, _P0)
@@ -84,4 +72,16 @@ def function_schema_rows_cluster(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E167, _P0)
         return packed_text(_L167, _P0)
+    if index == 168:
+        if params:
+            return packed_text(_E168, _P0)
+        return packed_text(_L168, _P0)
+    if index == 169:
+        if params:
+            return packed_text(_E169, _P0)
+        return packed_text(_L169, _P0)
+    if index == 170:
+        if params:
+            return packed_text(_E170, _P0)
+        return packed_text(_L170, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the cluster rows (an internal error: the tables of this build disagree; please report it)")

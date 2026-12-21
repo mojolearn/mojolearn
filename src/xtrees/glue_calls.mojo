@@ -31,7 +31,7 @@ from xtrees.glue_abi import (
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
     XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
-    XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB, XT_ONEHOT_LEAVES_CSR,
+    XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB, XT_ONEHOT_LEAVES_CSR, XT_OVO_VOTE, XT_ECOC_NEAREST, XT_THRESHOLD_CODES,
 )
 
 
@@ -320,6 +320,37 @@ def xt_onehot_leaves_csr(glue: EntryRef, nodes: Int, tree_base: Int, node_col: I
     var ints: Array[Int, 3] = [n, n_trees, n_cols]
     var floats: Array[Float64, 3] = [Float64(n), Float64(n_trees), Float64(n_cols)]
     return xt_glue(glue, XT_ONEHOT_LEAVES_CSR, addrs, ints, floats)
+
+
+def xt_ovo_vote(glue: EntryRef, codes: Int, confs: Int, dst: Int, n: Int, k: Int) raises -> Int:
+    """XT_OVO_VOTE (audit w550-a7a): OneVsOneClassifier's `_ovr_decision_function` (codes int32 and confidences
+    float32, pairs x n pair-major; dst float64 n x k)."""
+    var addrs: Array[Int, 3] = [codes, confs, dst]
+    var ints: Array[Int, 2] = [n, k]
+    var floats: Array[Float64, 2] = [Float64(n), Float64(k)]
+    return xt_glue(glue, XT_OVO_VOTE, addrs, ints, floats)
+
+
+def xt_ecoc_nearest(glue: EntryRef, scores: Int, book: Int, dst: Int, n: Int, m: Int, k: Int) raises -> Int:
+    """XT_ECOC_NEAREST (audit w550-a7a): OutputCodeClassifier's nearest code row (scores float64 n x m, book float64
+    k x m, dst int32 n)."""
+    var addrs: Array[Int, 3] = [scores, book, dst]
+    var ints: Array[Int, 3] = [n, m, k]
+    var floats: Array[Float64, 3] = [Float64(n), Float64(m), Float64(k)]
+    return xt_glue(glue, XT_ECOC_NEAREST, addrs, ints, floats)
+
+
+def xt_threshold_codes(glue: EntryRef, scores: Int, width: Int, col: Int, thresholds: Int, count: Int, dst: Int,
+                       n: Int, neg: Int, pos: Int, strict: Bool) raises -> Int:
+    """XT_THRESHOLD_CODES (audit w550-a7a): a threshold classifier's labels (column `col` of the float64 n x width
+    scores against each of the `count` float64 thresholds; dst int32 count x n, threshold-major: `pos` where the score
+    is at or above the threshold, above it when `strict`, else `neg`). One call for every threshold."""
+    var st = 1 if strict else 0
+    var addrs: Array[Int, 3] = [scores, thresholds, dst]
+    var ints: Array[Int, 7] = [n, count, neg, pos, st, width, col]
+    var floats: Array[Float64, 7] = [Float64(n), Float64(count), Float64(neg), Float64(pos), Float64(st),
+                                     Float64(width), Float64(col)]
+    return xt_glue(glue, XT_THRESHOLD_CODES, addrs, ints, floats)
 
 
 def xt_oob_r2(glue: EntryRef, acc: Int, counts: Int, y: Int, pred: Int, words: Int, flags: Int, n: Int) raises -> Int:

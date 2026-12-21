@@ -78,7 +78,7 @@
 #   mathlint  tools/identity_math_lint.py   count = MATHLINT FAIL lines (a raw std.math call or a float-exponent `**`
 #             under src/ outside checks/numerics.mojo's seams and the allow list tools/identity_math_lint_allow.txt,
 #             a stale or malformed allow line; lane mathlint, 2026-12-09)
-#   budget    tools/ops/core_reach.py --budget check   count = BUDGET lines (a library of the split C library whose
+#   budget    tools/ops/capi_split.py check, then tools/ops/core_reach.py --budget check   count = BUDGET lines (a library of the split C library whose
 #             tracked lines, or src/core lines, grew over the margin of its row in tools/ops/core_reach_budget.tsv, a
 #             library with no row, a row of a library no longer built; it stages the split tree and compiles nothing;
 #             a growth that is meant is recorded with --budget write in the change that causes it; lanes w55-layers
@@ -193,7 +193,10 @@ run_one() {
         srconly) python3 tools/ops/check_python_only_in_adapter.py --rule src ;;
         unicode) sh tools/tokenizer/gen_unicode_table.sh --check ;;
         mathlint) python3 tools/identity_math_lint.py ;;
-        budget) python3 tools/ops/core_reach.py --budget check ;;
+        # the unit map first (every routed family in exactly one unit; `capi_split.py check`): the first compile
+        # round of 2026-12-21 stopped every library build in 2 s on a retired family still named as routed, which
+        # no laptop check ran
+        budget) python3 tools/ops/capi_split.py check && python3 tools/ops/core_reach.py --budget check ;;
         cprov) python3 tools/ops/check_c_provenance.py ;;
         fastonly) python3 tools/ops/fast_only_lint.py ;;
         mojonames) python3 tools/mojo_name_lint.py ;;

@@ -21,7 +21,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 48282526836267538
+const schemaHash int64 = 1137631829626150338
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -8913,6 +8913,649 @@ var extraTreesRegressorPredictMethod = &methodInfo{name: "predict", op: opPredic
 var extraTreesRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
 var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", params: paramsOf[ExtraTreesRegressorParams], wrap: wrapAs[ExtraTreesRegressor], fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorDecisionPathMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"oob_score_", "oob_prediction_", "n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimators_", "feature_importances_", "n_features_in_", "fit_loop_", "inference_engine_"}}
+
+// CountVectorizer is Convert a collection of text documents to a sparse matrix of token counts.
+//
+// Make it with NewCountVectorizer; its parameters are the fields of CountVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCountVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCountVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CountVectorizer (no LoadCountVectorizer): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type CountVectorizer struct {
+	*Model
+	cloner[CountVectorizer]
+}
+type CountVectorizerParams struct {
+	Input        Opt[string]    `ml:"input"`         // 'content' (the default): the documents are the items given, str or bytes. 'filename': each item is a file's path, whose bytes are read. 'file' (file objects with a read method) is refused: read the files first, or pass their paths. One of 'content', 'filename', 'file'. Default: 'content'.
+	Encoding     Opt[string]    `ml:"encoding"`      // The codec of bytes documents. Bytes are decoded as UTF-8 ('utf-8'); another codec is refused (give the documents as str). Default: 'utf-8'.
+	DecodeError  Opt[string]    `ml:"decode_error"`  // What a byte sequence that is not valid UTF-8 does: 'strict' raises UnicodeDecodeError, 'ignore' drops it, 'replace' writes U+FFFD, as Python's bytes.decode. One of 'strict', 'replace', 'ignore'. Default: 'strict'.
+	StripAccents Opt[string]    `ml:"strip_accents"` // Remove accents before tokenizing: 'ascii' (NFKD, then every non-ASCII character dropped) or 'unicode' (NFKD, then every combining character dropped); None does nothing. A callable is not called: use 'ascii' or 'unicode'. One of 'ascii', 'unicode'. Default: None.
+	Lowercase    Opt[bool]      `ml:"lowercase"`     // Convert the text to lower case before tokenizing (str.lower: full Unicode lowercase with the final sigma rule). Default: True.
+	Preprocessor Opt[Value]     `ml:"preprocessor"`  // Only None: the preprocessing is lowercase and strip_accents. A callable is refused. Default: None.
+	Tokenizer    Opt[Value]     `ml:"tokenizer"`     // Only None: tokens are the matches of token_pattern. A callable is refused. Default: None.
+	StopWords    Opt[Value]     `ml:"stop_words"`    // Words removed from the tokens (the word analyzer only): 'english' (scikit-learn's built-in list of 318 words), a list of str, or None. Default: None.
+	TokenPattern Opt[string]    `ml:"token_pattern"` // The regular expression a token matches (the word analyzer only), read as Python's re reads it. Served: character classes, \w \d \s \b and their negations, . ^ $, groups, alternation and the quantifiers ? * + {m,n} (greedy or lazy); with one capturing group the group's text is the token. Anything else (flags other than (?u), lookaround, back references, possessive quantifiers) is refused, never approximated. Default: '(?u)\b\w\w+\b'.
+	NgramRange   Opt[[]float64] `ml:"ngram_range"`   // (min_n, max_n): every n-gram with min_n <= n <= max_n is a feature. Default: (1, 1).
+	Analyzer     Opt[string]    `ml:"analyzer"`      // 'word' (token n-grams), 'char' (character n-grams) or 'char_wb' (character n-grams inside words, padded with a space). A callable is not called. One of 'word', 'char', 'char_wb'. Default: 'word'.
+	MaxDf        Opt[Value]     `ml:"max_df"`        // Drop terms whose document frequency is above this: a float in [0.0, 1.0] is a proportion of the documents, an int a count. Ignored with a vocabulary. Default: 1.0.
+	MinDf        Opt[Value]     `ml:"min_df"`        // Drop terms whose document frequency is below this: a float in [0.0, 1.0] is a proportion, an int a count. Ignored with a vocabulary. Default: 1.
+	MaxFeatures  Opt[int]       `ml:"max_features"`  // Keep the max_features terms of largest frequency over the corpus (equal frequencies: the earlier term in sorted order). Ignored with a vocabulary. Default: None.
+	Vocabulary   Opt[Value]     `ml:"vocabulary"`    // The terms to count: a mapping term -> column index, or a list of terms (columns in order). None learns the vocabulary from the documents. Default: None.
+	Binary       Opt[bool]      `ml:"binary"`        // Every nonzero count becomes 1. Default: False.
+	Dtype        Opt[string]    `ml:"dtype"`         // The type of the matrix scikit-learn returns. The C library answers the stored values as float64 (every count exactly); the value is kept as the parameter. One of 'int64', 'int32', 'float64', 'float32'. Default: 'int64'.
+	Device       Opt[string]    `ml:"device"`        // Where the work runs: None on this library's device. Text analysis runs on the host's cores; every device gives the same counts. One of 'gpu', 'cpu'. Default: None.
+}
+type CountVectorizerGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Not used, present for API consistency. Default: None.
+}
+
+func (e *CountVectorizer) bind(m *Model) {
+	*e = CountVectorizer{m, cloner[CountVectorizer]{m}}
+}
+
+var NewCountVectorizer = newOf[CountVectorizer, CountVectorizerParams](countVectorizerInfo)
+var RestoreCountVectorizer = restoreOf[CountVectorizer](countVectorizerInfo)
+
+// Fit: Learn the vocabulary of `raw_documents` (a list of str or bytes): every distinct feature of
+// the analyzer, sorted, then max_df, min_df and max_features applied. Returns the vectorizer.
+//
+// Fit runs the Python method fit; it returns the model itself (Python's `return self`).
+func (e *CountVectorizer) Fit(x Array, y Array, opts ...CallOption) (*CountVectorizer, error) {
+	return selfOr(e, modelOf(e).callSelf(countVectorizerFitMethod, x, y, opts))
+}
+
+var countVectorizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: 1, takesY: true, noX: false, result: true}
+
+// Transform: The document-term matrix of `raw_documents` on the fitted (or given) vocabulary, as a
+// sparse matrix in CSR form: indptr (rows + 1), indices (each row's columns, ascending), data (the
+// counts) and shape.
+//
+// Outputs:
+//   - indptr: Row starts (rows + 1 values).
+//   - indices: Each stored entry's column, ascending within a row.
+//   - data: The counts.
+//   - shape: (rows, columns).
+//
+// Transform returns the Python method transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+func (e *CountVectorizer) Transform(items [][]byte, opts ...CallOption) (Outputs, error) {
+	return callRagged(modelOf(e), countVectorizerTransformMethod, items, opts)
+}
+
+var countVectorizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opTransform, fitOutput: 0, query: 2, takesY: true, noX: false, result: true}
+
+// FitTransform: fit, then the document-term matrix of the same documents (counted once).
+//
+// Outputs:
+//   - indptr: Row starts.
+//   - indices: Columns, ascending within a row.
+//   - data: The counts.
+//   - shape: (rows, columns).
+//
+// FitTransform returns the Python method fit_transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+func (e *CountVectorizer) FitTransform(items [][]byte, opts ...CallOption) (Outputs, error) {
+	return callRagged(modelOf(e), countVectorizerFitTransformMethod, items, opts)
+}
+
+var countVectorizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opTransform, fitOutput: 0, query: 3, takesY: false, noX: false, result: true}
+
+// InverseTransform: The terms of each row's nonzero entries of `X` (a matrix of the vocabulary's
+// columns, dense or sparse), one list per row in column order.
+//
+// Outputs:
+//   - data: Every term, back to back.
+//   - lengths: Each term's byte count.
+//   - counts: Each row's term count.
+//
+// InverseTransform returns the Python method inverse_transform on X: its outputs by name (data, lengths, counts), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CountVectorizer) InverseTransform(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(countVectorizerInverseTransformMethod, x, nil, opts)
+}
+
+var countVectorizerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: true, result: true, args: argsOf[CountVectorizerGetFeatureNamesOutArgs]}
+
+// GetFeatureNamesOut: The features' names in column order (the vocabulary), as a list of str.
+// `input_features` is ignored.
+//
+// Keyword options (Keyword(name, value)):
+//   - input_features: Not used, present for API consistency (default None; a list of texts,
+//     Texts(v...)).
+//
+// Outputs:
+//   - data: The names, back to back.
+//   - lengths: Each name's byte count.
+//
+// GetFeatureNamesOut returns the Python method get_feature_names_out: its outputs by name (data, lengths), each read once from the core's RESULT. Its keyword options: Args(CountVectorizerGetFeatureNamesOutArgs{...}), or Arg(name, v) by name.
+func (e *CountVectorizer) GetFeatureNamesOut(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(countVectorizerGetFeatureNamesOutMethod, nil, nil, opts)
+}
+
+// Vocabulary returns the fitted attribute vocabulary_: The vocabulary's terms in column order: a term's column index is its position (scikit-learn's mapping term -> index). One byte string per item, as stored.
+func (e *CountVectorizer) Vocabulary() ([][]byte, error) {
+	return attributeByteItems(modelOf(e), "vocabulary_")
+}
+
+// FixedVocabulary returns the fitted attribute fixed_vocabulary_: True when the vocabulary was given.
+func (e *CountVectorizer) FixedVocabulary() (bool, error) {
+	return attributeBool(modelOf(e), "fixed_vocabulary_")
+}
+
+var countVectorizerFitMethod = &methodInfo{name: "fit", op: opTransform, fitOutput: 0, query: 0, takesY: true, noX: false, result: false, self: true}
+
+var countVectorizerInfo = &estimatorInfo{name: "CountVectorizer", params: paramsOf[CountVectorizerParams], wrap: wrapAs[CountVectorizer], fit: countVectorizerFitMethod, methods: []*methodInfo{countVectorizerFitMethod, countVectorizerTransformMethod, countVectorizerFitTransformMethod, countVectorizerInverseTransformMethod, countVectorizerGetFeatureNamesOutMethod}, attributes: []string{"vocabulary_", "fixed_vocabulary_"}}
+
+// TfidfVectorizer is Convert a collection of raw documents to a sparse matrix of TF-IDF features. The weights and the row norms are computed in float32 in a fixed order, so every device returns the same bits; scikit-learn computes them in float64 (dtype=float64, the default), so the values differ from scikit-learn's in the last digits of a float32. The idf follows scikit-learn: ln((1 + n) / (1 + df)) + 1 with smooth_idf, ln(n / df) + 1 without; ties among equally frequent terms under max_features keep the earlier term in sorted order.
+//
+// Make it with NewTfidfVectorizer; its parameters are the fields of TfidfVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTfidfVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTfidfVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TfidfVectorizer (no LoadTfidfVectorizer): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type TfidfVectorizer struct {
+	*Model
+	cloner[TfidfVectorizer]
+}
+type TfidfVectorizerParams struct {
+	Input        Opt[string]    `ml:"input"`         // As CountVectorizer's: 'content' or 'filename'; 'file' is refused. One of 'content', 'filename', 'file'. Default: 'content'.
+	Encoding     Opt[string]    `ml:"encoding"`      // As CountVectorizer's: bytes are decoded as UTF-8. Default: 'utf-8'.
+	DecodeError  Opt[string]    `ml:"decode_error"`  // As CountVectorizer's. One of 'strict', 'replace', 'ignore'. Default: 'strict'.
+	StripAccents Opt[string]    `ml:"strip_accents"` // As CountVectorizer's. One of 'ascii', 'unicode'. Default: None.
+	Lowercase    Opt[bool]      `ml:"lowercase"`     // As CountVectorizer's. Default: True.
+	Preprocessor Opt[Value]     `ml:"preprocessor"`  // Only None. Default: None.
+	Tokenizer    Opt[Value]     `ml:"tokenizer"`     // Only None. Default: None.
+	Analyzer     Opt[string]    `ml:"analyzer"`      // As CountVectorizer's. One of 'word', 'char', 'char_wb'. Default: 'word'.
+	StopWords    Opt[Value]     `ml:"stop_words"`    // As CountVectorizer's. Default: None.
+	TokenPattern Opt[string]    `ml:"token_pattern"` // As CountVectorizer's (the same regular-expression subset). Default: '(?u)\b\w\w+\b'.
+	NgramRange   Opt[[]float64] `ml:"ngram_range"`   // As CountVectorizer's. Default: (1, 1).
+	MaxDf        Opt[Value]     `ml:"max_df"`        // As CountVectorizer's. Default: 1.0.
+	MinDf        Opt[Value]     `ml:"min_df"`        // As CountVectorizer's. Default: 1.
+	MaxFeatures  Opt[int]       `ml:"max_features"`  // As CountVectorizer's. Default: None.
+	Vocabulary   Opt[Value]     `ml:"vocabulary"`    // As CountVectorizer's. Default: None.
+	Binary       Opt[bool]      `ml:"binary"`        // Every nonzero term frequency becomes 1 before the idf weighting. Default: False.
+	Dtype        Opt[string]    `ml:"dtype"`         // The type of the matrix scikit-learn returns. The weights are computed in float32 (the same bits on every device) and answered as float64 holding those values exactly. One of 'int64', 'int32', 'float64', 'float32'. Default: 'float64'.
+	Norm         Opt[string]    `ml:"norm"`          // Each row scaled to unit norm: 'l2' (sum of squares 1), 'l1' (sum of absolute values 1) or None. One of 'l1', 'l2'. Default: 'l2'.
+	UseIdf       Opt[bool]      `ml:"use_idf"`       // Weight by the inverse document frequency. Default: True.
+	SmoothIdf    Opt[bool]      `ml:"smooth_idf"`    // Add one to the document frequencies, as if an extra document held every term once: idf = ln((1 + n) / (1 + df)) + 1. Default: True.
+	SublinearTf  Opt[bool]      `ml:"sublinear_tf"`  // Replace each term frequency tf by 1 + ln(tf). Default: False.
+	Device       Opt[string]    `ml:"device"`        // Where the work runs: text analysis on the host's cores, the TF-IDF weights on the device of a GPU library; every device gives the same bits. One of 'gpu', 'cpu'. Default: None.
+}
+type TfidfVectorizerGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Not used. Default: None.
+}
+
+func (e *TfidfVectorizer) bind(m *Model) {
+	*e = TfidfVectorizer{m, cloner[TfidfVectorizer]{m}}
+}
+
+var NewTfidfVectorizer = newOf[TfidfVectorizer, TfidfVectorizerParams](tfidfVectorizerInfo)
+var RestoreTfidfVectorizer = restoreOf[TfidfVectorizer](tfidfVectorizerInfo)
+
+// Fit: Learn the vocabulary and the idf of `raw_documents`. Returns the vectorizer.
+//
+// Fit runs the Python method fit; it returns the model itself (Python's `return self`).
+func (e *TfidfVectorizer) Fit(x Array, y Array, opts ...CallOption) (*TfidfVectorizer, error) {
+	return selfOr(e, modelOf(e).callSelf(tfidfVectorizerFitMethod, x, y, opts))
+}
+
+var tfidfVectorizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: 1, takesY: true, noX: false, result: true}
+
+// Transform: The TF-IDF matrix of `raw_documents` (CSR: indptr, indices, data, shape).
+//
+// Outputs:
+//   - indptr: Row starts.
+//   - indices: Columns, ascending within a row.
+//   - data: The TF-IDF weights.
+//   - shape: (rows, columns).
+//
+// Transform returns the Python method transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+func (e *TfidfVectorizer) Transform(items [][]byte, opts ...CallOption) (Outputs, error) {
+	return callRagged(modelOf(e), tfidfVectorizerTransformMethod, items, opts)
+}
+
+var tfidfVectorizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opTransform, fitOutput: 0, query: 2, takesY: true, noX: false, result: true}
+
+// FitTransform: fit, then the TF-IDF matrix of the same documents.
+//
+// Outputs:
+//   - indptr: Row starts.
+//   - indices: Columns, ascending within a row.
+//   - data: The TF-IDF weights.
+//   - shape: (rows, columns).
+//
+// FitTransform returns the Python method fit_transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+func (e *TfidfVectorizer) FitTransform(items [][]byte, opts ...CallOption) (Outputs, error) {
+	return callRagged(modelOf(e), tfidfVectorizerFitTransformMethod, items, opts)
+}
+
+var tfidfVectorizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opTransform, fitOutput: 0, query: 3, takesY: false, noX: false, result: true}
+
+// InverseTransform: The terms of each row's nonzero entries of `X`, one list per row.
+//
+// Outputs:
+//   - data: Every term, back to back.
+//   - lengths: Each term's byte count.
+//   - counts: Each row's term count.
+//
+// InverseTransform returns the Python method inverse_transform on X: its outputs by name (data, lengths, counts), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TfidfVectorizer) InverseTransform(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(tfidfVectorizerInverseTransformMethod, x, nil, opts)
+}
+
+var tfidfVectorizerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: true, result: true, args: argsOf[TfidfVectorizerGetFeatureNamesOutArgs]}
+
+// GetFeatureNamesOut: The features' names in column order, as a list of str.
+//
+// Keyword options (Keyword(name, value)):
+//   - input_features: Not used (default None; a list of texts, Texts(v...)).
+//
+// Outputs:
+//   - data: The names, back to back.
+//   - lengths: Each name's byte count.
+//
+// GetFeatureNamesOut returns the Python method get_feature_names_out: its outputs by name (data, lengths), each read once from the core's RESULT. Its keyword options: Args(TfidfVectorizerGetFeatureNamesOutArgs{...}), or Arg(name, v) by name.
+func (e *TfidfVectorizer) GetFeatureNamesOut(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(tfidfVectorizerGetFeatureNamesOutMethod, nil, nil, opts)
+}
+
+// Vocabulary returns the fitted attribute vocabulary_: The vocabulary's terms in column order (a term's index is its position). One byte string per item, as stored.
+func (e *TfidfVectorizer) Vocabulary() ([][]byte, error) {
+	return attributeByteItems(modelOf(e), "vocabulary_")
+}
+
+// FixedVocabulary returns the fitted attribute fixed_vocabulary_: True when the vocabulary was given.
+func (e *TfidfVectorizer) FixedVocabulary() (bool, error) {
+	return attributeBool(modelOf(e), "fixed_vocabulary_")
+}
+
+// Idf returns the fitted attribute idf_: The inverse document frequency of each column (use_idf=True), float32 values.
+func (e *TfidfVectorizer) Idf() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "idf_")
+}
+
+var tfidfVectorizerFitMethod = &methodInfo{name: "fit", op: opTransform, fitOutput: 0, query: 0, takesY: true, noX: false, result: false, self: true}
+
+var tfidfVectorizerInfo = &estimatorInfo{name: "TfidfVectorizer", params: paramsOf[TfidfVectorizerParams], wrap: wrapAs[TfidfVectorizer], fit: tfidfVectorizerFitMethod, methods: []*methodInfo{tfidfVectorizerFitMethod, tfidfVectorizerTransformMethod, tfidfVectorizerFitTransformMethod, tfidfVectorizerInverseTransformMethod, tfidfVectorizerGetFeatureNamesOutMethod}, attributes: []string{"vocabulary_", "fixed_vocabulary_", "idf_"}}
+
+// HashingVectorizer is Convert a collection of text documents to a sparse matrix of hashed token occurrences. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
+//
+// Make it with NewHashingVectorizer; its parameters are the fields of HashingVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHashingVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHashingVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve HashingVectorizer (no LoadHashingVectorizer): its MarshalBinary and WriteFile are refused in the core's words.
+type HashingVectorizer struct {
+	*Model
+	cloner[HashingVectorizer]
+}
+type HashingVectorizerParams struct {
+	Input         Opt[string]    `ml:"input"`          // As CountVectorizer's. One of 'content', 'filename', 'file'. Default: 'content'.
+	Encoding      Opt[string]    `ml:"encoding"`       // As CountVectorizer's. Default: 'utf-8'.
+	DecodeError   Opt[string]    `ml:"decode_error"`   // As CountVectorizer's. One of 'strict', 'replace', 'ignore'. Default: 'strict'.
+	StripAccents  Opt[string]    `ml:"strip_accents"`  // As CountVectorizer's. One of 'ascii', 'unicode'. Default: None.
+	Lowercase     Opt[bool]      `ml:"lowercase"`      // As CountVectorizer's. Default: True.
+	Preprocessor  Opt[Value]     `ml:"preprocessor"`   // Only None. Default: None.
+	Tokenizer     Opt[Value]     `ml:"tokenizer"`      // Only None. Default: None.
+	StopWords     Opt[Value]     `ml:"stop_words"`     // As CountVectorizer's. Default: None.
+	TokenPattern  Opt[string]    `ml:"token_pattern"`  // As CountVectorizer's. Default: '(?u)\b\w\w+\b'.
+	NgramRange    Opt[[]float64] `ml:"ngram_range"`    // As CountVectorizer's. Default: (1, 1).
+	Analyzer      Opt[string]    `ml:"analyzer"`       // As CountVectorizer's. One of 'word', 'char', 'char_wb'. Default: 'word'.
+	NFeatures     Opt[int]       `ml:"n_features"`     // The number of columns. Default: 1048576.
+	Binary        Opt[bool]      `ml:"binary"`         // Every stored entry becomes 1 (before the norm). Default: False.
+	Norm          Opt[string]    `ml:"norm"`           // Each row scaled to unit norm ('l1', 'l2') or None. Computed in float32. One of 'l1', 'l2'. Default: 'l2'.
+	AlternateSign Opt[bool]      `ml:"alternate_sign"` // Give each entry the sign of its hash, so collisions tend to cancel. Default: True.
+	Dtype         Opt[string]    `ml:"dtype"`          // The type scikit-learn returns; the values are answered as float64 (the norm's float32 values exactly). One of 'int64', 'int32', 'float64', 'float32'. Default: 'float64'.
+	Device        Opt[string]    `ml:"device"`         // Where the work runs; every device gives the same bits. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *HashingVectorizer) bind(m *Model) {
+	*e = HashingVectorizer{m, cloner[HashingVectorizer]{m}}
+}
+
+var NewHashingVectorizer = newOf[HashingVectorizer, HashingVectorizerParams](hashingVectorizerInfo)
+var RestoreHashingVectorizer = restoreOf[HashingVectorizer](hashingVectorizerInfo)
+
+// Fit: Only checks the parameters. Returns the vectorizer.
+//
+// Fit runs the Python method fit; it returns the model itself (Python's `return self`).
+func (e *HashingVectorizer) Fit(x Array, y Array, opts ...CallOption) (*HashingVectorizer, error) {
+	return selfOr(e, modelOf(e).callSelf(hashingVectorizerFitMethod, x, y, opts))
+}
+
+// PartialFit: Only checks the parameters. Returns the vectorizer.
+//
+// PartialFit runs the Python method partial_fit; it returns the model itself (Python's `return self`).
+func (e *HashingVectorizer) PartialFit(x Array, y Array, opts ...CallOption) (*HashingVectorizer, error) {
+	return selfOr(e, modelOf(e).callSelf(hashingVectorizerPartialFitMethod, x, y, opts))
+}
+
+var hashingVectorizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: 1, takesY: true, noX: false, result: true}
+
+// Transform: The hashed document-term matrix of `X` (a list of documents): each token's MurmurHash3
+// (32-bit, seed 0) picks its column, with the hash's sign when alternate_sign; then the norm. CSR:
+// indptr, indices, data, shape.
+//
+// Outputs:
+//   - indptr: Row starts.
+//   - indices: Columns, ascending within a row.
+//   - data: The values.
+//   - shape: (rows, n_features).
+//
+// Transform returns the Python method transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+func (e *HashingVectorizer) Transform(items [][]byte, opts ...CallOption) (Outputs, error) {
+	return callRagged(modelOf(e), hashingVectorizerTransformMethod, items, opts)
+}
+
+var hashingVectorizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opTransform, fitOutput: 0, query: 2, takesY: true, noX: false, result: true}
+
+// FitTransform: fit, then transform.
+//
+// Outputs:
+//   - indptr: Row starts.
+//   - indices: Columns, ascending within a row.
+//   - data: The values.
+//   - shape: (rows, n_features).
+//
+// FitTransform returns the Python method fit_transform on its items (byte strings, one per item): its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT.
+func (e *HashingVectorizer) FitTransform(items [][]byte, opts ...CallOption) (Outputs, error) {
+	return callRagged(modelOf(e), hashingVectorizerFitTransformMethod, items, opts)
+}
+
+var hashingVectorizerFitMethod = &methodInfo{name: "fit", op: opTransform, fitOutput: 0, query: 0, takesY: true, noX: false, result: false, self: true}
+var hashingVectorizerPartialFitMethod = &methodInfo{name: "partial_fit", op: opTransform, fitOutput: 0, query: 6, takesY: true, noX: false, result: false, self: true}
+
+var hashingVectorizerInfo = &estimatorInfo{name: "HashingVectorizer", params: paramsOf[HashingVectorizerParams], wrap: wrapAs[HashingVectorizer], fit: hashingVectorizerFitMethod, methods: []*methodInfo{hashingVectorizerFitMethod, hashingVectorizerPartialFitMethod, hashingVectorizerTransformMethod, hashingVectorizerFitTransformMethod}, attributes: []string{}}
+
+// TfidfTransformer is Transform a count matrix to a normalized TF or TF-IDF representation. The weights and the row norms are computed in float32 in a fixed order, so every device returns the same bits; scikit-learn computes in the input's float dtype (float64 for counts), so the values differ from scikit-learn's in the last digits of a float32.
+//
+// Make it with NewTfidfTransformer; its parameters are the fields of TfidfTransformerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTfidfTransformer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTfidfTransformer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TfidfTransformer (no LoadTfidfTransformer): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's TfidfTransformerGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type TfidfTransformer struct {
+	*Model
+	cloner[TfidfTransformer]
+	namer
+	nFeaturesInScalar[int64]
+}
+type TfidfTransformerParams struct {
+	Norm        Opt[string] `ml:"norm"`         // Each output row scaled to unit norm: 'l2', 'l1' or None. One of 'l1', 'l2'. Default: 'l2'.
+	UseIdf      Opt[bool]   `ml:"use_idf"`      // Weight by the inverse document frequency. Default: True.
+	SmoothIdf   Opt[bool]   `ml:"smooth_idf"`   // Add one to the document frequencies (an extra document holding every term once). Default: True.
+	SublinearTf Opt[bool]   `ml:"sublinear_tf"` // Replace each stored value tf by 1 + ln(tf). Default: False.
+	Device      Opt[string] `ml:"device"`       // Where the weights are computed (the device of a GPU library); every device gives the same bits. One of 'gpu', 'cpu'. Default: None.
+}
+type TfidfTransformerTransformArgs struct {
+	Copy Opt[bool] `ml:"copy"` // Accepted for scikit-learn compatibility; transform always returns a new matrix. Default: True.
+}
+type TfidfTransformerGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names; when given they must match the fitted features. Default: None.
+}
+
+func (e *TfidfTransformer) bind(m *Model) {
+	*e = TfidfTransformer{m, cloner[TfidfTransformer]{m}, namer{m, tfidfTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewTfidfTransformer = newOf[TfidfTransformer, TfidfTransformerParams](tfidfTransformerInfo)
+var RestoreTfidfTransformer = restoreOf[TfidfTransformer](tfidfTransformerInfo)
+
+// Fit: Learn idf_ from `X`, a count matrix (dense or sparse) of shape (n_samples, n_features).
+// Returns the transformer.
+//
+// Fit runs the Python method fit; it returns the model itself (Python's `return self`).
+func (e *TfidfTransformer) Fit(x Array, opts ...CallOption) (*TfidfTransformer, error) {
+	return selfOr(e, modelOf(e).callSelf(tfidfTransformerFitMethod, x, nil, opts))
+}
+
+var tfidfTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[TfidfTransformerTransformArgs]}
+
+// Transform: The TF or TF-IDF matrix of `X` as a sparse matrix (CSR: indptr, indices, data, shape),
+// the weights computed in float32.
+//
+// Keyword options (Keyword(name, value)):
+//   - copy: Accepted for scikit-learn compatibility; transform always returns a new matrix (default
+//     True).
+//
+// Outputs:
+//   - indptr: Row starts.
+//   - indices: Columns, ascending within a row.
+//   - data: The weights.
+//   - shape: (rows, columns).
+//
+// Transform returns the Python method transform on X: its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT. Its keyword options: Args(TfidfTransformerTransformArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TfidfTransformer) Transform(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(tfidfTransformerTransformMethod, x, nil, opts)
+}
+
+var tfidfTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
+
+// FitTransform: fit, then transform.
+//
+// Outputs:
+//   - indptr: Row starts.
+//   - indices: Columns, ascending within a row.
+//   - data: The weights.
+//   - shape: (rows, columns).
+//
+// FitTransform returns the Python method fit_transform on X: its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TfidfTransformer) FitTransform(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(tfidfTransformerFitTransformMethod, x, nil, opts)
+}
+
+// Idf returns the fitted attribute idf_: The inverse document frequency of each column (use_idf=True), float32 values.
+func (e *TfidfTransformer) Idf() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "idf_")
+}
+
+var tfidfTransformerFitMethod = &methodInfo{name: "fit", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false, self: true}
+var tfidfTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[TfidfTransformerGetFeatureNamesOutArgs]}
+
+var tfidfTransformerInfo = &estimatorInfo{name: "TfidfTransformer", params: paramsOf[TfidfTransformerParams], wrap: wrapAs[TfidfTransformer], fit: tfidfTransformerFitMethod, methods: []*methodInfo{tfidfTransformerFitMethod, tfidfTransformerTransformMethod, tfidfTransformerFitTransformMethod, tfidfTransformerGetFeatureNamesOutMethod}, attributes: []string{"idf_", "n_features_in_"}}
+
+// FeatureHasher is Implement feature hashing, also known as the hashing trick.
+//
+// Make it with NewFeatureHasher; its parameters are the fields of FeatureHasherParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFeatureHasher checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFeatureHasher makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FeatureHasher (no LoadFeatureHasher): its MarshalBinary and WriteFile are refused in the core's words.
+type FeatureHasher struct {
+	*Model
+	cloner[FeatureHasher]
+}
+type FeatureHasherParams struct {
+	NFeatures     Opt[int]    `ml:"n_features"`     // The number of columns. Default: 1048576.
+	InputType     Opt[string] `ml:"input_type"`     // 'dict': each sample a dict feature -> value (a str value v makes the feature 'f=v' with value 1); 'pair': each sample a list of (feature, value) pairs; 'string': each sample a list of str, each of value 1. One of 'dict', 'pair', 'string'. Default: 'dict'.
+	Dtype         Opt[string] `ml:"dtype"`          // The type scikit-learn returns; the values are answered as float64. One of 'int64', 'int32', 'float64', 'float32'. Default: 'float64'.
+	AlternateSign Opt[bool]   `ml:"alternate_sign"` // Give each entry the sign of its hash. Default: True.
+	Device        Opt[string] `ml:"device"`         // Where the work runs; every device gives the same matrix. One of 'gpu', 'cpu'. Default: None.
+}
+type FeatureHasherFitArgs struct {
+	X Opt[Value] `ml:"X"` // Ignored. Default: None.
+	Y Opt[Value] `ml:"y"` // Ignored. Default: None.
+}
+type FeatureHasherTransformArgs struct {
+	RawX Opt[Value] `ml:"raw_X"` // The samples. Required.
+}
+
+func (e *FeatureHasher) bind(m *Model) {
+	*e = FeatureHasher{m, cloner[FeatureHasher]{m}}
+}
+
+var NewFeatureHasher = newOf[FeatureHasher, FeatureHasherParams](featureHasherInfo)
+var RestoreFeatureHasher = restoreOf[FeatureHasher](featureHasherInfo)
+
+// Fit: Only checks the parameters. Returns the hasher.
+//
+// Keyword options (Keyword(name, value)):
+//   - X: Ignored (default None; a Value (ValueList, ValueTuple, IntegerMatrix, ...)).
+//   - y: Ignored (default None; a Value (ValueList, ValueTuple, IntegerMatrix, ...)).
+//
+// Fit runs the Python method fit. Its keyword options: Args(FeatureHasherFitArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
+func (e *FeatureHasher) Fit(opts ...CallOption) (*FeatureHasher, error) {
+	return selfOr(e, modelOf(e).callSelf(featureHasherFitMethod, nil, nil, opts))
+}
+
+var featureHasherTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[FeatureHasherTransformArgs]}
+
+// Transform: The hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as
+// one JSON text of that list): each feature's MurmurHash3 (32-bit, seed 0) of its UTF-8 bytes picks
+// its column (abs of the signed hash modulo n_features), its value signed by the hash when
+// alternate_sign; equal columns in a row summed. CSR: indptr, indices, data, shape.
+//
+// Keyword options (Keyword(name, value)):
+//   - raw_X: The samples (required).
+//
+// Outputs:
+//   - indptr: Row starts.
+//   - indices: Columns, ascending within a row.
+//   - data: The values.
+//   - shape: (rows, n_features).
+//
+// Transform returns the Python method transform: its outputs by name (indptr, indices, data, shape), each read once from the core's RESULT. Its keyword options: Args(FeatureHasherTransformArgs{...}), or Arg(name, v) by name.
+func (e *FeatureHasher) Transform(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(featureHasherTransformMethod, nil, nil, opts)
+}
+
+var featureHasherFitMethod = &methodInfo{name: "fit", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[FeatureHasherFitArgs], self: true}
+
+var featureHasherInfo = &estimatorInfo{name: "FeatureHasher", params: paramsOf[FeatureHasherParams], wrap: wrapAs[FeatureHasher], fit: featureHasherFitMethod, methods: []*methodInfo{featureHasherFitMethod, featureHasherTransformMethod}, attributes: []string{}}
+
+// DictVectorizer is Transform lists of feature-value mappings to vectors.
+//
+// Make it with NewDictVectorizer; its parameters are the fields of DictVectorizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDictVectorizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDictVectorizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DictVectorizer (no LoadDictVectorizer): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of InverseTransform, Restrict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type DictVectorizer struct {
+	*Model
+	cloner[DictVectorizer]
+}
+type DictVectorizerParams struct {
+	Dtype     Opt[string] `ml:"dtype"`     // The type scikit-learn returns; the values are answered as float64. One of 'int64', 'int32', 'float64', 'float32'. Default: 'float64'.
+	Separator Opt[string] `ml:"separator"` // Joins a feature and a str value into one feature name ('f=v'). Default: '='.
+	Sparse    Opt[bool]   `ml:"sparse"`    // True answers a sparse CSR matrix, False a dense array. Default: True.
+	Sort      Opt[bool]   `ml:"sort"`      // Sort the feature names (else they keep the order first seen). Default: True.
+	Device    Opt[string] `ml:"device"`    // Where the work runs; every device gives the same matrix. One of 'gpu', 'cpu'. Default: None.
+}
+type DictVectorizerTransformArgs struct {
+	X Opt[Value] `ml:"X"` // The samples (one dict is one sample). Required.
+}
+type DictVectorizerFitTransformArgs struct {
+	X Opt[Value] `ml:"X"` // The samples. Required.
+}
+type DictVectorizerInverseTransformArgs struct {
+	DictType Opt[Value] `ml:"dict_type"` // Only the default: each row is a dict. Default: None.
+}
+type DictVectorizerGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Not used. Default: None.
+}
+type DictVectorizerRestrictArgs struct {
+	Indices Opt[bool] `ml:"indices"` // support holds column positions. Default: False.
+}
+
+func (e *DictVectorizer) bind(m *Model) {
+	*e = DictVectorizer{m, cloner[DictVectorizer]{m}}
+}
+
+var NewDictVectorizer = newOf[DictVectorizer, DictVectorizerParams](dictVectorizerInfo)
+var RestoreDictVectorizer = restoreOf[DictVectorizer](dictVectorizerInfo)
+
+// Fit: Learn the feature names of `X`, a list of dicts (feature -> number, str or list of str; also
+// accepted as one JSON text of that list). Returns the vectorizer.
+//
+// Keyword options (Keyword(name, value)):
+//   - X: The samples (required).
+//
+// Fit runs the Python method fit; it returns the model itself (Python's `return self`).
+func (e *DictVectorizer) Fit(x Value, opts ...CallOption) (*DictVectorizer, error) {
+	return selfOr(e, modelOf(e).callSelf(dictVectorizerFitMethod, nil, nil, append([]CallOption{Keyword("X", x)}, opts...)))
+}
+
+var dictVectorizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[DictVectorizerTransformArgs]}
+
+// Transform: The matrix of `X` on the fitted names (unknown features dropped): CSR (indptr,
+// indices, data, shape) with sparse=True, else the dense array.
+//
+// Keyword options (Keyword(name, value)):
+//   - X: The samples (one dict is one sample) (required).
+//
+// Outputs:
+//   - indptr: Row starts (sparse=True).
+//   - indices: Columns, ascending within a row.
+//   - data: The values.
+//   - shape: (rows, columns).
+//   - dense: The dense array (sparse=False).
+//
+// Transform returns the Python method transform: its outputs by name (indptr, indices, data, shape, dense), each read once from the core's RESULT. Its keyword options: Args(DictVectorizerTransformArgs{...}), or Arg(name, v) by name.
+func (e *DictVectorizer) Transform(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dictVectorizerTransformMethod, nil, nil, opts)
+}
+
+var dictVectorizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: true, result: true, args: argsOf[DictVectorizerFitTransformArgs]}
+
+// FitTransform: fit, then transform of the same samples.
+//
+// Keyword options (Keyword(name, value)):
+//   - X: The samples (required).
+//
+// Outputs:
+//   - indptr: Row starts (sparse=True).
+//   - indices: Columns, ascending within a row.
+//   - data: The values.
+//   - shape: (rows, columns).
+//   - dense: The dense array (sparse=False).
+//
+// FitTransform returns the Python method fit_transform: its outputs by name (indptr, indices, data, shape, dense), each read once from the core's RESULT. Its keyword options: Args(DictVectorizerFitTransformArgs{...}), or Arg(name, v) by name.
+func (e *DictVectorizer) FitTransform(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dictVectorizerFitTransformMethod, nil, nil, opts)
+}
+
+var dictVectorizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opTransform, fitOutput: 0, query: 3, takesY: false, noX: false, result: true, args: argsOf[DictVectorizerInverseTransformArgs]}
+
+// InverseTransform: Each row of `X` (dense or sparse, the fitted columns) back to its features and
+// values: one mapping per row of its nonzero entries, given as the names, their values and each
+// row's count.
+//
+// Keyword options (Keyword(name, value)):
+//   - dict_type: Only the default: each row is a dict (default None).
+//
+// Outputs:
+//   - data: Every row's feature names, back to back.
+//   - lengths: Each name's byte count.
+//   - values: Each name's value.
+//   - counts: Each row's entry count.
+//
+// InverseTransform returns the Python method inverse_transform on X: its outputs by name (data, lengths, values, counts), each read once from the core's RESULT. Its keyword options: Args(DictVectorizerInverseTransformArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DictVectorizer) InverseTransform(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dictVectorizerInverseTransformMethod, x, nil, opts)
+}
+
+var dictVectorizerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: true, result: true, args: argsOf[DictVectorizerGetFeatureNamesOutArgs]}
+
+// GetFeatureNamesOut: The feature names in column order, as a list of str.
+//
+// Keyword options (Keyword(name, value)):
+//   - input_features: Not used (default None; a list of texts, Texts(v...)).
+//
+// Outputs:
+//   - data: The names, back to back.
+//   - lengths: Each name's byte count.
+//
+// GetFeatureNamesOut returns the Python method get_feature_names_out: its outputs by name (data, lengths), each read once from the core's RESULT. Its keyword options: Args(DictVectorizerGetFeatureNamesOutArgs{...}), or Arg(name, v) by name.
+func (e *DictVectorizer) GetFeatureNamesOut(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dictVectorizerGetFeatureNamesOutMethod, nil, nil, opts)
+}
+
+// Restrict: Keep only the features of `support`: a boolean mask over the columns, or with
+// indices=True their positions. Returns the vectorizer.
+//
+// Keyword options (Keyword(name, value)):
+//   - indices: support holds column positions (default False).
+//
+// Restrict runs the Python method restrict. Its keyword options: Args(DictVectorizerRestrictArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
+func (e *DictVectorizer) Restrict(x Array, opts ...CallOption) (*DictVectorizer, error) {
+	return selfOr(e, modelOf(e).callSelf(dictVectorizerRestrictMethod, x, nil, opts))
+}
+
+// FeatureNames returns the fitted attribute feature_names_: The feature names in column order. One byte string per item, as stored.
+func (e *DictVectorizer) FeatureNames() ([][]byte, error) {
+	return attributeByteItems(modelOf(e), "feature_names_")
+}
+
+// Vocabulary returns the fitted attribute vocabulary_: The feature names in column order (a name's column index is its position). One byte string per item, as stored.
+func (e *DictVectorizer) Vocabulary() ([][]byte, error) {
+	return attributeByteItems(modelOf(e), "vocabulary_")
+}
+
+var dictVectorizerFitMethod = &methodInfo{name: "fit", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, self: true}
+var dictVectorizerRestrictMethod = &methodInfo{name: "restrict", op: opTransform, fitOutput: 0, query: 5, takesY: false, noX: false, result: false, args: argsOf[DictVectorizerRestrictArgs], self: true}
+
+var dictVectorizerInfo = &estimatorInfo{name: "DictVectorizer", params: paramsOf[DictVectorizerParams], wrap: wrapAs[DictVectorizer], fit: dictVectorizerFitMethod, methods: []*methodInfo{dictVectorizerFitMethod, dictVectorizerTransformMethod, dictVectorizerFitTransformMethod, dictVectorizerInverseTransformMethod, dictVectorizerGetFeatureNamesOutMethod, dictVectorizerRestrictMethod}, attributes: []string{"feature_names_", "vocabulary_"}}
 
 // RealSHT is Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT.
 //
@@ -19005,6 +19648,533 @@ var uMAPTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOut
 var uMAPGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[UMAPGetFeatureNamesOutArgs]}
 
 var uMAPInfo = &estimatorInfo{name: "UMAP", params: paramsOf[UMAPParams], wrap: wrapAs[UMAP], fit: uMAPFitMethod, methods: []*methodInfo{uMAPFitMethod, uMAPFitTransformMethod, uMAPTransformMethod, uMAPGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "_raw_data", "a_", "b_", "_n_neighbors", "_knn_indices", "_knn_dists", "_sigmas", "_rhos", "n_features_in_", "input_copied_", "graph_"}}
+
+// OneVsOneClassifier is Multiclass classification with one binary classifier per pair of classes.
+//
+// Make it with NewOneVsOneClassifier; its parameters are the fields of OneVsOneClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreOneVsOneClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve OneVsOneClassifier (no LoadOneVsOneClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, PartialFit, Predict, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type OneVsOneClassifier struct {
+	*Model
+	cloner[OneVsOneClassifier]
+	partialFitXY
+	predictor[Array]
+	decider[*Matrix[float64]]
+	scorerXY
+	classesAttr
+	nClassesScalar[int64]
+	nFeaturesInScalar[int64]
+}
+type OneVsOneClassifierParams struct {
+	NJobs       Opt[int]    `ml:"n_jobs"`       // The most pair classifiers fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
+	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string] `ml:"device"`       // Where the estimator and its pair classifiers are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *OneVsOneClassifier) bind(m *Model) {
+	*e = OneVsOneClassifier{m, cloner[OneVsOneClassifier]{m}, partialFitXY{m, oneVsOneClassifierPartialFitMethod}, predictor[Array]{m, oneVsOneClassifierPredictMethod}, decider[*Matrix[float64]]{m, oneVsOneClassifierDecisionFunctionMethod}, scorerXY{m, oneVsOneClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewOneVsOneClassifier makes a OneVsOneClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewOneVsOneClassifier(estimator Estimator, p OneVsOneClassifierParams, more ...Option) (*OneVsOneClassifier, error) {
+	return newFrom[OneVsOneClassifier](oneVsOneClassifierInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreOneVsOneClassifier = restoreOf[OneVsOneClassifier](oneVsOneClassifierInfo)
+
+var oneVsOneClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Fit one copy of estimator per pair of classes (i, j), i before j in classes_, on the rows of
+// those two classes (class j coded 1). Returns the estimator. Raises ValueError when y holds one
+// class.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OneVsOneClassifier) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(oneVsOneClassifierFitMethod, x, y, opts)
+	return err
+}
+
+// Estimators returns the fitted attribute estimators_: The fitted pair classifiers, n_classes * (n_classes - 1) / 2 of them, pair (0, 1) first. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *OneVsOneClassifier) Estimators() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimators_")
+}
+
+// PairwiseIndices returns the fitted attribute pairwise_indices_: None: the estimator reads features, not a precomputed matrix, so every pair reads all of X's columns. Always Python's None: nil.
+func (e *OneVsOneClassifier) PairwiseIndices() (Array, error) { return nil, nil }
+
+var oneVsOneClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+var oneVsOneClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var oneVsOneClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var oneVsOneClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var oneVsOneClassifierInfo = &estimatorInfo{name: "OneVsOneClassifier", params: paramsOf[OneVsOneClassifierParams], wrap: wrapAs[OneVsOneClassifier], fit: oneVsOneClassifierFitMethod, methods: []*methodInfo{oneVsOneClassifierFitMethod, oneVsOneClassifierPartialFitMethod, oneVsOneClassifierPredictMethod, oneVsOneClassifierDecisionFunctionMethod, oneVsOneClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "estimators_", "pairwise_indices_"}}
+
+// OutputCodeClassifier is Multiclass classification through a random binary code per class (error-correcting output codes).
+//
+// Make it with NewOutputCodeClassifier; its parameters are the fields of OutputCodeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreOutputCodeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve OutputCodeClassifier (no LoadOutputCodeClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type OutputCodeClassifier struct {
+	*Model
+	cloner[OutputCodeClassifier]
+	predictor[Array]
+	scorerXY
+	classesAttr
+	nFeaturesInScalar[int64]
+}
+type OutputCodeClassifierParams struct {
+	CodeSize    Opt[float64] `ml:"code_size"`    // The code length as a multiple of the number of classes: int(n_classes * code_size) binary classifiers are fitted. Must be above 0. Default: 1.5.
+	RandomState Opt[Value]   `ml:"random_state"` // Seed of the random code book. None means seed 0, so repeated fits are the same. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, so the book differs from scikit-learn's for the same seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NJobs       Opt[int]     `ml:"n_jobs"`       // The most code classifiers fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
+	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string]  `ml:"device"`       // Where the estimator and its code classifiers are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *OutputCodeClassifier) bind(m *Model) {
+	*e = OutputCodeClassifier{m, cloner[OutputCodeClassifier]{m}, predictor[Array]{m, outputCodeClassifierPredictMethod}, scorerXY{m, outputCodeClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewOutputCodeClassifier makes a OutputCodeClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewOutputCodeClassifier(estimator Estimator, p OutputCodeClassifierParams, more ...Option) (*OutputCodeClassifier, error) {
+	return newFrom[OutputCodeClassifier](outputCodeClassifierInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreOutputCodeClassifier = restoreOf[OutputCodeClassifier](outputCodeClassifierInfo)
+
+var outputCodeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Draw the code book (n_classes rows of int(n_classes * code_size) bits: 1, else -1 for an
+// estimator with decision_function and 0 otherwise) and fit one copy of estimator per code column
+// on the rows' bits. A column with one bit for every class answers that bit (scikit-learn's
+// constant predictor). Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OutputCodeClassifier) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(outputCodeClassifierFitMethod, x, y, opts)
+	return err
+}
+
+// CodeBook returns the fitted attribute code_book_: The code of each class, one row per class in the order of classes_.
+func (e *OutputCodeClassifier) CodeBook() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "code_book_")
+}
+
+// Estimators returns the fitted attribute estimators_: The fitted code classifiers, one per code column in column order, their classes_ the code values (-1 and 1 for an estimator with decision_function, else 0 and 1). A column with the same bit for every class needs no classifier (it answers that bit): its entry is None. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *OutputCodeClassifier) Estimators() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimators_")
+}
+
+var outputCodeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var outputCodeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var outputCodeClassifierInfo = &estimatorInfo{name: "OutputCodeClassifier", params: paramsOf[OutputCodeClassifierParams], wrap: wrapAs[OutputCodeClassifier], fit: outputCodeClassifierFitMethod, methods: []*methodInfo{outputCodeClassifierFitMethod, outputCodeClassifierPredictMethod, outputCodeClassifierScoreMethod}, attributes: []string{"classes_", "n_features_in_", "code_book_", "estimators_"}}
+
+// ClassifierChain is A chain of classifiers, one per output, each reading X and the outputs before it.
+//
+// Make it with NewClassifierChain; its parameters are the fields of ClassifierChainParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreClassifierChain makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ClassifierChain (no LoadClassifierChain): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Predict, PredictProba, PredictLogProba, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type ClassifierChain struct {
+	*Model
+	cloner[ClassifierChain]
+	predictor[*Matrix[float64]]
+	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
+	decider[*Matrix[float64]]
+	scorerXY
+	nFeaturesInScalar[int64]
+}
+type ClassifierChainParams struct {
+	Order       Opt[Value]  `ml:"order"`        // The order of the outputs along the chain: None is 0, 1, ..., a list of the output numbers, or 'random' (RandomStream's permutation from random_state's seed). Default: None.
+	Cv          Opt[Value]  `ml:"cv"`           // None: each classifier is fitted on the true values of the outputs before it. An int (>= 2, stratified folds) or a splitter of this library: on their cross-validated answers by chain_method (cross_val_predict; a fold whose train rows lack a class fits on the classes it has, with a RuntimeWarning for probabilities). cv='prefit' is accepted as scikit-learn accepts it: a chain of two or more outputs then raises ValueError at fit, as cross_val_predict refuses it. Default: None.
+	ChainMethod Opt[Value]  `ml:"chain_method"` // What each classifier hands the later ones: 'predict', 'predict_proba', 'predict_log_proba' or 'decision_function' (the second class's column for the probabilities), or a list of these, of which the first the estimator has is used. Default: 'predict'.
+	RandomState Opt[Value]  `ml:"random_state"` // Seed of order='random'. None means seed 0, so repeated fits are the same. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, so the order differs from scikit-learn's for the same seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Verbose     Opt[bool]   `ml:"verbose"`      // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
+	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string] `ml:"device"`       // Where the chain is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *ClassifierChain) bind(m *Model) {
+	*e = ClassifierChain{m, cloner[ClassifierChain]{m}, predictor[*Matrix[float64]]{m, classifierChainPredictMethod}, probaPredictor[*Matrix[float64]]{m, classifierChainPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, classifierChainPredictLogProbaMethod}, decider[*Matrix[float64]]{m, classifierChainDecisionFunctionMethod}, scorerXY{m, classifierChainScoreMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewClassifierChain makes a ClassifierChain from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewClassifierChain(estimator Estimator, p ClassifierChainParams, more ...Option) (*ClassifierChain, error) {
+	return newFrom[ClassifierChain](classifierChainInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreClassifierChain = restoreOf[ClassifierChain](classifierChainInfo)
+
+var classifierChainFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Fit the chain on X and Y of shape (n_samples, n_outputs): the classifier at position j of
+// the order is fitted on X and the j outputs before it (their true values, or their cross-validated
+// answers with cv). Y holds numeric labels. Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ClassifierChain) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(classifierChainFitMethod, x, y, opts)
+	return err
+}
+
+// Classes returns the fitted attribute classes_: The class labels of each classifier in the chain, one array per classifier, in chain order. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *ClassifierChain) Classes() (Outputs, error) {
+	return modelOf(e).AttributeResult("classes_")
+}
+
+// Estimators returns the fitted attribute estimators_: The fitted classifiers, in chain order. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *ClassifierChain) Estimators() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimators_")
+}
+
+// Order returns the fitted attribute order_: The order of the outputs along the chain.
+func (e *ClassifierChain) Order() ([]int64, error) {
+	return attributeVector[int64](modelOf(e), "order_")
+}
+
+// ChainMethod returns the fitted attribute chain_method_: The method each classifier hands the later ones.
+func (e *ClassifierChain) ChainMethod() (string, error) {
+	return attributeText(modelOf(e), "chain_method_")
+}
+
+var classifierChainPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var classifierChainPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var classifierChainPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 42, takesY: false, noX: false, result: false}
+var classifierChainDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var classifierChainScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var classifierChainInfo = &estimatorInfo{name: "ClassifierChain", params: paramsOf[ClassifierChainParams], wrap: wrapAs[ClassifierChain], fit: classifierChainFitMethod, methods: []*methodInfo{classifierChainFitMethod, classifierChainPredictMethod, classifierChainPredictProbaMethod, classifierChainPredictLogProbaMethod, classifierChainDecisionFunctionMethod, classifierChainScoreMethod}, attributes: []string{"n_features_in_", "classes_", "estimators_", "order_", "chain_method_"}}
+
+// RegressorChain is A chain of regressors, one per output, each reading X and the outputs before it.
+//
+// Make it with NewRegressorChain; its parameters are the fields of RegressorChainParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreRegressorChain makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RegressorChain (no LoadRegressorChain): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type RegressorChain struct {
+	*Model
+	cloner[RegressorChain]
+	predictor[*Matrix[float64]]
+	scorerXY
+	nFeaturesInScalar[int64]
+}
+type RegressorChainParams struct {
+	Order       Opt[Value]  `ml:"order"`        // The order of the outputs along the chain: None is 0, 1, ..., a list of the output numbers, or 'random' (RandomStream's permutation from random_state's seed). Default: None.
+	Cv          Opt[Value]  `ml:"cv"`           // None: each regressor is fitted on the true values of the outputs before it. An int (>= 2 folds) or a splitter of this library: on their cross-validated predictions (cross_val_predict). cv='prefit' is accepted as scikit-learn accepts it: a chain of two or more outputs then raises ValueError at fit, as cross_val_predict refuses it. Default: None.
+	RandomState Opt[Value]  `ml:"random_state"` // Seed of order='random'. None means seed 0, so repeated fits are the same. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, so the order differs from scikit-learn's for the same seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Verbose     Opt[bool]   `ml:"verbose"`      // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
+	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string] `ml:"device"`       // Where the chain is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *RegressorChain) bind(m *Model) {
+	*e = RegressorChain{m, cloner[RegressorChain]{m}, predictor[*Matrix[float64]]{m, regressorChainPredictMethod}, scorerXY{m, regressorChainScoreMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewRegressorChain makes a RegressorChain from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewRegressorChain(estimator Estimator, p RegressorChainParams, more ...Option) (*RegressorChain, error) {
+	return newFrom[RegressorChain](regressorChainInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreRegressorChain = restoreOf[RegressorChain](regressorChainInfo)
+
+var regressorChainFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Fit the chain on X and Y of shape (n_samples, n_outputs): the regressor at position j of the
+// order is fitted on X and the j outputs before it (their true values, or their cross-validated
+// predictions with cv). Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RegressorChain) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(regressorChainFitMethod, x, y, opts)
+	return err
+}
+
+// Estimators returns the fitted attribute estimators_: The fitted regressors, in chain order. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *RegressorChain) Estimators() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimators_")
+}
+
+// Order returns the fitted attribute order_: The order of the outputs along the chain.
+func (e *RegressorChain) Order() ([]int64, error) {
+	return attributeVector[int64](modelOf(e), "order_")
+}
+
+var regressorChainPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var regressorChainScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var regressorChainInfo = &estimatorInfo{name: "RegressorChain", params: paramsOf[RegressorChainParams], wrap: wrapAs[RegressorChain], fit: regressorChainFitMethod, methods: []*methodInfo{regressorChainFitMethod, regressorChainPredictMethod, regressorChainScoreMethod}, attributes: []string{"n_features_in_", "estimators_", "order_"}}
+
+// SelfTrainingClassifier is A classifier that labels its unlabelled rows (label -1) from its own confident predictions and refits.
+//
+// Make it with NewSelfTrainingClassifier; its parameters are the fields of SelfTrainingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSelfTrainingClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSelfTrainingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SelfTrainingClassifier (no LoadSelfTrainingClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Predict, PredictProba, PredictLogProba, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type SelfTrainingClassifier struct {
+	*Model
+	cloner[SelfTrainingClassifier]
+	predictor[Array]
+	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
+	decider[*Matrix[float64]]
+	scorerXY
+	classesAttr
+	nFeaturesInScalar[int64]
+	nIterScalar[int64]
+}
+type SelfTrainingClassifierParams struct {
+	Estimator   Opt[Estimator] `ml:"estimator"`    // A classifier with predict_proba, cloned at construction. None (scikit-learn's default) is refused at fit, as scikit-learn refuses it. Default: None.
+	Threshold   Opt[float64]   `ml:"threshold"`    // With criterion='threshold', an unlabelled row whose largest predicted probability is above this is labelled. In [0, 1). Default: 0.75.
+	Criterion   Opt[string]    `ml:"criterion"`    // 'threshold' or 'k_best': label the k_best unlabelled rows of largest predicted probability each round (a tie goes to the earlier row). Default: 'threshold'.
+	KBest       Opt[int]       `ml:"k_best"`       // The rows labelled per round with criterion='k_best'. At least 1. Default: 10.
+	MaxIter     Opt[int]       `ml:"max_iter"`     // The most self-training rounds; None runs until every row is labelled or a round labels none. At least 0. Default: 10.
+	Verbose     Opt[bool]      `ml:"verbose"`      // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
+	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string]    `ml:"device"`       // Where the estimator is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *SelfTrainingClassifier) bind(m *Model) {
+	*e = SelfTrainingClassifier{m, cloner[SelfTrainingClassifier]{m}, predictor[Array]{m, selfTrainingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, selfTrainingClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, selfTrainingClassifierPredictLogProbaMethod}, decider[*Matrix[float64]]{m, selfTrainingClassifierDecisionFunctionMethod}, scorerXY{m, selfTrainingClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}, nIterScalar[int64]{m}}
+}
+
+var NewSelfTrainingClassifier = newOf[SelfTrainingClassifier, SelfTrainingClassifierParams](selfTrainingClassifierInfo)
+var RestoreSelfTrainingClassifier = restoreOf[SelfTrainingClassifier](selfTrainingClassifierInfo)
+
+var selfTrainingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Self-train on X and y, the label -1 marking an unlabelled row: each round fits estimator on
+// the labelled rows and labels the unlabelled rows its predict_proba picks (criterion), until every
+// row is labelled, max_iter rounds ran or a round labels none; then fits estimator on every
+// labelled row. Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SelfTrainingClassifier) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(selfTrainingClassifierFitMethod, x, y, opts)
+	return err
+}
+
+// Estimator returns the fitted attribute estimator_: The estimator fitted on every labelled row. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *SelfTrainingClassifier) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
+// Transduction returns the fitted attribute transduction_: The label of each training row after self-training, -1 for a row still unlabelled. Its dtype is the labels' the fit took (Labels for a fit on text).
+func (e *SelfTrainingClassifier) Transduction() (Array, error) {
+	return modelOf(e).Attribute("transduction_")
+}
+
+// LabeledIter returns the fitted attribute labeled_iter_: The round each training row was labelled in: 0 for a row labelled in y, -1 for a row never labelled.
+func (e *SelfTrainingClassifier) LabeledIter() ([]int64, error) {
+	return attributeVector[int64](modelOf(e), "labeled_iter_")
+}
+
+// TerminationCondition returns the fitted attribute termination_condition_: Why self-training stopped: 'max_iter', 'no_change' or 'all_labeled'.
+func (e *SelfTrainingClassifier) TerminationCondition() (string, error) {
+	return attributeText(modelOf(e), "termination_condition_")
+}
+
+var selfTrainingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selfTrainingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selfTrainingClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 42, takesY: false, noX: false, result: false}
+var selfTrainingClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selfTrainingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var selfTrainingClassifierInfo = &estimatorInfo{name: "SelfTrainingClassifier", params: paramsOf[SelfTrainingClassifierParams], wrap: wrapAs[SelfTrainingClassifier], fit: selfTrainingClassifierFitMethod, methods: []*methodInfo{selfTrainingClassifierFitMethod, selfTrainingClassifierPredictMethod, selfTrainingClassifierPredictProbaMethod, selfTrainingClassifierPredictLogProbaMethod, selfTrainingClassifierDecisionFunctionMethod, selfTrainingClassifierScoreMethod}, attributes: []string{"classes_", "n_features_in_", "estimator_", "transduction_", "labeled_iter_", "n_iter_", "termination_condition_"}}
+
+// FixedThresholdClassifier is A binary classifier that turns its estimator's scores into classes at a fixed decision threshold.
+//
+// Make it with NewFixedThresholdClassifier; its parameters are the fields of FixedThresholdClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreFixedThresholdClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FixedThresholdClassifier (no LoadFixedThresholdClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Predict, PredictProba, PredictLogProba, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type FixedThresholdClassifier struct {
+	*Model
+	cloner[FixedThresholdClassifier]
+	predictor[Array]
+	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
+	decider[*Matrix[float64]]
+	scorerXY
+	classesAttr
+	nFeaturesInScalar[int64]
+}
+type FixedThresholdClassifierParams struct {
+	Threshold      Opt[Value]  `ml:"threshold"`       // The decision threshold: a row is the positive class where its score is at or above it. 'auto' is 0.5 over probabilities and 0.0 over decision values. Default: 'auto'.
+	PosLabel       Opt[Value]  `ml:"pos_label"`       // The positive class; None is the second class of classes_. Default: None.
+	ResponseMethod Opt[string] `ml:"response_method"` // 'auto' (predict_proba when the estimator has it, else decision_function), 'predict_proba' or 'decision_function'. Default: 'auto'.
+	NumericMode    Opt[string] `ml:"numeric_mode"`    // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device         Opt[string] `ml:"device"`          // Where the estimator is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *FixedThresholdClassifier) bind(m *Model) {
+	*e = FixedThresholdClassifier{m, cloner[FixedThresholdClassifier]{m}, predictor[Array]{m, fixedThresholdClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, fixedThresholdClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, fixedThresholdClassifierPredictLogProbaMethod}, decider[*Matrix[float64]]{m, fixedThresholdClassifierDecisionFunctionMethod}, scorerXY{m, fixedThresholdClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewFixedThresholdClassifier makes a FixedThresholdClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewFixedThresholdClassifier(estimator Estimator, p FixedThresholdClassifierParams, more ...Option) (*FixedThresholdClassifier, error) {
+	return newFrom[FixedThresholdClassifier](fixedThresholdClassifierInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreFixedThresholdClassifier = restoreOf[FixedThresholdClassifier](fixedThresholdClassifierInfo)
+
+var fixedThresholdClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Fit estimator on X and y (two classes; more raise ValueError). Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *FixedThresholdClassifier) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(fixedThresholdClassifierFitMethod, x, y, opts)
+	return err
+}
+
+// Estimator returns the fitted attribute estimator_: The fitted estimator. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *FixedThresholdClassifier) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
+var fixedThresholdClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var fixedThresholdClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var fixedThresholdClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 42, takesY: false, noX: false, result: false}
+var fixedThresholdClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var fixedThresholdClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var fixedThresholdClassifierInfo = &estimatorInfo{name: "FixedThresholdClassifier", params: paramsOf[FixedThresholdClassifierParams], wrap: wrapAs[FixedThresholdClassifier], fit: fixedThresholdClassifierFitMethod, methods: []*methodInfo{fixedThresholdClassifierFitMethod, fixedThresholdClassifierPredictMethod, fixedThresholdClassifierPredictProbaMethod, fixedThresholdClassifierPredictLogProbaMethod, fixedThresholdClassifierDecisionFunctionMethod, fixedThresholdClassifierScoreMethod}, attributes: []string{"classes_", "n_features_in_", "estimator_"}}
+
+// TunedThresholdClassifierCV is A binary classifier whose decision threshold is tuned by cross-validation to maximize a score.
+//
+// Make it with NewTunedThresholdClassifierCV; its parameters are the fields of TunedThresholdClassifierCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreTunedThresholdClassifierCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TunedThresholdClassifierCV (no LoadTunedThresholdClassifierCV): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Predict, PredictProba, PredictLogProba, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type TunedThresholdClassifierCV struct {
+	*Model
+	cloner[TunedThresholdClassifierCV]
+	predictor[Array]
+	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
+	decider[*Matrix[float64]]
+	scorerXY
+	classesAttr
+	nFeaturesInScalar[int64]
+}
+type TunedThresholdClassifierCVParams struct {
+	Scoring        Opt[string] `ml:"scoring"`          // The score maximized: the name of a scorer of the labels each threshold gives ('balanced_accuracy', 'accuracy', 'f1', 'precision', 'recall', 'jaccard', 'matthews_corrcoef', ...). A Python callable or a dict is refused. Default: 'balanced_accuracy'.
+	ResponseMethod Opt[string] `ml:"response_method"`  // 'auto' (predict_proba when the estimator has it, else decision_function), 'predict_proba' or 'decision_function'. Default: 'auto'.
+	Thresholds     Opt[Value]  `ml:"thresholds"`       // The candidate thresholds: an int is that many evenly spaced between the lowest and the highest score; a list is used as given. Default: 100.
+	Cv             Opt[Value]  `ml:"cv"`               // None is 5 stratified folds, an int that many, or a splitter of this library; a float in (0, 1) is one stratified shuffled split with that test fraction (StratifiedShuffleSplit(n_splits=1, test_size=cv, random_state=random_state)); 'prefit' uses the given fitted estimator as estimator_ and tunes the threshold on every row of fit's X (refit must be False; the estimator's fitted state is copied when this estimator is made). Default: None.
+	Refit          Opt[bool]   `ml:"refit"`            // Fit estimator_ on every row (True), or on the one split's train rows (False, with a cv of one split only, or with cv='prefit', which needs False). Default: True.
+	NJobs          Opt[int]    `ml:"n_jobs"`           // The most fold copies fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
+	RandomState    Opt[Value]  `ml:"random_state"`     // Seed of the one shuffled split of a float cv. None means seed 0, so repeated fits are the same. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, so the split differs from scikit-learn's for the same seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	StoreCvResults Opt[bool]   `ml:"store_cv_results"` // Keep cv_results_, the candidate thresholds and their mean scores. Default: False.
+	NumericMode    Opt[string] `ml:"numeric_mode"`     // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device         Opt[string] `ml:"device"`           // Where the estimator and its fold copies are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *TunedThresholdClassifierCV) bind(m *Model) {
+	*e = TunedThresholdClassifierCV{m, cloner[TunedThresholdClassifierCV]{m}, predictor[Array]{m, tunedThresholdClassifierCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, tunedThresholdClassifierCVPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, tunedThresholdClassifierCVPredictLogProbaMethod}, decider[*Matrix[float64]]{m, tunedThresholdClassifierCVDecisionFunctionMethod}, scorerXY{m, tunedThresholdClassifierCVScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewTunedThresholdClassifierCV makes a TunedThresholdClassifierCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewTunedThresholdClassifierCV(estimator Estimator, p TunedThresholdClassifierCVParams, more ...Option) (*TunedThresholdClassifierCV, error) {
+	return newFrom[TunedThresholdClassifierCV](tunedThresholdClassifierCVInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreTunedThresholdClassifierCV = restoreOf[TunedThresholdClassifierCV](tunedThresholdClassifierCVInfo)
+
+var tunedThresholdClassifierCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Fit a copy of estimator per fold, score each fold's held-out rows at every candidate
+// threshold, average the folds' scores (interpolated at common thresholds) and keep the best
+// threshold; fit estimator_ on every row. y has two classes. Returns the estimator. Raises
+// ValueError when the estimator's scores are constant on a fold.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TunedThresholdClassifierCV) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(tunedThresholdClassifierCVFitMethod, x, y, opts)
+	return err
+}
+
+// Estimator returns the fitted attribute estimator_: The estimator fitted on every row (refit=True). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *TunedThresholdClassifierCV) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
+// BestThreshold returns the fitted attribute best_threshold_: The decision threshold of the best mean score.
+func (e *TunedThresholdClassifierCV) BestThreshold() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "best_threshold_")
+}
+
+// BestScore returns the fitted attribute best_score_: The best mean score over the folds.
+func (e *TunedThresholdClassifierCV) BestScore() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "best_score_")
+}
+
+// CvResults returns the fitted attribute cv_results_: The candidate thresholds and their mean scores (with store_cv_results=True). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *TunedThresholdClassifierCV) CvResults() (Outputs, error) {
+	return modelOf(e).AttributeResult("cv_results_")
+}
+
+var tunedThresholdClassifierCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var tunedThresholdClassifierCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var tunedThresholdClassifierCVPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 42, takesY: false, noX: false, result: false}
+var tunedThresholdClassifierCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var tunedThresholdClassifierCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var tunedThresholdClassifierCVInfo = &estimatorInfo{name: "TunedThresholdClassifierCV", params: paramsOf[TunedThresholdClassifierCVParams], wrap: wrapAs[TunedThresholdClassifierCV], fit: tunedThresholdClassifierCVFitMethod, methods: []*methodInfo{tunedThresholdClassifierCVFitMethod, tunedThresholdClassifierCVPredictMethod, tunedThresholdClassifierCVPredictProbaMethod, tunedThresholdClassifierCVPredictLogProbaMethod, tunedThresholdClassifierCVDecisionFunctionMethod, tunedThresholdClassifierCVScoreMethod}, attributes: []string{"classes_", "n_features_in_", "estimator_", "best_threshold_", "best_score_", "cv_results_"}}
+
+// FrozenEstimator is A fitted estimator whose fit does nothing, so a meta-estimator or a search leaves it as it is.
+//
+// Make it with NewFrozenEstimator; its parameters are the fields of FrozenEstimatorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreFrozenEstimator makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FrozenEstimator (no LoadFrozenEstimator): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Predict, PredictProba, PredictLogProba, DecisionFunction, Transform, InverseTransform, ScoreSamples, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type FrozenEstimator struct {
+	*Model
+	cloner[FrozenEstimator]
+	predictor[*Matrix[float64]]
+	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
+	decider[*Matrix[float64]]
+	transformer[*Matrix[float64]]
+	inverseTransformer[*Matrix[float64]]
+	sampleScorer[*Matrix[float64]]
+	scorerXY
+	classesAttr
+	nFeaturesInScalar[int64]
+}
+type FrozenEstimatorParams struct {
+	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string] `ml:"device"`       // Where the frozen estimator answers: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *FrozenEstimator) bind(m *Model) {
+	*e = FrozenEstimator{m, cloner[FrozenEstimator]{m}, predictor[*Matrix[float64]]{m, frozenEstimatorPredictMethod}, probaPredictor[*Matrix[float64]]{m, frozenEstimatorPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, frozenEstimatorPredictLogProbaMethod}, decider[*Matrix[float64]]{m, frozenEstimatorDecisionFunctionMethod}, transformer[*Matrix[float64]]{m, frozenEstimatorTransformMethod}, inverseTransformer[*Matrix[float64]]{m, frozenEstimatorInverseTransformMethod}, sampleScorer[*Matrix[float64]]{m, frozenEstimatorScoreSamplesMethod}, scorerXY{m, frozenEstimatorScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewFrozenEstimator makes a FrozenEstimator from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewFrozenEstimator(estimator Estimator, p FrozenEstimatorParams, more ...Option) (*FrozenEstimator, error) {
+	return newFrom[FrozenEstimator](frozenEstimatorInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreFrozenEstimator = restoreOf[FrozenEstimator](frozenEstimatorInfo)
+
+var frozenEstimatorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Do nothing (the estimator stays as it was fitted); raises NotFittedError when the estimator
+// was not fitted. X and y are accepted and not read. Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *FrozenEstimator) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(frozenEstimatorFitMethod, x, y, opts)
+	return err
+}
+
+var frozenEstimatorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var frozenEstimatorPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var frozenEstimatorPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 42, takesY: false, noX: false, result: false}
+var frozenEstimatorDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var frozenEstimatorTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var frozenEstimatorInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var frozenEstimatorScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var frozenEstimatorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var frozenEstimatorInfo = &estimatorInfo{name: "FrozenEstimator", params: paramsOf[FrozenEstimatorParams], wrap: wrapAs[FrozenEstimator], fit: frozenEstimatorFitMethod, methods: []*methodInfo{frozenEstimatorFitMethod, frozenEstimatorPredictMethod, frozenEstimatorPredictProbaMethod, frozenEstimatorPredictLogProbaMethod, frozenEstimatorDecisionFunctionMethod, frozenEstimatorTransformMethod, frozenEstimatorInverseTransformMethod, frozenEstimatorScoreSamplesMethod, frozenEstimatorScoreMethod}, attributes: []string{"classes_", "n_features_in_"}}
 
 // GEE is Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
 //
@@ -63131,6 +64301,12 @@ var estimatorInfos = []*estimatorInfo{
 	importedTreeModelInfo,
 	extraTreesClassifierInfo,
 	extraTreesRegressorInfo,
+	countVectorizerInfo,
+	tfidfVectorizerInfo,
+	hashingVectorizerInfo,
+	tfidfTransformerInfo,
+	featureHasherInfo,
+	dictVectorizerInfo,
 	realSHTInfo,
 	inverseRealSHTInfo,
 	realVectorSHTInfo,
@@ -63212,6 +64388,14 @@ var estimatorInfos = []*estimatorInfo{
 	logisticRegressionInfo,
 	qNRegressorInfo,
 	uMAPInfo,
+	oneVsOneClassifierInfo,
+	outputCodeClassifierInfo,
+	classifierChainInfo,
+	regressorChainInfo,
+	selfTrainingClassifierInfo,
+	fixedThresholdClassifierInfo,
+	tunedThresholdClassifierCVInfo,
+	frozenEstimatorInfo,
 	gEEInfo,
 	mixedLMInfo,
 	mixedGLMInfo,
