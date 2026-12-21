@@ -1,7 +1,7 @@
 diff --git a/core/tridiag64.mojo b/core/tridiag64.mojo
 --- a/core/tridiag64.mojo
 +++ b/core/tridiag64.mojo
-@@ -136,7 +136,7 @@
+@@ -145,7 +145,7 @@
              hi = mid
          else:
              lo = mid
@@ -10,7 +10,7 @@ diff --git a/core/tridiag64.mojo b/core/tridiag64.mojo
  
  
  @always_inline
-@@ -228,7 +228,7 @@
+@@ -237,7 +237,7 @@
          var ss = D64_ZERO
          for t in range(n):  # the squares, ascending
              ss = dadd(ss, dmul(b[t], b[t]))

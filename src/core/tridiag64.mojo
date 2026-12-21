@@ -14,6 +14,15 @@ bisection and twisted vectors), which is the measured route of those fits; this 
 same operation (one body per precision, as the special functions keep one float32 and one float64 body). DPSS needs
 float64: its concentration ratios decide `low_bias` and the adaptive weights (signal/dpss.mojo module note).
 
+WHY TWO BODIES, AND WHERE THEY DIFFER (audit w530-t8a; AGENTS.md "No duplicates": the reason at both sites, the twin
+is the comment above x_decomp/eigh_tridiag_cells.mojo's linalg.eigh_tridiagonal items). The eigenvalues are the same
+method at two widths (Sturm-count bisection from the widened Gershgorin interval with dlaebz's pivot floor; the
+selection, the power-of-two scale and the sign rule are the same words of rule). The eigenvectors differ: the float32
+body's twisted factorization with its Jacobi fallback is the dense eigh's measured tridiagonal route (EXP:476 KEEP),
+not replaced without a measurement; this body keeps the inverse iteration with dstein's clusters that DPSS ran before
+the fold (SciPy's stebz + stein). The Apple GPU has no float64: there every word below is core/soft_f64.mojo's
+correctly rounded integer arithmetic (core/d64_words.mojo), so the Apple column gives the host's words.
+
 THE MATRIX. T is n x n with diagonal d[0 .. n-1] and off-diagonal e[0 .. n-2] (e[i] = T[i, i+1] = T[i+1, i]); every
 array is float64 words. Nothing here allocates, launches or reads Python; each unit writes only its own words.
 
@@ -219,7 +228,7 @@ def t64_inverse_iteration(d: T64W, e: T64W, n: Int, lam: D64, ws: T64W, dst: T64
             b[i] = ddiv(dsub(dsub(b[i], dmul(du[i], b[i + 1])), dmul(du2[i], b[i + 2])), dd[i])
             i -= 1
         for p in range(1, nprev + 1):  # modified Gram-Schmidt against the cluster's earlier vectors, nearest first
-            var prev = dst - p
+            var prev = dst + (-p)  # (audit w530-t8a: the offset form every pointer here uses, signed)
             var dot = D64_ZERO
             for t in range(n):  # the dot, ascending
                 dot = dadd(dot, dmul(prev[t * stride], b[t]))

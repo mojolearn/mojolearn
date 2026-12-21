@@ -452,6 +452,18 @@ def td_tfac_item(gm: F32Ptr, tau: F32Ptr, tf: F32Ptr, n_in: Int, panel: Int, r: 
 # power-of-two scale and the sign rule around the items above, so the public functions run THIS body (the dense
 # eigh's and the Lanczos T solve's bisection, gap test and twisted vectors). Run by decomposition/tridiag_fn_run.mojo
 # on the host column and in its kernels, one item per index; none of these is read by the decompositions' solves.
+#
+# THE SECOND BODY OF THIS OPERATION, AND WHY (audit w530-t8a; AGENTS.md "No duplicates": the reason at both sites;
+# its twin is core/tridiag64.mojo's module note). The float64 precision of the symmetric tridiagonal eigenproblem is
+# core/tridiag64.mojo (scipy.signal.windows.dpss's tapers and these functions on float64 input). The two share the
+# method of the eigenvalues (Sturm-count bisection from the widened Gershgorin interval, LAPACK dlaebz's pivot floor,
+# the count of an eigenvalue equal to x included), the selection, the power-of-two scale and the sign rule, at two
+# widths: double-float (about 48 bits) words here, float64 words there. They differ in the eigenvectors: here the
+# twisted factorization with the Jacobi of the dense T for a refused problem (the dense eigh's measured tridiagonal
+# route, EXP:476 KEEP: AMD 8620.1 -> 353.7 ms, NV 21119.9 -> 367.2 ms; a measured winner is not replaced without a
+# measurement, AGENTS.md "When a removal needs a measurement"), there inverse iteration with LAPACK dstein's clusters
+# (DPSS's own statements before the fold, SciPy's stebz + stein, float64 words that the Apple GPU runs as soft
+# binary64). One float32 body and one float64 body, as the special functions keep; neither precision has a copy.
 # ===========================================================================
 
 
