@@ -334,7 +334,8 @@ def oracle_agglo(
     scipy_spelling: Bool = False, last_on_tie: Bool = False,
 ):
     """`dist` n x n (SQUARED for ward, linkage 0; 1 complete, 2 average,
-    3 single); `adj_in` empty (every pair) or an n x n CONNECTED edge mask.
+    3 single; lane w530-t9: 4 weighted, 5 centroid and 6 median, SQUARED for
+    5 and 6, unconstrained only); `adj_in` empty (every pair) or an n x n CONNECTED edge mask.
     Each step scans EVERY live pair i < j in row-major order and takes the
     first strictly lowest (last_on_tie: the last of the lowest). The update
     as scikit-learn / scipy define it, in Float32 on every column (the
@@ -375,7 +376,7 @@ def oracle_agglo(
         var dab = d[ba * n + bb]
         children.append(Int32(min(node[ba], node[bb])))
         children.append(Int32(max(node[ba], node[bb])))
-        merged.append(identical_sqrt(dab) if linkage == 0 else dab)
+        merged.append(identical_sqrt(dab) if (linkage == 0 or linkage == 5 or linkage == 6) else dab)
         var na = size[ba]
         var nb = size[bb]
         for k in range(n):
@@ -401,12 +402,29 @@ def oracle_agglo(
                     var p3 = ftz(identical_mul(nk, ftz(dab)))
                     w = ftz(identical_div(ftz(ftz(p1 + p2) - p3), ftz(ftz(na + nb) + nk)))
                 v = w if w > Float32(0) else Float32(0)
+            elif linkage == 5:
+                # lane w530-t9: centroid on SQUARED dissimilarities, SciPy's `_centroid` squared out:
+                # (na dak + nb dbk) / (na + nb) - na nb dab / (na + nb)^2, written out here from the definition
+                var s5 = ftz(na + nb)
+                var u1 = ftz(identical_mul(na, dak))
+                var u2 = ftz(identical_mul(nb, dbk))
+                var q1 = ftz(identical_div(ftz(u1 + u2), s5))
+                var q2 = ftz(identical_div(ftz(identical_mul(ftz(identical_mul(na, nb)), ftz(dab))), ftz(identical_mul(s5, s5))))
+                var w5 = ftz(q1 - q2)
+                v = w5 if w5 > Float32(0) else Float32(0)
+            elif linkage == 6:
+                # lane w530-t9: median on SQUARED dissimilarities, SciPy's `_median` squared out: (dak + dbk) / 2 - dab / 4
+                var w6 = ftz(ftz(identical_mul(ftz(dak + dbk), Float32(0.5))) - ftz(identical_mul(ftz(dab), Float32(0.25))))
+                v = w6 if w6 > Float32(0) else Float32(0)
             elif not (ha or hb):
                 continue
             elif not hb:
                 v = d[ba * n + k]
             elif not ha:
                 v = d[bb * n + k]
+            elif linkage == 4:
+                # lane w530-t9: weighted (WPGMA), SciPy's `_weighted`: (dak + dbk) / 2
+                v = ftz(identical_mul(ftz(dak + dbk), Float32(0.5)))
             elif linkage == 1:
                 v = max(d[ba * n + k], d[bb * n + k])
             elif linkage == 3:

@@ -11,7 +11,7 @@ average; the LAST lowest pair on a tie), VACUOUS otherwise; then the device
 column (`DeviceOps`) and the CPU column (`HostOps`) running
 `x_cluster/agglo.mojo::agglo_tree` must each equal the host oracle
 (`x_cluster/checks/oracles.mojo::oracle_agglo`) bit for bit under IDENTICAL,
-in children and merge values, for all four linkages, unconstrained and
+in children and merge values, for all seven linkages (lane w530-t9: weighted, centroid and median unconstrained only), unconstrained and
 under a two-component chain graph (the component join reached) with a
 partial tree. With MOJOLEARN_IDENTITY_TRACE set, the stage lands on the
 card."""
@@ -117,9 +117,11 @@ def run_checks() raises:
     require_separates("5117 Lance-Williams spelling (ward, average)", sep_lw)
     require_separates("5118 merge order on a tie", sep_tie)
     var tr = IdentityTrace()
-    for linkage in range(4):
-        var dm = sq.copy() if linkage == 0 else rt.copy()
-        for constrained in range(2):
+    # lane w530-t9: the three SciPy-only linkages (4 weighted, 5 centroid, 6 median; cluster.hierarchy.linkage) run
+    # unconstrained, as their one caller runs them; 5 and 6 on the squared matrix, as ward
+    for linkage in range(7):
+        var dm = sq.copy() if (linkage == 0 or linkage == 5 or linkage == 6) else rt.copy()
+        for constrained in range(2 if linkage < 4 else 1):
             var mask = _joined_mask(dm, n, cut, linkage == 0) if constrained == 1 else none.copy()
             var m = n - 3 if constrained == 1 else n - 1
             var want_c = List[Int32]()
