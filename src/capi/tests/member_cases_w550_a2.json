@@ -75,7 +75,12 @@
      {"attribute": "n_features_", "on": "$r", "expect": [{"values": [1]}]},
      {"attribute": "support_", "on": "$r", "expect": [{"values": [1, 0, 0]}]},
      {"method": "score", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}],
-      "expect": [{"of": "value", "values": [1.0], "tolerance": 0}]}
+      "expect": [{"of": "value", "values": [1.0], "tolerance": 0}]},
+     {"save": true, "on": "$r", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+     {"load": "$blob", "estimator": "RFECV", "as": "$l"},
+     {"method": "score", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}],
+      "expect": [{"of": "value", "values": [1.0], "tolerance": 0}]},
+     {"attribute": "support_", "on": "$l", "expect": [{"values": [1, 0, 0]}]}
    ]},
   {"name": "w550_sequential_count_too_large",
    "fixture": "SequentialFeatureSelector(n_features_to_select=3) over three features: scikit-learn's words (the count must be below n_features), raised at the fit",

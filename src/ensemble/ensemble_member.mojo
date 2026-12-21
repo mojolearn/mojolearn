@@ -8009,8 +8009,9 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if not call[].y.given():
             raise Error("TypeError: RFECV.score() missing 1 required positional argument: 'y'")
         if len(slot[].base_plans) < 2:
-            raise Error("NotFittedError: this RFECV holds no scorer: its scorer is admitted with its fit; fit it "
-                        + "before score")
+            # (its construction admits the carrier from its parameters, a loaded model's included:
+            # model_selection/meta_admit_select.mojo `_construction_carrier`)
+            raise Error("RuntimeError: mojolearn core: this RFECV's plan holds no scorer (its construction admits one)")
         var cplan = slot[].base_plans[1].copy()
         var carrier = member_new(cplan)
         try:
