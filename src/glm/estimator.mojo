@@ -42,7 +42,6 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
-from core.member_history import history_at
 from glm.impl.ols import (
     OLS_ALGO_EIG,
     ols_fit_traced,
@@ -51,6 +50,7 @@ from glm.impl.ols import (
 from glm.impl.qn.qn import qn_fit_x
 from glm.qn_resident import qn_loss_name, qn_check_loss_args, qn_fit_resident
 from core.admitted_finite_status import enqueue_finite_word
+from core.member_history import history_at
 from glm.qn_infer import qn_x_status, qn_scores_resident, qn_codes_resident
 from glm.impl.ridge import RIDGE_ALGO_EIG, ridge_eig_scratch_traced, ridge_fit_traced
 from glm.impl.linear_model.qn import (
