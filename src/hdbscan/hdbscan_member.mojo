@@ -156,7 +156,7 @@ comptime HDB_BLOCK_LABELS = MEMBER_BLOCK_FAMILY + 6
 comptime HDB_BLOCK_CORE = MEMBER_BLOCK_FAMILY + 7
 comptime HDB_BLOCK_PROBABILITIES = MEMBER_BLOCK_FAMILY + 8
 #: (lane lack-a3) the OWNED state's prediction data and training rows, by name (EXPORT for its model file
-#: `mojolearn-hdbscan-3`, IMPORT from it and from `-2`; core/archive_member_cluster.mojo): `_raw_data` float32
+#: `mojolearn-hdbscan-4`, IMPORT from it and from `-3` and `-2`; core/archive_member_cluster.mojo): `_raw_data` float32
 #: rows x features,
 #: deaths float32 1 x n_condensed, selected_clusters int32 1 x max(n_clusters, 1), exemplar_label_offsets int32
 #: 1 x (n_clusters + 1), index_into_children int32 1 x (n_edges + 1). IMPORT also takes SCALARS (the six words),
@@ -1125,7 +1125,7 @@ def _walked_count(call: _Call, count: Int) -> Int:
 
 
 def _import(slot: _Slot, call: _Call) raises:
-    """(lane lack-a3) IMPORT of an OWNED state from its model file (`mojolearn-hdbscan-3` or `-2`,
+    """(lane lack-a3) IMPORT of an OWNED state from its model file (`mojolearn-hdbscan-4`, `-3` or `-2`,
     core/archive_member_cluster
     .mojo): a READ INTO the state only (module constant note HDB_BLOCK_RAW); nothing of the fit, its kernels or its
     defaults runs. SCALARS first (n_clusters_ and the five info words: the state's earlier fit, snapshot and query

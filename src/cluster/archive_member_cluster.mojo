@@ -548,7 +548,8 @@ def archive_load_spectral(members: List[NativeArchiveDecoded], index: Int) raise
     return load^
 
 
-# ---- HDBSCAN (`mojolearn-hdbscan-3`, which loads `-2` too; bindings/archive_schema_native_door.mojo
+# ---- HDBSCAN (`mojolearn-hdbscan-4`, which loads `-3` and `-2` too; `-4` (audit w530-t16a) adds +17
+# minimum_spanning_tree_ ((n - 1) x 3 float64) when gen_min_span_tree (NEW word [12]) kept it; bindings/archive_schema_native_door.mojo
 # `_typed_save_hdbscan`, the loader bindings/host_archive_native_door.mojo `host_archive_hdbscan`; lane lack-a3) ----
 #
 # The member (hdbscan/hdbscan_member.mojo, THE C FORM, an owned state fitted with prediction_data): NEW words [1]
