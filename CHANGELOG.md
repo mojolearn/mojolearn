@@ -257,6 +257,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Estimators
 
+- **More meta-estimators of scikit-learn.** `OneVsOneClassifier` (with `partial_fit` and `decision_function`) and
+  `OutputCodeClassifier` in `multiclass`; `ClassifierChain` and `RegressorChain` in `multioutput` (`cv` for
+  cross-validated chain features, `chain_method`, `order='random'`); `SelfTrainingClassifier` in `semi_supervised`
+  (the label -1 marks an unlabelled row); `FixedThresholdClassifier` and `TunedThresholdClassifierCV` in
+  `model_selection`; `FrozenEstimator` in `frozen`. Each fits copies of its estimator through the core, on the CPU and
+  on the GPU, saves and loads like the other meta-estimators, and takes scikit-learn's parameters with their
+  defaults. The random code book and `order='random'` come from Mojolearn's own random stream.
+- **`inspection.permutation_importance` and `inspection.partial_dependence`** over a fitted estimator: the shuffled
+  columns and the grid points are scored in batched calls of the estimator's own predict.
 - **Forests grow best-first.** `max_leaf_nodes` of the random forest and extra-trees classifiers and regressors limits a
   tree's leaves, splitting the node that most reduces impurity first.
 - **Multi-output forests.** A forest fits a `y` with several columns, on the CPU and on the GPU.
