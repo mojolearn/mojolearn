@@ -32,6 +32,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_sqrt,
 )
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from neighbors.impl.ball_cover.common import RBC_FLT_MAX
 
 # TOMBSTONE: MOJOLEARN_RBC_FAST_EPS_OFF (old path beside the Apple default, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at afb468bfd6.
@@ -48,8 +49,7 @@ def _fr_dist[D: Int](
 ) -> Float32:
     var s = Float32(0.0)
     comptime for c in range(D):
-        var diff = ftz(q[c] - ftz(b[off + c]))
-        s = ftz(identical_mul_add(diff, diff, s))
+        s = l2_unexp_core(s, q[c], ftz(b[off + c]))  # the one distance body (audit w530-t3a)
     return s
 
 

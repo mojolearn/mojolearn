@@ -114,10 +114,9 @@ def eps_dist_sq(
         return direct_squared_distance(a+a_off,b+b_off,n_dims)
     var sum_sq = Float32(0.0)
     for i in range(n_dims):
-        var diff = ftz(
-            ftz(a.unsafe_load(a_off + i)) - ftz(b.unsafe_load(b_off + i))
+        sum_sq = l2_unexp_core(  # the one distance body (distance_cells.mojo; audit w530-t3a)
+            sum_sq, ftz(a.unsafe_load(a_off + i)), ftz(b.unsafe_load(b_off + i))
         )
-        sum_sq = ftz(identical_mul_add(diff, diff, sum_sq))
     return sum_sq
 
 

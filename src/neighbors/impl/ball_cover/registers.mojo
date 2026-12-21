@@ -156,6 +156,7 @@ from std.sys.compile import is_defined
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from checks.kernel_matrix import COLUMN_NVIDIA, COLUMN_AMD
 from core.classical_identical_controls.graph_controls import KNN_DIRECT_DISTANCE
 
@@ -1108,8 +1109,8 @@ def rbc_eps_tile_kernel[MODE: Int](
                             bv[cc] = b_s[kk * ET_TJ + tx + cc * ET_TX]
                         comptime for rr in range(ET_RI):
                             comptime for cc in range(ET_RJ):
-                                var diff = ftz(av[rr] - bv[cc])
-                                acc[rr * ET_RJ + cc] = ftz(identical_mul_add(diff, diff, acc[rr * ET_RJ + cc]))
+                                acc[rr * ET_RJ + cc] = l2_unexp_core(  # the one distance body (audit w530-t3a)
+                                    acc[rr * ET_RJ + cc], av[rr], bv[cc])
                     barrier()
                     k0 += ET_KC
                 # tests 1-3 per pair
