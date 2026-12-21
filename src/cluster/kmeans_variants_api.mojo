@@ -38,6 +38,14 @@ comptime VARIANTS_MINIBATCH_PARTIAL_FLOATS = 1
 comptime VARIANTS_BISECT_FIT_INTS = 11
 comptime VARIANTS_BISECT_FIT_FLOATS = 1
 comptime VARIANTS_QUERY_INTS = 6  # nearest, distances
+# the resident and tree operations (lane w611a: the same one definition, read by the admission and the driver)
+comptime VARIANTS_BISECT_PREDICT_ADDRESSES = 4  # source, centers, nodes, output
+comptime VARIANTS_BISECT_PREDICT_INTS = 5
+comptime VARIANTS_PREPARE_ADDRESSES = 1
+comptime VARIANTS_PREPARE_INTS = 2
+comptime VARIANTS_RELEASE_INTS = 1
+comptime VARIANTS_RESIDENT_QUERY_ADDRESSES = 3  # source, destination, output
+comptime VARIANTS_RESIDENT_QUERY_INTS = 5
 # VARIANTS_CAP_DEVSCAN (2): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
 from core.member_admit_words import VARIANTS_CAP_DEVSCAN
 #: THE FOLD X WORD (lane vdf-scope-cluster3, core/fold_x_device.mojo): every fit and query of the device variants
@@ -257,8 +265,10 @@ struct KMeansVariantsDriver(Copyable, Movable):
         _ = output
 
     def bisect_predict(self, r: BisectPredictRequest, mut output: VariantsResultSlot) raises:
-        var a: Array[Int, 4] = [r.source.address, r.centers.address, r.nodes.address, output.address()]
-        var p: Array[Int, 5] = [r.source.count, r.centers.count, r.nodes.count, r.rows, r.features]
+        var a: Array[Int, VARIANTS_BISECT_PREDICT_ADDRESSES] = [r.source.address, r.centers.address, r.nodes.address,
+            output.address()]
+        var p: Array[Int, VARIANTS_BISECT_PREDICT_INTS] = [r.source.count, r.centers.count, r.nodes.count, r.rows,
+            r.features]
         var f: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, VARIANTS_BISECT_PREDICT, a, p, f)
         _ = output
@@ -272,22 +282,22 @@ struct KMeansVariantsDriver(Copyable, Movable):
         _ = output
 
     def prepare(self, centers: Int, clusters: Int, features: Int) raises -> Int:
-        var a: Array[Int, 1] = [centers]
-        var p: Array[Int, 2] = [clusters, features]
+        var a: Array[Int, VARIANTS_PREPARE_ADDRESSES] = [centers]
+        var p: Array[Int, VARIANTS_PREPARE_INTS] = [clusters, features]
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, VARIANTS_PREPARE, a, p, f)
 
     def release(self, handle: Int) raises:
         var a: Array[Int, 0] = []
-        var p: Array[Int, 1] = [handle]
+        var p: Array[Int, VARIANTS_RELEASE_INTS] = [handle]
         var f: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, VARIANTS_RELEASE, a, p, f)
 
     def resident_query(self, handle: Int, kind: Int, source: Int, rows: Int,
                       clusters: Int, features: Int, destination: Int,
                       mut output: VariantsResultSlot) raises -> Float64:
-        var a: Array[Int, 3] = [source, destination, output.address()]
-        var p: Array[Int, 5] = [handle, kind, rows, clusters, features]
+        var a: Array[Int, VARIANTS_RESIDENT_QUERY_ADDRESSES] = [source, destination, output.address()]
+        var p: Array[Int, VARIANTS_RESIDENT_QUERY_INTS] = [handle, kind, rows, clusters, features]
         var f: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, VARIANTS_RESIDENT_QUERY, a, p, f)
         return output.storage[0].inertia
