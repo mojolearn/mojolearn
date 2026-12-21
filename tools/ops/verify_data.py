@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""THE VERIFY'S DATA FILES (lane w591-verify-untangle, 2026-12-21; AGENTS.md part 5 "Compilation and verification are
+untangled"): the verify's index and its tables are DATA the front reads at run time, never code compiled into a
+product library. Before, every family unit compiled its generated table (core/verify_table_<unit>.mojo) and the front
+the index (core/verify_table.mojo) and the fixtures (core/verify_fixtures.mojo), so adding one verify test rebuilt
+the unit and the front and made every native check of both stale.
+
+This module is the ONE Python reader and writer of the format; core/verify_data.mojo is the one Mojo reader.
+tools/ops/gen_verify_table.py writes the files, tools/ops/capi_split.py `verify_keys` (the verify row keys),
+tools/ops/verdict_table.py, tools/release_changed.py, tools/ops/core_verify_merge.py and tools/ops/core_verify_column.sh
+read them through here. Stdlib only, nothing compiled.
+
+WHERE. The package's models directory (python_capi/mojolearn_capi/models/ in the checkout, mojolearn/models in the
+wheel, models/ beside lib/ in the native archive and the MATLAB toolbox): the core finds it as it finds the packaged
+models (core/verify_scratch.mojo `verify_models_path`), and tools/ops/capi_wheel.py PACKAGE_DATA ships every file
+`packaged_names` lists, so `python -m mojolearn verify` and every language's verify read them from the INSTALLED
+package.
+    verify_index.rows          the index: the lanes in lane order (names, each lane's table and number there, its
+                               reference, family, rider owner, quick word), the units, the coverage listing, the
+                               conformance fixtures and every table file's sha256
+    verify_table_<unit>.rows   one per unit that holds lanes: the decoder layout, the lane count, the names its lanes
+                               reach (the verify row key's reach), the pools and the packed rows
+
+THE FORMAT (version 1). One ASCII header line, then the body:
+    MOJOLEARN-VERIFY-DATA 1 <kind> <name> <sha256 of the body, 64 lowercase hex>\\n
+    body: entries, each "<tag> <byte count>\\n" then that many bytes then "\\n"
+<kind> is "index" or "table", <name> "index" or the unit. Tags are lower-case words; a tag may repeat ("pool", "row",
+"fixture": in order). The reader refuses, in words, a file whose header, sha256 or entries do not read; the core also
+refuses a table whose sha256 is not the one the index lists, a schema that is not the library's and a layout that is
+not its decoder's (core/verify_data.mojo).
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import struct
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+MODELS = REPO / "python_capi" / "mojolearn_capi" / "models"
+MAGIC = b"MOJOLEARN-VERIFY-DATA"
+VERSION = 1
+INDEX_NAME = "verify_index.rows"
+TABLE_NAME = "verify_table_%s.rows"
+#: the package-data path of a file (tools/ops/capi_wheel.py PACKAGE_DATA: relative to the package's directory)
+PACKAGE_DIR = "models/"
+_TAG = re.compile(rb"[a-z_]+")
+
+
+class DataError(Exception):
+    """A verify data file that does not read (its words name the file and what is wrong)."""
+
+
+def table_name(unit: str) -> str:
+    return TABLE_NAME % unit
+
+
+def encode(kind: str, name: str, entries) -> bytes:
+    """A file's bytes from [(tag, bytes or str)] in order."""
+    body = bytearray()
+    for tag, value in entries:
+        if not _TAG.fullmatch(tag.encode()):
+            raise DataError("verify data: the tag %r is not a lower-case word" % tag)
+        raw = value.encode("utf-8") if isinstance(value, str) else bytes(value)
+        body += b"%s %d\n" % (tag.encode(), len(raw)) + raw + b"\n"
+    head = b"%s %d %s %s %s\n" % (MAGIC, VERSION, kind.encode(), name.encode(),
+                                  hashlib.sha256(bytes(body)).hexdigest().encode())
+    return head + bytes(body)
+
+
+def body_sha(data: bytes) -> str:
+    """The sha256 a file's header states for its body (what the index lists for a table)."""
+    return decode(data, "-")[2]
+
+
+def decode(data: bytes, where: str):
+    """(kind, name, sha256, [(tag, bytes)]) of a file's bytes; DataError in words when it does not read."""
+    end = data.find(b"\n")
+    if end < 0:
+        raise DataError("verify data %s: no header line" % where)
+    words = data[:end].split(b" ")
+    if len(words) != 5 or words[0] != MAGIC or words[1] != str(VERSION).encode():
+        raise DataError("verify data %s: the header is not '%s %d <kind> <name> <sha256>'" % (
+            where, MAGIC.decode(), VERSION))
+    body = data[end + 1:]
+    sha = words[4].decode()
+    if hashlib.sha256(body).hexdigest() != sha:
+        raise DataError("verify data %s: its body's sha256 is not the one its header states (the file was altered "
+                        "or cut short)" % where)
+    entries, at = [], 0
+    while at < len(body):
+        nl = body.find(b"\n", at)
+        head = body[at:nl].split(b" ") if nl >= 0 else []
+        if len(head) != 2 or not _TAG.fullmatch(head[0]) or not head[1].isdigit():
+            raise DataError("verify data %s: an entry header at byte %d does not read" % (where, at))
+        n = int(head[1])
+        start = nl + 1
+        if start + n + 1 > len(body) or body[start + n:start + n + 1] != b"\n":
+            raise DataError("verify data %s: the entry '%s' at byte %d runs past the file" % (
+                where, head[0].decode(), at))
+        entries.append((head[0].decode(), body[start:start + n]))
+        at = start + n + 1
+    return words[2].decode(), words[3].decode(), sha, entries
+
+
+def read(path: Path):
+    """decode() of the file at PATH."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError as e:
+        raise DataError("verify data %s: %s" % (path, e))
+    return decode(data, str(path))
+
+
+def one(entries, tag: str, where: str) -> bytes:
+    found = [v for t, v in entries if t == tag]
+    if len(found) != 1:
+        raise DataError("verify data %s: %d '%s' entries (one expected)" % (where, len(found), tag))
+    return found[0]
+
+
+def lines(raw: bytes) -> list[str]:
+    text = raw.decode("utf-8")
+    return text.split("\n") if text else []
+
+
+# ---- the index and the tables as the tools read them
+
+def index(models: Path = MODELS) -> dict:
+    """The index's fields as Python values: schema, layout, lanes, estimators, names, tables (units in table order),
+    library, places [(table, at)], references [str or ""], families [int or -1], owners [int or -1], quick [bool],
+    table_sha {unit: sha256}."""
+    path = Path(models) / INDEX_NAME
+    kind, _name, sha, entries = read(path)
+    if kind != "index":
+        raise DataError("verify data %s: kind %s, not index" % (path, kind))
+    where = str(path)
+    n = int(one(entries, "lanes", where))
+    places = one(entries, "places", where).decode()
+    refs = one(entries, "references", where).decode()
+    fams = one(entries, "families", where).decode()
+    owners = one(entries, "owners", where).decode()
+    quick = one(entries, "quick", where).decode()
+
+    def digits(text, k, w):
+        word = text[k * w:(k + 1) * w]
+        return int(word) if word.isdigit() else -1
+    out = {
+        "sha": sha,
+        "schema": int(one(entries, "schema", where)), "layout": int(one(entries, "layout", where)),
+        "lanes": n, "estimators": int(one(entries, "estimators", where)),
+        "names": lines(one(entries, "names", where)), "tables": lines(one(entries, "tables", where)),
+        "library": lines(one(entries, "library", where)),
+        "places": [(int(places[7 * k:7 * k + 2]), int(places[7 * k + 2:7 * k + 7])) for k in range(n)],
+        "references": [("" if refs[64 * k] == "-" else refs[64 * k:64 * k + 64]) for k in range(n)],
+        "families": [digits(fams, k, 3) for k in range(n)],
+        "owners": [digits(owners, k, 5) for k in range(n)],
+        "quick": [quick[k:k + 1] == "1" for k in range(n)],
+        "table_sha": dict(line.split(" ", 1) for line in lines(one(entries, "table_sha", where))),
+        "fixtures": [v for t, v in entries if t == "fixture"],
+    }
+    if len(out["names"]) != n:
+        raise DataError("verify data %s: %d names for %d lanes" % (path, len(out["names"]), n))
+    return out
+
+
+def table(unit: str, models: Path = MODELS) -> dict:
+    """A unit's table: sha (its body's), layout, lanes (its count), reach [names], pools, rows [(group, bytes)]."""
+    path = Path(models) / table_name(unit)
+    kind, name, sha, entries = read(path)
+    if kind != "table" or name != unit:
+        raise DataError("verify data %s: kind %s of %s, not the table of %s" % (path, kind, name, unit))
+    where = str(path)
+    rows = []
+    for t, v in entries:
+        if t == "row":
+            nl = v.find(b"\n")
+            rows.append((int(v[:nl]), v[nl + 1:]))
+    return {"sha": sha, "layout": int(one(entries, "layout", where)), "lanes": int(one(entries, "lanes", where)),
+            "reach": lines(one(entries, "reach", where)), "pools": [v for t, v in entries if t == "pool"],
+            "rows": rows}
+
+
+def unit_lanes(models: Path = MODELS) -> dict[str, list[str]]:
+    """{unit: its lanes' names, in lane order} from the index (every lane in exactly one table)."""
+    ix = index(models)
+    out = {u: [] for u in ix["tables"]}
+    for k, (t, _at) in enumerate(ix["places"]):
+        out[ix["tables"][t]].append(ix["names"][k])
+    return out
+
+
+def unit_slice(ix: dict, unit: str) -> bytes:
+    """THE INDEX'S PART OF ONE UNIT (the verify row key, tools/ops/capi_split.py `verify_keys`): per lane of the unit's
+    table, in its table order, its name, number there, kind (estimator or function), family, rider owner (by NAME:
+    a lane number moves when a lane is added before it) and quick word. A test added to another unit moves none of it.
+    The references are keyed from the unit's own references file; the fixtures by `fixtures_sha`."""
+    if unit not in ix["tables"]:
+        return b"-"
+    t = ix["tables"].index(unit)
+    out = []
+    for k, (tk, at) in enumerate(ix["places"]):
+        if tk != t:
+            continue
+        owner = ix["owners"][k]
+        out.append("%d\t%s\t%d\t%d\t%s\t%d" % (at, ix["names"][k], 0 if k < ix["estimators"] else 1,
+                                                ix["families"][k], ix["names"][owner] if owner >= 0 else "-",
+                                                1 if ix["quick"][k] else 0))
+    return "\n".join(sorted(out)).encode()
+
+
+def fixtures_sha(ix: dict) -> str:
+    """sha256 over the conformance fixtures (every lane that fits one reads it: in every unit's row key)."""
+    h = hashlib.sha256()
+    for raw in ix["fixtures"]:
+        h.update(b"%d\n" % len(raw) + raw)
+    return h.hexdigest()
+
+
+def packaged_names(models: Path = MODELS) -> tuple[str, ...]:
+    """The package-data paths of the verify's files (tools/ops/capi_wheel.py PACKAGE_DATA): the index and every table
+    it lists. Only the index when it cannot be read (the packing then refuses the missing or unreadable file)."""
+    try:
+        tables = index(models)["tables"]
+    except DataError:
+        tables = []
+    return (PACKAGE_DIR + INDEX_NAME,) + tuple(PACKAGE_DIR + table_name(u) for u in tables)
+
+
+# ---- the fixtures (the index's "fixture" entries; core/verify_data.mojo `verify_fixture` reads the same text)
+
+def fixture_entry(name: str, rows: int, cols: int, classes: int, x, y, codes) -> str:
+    """One fixture: its name, rows, cols, classes, then X and y as float32 bit words (8 hex digits each: the value the
+    compiler made of the double, struct's round to nearest) and the class codes, one line each."""
+    if "\n" in name or " " in name:
+        raise DataError("verify data: the fixture name %r holds a space or a newline" % name)
+
+    def bits(values):
+        return " ".join("%08x" % struct.unpack("<I", struct.pack("<f", float(v)))[0] for v in values)
+    return "%s\n%d %d %d\n%s\n%s\n%s" % (name, rows, cols, classes, bits(x), bits(y),
+                                         " ".join(str(int(v)) for v in codes))
+
+
+def main(argv=None) -> int:
+    """`verify_data.py units`: the units holding lanes, one a line; `verify_data.py lanes <unit>`: its lane count
+    (tools/ops/core_verify_column.sh). Exit 2 with the reason when the index does not read."""
+    import sys
+    args = list(sys.argv[1:] if argv is None else argv)
+    try:
+        if args == ["units"]:
+            print("\n".join(index()["tables"]))
+            return 0
+        if len(args) == 2 and args[0] == "lanes":
+            print(len(unit_lanes().get(args[1], [])))
+            return 0
+    except DataError as e:
+        print("verify_data: %s (run python3 tools/ops/gen_verify_table.py)" % e, file=sys.stderr)
+        return 2
+    print("usage: verify_data.py units | lanes <unit>", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
