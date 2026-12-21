@@ -88,6 +88,25 @@ def ets_lik(y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
     """(lik, final level, final trend, ring head) of Calc. `ring` holds the
     m initial seasonal states in order (head 0) and is updated in place;
     the final state j is ring[(head + j) % m]."""
+    return ets_calc[False](y, n, err, trend, season, m, ring, alpha, beta, gamma, phi, l0, b0, ring)
+
+
+@always_inline
+def ets_fitted(y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
+               alpha: Float32, beta: Float32, gamma: Float32, phi: Float32,
+               l0: Float32, b0: Float32, fitted: FP):
+    """Calc at the given parameters with each step's one-step forecast f0 written to fitted[0 .. n) (task T17: the
+    ETS fit's in-sample fitted values, statsmodels' ETSResults.fittedvalues, statsforecast's 'fitted'). The same
+    recursion as the likelihood (`ets_calc`), its variant that keeps f0."""
+    _ = ets_calc[True](y, n, err, trend, season, m, ring, alpha, beta, gamma, phi, l0, b0, fitted)
+
+
+@always_inline
+def ets_calc[KEEP: Bool](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
+                         alpha: Float32, beta: Float32, gamma: Float32, phi: Float32,
+                         l0: Float32, b0: Float32, fitted: FP) -> Tuple[Float32, Float32, Float32, Int]:
+    """THE ONE Calc body (`ets_lik`, `ets_fitted`): KEEP True also writes each step's one-step forecast f0 to
+    `fitted` (KEEP False compiles no write and never reads `fitted`: the likelihood's evaluations pay nothing)."""
     var l = l0
     var b = b0 if trend else Float32(0.0)
     var sse = Float32(0.0)
@@ -110,6 +129,8 @@ def ets_lik(y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
                 last -= m
             sl = ld(ring, last)
             f0 = add(q, sl) if season == SEAS_A else mul(q, sl)
+        comptime if KEEP:
+            st(fitted, i, f0)
         var yi = ld(y, i)
         var e: Float32
         if err == ERR_A:
