@@ -1995,9 +1995,9 @@ def _zpk2tf_fn(a: FnIntPtr, q: FnIntPtr) raises:
     d.words[2] = Int64(Int(d.dst_words.unsafe_ptr()))
     _design_run(a, d)
     var w = d.dst_words.copy()
-    var b_cplx = False
-    for i in range(rows):  # small-loop(the rows' flags)
-        b_cplx = b_cplx or w[i] != 0
+    # b's dtype is decided by the FIRST row alone, as scipy.signal.zpk2tf decides it (result_type of poly(z[0]) and k;
+    # a later complex row stored into a real b keeps its real parts, as numpy's assignment does)
+    var b_cplx = w[0] != 0
     var a_cplx = w[rows] != 0
     var r = _fields_at(a)
     r[].dtypes[0] = FN_C128 if b_cplx else FN_F64

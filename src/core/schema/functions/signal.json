@@ -735,7 +735,7 @@
     },
     {
       "name": "zpk2tf",
-      "doc": "Transfer function (b, a) from zeros, poles and gain, as SciPy's scipy.signal.zpk2tf: b = k poly(z), a = poly(p). Each is float64, or complex128 when its roots do not come in complex-conjugate pairs (NumPy's poly rule). z may be 2-D, one set of zeros per row, with k one gain or one per row; b is then 2-D. Computed in float64 with the same operations on every device. Example: zpk2tf([2, 3], [1, 4], 5) gives b = [5, -25, 30], a = [1, -5, 4].",
+      "doc": "Transfer function (b, a) from zeros, poles and gain, as SciPy's scipy.signal.zpk2tf: b = k poly(z), a = poly(p). Each is float64, or complex128 when its roots do not come in complex-conjugate pairs (NumPy's poly rule). z may be 2-D, one set of zeros per row, with k one gain or one per row; b is then 2-D, and its dtype is decided by the first row, as SciPy decides it (a later row's imaginary parts are dropped when the first row is real). Computed in float64 with the same operations on every device. Example: zpk2tf([2, 3], [1, 4], 5) gives b = [5, -25, 30], a = [1, -5, 4].",
       "note": "lane w530-t15: operation 29 of mojolearn.signal.functions.v1 (signal/fn_entry.mojo `_zpk2tf_fn`, the design kind DS_ZPK2TF). ONE BODY: signal/design_words.mojo poly_build, the polynomial butter / cheby1 / cheby2 already form their b and a with (poly_into calls it); one unit per numerator row and one for a, on the call's column.",
       "signature": ["z", "p", "k", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
