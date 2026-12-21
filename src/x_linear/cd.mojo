@@ -471,8 +471,9 @@ def ecv_alphas(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool,
     """The grid of each l1_ratio from the full data's X'y at fw[q:q+d]
     (their `_alpha_grid`), or the explicit alphas, into res[alphas:].
     FOLD (lane w550-a3): this held a second copy of `ecv_alpha_cell`'s statements; it now runs that cell's two
-    bodies, ONE for the host and the device. (audit w550-a3a) The maximum over X'y (`ecv_corr_max`) is taken once
-    per l1_ratio, as the old host body did, never per alpha; the device's one-cell-per-thread kernel takes it per
+    bodies, ONE for the host and the device. (audit w550-a3a) The maximum over X'y (`ecv_corr_max`) is taken ONCE
+    per fit (X'y does not depend on the l1_ratio; the old host body took it once per l1_ratio), never per alpha; the
+    device's one-cell-per-thread kernel takes it per
     thread as before."""
     var qmax = Float32(0)
     if not explicit:
