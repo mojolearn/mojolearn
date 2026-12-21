@@ -40,6 +40,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   log-likelihood, QuantileTransformer's normal output, Platt scaling and the survival models each ran their own
   copy of one of these functions before. Their results change in the last bits, on every device together; npde's
   t and chi-square tests no longer switch to a normal approximation above 100 degrees of freedom.
+- **The distribution tails.** `special.betaincc`, `betainccinv`, `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`,
+  `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`, `gdtrc` and `log_ndtr`, with SciPy's names and the
+  same ufunc form, and the distribution methods `cdf`, `sf`, `ppf`, `isf`, `pdf` and `logpdf` of `stats.norm`,
+  `stats.t`, `stats.chi2`, `stats.f`, `stats.beta` and `stats.gamma` with `loc` and `scale`
+  ([Distribution functions](docs-site/user_guide/distributions.md)). They are the same code as every p-value the
+  statistical tests, feature selection, the scorecard and the survival models report, so a test's p-value and the
+  tail of its statistic agree to the last bit. The incomplete gamma and beta now keep their digits for large shapes
+  (thousands of degrees of freedom and more), and complements and upper inverses are computed directly instead of
+  as one minus the other: p-values change in their last bits, on every device together, and small ones by more.
 
 ### Numerics
 
