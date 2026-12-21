@@ -1057,8 +1057,11 @@ count. "The library's public functions" means the C functions the library export
 - **Nothing in `/private/tmp`** (wiped on reboot). Briefs, notes and scripts live in the worktree or
   `~/mojolearn-evidence/`.
 - **Use bash, not zsh,** for loops and variable expansion: zsh does not word-split `$FLAGS`.
-- **Subagent limits (Andrew, 2026-12-09).** Subagents cannot call any subagents. The orchestrator can call no
-  more than 10 at once; the rest are queued and launched as one finishes. Subagents do not compile or measure.
+- **Subagent limits (Andrew, 2026-12-09; the count lowered from 10 to 5 on 2026-12-21: "please reduce parallel
+  lanes to 5 from 10").** Subagents cannot call any subagents. The orchestrator can call no more than 5 at once; the
+  rest are queued and launched as one finishes. Subagents do not compile or measure, and they run no test, check,
+  generator or script, on the laptop or on any box (2026-12-21: "NO AGENT SHOULD BE DOING ANY OF THAT"): the
+  orchestrator alone runs things, locally and remotely. A lane that ran anything says so in its reply.
   Every brief and spawn prompt carries these limits.
 - **Calling subagents is structured to avoid conflict and overlap (Andrew, 2026-12-09).** Before a lane is called,
   the orchestrator names the files and directories it will change and checks them against every lane in flight. Work
@@ -1111,6 +1114,31 @@ count. "The library's public functions" means the C functions the library export
   lane or a fix, and no two-GPU machine. The exceptions are a measurement Andrew asks for (an A/B) and the one-time
   cross-vendor test when he asks for it.
 - **Our own tooling's tests do not run on a rented box.** They run on the laptop before every push.
+
+### Compilation and verification are untangled (Andrew, 2026-12-21)
+
+Andrew, 2026-12-21: "are we doing unnecessary runs? ... do we appropriately separate out compile and verify like we
+had been doing and are things now blending together again? should we separate, untangle"; "compiling verification
+can bundle changes together and require more compiles than necessary". The orchestrator's wording of the rule:
+
+- **What is compiled for verification is not compiled into the product.** Verify's tables, tests, fixtures and
+  references are their own compile units (or data read at run time), with their own build keys. A change to a
+  verify test or table compiles and re-runs only verify's part; it never changes a product library unit's build key,
+  never recompiles a product unit and never makes a native check of that unit stale. A product change in one unit
+  rebuilds that unit and what really reaches it, and re-records only that unit's verify rows. Where the code still
+  has it the other way (on 2026-12-21 every library unit imports its generated `core/verify_table_<unit>.mojo`, so
+  adding one verify test rebuilds the unit), that is a defect to fix in the build, not a cost to accept.
+- **One change, the smallest compile.** Before a compile is started, the orchestrator says which units the change
+  reaches and why. A compile that rebuilds a unit whose own code did not change is traced to the import that caused
+  it, and the import is cut (the tools: `tools/ops/core_reach.py`, `tools/ops/capi_split.py plan` / `keys`).
+- **The stages are separate and each is gated on the one before:** the laptop's checks (generators, lints, the unit
+  map, a local compile of the changed units) -> the library compile -> the native checks -> the adapters -> the
+  verify smoke; the cross-vendor verification once, at the release. A stage that is red stops the job: no later
+  stage is compiled or run to rediscover the same error. A red integration branch gets the compile stage only.
+- **A box is rented only for what the laptop cannot see,** it is watched with one blocking wait, and it comes down
+  when its job ends.
+- This rule changes nothing of "The verify command is protected": verify still runs from the built packages, covers
+  every lane and can fail. It is about where verify's code is compiled and what a change makes us rebuild.
 
 ### Compiles
 
