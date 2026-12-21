@@ -181,6 +181,10 @@ struct _Plan(ImplicitlyCopyable, Movable):
     var mv_is_nan: Bool
     var undef_nan: Bool
     var root: Bool
+    #: pairwise_distances_argmin(_min): the addresses of the int64 indices and float32 minima of the block's rows (0:
+    #: the distances themselves are the output)
+    var am_idx: Int
+    var am_min: Int
 
 
 # ------------------------------------------------------------------------------------------------ the cell and the row
@@ -377,6 +381,15 @@ def _host_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
             _pair_at[METRIC, WEIGHTED](i, j, o, x, y, w, vi, m, n, k, mode, p, scale, mv, mvn, und, root)
 
     host_parallelize(row, m, m * cols * (k if k > 0 else 1))
+    if pl.am_idx != 0:
+        # pairwise_distances_argmin(_min): numpy's argmin of every row of the block just written (`dst`)
+        var pidx = _I64P(unsafe_from_address=pl.am_idx)
+        var pmin = DPtr(unsafe_from_address=pl.am_min)
+
+        def am(i: Int) {imm o, imm n, imm pidx, imm pmin}:
+            _argmin_row(i, o, n, pidx, pmin, 0)
+
+        host_parallelize(am, m, m * n)
 
 
 def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
@@ -397,7 +410,20 @@ def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
             Int32(1 if pl.mv_is_nan else 0), Int32(1 if pl.undef_nan else 0), Int32(1 if pl.root else 0),
             grid_dim=_grid(launch_cells), block_dim=_TPB,
         )
-    if cells > 0:
+    if pl.am_idx != 0:
+        # pairwise_distances_argmin(_min): the block's distances stay on the device; numpy's argmin of each row
+        # (`_argmin_row`, one thread per row), only the indices and minima are downloaded
+        var di = ctx.enqueue_create_buffer[DType.int64](pl.m if pl.m > 0 else 1)
+        var dm = ctx.enqueue_create_buffer[DType.float32](pl.m if pl.m > 0 else 1)
+        if pl.m > 0:
+            ctx.enqueue_function[_argmin_kernel](do.unsafe_ptr(), Int64(pl.m), Int64(pl.n), di.unsafe_ptr(),
+                                                 dm.unsafe_ptr(), Int64(0), grid_dim=_grid(pl.m), block_dim=_TPB)
+            ctx.enqueue_copy(dst_ptr=_I64P(unsafe_from_address=pl.am_idx), src_buf=di)
+            ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=pl.am_min), src_buf=dm)
+        ctx.synchronize()
+        _ = di^
+        _ = dm^
+    elif cells > 0:
         ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=do)
     ctx.synchronize()
     _ = dx^  # read by the launch: named after the synchronize (AGENTS.md part 6)
@@ -801,7 +827,7 @@ def _out_check(q: _I, count: Int, rank: Int, rows: Int, cols: Int) raises:
 
 def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -> Int:
     """cdist, pdist, pairwise_distances and the scikit-learn named forms: one layout of one metric."""
-    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False)
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0)
     var hx = List[Float32]()
     var hy = List[Float32]()
     var hw = List[Float32]()
@@ -850,7 +876,7 @@ def _precomputed(a: _I, q: _I) raises -> Int:
     var px = DPtr(unsafe_from_address=a[_A_X])
     var field = _f32_field(String("distances"), 2, m, k)
     if m * k > 0:
-        unsafe_memcpy(dest=field.data.unsafe_ptr().bitcast[Float32](), src=px, count=m * k)
+        unsafe_memcpy(dest=DPtr(unsafe_from_address=Int(field.data.unsafe_ptr())), src=px, count=m * k)
     var bad = List[Int32](length=1, fill=Int32(0))
     var pb = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
     var total = m * k
@@ -907,7 +933,7 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     var pa = _I(unsafe_from_address=Int(aa.unsafe_ptr()))
     var pq = _I(unsafe_from_address=Int(qq.unsafe_ptr()))
     var pf = _F64P(unsafe_from_address=Int(ff.unsafe_ptr()))
-    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False)
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0)
     var hx = List[Float32]()
     var hy = List[Float32]()
     var hw = List[Float32]()
@@ -924,7 +950,6 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     var pmin = DPtr(unsafe_from_address=Int(min_field.data.unsafe_ptr()))
     var block = _block_rows(n, _WORKING_MEMORY_MIB)
     var buf = List[Float32](length=(block if block < m else m) * n if m > 0 else 1, fill=Float32(0))
-    var pbuf = DPtr(unsafe_from_address=Int(buf.unsafe_ptr()))
     var r0 = 0
     while r0 < m:  # driver-loop: over the blocks of output rows (working_memory), not over rows
         var rows = block if r0 + block <= m else m - r0
@@ -932,27 +957,11 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
         sub.x = pl.x + 4 * r0 * pl.k
         sub.m = rows
         sub.mode = _MODE_FULL
+        sub.am_idx = Int(pidx) + 8 * r0
+        sub.am_min = Int(pmin) + 4 * r0
+        # the block's distances by the one body, then numpy's argmin per row on the same column (`_host_pairs` /
+        # `_device_pairs`: a GPU column keeps the block on the device)
         _run_pairs[DEVICE](metric, sub, Int(buf.unsafe_ptr()))
-        comptime if DEVICE:
-            var ctx = _dist_ctx()
-            var dd = _up(ctx, Int(buf.unsafe_ptr()), rows * n)
-            var di = ctx.enqueue_create_buffer[DType.int64](rows)
-            var dm = ctx.enqueue_create_buffer[DType.float32](rows)
-            ctx.enqueue_function[_argmin_kernel](dd.unsafe_ptr(), Int64(rows), Int64(n), di.unsafe_ptr(),
-                                                 dm.unsafe_ptr(), Int64(0), grid_dim=_grid(rows), block_dim=_TPB)
-            ctx.enqueue_copy(dst_ptr=pidx + r0, src_buf=di)
-            ctx.enqueue_copy(dst_ptr=pmin + r0, src_buf=dm)
-            ctx.synchronize()
-            _ = dd^
-            _ = di^
-            _ = dm^
-        else:
-            var base = r0
-
-            def am(i: Int) {imm pbuf, imm n, imm pidx, imm pmin, imm base}:
-                _argmin_row(i, pbuf, n, pidx, pmin, base)
-
-            host_parallelize(am, rows, rows * n)
         r0 += rows
     _ = len(hx)
     _ = len(hy)
@@ -974,7 +983,7 @@ def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
         raise Error("TypeError: mojolearn.metrics.pairwise_distances_chunked: reduce_func must be None: a Python "
                     + "function is never called inside the library; reduce each block D_chunk yourself (for "
                     + "example mojolearn.metrics.pairwise_distances_argmin gives the nearest rows directly)")
-    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False)
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0)
     var hx = List[Float32]()
     var hy = List[Float32]()
     var hw = List[Float32]()
