@@ -84,8 +84,8 @@ from autograd.function_rows_custom_evidence import (
 )
 from recipe.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route, FN_MISC_B_ROUTE_TABLES
 from model_selection.function_rows_misca import fn_misca_route_serves, fn_misca_route, FN_MISCA_ROUTE_TABLES
-from parallel.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route, FN_P1A_ROUTE_TABLES
-from parallel.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route, FN_P1B_ROUTE_TABLES
+# lane w520-d2: the estimator's devices (the drivers' entry) and the placement record (was p1a / p1b: the parallel_* functions)
+from parallel.function_rows_devices import fn_devices_route_serves, fn_devices_route, FN_DEVICES_ROUTE_TABLES
 from training.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route, FN_P1C_ROUTE_TABLES
 # the move lanes (lane wire5-core): lane recipe-core's verify_recipe (`verify --recipe` in core)
 from recipe.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route, FN_RECIPE_ROUTE_TABLES
@@ -181,10 +181,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_misc_b_route(table)
     if fn_misca_route_serves(table):
         return fn_misca_route(table)
-    if fn_p1a_route_serves(table):
-        return fn_p1a_route(table)
-    if fn_p1b_route_serves(table):
-        return fn_p1b_route(table)
+    if fn_devices_route_serves(table):
+        return fn_devices_route(table)
     if fn_p1c_route_serves(table):
         return fn_p1c_route(table)
     # the move lanes (lane wire5-core, 2026-12-07): lane recipe-core's verify_recipe
@@ -206,6 +204,6 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_DISTANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES
         + ", " + FN_MISC_B_ROUTE_TABLES
-        + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_P1A_ROUTE_TABLES + ", " + FN_P1B_ROUTE_TABLES + ", "
+        + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_DEVICES_ROUTE_TABLES + ", "
         + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES + ", "
         + FN_H5AD_ROUTE_TABLES + ", " + FN_SINGLE_CELL_ROUTE_TABLES + ", " + FN_VERIFY_COMMANDS_ROUTE_TABLES)

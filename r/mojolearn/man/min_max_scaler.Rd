@@ -5,7 +5,7 @@
 \description{Scale each feature to a given range. The estimator MinMaxScaler of the mojolearn core.}
 \usage{
 min_max_scaler(feature_range = c(0.0, 1.0), ..., copy = TRUE, clip = FALSE,
-    numeric_mode = NULL, device = NULL)
+    numeric_mode = NULL, device = NULL, devices = NULL, columns_per_shard = NULL)
 }
 \arguments{
 \item{feature_range}{Target range `(min, max)`; both finite in float32, with `min < max` after rounding (default c(0.0, 1.0)).}
@@ -13,6 +13,8 @@ min_max_scaler(feature_range = c(0.0, 1.0), ..., copy = TRUE, clip = FALSE,
 \item{clip}{Clip transformed values to `feature_range` (default FALSE).}
 \item{numeric_mode}{Numeric mode; None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
+\item{columns_per_shard}{With devices given: the columns each device task fits (whole column blocks); None: 16 (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

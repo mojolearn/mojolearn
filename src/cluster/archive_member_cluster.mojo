@@ -261,7 +261,11 @@ def archive_save_kde(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
         admitted.append(archive_view_member(String("weights"), weights, [n]))
     admitted.append(archive_view_member(String("x"), x, [n, nf]))
     var meta: List[Int] = [nf, n, 1 if weighted else 0]
-    return native_archive_kde_members(admitted^, est, archive_is_fast(plan), archive_word(record, 1), meta)
+    # w520-s2: the bandwidth the fit used (density member block FAMILY + 7, bandwidth_): the given float, or the value
+    # of bandwidth='scott' / 'silverman' (NEW word [1] holds the rule's negative code, which the file cannot carry)
+    var used = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 7, est)
+    var bandwidth = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=used.data)[0]
+    return native_archive_kde_members(admitted^, est, archive_is_fast(plan), bandwidth, meta)
 
 
 def archive_load_kde(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:

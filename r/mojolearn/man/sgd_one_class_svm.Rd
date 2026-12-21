@@ -20,13 +20,20 @@ sgd_one_class_svm(nu = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001,
 \item{learning_rate}{The learning-rate schedule (default "optimal").}
 \item{eta0}{The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules (default 0.01).}
 \item{power_t}{The exponent of the 'invscaling' schedule (default 0.5).}
-\item{warm_start}{Only False is supported (default FALSE).}
+\item{warm_start}{When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (default FALSE).}
 \item{average}{Only False is supported (default FALSE).}
-\item{batch_size}{Rows per step: None or 'auto' as the build's default, 0 one row at a time, else that many rows (default NULL).}
+\item{batch_size}{A Mojolearn parameter scikit-learn does not have: rows per step, None or 'auto' as the build's default, 0 one row at a time, else that many rows (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{coef_init}: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out. \code{offset_init}: The start offset, (1,); zero (or the previous fit's with warm_start=True) when left out.}
+\item{\code{partial_fit()}}{One epoch of stochastic gradient descent on X, continuing from the fitted coefficients and the update count t_; y is not read.}
+\item{\code{fit_predict()}}{Fit on X, then return +1 for each inlier row of X and -1 for each outlier.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- sgd_one_class_svm()

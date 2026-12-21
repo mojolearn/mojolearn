@@ -147,6 +147,19 @@ from model_selection.msel_cv_units import msel_requested_sizes, msel_size_major
 from model_selection.msel_fn_entry import (
     msel_fn_default_folds, msel_fn_codes, msel_fn_group_codes, msel_fn_all_whole, msel_fn_mint_named, MSEL_FN_HANDLE_FLOOR,
 )
+# lane w520-d2 (NO_DUPLICATES P3): cross_val_score's `devices` (the fold-per-device driver, moved from the deleted
+# parallel/parallel_fn_entry.mojo)
+from model_selection.msel_fn_entry import _descriptor_folds
+from model_selection.msel_search_run import msel_score_failed_words, msel_some_fits_failed_words
+from core.member_abi import MEMBER_OP_SCORE, member_dtype_bytes
+from core.member_host_door import member_host_apply
+from core.member_state_ops import member_seed_fold_copies, member_seed_copies_free
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.device_plan import device_plan_logical
+from parallel.parallel_plan_run import plan_one_gpu_admits
+from parallel.parallel_drive import (
+    par_dispatch, par_unit_enter, par_unit_exit, par_twin_unfitted, par_twin_free, par_named_admit, par_vendor_name,
+)
 
 comptime MSEL_CV_ABI = "mojolearn.msel.cv.v1"
 comptime MSEL_CV_SCORE = 0
@@ -157,7 +170,11 @@ comptime MSEL_CV_LEARNING = 4
 comptime MSEL_CV_PERMUTATION = 5
 comptime MSEL_CV_OPERATION_COUNT = 6
 comptime MSEL_CV_ADDRESSES = 8
-comptime MSEL_CV_INTS = 26  # lane w22-meta: int 25, y's columns (the symbol t; 1 for a vector, 0 when not laid out)
+comptime MSEL_CV_INTS = 27  # lane w22-meta: int 25, y's columns (the symbol t; 1 for a vector, 0 when not laid out)
+#: lane w520-d2 (NO_DUPLICATES P3): cross_val_score's `devices` (was parallel_model_selection.cross_val_score): its
+#: float64 words at address 7, their count at int 26 (0: None, the folds on one device as before)
+comptime _A_DEVICES = 7
+comptime _I_DEVICES = 26
 comptime MSEL_CV_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime MSEL_CV_OPERATIONS = "0 cross_val_score -;1 cross_validate -;2 cross_val_predict -;3 validation_curve -;4 learning_curve -;5 permutation_test_score -"
@@ -622,7 +639,23 @@ def _mint(var fields: List[ResultArray], notices: List[String], categories: List
 
 
 def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
-    """`msel_cross_val_score`: the carrier over the tool's cv, its one table's test scores."""
+    """`msel_cross_val_score`: the carrier over the tool's cv, its one table's test scores. With `devices` given on a
+    GPU library: the folds spread over the devices (`_cross_val_score_devices`, lane w520-d2)."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if a[_A_DEVICES] != 0 and q[_I_DEVICES] == 1:
+            # lane w520-d2a (ONE DEVICE, core/member_devices.mojo `_one_device`): one device is the ordinary call
+            # below, instruction for instruction (no fold driver). Device 0 only: another single device is refused
+            var one = _F64P(unsafe_from_address=a[_A_DEVICES])[0]
+            if one != 0.0:
+                raise Error("ValueError: devices=[" + String(Int(one)) + "] names one device other than 0; one "
+                    + "device runs on device 0: pass devices=None (or [0]), or list several devices")
+        elif a[_A_DEVICES] != 0 and q[_I_DEVICES] > 1:
+            if max(q[25], 1) != 1:
+                # lane w520-d2a (item 4): the fold driver gathers one target column per row; a y of several columns
+                # ran on one device while the caller named several. Refused in words
+                raise Error("NotImplementedError: cross_val_score over several devices gathers a y of one column; "
+                    + "this y has " + String(q[25]) + " columns: pass devices=None to score it on one device")
+            return _cross_val_score_devices(a, q, f)
     var r = _Request(a, q)
     _refuse_groups_without_splitter(r)
     var handle = _carrier(r, _cv_value(r.cv), _error_score(q, f), False)
@@ -1282,6 +1315,308 @@ def _targets_of(handle: Int, mut fits: List[Int], mut fit_failed: List[List[Stri
 
 
 # ---------------------------------------------------------------- the entry
+
+
+# ---------------------------------------------------------------- cross_val_score over `devices` (lane w520-d2)
+# NO_DUPLICATES P3 (Andrew, 2026-12-20: "things that can should be parameters should be parameters"): the function
+# parallel_model_selection.cross_val_score was this tool with the folds' fits spread over explicit devices. Its driver
+# (the deleted parallel/parallel_fn_entry.mojo `_cross_val_score`, `_cv_scored`, `_cv_devices`, `_gather_rows`,
+# recoverable at the lane's base commit) moved here, body for body, reading this tool's own request words; `devices`
+# is a parameter of cross_val_score. Every fold f on device f mod D, one fold at a time per device, the devices together
+# (parallel/parallel_drive.mojo `par_dispatch`); each fold a FRESH clone of the estimator fitted on its train rows and
+# scored by the estimator's own score (scoring=None), or by this tool's own FOLD SCORING (a scorer: its carrier over
+# that one fold). The folds are this tool's fold source (`_descriptor_folds`), the scores float64 in fold order, the
+# error_score rule this tool's: the one-device answer.
+
+
+def _cv_devices(a: _IntP, q: _IntP) raises -> List[Int]:
+    """The devices in the CV route's own words (a CPU library never asks: `_cross_val_score`)."""
+    var count = q[_I_DEVICES]
+    var devices = List[Int](capacity=max(count, 1))
+    if a[_A_DEVICES] == 0 or count <= 0:
+        raise Error("ValueError: devices must not be empty")
+    var src = _F64P(unsafe_from_address=a[_A_DEVICES])
+    # a repeat is admitted on the thread of the verify's multi-driver check (core/device_plan.mojo THE MULTI-DRIVER
+    # CHECK'S LOGICAL RANKS); one read per call
+    var logical = count > 1 and device_plan_logical() > 0
+    for i in range(count):  # small-loop(explicit worker indices, before any fit)
+        var w = src[i]
+        if w != w or w < 0.0 or w != Float64(Int(w)):
+            raise Error("ValueError: devices must contain distinct nonnegative integers")
+        var index = Int(w)
+        for j in range(0 if logical else len(devices)):  # small-loop(earlier worker indices)
+            if devices[j] == index:
+                raise Error("ValueError: devices must not repeat a worker index")
+        devices.append(index)
+    # (0,), or device 0 once per rank on the thread of the verify's multi-driver check
+    if par_vendor_name() == "metal" and not plan_one_gpu_admits(devices):
+        raise Error("NotImplementedError: Metal cross-validation supports devices=(0,) only")
+    return devices^
+
+
+def _gather_rows(src: Int, rows: List[Int64], width: Int, item: Int) -> List[UInt8]:
+    """The listed rows of a row-major block (`width` elements of `item` bytes each): one row copy per row, the fold's
+    gather."""
+    var out = List[UInt8](length=max(len(rows) * width * item, 1), fill=UInt8(0))
+    var dst = Int(out.unsafe_ptr())
+    var row_bytes = width * item
+    for i in range(len(rows)):  # driver-loop: over one fold's rows (the fold's gather)
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + i * row_bytes),
+                      src=_U8P(unsafe_from_address=src + Int(rows[i]) * row_bytes), count=row_bytes)
+    return out^
+
+
+def _cv_scored_devices(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], scores_at: Int, failed_at: Int,
+                       score_failed_at: Int, fold_copies: List[Int]) raises:
+    """cross_val_score over the devices WITH A SCORER: every fold f on device f mod D, one fold at a time per device,
+    the devices together, each fold scored by this tool's own FOLD SCORING: its CARRIER over the one candidate with
+    the estimator and the scorer, that ONE fold as its explicit folds, fitted and read back, freed. The carrier runs
+    under a numeric error_score and tells a failed fit from a failed score, so the caller's error_score rule decides as
+    for scoring=None. Writes `scores_at[f]`, `failed_at[f]` (a failed fit's words) or `score_failed_at[f]`."""
+    var r = _Request(a, q)
+    var k = len(folds.test)
+    var n_dev = len(devices)
+    var r_at = Int(MutPointer(to=r))
+    var folds_at = Int(MutPointer(to=folds))
+    var devices_at = Int(devices.unsafe_ptr())
+    # THE SEED OF EVERY FIT: fold f's carrier is over its own seeded copy (`fold_copies[f]`), read from its own request
+    # words (empty: every fold's carrier over the estimator, one compare a fold)
+    var fold_words = List[List[Int]](capacity=len(fold_copies))
+    for c in range(len(fold_copies)):  # small-loop(the folds' copies: their request words, made once here)
+        var words = List[Int](capacity=MSEL_CV_INTS)
+        for i in range(MSEL_CV_INTS):  # small-loop(the request's int words)
+            words.append(q[i])
+        words[5] = fold_copies[c]
+        fold_words.append(words^)
+    var fold_words_at = Int(fold_words.unsafe_ptr())
+    var seeded_folds = len(fold_words)
+    var aa = Int(a)
+
+    def _unit(dev: Int) {imm r_at, imm folds_at, imm devices_at, imm scores_at, imm failed_at, imm score_failed_at,
+                         imm k, imm n_dev, imm fold_words_at, imm seeded_folds, imm aa}:
+        if dev >= k:
+            return
+        ref req = MutPointer[_Request, MutUntrackedOrigin](unsafe_from_address=r_at)[]
+        ref fs = MutPointer[MselSides, MutUntrackedOrigin](unsafe_from_address=folds_at)[]
+        try:
+            par_unit_enter(_IntP(unsafe_from_address=devices_at)[dev])
+        except error:
+            for fold in range(dev, k, n_dev):  # driver-loop: over this device's folds (each fails alike)
+                (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=failed_at) + fold)[] = String(error)
+            return
+        for fold in range(dev, k, n_dev):  # driver-loop: over this device's folds, one after another
+            var carrier = 0
+            try:
+                if fold < seeded_folds:
+                    ref words = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=fold_words_at)[fold]
+                    var own = _Request(_IntP(unsafe_from_address=aa), _IntP(unsafe_from_address=Int(words.unsafe_ptr())))
+                    carrier = _carrier(own, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
+                                       SchemaValue(SCHEMA_VALUE_FLOAT, nan_f64(), String("")), False)
+                else:
+                    carrier = _carrier(req, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
+                                       SchemaValue(SCHEMA_VALUE_FLOAT, nan_f64(), String("")), False)
+                var one = MselSides()
+                one.train.append(fs.train[fold].copy())
+                one.test.append(fs.test[fold].copy())
+                _explicit_folds(carrier, one)
+                var fitted = True
+                try:
+                    _carrier_fit(carrier, req, List[Float64](), 0)
+                except fit_error:
+                    fitted = False
+                    (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=failed_at) + fold)[] = (
+                        msel_carrier_fit_words(String(fit_error)))
+                if fitted:
+                    var lost = msel_carrier_score_failed(carrier)
+                    if lost.byte_length() > 0:
+                        (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=score_failed_at) + fold)[] = lost^
+                    else:
+                        var s = _scores(carrier, False, False)
+                        (_F64P(unsafe_from_address=scores_at) + fold)[] = s.test_scores[0][0]
+            except error:
+                (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=failed_at) + fold)[] = String(error)
+            _free(carrier)
+        try:
+            par_unit_exit()
+        except:
+            pass
+
+    par_dispatch(_unit, n_dev)
+    _ = r.n  # read through r_at by the units: alive past the dispatch
+    _ = len(fold_words)
+    _ = len(devices)
+
+
+def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+    """cross_val_score with `devices` (the section's note): the devices, the folds of this tool's fold source, every
+    fold a fresh clone fitted on its train rows and scored on its test rows (or the scorer's fold scoring), fold f on
+    device f mod D; a failed fit or score raised (error_score='raise': the first in fold order) or scored as
+    error_score with scikit-learn's warning; when every fit fails, its ValueError. Float64 scores in fold order."""
+    var devices = _cv_devices(a, q)
+    var handle = q[5]
+    if handle == 0:
+        raise Error("TypeError: estimator must be a Mojolearn estimator (a state handle of this library)")
+    var entry = member_state_find(handle)
+    if len(entry[].record.devices) > 0:
+        # lane w520-d2a (item 2: two plans conflict, refused in words that say which to set): this call spreads the
+        # FOLDS over its devices, one fold per device, and the estimator (or an estimator nested in it) names devices
+        # that would spread each fold's fit too; one thread holds one device plan (core/device_plan.mojo)
+        raise Error("ValueError: cross_val_score(devices=...) spreads the folds over the devices, one fold per device, "
+            + "and " + entry[].record.name + " also names devices; set devices on cross_val_score to run the folds "
+            + "side by side, or on the estimator (devices=None here) to spread each fold's fit")
+    par_named_admit(entry, "cross_val_score")
+    _refuse_groups_without_splitter(_Request(a, q))  # the tool's own rule, as on one device
+    var scored = q[7] != 0 or q[8] > 0
+    var which = fn_word_int(q, 23)
+    var raise_errors = which == 1
+    var error_score = f[0] if which == 0 else nan_f64()
+    # the fold source's words (model_selection/msel_fn_entry.mojo MSEL_FN request: a 1 y, 2 groups; q 0 n, 3 y's
+    # dtype, 4 groups' dtype, 5 the estimator handle, 6 cv)
+    var fa = List[Int](length=16, fill=0)
+    var fq = List[Int](length=16, fill=0)
+    fa[1] = a[1]
+    fa[2] = a[2]
+    fq[0] = q[0]
+    fq[3] = q[3]
+    fq[4] = q[4]
+    fq[5] = handle
+    fq[6] = q[6]
+    var folds = _descriptor_folds(_IntP(unsafe_from_address=Int(fa.unsafe_ptr())),
+                                  _IntP(unsafe_from_address=Int(fq.unsafe_ptr())))
+    _ = len(fa)
+    _ = len(fq)
+    var k = len(folds.test)
+    var n_dev = len(devices)
+    var scores = List[Float64](length=max(k, 1), fill=0.0)
+    var fit_failed = List[String](length=max(k, 1), fill=String(""))
+    var score_failed = List[String](length=max(k, 1), fill=String(""))
+    var scores_at = Int(scores.unsafe_ptr())
+    var fit_at = Int(fit_failed.unsafe_ptr())
+    var score_at = Int(score_failed.unsafe_ptr())
+    var folds_at = Int(MutPointer(to=folds))
+    var devices_at = Int(devices.unsafe_ptr())
+    var entry_at = Int(entry)
+    var x = a[0]
+    var y = a[1]
+    var d = q[1]
+    var y_dtype = q[3]
+    var y_item = member_dtype_bytes(y_dtype)
+    var classifier = entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER
+    # THE SEED OF EVERY FIT (core/seed_fit_words.mojo THE RULE): an estimator given a RandomStream fits each fold with
+    # seeds of its own, drawn here in fold order before any device unit starts: one copy per fold
+    var fold_copies = member_seed_fold_copies(handle, k)
+    var fold_entries = List[Int](capacity=len(fold_copies))
+    try:
+        for fold in range(len(fold_copies)):  # small-loop(the folds' copies: their entries, read once here)
+            fold_entries.append(Int(member_state_find(fold_copies[fold])))
+    except error:
+        member_seed_copies_free(fold_copies)
+        raise error^
+    var fold_entries_at = Int(fold_entries.unsafe_ptr())
+    var seeded_folds = len(fold_entries)
+
+    def _unit(dev: Int) {imm scores_at, imm fit_at, imm score_at, imm folds_at, imm devices_at, imm entry_at,
+                         imm n_dev, imm k, imm x, imm y, imm d, imm y_dtype, imm y_item, imm fold_entries_at,
+                         imm seeded_folds, imm classifier}:
+        var fs = MutPointer[MselSides, MutUntrackedOrigin](unsafe_from_address=folds_at)
+        var src = MemberStatePtr(unsafe_from_address=entry_at)
+        try:
+            if dev >= k:
+                return
+            par_unit_enter(_IntP(unsafe_from_address=devices_at)[dev])
+        except error:
+            for fold in range(dev, k, n_dev):  # driver-loop: over this device's folds (each fails alike)
+                (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=fit_at) + fold)[] = String(error)
+            return
+        for fold in range(dev, k, n_dev):  # driver-loop: over this device's folds, one after another
+            try:
+                # the fold's own copy when its seeds were drawn (one compare otherwise)
+                var one = src
+                if fold < seeded_folds:
+                    var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=fold_entries_at)[fold]
+                    one = MemberStatePtr(unsafe_from_address=at)
+                var twin = par_twin_unfitted(one)
+                try:
+                    var train = _gather_rows(x, fs[].train[fold], d, 4)
+                    var train_y = _gather_rows(y, fs[].train[fold], 1, y_item)
+                    var n_train = len(fs[].train[fold])
+                    var call = MemberCall(twin.plan.route, twin.state)
+                    call.x = MemberMatrix(Int(train.unsafe_ptr()), n_train, d, MEMBER_F32)
+                    call.y = MemberMatrix(Int(train_y.unsafe_ptr()), n_train, 1, y_dtype)
+                    call.classes = MEMBER_CLASSES_LABELS if classifier else 0
+                    call.flags = 0
+                    var kept = MemberFitKept()
+                    try:
+                        member_host_fit(twin.plan, twin.record, call, List[String](), List[SchemaValue](), kept)
+                        twin.record.keep_fit(kept)
+                        twin.record.fitted = True
+                    except fit_error:
+                        (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=fit_at) + fold)[] = String(fit_error)
+                    _ = len(train)
+                    _ = len(train_y)
+                    if (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=fit_at) + fold)[].byte_length() == 0:
+                        var test = _gather_rows(x, fs[].test[fold], d, 4)
+                        var test_y = _gather_rows(y, fs[].test[fold], 1, y_item)
+                        var n_test = len(fs[].test[fold])
+                        var ask = MemberCall(twin.plan.route, twin.state)
+                        ask.x = MemberMatrix(Int(test.unsafe_ptr()), n_test, d, MEMBER_F32)
+                        ask.y = MemberMatrix(Int(test_y.unsafe_ptr()), n_test, 1, y_dtype)
+                        ask.flags = 0
+                        try:
+                            member_host_apply(twin.plan, twin.record, MEMBER_OP_SCORE, ask)
+                            (_F64P(unsafe_from_address=scores_at) + fold)[] = ask.value
+                        except score_error:
+                            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=score_at) + fold)[] = (
+                                String(score_error))
+                        _ = len(test)
+                        _ = len(test_y)
+                finally:
+                    par_twin_free(twin)
+            except error:
+                (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=fit_at) + fold)[] = String(error)
+        try:
+            par_unit_exit()
+        except:
+            pass
+
+    try:
+        if scored:
+            _cv_scored_devices(a, q, folds, devices, Int(scores.unsafe_ptr()), Int(fit_failed.unsafe_ptr()),
+                               Int(score_failed.unsafe_ptr()), fold_copies)
+        else:
+            par_dispatch(_unit, n_dev)
+    except error:
+        member_seed_copies_free(fold_copies)
+        raise error^
+    member_seed_copies_free(fold_copies)  # (after every unit returned: the units read them)
+    _ = len(fold_entries)
+    _ = len(devices)
+    _ = len(folds.test)
+    var notices = List[String]()
+    var categories = List[Int]()
+    var failed = List[String]()
+    for fold in range(k):  # driver-loop: over the folds' outcomes, in fold order
+        if fit_failed[fold].byte_length() > 0:
+            if raise_errors:
+                raise Error(fit_failed[fold])
+            failed.append(fit_failed[fold].copy())
+            scores[fold] = error_score
+        elif score_failed[fold].byte_length() > 0:
+            if raise_errors:
+                raise Error(score_failed[fold])
+            scores[fold] = error_score
+            notices.append(msel_score_failed_words(String(error_score), score_failed[fold]))
+            categories.append(1)
+    if len(failed) > 0:
+        if len(failed) == k:
+            raise Error(msel_all_fits_failed_words(k, failed))
+        # scikit-learn's FitFailedWarning: its own category 8 (core/member_notice_text.mojo
+        # MEMBER_NOTICE_CATEGORY_FIT_FAILED)
+        notices.append(msel_some_fits_failed_words(k, failed, String(error_score)))
+        categories.append(8)
+    var fields = List[ResultArray]()
+    fields.append(_f64_field(String("scores"), scores, 0, k))
+    return _mint(fields^, notices, categories)
 
 
 def msel_cv_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

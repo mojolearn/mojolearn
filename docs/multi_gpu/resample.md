@@ -1,6 +1,6 @@
 # Resampling: global replicate and sample IDs
 
-Design note for `mojolearn.parallel_classical.bootstrap`, `permutation_test`
+Design note for the `devices` parameter of `mojolearn.resample.bootstrap`, `permutation_test`
 and `monte_carlo_integrate`, and for `MOJOLEARN_RESAMPLE_DEVICE_COUNT` in
 `src/resample/estimator.mojo`. IDENTICAL mode only; every multi-device result must
 have the exact bits of the one-device result.

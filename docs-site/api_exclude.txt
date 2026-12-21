@@ -18,17 +18,21 @@ ParallelByteLanguageModelTrainer	its test runs at the release's GPU check: its 1
 parallel_training	its test runs at the release's GPU check: it holds only ParallelByteLanguageModelTrainer
 parallel_ivf	its test runs at the release's GPU check: it holds only DistributedIVFIndex, whose verify tests are GPU only
 DistributedIVFIndex	its test runs at the release's GPU check: its 2 verify tests are GPU only
-parallel_classical	its test runs at the release's GPU check: 16 of its 23 functions have only GPU verify tests (device_plan_log has none)
-parallel_ensemble	its test runs at the release's GPU check: 5 of its 6 functions and ParallelForestPredictor have only GPU verify tests
+device_plan_log	its test runs at the release's GPU check: it reports the device plans the multi-device fits bound since the last call (process state: no verify test records it)
+parallel_ensemble	its test runs at the release's GPU check: it holds only ParallelForestPredictor, whose verify test is GPU only
 ParallelForestPredictor	its test runs at the release's GPU check: its verify test is GPU only
-parallel_graph	its test runs at the release's GPU check: both of its functions have only GPU verify tests
 Worker	its test runs at the release's GPU check: its verify test needs a GPU and runs with a Coordinator peer
 Coordinator	its test runs at the release's GPU check: it runs only with workers (Worker's GPU verify test)
 BatchFeed	its test runs at the release's GPU check: reached only through Worker's GPU verify test
-parallel_forecasting	its test runs at the release's GPU check: its functions spread series over several devices; the CPU column runs them on one device
-parallel_gaussian_process	its test runs at the release's GPU check: its functions spread work over several devices; the CPU column runs them on one device
-parallel_model_selection	its test runs at the release's GPU check: it spreads work over several devices; the CPU column runs it on one device
-parallel_preprocessing	its test runs at the release's GPU check: its functions spread work over several devices; the CPU column runs them on one device
+# (parallel_classical, parallel_forecasting, parallel_gaussian_process, parallel_graph, parallel_model_selection and
+# parallel_preprocessing were removed: their functions are the estimators' `devices` parameter and `devices=` of
+# bootstrap, permutation_test, monte_carlo_integrate and cross_val_score; docs/TOMBSTONES.md. That parameter is
+# documented on each estimator: on the CPU column its verify tests run the ordinary fit, and the several-device
+# drivers run in the release's multi-driver check on each GPU column.)
+model_selection.cross_val_score:devices	a record only: its several-device folds run in the release's multi-driver check on each GPU column; the CPU column runs the ordinary call
+resample.bootstrap:devices	a record only: as model_selection.cross_val_score:devices
+resample.permutation_test:devices	a record only: as model_selection.cross_val_score:devices
+resample.monte_carlo_integrate:devices	a record only: as model_selection.cross_val_score:devices
 parallel_neighbors	its test runs at the release's GPU check: it holds only ParallelQueries
 ParallelQueries	its test runs at the release's GPU check: it spreads query rows over several GPUs; its verify tests ran on one CPU device only
 parallel_neighbors_reference	its test runs at the release's GPU check: it holds only ReferenceShardedNeighbors

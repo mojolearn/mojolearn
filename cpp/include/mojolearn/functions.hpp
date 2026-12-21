@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(1137722342685553102LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(738100804776405596LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -30,14 +30,14 @@ using MedicalImage = Outputs;
 using QPResult = Outputs;
 /// Python's OptimizeResult: the outputs of optimize.linprog by name.
 using OptimizeResult = Outputs;
-/// Python's BootstrapResult: the outputs of parallel_classical.bootstrap by name.
-using BootstrapResult = Outputs;
-/// Python's PermutationTestResult: the outputs of parallel_classical.permutation_test by name.
-using PermutationTestResult = Outputs;
-/// Python's MonteCarloResult: the outputs of parallel_classical.monte_carlo_integrate by name.
-using MonteCarloResult = Outputs;
 /// Python's PortfolioResult: the outputs of portfolio.min_variance by name.
 using PortfolioResult = Outputs;
+/// Python's BootstrapResult: the outputs of resample.bootstrap by name.
+using BootstrapResult = Outputs;
+/// Python's PermutationTestResult: the outputs of resample.permutation_test by name.
+using PermutationTestResult = Outputs;
+/// Python's MonteCarloResult: the outputs of resample.monte_carlo_integrate by name.
+using MonteCarloResult = Outputs;
 /// Python's WoeBinningResult: the outputs of woe_binning by name.
 using WoeBinningResult = Outputs;
 /// Python's ScorecardPointsResult: the outputs of scorecard_points by name.
@@ -2425,6 +2425,152 @@ inline Outputs catboost_auto_learning_rate(const catboost_auto_learning_rate_par
 
 } // namespace ensemble
 
+namespace feature_selection {
+
+/// The parameters of f_classif (Python's names); a field left unset is not sent: the core's default applies.
+struct f_classif_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<f_classif_params>(*this, false, {{"device", &f_classif_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
+/// Python: f_classif(X, y, *, device=None). Returns the outputs by name: f_statistic (array), p_values (array).
+inline Outputs f_classif(const Input &X, const Input &y, const f_classif_params &params = f_classif_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_selection.f_classif");  // found once per process
+    static const char *const names[] = {"X", "y"};
+    const Input arrays[] = {X, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace feature_selection
+
+namespace feature_selection {
+
+/// The parameters of chi2 (Python's names); a field left unset is not sent: the core's default applies.
+struct chi2_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<chi2_params>(*this, false, {{"device", &chi2_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
+/// Python: chi2(X, y, *, device=None). Returns the outputs by name: chi2 (array), p_values (array).
+inline Outputs chi2(const Input &X, const Input &y, const chi2_params &params = chi2_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_selection.chi2");  // found once per process
+    static const char *const names[] = {"X", "y"};
+    const Input arrays[] = {X, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace feature_selection
+
+namespace feature_selection {
+
+/// The parameters of f_regression (Python's names); a field left unset is not sent: the core's default applies.
+struct f_regression_params {
+    std::optional<Value> center;  ///< bool, default True: Center X and y before computing the correlation (any value, by its truth).
+    std::optional<Value> force_finite;  ///< bool, default True: Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<f_regression_params>(*this, false, {{"center", &f_regression_params::center}, {"force_finite", &f_regression_params::force_finite}, {"device", &f_regression_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
+/// Python: f_regression(X, y, *, center=True, force_finite=True, device=None). Returns the outputs by name: f_statistic (array), p_values (array).
+inline Outputs f_regression(const Input &X, const Input &y, const f_regression_params &params = f_regression_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_selection.f_regression");  // found once per process
+    static const char *const names[] = {"X", "y"};
+    const Input arrays[] = {X, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace feature_selection
+
+namespace feature_selection {
+
+/// The parameters of r_regression (Python's names); a field left unset is not sent: the core's default applies.
+struct r_regression_params {
+    std::optional<Value> center;  ///< bool, default True: Center X and y before computing the correlation.
+    std::optional<Value> force_finite;  ///< bool, default True: A constant feature or target gives a correlation of 0; with False it gives NaN.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<r_regression_params>(*this, false, {{"center", &r_regression_params::center}, {"force_finite", &r_regression_params::force_finite}, {"device", &r_regression_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
+/// Python: r_regression(X, y, *, center=True, force_finite=True, device=None). Returns the array correlation (F32 [d]).
+inline AnyArray r_regression(const Input &X, const Input &y, const r_regression_params &params = r_regression_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_selection.r_regression");  // found once per process
+    static const char *const names[] = {"X", "y"};
+    const Input arrays[] = {X, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace feature_selection
+
+namespace feature_selection {
+
+/// The parameters of mutual_info_classif (Python's names); a field left unset is not sent: the core's default applies.
+struct mutual_info_classif_params {
+    std::optional<Value> discrete_features;  ///< str or bool or array or list of numbers, default 'auto': 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries).
+    std::optional<Value> n_neighbors;  ///< int or float or bool, default 3: Number of neighbors of the continuous estimator, 1 to 32 (int() of the value).
+    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility (X is never modified).
+    std::optional<Value> random_state;  ///< int or float or bool or None or estimator, default None: Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility (every core of the device is used).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<mutual_info_classif_params>(*this, false, {{"discrete_features", &mutual_info_classif_params::discrete_features}, {"n_neighbors", &mutual_info_classif_params::n_neighbors}, {"copy", &mutual_info_classif_params::copy}, {"random_state", &mutual_info_classif_params::random_state}, {"n_jobs", &mutual_info_classif_params::n_jobs}, {"device", &mutual_info_classif_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
+/// Python: mutual_info_classif(X, y, *, discrete_features='auto', n_neighbors=3, copy=True, random_state=None, n_jobs=None, device=None). Returns the array mi (F32 [d]).
+inline AnyArray mutual_info_classif(const Input &X, const Input &y, const mutual_info_classif_params &params = mutual_info_classif_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_selection.mutual_info_classif");  // found once per process
+    static const char *const names[] = {"X", "y"};
+    const Input arrays[] = {X, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace feature_selection
+
+namespace feature_selection {
+
+/// The parameters of mutual_info_regression (Python's names); a field left unset is not sent: the core's default applies.
+struct mutual_info_regression_params {
+    std::optional<Value> discrete_features;  ///< str or bool or array or list of numbers, default 'auto': 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries).
+    std::optional<Value> n_neighbors;  ///< int or float or bool, default 3: Number of neighbors, 1 to 32 (int() of the value).
+    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility (X is never modified).
+    std::optional<Value> random_state;  ///< int or float or bool or None or estimator, default None: Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<mutual_info_regression_params>(*this, false, {{"discrete_features", &mutual_info_regression_params::discrete_features}, {"n_neighbors", &mutual_info_regression_params::n_neighbors}, {"copy", &mutual_info_regression_params::copy}, {"random_state", &mutual_info_regression_params::random_state}, {"n_jobs", &mutual_info_regression_params::n_jobs}, {"device", &mutual_info_regression_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
+/// Python: mutual_info_regression(X, y, *, discrete_features='auto', n_neighbors=3, copy=True, random_state=None, n_jobs=None, device=None). Returns the array mi (F32 [d]).
+inline AnyArray mutual_info_regression(const Input &X, const Input &y, const mutual_info_regression_params &params = mutual_info_regression_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_selection.mutual_info_regression");  // found once per process
+    static const char *const names[] = {"X", "y"};
+    const Input arrays[] = {X, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace feature_selection
+
 namespace fft {
 
 /// The parameters of fft (Python's names); a field left unset is not sent: the core's default applies.
@@ -4421,6 +4567,31 @@ inline AnyArray diffusion_pseudotime(const diffusion_pseudotime_params &params =
 
 } // namespace manifold
 
+namespace manifold {
+
+/// The parameters of trustworthiness (Python's names); a field left unset is not sent: the core's default applies.
+struct trustworthiness_params {
+    std::optional<Value> n_neighbors;  ///< int, default 5: The neighbourhood size.
+    std::optional<Value> metric;  ///< str, default 'euclidean': 'euclidean' only.
+    std::optional<Value> batch_size;  ///< int, default 512: Rows per k-NN batch (at least 1).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<trustworthiness_params>(*this, false, {{"n_neighbors", &trustworthiness_params::n_neighbors}, {"metric", &trustworthiness_params::metric}, {"batch_size", &trustworthiness_params::batch_size}, {"device", &trustworthiness_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
+/// Python: trustworthiness(X, X_embedded, *, n_neighbors=5, metric='euclidean', batch_size=512, device=None). Returns the number score.
+inline double trustworthiness(const Input &X, const Input &X_embedded, const trustworthiness_params &params = trustworthiness_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("manifold.trustworthiness");  // found once per process
+    static const char *const names[] = {"X", "X_embedded"};
+    const Input arrays[] = {X, X_embedded};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.scalar(std::size_t{0});
+}
+
+} // namespace manifold
+
 namespace mcrisk {
 
 /// The parameters of black_scholes (Python's names); a field left unset is not sent: the core's default applies.
@@ -6302,7 +6473,7 @@ struct det_curve_params {
 };
 
 /// Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.
-/// Python: det_curve(y_true, y_score, *, pos_label=None, sample_weight=None, drop_intermediate=False, numeric_mode=None, device=None). Returns the outputs by name: fpr (data), fnr (data), thresholds (data).
+/// Python: det_curve(y_true, y_score, pos_label=None, sample_weight=None, drop_intermediate=False, *, numeric_mode=None, device=None). Returns the outputs by name: fpr (data), fnr (data), thresholds (data).
 inline Outputs det_curve(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const det_curve_params &params = det_curve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.det_curve");  // found once per process
     static const char *const names[] = {"y_true", "y_score", "sample_weight"};
@@ -6351,11 +6522,11 @@ struct log_loss_params {
 };
 
 /// Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
-/// Python: log_loss(y_true, y_pred, *, normalize=True, sample_weight=None, labels=None, numeric_mode=None, device=None). Returns the number loss.
-inline double log_loss(const Input &y_true, const Input &y_pred, const Input &sample_weight = Input(), const Input &labels = Input(), const log_loss_params &params = log_loss_params(), const Keywords &keywords = Keywords()) {
+/// Python: log_loss(y_true, y_proba, *, normalize=True, sample_weight=None, labels=None, numeric_mode=None, device=None). Returns the number loss.
+inline double log_loss(const Input &y_true, const Input &y_proba, const Input &sample_weight = Input(), const Input &labels = Input(), const log_loss_params &params = log_loss_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.log_loss");  // found once per process
-    static const char *const names[] = {"y_true", "y_pred", "sample_weight", "labels"};
-    const Input arrays[] = {y_true, y_pred, sample_weight, labels};
+    static const char *const names[] = {"y_true", "y_proba", "sample_weight", "labels"};
+    const Input arrays[] = {y_true, y_proba, sample_weight, labels};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 4, values);
@@ -6612,13 +6783,12 @@ namespace metrics {
 
 /// The parameters of fowlkes_mallows_score (Python's names); a field left unset is not sent: the core's default applies.
 struct fowlkes_mallows_score_params {
-    std::optional<Value> sparse;  ///< str or bool, default 'deprecated': Deprecated in scikit-learn; anything but 'deprecated' is refused.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<fowlkes_mallows_score_params>(*this, false, {{"sparse", &fowlkes_mallows_score_params::sparse}, {"device", &fowlkes_mallows_score_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<fowlkes_mallows_score_params>(*this, false, {{"device", &fowlkes_mallows_score_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).
-/// Python: fowlkes_mallows_score(labels_true, labels_pred, *, sparse='deprecated', device=None). Returns the number score.
+/// Python: fowlkes_mallows_score(labels_true, labels_pred, *, device=None). Returns the number score.
 inline double fowlkes_mallows_score(const Input &labels_true, const Input &labels_pred, const fowlkes_mallows_score_params &params = fowlkes_mallows_score_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.fowlkes_mallows_score");  // found once per process
     static const char *const names[] = {"labels_true", "labels_pred"};
@@ -6785,31 +6955,6 @@ inline double silhouette_score(const Input &X, const Input &labels, const silhou
     static const detail::FunctionTable table("metrics.silhouette_score");  // found once per process
     static const char *const names[] = {"X", "labels"};
     const Input arrays[] = {X, labels};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.scalar(std::size_t{0});
-}
-
-} // namespace metrics
-
-namespace metrics {
-
-/// The parameters of trustworthiness (Python's names); a field left unset is not sent: the core's default applies.
-struct trustworthiness_params {
-    std::optional<Value> n_neighbors;  ///< int, default 5: The neighbourhood size.
-    std::optional<Value> metric;  ///< str, default 'euclidean': 'euclidean' only.
-    std::optional<Value> batch_size;  ///< int, default 512: Rows per k-NN batch (at least 1).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<trustworthiness_params>(*this, false, {{"n_neighbors", &trustworthiness_params::n_neighbors}, {"metric", &trustworthiness_params::metric}, {"batch_size", &trustworthiness_params::batch_size}, {"device", &trustworthiness_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
-/// Python: trustworthiness(X, X_embedded, *, n_neighbors=5, metric='euclidean', batch_size=512, device=None). Returns the number score.
-inline double trustworthiness(const Input &X, const Input &X_embedded, const trustworthiness_params &params = trustworthiness_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("metrics.trustworthiness");  // found once per process
-    static const char *const names[] = {"X", "X_embedded"};
-    const Input arrays[] = {X, X_embedded};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
@@ -7403,6 +7548,40 @@ inline AnyArray pair_confusion_matrix(const Input &labels_true, const Input &lab
 
 } // namespace metrics
 
+namespace metrics {
+
+/// The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+/// Python: get_scorer_names(). Returns the texts names.
+inline std::vector<std::string> get_scorer_names(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("metrics.get_scorer_names");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.texts("names");
+}
+
+} // namespace metrics
+
+namespace metrics {
+
+/// The parameters of get_scorer (Python's names); a field left unset is not sent: the core's default applies.
+struct get_scorer_params {
+    std::optional<Value> scoring;  ///< str or estimator or None, required: A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score).
+    detail::Pack pack() const { return detail::pack_fields<get_scorer_params>(*this, false, {{"scoring", &get_scorer_params::scoring}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
+/// Python: get_scorer(scoring). Returns the number scorer.
+inline double get_scorer(const get_scorer_params &params = get_scorer_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("metrics.get_scorer", {}, {{"scorer", false, true, 57, "scoring", false, false}});  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.scalar(std::size_t{0});
+}
+
+} // namespace metrics
+
 namespace model_selection {
 
 /// The parameters of split_descriptor (Python's names); a field left unset is not sent: the core's default applies.
@@ -7516,40 +7695,6 @@ inline Outputs train_test_split(const std::vector<Input> &arrays_, const Input &
 
 namespace model_selection {
 
-/// The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
-/// Python: get_scorer_names(). Returns the texts names.
-inline std::vector<std::string> get_scorer_names(const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.get_scorer_names");  // found once per process
-    detail::Pack values;
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.texts("names");
-}
-
-} // namespace model_selection
-
-namespace model_selection {
-
-/// The parameters of get_scorer (Python's names); a field left unset is not sent: the core's default applies.
-struct get_scorer_params {
-    std::optional<Value> scoring;  ///< str or estimator or None, required: A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score).
-    detail::Pack pack() const { return detail::pack_fields<get_scorer_params>(*this, false, {{"scoring", &get_scorer_params::scoring}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
-/// Python: get_scorer(scoring). Returns the number scorer.
-inline double get_scorer(const get_scorer_params &params = get_scorer_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.get_scorer", {}, {{"scorer", false, true, 57, "scoring", false, false}});  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.scalar(std::size_t{0});
-}
-
-} // namespace model_selection
-
-namespace model_selection {
-
 /// The parameters of scorer_call (Python's names); a field left unset is not sent: the core's default applies.
 struct scorer_call_params {
     std::optional<Value> scoring;  ///< str or estimator, required: The scorer: a make_scorer specification (a state handle) or a scorer name from get_scorer_names.
@@ -7574,22 +7719,56 @@ inline double scorer_call(const Input &X, const Input &y, const Input &sample_we
 
 namespace model_selection {
 
+/// The parameters of cross_val_score (Python's names); a field left unset is not sent: the core's default applies.
+struct cross_val_score_params {
+    std::optional<Value> estimator;  ///< estimator, required: An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted).
+    std::optional<Value> scoring;  ///< str or estimator or None, default None: None (the estimator's score), a scorer name, or a make_scorer specification (a state handle).
+    std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state handle).
+    std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core. The results do not depend on it.
+    std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+    std::optional<Value> pre_dispatch;  ///< str or int, default '2*n_jobs': Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
+    std::optional<Value> error_score;  ///< str or float or None, default None: 'raise' propagates a fit or score error; a number is recorded as that fold's score; not given: nan (scikit-learn's default).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column (the estimator's fits run where its own device says). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread the folds over (fold f on devices[f % len(devices)], each fold a fresh clone of the estimator); None runs the folds on one device. The scores are the one-device scores. A CPU library runs the folds as with None. Set devices here or on the estimator, not on both.
+    detail::Pack pack() const { return detail::pack_fields<cross_val_score_params>(*this, false, {{"estimator", &cross_val_score_params::estimator}, {"scoring", &cross_val_score_params::scoring}, {"cv", &cross_val_score_params::cv}, {"n_jobs", &cross_val_score_params::n_jobs}, {"verbose", &cross_val_score_params::verbose}, {"params", &cross_val_score_params::params}, {"pre_dispatch", &cross_val_score_params::pre_dispatch}, {"error_score", &cross_val_score_params::error_score}, {"device", &cross_val_score_params::device}, {"devices", &cross_val_score_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Evaluate an estimator by cross-validation and return one score per fold.
+/// Python: cross_val_score(estimator, X, y, *, groups=None, scoring=None, cv=None, n_jobs=None, verbose=0, params=None, pre_dispatch='2*n_jobs', error_score=None, device=None, devices=None). Returns the array scores (F64 [...]).
+inline AnyArray cross_val_score(const Input &X, const Input &y, const Input &groups = Input(), const cross_val_score_params &params = cross_val_score_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("model_selection.cross_val_score");  // found once per process
+    static const char *const names[] = {"X", "y", "groups"};
+    const Input arrays[] = {X, y, groups};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace model_selection
+
+namespace model_selection {
+
 /// The parameters of cross_validate (Python's names); a field left unset is not sent: the core's default applies.
 struct cross_validate_params {
     std::optional<Value> estimator;  ///< estimator, required: An unfitted estimator supported by model selection, by its state handle.
     std::optional<Value> scoring;  ///< str or estimator or None, default None: None, a scorer name, several names joined by chr(31) (Python's list of names: fields test_<name>), or a make_scorer specification.
     std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int, or a splitter (a state handle).
     std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core.
+    std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+    std::optional<Value> pre_dispatch;  ///< str or int, default '2*n_jobs': Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     std::optional<Value> return_train_score;  ///< bool, default False: Also score each fold's training rows (train_<name>).
     std::optional<Value> return_estimator;  ///< bool, default False: Return each fold's fitted estimator (field estimator: state handles the caller owns, 0 for a failed fit; estimator_family their family).
     std::optional<Value> return_indices;  ///< bool, default False: Return each fold's train and test rows (indices_train / indices_test end to end, with each fold's end).
     std::optional<Value> error_score;  ///< str or float or None, default None: 'raise', or a number recorded as a failed fold's score; not given: nan (scikit-learn's default).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<cross_validate_params>(*this, false, {{"estimator", &cross_validate_params::estimator}, {"scoring", &cross_validate_params::scoring}, {"cv", &cross_validate_params::cv}, {"n_jobs", &cross_validate_params::n_jobs}, {"return_train_score", &cross_validate_params::return_train_score}, {"return_estimator", &cross_validate_params::return_estimator}, {"return_indices", &cross_validate_params::return_indices}, {"error_score", &cross_validate_params::error_score}, {"device", &cross_validate_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<cross_validate_params>(*this, false, {{"estimator", &cross_validate_params::estimator}, {"scoring", &cross_validate_params::scoring}, {"cv", &cross_validate_params::cv}, {"n_jobs", &cross_validate_params::n_jobs}, {"verbose", &cross_validate_params::verbose}, {"params", &cross_validate_params::params}, {"pre_dispatch", &cross_validate_params::pre_dispatch}, {"return_train_score", &cross_validate_params::return_train_score}, {"return_estimator", &cross_validate_params::return_estimator}, {"return_indices", &cross_validate_params::return_indices}, {"error_score", &cross_validate_params::error_score}, {"device", &cross_validate_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Evaluate one or more scores by cross-validation, with fit and score times.
-/// Python: cross_validate(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, return_train_score=False, return_estimator=False, return_indices=False, error_score=None, device=None). Returns the outputs by name: fit_time (data), score_time (data), test_score (data, when given), train_score (data, when given), estimator (data, when given), indices_train (data, when given, nested: Outputs::nested), indices_test (data, when given, nested: Outputs::nested).
+/// Python: cross_validate(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, verbose=0, params=None, pre_dispatch='2*n_jobs', return_train_score=False, return_estimator=False, return_indices=False, error_score=None, device=None). Returns the outputs by name: fit_time (data), score_time (data), test_score (data, when given), train_score (data, when given), estimator (data, when given), indices_train (data, when given, nested: Outputs::nested), indices_test (data, when given, nested: Outputs::nested).
 inline Outputs cross_validate(const Input &X, const Input &y = Input(), const Input &groups = Input(), const cross_validate_params &params = cross_validate_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("model_selection.cross_validate", {}, {{"estimator", true, false, 0, "", false, false}, {"estimator_family", false, false, 0, "", false, true}, {"indices_train", false, false, 0, "", true, false}, {"indices_train_ends", false, false, 0, "", false, true}, {"indices_test", false, false, 0, "", true, false}, {"indices_test_ends", false, false, 0, "", false, true}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
@@ -7609,13 +7788,16 @@ struct cross_val_predict_params {
     std::optional<Value> estimator;  ///< estimator, required: An unfitted estimator providing the requested method, by its state handle.
     std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int, or a splitter that holds out every row once.
     std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core.
+    std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+    std::optional<Value> pre_dispatch;  ///< str or int, default '2*n_jobs': Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     std::optional<Value> method;  ///< str, default 'predict': The prediction method called on each fold's held-out rows.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<cross_val_predict_params>(*this, false, {{"estimator", &cross_val_predict_params::estimator}, {"cv", &cross_val_predict_params::cv}, {"n_jobs", &cross_val_predict_params::n_jobs}, {"method", &cross_val_predict_params::method}, {"device", &cross_val_predict_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<cross_val_predict_params>(*this, false, {{"estimator", &cross_val_predict_params::estimator}, {"cv", &cross_val_predict_params::cv}, {"n_jobs", &cross_val_predict_params::n_jobs}, {"verbose", &cross_val_predict_params::verbose}, {"params", &cross_val_predict_params::params}, {"pre_dispatch", &cross_val_predict_params::pre_dispatch}, {"method", &cross_val_predict_params::method}, {"device", &cross_val_predict_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Return each row's prediction from the fold that held it out.
-/// Python: cross_val_predict(estimator, X, y=None, *, groups=None, cv=None, n_jobs=None, method='predict', device=None). Returns the array predictions (entry [...]).
+/// Python: cross_val_predict(estimator, X, y=None, *, groups=None, cv=None, n_jobs=None, verbose=0, params=None, pre_dispatch='2*n_jobs', method='predict', device=None). Returns the array predictions (entry [...]).
 inline AnyArray cross_val_predict(const Input &X, const Input &y = Input(), const Input &groups = Input(), const cross_val_predict_params &params = cross_val_predict_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("model_selection.cross_val_predict", {}, {{"predictions", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
@@ -7638,13 +7820,16 @@ struct validation_curve_params {
     std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int, or a splitter (a state handle).
     std::optional<Value> scoring;  ///< str or estimator or None, default None: None, one scorer name, or a make_scorer specification.
     std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core.
+    std::optional<Value> pre_dispatch;  ///< str or int, default 'all': Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
+    std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> error_score;  ///< str or float or None, default None: 'raise', or a number recorded as a failed fit's score; not given: nan.
+    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<validation_curve_params>(*this, false, {{"estimator", &validation_curve_params::estimator}, {"param_name", &validation_curve_params::param_name}, {"param_range", &validation_curve_params::param_range}, {"cv", &validation_curve_params::cv}, {"scoring", &validation_curve_params::scoring}, {"n_jobs", &validation_curve_params::n_jobs}, {"error_score", &validation_curve_params::error_score}, {"device", &validation_curve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<validation_curve_params>(*this, false, {{"estimator", &validation_curve_params::estimator}, {"param_name", &validation_curve_params::param_name}, {"param_range", &validation_curve_params::param_range}, {"cv", &validation_curve_params::cv}, {"scoring", &validation_curve_params::scoring}, {"n_jobs", &validation_curve_params::n_jobs}, {"pre_dispatch", &validation_curve_params::pre_dispatch}, {"verbose", &validation_curve_params::verbose}, {"error_score", &validation_curve_params::error_score}, {"params", &validation_curve_params::params}, {"device", &validation_curve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Training and test scores for each value of one parameter.
-/// Python: validation_curve(estimator, X, y, *, param_name, param_range, groups=None, cv=None, scoring=None, n_jobs=None, error_score=None, device=None). Returns the outputs by name: train_scores (data), test_scores (data).
+/// Python: validation_curve(estimator, X, y, *, param_name, param_range, groups=None, cv=None, scoring=None, n_jobs=None, pre_dispatch='all', verbose=0, error_score=None, params=None, device=None). Returns the outputs by name: train_scores (data), test_scores (data).
 inline Outputs validation_curve(const Input &X, const Input &y, const Input &groups = Input(), const validation_curve_params &params = validation_curve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("model_selection.validation_curve");  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
@@ -7665,17 +7850,21 @@ struct learning_curve_params {
     std::optional<Value> train_sizes;  ///< list of numbers or tuple of numbers or array, default (0.1, 0.325, 0.55, 0.775, 1.0): Integers (an INTEGERS value) are absolute row counts; floats are fractions of the first fold's training rows, as Python reads an int list and a float list.
     std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int, or a splitter (a state handle).
     std::optional<Value> scoring;  ///< str or estimator or None, default None: None, one scorer name, or a make_scorer specification.
+    std::optional<Value> exploit_incremental_learning;  ///< bool, default False: scikit-learn fits growing training sets with partial_fit when True. Not supported: True is refused; every training size is fitted from scratch.
     std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core.
+    std::optional<Value> pre_dispatch;  ///< str or int, default 'all': Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
+    std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> shuffle;  ///< bool, default False: Shuffle each fold's training rows before taking the first size of them.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> error_score;  ///< str or float or None, default None: 'raise', or a number recorded as a failed fit's score; not given: nan.
     std::optional<Value> return_times;  ///< bool, default False: Also return the fits' and the test scores' seconds.
+    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<learning_curve_params>(*this, false, {{"estimator", &learning_curve_params::estimator}, {"train_sizes", &learning_curve_params::train_sizes}, {"cv", &learning_curve_params::cv}, {"scoring", &learning_curve_params::scoring}, {"n_jobs", &learning_curve_params::n_jobs}, {"shuffle", &learning_curve_params::shuffle}, {"random_state", &learning_curve_params::random_state}, {"error_score", &learning_curve_params::error_score}, {"return_times", &learning_curve_params::return_times}, {"device", &learning_curve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<learning_curve_params>(*this, false, {{"estimator", &learning_curve_params::estimator}, {"train_sizes", &learning_curve_params::train_sizes}, {"cv", &learning_curve_params::cv}, {"scoring", &learning_curve_params::scoring}, {"exploit_incremental_learning", &learning_curve_params::exploit_incremental_learning}, {"n_jobs", &learning_curve_params::n_jobs}, {"pre_dispatch", &learning_curve_params::pre_dispatch}, {"verbose", &learning_curve_params::verbose}, {"shuffle", &learning_curve_params::shuffle}, {"random_state", &learning_curve_params::random_state}, {"error_score", &learning_curve_params::error_score}, {"return_times", &learning_curve_params::return_times}, {"params", &learning_curve_params::params}, {"device", &learning_curve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Training and test scores for growing training-set sizes.
-/// Python: learning_curve(estimator, X, y, *, groups=None, train_sizes=(0.1, 0.325, 0.55, 0.775, 1.0), cv=None, scoring=None, n_jobs=None, shuffle=False, random_state=None, error_score=None, return_times=False, device=None). Returns the outputs by name: train_sizes_abs (data), train_scores (data), test_scores (data), fit_times (data, when given), score_times (data, when given).
+/// Python: learning_curve(estimator, X, y, *, groups=None, train_sizes=(0.1, 0.325, 0.55, 0.775, 1.0), cv=None, scoring=None, exploit_incremental_learning=False, n_jobs=None, pre_dispatch='all', verbose=0, shuffle=False, random_state=None, error_score=None, return_times=False, params=None, device=None). Returns the outputs by name: train_sizes_abs (data), train_scores (data), test_scores (data), fit_times (data, when given), score_times (data, when given).
 inline Outputs learning_curve(const Input &X, const Input &y, const Input &groups = Input(), const learning_curve_params &params = learning_curve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("model_selection.learning_curve");  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
@@ -7699,14 +7888,13 @@ struct permutation_test_score_params {
     std::optional<Value> random_state;  ///< int or None or estimator, default 0: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> scoring;  ///< str or estimator or None, default None: None, one scorer name, or a make_scorer specification.
-    std::optional<Value> fit_params;  ///< dict or None, default None: Accepted for compatibility; not passed to fit.
-    std::optional<Value> params;  ///< dict or None, default None: Accepted for compatibility; not passed to fit.
+    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<permutation_test_score_params>(*this, false, {{"estimator", &permutation_test_score_params::estimator}, {"cv", &permutation_test_score_params::cv}, {"n_permutations", &permutation_test_score_params::n_permutations}, {"n_jobs", &permutation_test_score_params::n_jobs}, {"random_state", &permutation_test_score_params::random_state}, {"verbose", &permutation_test_score_params::verbose}, {"scoring", &permutation_test_score_params::scoring}, {"fit_params", &permutation_test_score_params::fit_params}, {"params", &permutation_test_score_params::params}, {"device", &permutation_test_score_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<permutation_test_score_params>(*this, false, {{"estimator", &permutation_test_score_params::estimator}, {"cv", &permutation_test_score_params::cv}, {"n_permutations", &permutation_test_score_params::n_permutations}, {"n_jobs", &permutation_test_score_params::n_jobs}, {"random_state", &permutation_test_score_params::random_state}, {"verbose", &permutation_test_score_params::verbose}, {"scoring", &permutation_test_score_params::scoring}, {"params", &permutation_test_score_params::params}, {"device", &permutation_test_score_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Test the significance of a cross-validated score by permuting y.
-/// Python: permutation_test_score(estimator, X, y, *, groups=None, cv=None, n_permutations=100, n_jobs=None, random_state=0, verbose=0, scoring=None, fit_params=None, params=None, device=None). Returns the outputs by name: score (data), permutation_scores (data), pvalue (data).
+/// Python: permutation_test_score(estimator, X, y, *, groups=None, cv=None, n_permutations=100, n_jobs=None, random_state=0, verbose=0, scoring=None, params=None, device=None). Returns the outputs by name: score (data), permutation_scores (data), pvalue (data).
 inline Outputs permutation_test_score(const Input &X, const Input &y, const Input &groups = Input(), const permutation_test_score_params &params = permutation_test_score_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("model_selection.permutation_test_score");  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
@@ -7718,31 +7906,6 @@ inline Outputs permutation_test_score(const Input &X, const Input &y, const Inpu
 }
 
 } // namespace model_selection
-
-
-/// The parameters of cross_val_score (Python's names); a field left unset is not sent: the core's default applies.
-struct cross_val_score_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted).
-    std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state handle).
-    std::optional<Value> scoring;  ///< str or estimator or None, default None: None (the estimator's score), a scorer name, or a make_scorer specification (a state handle).
-    std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core. The results do not depend on it.
-    std::optional<Value> error_score;  ///< str or float, default 'raise': 'raise' propagates a fit or score error; a number is recorded as that fold's score.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column (the estimator's fits run where its own device says). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<cross_val_score_params>(*this, false, {{"estimator", &cross_val_score_params::estimator}, {"cv", &cross_val_score_params::cv}, {"scoring", &cross_val_score_params::scoring}, {"n_jobs", &cross_val_score_params::n_jobs}, {"error_score", &cross_val_score_params::error_score}, {"device", &cross_val_score_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Evaluate an estimator by cross-validation and return one score per fold.
-/// Python: cross_val_score(estimator, X, y, *, cv=None, scoring=None, groups=None, n_jobs=None, error_score='raise', device=None). Returns the array scores (F64 [...]).
-inline AnyArray cross_val_score(const Input &X, const Input &y, const Input &groups = Input(), const cross_val_score_params &params = cross_val_score_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("cross_val_score");  // found once per process
-    static const char *const names[] = {"X", "y", "groups"};
-    const Input arrays[] = {X, y, groups};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    return answer.take(0);
-}
-
 
 namespace verification {
 
@@ -7768,6 +7931,66 @@ inline std::string model(const model_params &params = model_params(), const Keyw
 }
 
 } // namespace verification
+
+namespace neighbors {
+
+/// The parameters of kneighbors_graph (Python's names); a field left unset is not sent: the core's default applies.
+struct kneighbors_graph_params {
+    std::optional<Value> n_neighbors;  ///< int, required: Neighbors per row; below the number of rows when include_self is False.
+    std::optional<Value> mode;  ///< str, default 'connectivity': 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
+    std::optional<Value> metric;  ///< str, default 'minkowski': Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance.
+    std::optional<Value> p;  ///< float, default 2.0: Minkowski exponent, read by metric='minkowski' (or 'lp').
+    std::optional<Value> metric_params;  ///< dict or None, default None: Accepted for scikit-learn compatibility: None or an empty dict.
+    std::optional<Value> include_self;  ///< bool, default False: Whether each row is its own first neighbour (at distance 0).
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kneighbors_graph_params>(*this, false, {{"n_neighbors", &kneighbors_graph_params::n_neighbors}, {"mode", &kneighbors_graph_params::mode}, {"metric", &kneighbors_graph_params::metric}, {"p", &kneighbors_graph_params::p}, {"metric_params", &kneighbors_graph_params::metric_params}, {"include_self", &kneighbors_graph_params::include_self}, {"n_jobs", &kneighbors_graph_params::n_jobs}, {"numeric_mode", &kneighbors_graph_params::numeric_mode}, {"device", &kneighbors_graph_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
+/// Python: kneighbors_graph(X, n_neighbors, *, mode='connectivity', metric='minkowski', p=2.0, metric_params=None, include_self=False, n_jobs=None, numeric_mode=None, device=None). Returns the outputs by name: graph (data).
+inline Outputs kneighbors_graph(const Input &X, const kneighbors_graph_params &params = kneighbors_graph_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("neighbors.kneighbors_graph");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace neighbors
+
+namespace neighbors {
+
+/// The parameters of radius_neighbors_graph (Python's names); a field left unset is not sent: the core's default applies.
+struct radius_neighbors_graph_params {
+    std::optional<Value> radius;  ///< float, required: Largest distance kept; positive and finite.
+    std::optional<Value> mode;  ///< str, default 'connectivity': 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
+    std::optional<Value> metric;  ///< str, default 'minkowski': Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance.
+    std::optional<Value> p;  ///< float, default 2.0: Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1.
+    std::optional<Value> metric_params;  ///< dict or None, default None: Accepted for scikit-learn compatibility: None or an empty dict.
+    std::optional<Value> include_self;  ///< bool, default False: Whether each row is its own neighbour (at distance 0).
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<radius_neighbors_graph_params>(*this, false, {{"radius", &radius_neighbors_graph_params::radius}, {"mode", &radius_neighbors_graph_params::mode}, {"metric", &radius_neighbors_graph_params::metric}, {"p", &radius_neighbors_graph_params::p}, {"metric_params", &radius_neighbors_graph_params::metric_params}, {"include_self", &radius_neighbors_graph_params::include_self}, {"n_jobs", &radius_neighbors_graph_params::n_jobs}, {"numeric_mode", &radius_neighbors_graph_params::numeric_mode}, {"device", &radius_neighbors_graph_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
+/// Python: radius_neighbors_graph(X, radius, *, mode='connectivity', metric='minkowski', p=2.0, metric_params=None, include_self=False, n_jobs=None, numeric_mode=None, device=None). Returns the outputs by name: graph (data).
+inline Outputs radius_neighbors_graph(const Input &X, const radius_neighbors_graph_params &params = radius_neighbors_graph_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("neighbors.radius_neighbors_graph");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace neighbors
 
 namespace neuralops {
 
@@ -8860,967 +9083,6 @@ inline Outputs minimize(const Input &x0, const Input &args_0 = Input(), const In
 
 } // namespace optimize
 
-namespace parallel_classical {
-
-/// The parameters of fit_logistic (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_logistic_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted LogisticRegression state of this library (its class is checked by the entry).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<fit_logistic_params>(*this, false, {{"estimator", &fit_logistic_params::estimator}, {"devices", &fit_logistic_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit a LogisticRegression with its gradient columns spread across GPUs; the estimator state is fitted in place, equal to a one-GPU fit.
-/// Python: fit_logistic(estimator, X, y, *, devices=(0,)). Returns nothing.
-inline void fit_logistic(const Input &X, const Input &y, const fit_logistic_params &params = fit_logistic_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_logistic");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_exponential_smoothing (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_exponential_smoothing_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted ExponentialSmoothing state built on its series.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices (logical workers on the CPU library).
-    std::optional<Value> series_per_shard;  ///< int, default 1: Number of series fitted by each device task.
-    detail::Pack pack() const { return detail::pack_fields<fit_exponential_smoothing_params>(*this, false, {{"estimator", &fit_exponential_smoothing_params::estimator}, {"devices", &fit_exponential_smoothing_params::devices}, {"series_per_shard", &fit_exponential_smoothing_params::series_per_shard}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit an ExponentialSmoothing model over its series (ts_num of them), groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
-/// Python: fit_exponential_smoothing(estimator, *, devices=(0,), series_per_shard=1). Returns nothing.
-inline void fit_exponential_smoothing(const fit_exponential_smoothing_params &params = fit_exponential_smoothing_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_exponential_smoothing");  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_gram_estimator (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_gram_estimator_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted LinearRegression, Ridge, PCA or TruncatedSVD state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<fit_gram_estimator_params>(*this, false, {{"estimator", &fit_gram_estimator_params::estimator}, {"devices", &fit_gram_estimator_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit a LinearRegression, Ridge, PCA or TruncatedSVD with its Gram-matrix blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-/// Python: fit_gram_estimator(estimator, X, y=None, *, devices=(0,), sample_weight=None). Returns nothing.
-inline void fit_gram_estimator(const Input &X, const Input &y = Input(), const Input &sample_weight = Input(), const fit_gram_estimator_params &params = fit_gram_estimator_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_gram_estimator");  // found once per process
-    static const char *const names[] = {"X", "y", "sample_weight"};
-    const Input arrays[] = {X, y, sample_weight};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_arima (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_arima_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted ARIMA state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices (logical workers on the CPU library).
-    std::optional<Value> series_per_shard;  ///< int, default 1: Number of series fitted by each device task.
-    std::optional<Value> exog;  ///< array or None, default None: Exogenous regressors are not sharded: None (use the estimator's own fit with exog).
-    detail::Pack pack() const { return detail::pack_fields<fit_arima_params>(*this, false, {{"estimator", &fit_arima_params::estimator}, {"devices", &fit_arima_params::devices}, {"series_per_shard", &fit_arima_params::series_per_shard}, {"exog", &fit_arima_params::exog}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit an ARIMA model over many series, groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
-/// Python: fit_arima(estimator, y, *, devices=(0,), series_per_shard=1, exog=None). Returns nothing.
-inline void fit_arima(const Input &y, const fit_arima_params &params = fit_arima_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_arima");  // found once per process
-    static const char *const names[] = {"y"};
-    const Input arrays[] = {y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_kmeans (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_kmeans_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted KMeans state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<fit_kmeans_params>(*this, false, {{"estimator", &fit_kmeans_params::estimator}, {"devices", &fit_kmeans_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
-/// Python: fit_kmeans(estimator, X, *, devices=(0,), sample_weight=None). Returns nothing.
-inline void fit_kmeans(const Input &X, const Input &sample_weight = Input(), const fit_kmeans_params &params = fit_kmeans_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_kmeans");  // found once per process
-    static const char *const names[] = {"X", "sample_weight"};
-    const Input arrays[] = {X, sample_weight};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_coordinate_descent (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_coordinate_descent_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted Lasso or ElasticNet state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<fit_coordinate_descent_params>(*this, false, {{"estimator", &fit_coordinate_descent_params::estimator}, {"devices", &fit_coordinate_descent_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.
-/// Python: fit_coordinate_descent(estimator, X, y, *, devices=(0,)). Returns nothing.
-inline void fit_coordinate_descent(const Input &X, const Input &y, const fit_coordinate_descent_params &params = fit_coordinate_descent_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_coordinate_descent");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_svm (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_svm_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted SVC or SVR state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<fit_svm_params>(*this, false, {{"estimator", &fit_svm_params::estimator}, {"devices", &fit_svm_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit SVC or SVR with kernel rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-/// Python: fit_svm(estimator, X, y, *, devices=(0,), sample_weight=None). Returns nothing.
-inline void fit_svm(const Input &X, const Input &y, const Input &sample_weight = Input(), const fit_svm_params &params = fit_svm_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_svm");  // found once per process
-    static const char *const names[] = {"X", "y", "sample_weight"};
-    const Input arrays[] = {X, y, sample_weight};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of predict_svm (Python's names); a field left unset is not sent: the core's default applies.
-struct predict_svm_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted SVC or SVR state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    std::optional<Value> method;  ///< str, default 'predict': 'predict' or 'decision_function' (SVC only).
-    detail::Pack pack() const { return detail::pack_fields<predict_svm_params>(*this, false, {{"estimator", &predict_svm_params::estimator}, {"devices", &predict_svm_params::devices}, {"method", &predict_svm_params::method}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Predict with a fitted SVC or SVR, kernel rows computed across GPUs: the value estimator.<method>(X) returns ('decision_function' for SVC only).
-/// Python: predict_svm(estimator, X, *, devices=(0,), method='predict'). Returns the array result (entry [...]).
-inline AnyArray predict_svm(const Input &X, const predict_svm_params &params = predict_svm_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.predict_svm");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_gaussian_process (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_gaussian_process_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted GaussianProcessRegressor state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<fit_gaussian_process_params>(*this, false, {{"estimator", &fit_gaussian_process_params::estimator}, {"devices", &fit_gaussian_process_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit a GaussianProcessRegressor with covariance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-/// Python: fit_gaussian_process(estimator, X, y, *, devices=(0,)). Returns nothing.
-inline void fit_gaussian_process(const Input &X, const Input &y, const fit_gaussian_process_params &params = fit_gaussian_process_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_gaussian_process");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of predict_gaussian_process (Python's names); a field left unset is not sent: the core's default applies.
-struct predict_gaussian_process_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted GaussianProcessRegressor state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    std::optional<Value> return_std;  ///< bool, default False: Also return the predictive standard deviation.
-    detail::Pack pack() const { return detail::pack_fields<predict_gaussian_process_params>(*this, false, {{"estimator", &predict_gaussian_process_params::estimator}, {"devices", &predict_gaussian_process_params::devices}, {"return_std", &predict_gaussian_process_params::return_std}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Predict with a fitted GaussianProcessRegressor, cross-covariance rows computed across GPUs: the mean, and with return_std the predictive standard deviation from the same query.
-/// Python: predict_gaussian_process(estimator, X, *, devices=(0,), return_std=False). Returns the outputs by name: mean (data), std (data, when given).
-inline Outputs predict_gaussian_process(const Input &X, const predict_gaussian_process_params &params = predict_gaussian_process_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.predict_gaussian_process");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_dbscan (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_dbscan_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted DBSCAN state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<fit_dbscan_params>(*this, false, {{"estimator", &fit_dbscan_params::estimator}, {"devices", &fit_dbscan_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit DBSCAN with neighborhood rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-/// Python: fit_dbscan(estimator, X, *, devices=(0,), sample_weight=None). Returns nothing.
-inline void fit_dbscan(const Input &X, const Input &sample_weight = Input(), const fit_dbscan_params &params = fit_dbscan_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_dbscan");  // found once per process
-    static const char *const names[] = {"X", "sample_weight"};
-    const Input arrays[] = {X, sample_weight};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_gaussian_mixture (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_gaussian_mixture_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted GaussianMixture state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<fit_gaussian_mixture_params>(*this, false, {{"estimator", &fit_gaussian_mixture_params::estimator}, {"devices", &fit_gaussian_mixture_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit a GaussianMixture with every E-step's row blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-/// Python: fit_gaussian_mixture(estimator, X, *, devices=(0,)). Returns nothing.
-inline void fit_gaussian_mixture(const Input &X, const fit_gaussian_mixture_params &params = fit_gaussian_mixture_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_gaussian_mixture");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of predict_gaussian_mixture (Python's names); a field left unset is not sent: the core's default applies.
-struct predict_gaussian_mixture_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted GaussianMixture state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    std::optional<Value> method;  ///< str, default 'predict': 'predict', 'predict_proba' or 'score_samples'.
-    detail::Pack pack() const { return detail::pack_fields<predict_gaussian_mixture_params>(*this, false, {{"estimator", &predict_gaussian_mixture_params::estimator}, {"devices", &predict_gaussian_mixture_params::devices}, {"method", &predict_gaussian_mixture_params::method}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Score rows with a fitted GaussianMixture, row blocks spread across GPUs: the value estimator.<method>(X) returns.
-/// Python: predict_gaussian_mixture(estimator, X, *, devices=(0,), method='predict'). Returns the array result (entry [...]).
-inline AnyArray predict_gaussian_mixture(const Input &X, const predict_gaussian_mixture_params &params = predict_gaussian_mixture_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.predict_gaussian_mixture");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of bootstrap (Python's names); a field left unset is not sent: the core's default applies.
-struct bootstrap_params {
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    std::optional<Value> statistic;  ///< str or int, default 'mean': A name of STATISTICS or its code.
-    std::optional<Value> n_resamples;  ///< int, default 9999: Number of bootstrap replicates.
-    std::optional<Value> confidence_level;  ///< float or int, default 0.95: Confidence level of the interval, in (0, 1).
-    std::optional<Value> method;  ///< str or int, default 'percentile': 'percentile', 'basic' or 'BCa' (case-insensitive), or its code.
-    std::optional<Value> alternative;  ///< str or int, default 'two-sided': 'two-sided', 'less' or 'greater', or its code.
-    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> q_or_prop;  ///< float or int, default 0.5: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
-    std::optional<Value> r_first;  ///< int, default 0: Index of the first replicate.
-    std::optional<Value> numeric_mode;  ///< str or None, default None: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> paired;  ///< bool, default True: False with two arrays in data runs the unpaired bootstrap.
-    detail::Pack pack() const { return detail::pack_fields<bootstrap_params>(*this, false, {{"devices", &bootstrap_params::devices}, {"statistic", &bootstrap_params::statistic}, {"n_resamples", &bootstrap_params::n_resamples}, {"confidence_level", &bootstrap_params::confidence_level}, {"method", &bootstrap_params::method}, {"alternative", &bootstrap_params::alternative}, {"random_state", &bootstrap_params::random_state}, {"q_or_prop", &bootstrap_params::q_or_prop}, {"r_first", &bootstrap_params::r_first}, {"numeric_mode", &bootstrap_params::numeric_mode}, {"paired", &bootstrap_params::paired}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
-/// Python: bootstrap(data, *, devices=(0,), statistic='mean', n_resamples=9999, confidence_level=0.95, method='percentile', alternative='two-sided', random_state=0, q_or_prop=0.5, r_first=0, numeric_mode=None, paired=True). Returns the outputs by name: point_estimate (scalar), distribution (array), sorted_distribution (array), standard_error (scalar), confidence_interval (array), order_low (scalar), order_high (scalar).
-inline Outputs bootstrap(const std::vector<Input> &data, const bootstrap_params &params = bootstrap_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.bootstrap");  // found once per process
-    std::vector<const char *> names;
-    std::vector<Input> arrays;
-    std::vector<std::string> keys;
-    const std::size_t count = data.size();
-    names.reserve(count);
-    arrays.reserve(count);
-    keys.reserve(count);  // no reallocation: each key's c_str stays put
-    for (const Input &item : data) {
-        names.push_back("data");
-        arrays.push_back(item.present() ? item : Input::none_item());
-    }
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of permutation_test (Python's names); a field left unset is not sent: the core's default applies.
-struct permutation_test_params {
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    std::optional<Value> statistic;  ///< str or int, default 'diff_means': A name of STATISTICS or its code.
-    std::optional<Value> n_resamples;  ///< int, default 9999: Number of permutations.
-    std::optional<Value> alternative;  ///< str or int, default 'two-sided': The alternative hypothesis.
-    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> r_first;  ///< int, default 0: Index of the first permutation.
-    std::optional<Value> numeric_mode;  ///< str or None, default None: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> permutation_type;  ///< str, default 'independent': 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name).
-    detail::Pack pack() const { return detail::pack_fields<permutation_test_params>(*this, false, {{"devices", &permutation_test_params::devices}, {"statistic", &permutation_test_params::statistic}, {"n_resamples", &permutation_test_params::n_resamples}, {"alternative", &permutation_test_params::alternative}, {"random_state", &permutation_test_params::random_state}, {"r_first", &permutation_test_params::r_first}, {"numeric_mode", &permutation_test_params::numeric_mode}, {"permutation_type", &permutation_test_params::permutation_type}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
-/// Python: permutation_test(x, y, *, devices=(0,), statistic='diff_means', n_resamples=9999, alternative='two-sided', random_state=0, r_first=0, numeric_mode=None, permutation_type='independent'). Returns the outputs by name: statistic (scalar), null_distribution (array), pvalue (scalar), count_less (scalar), count_greater (scalar).
-inline Outputs permutation_test(const Input &x, const Input &y, const permutation_test_params &params = permutation_test_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.permutation_test");  // found once per process
-    static const char *const names[] = {"x", "y"};
-    const Input arrays[] = {x, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of monte_carlo_integrate (Python's names); a field left unset is not sent: the core's default applies.
-struct monte_carlo_integrate_params {
-    std::optional<Value> integrand;  ///< str or int, required: 'const', 'sum' or 'product', or its code.
-    std::optional<Value> lower;  ///< list of numbers or tuple of numbers or array, required: Lower corner of the box, 2 values.
-    std::optional<Value> upper;  ///< list of numbers or tuple of numbers or array, required: Upper corner of the box, 2 values.
-    std::optional<Value> n_samples;  ///< int, required: Number of uniform draws.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> i_first;  ///< int, default 0: Index of the first draw.
-    std::optional<Value> numeric_mode;  ///< str or None, default None: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<monte_carlo_integrate_params>(*this, false, {{"integrand", &monte_carlo_integrate_params::integrand}, {"lower", &monte_carlo_integrate_params::lower}, {"upper", &monte_carlo_integrate_params::upper}, {"n_samples", &monte_carlo_integrate_params::n_samples}, {"devices", &monte_carlo_integrate_params::devices}, {"random_state", &monte_carlo_integrate_params::random_state}, {"i_first", &monte_carlo_integrate_params::i_first}, {"numeric_mode", &monte_carlo_integrate_params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
-/// Python: monte_carlo_integrate(integrand, lower, upper, n_samples, *, devices=(0,), random_state=0, i_first=0, numeric_mode=None). Returns the outputs by name: integral (scalar), mean (scalar), volume (scalar), closed_form (scalar).
-inline Outputs monte_carlo_integrate(const monte_carlo_integrate_params &params = monte_carlo_integrate_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.monte_carlo_integrate");  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_hdbscan (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_hdbscan_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted HDBSCAN state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<fit_hdbscan_params>(*this, false, {{"estimator", &fit_hdbscan_params::estimator}, {"devices", &fit_hdbscan_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit HDBSCAN with the core-distance and pairwise-distance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-/// Python: fit_hdbscan(estimator, X, *, devices=(0,)). Returns nothing.
-inline void fit_hdbscan(const Input &X, const fit_hdbscan_params &params = fit_hdbscan_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_hdbscan");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_cholesky (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_cholesky_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted Cholesky state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<fit_cholesky_params>(*this, false, {{"estimator", &fit_cholesky_params::estimator}, {"devices", &fit_cholesky_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Factor a symmetric positive-definite matrix with Cholesky, the trailing updates spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-/// Python: fit_cholesky(estimator, A, *, devices=(0,)). Returns nothing.
-inline void fit_cholesky(const Input &A, const fit_cholesky_params &params = fit_cholesky_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_cholesky");  // found once per process
-    static const char *const names[] = {"A"};
-    const Input arrays[] = {A};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of solve_cholesky (Python's names); a field left unset is not sent: the core's default applies.
-struct solve_cholesky_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted Cholesky state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<solve_cholesky_params>(*this, false, {{"estimator", &solve_cholesky_params::estimator}, {"devices", &solve_cholesky_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Solve A x = B with a fitted Cholesky, right-hand-side columns spread across GPUs: equal to estimator.solve(B).
-/// Python: solve_cholesky(estimator, B, *, devices=(0,)). Returns the array x (entry [...]).
-inline AnyArray solve_cholesky(const Input &B, const solve_cholesky_params &params = solve_cholesky_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.solve_cholesky");  // found once per process
-    static const char *const names[] = {"B"};
-    const Input arrays[] = {B};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of fit_kernel_method (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_kernel_method_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted KernelRidge or Nystroem state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<fit_kernel_method_params>(*this, false, {{"estimator", &fit_kernel_method_params::estimator}, {"devices", &fit_kernel_method_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit KernelRidge or Nystroem with kernel-matrix rows computed across GPUs (the 'laplacian' kernel is refused); the state is fitted in place, equal to a one-GPU fit.
-/// Python: fit_kernel_method(estimator, X, y=None, *, devices=(0,)). Returns nothing.
-inline void fit_kernel_method(const Input &X, const Input &y = Input(), const fit_kernel_method_params &params = fit_kernel_method_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.fit_kernel_method");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    (void)answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of apply_kernel_method (Python's names); a field left unset is not sent: the core's default applies.
-struct apply_kernel_method_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted KernelRidge or Nystroem state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices, the first the root.
-    detail::Pack pack() const { return detail::pack_fields<apply_kernel_method_params>(*this, false, {{"estimator", &apply_kernel_method_params::estimator}, {"devices", &apply_kernel_method_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// KernelRidge.predict or Nystroem.transform with kernel rows computed across GPUs: equal to the estimator's own method.
-/// Python: apply_kernel_method(estimator, X, *, devices=(0,)). Returns the array result (entry [...]).
-inline AnyArray apply_kernel_method(const Input &X, const apply_kernel_method_params &params = apply_kernel_method_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.apply_kernel_method");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The parameters of transform_rbf_sampler (Python's names); a field left unset is not sent: the core's default applies.
-struct transform_rbf_sampler_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted RBFSampler state.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices (logical workers on the CPU library).
-    std::optional<Value> rows_per_shard;  ///< int, default 4096: Number of rows in each block.
-    detail::Pack pack() const { return detail::pack_fields<transform_rbf_sampler_params>(*this, false, {{"estimator", &transform_rbf_sampler_params::estimator}, {"devices", &transform_rbf_sampler_params::devices}, {"rows_per_shard", &transform_rbf_sampler_params::rows_per_shard}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// RBFSampler.transform with blocks of rows_per_shard rows on separate GPUs (block r on devices[r mod k]), joined in input order: equal to estimator.transform(X). The CPU library transforms every row at once over the host's cores.
-/// Python: transform_rbf_sampler(estimator, X, *, devices=(0,), rows_per_shard=4096). Returns the array result (F32 [...]).
-inline AnyArray transform_rbf_sampler(const Input &X, const transform_rbf_sampler_params &params = transform_rbf_sampler_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.transform_rbf_sampler");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_classical
-
-namespace parallel_classical {
-
-/// The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
-/// Python: device_plan_log(). Returns the outputs by name: plan_sizes (data), plan_devices (data), ranks (data).
-inline Outputs device_plan_log(const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_classical.device_plan_log");  // found once per process
-    detail::Pack values;
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer;
-}
-
-} // namespace parallel_classical
-
-namespace parallel_ensemble {
-
-/// The parameters of fit_boosting (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_boosting_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted GradientBoosting, GradientBoostingClassifier or GradientBoostingRegressor (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices of this library's column (a Metal library takes (0,) only).
-    detail::Pack pack() const { return detail::pack_fields<fit_boosting_params>(*this, false, {{"estimator", &fit_boosting_params::estimator}, {"devices", &fit_boosting_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
-/// Python: fit_boosting(estimator, X, y, *, devices=(0,), sample_weight=None, eval_X=None, eval_y=None, eval_group_id=None). Returns the number estimator.
-inline double fit_boosting(const Input &X, const Input &y, const Input &sample_weight = Input(), const Input &eval_X = Input(), const Input &eval_y = Input(), const Input &eval_group_id = Input(), const fit_boosting_params &params = fit_boosting_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_ensemble.fit_boosting");  // found once per process
-    static const char *const names[] = {"X", "y", "sample_weight", "eval_X", "eval_y", "eval_group_id"};
-    const Input arrays[] = {X, y, sample_weight, eval_X, eval_y, eval_group_id};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 6, values);
-    return answer.scalar(std::size_t{0});
-}
-
-} // namespace parallel_ensemble
-
-namespace parallel_ensemble {
-
-/// The parameters of fit_forest (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_forest_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier or ExtraTreesRegressor made by name (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices: range r of the trees runs on device r mod len(devices) (the CPU library runs each on a host worker).
-    std::optional<Value> trees_per_shard;  ///< int, default 1: Number of trees in each range.
-    detail::Pack pack() const { return detail::pack_fields<fit_forest_params>(*this, false, {{"estimator", &fit_forest_params::estimator}, {"devices", &fit_forest_params::devices}, {"trees_per_shard", &fit_forest_params::trees_per_shard}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.
-/// Python: fit_forest(estimator, X, y, *, devices=(0,), trees_per_shard=1). Returns the number estimator.
-inline double fit_forest(const Input &X, const Input &y, const fit_forest_params &params = fit_forest_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_ensemble.fit_forest");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.scalar(std::size_t{0});
-}
-
-} // namespace parallel_ensemble
-
-namespace parallel_ensemble {
-
-/// The parameters of fit_isolation_forest (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_isolation_forest_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted IsolationForest (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices of this library's column.
-    detail::Pack pack() const { return detail::pack_fields<fit_isolation_forest_params>(*this, false, {{"estimator", &fit_isolation_forest_params::estimator}, {"devices", &fit_isolation_forest_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.
-/// Python: fit_isolation_forest(estimator, X, *, devices=(0,), sample_weight=None). Returns the number estimator.
-inline double fit_isolation_forest(const Input &X, const Input &sample_weight = Input(), const fit_isolation_forest_params &params = fit_isolation_forest_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_ensemble.fit_isolation_forest");  // found once per process
-    static const char *const names[] = {"X", "sample_weight"};
-    const Input arrays[] = {X, sample_weight};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.scalar(std::size_t{0});
-}
-
-} // namespace parallel_ensemble
-
-namespace parallel_ensemble {
-
-/// The parameters of score_isolation_forest (Python's names); a field left unset is not sent: the core's default applies.
-struct score_isolation_forest_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted IsolationForest (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices of this library's column.
-    std::optional<Value> method;  ///< str, default 'score_samples': The estimator method to run: 'score_samples', 'decision_function' or 'predict'.
-    detail::Pack pack() const { return detail::pack_fields<score_isolation_forest_params>(*this, false, {{"estimator", &score_isolation_forest_params::estimator}, {"devices", &score_isolation_forest_params::devices}, {"method", &score_isolation_forest_params::method}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns.
-/// Python: score_isolation_forest(estimator, X, *, devices=(0,), method='score_samples'). Returns the array value (entry [...]).
-inline AnyArray score_isolation_forest(const Input &X, const score_isolation_forest_params &params = score_isolation_forest_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_ensemble.score_isolation_forest");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_ensemble
-
-namespace parallel_ensemble {
-
-/// The parameters of fit_ordered_rmse (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_ordered_rmse_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted OrderedRMSE (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices of this library's column.
-    detail::Pack pack() const { return detail::pack_fields<fit_ordered_rmse_params>(*this, false, {{"estimator", &fit_ordered_rmse_params::estimator}, {"devices", &fit_ordered_rmse_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).
-/// Python: fit_ordered_rmse(estimator, X, y, *, permutation, devices=(0,), sample_weight=None). Returns the number estimator.
-inline double fit_ordered_rmse(const Input &X, const Input &y, const Input &permutation, const Input &sample_weight = Input(), const fit_ordered_rmse_params &params = fit_ordered_rmse_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_ensemble.fit_ordered_rmse");  // found once per process
-    static const char *const names[] = {"X", "y", "permutation", "sample_weight"};
-    const Input arrays[] = {X, y, permutation, sample_weight};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 4, values);
-    return answer.scalar(std::size_t{0});
-}
-
-} // namespace parallel_ensemble
-
-namespace parallel_ensemble {
-
-/// The parameters of fit_feature_freq (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_feature_freq_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted ExperimentalTwoLevelFeatureFreq (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices of this library's column.
-    detail::Pack pack() const { return detail::pack_fields<fit_feature_freq_params>(*this, false, {{"estimator", &fit_feature_freq_params::estimator}, {"devices", &fit_feature_freq_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.
-/// Python: fit_feature_freq(estimator, X, y, *, devices=(0,), sample_weight=None). Returns the number estimator.
-inline double fit_feature_freq(const Input &X, const Input &y, const Input &sample_weight = Input(), const fit_feature_freq_params &params = fit_feature_freq_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_ensemble.fit_feature_freq");  // found once per process
-    static const char *const names[] = {"X", "y", "sample_weight"};
-    const Input arrays[] = {X, y, sample_weight};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    return answer.scalar(std::size_t{0});
-}
-
-} // namespace parallel_ensemble
-
-namespace parallel_forecasting {
-
-/// The parameters of predict_arima (Python's names); a field left unset is not sent: the core's default applies.
-struct predict_arima_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted ARIMA (its state handle).
-    std::optional<Value> start;  ///< int, default 0: First index to predict (int(start)).
-    std::optional<Value> end;  ///< int or None, default None: Index to stop before; None means the fitted length. Must be greater than start.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices of this library's column.
-    std::optional<Value> series_per_shard;  ///< int, default 1: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-    detail::Pack pack() const { return detail::pack_fields<predict_arima_params>(*this, false, {{"estimator", &predict_arima_params::estimator}, {"start", &predict_arima_params::start}, {"end", &predict_arima_params::end}, {"devices", &predict_arima_params::devices}, {"series_per_shard", &predict_arima_params::series_per_shard}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.
-/// Python: predict_arima(estimator, start=0, end=None, *, exog=None, devices=(0,), series_per_shard=1). Returns the array value (F32 [...]).
-inline AnyArray predict_arima(const Input &exog = Input(), const predict_arima_params &params = predict_arima_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_forecasting.predict_arima");  // found once per process
-    static const char *const names[] = {"exog"};
-    const Input arrays[] = {exog};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_forecasting
-
-namespace parallel_forecasting {
-
-/// The parameters of forecast_arima (Python's names); a field left unset is not sent: the core's default applies.
-struct forecast_arima_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted ARIMA (its state handle).
-    std::optional<Value> steps;  ///< int, required: Forecast horizon, at least 1 (int(steps)).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices of this library's column.
-    std::optional<Value> series_per_shard;  ///< int, default 1: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-    detail::Pack pack() const { return detail::pack_fields<forecast_arima_params>(*this, false, {{"estimator", &forecast_arima_params::estimator}, {"steps", &forecast_arima_params::steps}, {"devices", &forecast_arima_params::devices}, {"series_per_shard", &forecast_arima_params::series_per_shard}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.
-/// Python: forecast_arima(estimator, steps, *, exog=None, devices=(0,), series_per_shard=1). Returns the array value (F32 [...]).
-inline AnyArray forecast_arima(const Input &exog = Input(), const forecast_arima_params &params = forecast_arima_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_forecasting.forecast_arima");  // found once per process
-    static const char *const names[] = {"exog"};
-    const Input arrays[] = {exog};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_forecasting
-
-namespace parallel_forecasting {
-
-/// The parameters of predict_exponential_smoothing (Python's names); a field left unset is not sent: the core's default applies.
-struct predict_exponential_smoothing_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted ExponentialSmoothing (its state handle).
-    std::optional<Value> start;  ///< int, required: First time index to predict, at least the fitted length (out of sample).
-    std::optional<Value> end;  ///< int, required: Index to stop before; greater than start.
-    std::optional<Value> index;  ///< int or None, default None: Return only this series (an index of the fitted batch).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices of this library's column.
-    std::optional<Value> series_per_shard;  ///< int, default 1: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-    detail::Pack pack() const { return detail::pack_fields<predict_exponential_smoothing_params>(*this, false, {{"estimator", &predict_exponential_smoothing_params::estimator}, {"start", &predict_exponential_smoothing_params::start}, {"end", &predict_exponential_smoothing_params::end}, {"index", &predict_exponential_smoothing_params::index}, {"devices", &predict_exponential_smoothing_params::devices}, {"series_per_shard", &predict_exponential_smoothing_params::series_per_shard}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index.
-/// Python: predict_exponential_smoothing(estimator, start, end, *, index=None, devices=(0,), series_per_shard=1). Returns the array value (F32 [...]).
-inline AnyArray predict_exponential_smoothing(const predict_exponential_smoothing_params &params = predict_exponential_smoothing_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_forecasting.predict_exponential_smoothing");  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_forecasting
-
-namespace parallel_forecasting {
-
-/// The parameters of forecast_exponential_smoothing (Python's names); a field left unset is not sent: the core's default applies.
-struct forecast_exponential_smoothing_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted ExponentialSmoothing (its state handle).
-    std::optional<Value> h;  ///< int, default 1: Forecast horizon, greater than 0.
-    std::optional<Value> index;  ///< int or None, default None: Return only this series (an index of the fitted batch).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices of this library's column.
-    std::optional<Value> series_per_shard;  ///< int, default 1: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-    detail::Pack pack() const { return detail::pack_fields<forecast_exponential_smoothing_params>(*this, false, {{"estimator", &forecast_exponential_smoothing_params::estimator}, {"h", &forecast_exponential_smoothing_params::h}, {"index", &forecast_exponential_smoothing_params::index}, {"devices", &forecast_exponential_smoothing_params::devices}, {"series_per_shard", &forecast_exponential_smoothing_params::series_per_shard}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.
-/// Python: forecast_exponential_smoothing(estimator, h=1, *, index=None, devices=(0,), series_per_shard=1). Returns the array value (F32 [...]).
-inline AnyArray forecast_exponential_smoothing(const forecast_exponential_smoothing_params &params = forecast_exponential_smoothing_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_forecasting.forecast_exponential_smoothing");  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_forecasting
-
-namespace parallel_gaussian_process {
-
-/// The parameters of fit_gaussian_process_classifier (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_gaussian_process_classifier_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted GaussianProcessClassifier (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices of this library's column.
-    detail::Pack pack() const { return detail::pack_fields<fit_gaussian_process_classifier_params>(*this, false, {{"estimator", &fit_gaussian_process_classifier_params::estimator}, {"devices", &fit_gaussian_process_classifier_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit.
-/// Python: fit_gaussian_process_classifier(estimator, X, y, *, devices=(0,)). Returns the number estimator.
-inline double fit_gaussian_process_classifier(const Input &X, const Input &y, const fit_gaussian_process_classifier_params &params = fit_gaussian_process_classifier_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_gaussian_process.fit_gaussian_process_classifier");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.scalar(std::size_t{0});
-}
-
-} // namespace parallel_gaussian_process
-
-namespace parallel_gaussian_process {
-
-/// The parameters of predict_gaussian_process_classifier (Python's names); a field left unset is not sent: the core's default applies.
-struct predict_gaussian_process_classifier_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted GaussianProcessClassifier made by name (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices of this library's column: row block r on device r mod len(devices).
-    std::optional<Value> method;  ///< str, default 'predict': 'predict' (class labels) or 'predict_proba' (class probabilities).
-    detail::Pack pack() const { return detail::pack_fields<predict_gaussian_process_classifier_params>(*this, false, {{"estimator", &predict_gaussian_process_classifier_params::estimator}, {"devices", &predict_gaussian_process_classifier_params::devices}, {"method", &predict_gaussian_process_classifier_params::method}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X).
-/// Python: predict_gaussian_process_classifier(estimator, X, *, devices=(0,), method='predict'). Returns the array value (entry [...]).
-inline AnyArray predict_gaussian_process_classifier(const Input &X, const predict_gaussian_process_classifier_params &params = predict_gaussian_process_classifier_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_gaussian_process.predict_gaussian_process_classifier");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_gaussian_process
-
-namespace parallel_graph {
-
-/// The parameters of fit_graph (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_graph_params {
-    std::optional<Value> estimator;  ///< estimator, required: An unfitted AgglomerativeClustering, SpectralClustering or UMAP (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices of this library's column.
-    detail::Pack pack() const { return detail::pack_fields<fit_graph_params>(*this, false, {{"estimator", &fit_graph_params::estimator}, {"devices", &fit_graph_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit.
-/// Python: fit_graph(estimator, X, *, devices=(0,)). Returns the number estimator.
-inline double fit_graph(const Input &X, const fit_graph_params &params = fit_graph_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_graph.fit_graph");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.scalar(std::size_t{0});
-}
-
-} // namespace parallel_graph
-
-namespace parallel_graph {
-
-/// The parameters of transform_umap (Python's names); a field left unset is not sent: the core's default applies.
-struct transform_umap_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted UMAP (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct GPU indices of this library's column.
-    detail::Pack pack() const { return detail::pack_fields<transform_umap_params>(*this, false, {{"estimator", &transform_umap_params::estimator}, {"devices", &transform_umap_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X).
-/// Python: transform_umap(estimator, X, *, devices=(0,)). Returns the array value (entry [...]).
-inline AnyArray transform_umap(const Input &X, const transform_umap_params &params = transform_umap_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_graph.transform_umap");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_graph
-
-namespace parallel_model_selection {
-
-/// The parameters of cross_val_score (Python's names); a field left unset is not sent: the core's default applies.
-struct cross_val_score_params {
-    std::optional<Value> estimator;  ///< estimator, required: The estimator made by name whose configuration each fold clones (its state handle). A RandomStream it names, at any depth, gives each fold's clone its own seeds, drawn in fold order before any device starts; the fits inside one fold of a meta-estimator or a search share that fold's seeds.
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, required: Distinct device indices (or (0,) on Metal); on the CPU library each index is an independent host worker.
-    std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int, or a splitter (its state handle). Precomputed folds have no value form in the C library.
-    std::optional<Value> scoring;  ///< str or estimator or None, default None: None (the estimator's own score), a scorer name, or a make_scorer specification (a state handle): each fold scored by model_selection.cross_val_score's fold scoring on its device.
-    std::optional<Value> error_score;  ///< str or float or int or bool, default 'raise': 'raise' raises a failed fit or score; a number is the score of a fold whose fit or score failed (with scikit-learn's warnings); when every fit fails a ValueError is raised.
-    detail::Pack pack() const { return detail::pack_fields<cross_val_score_params>(*this, false, {{"estimator", &cross_val_score_params::estimator}, {"devices", &cross_val_score_params::devices}, {"cv", &cross_val_score_params::cv}, {"scoring", &cross_val_score_params::scoring}, {"error_score", &cross_val_score_params::error_score}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device.
-/// Python: cross_val_score(estimator, X, y, *, devices, cv=None, scoring=None, groups=None, error_score='raise'). Returns the array scores (F64 [...]).
-inline AnyArray cross_val_score(const Input &X, const Input &y, const Input &groups = Input(), const cross_val_score_params &params = cross_val_score_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_model_selection.cross_val_score");  // found once per process
-    static const char *const names[] = {"X", "y", "groups"};
-    const Input arrays[] = {X, y, groups};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_model_selection
-
-namespace parallel_preprocessing {
-
-/// The parameters of fit_scaler (Python's names); a field left unset is not sent: the core's default applies.
-struct fit_scaler_params {
-    std::optional<Value> estimator;  ///< estimator, required: A StandardScaler or MinMaxScaler made by name (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices: column block r on device r mod len(devices) (the CPU library runs each on a host worker).
-    std::optional<Value> columns_per_shard;  ///< int, default 16: Number of columns in each block.
-    detail::Pack pack() const { return detail::pack_fields<fit_scaler_params>(*this, false, {{"estimator", &fit_scaler_params::estimator}, {"devices", &fit_scaler_params::devices}, {"columns_per_shard", &fit_scaler_params::columns_per_shard}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit.
-/// Python: fit_scaler(estimator, X, *, devices=(0,), columns_per_shard=16, sample_weight=None). Returns the number estimator.
-inline double fit_scaler(const Input &X, const Input &sample_weight = Input(), const fit_scaler_params &params = fit_scaler_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_preprocessing.fit_scaler");  // found once per process
-    static const char *const names[] = {"X", "sample_weight"};
-    const Input arrays[] = {X, sample_weight};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.scalar(std::size_t{0});
-}
-
-} // namespace parallel_preprocessing
-
-namespace parallel_preprocessing {
-
-/// The parameters of transform_scaler (Python's names); a field left unset is not sent: the core's default applies.
-struct transform_scaler_params {
-    std::optional<Value> estimator;  ///< estimator, required: A fitted StandardScaler or MinMaxScaler made by name (its state handle).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers, default (0,): Distinct device indices: row block r on device r mod len(devices).
-    std::optional<Value> columns_per_shard;  ///< int, default 16: Accepted for compatibility; the work is split by rows, and every element's answer is the same either way.
-    std::optional<Value> inverse;  ///< bool, default False: Run inverse_transform instead of transform.
-    detail::Pack pack() const { return detail::pack_fields<transform_scaler_params>(*this, false, {{"estimator", &transform_scaler_params::estimator}, {"devices", &transform_scaler_params::devices}, {"columns_per_shard", &transform_scaler_params::columns_per_shard}, {"inverse", &transform_scaler_params::inverse}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).
-/// Python: transform_scaler(estimator, X, *, devices=(0,), columns_per_shard=16, inverse=False). Returns the array value (F32 [...]).
-inline AnyArray transform_scaler(const Input &X, const transform_scaler_params &params = transform_scaler_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_preprocessing.transform_scaler");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-} // namespace parallel_preprocessing
-
 namespace parallel_training {
 
 /// The parameters of ordered_sum_gradients (Python's names); a field left unset is not sent: the core's default applies.
@@ -10497,140 +9759,6 @@ inline Outputs cvar_efficient_frontier(const Input &returns, const Input &mu, co
 } // namespace portfolio
 
 
-/// The parameters of f_classif (Python's names); a field left unset is not sent: the core's default applies.
-struct f_classif_params {
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<f_classif_params>(*this, false, {{"device", &f_classif_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
-/// Python: f_classif(X, y, *, device=None). Returns the outputs by name: f_statistic (array), p_values (array).
-inline Outputs f_classif(const Input &X, const Input &y, const f_classif_params &params = f_classif_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("f_classif");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-
-
-/// The parameters of chi2 (Python's names); a field left unset is not sent: the core's default applies.
-struct chi2_params {
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<chi2_params>(*this, false, {{"device", &chi2_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
-/// Python: chi2(X, y, *, device=None). Returns the outputs by name: chi2 (array), p_values (array).
-inline Outputs chi2(const Input &X, const Input &y, const chi2_params &params = chi2_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("chi2");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-
-
-/// The parameters of f_regression (Python's names); a field left unset is not sent: the core's default applies.
-struct f_regression_params {
-    std::optional<Value> center;  ///< bool, default True: Center X and y before computing the correlation (any value, by its truth).
-    std::optional<Value> force_finite;  ///< bool, default True: Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<f_regression_params>(*this, false, {{"center", &f_regression_params::center}, {"force_finite", &f_regression_params::force_finite}, {"device", &f_regression_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
-/// Python: f_regression(X, y, *, center=True, force_finite=True, device=None). Returns the outputs by name: f_statistic (array), p_values (array).
-inline Outputs f_regression(const Input &X, const Input &y, const f_regression_params &params = f_regression_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("f_regression");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-
-
-/// The parameters of r_regression (Python's names); a field left unset is not sent: the core's default applies.
-struct r_regression_params {
-    std::optional<Value> center;  ///< bool, default True: Center X and y before computing the correlation.
-    std::optional<Value> force_finite;  ///< bool, default True: A constant feature or target gives a correlation of 0; with False it gives NaN.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<r_regression_params>(*this, false, {{"center", &r_regression_params::center}, {"force_finite", &r_regression_params::force_finite}, {"device", &r_regression_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
-/// Python: r_regression(X, y, *, center=True, force_finite=True, device=None). Returns the array correlation (F32 [d]).
-inline AnyArray r_regression(const Input &X, const Input &y, const r_regression_params &params = r_regression_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("r_regression");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
-}
-
-
-
-/// The parameters of mutual_info_classif (Python's names); a field left unset is not sent: the core's default applies.
-struct mutual_info_classif_params {
-    std::optional<Value> discrete_features;  ///< str or bool or array or list of numbers, default 'auto': 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries).
-    std::optional<Value> n_neighbors;  ///< int or float or bool, default 3: Number of neighbors of the continuous estimator, 1 to 32 (int() of the value).
-    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility (X is never modified).
-    std::optional<Value> random_state;  ///< int or float or bool or None or estimator, default None: Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility (every core of the device is used).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<mutual_info_classif_params>(*this, false, {{"discrete_features", &mutual_info_classif_params::discrete_features}, {"n_neighbors", &mutual_info_classif_params::n_neighbors}, {"copy", &mutual_info_classif_params::copy}, {"random_state", &mutual_info_classif_params::random_state}, {"n_jobs", &mutual_info_classif_params::n_jobs}, {"device", &mutual_info_classif_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
-/// Python: mutual_info_classif(X, y, *, discrete_features='auto', n_neighbors=3, copy=True, random_state=None, n_jobs=None, device=None). Returns the array mi (F32 [d]).
-inline AnyArray mutual_info_classif(const Input &X, const Input &y, const mutual_info_classif_params &params = mutual_info_classif_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("mutual_info_classif");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
-}
-
-
-
-/// The parameters of mutual_info_regression (Python's names); a field left unset is not sent: the core's default applies.
-struct mutual_info_regression_params {
-    std::optional<Value> discrete_features;  ///< str or bool or array or list of numbers, default 'auto': 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries).
-    std::optional<Value> n_neighbors;  ///< int or float or bool, default 3: Number of neighbors, 1 to 32 (int() of the value).
-    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility (X is never modified).
-    std::optional<Value> random_state;  ///< int or float or bool or None or estimator, default None: Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<mutual_info_regression_params>(*this, false, {{"discrete_features", &mutual_info_regression_params::discrete_features}, {"n_neighbors", &mutual_info_regression_params::n_neighbors}, {"copy", &mutual_info_regression_params::copy}, {"random_state", &mutual_info_regression_params::random_state}, {"n_jobs", &mutual_info_regression_params::n_jobs}, {"device", &mutual_info_regression_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
-/// Python: mutual_info_regression(X, y, *, discrete_features='auto', n_neighbors=3, copy=True, random_state=None, n_jobs=None, device=None). Returns the array mi (F32 [d]).
-inline AnyArray mutual_info_regression(const Input &X, const Input &y, const mutual_info_regression_params &params = mutual_info_regression_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("mutual_info_regression");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
-}
-
-
-
 /// The parameters of rankdata (Python's names); a field left unset is not sent: the core's default applies.
 struct rankdata_params {
     std::optional<Value> method;  ///< str, default 'average': How tied values are ranked: 'average', 'min', 'max', 'dense' or 'ordinal'.
@@ -10682,6 +9810,261 @@ inline Outputs rank_genes_groups(const Input &X, const Input &groupby, const ran
 }
 
 
+namespace preprocessing {
+
+/// The parameters of scale (Python's names); a field left unset is not sent: the core's default applies.
+struct scale_params {
+    std::optional<Value> axis;  ///< int, default 0: 0: standardize each feature. Another axis is refused (scale the transpose instead).
+    std::optional<Value> with_mean;  ///< bool, default True: Center the data before scaling.
+    std::optional<Value> with_std;  ///< bool, default True: Scale the data to unit variance.
+    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<scale_params>(*this, false, {{"axis", &scale_params::axis}, {"with_mean", &scale_params::with_mean}, {"with_std", &scale_params::with_std}, {"copy", &scale_params::copy}, {"device", &scale_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale), float32. The body of StandardScaler().fit_transform(X).
+/// Python: scale(X, *, axis=0, with_mean=True, with_std=True, copy=True, device=None). Returns the array X_tr (F32 [n,d]).
+inline AnyArray scale(const Input &X, const scale_params &params = scale_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("preprocessing.scale");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace preprocessing
+
+namespace preprocessing {
+
+/// The parameters of minmax_scale (Python's names); a field left unset is not sent: the core's default applies.
+struct minmax_scale_params {
+    std::optional<Value> feature_range;  ///< tuple of numbers or list of numbers or array, default (0.0, 1.0): (min, max) of the transformed data; MinMaxScaler refuses min >= max.
+    std::optional<Value> axis;  ///< int, default 0: 0: scale each feature. Another axis is refused (scale the transpose instead).
+    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<minmax_scale_params>(*this, false, {{"feature_range", &minmax_scale_params::feature_range}, {"axis", &minmax_scale_params::axis}, {"copy", &minmax_scale_params::copy}, {"device", &minmax_scale_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Scale each feature to the range feature_range (scikit-learn's minmax_scale), float32. The body of MinMaxScaler(feature_range).fit_transform(X).
+/// Python: minmax_scale(X, feature_range=(0.0, 1.0), *, axis=0, copy=True, device=None). Returns the array X_tr (F32 [n,d]).
+inline AnyArray minmax_scale(const Input &X, const minmax_scale_params &params = minmax_scale_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("preprocessing.minmax_scale");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace preprocessing
+
+namespace preprocessing {
+
+/// The parameters of maxabs_scale (Python's names); a field left unset is not sent: the core's default applies.
+struct maxabs_scale_params {
+    std::optional<Value> axis;  ///< int, default 0: 0: scale each feature. Another axis is refused (scale the transpose instead).
+    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<maxabs_scale_params>(*this, false, {{"axis", &maxabs_scale_params::axis}, {"copy", &maxabs_scale_params::copy}, {"device", &maxabs_scale_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Scale each feature by its maximum absolute value (scikit-learn's maxabs_scale), float32. The body of MaxAbsScaler().fit_transform(X).
+/// Python: maxabs_scale(X, *, axis=0, copy=True, device=None). Returns the array X_tr (F32 [n,d]).
+inline AnyArray maxabs_scale(const Input &X, const maxabs_scale_params &params = maxabs_scale_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("preprocessing.maxabs_scale");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace preprocessing
+
+namespace preprocessing {
+
+/// The parameters of robust_scale (Python's names); a field left unset is not sent: the core's default applies.
+struct robust_scale_params {
+    std::optional<Value> axis;  ///< int, default 0: 0: scale each feature. Another axis is refused (scale the transpose instead).
+    std::optional<Value> with_centering;  ///< bool, default True: Subtract the median before scaling.
+    std::optional<Value> with_scaling;  ///< bool, default True: Divide by the interquantile range.
+    std::optional<Value> quantile_range;  ///< tuple of numbers or list of numbers or array, default (25.0, 75.0): (q_min, q_max) percentiles, with 0 <= q_min <= q_max <= 100 (RobustScaler refuses others).
+    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
+    std::optional<Value> unit_variance;  ///< bool, default False: Also divide by norm.ppf(q_max) - norm.ppf(q_min), so normally distributed data ends with unit variance.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<robust_scale_params>(*this, false, {{"axis", &robust_scale_params::axis}, {"with_centering", &robust_scale_params::with_centering}, {"with_scaling", &robust_scale_params::with_scaling}, {"quantile_range", &robust_scale_params::quantile_range}, {"copy", &robust_scale_params::copy}, {"unit_variance", &robust_scale_params::unit_variance}, {"device", &robust_scale_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Scale each feature by its median and interquantile range (scikit-learn's robust_scale), float32. The body of RobustScaler(...).fit_transform(X).
+/// Python: robust_scale(X, *, axis=0, with_centering=True, with_scaling=True, quantile_range=(25.0, 75.0), copy=True, unit_variance=False, device=None). Returns the array X_tr (F32 [n,d]).
+inline AnyArray robust_scale(const Input &X, const robust_scale_params &params = robust_scale_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("preprocessing.robust_scale");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace preprocessing
+
+namespace preprocessing {
+
+/// The parameters of normalize (Python's names); a field left unset is not sent: the core's default applies.
+struct normalize_params {
+    std::optional<Value> norm;  ///< str, default 'l2': The norm each sample is divided by: 'l1', 'l2' or 'max'.
+    std::optional<Value> axis;  ///< int, default 1: 1: normalize each sample. Another axis is refused (normalize the transpose instead).
+    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
+    std::optional<Value> return_norm;  ///< bool, default False: False only: the norms are not returned (True is refused).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<normalize_params>(*this, false, {{"norm", &normalize_params::norm}, {"axis", &normalize_params::axis}, {"copy", &normalize_params::copy}, {"return_norm", &normalize_params::return_norm}, {"device", &normalize_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
+/// Python: normalize(X, norm='l2', *, axis=1, copy=True, return_norm=False, device=None). Returns the array X_tr (F32 [n,d]).
+inline AnyArray normalize(const Input &X, const normalize_params &params = normalize_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("preprocessing.normalize");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace preprocessing
+
+namespace preprocessing {
+
+/// The parameters of binarize (Python's names); a field left unset is not sent: the core's default applies.
+struct binarize_params {
+    std::optional<Value> threshold;  ///< float, default 0.0: Values above it become 1, the others 0.
+    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<binarize_params>(*this, false, {{"threshold", &binarize_params::threshold}, {"copy", &binarize_params::copy}, {"device", &binarize_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Set each value to 1 above threshold and 0 otherwise (scikit-learn's binarize), float32. The body of Binarizer(threshold=threshold).fit_transform(X).
+/// Python: binarize(X, *, threshold=0.0, copy=True, device=None). Returns the array X_tr (F32 [n,d]).
+inline AnyArray binarize(const Input &X, const binarize_params &params = binarize_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("preprocessing.binarize");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace preprocessing
+
+namespace preprocessing {
+
+/// The parameters of power_transform (Python's names); a field left unset is not sent: the core's default applies.
+struct power_transform_params {
+    std::optional<Value> method;  ///< str, default 'yeo-johnson': 'yeo-johnson' (any values) or 'box-cox' (strictly positive values).
+    std::optional<Value> standardize;  ///< bool, default True: Give the transformed features zero mean and unit variance.
+    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<power_transform_params>(*this, false, {{"method", &power_transform_params::method}, {"standardize", &power_transform_params::standardize}, {"copy", &power_transform_params::copy}, {"device", &power_transform_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Map each feature towards a normal distribution with a Yeo-Johnson or Box-Cox power transform (scikit-learn's power_transform), float32. The body of PowerTransformer(method, standardize).fit_transform(X).
+/// Python: power_transform(X, method='yeo-johnson', *, standardize=True, copy=True, device=None). Returns the array X_tr (F32 [n,d]).
+inline AnyArray power_transform(const Input &X, const power_transform_params &params = power_transform_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("preprocessing.power_transform");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace preprocessing
+
+namespace preprocessing {
+
+/// The parameters of quantile_transform (Python's names); a field left unset is not sent: the core's default applies.
+struct quantile_transform_params {
+    std::optional<Value> axis;  ///< int, default 0: 0: map each feature. Another axis is refused (transform the transpose instead).
+    std::optional<Value> n_quantiles;  ///< int, default 1000: Number of quantiles (capped at the number of rows, as scikit-learn caps it).
+    std::optional<Value> output_distribution;  ///< str, default 'uniform': 'uniform' or 'normal'.
+    std::optional<Value> ignore_implicit_zeros;  ///< bool, default False: Only for sparse X in scikit-learn; passed to QuantileTransformer, which reads it for dense X as scikit-learn does (no effect).
+    std::optional<Value> subsample;  ///< int or None, default 100000: Rows drawn to estimate the quantiles when X has more; None uses every row.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the row draw when X has more rows than subsample; None is a fixed seed, so a call gives the same result on every run (scikit-learn draws a new one). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<quantile_transform_params>(*this, false, {{"axis", &quantile_transform_params::axis}, {"n_quantiles", &quantile_transform_params::n_quantiles}, {"output_distribution", &quantile_transform_params::output_distribution}, {"ignore_implicit_zeros", &quantile_transform_params::ignore_implicit_zeros}, {"subsample", &quantile_transform_params::subsample}, {"random_state", &quantile_transform_params::random_state}, {"copy", &quantile_transform_params::copy}, {"device", &quantile_transform_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform), float32. The body of QuantileTransformer(...).fit_transform(X).
+/// Python: quantile_transform(X, *, axis=0, n_quantiles=1000, output_distribution='uniform', ignore_implicit_zeros=False, subsample=100000, random_state=None, copy=True, device=None). Returns the array X_tr (F32 [n,d]).
+inline AnyArray quantile_transform(const Input &X, const quantile_transform_params &params = quantile_transform_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("preprocessing.quantile_transform");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace preprocessing
+
+namespace preprocessing {
+
+/// The parameters of label_binarize (Python's names); a field left unset is not sent: the core's default applies.
+struct label_binarize_params {
+    std::optional<Value> neg_label;  ///< int, default 0: The value of the other entries; must be below pos_label.
+    std::optional<Value> pos_label;  ///< int, default 1: The value where a row's label is the column's class.
+    std::optional<Value> sparse_output;  ///< bool, default False: False only: the result is a dense int32 array.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<label_binarize_params>(*this, false, {{"neg_label", &label_binarize_params::neg_label}, {"pos_label", &label_binarize_params::pos_label}, {"sparse_output", &label_binarize_params::sparse_output}, {"device", &label_binarize_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels).
+/// Python: label_binarize(y, *, classes, neg_label=0, pos_label=1, sparse_output=False, device=None). Returns the array Y (I32 [...]).
+inline AnyArray label_binarize(const Input &y, const Input &classes, const label_binarize_params &params = label_binarize_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("preprocessing.label_binarize");  // found once per process
+    static const char *const names[] = {"y", "classes"};
+    const Input arrays[] = {y, classes};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace preprocessing
+
+namespace preprocessing {
+
+/// The parameters of add_dummy_feature (Python's names); a field left unset is not sent: the core's default applies.
+struct add_dummy_feature_params {
+    std::optional<Value> value;  ///< float, default 1.0: The value of the added first column.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<add_dummy_feature_params>(*this, false, {{"value", &add_dummy_feature_params::value}, {"device", &add_dummy_feature_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1).
+/// Python: add_dummy_feature(X, value=1.0, *, device=None). Returns the array X (F32 [...]).
+inline AnyArray add_dummy_feature(const Input &X, const add_dummy_feature_params &params = add_dummy_feature_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("preprocessing.add_dummy_feature");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace preprocessing
+
 namespace verification {
 
 /// The parameters of recipe (Python's names); a field left unset is not sent: the core's default applies.
@@ -10723,11 +10106,12 @@ struct bootstrap_params {
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> paired;  ///< bool, default True: False with two arrays in data (x, y) runs the unpaired bootstrap (its statistic must be the name 'diff_means'); one array ignores it, as in Python.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<bootstrap_params>(*this, false, {{"statistic", &bootstrap_params::statistic}, {"n_resamples", &bootstrap_params::n_resamples}, {"confidence_level", &bootstrap_params::confidence_level}, {"method", &bootstrap_params::method}, {"alternative", &bootstrap_params::alternative}, {"random_state", &bootstrap_params::random_state}, {"q_or_prop", &bootstrap_params::q_or_prop}, {"r_first", &bootstrap_params::r_first}, {"numeric_mode", &bootstrap_params::numeric_mode}, {"paired", &bootstrap_params::paired}, {"device", &bootstrap_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread the replicates over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it.
+    detail::Pack pack() const { return detail::pack_fields<bootstrap_params>(*this, false, {{"statistic", &bootstrap_params::statistic}, {"n_resamples", &bootstrap_params::n_resamples}, {"confidence_level", &bootstrap_params::confidence_level}, {"method", &bootstrap_params::method}, {"alternative", &bootstrap_params::alternative}, {"random_state", &bootstrap_params::random_state}, {"q_or_prop", &bootstrap_params::q_or_prop}, {"r_first", &bootstrap_params::r_first}, {"numeric_mode", &bootstrap_params::numeric_mode}, {"paired", &bootstrap_params::paired}, {"device", &bootstrap_params::device}, {"devices", &bootstrap_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
-/// Python: bootstrap(data, statistic='mean', n_resamples=9999, confidence_level=0.95, method='percentile', alternative='two-sided', random_state=0, q_or_prop=0.5, r_first=0, numeric_mode=None, paired=True, *, device=None). Returns the outputs by name: point_estimate (scalar), distribution (array), sorted_distribution (array), standard_error (scalar), confidence_interval (array), order_low (scalar), order_high (scalar).
+/// Python: bootstrap(data, statistic='mean', n_resamples=9999, confidence_level=0.95, method='percentile', alternative='two-sided', random_state=0, q_or_prop=0.5, r_first=0, numeric_mode=None, paired=True, *, device=None, devices=None). Returns the outputs by name: point_estimate (scalar), distribution (array), sorted_distribution (array), standard_error (scalar), confidence_interval (array), order_low (scalar), order_high (scalar).
 inline Outputs bootstrap(const std::vector<Input> &data, const bootstrap_params &params = bootstrap_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("resample.bootstrap");  // found once per process
     std::vector<const char *> names;
@@ -10761,11 +10145,12 @@ struct permutation_test_params {
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> permutation_type;  ///< str, default 'independent': 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<permutation_test_params>(*this, false, {{"statistic", &permutation_test_params::statistic}, {"n_resamples", &permutation_test_params::n_resamples}, {"alternative", &permutation_test_params::alternative}, {"random_state", &permutation_test_params::random_state}, {"r_first", &permutation_test_params::r_first}, {"numeric_mode", &permutation_test_params::numeric_mode}, {"permutation_type", &permutation_test_params::permutation_type}, {"device", &permutation_test_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread the permutations over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it.
+    detail::Pack pack() const { return detail::pack_fields<permutation_test_params>(*this, false, {{"statistic", &permutation_test_params::statistic}, {"n_resamples", &permutation_test_params::n_resamples}, {"alternative", &permutation_test_params::alternative}, {"random_state", &permutation_test_params::random_state}, {"r_first", &permutation_test_params::r_first}, {"numeric_mode", &permutation_test_params::numeric_mode}, {"permutation_type", &permutation_test_params::permutation_type}, {"device", &permutation_test_params::device}, {"devices", &permutation_test_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
-/// Python: permutation_test(x, y=None, statistic='diff_means', n_resamples=9999, alternative='two-sided', random_state=0, r_first=0, numeric_mode=None, permutation_type='independent', *, device=None). Returns the outputs by name: statistic (scalar), null_distribution (array), pvalue (scalar), count_less (scalar), count_greater (scalar).
+/// Python: permutation_test(x, y=None, statistic='diff_means', n_resamples=9999, alternative='two-sided', random_state=0, r_first=0, numeric_mode=None, permutation_type='independent', *, device=None, devices=None). Returns the outputs by name: statistic (scalar), null_distribution (array), pvalue (scalar), count_less (scalar), count_greater (scalar).
 inline Outputs permutation_test(const Input &x, const Input &y = Input(), const permutation_test_params &params = permutation_test_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("resample.permutation_test");  // found once per process
     static const char *const names[] = {"x", "y"};
@@ -10790,11 +10175,12 @@ struct monte_carlo_integrate_params {
     std::optional<Value> i_first;  ///< int, default 0: Index of the first draw.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<monte_carlo_integrate_params>(*this, false, {{"integrand", &monte_carlo_integrate_params::integrand}, {"lower", &monte_carlo_integrate_params::lower}, {"upper", &monte_carlo_integrate_params::upper}, {"n_samples", &monte_carlo_integrate_params::n_samples}, {"random_state", &monte_carlo_integrate_params::random_state}, {"i_first", &monte_carlo_integrate_params::i_first}, {"numeric_mode", &monte_carlo_integrate_params::numeric_mode}, {"device", &monte_carlo_integrate_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread the samples over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it.
+    detail::Pack pack() const { return detail::pack_fields<monte_carlo_integrate_params>(*this, false, {{"integrand", &monte_carlo_integrate_params::integrand}, {"lower", &monte_carlo_integrate_params::lower}, {"upper", &monte_carlo_integrate_params::upper}, {"n_samples", &monte_carlo_integrate_params::n_samples}, {"random_state", &monte_carlo_integrate_params::random_state}, {"i_first", &monte_carlo_integrate_params::i_first}, {"numeric_mode", &monte_carlo_integrate_params::numeric_mode}, {"device", &monte_carlo_integrate_params::device}, {"devices", &monte_carlo_integrate_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
-/// Python: monte_carlo_integrate(integrand, lower, upper, n_samples, random_state=0, i_first=0, numeric_mode=None, *, device=None). Returns the outputs by name: integral (scalar), mean (scalar), volume (scalar), closed_form (scalar).
+/// Python: monte_carlo_integrate(integrand, lower, upper, n_samples, random_state=0, i_first=0, numeric_mode=None, *, device=None, devices=None). Returns the outputs by name: integral (scalar), mean (scalar), volume (scalar), closed_form (scalar).
 inline Outputs monte_carlo_integrate(const monte_carlo_integrate_params &params = monte_carlo_integrate_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("resample.monte_carlo_integrate");  // found once per process
     detail::Pack values = params.pack();
@@ -11185,6 +10571,18 @@ inline AnyArray array_astype(const Input &a, const array_astype_params &params =
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
     return answer.take(0);
+}
+
+
+
+/// The placement record of the multi-device work since the last call, then cleared: the device lists of the plans that estimators given devices ran under, and the number of distinct devices that received work. A run spread over two GPUs reports two.
+/// Python: device_plan_log(). Returns the outputs by name: plan_sizes (data), plan_devices (data), ranks (data).
+inline Outputs device_plan_log(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("device_plan_log");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
 }
 
 

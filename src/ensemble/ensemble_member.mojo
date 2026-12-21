@@ -269,6 +269,8 @@ from core.member_abi import (
     MEMBER_Y_UNTESTED, MEMBER_Y_COLUMNS, member_publish, member_call_from_spans, member_unsupported,
     MEMBER_BLOCK_FEATURE_IMPORTANCES,  # a batched Bagging's estimators_ assignment (`_set_bag_batched`)
 )
+# w520-s2: OneVsRestClassifier / MultiOutput*.partial_fit (`_partial_fit_units`)
+from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GP, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_XNEIGHBORS,
@@ -2269,7 +2271,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV20", 20, "meta", _CHUNK, _INDEX_SPAN]  # V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV21", 21, "meta", _CHUNK, _INDEX_SPAN]  # V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -2548,6 +2550,14 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
             # lane w24-audit: BaggingClassifier.decision_function when its base has one (scikit-learn's
             # `available_if(_estimator_has("decision_function"))`; `_predict_bag`)
             mask |= MEMBER_CAN_DECISION
+        if kind == META_OVR and (base & MEMBER_CAN_DECISION) != 0:
+            # w520-s2 (scikit-learn's OneVsRestClassifier.decision_function, available when the base has one): each
+            # unit's decision column (`_predict_ovr`)
+            mask |= MEMBER_CAN_DECISION
+        if (kind == META_OVR or _multi_kind(kind)) and (base & MEMBER_CAN_PARTIAL_FIT) != 0:
+            # w520-s2 (scikit-learn's OneVsRestClassifier / MultiOutput*.partial_fit, available when the base has
+            # one): one more batch for every unit (`_partial_fit_units`)
+            mask |= MEMBER_CAN_PARTIAL_FIT
         if kind == META_OVR and ((base & MEMBER_CAN_PREDICT) == 0
                                  or (base & (MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) == 0):
             # THE FIT ROUTE IS THE MEMBER'S (wave 4i): a fit admission takes a base with a native fit
@@ -2635,7 +2645,8 @@ comptime _UNION = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROB
     | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_BORROWS_FIT
     | MEMBER_GIL_FREE | MEMBER_GIL_DOOR | MEMBER_CAN_SCORE | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_SCOPE
     | MEMBER_CAN_TRANSFORM | MEMBER_READS_Y_GIVEN | MEMBER_CAN_STEPS | MEMBER_CAN_ROW_INDEX
-    | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_SCORE_SAMPLES)
+    | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_SCORE_SAMPLES
+    | MEMBER_CAN_PARTIAL_FIT)  # w520-s2: OneVsRest / MultiOutput partial_fit
 
 
 def _set_word(mask: Int) -> UInt8:
@@ -4222,6 +4233,11 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     calibrators. A failing fit raises the first failing fold's words in
     fold order (GaussianProcessClassifier's one-class words with the label
     suffix its fit door adds, `_cal_fit_words`)."""
+    if call[].weights.rows > 0:
+        # lane w520-s1: scikit-learn's fit(X, y, sample_weight=None) takes the keyword; the weighted fold fits and
+        # weighted calibrators are not implemented, so a given weight is refused, never ignored
+        raise Error("NotImplementedError: mojolearn CalibratedClassifierCV: sample_weight is not implemented; fit "
+            + "without it (each fold's classifier and calibrators are fitted unweighted)")
     var k = call[].classes
     if k < 2:
         raise Error("y has fewer than 2 classes")
@@ -6218,6 +6234,111 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].classes = 0
 
 
+def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
+    """w520-s2 (scikit-learn 1.9.1 sklearn/multiclass.py OneVsRestClassifier.partial_fit and sklearn/multioutput.py
+    _MultiOutputEstimator.partial_fit): one more batch for every unit, each unit the base's own MEMBER_OP_PARTIAL_FIT
+    over its state, kept between calls. The first call (an unfitted state) makes the units from the base plan, new and
+    unfitted (`_expand`, `member_new`): OneVsRest one per class (one for two classes), MultiOutput one per output.
+    Every call hands unit u its target: OneVsRest the indicator codes of class u (`xt_indicator_codes`, the fit's
+    native indicator; for two classes the codes themselves), MultiOutput column u of y (each output's class count for
+    a classifier, `call.class_counts`, or `call.classes` for one output). The first call's class count (OneVsRest) or
+    output count is kept and a later batch of another is refused in words. sample_weight goes to every unit of a
+    MultiOutput (OneVsRest takes none, as its fit). A driver loop over the units; one column gather per output (a
+    parallel pass), nothing per row beyond it. Bits: each unit's are its own partial_fit's."""
+    var name = _name(slot[].kind)
+    var kind = slot[].kind
+    if len(slot[].base_masks) == 0 or (slot[].base_masks[0] & MEMBER_CAN_PARTIAL_FIT) == 0:
+        raise Error("AttributeError: This '" + name + "' has no attribute 'partial_fit'")
+    if not call[].x.dense_host(MEMBER_F32):
+        raise Error("TypeError: a " + name + " member reads X as dense host float32 rows")
+    var n = call[].x.rows
+    var classifier = _classifier_kind(kind)
+    var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
+    var outputs = call[].y.cols if call[].y.given() else 0
+    if not call[].y.dense_host(y_dtype) or call[].y.rows != n or outputs < 1:
+        raise Error("TypeError: a " + name + " member reads y as dense host rows of "
+                    + (String("int32 class codes") if classifier else String("float32 targets")))
+    if kind == META_OVR and outputs != 1:
+        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", " + String(outputs)
+                    + ") instead.")
+    if call[].weights.given() and kind == META_OVR:
+        raise Error("TypeError: a " + name + " member's partial_fit takes no sample weights")
+    var k = call[].classes
+    var units = outputs
+    var counts = List[Int](length=outputs, fill=0)
+    if kind == META_OVR:
+        if k < 2:
+            raise Error("ValueError: OneVsRestClassifier.partial_fit needs at least two classes: pass classes= on "
+                        + "the first call")
+        if slot[].fitted and k != slot[].classes:
+            raise Error("ValueError: Mini-batch contains " + String(k) + " classes where the first partial_fit had "
+                        + String(slot[].classes))
+        units = 1 if k == 2 else k
+    elif classifier:
+        if call[].class_counts != 0:
+            var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
+            for j in range(outputs):  # small-loop(the outputs' class counts)
+                counts[j] = given[j]
+        elif outputs == 1:
+            counts[0] = k
+        for j in range(outputs):  # small-loop(the outputs' class counts)
+            if counts[j] < 1:
+                raise Error("member ABI: a MultiOutputClassifier member needs each output's class count at "
+                            + "partial_fit")
+    if slot[].fitted and len(slot[].states) != units:
+        raise Error("ValueError: " + name + ".partial_fit was given " + String(units) + " outputs where the first "
+                    + "call had " + String(len(slot[].states)))
+    if not slot[].fitted:
+        _drop_states(slot)
+        _expand(slot, units)
+        slot[].states = List[Int](length=units, fill=0)
+        for u in range(units):  # driver-loop: over the units (one new unfitted state each)
+            var made = member_new(slot[].plans[u])
+            slot[].states[u] = made.state
+    # the targets: OneVsRest's indicators (k > 2) or MultiOutput's columns (several outputs), allocated once
+    var y = call[].y.data
+    var targets = List[List[Int32]]()
+    if kind == META_OVR and k > 2:
+        for j in range(k):  # driver-loop: over the classes (one native indicator each)
+            var yj = List[Int32](length=max(n, 1), fill=Int32(0))
+            _ = xt_indicator_codes(slot[].glue, y, Int(yj.unsafe_ptr()), 0, n, j)
+            targets.append(yj^)
+    elif kind != META_OVR and outputs > 1:
+        var columns = List[Int](length=outputs, fill=0)
+        for j in range(outputs):  # driver-loop: over the outputs (their target columns, allocated once)
+            targets.append(List[Int32](length=max(n, 1), fill=Int32(0)))
+            columns[j] = Int(targets[j].unsafe_ptr())
+        var columns_at = Int(columns.unsafe_ptr())
+
+        def _column(j: Int) {imm columns_at, imm y, imm n, imm outputs}:
+            var dst = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=columns_at)[j])
+            var src = _I32P(unsafe_from_address=y)
+            for i in range(n):
+                dst[i] = src[i * outputs + j]  # 4-byte words of either element type, as bits
+
+        host_parallelize(_column, outputs)
+        _ = len(columns)
+    for u in range(units):  # driver-loop: over the units (one PARTIAL_FIT each)
+        var unit = member_call_of(slot[].plans[u], slot[].states[u])
+        unit.x = call[].x
+        var target = y if len(targets) == 0 else Int(targets[u].unsafe_ptr())
+        unit.y = MemberMatrix(target, n, 1, y_dtype)
+        unit.classes = 2 if kind == META_OVR else (counts[u] if classifier else 0)
+        if call[].weights.given():
+            unit.weights = call[].weights
+        _ = member_call(slot[].plans[u].member, MEMBER_OP_PARTIAL_FIT, unit)
+    _ = len(targets)  # read by the units' partial fits through their addresses
+    slot[].features = call[].x.cols
+    if kind == META_OVR:
+        slot[].classes = k
+    else:
+        slot[].classes = 0
+        if classifier:
+            slot[].out_classes = counts^
+    _nested_outputs(slot)
+    slot[].fitted = True
+
+
 #: THE ONE-PROGRAM RIDGE of a public MultiOutputRegressor FIT (lane typed-core-L7, wave 5): the family-local
 #: meaning of `call.params` / `call.param_count` of a META_MULTI_REGRESSOR FIT (a META FIT reads no params
 #: otherwise): `param_count` is META_MULTI_RIDGE_FIT and `params` the address of ONE `MetaMultiRidge` the
@@ -7951,6 +8072,34 @@ def _predict_ovr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             return
     elif operation == MEMBER_OP_PREDICT_PROBA:
         _proba_dst(call, n, k, name)
+    elif operation == MEMBER_OP_DECISION:
+        # w520-s2 (scikit-learn's OneVsRestClassifier.decision_function: each binary unit's decision_function, one
+        # column per class; with two classes the one unit's, one value per row), float64. The base's decision
+        # column is the one predict reads (META_OVR_DECISION), so the scores are predict's
+        if (slot[].base_masks[0] & MEMBER_CAN_DECISION) == 0:
+            raise Error("AttributeError: This '" + name + "' has no attribute 'decision_function'")
+        var width = 1 if k == 2 else k
+        if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != width:
+            raise Error("TypeError: a " + name + " member writes decision_function as dense host float64 rows")
+        if k == 2:
+            var keep2 = List[List[Float32]]()
+            var unit = _member_of(slot, 0, slot[].states[0], MEMBER_OP_DECISION, 1.0)
+            var scores = _F32P(unsafe_from_address=member_f32_block(unit, rows, keep2))
+            var out64 = _F64P(unsafe_from_address=call[].dst.data)
+            var stride = max(unit.cols, 1)
+            for i in range(n):  # small-loop(one column of one member's block, widened)
+                out64[i] = Float64(scores[i * stride])
+            _ = len(keep2)
+            return
+        var dec_members = List[VoteMember](capacity=k)
+        var dec_at = List[Int](capacity=k)
+        for u in range(k):  # driver-loop: over the units (their decision column 0)
+            dec_members.append(_member_of(slot, u, slot[].states[u], MEMBER_OP_DECISION, 1.0))
+            dec_at.append(0)
+        var dec_refused = ovr_assemble_run(glue, rows, dec_members, dec_at, k, 0, call[].dst.data)
+        if dec_refused != VOTE_ALL_ANSWERED:
+            _raise_member(dec_members[dec_refused], rows)
+        return
     else:
         member_unsupported(name, operation)
     if operation == MEMBER_OP_PREDICT_PROBA and k == 2:
@@ -8331,11 +8480,19 @@ def _outputs_unit(call: _CallPtr, kind: Int, classes: Int) raises:
     classifier, float64 for BaggingRegressor), predict_proba `classes`
     float64 columns (classifiers)."""
     var classifier = _classifier_kind(kind)
+    # (a kind code is never written beside `call[].flags` in one expression: tools/ops/check_hand_numbers.py reads
+    # every name there as a flag)
+    var one_vs_rest = kind == META_OVR
     if call[].flags == MEMBER_OP_PREDICT:
         call[].out_cols = 1
         call[].out_dtype = MEMBER_I32 if classifier else MEMBER_F64
     elif call[].flags == MEMBER_OP_PREDICT_PROBA and classifier:
         call[].out_cols = classes
+        call[].out_dtype = MEMBER_F64
+    elif call[].flags == MEMBER_OP_DECISION and one_vs_rest:
+        # w520-s2: OneVsRestClassifier.decision_function, one column for two classes (the one unit's), else one per
+        # class, float64 (`_predict_ovr`)
+        call[].out_cols = 1 if classes == 2 else classes
         call[].out_dtype = MEMBER_F64
     else:
         member_unsupported(_name(kind), call[].flags)
@@ -9663,6 +9820,8 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             # RFE.fit_transform (lane w16-rest, parity_b_prep2 test_rfe_fit_transform: the fit wrote nothing into dst):
             # fit, then RFE's own transform of the same X (the kept columns, `_call_rfe`). A plain fit pays nothing
             _call_rfe(slot, call, MEMBER_OP_TRANSFORM)
+    elif operation == MEMBER_OP_PARTIAL_FIT and (slot[].kind == META_OVR or _multi_kind(slot[].kind)):
+        _partial_fit_units(slot, call)  # w520-s2: OneVsRestClassifier / MultiOutput*.partial_fit
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
@@ -9984,8 +10143,8 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV20) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV11) here, the member state
-# table (MojolearnMemberStateTableV23), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
+# (MojolearnEnsembleMemberStoreV21) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV11) here, the member state
+# table (MojolearnMemberStateTableV24), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
 # image's `ensemble_member_v2` address (a nested META is told apart by its library word, MEMBER_STATE_LIBRARY, the same

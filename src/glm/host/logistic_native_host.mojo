@@ -51,7 +51,7 @@ struct QnHostKernels(QnNativeKernels):
         return qn_fit_host_run(r.x, r.y, wp, ip, r.rows, r.features, r.classes,
             r.l1, r.l2, r.gradient_tolerance, r.change_tolerance, r.max_iter,
             r.linesearch_max_iter, r.memory, r.intercept, r.normalized,
-            r.weights != 0, r.loss, r.weights, r.svr_epsilon)
+            r.weights != 0, r.loss, r.weights, r.svr_epsilon, r.warm)
 
     @staticmethod
     def query(operation: Int, r: QnQueryRequest) raises:

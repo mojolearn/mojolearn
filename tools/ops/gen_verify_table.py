@@ -528,10 +528,6 @@ def verify_lane_lines(v, name):
             lines.append("    lane.fit_dst_dtype = %d" % DTYPE_CODES[fo["dst"]["dtype"]])
             lines.append("    lane.fit_dst_shape = _shape([%s])" % ", ".join(
                 "Int64(%d)" % int(e) for e in fo["dst"]["shape"]))
-    if v.get("needs_float64"):
-        # genfix5 (seq-dtypes W6): a float64 lane is NOT_ON_COLUMN on the Apple GPU column, which has no float64
-        # (core/verify_types.mojo VerifyLane.needs_float64, core/core_verify.mojo `_needs_float64_here`)
-        lines.append("    lane.needs_float64 = True")
     if not v.get("expect_refusal") and (v.get("roundtrip") or (
             ROUNDTRIP_GENERIC and not v.get("calls") and not v.get("fit_output") and v.get("fit_method") == "fit"
             and not v.get("makes") and not v.get("make"))):
@@ -884,7 +880,32 @@ def check_riders(lanes):
         if owner["kind"] != lane["kind"]:
             raise TableError("%s names a lane of the other kind" % where)
         mine, theirs = lane.get("src") or {}, owner.get("src") or {}
-        if lane["kind"] == 0:
+        if lane["kind"] == 0 and theirs.get("calls"):
+            # lane w520-d2a: a MULTI-CALL owner (its sized or generated arrays are in its calls: the plain-fit rule
+            # below exists only because a plain rider's call runs on the owner's FIXTURE fit, which a multi-call owner
+            # does not make). Its rider is the owner's run with ONE OTHER call digested: the same calls on the same
+            # arrays in the same order (so the same fit, and the same tamper), only the "digest" marks differ, and the
+            # rider marks exactly one call, which is not the owner's digested call (core/verify_run.mojo
+            # `_calls_digest` takes the rider's digest from that call of the owner's one run)
+            for word in ("call", "fit_output", "resident", "expect_refusal", "same_as", "params", "cpu_rerun", "peer"):
+                if mine.get(word) or (word in ("fit_output", "resident", "expect_refusal", "params", "peer") and
+                                      theirs.get(word)):
+                    raise TableError("%s: a multi-call rider or its owner carries %r (the rider digests one call of "
+                                     "the owner's run)" % (where, word))
+            mc, tc = mine.get("calls") or [], theirs["calls"]
+
+            def unmarked(calls):
+                return [{k: x for k, x in c.items() if k != "digest"} if isinstance(c, dict) else c for c in calls]
+            if unmarked(mc) != unmarked(tc):
+                raise TableError("%s: the rider's calls differ from its owner's (only the digest marks may)" % where)
+            marked = [i for i, c in enumerate(mc) if isinstance(c, dict) and c.get("digest")]
+            owner_marked = [i for i, c in enumerate(tc) if isinstance(c, dict) and c.get("digest")]
+            if len(marked) != 1 or marked[0] in owner_marked:
+                raise TableError("%s: a multi-call rider digests exactly one call, not the owner's digested call (it "
+                                 "marks %s, the owner %s)" % (where, marked, owner_marked))
+            mine = {k: x for k, x in mine.items() if k != "calls"}
+            theirs = {k: x for k, x in theirs.items() if k != "calls"}
+        elif lane["kind"] == 0:
             # (a round trip is the owner's and the rider's alike: compared below; a get_params read joins the
             # owner's digest, so a lane with one has no riders: a ridden call would not carry it)
             for word in ("calls", "fit_output", "resident", "expect_refusal", "same_as", "params", "cpu_rerun"):
@@ -3022,7 +3043,7 @@ _ARM_LINES = (("lane.fit_partial = True", "partial_fit"), ("lane.partial_fits = 
               # 2026-12-14: the old oracle is the one expectation of the leading form (`oracle_lines`; 2026-12-15: by
               # its form, since a joined member case's expectation of "" names the call's one output too)
               ("    lane.expect_forms.append(%d)" % EXPECT_LEADING, "oracle"),
-              ("lane.needs_float64 = True", "float64"), ("lane.expect_refusal = ", "refusal"))
+              ("lane.expect_refusal = ", "refusal"))
 _CALL_RE = re.compile(r'^    lane\.call_method = String\("([^"]*)"\)|^    var (?:call|after)_\d+ = VerifyCall\(String\("([^"]+)"\)\)')
 
 

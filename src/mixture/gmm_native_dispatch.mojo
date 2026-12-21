@@ -20,7 +20,7 @@ trait GmmNativeBackend:
     def fit(source: Int, rows: Int, features: Int, components: Int, covariance_type: String,
             tol: Float64, reg_covar: Float64, max_iter: Int, init_params: String, random_state: Int,
             weights: Int, means: Int, covariances: Int, precisions: Int, log_det: Int, scalars: Int,
-            labels: Int) raises -> Int: ...
+            labels: Int, bounds: Int) raises -> Int: ...
     @staticmethod
     def score(operation: Int, weights: Int, means: Int, covariances: Int, precisions: Int, log_det: Int,
               source: Int, destination: Int, components: Int, features: Int, n_iter: Int, converged: Bool,
@@ -57,7 +57,7 @@ def gmm_native_dispatch[K: GmmNativeBackend](operation: Int,
                 raise Error("GaussianMixture native ABI: metadata takes no arguments")
             answer = K.mode() if operation == MIXTURE_NATIVE_MODE else K.capabilities()
         elif operation == MIXTURE_NATIVE_FIT:
-            if na != 10 or np != 5 or nf != 2:
+            if na != 11 or np != 5 or nf != 2:
                 raise Error("GaussianMixture native ABI: invalid fit request")
             # The two names are decoded in the binding's order (covariance
             # type, then init params), as gmm_fit_binding decoded them.
@@ -66,7 +66,7 @@ def gmm_native_dispatch[K: GmmNativeBackend](operation: Int,
             answer = K.fit(_word(aa, 0), _word(pp, 0), _word(pp, 1), _word(pp, 2), covariance_type,
                            _float(ff, 0), _float(ff, 1), _word(pp, 3), init_params, _word(pp, 4),
                            _word(aa, 1), _word(aa, 2), _word(aa, 3), _word(aa, 4), _word(aa, 5), _word(aa, 6),
-                           _word(aa, 7))
+                           _word(aa, 7), _word(aa, 10))
         elif operation >= MIXTURE_NATIVE_SCORE_SAMPLES and operation <= MIXTURE_NATIVE_SCORE_BIC_AIC:
             if na != 7 or np != 5 or nf != 1 or _word(aa, 6) == 0:
                 raise Error("GaussianMixture native ABI: invalid scoring request")

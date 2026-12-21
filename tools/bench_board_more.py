@@ -1429,13 +1429,13 @@ def _build_ours(lane, D, rec, S, *, separate_inference=False, classical_variant=
             # ours and cuML. Results raced before this change were wrong for this lane; apply
             # extra scrutiny.
             "logreg": lambda: ml.LogisticRegression(penalty="l2", C=1.0, tol=1e-4, max_iter=1000,
-                                                    fit_intercept=True, solver="qn",
+                                                    fit_intercept=True, solver="lbfgs",
                                                     class_weight=None, linesearch_max_iter=50),
             "linearsvc": lambda: ml.LinearSVC(penalty="l2", loss="squared_hinge", C=1.0, tol=1e-4,
                                               max_iter=1000, fit_intercept=True,
                                               penalized_intercept=False, class_weight=None),
             # 'auto' resolves to 'eig' here (solver_); named, not left to resolve
-            "ridge": lambda: ml.Ridge(alpha=1.0, fit_intercept=True, solver="eig"),
+            "ridge": lambda: ml.Ridge(alpha=1.0, fit_intercept=True, solver="auto"),
             # random_state stays None: ours refuses any other value (it selects
             # nothing once selection='random' is refused)
             "lasso": lambda: ml.Lasso(alpha=0.01, fit_intercept=True, max_iter=1000, tol=1e-4,

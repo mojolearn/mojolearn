@@ -17,6 +17,7 @@ classdef HDBSCAN < mojolearn.Model
 %     prediction_data: Keep the condensed tree and build prediction data during `fit` (bool, default false).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: approximate_predict, membership_vector, all_points_membership_vectors
 %   Fitted attributes (properties): labels_, core_distances_, probabilities_, n_clusters_, n_outliers_, n_boruvka_rounds_, n_condensed_clusters_, n_features_in_, n_raw_data, condensed_parents_, condensed_lambdas_, exemplars_, deaths_, selected_clusters_, exemplar_label_offsets_, index_into_children_
 %

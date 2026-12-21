@@ -304,7 +304,7 @@ def bgmm_entry[O: ClusterOps](
     f = [weights, means, covariances, precisions_cholesky, wc0, wc1,
     mean_precision, degrees_of_freedom, constants, mean_prior,
     covariance_prior], i = [labels], s = [lower_bound, n_iter, converged,
-    wcp, mpp, dofp]."""
+    wcp, mpp, dofp, then (w520-s2-audit) the n_iter per-iteration lower bounds of the best init (lower_bounds_)]."""
     var n = ip[0]
     var d = ip[1]
     var kc = ip[2]
@@ -444,6 +444,8 @@ def bgmm_entry[O: ClusterOps](
     out.s.append(wcp)
     out.s.append(mpp)
     out.s.append(dofp)
+    for t in range(len(r.lower_bounds)):  # small-loop(the iterations run: lower_bounds_ after the six scalars)
+        out.s.append(r.lower_bounds[t])
     return out^
 
 

@@ -49,7 +49,10 @@ comptime MIXTURE_CAP_DEV_STORE = 2
 struct GmmFitRequest(Copyable, Movable):
     """`gmm_fit` / `gmm_fit_predict`: addresses of x and the six caller-sized
     outputs (the order of the deleted Python `gmm_fit` entry), the
-    labels output (0: none) and the two option names."""
+    labels output (0: none) and the two option names. `bounds` (w520-s2-audit,
+    scikit-learn's `lower_bounds_`; the eleventh address word, a[10]): the
+    address of `max(max_iter, 1)` float64 words whose first `n_iter_` receive
+    each EM iteration's lower bound (0: none)."""
     var source: Int
     var weights: Int
     var means: Int
@@ -67,6 +70,7 @@ struct GmmFitRequest(Copyable, Movable):
     var random_state: Int
     var tol: Float64
     var reg_covar: Float64
+    var bounds: Int
 
 
 @fieldwise_init
@@ -100,8 +104,8 @@ struct GmmDriver(Copyable, Movable):
 
     def fit(self, r: GmmFitRequest) raises -> Int:
         """Returns `n_iter_`."""
-        var a: Array[Int, 10] = [r.source, r.weights, r.means, r.covariances, r.precisions, r.log_det,
-                                 r.scalars, r.labels, r.covariance_type, r.init_params]
+        var a: Array[Int, 11] = [r.source, r.weights, r.means, r.covariances, r.precisions, r.log_det,
+                                 r.scalars, r.labels, r.covariance_type, r.init_params, r.bounds]
         var p: Array[Int, 5] = [r.rows, r.features, r.components, r.max_iter, r.random_state]
         var f: Array[Float64, 2] = [r.tol, r.reg_covar]
         return native_descriptor_call_fixed(self.entry, MIXTURE_NATIVE_FIT, a, p, f)
@@ -115,8 +119,8 @@ struct GmmDriver(Copyable, Movable):
 
     def fit_store(self, r: GmmFitRequest) raises -> Int:
         """`fit` with `r.source` a resident slot id (MIXTURE_CAP_DEV_STORE). Returns `n_iter_`."""
-        var a: Array[Int, 10] = [r.source, r.weights, r.means, r.covariances, r.precisions, r.log_det,
-                                 r.scalars, r.labels, r.covariance_type, r.init_params]
+        var a: Array[Int, 11] = [r.source, r.weights, r.means, r.covariances, r.precisions, r.log_det,
+                                 r.scalars, r.labels, r.covariance_type, r.init_params, r.bounds]
         var p: Array[Int, 5] = [r.rows, r.features, r.components, r.max_iter, r.random_state]
         var f: Array[Float64, 2] = [r.tol, r.reg_covar]
         return native_descriptor_call_fixed(self.entry, MIXTURE_NATIVE_FIT_STORE, a, p, f)

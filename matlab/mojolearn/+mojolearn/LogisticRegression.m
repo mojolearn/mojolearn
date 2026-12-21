@@ -6,17 +6,24 @@ classdef LogisticRegression < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     penalty: The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only (str|None, default "l2").
-%     tol: Convergence tolerance (float, default 0.0001).
+%     penalty: The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. An l1 or elastic-net penalty is fitted by OWL-QN and is available for two classes only (str|None, default "deprecated").
 %     C: Inverse regularization strength, > 0; otherwise `ValueError` (float, default 1.0).
+%     l1_ratio: The elastic-net mixing, in [0, 1]: 0 a pure l2 penalty, 1 a pure l1 penalty, between them both. With the default penalty it chooses the penalty; with penalty='elasticnet' it is required; with penalty 'l1', 'l2' or None it is not read (float|None, default 0.0).
+%     dual: Only False (the primal problem) is supported; True raises NotImplementedError (bool, default false).
+%     tol: Convergence tolerance (float, default 0.0001).
 %     fit_intercept: Whether to fit an (unpenalized) intercept (bool, default true).
+%     intercept_scaling: Read by scikit-learn's 'liblinear' solver only; with solver='lbfgs' it has no effect, as in scikit-learn (float, default 1).
 %     class_weight: Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)) (dict|str|None, default null).
-%     max_iter: Maximum number of L-BFGS iterations (int, default 1000).
-%     linesearch_max_iter: Maximum number of line-search steps per iteration (int, default 50).
-%     l1_ratio: The l1 share of the elastic-net penalty, in [0, 1]; required with penalty='elasticnet' and ignored otherwise (float|None, default null).
-%     solver: Only 'qn' is supported; any other value raises `ValueError` (str, default "qn").
+%     random_state: Read by scikit-learn's 'sag', 'saga' and 'liblinear' solvers only; the 'lbfgs' fit draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
+%     solver: 'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError (str, default "lbfgs").
+%     max_iter: Maximum number of solver iterations (int, default 100).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
+%     warm_start: When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros (bool, default false).
+%     n_jobs: Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device (int|None, default null).
+%     linesearch_max_iter: A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration (int, default 50).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: decision_function, predict_log_proba
 %   Fitted attributes (properties): coef_, intercept_, n_iter_, objective_, retcode_, classes_, n_features_in_, input_copied_
 %

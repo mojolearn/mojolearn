@@ -16,8 +16,8 @@
  *   half     a float16 classifier (cross_entropy) fits on the int32 labels; predict answers labels of classes_;
  *            predict_proba rows sum to 1 within float16's resolution (2^-10 a term).
  *   refusals to(dtype='bfloat16'); a float16 model with an rms_norm layer at fit (the plan's words; lane
- *            seq-dtypes2: silu fits, a float64 model's state_dict answers); on the Apple column (no float64)
- *            to(dtype='float64') in PyTorch's MPS words.
+ *            seq-dtypes2: silu fits, a float64 model's state_dict answers). Every float64 case runs on every
+ *            column, the Apple GPU's included (lane w524: software binary64 there, sequence/seq_wide.mojo W64).
  *
  * One small part, serial by nature (its cases share one library load).
  */
@@ -30,9 +30,6 @@
 enum { SDT_N = MOJOLEARN_CONFORMANCE_ROWS, SDT_D = MOJOLEARN_CONFORMANCE_COLS };
 enum { SDT_Q_LINEAR = 0, SDT_Q_RELU = 1, SDT_Q_SILU = 31, SDT_Q_RMS_NORM = 53, SDT_Q_COMPILE = 108,
        SDT_Q_STATE_DICT = 114, SDT_Q_TO = 118 };
-
-#define SDT_MPS_F64 \
-    "TypeError: Cannot convert a MPS Tensor to float64 dtype as the MPS framework doesn't support float64. Please use float32 instead."
 
 /* a Sequential method: an X-less TRANSFORM with its query and its keywords by name; 0 or the refusal's return */
 static int64_t sdt_method(int64_t family, int64_t state, int64_t query, int64_t nk, const char *const *keys,
@@ -115,15 +112,8 @@ static void sdt_convert_case(void) {
     OK(mojolearn_estimator_attribute("Sequential", s, "params_", p32, (int64_t)sizeof p32, MOJOLEARN_DTYPE_F32, &r,
                                      &c, &t));
     CHECK(r * c == SDT_D + 1, "linear(3 -> 1) params_ holds %lld values, not 4", (long long)(r * c));
+    /* every column, the Apple GPU's included (lane w524: software binary64 there, the same words) */
     int64_t rc = sdt_to(f, s, "float64");
-#ifdef __APPLE__
-    if (rc != 0) {
-        /* the Apple GPU column has no float64 (the CPU column on a Mac has) */
-        EXPECT_TEXT(SDT_MPS_F64);
-        mojolearn_member_free(f, s);
-        return;
-    }
-#endif
     CHECK(rc == 0, "to(dtype='float64'): %s", last_error());
     double p64[SDT_D + 1];
     OK(mojolearn_estimator_attribute("Sequential", s, "params_", p64, (int64_t)sizeof p64, MOJOLEARN_DTYPE_F64, &r,
@@ -165,21 +155,15 @@ static void sdt_fit_case(void) {
     OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &fb, &b));
     int64_t states[2] = {a, b};
     int64_t fams[2] = {fa, fb};
-    int apple_f64 = 0;
     for (int m = 0; m < 2; m++) {
         OK(sdt_linear(fams[m], states[m], 8));
         OK(sdt_method(fams[m], states[m], SDT_Q_RELU, 0, NULL, NULL, NULL, NULL, NULL));
         OK(sdt_linear(fams[m], states[m], 1));
         OK(sdt_compile(fams[m], states[m], "mse", "adam"));
-        int64_t rc = sdt_to(fams[m], states[m], "float64");
-        if (rc != 0) {
-            EXPECT_TEXT(SDT_MPS_F64);
-            apple_f64 = 1;
-            break;
-        }
+        OK(sdt_to(fams[m], states[m], "float64"));
         OK(sdt_fit(fams[m], states[m], MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
     }
-    if (!apple_f64) {
+    {  /* the float64 regressor's checks, scoped as the float16 part's below */
         char da[128], db[128];
         sdt_digest(fa, a, da, sizeof da);
         sdt_digest(fb, b, db, sizeof db);

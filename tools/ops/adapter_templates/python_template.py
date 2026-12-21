@@ -390,6 +390,10 @@ def default_name_lines(plans, in_functions):
     for c in plans["constants"]:
         constants.setdefault(c["name"], c)
     top_functions = {f["name"] for f in plans["functions"] if not f.get("module") and "." not in f["name"]}
+    # 2026-12-21: a default may also name a function that lives in a module (SelectKBest's score_func default
+    # f_classif is feature_selection.f_classif since the scikit-learn alignment): its def in the functions' module is
+    # the bare leaf name when no other function shares that leaf (THE DEF-NAME RULE, function_def_names)
+    top_functions |= {d for d in function_def_names(plans["functions"]).values() if "__" not in d}
     out = []
     for name in sorted(_default_names(plans, set())):
         if name in ("_INF", "_NAN"):
