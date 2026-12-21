@@ -71,7 +71,10 @@ comptime FIX_WORDS = 4
 comptime TUN_SCORER = 0            # core/msel_scorer_words.mojo `msel_scorer_code` of a label scorer
 comptime TUN_RESPONSE = 1
 comptime TUN_THRESHOLDS = 2        # the number of candidates; -1: the given list (TUN_GIVEN words follow the head)
-comptime TUN_CV_KIND = 3           # 0: an int cv (stratified folds, TUN_CV of them), 1: a float in (0, 1): one split
+comptime TUN_CV_KIND = 3           # TUN_CV_FOLDS, TUN_CV_SPLIT (a float: the one shuffled split's spec), TUN_CV_PREFIT
+comptime TUN_CV_FOLDS = 0          # None, an int (stratified folds, TUN_CV of them) or a splitter's spec
+comptime TUN_CV_SPLIT = 1          # a float in (0, 1): StratifiedShuffleSplit(n_splits=1, test_size=cv) as the spec
+comptime TUN_CV_PREFIT = 2         # 'prefit': the adopted estimator scores every row (no fold is fitted)
 comptime TUN_CV = 4
 comptime TUN_REFIT = 5
 comptime TUN_STORE = 6             # store_cv_results

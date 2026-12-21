@@ -390,7 +390,8 @@ from ensemble.meta_more_run import (
     TUN_POSITIVE, TUN_GIVEN, TUN_HEAD, MORE_RESPONSE_DECISION, SELF_DONE_MAX_ITER, SELF_DONE_NO_CHANGE,
     SELF_DONE_ALL_LABELED,
 )
-from ensemble.meta_more_run import CHAIN_CV_PREFIT  # audit w550-a7a: a chain's cv='prefit'
+from ensemble.meta_more_run import CHAIN_CV_PREFIT, TUN_CV_KIND, TUN_CV_PREFIT  # audit w550-a7a: cv='prefit'
+from core.meta_words import META_BLOCK_PREFIT  # audit w550-a7a: TunedThresholdClassifierCV(cv='prefit')
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
 from core.member_labels_types import MemberLabels
 from checks.numerics import identical_log64
@@ -2200,6 +2201,9 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var more_fit: List[Float64]
     var more_label_words: List[String]
     var more_text: List[Int32]  # one text code an attribute read hands out (termination_condition_, chain_method_)
+    # audit w550-a7a: a TunedThresholdClassifierCV(cv='prefit')'s fitted copy of its estimator (core/meta_words.mojo
+    # META_BLOCK_PREFIT, adopted at the construction), owned here (freed at FREE); 0 for every other state
+    var more_prefit: Int
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -2338,6 +2342,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.more_fit = List[Float64]()
         self.more_label_words = List[String]()
         self.more_text = List[Int32]()
+        self.more_prefit = 0
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -8749,12 +8754,37 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     var tr_n = List[Int]()
     var te_at = List[Int]()
     var te_n = List[Int]()
-    _more_folds(slot, n, y, 2, 0, False, rows, counts, tr_at, tr_n, te_at, te_n)
-    if not refit and len(te_at) > 1:
-        raise Error("ValueError: When cv has several folds, refit cannot be False.")
+    # cv='prefit' (audit w550-a7a; scikit-learn's `_fit`: refit must be False, the estimator fitted; estimator_ IS it
+    # and its one "split" scores every row): the copy adopted at the construction (`more_prefit`) is copied again into
+    # estimator_, so a refit of this state starts from the same estimator
+    var prefit = Int(w[TUN_CV_KIND]) == TUN_CV_PREFIT
+    var all_rows = List[Int32]()
+    if prefit:
+        if refit:
+            raise Error("ValueError: When cv='prefit', refit cannot be True.")
+        if slot[].more_prefit == 0:
+            raise Error("NotFittedError: When cv='prefit', `estimator` must be fitted.")
+        all_rows = List[Int32](capacity=max(n, 1))
+        for r in range(n):  # native data loop (every row: the prefit estimator's one validation side)
+            all_rows.append(Int32(r))
+        te_at.append(Int(all_rows.unsafe_ptr()))
+        te_n.append(n)
+    else:
+        _more_folds(slot, n, y, 2, 0, False, rows, counts, tr_at, tr_n, te_at, te_n)
+        if not refit and len(te_at) > 1:
+            raise Error("ValueError: When cv has several folds, refit cannot be False.")
     _expand(slot, 1)
     var kept = 0
-    if refit:
+    if prefit:
+        slot[].plans[0].classes = 2
+        var made = member_new(slot[].plans[0])
+        try:
+            meta_fitted_copy_late(slot[].plans[0], slot[].more_prefit, slot[].plans[0], made.state)
+        except error:
+            member_free(slot[].plans[0], made)
+            raise error^
+        kept = made.state
+    elif refit:
         kept = _fit_one(slot, call, 0, 2, y, 0, 0, True)
     else:
         kept = _fit_one(slot, call, 0, 2, y, tr_at[0], tr_n[0], True)
@@ -8776,14 +8806,20 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (admission into the set, once each)
         _add(slot, run, 0, 2, y, 0, tr_at[f], tr_n[f])
     try:
-        _fit_set(run, call, 1)
+        if not prefit:
+            _fit_set(run, call, 1)
         for f in range(len(te_at)):  # driver-loop: over the cv folds (each fold's curve)
             var m = te_n[f]
             var block = List[Float32](length=max(m * d, 1), fill=0.0)
             _ = xt_gather_f32(slot[].glue, call[].x.data, te_at[f], Int(cols.unsafe_ptr()), Int(block.unsafe_ptr()),
                               n, d, m, d)
             var answer = List[Float64]()
-            var acols = _unit_answer(run.plans[f], run.states[f], operation, Int(block.unsafe_ptr()), m, d, answer)
+            # (prefit: the one side is every row, answered by estimator_ itself, as scikit-learn's curve scorer)
+            var acols = 0
+            if prefit:
+                acols = _unit_answer(slot[].plans[0], kept, operation, Int(block.unsafe_ptr()), m, d, answer)
+            else:
+                acols = _unit_answer(run.plans[f], run.states[f], operation, Int(block.unsafe_ptr()), m, d, answer)
             var col = 1 if (operation == MEMBER_OP_PREDICT_PROBA and acols > 1) else 0
             var scores = List[Float64](length=max(m, 1), fill=0.0)
             var truth = List[Int32](length=max(m, 1), fill=Int32(0))
@@ -8823,6 +8859,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(rows)
     _ = len(counts)
     _ = len(cols)
+    _ = len(all_rows)  # prefit's one side, read through its address above
     if len(notices) > 0:
         # the scorer's warnings (an ill-defined metric at some threshold), raised by the PACK after the fit
         slot[].notice_owner.append(0)
@@ -11149,6 +11186,16 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].more_words = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the fitted words, once per restore)
             slot[].more_words.append(words[i])
+    elif call[].block == META_BLOCK_PREFIT and slot[].kind == META_TUNED_THRESHOLD:
+        # audit w550-a7a: TunedThresholdClassifierCV(cv='prefit')'s fitted estimator copy, adopted at its construction
+        # (core/member_state_ops.mojo `_prefit_adopt`); the state owns it from now on
+        if call[].x.rows * call[].x.cols != 1 or call[].x.dtype != MEMBER_I64 or call[].x.data == 0:
+            raise Error("member ABI: a TunedThresholdClassifierCV member imports its prefit estimator as one int64 "
+                        + "state handle")
+        if slot[].more_prefit != 0 and len(slot[].base_plans) > 0:
+            _free_unit(slot[].base_plans[0], slot[].more_prefit)
+        slot[].more_prefit = Int(_I64P(unsafe_from_address=call[].x.data)[0])
+        return
     elif call[].block == META_BLOCK_MORE_CODES and slot[].kind == META_SELF_TRAINING:
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_I32 or call[].x.data == 0):
@@ -11673,6 +11720,9 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_FREE:
         var held = _SlotPtr(unsafe_from_address=_held(call[].state))
         _drop_states(held)
+        if held[].more_prefit != 0 and len(held[].base_plans) > 0:
+            _free_unit(held[].base_plans[0], held[].more_prefit)  # audit w550-a7a: a prefit estimator's copy
+            held[].more_prefit = 0
         _ = _STORE.release(call[].state)  # `held` passed the library check; the state is freed after the unlock
         call[].state = 0
         return 0

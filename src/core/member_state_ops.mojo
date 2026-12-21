@@ -90,6 +90,7 @@ from core.meta_fitted_copy import META_WALK_COPY_LATE_KEY, meta_walk_copy_v1
 # lane w550-a7: FrozenEstimator's adoption of its fitted estimator (`_frozen_adopt`), through the member ABI only
 from core.meta_fitted_copy import meta_fitted_copy
 from core.meta_words import META_FROZEN, META_BLOCK_NESTED
+from core.meta_words import META_TUNED_THRESHOLD, META_BLOCK_PREFIT  # audit w550-a7a: TunedThresholdClassifierCV prefit
 from core.member_abi import member_new, member_free, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 # lane split-build round 2: SCVI's bodies through core/seam_neural.mojo (inlined direct calls in the single library;
@@ -1213,6 +1214,45 @@ def member_seed_elsewhere(devices: Int, keys: List[String], values: List[SchemaV
     return False
 
 
+def _prefit_given(keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Whether a construction's named values give cv='prefit' (a TunedThresholdClassifierCV). One compare per value."""
+    for k in range(len(keys)):  # small-loop(the given values)
+        if keys[k] == "cv" and values[k].kind == SCHEMA_VALUE_TEXT and values[k].text == "prefit":
+            return True
+    return False
+
+
+def _prefit_adopt(handle: Int, keys: List[String], values: List[SchemaValue]) raises:
+    """TunedThresholdClassifierCV(estimator, cv='prefit') made by name (audit w550-a7a; scikit-learn's
+    `_classification_threshold.py` `_fit`: with cv='prefit' estimator_ IS the given fitted estimator and no fold is
+    fitted): a FITTED estimator's state is copied once (`meta_fitted_copy`, the walk `_frozen_adopt` takes) into a new
+    state of its member, which the META state owns from then on (IMPORT META_BLOCK_PREFIT); the record stays unfitted,
+    each fit copies it into estimator_ (ensemble/ensemble_member.mojo `_fit_tuned`). An unfitted estimator is not
+    copied: the fit raises scikit-learn's NotFittedError. Once per construction."""
+    var source = 0
+    for k in range(len(keys)):  # small-loop(the given values)
+        if keys[k] == "estimator" and values[k].kind == SCHEMA_VALUE_ESTIMATOR:
+            source = Int(values[k].handles[0]) if len(values[k].handles) > 0 else Int(values[k].integer)
+    if source <= 0:
+        return
+    var src = member_state_find(source)
+    if not src[].record.fitted:
+        return
+    var entry = member_state_find(handle)
+    var made = member_new(src[].plan)
+    try:
+        meta_fitted_copy(src[].plan, src[].state, src[].plan, made.state)
+        var words: List[Int64] = [Int64(made.state)]
+        var held = MemberCall(entry[].plan.route, entry[].state)
+        held.block = META_BLOCK_PREFIT
+        held.x = MemberMatrix(Int(words.unsafe_ptr()), 1, 1, MEMBER_I64)
+        _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, held)
+        _ = len(words)  # read by the import through its address
+    except error:
+        member_free(src[].plan, made)
+        raise error^
+
+
 def _frozen_adopt(handle: Int, keys: List[String], values: List[SchemaValue]) raises:
     """FrozenEstimator(estimator) made by name (lane w550-a7; scikit-learn's frozen/_frozen.py: the frozen estimator is
     fitted when its estimator is, and `fit` changes nothing): a FITTED estimator's state is copied once
@@ -1368,6 +1408,17 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         # state. One compare more for every other ENSEMBLE construction
         try:
             _frozen_adopt(handle, keys, values)
+        except error:
+            try:
+                member_state_free(e.family, handle)
+            except:
+                pass
+            raise error^
+    if e.family == MEMBER_FAMILY_ENSEMBLE and e.kind == META_TUNED_THRESHOLD and _prefit_given(keys, values):
+        # audit w550-a7a: TunedThresholdClassifierCV(cv='prefit') holds its fitted estimator (`_prefit_adopt`); one
+        # compare more for every other ENSEMBLE construction
+        try:
+            _prefit_adopt(handle, keys, values)
         except error:
             try:
                 member_state_free(e.family, handle)

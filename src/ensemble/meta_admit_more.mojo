@@ -57,10 +57,15 @@ from ensemble.meta_admit_boost import boost_seed
 from ensemble.ensemble_member import meta_state_more_fit
 from ensemble.meta_more_run import (
     CHAIN_ORDER_RANDOM, CHAIN_ORDER_GIVEN, CHAIN_BY_PREDICT, CHAIN_BY_PROBA, CHAIN_BY_LOG_PROBA, CHAIN_BY_DECISION,
-    MORE_RESPONSE_PROBA, MORE_RESPONSE_DECISION,
+    MORE_RESPONSE_PROBA, MORE_RESPONSE_DECISION, TUN_CV_FOLDS, TUN_CV_SPLIT, TUN_CV_PREFIT,
 )
 from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_resolve
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
+# audit w550-a7a: a float cv of TunedThresholdClassifierCV as the library's StratifiedShuffleSplit spec
+from core.msel_split_words import (
+    MSEL_SPEC_STRATIFIED_SHUFFLE, MSEL_SIZE_REAL, MselSizeWord, MselSeed, msel_size_none,
+)
+from model_selection.msel_route_entries import meta_route_entries
 
 
 def meta_admit_more_serves(e: SchemaEstimator) -> Bool:
@@ -391,21 +396,39 @@ def _tuned_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
             listed.append(thresholds.numbers[i])
     else:
         raise Error(_param_words(e.name, "thresholds", "an int in the range [1, inf) or an array-like", thresholds))
-    var cv = _final(e, given, "cv")
-    if cv.kind == SCHEMA_VALUE_FLOAT:
-        raise Error("NotImplementedError: mojolearn: TunedThresholdClassifierCV(cv=" + schema_repr(cv) + ") (one "
-                    + "stratified shuffled split) is not served: pass cv=StratifiedShuffleSplit(n_splits=1, test_size="
-                    + schema_repr(cv) + ", random_state=...)")
-    _ = _cv_words(e.name, cv, folds, spec)
     var refit = _final(e, given, "refit")
     if refit.kind != SCHEMA_VALUE_BOOL:
         raise Error(_param_words(e.name, "refit", "an instance of 'bool' or an instance of 'numpy.bool'", refit))
+    var seed = boost_seed(_final(e, given, "random_state"))
+    var cv = _final(e, given, "cv")
+    var cv_kind = TUN_CV_FOLDS
+    if cv.kind == SCHEMA_VALUE_FLOAT:
+        # audit w550-a7a: scikit-learn's `_fit`: a float in (0, 1) is StratifiedShuffleSplit(n_splits=1,
+        # test_size=cv, random_state=random_state), made here as the library's splitter spec (its sides are the
+        # splitter's own body; random_state None is seed 0, as every unseeded fit: AGENTS.md "Unseeded calls")
+        if not (cv.number > 0.0 and cv.number < 1.0):
+            raise Error(_param_words(e.name, "cv", "an int in the range [2, inf), a float in the range (0.0, 1.0), an "
+                                     + "object implementing 'split' and 'get_n_splits', an iterable, a str among "
+                                     + "{'prefit'} or None", cv))
+        spec = MselSplitSpec()
+        spec.kind = MSEL_SPEC_STRATIFIED_SHUFFLE
+        spec.k = 1
+        spec.test = MselSizeWord(MSEL_SIZE_REAL, 0, cv.number, 64, schema_repr(cv))
+        spec.train = msel_size_none()
+        spec.seed = MselSeed(UInt64(seed), False)
+        spec.route = meta_route_entries().split
+        folds = 0
+        cv_kind = TUN_CV_SPLIT
+    elif _cv_words(e.name, cv, folds, spec) == _CV_PREFIT:
+        # cv='prefit': refit must be False and the estimator fitted, both refused by the fit in scikit-learn's words
+        # (ensemble/ensemble_member.mojo `_fit_tuned`); the fitted copy is adopted at the construction
+        # (core/member_state_ops.mojo `_prefit_adopt`)
+        cv_kind = TUN_CV_PREFIT
     var store = _final(e, given, "store_cv_results")
     if store.kind != SCHEMA_VALUE_BOOL:
         raise Error(_param_words(e.name, "store_cv_results", "an instance of 'bool' or an instance of 'numpy.bool'",
                                  store))
-    var seed = boost_seed(_final(e, given, "random_state"))
-    var words: List[Float64] = [Float64(code), response, Float64(count), 0.0, Float64(folds),
+    var words: List[Float64] = [Float64(code), response, Float64(count), Float64(cv_kind), Float64(folds),
                                 1.0 if refit.integer != 0 else 0.0, 1.0 if store.integer != 0 else 0.0,
                                 seed_word_of(seed), positive, Float64(len(listed))]
     for i in range(len(listed)):  # small-loop(the given thresholds)
