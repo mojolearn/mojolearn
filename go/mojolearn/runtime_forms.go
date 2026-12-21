@@ -623,6 +623,58 @@ func (v Value) f32Descriptor() *C.mojolearn_strided {
 	return describe(data, C.MOJOLEARN_DTYPE_F32, 0, int64(v.f32Rows), int64(v.f32Cols))
 }
 
+// valueShapedIntsKind is a described INTEGERS value of any shape (MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_STRIDED;
+// lane w560-array-params: ArrayOf of an integer element type). ArrayOf of a float element type is valueF32Kind's word
+// (ARRAY | STRIDED) with its shape set.
+const valueShapedIntsKind = C.MOJOLEARN_VALUE_INTEGERS | C.MOJOLEARN_VALUE_STRIDED
+
+// ArrayOf is an array parameter of ANY shape (rank 1 .. 8) and element type, as the caller holds it: data its elements
+// in C (row-major) order, shape its extents (their product is len(data)). It is DESCRIBED to the core over data (no
+// copy, no conversion here; data is pinned for the call), so the parameter receives its true shape and element type:
+// a parameter that reads them takes any rank (RandomStream's array parameters broadcast as NumPy's; choice answers in
+// a's own element type), any other refuses a rank above 2 in its words. Read during the call that takes it.
+func ArrayOf[T float32 | float64 | int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64](data []T,
+	shape ...int64) Value {
+	var dtype int64
+	ints := true
+	switch any(data).(type) {
+	case []float32:
+		dtype, ints = C.MOJOLEARN_DTYPE_F32, false
+	case []float64:
+		dtype, ints = C.MOJOLEARN_DTYPE_F64, false
+	case []int8:
+		dtype = C.MOJOLEARN_DTYPE_I8
+	case []uint8:
+		dtype = C.MOJOLEARN_DTYPE_U8
+	case []int16:
+		dtype = C.MOJOLEARN_DTYPE_I16
+	case []uint16:
+		dtype = C.MOJOLEARN_DTYPE_U16
+	case []int32:
+		dtype = C.MOJOLEARN_DTYPE_I32
+	case []uint32:
+		dtype = C.MOJOLEARN_DTYPE_U32
+	case []int64:
+		dtype = C.MOJOLEARN_DTYPE_I64
+	default:
+		dtype = C.MOJOLEARN_DTYPE_U64
+	}
+	kind := int64(valueF32Kind)
+	if ints {
+		kind = valueShapedIntsKind
+	}
+	v := Value{kind: kind, integer: int64(len(data)), shape: append([]int64{}, shape...), shapedDtype: dtype}
+	if len(data) > 0 {
+		v.shaped = unsafe.Pointer(unsafe.SliceData(data))
+	}
+	return v
+}
+
+// shapedDescriptor is the mojolearn_strided of an ArrayOf value (dense, C order, its own element type).
+func (v Value) shapedDescriptor() *C.mojolearn_strided {
+	return describe(v.shaped, v.shapedDtype, 0, v.shape...)
+}
+
 // lentAddr is the first element of the buffer a lent value borrows (the pin's target), or nil.
 func (v Value) lentAddr() any {
 	switch {
