@@ -316,8 +316,7 @@ def _host_stage[STAGE: Int, OP: Int, WEIGHTED: Bool](
     if count <= 0:
         return
 
-    def task(t: Int) {imm a, imm bsrc, imm x, imm b, imm y, imm sg, imm pm, imm pi, imm ps, imm pn, imm pw, imm lm,
-                      imm lt, imm w}:
+    def task(t: Int) {imm a, imm bsrc, imm x, imm b, imm y, imm sg, imm pm, imm pi, imm ps, imm pn, imm pw, imm lm, imm lt, imm w}:
         lse_item[STAGE, OP, WEIGHTED](t, _addr_f(a), _addr_f(bsrc), _addr_f(x), _addr_f(b), _addr_f(y), _addr_f(sg),
                                       _addr_f(pm), _addr_i(pi), _addr_f(ps), _addr_i(pn), _addr_i(pw), _addr_f(lm),
                                       _addr_f(lt), LseW(unsafe_from_address=w))
