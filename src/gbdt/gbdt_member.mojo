@@ -2736,9 +2736,9 @@ def _decision(slot: _SlotPtr, call: _CallPtr) raises:
 # words (gbdt/estimator.mojo PREDICT_CAPTURE_SHIFT; gbdt/models/kernel/stage_capture.mojo) captures the cursor after
 # every tree on the device (or the host column's walk), applies the link to all rows x stages at once and downloads
 # once, row-major [row][stage][width], the C order of the answer's (rows, stages, width). Stage k holds the bits the
-# predict of the first k trees gives (the same float32 adds in the same order). A fit with fewer trees than
-# n_estimators (early stopping) repeats its last stage (the answer's shape is the parameter's; scikit-learn yields
-# n_estimators_ stages). The binary classifier's probabilities and codes are the image's XG_BINARY over the
+# predict of the first k trees gives (the same float32 adds in the same order). The answer has
+# n_estimators_ stages, one per tree the fit grew (an early-stopped fit has fewer than n_estimators), as
+# scikit-learn's. The binary classifier's probabilities and codes are the image's XG_BINARY over the
 # rows x stages captured margins, as predict's; the MultiClass codes the first argmax of the captured softmax, as
 # predict's `_multi_codes`; the MultiClass decision the pinned zero appended (`_expand_pinned`). (Was: one predict of
 # the first k trees for every k, n_estimators (n_estimators + 1) / 2 tree evaluations.)
@@ -2779,10 +2779,10 @@ def _staged(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
     var classes = _classifier_classes(slot)
     var codes = classifier and which == GB_QUERY_STAGED
     var width = _staged_width(slot, which)
-    var stages = max(slot[].config.n_estimators, 1)
+    var stages = max(_sk_tree_count(slot), 1)  # n_estimators_: one stage per tree the fit grew, as scikit-learn's
     _dense(call[].dst, MEMBER_I32 if codes else MEMBER_F32, "the staged buffer")
     if call[].dst.rows != rows or call[].dst.cols != stages * width:
-        raise Error("ValueError: the staged buffer holds rows x (n_estimators * " + String(width) + ") values")
+        raise Error("ValueError: the staged buffer holds rows x (n_estimators_ * " + String(width) + ") values")
     if rows == 0:
         return
     var dim = slot[].dim
@@ -2880,8 +2880,8 @@ def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     """GB_QUERY_APPLY, scikit-learn's apply: each row's leaf node in every tree of estimators_, float64 rows x
     (n_estimators x K). The predict traversal itself gives it: the per-tree capture of the model text whose leaves
     hold their nodes (`gbdt_text_leaf_nodes`), on the device or the host column like predict, one download; the
-    pinned class's column of a MultiClass fit is node 0 of its one-leaf tree, and the stages an early-stopped fit did
-    not grow are -1 (the answer keeps the parameter's shape, as staged_predict's)."""
+    pinned class's column of a MultiClass fit is node 0 of its one-leaf tree; one column group per tree the fit grew
+    (n_estimators_), as scikit-learn's."""
     if _sk_family(slot) != _SK_GB:
         raise Error("member ABI: a " + _sk_name(slot) + " member has no query " + String(GB_QUERY_APPLY))
     _require_fitted(slot, "apply()")
@@ -2889,11 +2889,11 @@ def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     _sk_trees(slot)
     var rows = call[].x.rows
     var trees = len(slot[].tree_offsets) - 1
-    var stages = max(slot[].config.n_estimators, 1)
+    var stages = max(_sk_tree_count(slot), 1)  # n_estimators_: one stage per tree the fit grew, as scikit-learn's
     var k_cols = _sk_columns(slot)
     _dense(call[].dst, MEMBER_F64, "the apply output")
     if call[].dst.rows != rows or call[].dst.cols != stages * k_cols or trees > stages:
-        raise Error("ValueError: the apply output holds rows x (n_estimators * " + String(k_cols) + ") values")
+        raise Error("ValueError: the apply output holds rows x (n_estimators_ * " + String(k_cols) + ") values")
     if rows == 0:
         return
     var dim = slot[].tree_outputs
@@ -3731,36 +3731,37 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             call[].out_cols = 1
             call[].out_dtype = MEMBER_I64
             return 0
-        if call[].flags == MEMBER_OP_PREDICT_PROBA and (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED):
+        var proba_ask = call[].flags == MEMBER_OP_PREDICT_PROBA
+        if proba_ask and (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED):
             # lane fix-trees-meta (smoke 2afcec3334: their predict_proba refused in other words, "a OrderedRMSE member
             # has no predict_proba"): they inherit GradientBoosting.predict_proba, whose RMSE fit is refused in
             # `_proba`'s words; the sizing refuses in the same words before any buffer is made
             raise Error(_proba_loss_refusal(loss))
-        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and (kind == _KIND_CLASSIFIER or kind == _KIND_REGRESSOR) and (
-                call[].block == GB_QUERY_STAGED or call[].block == GB_QUERY_STAGED_PROBA
-                or call[].block == GB_QUERY_STAGED_DECISION):
-            # the scikit-learn classes' staged_* (lane w520-s4), sized from the fitted state as `_staged` checks it:
-            # rows X's, n_estimators stages of `_staged_width` columns, int32 class codes or float32
+        # the scikit-learn classes' staged_* and apply (lanes w520-s4, w520-s4a), sized from the fitted state: rows X's,
+        # one stage per tree the fit grew (n_estimators_, reported in `value` as the answer's stages: an early-stopped
+        # fit has fewer than n_estimators, as scikit-learn's), `_staged_width` columns a stage (apply: K float64 node
+        # numbers). The query test and the kind test are separate expressions (a kind code is never written beside
+        # the flags word)
+        var asks_query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
+        var sk_kind = kind == _KIND_CLASSIFIER or kind == _KIND_REGRESSOR
+        var asked_block = call[].block
+        var staged_query = (asked_block == GB_QUERY_STAGED or asked_block == GB_QUERY_STAGED_PROBA
+                            or asked_block == GB_QUERY_STAGED_DECISION or asked_block == GB_QUERY_APPLY)
+        if asks_query and sk_kind and staged_query:
             if call[].state == 0:
                 raise Error("NotFittedError: mojolearn: staged_predict() before fit(): this member is not fitted yet")
             var asked = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             _require_fitted(asked, "staged_predict()")
+            var trees = _sk_tree_count(asked)
             call[].dst.rows = call[].x.rows
-            call[].out_cols = max(asked[].config.n_estimators, 1) * _staged_width(asked, call[].block)
-            call[].out_dtype = MEMBER_I32 if (kind == _KIND_CLASSIFIER and call[].block == GB_QUERY_STAGED) else MEMBER_F32
-            call[].classes = classes
-            return 0
-        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and (kind == _KIND_CLASSIFIER or kind == _KIND_REGRESSOR) and (
-                call[].block == GB_QUERY_APPLY):
-            # apply (lane w520-s4a), sized from the fitted state as `_apply_leaves` checks it: rows X's, trees x K
-            # float64 node numbers
-            if call[].state == 0:
-                raise Error("NotFittedError: mojolearn: apply() before fit(): this member is not fitted yet")
-            var applied = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
-            _require_fitted(applied, "apply()")
-            call[].dst.rows = call[].x.rows
-            call[].out_cols = max(applied[].config.n_estimators, 1) * _sk_columns(applied)
-            call[].out_dtype = MEMBER_F64
+            call[].value = Float64(max(trees, 1))
+            if asked_block == GB_QUERY_APPLY:
+                call[].out_cols = trees * _sk_columns(asked)
+                call[].out_dtype = MEMBER_F64
+            else:
+                call[].out_cols = trees * _staged_width(asked, asked_block)
+                var codes_out = kind == _KIND_CLASSIFIER and asked_block == GB_QUERY_STAGED
+                call[].out_dtype = MEMBER_I32 if codes_out else MEMBER_F32
             call[].classes = classes
             return 0
         if kind == _KIND_CLASSIFIER:

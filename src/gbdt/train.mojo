@@ -47,6 +47,14 @@ from gbdt.models.kernel.resident_link import (
     LINK_SOFTMAX,
     LINK_EXP,
     exp_link_kernel,
+    LINK_LOG_SOFTMAX,
+    LINK_RAW_PINNED,
+    LINK_CODES_PINNED,
+    LINK_LOG_PAIR,
+    log_softmax_link_kernel,
+    raw_pinned_link_kernel,
+    pinned_codes_link_kernel,
+    log_pair_link_kernel,
     resident_link_kernel,
     resident_stage_kernel,
     STAGE_BLOCK,
@@ -4170,10 +4178,16 @@ def predict_capture_linked_into(
     width of one stage."""
     var approx_dim = model_approx_dim(tm.model)
     var width = approx_dim
-    if link_mode == LINK_SOFTMAX:
+    if link_mode == LINK_SOFTMAX or link_mode == LINK_LOG_SOFTMAX or link_mode == LINK_RAW_PINNED:
         width = approx_dim + 1
+    elif link_mode == LINK_CODES_PINNED:
+        width = 1
+    elif link_mode == LINK_LOG_PAIR:
+        if approx_dim != 1:
+            raise Error("predict_capture_linked_into: the binary log pair needs a one-dimensional model")
+        width = 2
     elif link_mode != LINK_RAW and link_mode != LINK_SIGMOID and link_mode != LINK_EXP:
-        raise Error("predict_capture_linked_into: link mode " + String(link_mode) + " is not RAW, SOFTMAX, SIGMOID or EXP")
+        raise Error("predict_capture_linked_into: link mode " + String(link_mode) + " is not a captured link")
     if n_rows <= 0 or n_stages < 1:
         raise Error("predict_capture_linked_into: n_rows and n_stages must be positive")
     var expanded_x = _linked_columns(tm, x_colmajor, n_rows)
@@ -4199,6 +4213,28 @@ def predict_capture_linked_into(
     if link_mode == LINK_EXP:
         ctx.enqueue_function[exp_link_kernel](
             stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_LOG_SOFTMAX:
+        ctx.enqueue_function[log_softmax_link_kernel](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_RAW_PINNED:
+        ctx.enqueue_function[raw_pinned_link_kernel](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_CODES_PINNED:
+        # int32 codes in the float32 buffer's 4-byte words (the caller's int32 answer); the kernel's pointer is the
+        # device buffer's own, reinterpreted on the host
+        ctx.enqueue_function[pinned_codes_link_kernel](
+            stage.unsafe_ptr(), d_out.unsafe_ptr().bitcast[Int32](), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_LOG_PAIR:
+        ctx.enqueue_function[log_pair_link_kernel](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     else:

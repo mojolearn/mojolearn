@@ -4572,6 +4572,10 @@ def member_host_query_sized(plan: MemberPlan, state: Int, operation: Int, query:
         return List[Int]()
     var answer: List[Int] = [rows if rows > 0 else ask.dst.rows, ask.out_cols,
                              ask.out_dtype if ask.out_dtype >= 0 else MEMBER_F32]
+    # (lane w520-s4a) a member that knows its FITTED stage count (an early-stopped boosting's n_estimators_, not its
+    # n_estimators) reports it in `value`: the fourth word, the rank-3 answer's stages (`member_present_output_into`)
+    if ask.value >= 1.0:
+        answer.append(Int(ask.value))
     return answer^
 
 

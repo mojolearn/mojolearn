@@ -17,8 +17,8 @@ from std.memory import bitcast
 
 from core.hostptr import read_f32
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
-from checks.numerics import ftz, identical_sigmoid
-from gbdt.models.exp_link_body import exp_link_value
+from checks.numerics import ftz, identical_sigmoid, identical_log
+from gbdt.models.exp_link_body import exp_link_value, log_pair_values
 from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
@@ -903,6 +903,8 @@ def gbdt_host_predict_multi_into(
         _entry_softmax(out, rows_out, dim, op)
     elif mode == 4:
         _entry_exp(out, rows_out * dim, op)
+    elif mode >= 5 and mode <= 8:
+        _entry_sk_link(mode, out, rows_out, dim, op)  # the scikit-learn classes' device links' twins (lane w520-s4a)
     else:
         _entry_sigmoid(out, rows_out * dim, op)
 
@@ -982,3 +984,57 @@ def gbdt_host_binary_prediction_into[probabilities: Bool, dtype: DType](
         )
 
     host_parallelize(elements, units)
+
+
+def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _EntryF32Ptr) raises:
+    """The host twins of the scikit-learn classes' device links (gbdt/models/kernel/resident_link.mojo, lane
+    w520-s4a): 5 the log of each MultiClass probability (`_entry_softmax`'s words, then `identical_log`), 6 the raw
+    approxes with the pinned zero, 7 a MultiClass row's int32 code (the first largest float32 probability, the pinned
+    class last) in the 4-byte words, 8 a binary row's log pair (gbdt/models/exp_link_body.mojo `log_pair_values`).
+    The rows in contiguous ranges across the tasks."""
+    if mode == 5 or mode == 7:
+        var probs = List[Float32](length=max(rows * (dim + 1), 1), fill=Float32(0))
+        var pp = rebind[_EntryF32Ptr](probs.unsafe_ptr())
+        _entry_softmax(margins, rows, dim, pp)
+        var w = dim + 1
+        var units = _entry_units(rows, 16 * rows * w)
+        var chunk = host_predict_chunk(rows, units)
+        var codes = mode == 7
+
+        def finish(unit: Int) {imm chunk, imm rows, imm w, imm pp, imm op, imm codes}:
+            for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
+                if codes:
+                    var best = 0
+                    var best_value = pp[r * w]
+                    for k in range(1, w):
+                        if pp[r * w + k] > best_value:
+                            best = k
+                            best_value = pp[r * w + k]
+                    op.bitcast[Int32]()[r] = Int32(best)
+                else:
+                    for k in range(w):
+                        op[r * w + k] = identical_log(pp[r * w + k])
+
+        host_parallelize(finish, units)
+        _ = len(probs)
+        return
+    var mp = rebind[_EntryF32Ptr](margins.unsafe_ptr())
+    var units = _entry_units(rows, 4 * rows * (dim + 1))
+    var chunk = host_predict_chunk(rows, units)
+    var pinned = mode == 6
+
+    def rows_task(unit: Int) {imm chunk, imm rows, imm dim, imm mp, imm op, imm pinned}:
+        for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
+            if pinned:
+                for k in range(dim):
+                    op[r * (dim + 1) + k] = mp[r * dim + k]
+                op[r * (dim + 1) + dim] = Float32(0.0)
+            else:
+                var lo = Float32(0)
+                var hi = Float32(0)
+                log_pair_values(mp[r], lo, hi)
+                op[2 * r] = lo
+                op[2 * r + 1] = hi
+
+    host_parallelize(rows_task, units)
+    _ = len(margins)

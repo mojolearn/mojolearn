@@ -122,7 +122,7 @@ def _staged_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, oper
     # (a forest: rows x (trees * outputs), a classifier's outputs its classes) is taken at its word first; predict's
     # columns x s is the rule for a member that does not (GradientBoosting). One OUTPUTS ask more per staged sizing
     var own = member_host_query_sized(plan, state, operation, query, rows, features, targets, steps)
-    if len(own) == 3:
+    if len(own) >= 3:  # (lane w520-s4a) a fourth word: the member's fitted stage count
         return own^
     var s = _stage_count(record, word)
     if s > 0:
@@ -242,6 +242,10 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
     var e1 = 0
     var e2 = 0
     var stages = _stages_of(record, word, sized[1]) if shape_form == SCHEMA_SHAPE_FORM_STAGES else 0
+    if shape_form == SCHEMA_SHAPE_FORM_STAGES and len(sized) >= 4 and sized[3] > 0 and sized[1] % sized[3] == 0:
+        # (lane w520-s4a) the member's fitted stage count (`member_host_query_sized`'s fourth word) wins over the
+        # construction param: an early-stopped boosting answers its n_estimators_ stages, as scikit-learn's
+        stages = sized[3]
     # a recurrent predict / predict_proba of one row a step (output='sequence'): (n, T) or (n, T, width), the C-order
     # words unchanged (`member_present_step_rank`; two compares for every other family)
     var step_rank = 0

@@ -28,8 +28,8 @@ from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
 
-from checks.numerics import ftz
-from gbdt.models.exp_link_body import exp_link_value
+from checks.numerics import ftz, identical_log, identical_sigmoid
+from gbdt.models.exp_link_body import exp_link_value, log_pair_values
 from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
@@ -150,39 +150,20 @@ def resident_link_kernel(
             out_i64[r] = Int64(1) if raw0 > Float32(0.0) else Int64(0)
         elif m == LINK_SOFTMAX or m == LINK_CLASSES_PINNED:
             # `multiclass_probabilities`' row: the max seeded at ZERO for
-            # the pinned class, one double division per class
+            # the pinned class, one double division per class (the bodies
+            # `pinned_softmax_scale` / `pinned_softmax_value` / `pinned_class`,
+            # shared with the scikit-learn classes' links below, lane w520-s4a)
             var mx = SF64_ZERO
-            for k in range(d):
-                var v = sf64_from_f32(raw0 if k == 0 else cursor[k * n + r])
-                if sf64_gt(v, mx):
-                    mx = v
             var se = SF64_ZERO
-            for k in range(d):
-                var v = sf64_from_f32(raw0 if k == 0 else cursor[k * n + r])
-                se = sf64_add(se, sf64_exp(sf64_sub(v, mx)))
-            var e_pin = sf64_exp(sf64_neg(mx))
-            se = sf64_add(se, e_pin)
+            var e_pin = SF64_ZERO
+            pinned_softmax_scale(cursor, n, d, r, raw0, mx, se, e_pin)
             if m == LINK_SOFTMAX:
                 var w = d + 1
                 for k in range(d):
-                    var v = sf64_from_f32(raw0 if k == 0 else cursor[k * n + r])
-                    out_f32[r * w + k] = _f32_out(
-                        sf64_div(sf64_exp(sf64_sub(v, mx)), se)
-                    )
+                    out_f32[r * w + k] = pinned_softmax_value(raw0 if k == 0 else cursor[k * n + r], mx, se)
                 out_f32[r * w + d] = _f32_out(sf64_div(e_pin, se))
             else:
-                var best = 0
-                var best_value = Float32(0.0)
-                for k in range(d):
-                    var v = sf64_from_f32(raw0 if k == 0 else cursor[k * n + r])
-                    var value = _f32_out(sf64_div(sf64_exp(sf64_sub(v, mx)), se))
-                    if k == 0 or value > best_value:
-                        best = k
-                        best_value = value
-                var pinned = _f32_out(sf64_div(e_pin, se))
-                if pinned > best_value:
-                    best = d
-                out_i64[r] = Int64(best)
+                out_i64[r] = Int64(pinned_class(cursor, n, d, r, raw0, mx, se, e_pin))
         else:
             # LINK_SIGMOID and LINK_CLASSES_OVA: the one-vs-all element
             var best = 0
@@ -223,4 +204,130 @@ def exp_link_kernel(
     while r < n:
         for k in range(d):
             out_f32[r * d + k] = exp_link_value(cursor[k * n + r])
+        r += stride
+
+
+# ---- THE SCIKIT-LEARN CLASSES' DEVICE LINKS (lane w520-s4a): predict_log_proba, a MultiClass decision_function with
+# its pinned class and a MultiClass predict, on the device after the predict (no host pass over the downloaded rows),
+# each a kernel of its own (no run-time choice among float formulas), the softmax through the bodies the resident
+# link takes. Their host twins are gbdt/host/gbdt_host_entries_impl.mojo `_entry_sk_link`.
+comptime LINK_LOG_SOFTMAX = 8
+comptime LINK_RAW_PINNED = 9
+comptime LINK_CODES_PINNED = 10
+comptime LINK_LOG_PAIR = 11
+
+
+@always_inline
+def pinned_softmax_scale(
+    cursor: MutPointer[Float32, MutAnyOrigin], n: Int, d: Int, r: Int, raw0: Float32,
+    mut mx: UInt64, mut se: UInt64, mut e_pin: UInt64,
+):
+    """A MultiClass row's softmax scale: the max of its approxes seeded at zero (the pinned class), the sum of the
+    exponentials with the pinned one's, in soft binary64 (`multiclass_probabilities`' row)."""
+    mx = SF64_ZERO
+    for k in range(d):
+        var v = sf64_from_f32(raw0 if k == 0 else cursor[k * n + r])
+        if sf64_gt(v, mx):
+            mx = v
+    se = SF64_ZERO
+    for k in range(d):
+        var v = sf64_from_f32(raw0 if k == 0 else cursor[k * n + r])
+        se = sf64_add(se, sf64_exp(sf64_sub(v, mx)))
+    e_pin = sf64_exp(sf64_neg(mx))
+    se = sf64_add(se, e_pin)
+
+
+@always_inline
+def pinned_softmax_value(v: Float32, mx: UInt64, se: UInt64) -> Float32:
+    """One class's probability of a MultiClass row, float32 with the flush."""
+    return _f32_out(sf64_div(sf64_exp(sf64_sub(sf64_from_f32(v), mx)), se))
+
+
+@always_inline
+def pinned_class(
+    cursor: MutPointer[Float32, MutAnyOrigin], n: Int, d: Int, r: Int, raw0: Float32, mx: UInt64, se: UInt64,
+    e_pin: UInt64,
+) -> Int:
+    """The class of a MultiClass row: the first largest float32 probability, the pinned class last."""
+    var best = 0
+    var best_value = Float32(0.0)
+    for k in range(d):
+        var value = pinned_softmax_value(raw0 if k == 0 else cursor[k * n + r], mx, se)
+        if k == 0 or value > best_value:
+            best = k
+            best_value = value
+    var pinned = _f32_out(sf64_div(e_pin, se))
+    if pinned > best_value:
+        best = d
+    return best
+
+
+def log_softmax_link_kernel(
+    cursor: MutPointer[Float32, MutAnyOrigin], out_f32: MutPointer[Float32, MutAnyOrigin], n_rows: Int32, dim: Int32,
+):
+    """predict_log_proba of a MultiClass row: the fixed-order log (`identical_log`) of each float32 probability the
+    softmax link writes, so it is log(predict_proba) word for word. One thread per row, grid-stride."""
+    var n = Int(n_rows)
+    var d = Int(dim)
+    var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(block_dim.x) * Int(grid_dim.x)
+    while r < n:
+        var mx = SF64_ZERO
+        var se = SF64_ZERO
+        var e_pin = SF64_ZERO
+        var raw0 = cursor[r]
+        pinned_softmax_scale(cursor, n, d, r, raw0, mx, se, e_pin)
+        for k in range(d):
+            out_f32[r * (d + 1) + k] = identical_log(pinned_softmax_value(raw0 if k == 0 else cursor[k * n + r], mx, se))
+        out_f32[r * (d + 1) + d] = identical_log(_f32_out(sf64_div(e_pin, se)))
+        r += stride
+
+
+def raw_pinned_link_kernel(
+    cursor: MutPointer[Float32, MutAnyOrigin], out_f32: MutPointer[Float32, MutAnyOrigin], n_rows: Int32, dim: Int32,
+):
+    """A MultiClass decision_function row: the raw approxes, then the pinned class's fixed zero (scikit-learn's one
+    column per class). One thread per row, grid-stride."""
+    var n = Int(n_rows)
+    var d = Int(dim)
+    var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(block_dim.x) * Int(grid_dim.x)
+    while r < n:
+        for k in range(d):
+            out_f32[r * (d + 1) + k] = cursor[k * n + r]
+        out_f32[r * (d + 1) + d] = Float32(0.0)
+        r += stride
+
+
+def pinned_codes_link_kernel(
+    cursor: MutPointer[Float32, MutAnyOrigin], out_i32: MutPointer[Int32, MutAnyOrigin], n_rows: Int32, dim: Int32,
+):
+    """A MultiClass predict row: `pinned_class` as an int32 code (the codes predict answers). One thread per row."""
+    var n = Int(n_rows)
+    var d = Int(dim)
+    var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(block_dim.x) * Int(grid_dim.x)
+    while r < n:
+        var mx = SF64_ZERO
+        var se = SF64_ZERO
+        var e_pin = SF64_ZERO
+        var raw0 = cursor[r]
+        pinned_softmax_scale(cursor, n, d, r, raw0, mx, se, e_pin)
+        out_i32[r] = Int32(pinned_class(cursor, n, d, r, raw0, mx, se, e_pin))
+        r += stride
+
+
+def log_pair_link_kernel(
+    cursor: MutPointer[Float32, MutAnyOrigin], out_f32: MutPointer[Float32, MutAnyOrigin], n_rows: Int32,
+):
+    """A binary predict_log_proba row (`log_pair_values`). One thread per row, grid-stride."""
+    var n = Int(n_rows)
+    var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(block_dim.x) * Int(grid_dim.x)
+    while r < n:
+        var lo = Float32(0)
+        var hi = Float32(0)
+        log_pair_values(cursor[r], lo, hi)
+        out_f32[2 * r] = lo
+        out_f32[2 * r + 1] = hi
         r += stride

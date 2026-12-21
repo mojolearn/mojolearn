@@ -116,7 +116,9 @@ from gbdt.train import (
     predict_capture_linked_into,
     train,
 )
-from gbdt.models.kernel.resident_link import LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX, LINK_EXP
+from gbdt.models.kernel.resident_link import (
+    LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX, LINK_EXP, LINK_LOG_SOFTMAX, LINK_RAW_PINNED, LINK_CODES_PINNED, LINK_LOG_PAIR,
+)
 from core.fit_loop_clock import FitLoop
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 
@@ -282,6 +284,12 @@ comptime PREDICT_SIGMOID = 2
 #: `predict_capture_linked_into`, rows x (stages x width) row-major. The host image decodes the same words
 #: (gbdt/mojolearn_gbdt_host_run.mojo `gbdt_predict_multi_run`).
 comptime PREDICT_EXP = 4
+#: (lane w520-s4a) the scikit-learn classes' device links: predict_log_proba of a MultiClass (5) and a binary (8) model,
+#: a MultiClass decision_function with the pinned zero (6), a MultiClass predict's int32 codes in the 4-byte words (7)
+comptime PREDICT_LOG_SOFTMAX = 5
+comptime PREDICT_RAW_PINNED = 6
+comptime PREDICT_CODES_PINNED = 7
+comptime PREDICT_LOG_PAIR = 8
 comptime PREDICT_LINK_MASK = 15
 comptime PREDICT_CAPTURE_SHIFT = 4
 comptime PREDICT_STAGES_SHIFT = 8
@@ -781,7 +789,7 @@ def gbdt_predict_multi(
     # the trees; a probability link needs a multi-dimensional model as below
     var capture = (mode >> PREDICT_CAPTURE_SHIFT) & PREDICT_LINK_MASK
     var link = mode & PREDICT_LINK_MASK
-    if capture != 0 or link == PREDICT_EXP:
+    if capture != 0 or link >= PREDICT_EXP:
         var n_stages = mode >> PREDICT_STAGES_SHIFT
         if capture == 0:
             n_stages = 1
@@ -796,6 +804,14 @@ def gbdt_predict_multi(
             link_code = LINK_SIGMOID
         elif link == PREDICT_EXP:
             link_code = LINK_EXP
+        elif link == PREDICT_LOG_SOFTMAX:
+            link_code = LINK_LOG_SOFTMAX
+        elif link == PREDICT_RAW_PINNED:
+            link_code = LINK_RAW_PINNED
+        elif link == PREDICT_CODES_PINNED:
+            link_code = LINK_CODES_PINNED
+        elif link == PREDICT_LOG_PAIR:
+            link_code = LINK_LOG_PAIR
         elif link != PREDICT_RAW:
             raise Error("gbdt_predict_multi: unknown link " + String(link))
         return predict_capture_linked_into(ctx, tm, xs, n_rows, link_code, capture, n_stages, out_preds)
