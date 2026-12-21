@@ -1,0 +1,12 @@
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -999,7 +999,7 @@
+                 var j = i - mm
+                 if j >= 0 and j < length:
+                     var c = c0 if mm == 0 else (c1 if mm == 1 else c2)
+-                    v = dadd(v, dmul(acc[j], c))
++                    v = dsub(v, dmul(acc[j], c))  # SABOTAGE coverage-c-sos2tf-term-sign (lane w530-t15, 2026-12-20): the product's terms are subtracted, both columns (signal.sos2tf)
+             acc[i] = v
+             i -= 1
+         length = new_len
