@@ -124,6 +124,10 @@ READING_KEYS = {"estimator": {"roles", "needs", "role_text", "need_texts", "defa
                 # array block (the estimator's "construct_with" names the same method)
                 "named_arrays": {"delivered_by"}, "held_arrays": {"delivered_by"},
                 "estimator_list": {"roles", "needs", "role_text", "need_texts", "named", "allow",
+                                   # lane w600a (2026-12-22): "fitted": "keep" per item: an optimizer's `module` holds
+                                   # one or several Sequential states alive (core/member_state_ops.mojo keeps each;
+                                   # core/member_schema.mojo packs the handles by {"state_words": k})
+                                   "fitted",
                                    # genfix (2026-12-07): C53 per item (an optimizer's ParamGroup states):
                                    # core/member_schema.mojo checks each item's family / class as the estimator's
                                    "family", "kinds"},
