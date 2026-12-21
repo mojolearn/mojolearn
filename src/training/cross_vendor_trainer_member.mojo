@@ -61,11 +61,10 @@ a RESULT field appended to `call.result_sink`, or written into the caller's dst 
            55 close()                            (none)
   worker   60 run()                              committed
            61 drain_events()                     the events since the last drain (module note of the schema)
-EXPORT (MEMBER_BLOCK_SCALARS): trainer [step_, logical_shards, pool_optimizer, schedule, n_total, n_tensors,
-has_device_fold]; worker [committed, shard count, chained, retain_gradients]. has_device_fold opens the session as
-the door's property does (an export of word 6 opens it; the others read words only). rt4r2-rest (2026-12-08): the
-fitted digest's private blocks _parameters, _m, _v, _flags, _lr (a trainer's, and a Worker's through its trainer) are
-`cross_trainer_weights`: state_dict(0)'s gather, once per committed step, never opening a session.
+EXPORT (MEMBER_BLOCK_SCALARS): worker [committed, shard count, chained, retain_gradients] (lane w540-p4: the retired
+class's trainer SCALARS and has_device_fold are gone; LanguageModelTrainer(devices=) reads its own). rt4r2-rest
+(2026-12-08): the fitted digest's private blocks _parameters, _m, _v, _flags, _lr of a Worker's trainer are
+`cross_trainer_weights`: state_dict's gather, once per committed step, never opening a session.
 
 CARE (one row per entry in p1c2-RESULT.md): construction copies the state once (the door copies it into its admitted
 Arrays once); a step is the cell's pointer, the shard addresses refilled IN PLACE in a kept list (the door built a new
@@ -914,20 +913,10 @@ def cross_trainer_info(address: Int, which: Int) raises -> Int:
     return 1 if (c[].session.closed or c[].session.lost) else 0
 
 
-def cross_trainer_scalars(address: Int, mut words: List[Float64], open_fold: Bool) raises:
-    """MEMBER_BLOCK_SCALARS (module note); word 6 (has_device_fold) opens the session as the door's property does,
-    only when `open_fold` (the export of that attribute)."""
-    var c = cross_trainer(address)
-    words.resize(7, 0.0)
-    words[0] = Float64(c[].session.completed)
-    words[1] = Float64(c[].session.logical_shards)
-    words[2] = 1.0 if c[].session.pool_optimizer else 0.0
-    words[3] = Float64(c[].session.schedule)
-    words[4] = Float64(c[].session.n_total)
-    words[5] = Float64(c[].session.n_tensors)
-    if open_fold:
-        cross_trainer_open(c)
-        words[6] = 1.0 if c[].session.schedule == PARALLEL_REPLICA else 0.0
+# (lane w540-p4: `cross_trainer_scalars`, the old class's SCALARS block (step_, logical_shards, pool_optimizer as
+# resolved, schedule, n_total, n_tensors, has_device_fold), is gone with it: LanguageModelTrainer's step_ reads the
+# cell's committed step (`cross_trainer_info`); logical_shards, pool_optimizer, schedule and devices are its params;
+# has_device_fold is dropped (docs/TOMBSTONES.md))
 
 
 # ================================================================ Worker (kind 3)

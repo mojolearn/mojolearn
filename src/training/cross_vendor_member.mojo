@@ -13,17 +13,15 @@ Python object and no table a Python image publishes:
                              step (the same frames, folds, digests and refusals as the door: the protocol is
                              core/cross_vendor_native_run.mojo's, the sockets core/cross_vendor_socket_run.mojo's)
   kind 3 Worker              one device's part of every step: connects to a Coordinator and serves its commands
-  kind 4 ParallelByteLanguageModelTrainer   the byte LM over several devices (replica / model_pool / offload)
-Kinds 3 and 4 (lane P1c2) live in core/cross_vendor_trainer_member.mojo: this file keeps their slot (`CrossSlot.cell`,
-the address of the cell made there), admits their NEW words, resolves the family-77 states a Worker names (its
-BatchFeed, LearningRateTable and trainer) once per run, and hands their admit methods (op PREDICT, MEMBER_FAMILY_QUERY |
-MEMBER_VALUES_GIVEN, queries 40-61) to that file.
-NEW WORDS of kind 4: [0] 4, [1] form (0 from a LanguageModelTrainer state, 1 from_checkpoint(path)), [2]
-logical_shards, [3] pool_optimizer (-1 None, 0, 1), [4] schedule (0 replica, 1 model_pool, 2 offload), [5 .. 9] the
-state's estimator words ([given, member word low32, high32, C handle low32, high32]), [10] the devices' count, [11]
-the path's byte count (-1 none); the tails in the params' order (form 0: devices; form 1: path, devices).
+  (kind 4, ParallelByteLanguageModelTrainer, retired by lane w540-p4, NO_DUPLICATES P4, 2026-12-20, no alias: it is
+  LanguageModelTrainer(devices=...), the LmByte family's, training/byte_lm_member.mojo module note THE DEVICES)
+Kind 3 (lane P1c2) lives in core/cross_vendor_trainer_member.mojo: this file keeps its slot (`CrossSlot.cell`, the
+address of the cell made there), admits its NEW words, resolves the states a Worker names (its BatchFeed and
+LearningRateTable of this family; its `trainer`, a LanguageModelTrainer made with devices, whose training cell it asks
+through training/seam_byte_lm_state.mojo `byte_lm_parallel_cell`) once per run, and hands its admit methods (op
+PREDICT, MEMBER_FAMILY_QUERY | MEMBER_VALUES_GIVEN, queries 60-61) to that file.
 NEW WORDS of kind 3: [0] 3, [1 .. 5] state, [6 .. 10] batches, [11 .. 15] trainer, [16 .. 20] lr_for_step (estimator
-words as above), [21] device, [22] connect_timeout, [23] timeout, [24] chained, [25] retain_gradients, [26]
+words: [given, member word low32, high32, C handle low32, high32]), [21] device, [22] connect_timeout, [23] timeout, [24] chained, [25] retain_gradients, [26]
 hash_scheme (0 sha256.v1, 1 sliced-sha256-8.v2), [27] shards' count, [28] address's byte count ("host:port"), [29]
 name's, [30] log_path's, [31] checkpoint_dir's (-1 None), [32] checkpoint_steps' count, [33] expected_commits' byte
 count (-1 none); the tails in the params' order (shards, address, name, log_path, checkpoint_dir, checkpoint_steps,
@@ -94,12 +92,14 @@ from core.member_result import member_result_array
 from core.result_store import ResultArray
 from training.cross_vendor_native_run import CrossWorkerState, CROSS_SCHEME_V1, CROSS_SCHEME_SLICED
 from training.cross_vendor_trainer_member import (
-    CROSS_KIND_WORKER, CROSS_KIND_TRAINER, cross_log_append, cross_fold_entry, cross_lm_state_copy, cross_trainer_new,
-    cross_trainer_from_checkpoint, cross_trainer_free, cross_trainer_query, cross_trainer_scalars, cross_trainer,
+    CROSS_KIND_WORKER, cross_log_append, cross_fold_entry, cross_lm_state_copy, cross_trainer_new, cross_trainer,
     cross_worker_new, cross_worker_free, cross_worker_cell, cross_worker_run, cross_worker_drain, cross_worker_scalars,
     cross_trainer_weights,
     cross_worker_expected,
 )
+# lane w540-p4 (NO_DUPLICATES P4): a Worker's `trainer` is a LanguageModelTrainer made with devices; its training cell
+# is asked of the LmByte member through this seam (a split build: the lmbyte unit), never by importing that member
+from training.seam_byte_lm_state import byte_lm_parallel_cell
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
 from core.member_schema_text import schema_float_repr
 from core.native_descriptor_abi import NativeDescriptorError
@@ -164,10 +164,10 @@ comptime CV_BLOCK_RATE = MEMBER_BLOCK_FAMILY + 1
 comptime CV_BLOCK_RAN = MEMBER_BLOCK_FAMILY + 2      # the run's ten row outputs
 comptime CV_BLOCK_DRAINED = MEMBER_BLOCK_FAMILY + 12 # drain_events' ten row outputs
 comptime CV_ROW_OUTPUTS = 10
-comptime CV_BLOCK_FOLD = MEMBER_BLOCK_FAMILY + 22    # ParallelByteLanguageModelTrainer.has_device_fold (opens)
+# (FAMILY + 22 was ParallelByteLanguageModelTrainer.has_device_fold: retired with the class by lane w540-p4)
 comptime CV_BLOCK_NAME = MEMBER_BLOCK_FAMILY + 23    # Worker.name (TEXT)
-comptime CV_BLOCK_SHARDS = MEMBER_BLOCK_FAMILY + 24  # Worker.shards / the trainer's devices (int64)
-# rt4r2-rest (2026-12-08): the digest's private blocks of a trainer's state (a Worker's: its trainer's), by name:
+comptime CV_BLOCK_SHARDS = MEMBER_BLOCK_FAMILY + 24  # Worker.shards (int64; was also the retired trainer's devices)
+# rt4r2-rest (2026-12-08): the digest's private blocks of a Worker's trainer state (its own or its `trainer`'s), by name:
 # _parameters, _m, _v (float32[n_total]), _flags (int32[n_tensors]), _lr (float64 1 x 1), in that order
 # (core/cross_vendor_trainer_member.mojo `cross_trainer_weights`, `which` = block - CV_BLOCK_WEIGHTS)
 # By name only: they are outside the by-index span below (a by-index walk never gathers a trainer's weights).
@@ -195,8 +195,6 @@ def cross_vendor_kind_name(kind: Int) -> String:
         return String("Coordinator")
     if kind == CROSS_KIND_WORKER:
         return String("Worker")
-    if kind == CROSS_KIND_TRAINER:
-        return String("ParallelByteLanguageModelTrainer")
     return String("cross_vendor member")
 
 
@@ -842,43 +840,29 @@ def _export(slot: CrossSlotPtr, call: _CallPtr) raises:
         call[].dst = _row_view(slot[].ran, block - CV_BLOCK_RAN)
     elif block >= CV_BLOCK_DRAINED and block < CV_BLOCK_DRAINED + CV_ROW_OUTPUTS:
         call[].dst = _row_view(slot[].drained, block - CV_BLOCK_DRAINED)
-    elif block == CV_BLOCK_FOLD and slot[].kind == CROSS_KIND_TRAINER:
-        cross_trainer_scalars(slot[].cell, slot[].scalars, True)
-        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 6 * 8, 1, 1, MEMBER_F64)
     elif (block >= CV_BLOCK_WEIGHTS and block < CV_BLOCK_WEIGHTS + CV_WEIGHT_BLOCKS
-            and (slot[].kind == CROSS_KIND_TRAINER or slot[].kind == CROSS_KIND_WORKER)):
+            and slot[].kind == CROSS_KIND_WORKER):
         # rt4r2-rest (2026-12-08): the digest's weights, by name only (a view of up to n_total words, as the forest's
-        # model_sha256 is by name only): the trainer's own, or a Worker's trainer (its own cell, or the named trainer
-        # state resolved once here), forwarded as the deleted PARALLEL member's PAR_BLOCK_FOREST forwarded its forest
-        var trainer_cell = slot[].cell
-        if slot[].kind == CROSS_KIND_WORKER:
-            var w = cross_worker_cell(slot[].cell)
-            trainer_cell = w[].own_trainer
-            if w[].trainer != 0:
-                trainer_cell = _slot_kind(w[].trainer, CROSS_KIND_TRAINER, "ValueError: cross_vendor: trainer must be "
-                                          + "an exact ParallelByteLanguageModelTrainer; Python trainer protocols are "
-                                          + "not accepted")[].cell
+        # model_sha256 is by name only): a Worker's trainer (its own cell, or its `trainer`'s training cell resolved
+        # once here: lane w540-p4, a LanguageModelTrainer made with devices, through its seam)
+        var w = cross_worker_cell(slot[].cell)
+        var trainer_cell = w[].own_trainer
+        if w[].trainer != 0:
+            trainer_cell = byte_lm_parallel_cell(w[].trainer)
         call[].dst = cross_trainer_weights(trainer_cell, block - CV_BLOCK_WEIGHTS)
     elif block == CV_BLOCK_NAME and slot[].kind == CROSS_KIND_WORKER:
         var c = cross_worker_cell(slot[].cell)
         slot[].text = List[UInt8]()
         _text_append(slot[].text, c[].w.name)
         call[].dst = MemberMatrix(Int(slot[].text.unsafe_ptr()), 1, len(slot[].text), SCHEMA_DTYPE_TEXT)
-    elif block == CV_BLOCK_SHARDS and (slot[].kind == CROSS_KIND_WORKER or slot[].kind == CROSS_KIND_TRAINER):
+    elif block == CV_BLOCK_SHARDS and slot[].kind == CROSS_KIND_WORKER:
         slot[].ints = List[Int64]()
-        if slot[].kind == CROSS_KIND_WORKER:
-            var c = cross_worker_cell(slot[].cell)
-            for i in range(len(c[].w.shards)):  # small-loop(the worker's shard ids, once per read)
-                slot[].ints.append(Int64(c[].w.shards[i]))
-        else:
-            var t = cross_trainer(slot[].cell)
-            for i in range(len(t[].session.devices)):  # small-loop(the trainer's device indices, once per read)
-                slot[].ints.append(Int64(t[].session.devices[i]))
+        var c = cross_worker_cell(slot[].cell)
+        for i in range(len(c[].w.shards)):  # small-loop(the worker's shard ids, once per read)
+            slot[].ints.append(Int64(c[].w.shards[i]))
         call[].dst = MemberMatrix(Int(slot[].ints.unsafe_ptr()), 1, len(slot[].ints), MEMBER_I64)
     elif block == MEMBER_BLOCK_SCALARS:
-        if slot[].kind == CROSS_KIND_TRAINER:
-            cross_trainer_scalars(slot[].cell, slot[].scalars, False)
-        elif slot[].kind == CROSS_KIND_WORKER:
+        if slot[].kind == CROSS_KIND_WORKER:
             cross_worker_scalars(cross_worker_cell(slot[].cell), slot[].scalars)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     else:
@@ -890,16 +874,8 @@ def _export(slot: CrossSlotPtr, call: _CallPtr) raises:
 # ---------------------------------------------------------------- the entry
 
 
-# ---------------------------------------------------------------- kinds 3 / 4: NEW words (module note)
-
-comptime PT_W_FORM = 1
-comptime PT_W_SHARDS = 2
-comptime PT_W_POOL = 3
-comptime PT_W_SCHEDULE = 4
-comptime PT_W_STATE = 5
-comptime PT_W_DEVICES = 10
-comptime PT_W_PATH = 11
-comptime PT_WORDS = 12
+# ---------------------------------------------------------------- kind 3: NEW words (module note; kind 4's retired
+# by lane w540-p4 with ParallelByteLanguageModelTrainer)
 
 comptime WK_W_STATE = 1
 comptime WK_W_BATCHES = 6
@@ -968,32 +944,8 @@ def _slot_kind(handle: Int, kind: Int, refusal: String) raises -> CrossSlotPtr:
     return p
 
 
-def _trainer_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
-    """ParallelByteLanguageModelTrainer(state, devices, logical_shards, pool_optimizer, schedule) and its named
-    constructor from_checkpoint(path, devices, pool_optimizer, schedule): the door's `parallel_byte_init` order (the
-    schedule's spelling and every kind are the schema's)."""
-    var form = w.int_word(PT_W_FORM, 0)
-    var tail = _Tail(w, PT_WORDS)
-    var path = String("")
-    if form == 1:
-        path = tail.text(w.int_word(PT_W_PATH, -1))
-    var devices = tail.ints(w.int_word(PT_W_DEVICES, 0), "device index")
-    var pool = w.int_word(PT_W_POOL, -1)
-    var schedule = w.int_word(PT_W_SCHEDULE, 0)
-    if form == 1:
-        slot.cell = cross_trainer_from_checkpoint(path, devices, pool >= 0, pool == 1, schedule)
-        return slot^
-    var shards_value = w.word(PT_W_SHARDS, 1.0)
-    if Float64(Int(shards_value)) != shards_value:
-        raise Error("ValueError: logical_shards must be an integer")
-    var lm = _state_word(w, PT_W_STATE)
-    if lm == 0:
-        raise Error("ValueError: Byte-LM state must be a dict")
-    # the door admits the shard count and the devices before it reads the state: cross_trainer_new keeps that order;
-    # the state's copy is made here, once, and handed over
-    var data = cross_lm_state_copy(lm)
-    slot.cell = cross_trainer_new(data^, devices, Int(shards_value), pool >= 0, pool == 1, schedule)
-    return slot^
+# (lane w540-p4: `_trainer_new`, ParallelByteLanguageModelTrainer(state, ...) and its from_checkpoint, is gone with
+# the class: training/byte_lm_member.mojo `_parallel_build` makes the training cell of LanguageModelTrainer(devices=))
 
 
 def _integer_token(token: String) -> Bool:
@@ -1051,8 +1003,8 @@ def _worker_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
     var batches_word = _state_word(w, WK_W_BATCHES)
     var rates_word = _state_word(w, WK_W_RATES)
     if trainer_word != 0:
-        _ = _slot_kind(trainer_word, CROSS_KIND_TRAINER, "ValueError: cross_vendor: trainer must be an exact "
-                       + "ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted")
+        # lane w540-p4: a LanguageModelTrainer made with devices (its training cell; refused in words otherwise)
+        _ = byte_lm_parallel_cell(trainer_word)
     if batches_word == 0:
         raise Error("ValueError: cross_vendor: batches must be an exact BatchFeed; Python batch callbacks are not accepted")
     _ = _slot_kind(batches_word, CROSS_KIND_FEED, "ValueError: cross_vendor: batches must be an exact BatchFeed; "
@@ -1178,8 +1130,7 @@ def _worker_run(slot: CrossSlotPtr, call: _CallPtr) raises:
                                 + "LearningRateTable; Python schedules are not accepted")
     var trainer_cell = c[].own_trainer
     if c[].trainer != 0:
-        trainer_cell = _slot_kind(c[].trainer, CROSS_KIND_TRAINER, "ValueError: cross_vendor: trainer must be an exact "
-                                  + "ParallelByteLanguageModelTrainer; Python trainer protocols are not accepted")[].cell
+        trainer_cell = byte_lm_parallel_cell(c[].trainer)  # lane w540-p4: the trainer's training cell, once per run
     var committed = cross_worker_run(c, cross_trainer(trainer_cell), feed[].feed, has_rates, rates_slot[].rates)
     var word = List[Int64](length=1, fill=Int64(committed))
     MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=call[].result_sink)[].append(
@@ -1199,11 +1150,10 @@ def _new(call: _CallPtr) raises:
         slot = _rates_new(slot^, w)
     elif kind == CROSS_KIND_COORDINATOR:
         slot = _coordinator_new(slot^, w)
-    elif kind == CROSS_KIND_TRAINER:
-        slot = _trainer_new(slot^, w)
     elif kind == CROSS_KIND_WORKER:
         slot = _worker_new(slot^, w)
     else:
+        # (kind 4, ParallelByteLanguageModelTrainer, retired by lane w540-p4: LanguageModelTrainer(devices=))
         raise Error("member ABI: unknown CROSS_VENDOR member kind " + String(kind))
     var cell = slot.cell
     var kept_kind = slot.kind
@@ -1211,20 +1161,16 @@ def _new(call: _CallPtr) raises:
         call[].state = _STORE.mint(slot^)
     except error:
         # a refused mint (too many live states) destroyed the state: its cell goes with it
-        if kept_kind == CROSS_KIND_TRAINER:
-            cross_trainer_free(cell)
-        elif kept_kind == CROSS_KIND_WORKER:
+        if kept_kind == CROSS_KIND_WORKER:
             cross_worker_free(cell)
         raise error^
 
 
 def _release(handle: Int) raises:
-    """FREE: the state swapped out under the store's lock; its trainer / worker cell freed from it after the unlock,
-    then the state dropped."""
+    """FREE: the state swapped out under the store's lock; its worker cell freed from it after the unlock, then the
+    state dropped."""
     var gone = _STORE.release(handle)
-    if gone.kind == CROSS_KIND_TRAINER:
-        cross_trainer_free(gone.cell)
-    elif gone.kind == CROSS_KIND_WORKER:
+    if gone.kind == CROSS_KIND_WORKER:
         cross_worker_free(gone.cell)
     gone.cell = 0
 
@@ -1251,14 +1197,12 @@ def _cross_vendor_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_FIT and kind == CROSS_KIND_FEED:
         _feed_fit(slot, call)
         return 0
-    if kind == CROSS_KIND_TRAINER or kind == CROSS_KIND_WORKER:
+    if kind == CROSS_KIND_WORKER:
         # lane P1c2: admit methods (grammar C59) of core/cross_vendor_trainer_member.mojo
         if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
             member_unsupported(cross_vendor_kind_name(kind), operation)
         var method = call[].block
-        if kind == CROSS_KIND_TRAINER:
-            cross_trainer_query(slot[].cell, call, method)
-        elif method == 60:
+        if method == 60:
             _worker_run(slot, call)
         elif method == 61:
             cross_worker_drain(cross_worker_cell(slot[].cell), call)
