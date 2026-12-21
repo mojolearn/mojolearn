@@ -1,6 +1,6 @@
 {
   "module": "metrics",
-  "source": "lane w530-t3 (2026-12-20; w522-expose-result.md task T3 and the four names w523-result.md section 3 added to it): scikit-learn 1.9.1's sklearn/metrics/pairwise.py pairwise_distances :2309, euclidean_distances :268, nan_euclidean_distances :440, pairwise_distances_argmin_min :711, pairwise_distances_argmin :861, pairwise_distances_chunked :2126, _VALID_METRICS :658, PAIRWISE_DISTANCE_FUNCTIONS :1919, _precompute_metric_params :2092 (all exported by sklearn.metrics). ONE BODY: operations 3, 4, 8, 9, 10 and 11 of mojolearn.spatial.distance.v1 (spatial/distance_fn_entry.mojo), every distance neighbors/impl/distance/detail/distance_cells.mojo `pair_distance`, the body of SciPy's cdist / pdist (core/schema/functions/spatial.json). NECESSARY SECOND NAMES (AGENTS.md 'Two references, two names, one body'): scikit-learn has its own names and signatures for these operations, and answers differently from SciPy (its own euclidean / manhattan / cosine / haversine / nan_euclidean, Y=None as SciPy's squareform(pdist(X)), finiteness checked, seuclidean / mahalanobis parameters derived from X alone); the KNNImputer's nan-euclidean cell (x_neighbors/items.mojo nan_sqdist_item) is the same body as nan_euclidean_distances. euclidean_distances is also exported by sklearn.metrics.pairwise; here it has its one home, sklearn.metrics (no second spelling).",
+  "source": "lane w530-t3 (2026-12-20; w522-expose-result.md task T3 and the four names w523-result.md section 3 added to it): scikit-learn 1.9.1's sklearn/metrics/pairwise.py pairwise_distances :2309, euclidean_distances :268, nan_euclidean_distances :440, pairwise_distances_argmin_min :711, pairwise_distances_argmin :861, pairwise_distances_chunked :2126, _VALID_METRICS :658, PAIRWISE_DISTANCE_FUNCTIONS :1919, _precompute_metric_params :2092 (all exported by sklearn.metrics). ONE BODY: operations 3, 4, 8, 9, 10 and 11 of mojolearn.spatial.distance.v1 (spatial/distance_fn_entry.mojo), every distance neighbors/impl/distance/detail/distance_cells.mojo `pair_distance`, the body of SciPy's cdist / pdist (core/schema/functions/spatial.json). NECESSARY SECOND NAMES (AGENTS.md 'Two references, two names, one body'): scikit-learn has its own names and signatures for these operations, and answers differently from SciPy (its own euclidean / manhattan / cosine / haversine / nan_euclidean, Y=None as SciPy's squareform(pdist(X)), finiteness checked, seuclidean / mahalanobis parameters derived from X alone); the KNNImputer's nan-euclidean cell (x_neighbors/items.mojo nan_sqdist_item) is the same body as nan_euclidean_distances. euclidean_distances is also exported by sklearn.metrics.pairwise; here it has its one home, sklearn.metrics (no second spelling). Lane w530-t4 (2026-12-20; w522 task T4): pairwise_kernels :2590 (exported by sklearn.metrics; KERNEL_PARAMS :2564 its keyword filter), operation 12 of the same table on the one pairwise kernel body kernel_methods/kernel_cells.mojo; its named kernels are in metrics_pairwise_named.json.",
   "note": "float32 throughout: inputs read as float32 (float64 and integer inputs cast once; a bool array read as 0 / 1, the boolean metrics read every nonzero value as true, as scikit-learn's conversion to bool), every distance computed by difference over the features in ascending order with each operation rounded once, so the same bits come out on every device. scikit-learn's euclidean_distances uses the expanded form ||x||^2 - 2 x.y + ||y||^2 (in float64 blocks for float32 input), so its last bits differ; the norm arguments it accepts are therefore not needed and change nothing. A Python callable metric or reduce_func is not taken: it would run inside the computation.",
   "functions": [
     {
@@ -9,7 +9,7 @@
       "note": "lane w530-t3: operation 3 of mojolearn.spatial.distance.v1 (`_distances`: the full layout, or the symmetric one when Y is None; metric 'precomputed' is `_precomputed`).",
       "signature": ["X", "Y", "metric", "*", "n_jobs", "ensure_all_finite", "p", "w", "V", "VI", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 3, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 36, "floats": 4},
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 3, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
       "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
       "entry_result": true,
       "arrays": [
@@ -37,7 +37,7 @@
       "note": "lane w530-t3: operation 4 of mojolearn.spatial.distance.v1 (`_prepare` sets the metric: PD_EUCLIDEAN, PD_SQEUCLIDEAN with squared).",
       "signature": ["X", "Y", "*", "Y_norm_squared", "squared", "X_norm_squared", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 4, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 36, "floats": 4},
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 4, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
       "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
       "fixed": [{"int": 18, "value": 1}],
       "entry_result": true,
@@ -62,7 +62,7 @@
       "note": "lane w530-t3: operation 8 of mojolearn.spatial.distance.v1: distance_cells.mojo `nan_sqeuclidean_rows`, the body KNNImputer's nan-euclidean cell runs (x_neighbors/items.mojo nan_sqdist_item, its no-distance word -1 where this returns NaN).",
       "signature": ["X", "Y", "*", "squared", "missing_values", "copy", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 8, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 36, "floats": 4},
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 8, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
       "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
       "fixed": [{"int": 18, "value": 2}],
       "entry_result": true,
@@ -87,7 +87,7 @@
       "note": "lane w530-t3: operation 9 of mojolearn.spatial.distance.v1 (`_argmin`: each block's distances by the one body, numpy's argmin per row on the same column; a GPU column keeps the block on the device). scikit-learn's euclidean argmin runs its own expanded float64 kernel (ArgKmin); here the distance is the one body's, so a near tie may resolve to another index.",
       "signature": ["X", "Y", "*", "axis", "metric", "metric_kwargs", "w", "V", "VI", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 9, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 36, "floats": 4},
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 9, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
       "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
       "fixed": [{"int": 18, "value": 1}],
       "aux_counts": [{"address": 8, "count": {"int": 33}}],
@@ -117,7 +117,7 @@
       "note": "lane w530-t3: operation 10 of mojolearn.spatial.distance.v1 (`_argmin`, the minima kept).",
       "signature": ["X", "Y", "*", "axis", "metric", "metric_kwargs", "w", "V", "VI", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 10, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 36, "floats": 4},
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 10, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
       "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
       "fixed": [{"int": 18, "value": 1}],
       "aux_counts": [{"address": 8, "count": {"int": 33}}],
@@ -148,7 +148,7 @@
       "note": "lane w530-t3: operation 11 of mojolearn.spatial.distance.v1 (`_chunked`: the blocks are the RESULT's fields D_chunk_0 ..; every block is computed by the one call and returned together (a function has no lazy answer form), so the blocks' sum is bounded: `_chunked_bound` refuses a matrix above working_memory before any work; a GPU column uploads X, Y, w and VI once for every block, audit w530-t3a).",
       "signature": ["X", "Y", "*", "reduce_func", "metric", "n_jobs", "working_memory", "p", "w", "V", "VI", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 11, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 36, "floats": 4},
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 11, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
       "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
       "fixed": [{"int": 18, "value": 1}],
       "entry_result": true,
@@ -171,6 +171,34 @@
         {"name": "D_chunk", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The blocks, the RESULT's fields D_chunk_0 .. in row order: each a contiguous block of rows of the distance matrix, float32."}
       ],
       "conformance": {"refusal": {"param": "working_memory", "kind": "float", "value": -1.0, "text": "ValueError: The 'working_memory' parameter of pairwise_distances_chunked must be a float in the range [0, inf) or None. Got -1.0 instead."}}
+    },
+    {
+      "name": "pairwise_kernels",
+      "doc": "Compute the kernel between arrays X and optional array Y (scikit-learn's pairwise_kernels): the (n_samples_X, n_samples_Y) float32 kernel matrix of every row of X with every row of Y, or of X with itself when Y is None (then symmetric). metric: 'linear', 'polynomial' (or 'poly'), 'sigmoid', 'rbf', 'laplacian', 'cosine', 'chi2', 'additive_chi2' (the kernels of linear_kernel, polynomial_kernel, sigmoid_kernel, rbf_kernel, laplacian_kernel, cosine_similarity, chi2_kernel and additive_chi2_kernel, the same values), or 'precomputed' (X is a kernel matrix, returned as it is after checking that its columns are the rows of Y, or that it is square when Y is None). Keyword arguments are the kernel's: gamma (None: 1 / n_features; 1 for chi2), degree (3), coef0 (1); one the kernel does not take is refused unless filter_params=True drops it. Example: pairwise_kernels([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]], metric='linear') is [[0, 0], [1, 2]].",
+      "note": "lane w530-t4: operation 12 of mojolearn.spatial.distance.v1 (`_kernels`, the metric word the kernel_methods/kernel_cells.mojo PK_* code; 'precomputed' is `_kprecomputed`). ONE BODY: kernel_cells.mojo `pair_kernel`, the cells the estimators' kernel matrices call (SVC / SVR / OneClassSVM, KernelRidge, Nystroem, KernelPCA, SVGP, the GP's RBF, spectral's rbf affinity), itself on distance_cells.mojo. A polynomial degree that is a whole number up to 32 is the repeated product, any other real degree >= 1 the portable power (a negative base: NaN at a degree that is not whole, as NumPy).",
+      "signature": ["X", "Y", "metric", "*", "filter_params", "n_jobs", "gamma", "degree", "coef0", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 12, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "Array of pairwise kernels between samples (n_samples_X, n_samples_X) with metric='precomputed', or a feature array (n_samples_X, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "A second feature array (n_samples_Y, n_features), only when X is a feature array; None: X with itself."}
+      ],
+      "params": [
+        {"name": "metric", "type": "enum", "default": "linear", "pack": {"int": 4}, "spellings": {"linear": 0, "polynomial": 1, "poly": 1, "rbf": 2, "sigmoid": 3, "laplacian": 4, "cosine": 5, "chi2": 6, "additive_chi2": 7, "precomputed": -1}, "enum_text": "ValueError: The 'metric' parameter of pairwise_kernels must be a str among {'additive_chi2', 'chi2', 'cosine', 'laplacian', 'linear', 'poly', 'polynomial', 'precomputed', 'rbf', 'sigmoid'} or a callable. Got {repr} instead.", "kind_texts": ["ValueError: The 'metric' parameter of pairwise_kernels must be a str among the kernel names (a Python callable is never called inside the library: pass a kernel name). Got {repr} instead.", "ValueError: The 'metric' parameter of pairwise_kernels must be a str among the kernel names (a Python callable is never called inside the library: pass a kernel name). Got {repr} instead.", "ValueError: The 'metric' parameter of pairwise_kernels must be a str among the kernel names (a Python callable is never called inside the library: pass a kernel name). Got {repr} instead.", "", "ValueError: The 'metric' parameter of pairwise_kernels must be a str among the kernel names (a Python callable is never called inside the library: pass a kernel name). Got {repr} instead."], "stage": "construct", "value": "str", "doc": "The kernel, by scikit-learn's name, or 'precomputed'."},
+        {"name": "filter_params", "type": "truthy", "default": false, "pack": {"int": 39}, "kind_texts": ["ValueError: The 'filter_params' parameter of pairwise_kernels must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead.", "ValueError: The 'filter_params' parameter of pairwise_kernels must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead.", "", "ValueError: The 'filter_params' parameter of pairwise_kernels must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead.", "ValueError: The 'filter_params' parameter of pairwise_kernels must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead."], "stage": "construct", "value": "bool", "doc": "Whether to drop the keyword arguments the kernel does not take (False: such a keyword is refused)."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "ValueError: The 'n_jobs' parameter of pairwise_kernels must be an instance of 'int' or None. Got {repr} instead.", "ValueError: The 'n_jobs' parameter of pairwise_kernels must be an instance of 'int' or None. Got {repr} instead.", "ValueError: The 'n_jobs' parameter of pairwise_kernels must be an instance of 'int' or None. Got {repr} instead.", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work is always split across every core of the host or the threads of the device."},
+        {"name": "gamma", "type": "number", "default": null, "pack": {"float": 3}, "none_flag_word": 36, "kind_texts": ["", "", "TypeError: mojolearn.metrics.pairwise_kernels: gamma must be a number, got {repr}", "TypeError: mojolearn.metrics.pairwise_kernels: gamma must be a number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The kernel's gamma (polynomial, sigmoid, rbf: >= 0; laplacian, chi2: > 0); None: 1 / n_features (1 for chi2)."},
+        {"name": "degree", "type": "number", "default": null, "pack": {"float": 4}, "none_flag_word": 37, "kind_texts": ["", "", "TypeError: mojolearn.metrics.pairwise_kernels: degree must be a number, got {repr}", "TypeError: mojolearn.metrics.pairwise_kernels: degree must be a number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The polynomial kernel's degree (a real >= 1); None: 3."},
+        {"name": "coef0", "type": "number", "default": null, "pack": {"float": 5}, "none_flag_word": 38, "kind_texts": ["", "", "TypeError: mojolearn.metrics.pairwise_kernels: coef0 must be a number, got {repr}", "TypeError: mojolearn.metrics.pairwise_kernels: coef0 must be a number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The polynomial and sigmoid kernels' constant offset; None: 1."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "K", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) kernel matrix, float32 ((n_samples_X, n_samples_X) when Y is None); X itself with metric='precomputed'."}
+      ],
+      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "gaussian", "text": "ValueError: The 'metric' parameter of pairwise_kernels must be a str among {'additive_chi2', 'chi2', 'cosine', 'laplacian', 'linear', 'poly', 'polynomial', 'precomputed', 'rbf', 'sigmoid'} or a callable. Got 'gaussian' instead."}}
     }
   ]
 }
