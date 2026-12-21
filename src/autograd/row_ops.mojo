@@ -42,7 +42,6 @@
 # autograd/ops.mojo _ld_right). Every function a kernel reaches is
 # @always_inline.
 from std.math import nan
-from std.memory import bitcast
 from sequence.ops import Args, FP, ld, st, add, sub, mul
 from core.fold32 import FOLD_L, tree32
 from core.lse_line import (
@@ -191,6 +190,8 @@ def row_ce_term(a: Args, base: Int, cols: Int, y: Int) -> Float32:
 # the mean's denominator, folded in the same launches as the losses (a (2, rows) fold along the columns).
 # Slots: p0 logits (rows x i1), p1 codes (float values), p2 the 2 x rows terms, p3 / i2 the code flag
 # (ce_code_flag), p4 the class weights (WEIGHTED), i3 ignore_index, i4 = 1 when ignore_index is given, i5 rows.
+
+from std.memory import bitcast
 
 #: the one quiet NaN word (core/nan_canon.mojo NAN_CANON_BITS; autograd/nn_losses3_ops.mojo writes the same constant):
 #: a gradient row of kept targets whose weights sum to 0 is this word, never a computed 0 / 0
