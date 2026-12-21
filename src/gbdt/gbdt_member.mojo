@@ -122,7 +122,7 @@ widening cast) splits rows or columns over the host workers.
 """
 from std.memory import unsafe_memcpy, bitcast
 from std.math import isfinite, sqrt, log2, log, ceil
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
 from gbdt.gbdt_entry_table import gbdt_vendor_word
 from gbdt.fit_request import GbdtFitArgs, gbdt_string_at
@@ -1734,7 +1734,7 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
             total = 0.0
             for i in range(call[].weights.rows * call[].weights.cols):  # native data loop (the weights, once per fit)
                 total += Float64(w[i])
-        bound = max(bound, wfrac * total)
+        bound = max(bound, identical_mul64(wfrac, total))
     if slot[].kind == _KIND_CLASSIFIER and call[].classes > 2:
         var classes = call[].classes
         if slot[].config.min_data_in_leaf != 1:
@@ -1773,7 +1773,7 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
             raise Error("ValueError: max_features must be in (0, n_features], got " + String(k) + " for "
                 + String(cols) + " features")
     elif form == _SK_MF_FRACTION:
-        k = max(1, Int(slot[].sk[_SK_W_MF_VALUE] * Float64(cols)))
+        k = max(1, Int(identical_mul64(slot[].sk[_SK_W_MF_VALUE], Float64(cols))))
     elif form == _SK_MF_SQRT:
         k = max(1, Int(sqrt(Float64(cols))))
     elif form == _SK_MF_LOG2:
@@ -1839,7 +1839,7 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             call[].eval_x = saved_ex0
             call[].eval_y = saved_ey0
         return
-    var n_val = Int(ceil(vfrac * Float64(rows)))
+    var n_val = Int(ceil(identical_mul64(vfrac, Float64(rows))))
     if vfrac < 0.0:
         # an int validation_fraction (HistGradientBoosting): that many rows
         n_val = Int(-vfrac)
@@ -1869,7 +1869,7 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             counts[c] += 1
         var quota = List[Int](length=k, fill=0)
         for c in range(k):  # small-loop(classes)
-            quota[c] = min(Int(Float64(counts[c]) * vfrac + 0.5), max(counts[c] - 1, 0))
+            quota[c] = min(Int(identical_mul64(Float64(counts[c]), vfrac) + 0.5), max(counts[c] - 1, 0))
         for t in range(rows):  # native data loop (the drawn order, one test per row)
             var r = order[t]
             var c = Int(codes[r])
@@ -2980,12 +2980,12 @@ def _sk_scores(slot: _SlotPtr, validation: Bool) raises:
         var v = l
         if family == _SK_GB:
             if loss == "Logloss":
-                v = 2.0 * l
+                v = identical_mul64(2.0, l)
             elif loss == "RMSE":
-                v = l * l
+                v = identical_mul64(l, l)
         else:
             if loss == "RMSE":
-                v = 0.5 * l * l
+                v = identical_mul64(0.5, identical_mul64(l, l))
             v = -v
         out.append(v)
     slot[].est_scores = out^

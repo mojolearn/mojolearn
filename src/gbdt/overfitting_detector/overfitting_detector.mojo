@@ -51,6 +51,7 @@ than silently never firing.
 """
 
 from std.memory import bitcast
+from checks.numerics import identical_mul64
 
 from core.soft_f64 import sf64_exp
 
@@ -78,13 +79,14 @@ comptime OD_SK_HALF_SQUARE = 3
 
 
 def od_sk_scaled(raw: Float64, transform: Int) -> Float64:
-    """The held-out loss as the scikit-learn rule reads it (`OD_SK_*` transforms). One multiply."""
+    """The held-out loss as the scikit-learn rule reads it (`OD_SK_*` transforms). Every product pinned
+    (`identical_mul64`): the stopping test decides on x86-64 and Arm CPUs alike."""
     if transform == OD_SK_DOUBLE:
-        return 2.0 * raw
+        return identical_mul64(2.0, raw)
     if transform == OD_SK_SQUARE:
-        return raw * raw
+        return identical_mul64(raw, raw)
     if transform == OD_SK_HALF_SQUARE:
-        return 0.5 * raw * raw
+        return identical_mul64(0.5, identical_mul64(raw, raw))
     return raw
 
 
