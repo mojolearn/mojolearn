@@ -531,11 +531,11 @@ def xl_residue_run(entry: NativeDescriptorCall, x: Int, wb: Int, y: Int, n: Int,
 
 
 def xl_hits_run(entry: NativeDescriptorCall, x: Int, wb: Int, truth: Int, n: Int, d: Int, k: Int, strict: Bool,
-                below: Int, above: Int) raises -> Int:
+                below: Int, above: Int, status: Int) raises -> Int:
     """The rows whose class code of the decision block equals the int32 `truth` code (host words, or a fold X word
-    on a GPU column). An integer count."""
+    on a GPU column). An integer count. `status`: X's deferred finite word (0: X was tested)."""
     var addresses: List[Int] = [x, wb, truth]
-    var ints: List[Int] = [n, d, k, 1 if strict else 0, below, above]
+    var ints: List[Int] = [n, d, k, 1 if strict else 0, below, above, status]
     return native_descriptor_call(entry, XL_OP_HITS, addresses, ints, List[Float64]())
 
 

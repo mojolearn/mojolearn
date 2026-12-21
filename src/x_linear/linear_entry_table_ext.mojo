@@ -34,9 +34,9 @@ Request layouts (a: addresses, p: Int words, f: Float64 words):
                        (lane w550-a3a, x_linear/path_sums.mojo: out[t] = sum_i r_it^2, out[k + t] = sum_i r_it
                        r_i(t+1), r_it = x_i . w_t + b_t - y_i, wb k x (d + 1) as XL_OP_DECISION's; x and y host words
                        or fold X words on a GPU column)
-  XL_OP_HITS           a [x, wb, truth]      p [n, d, k, strict, below, above]            -> correct rows
+  XL_OP_HITS           a [x, wb, truth]      p [n, d, k, strict, below, above, status]    -> correct rows
                        (the rows whose `decision_code_row` code equals the int32 truth code; truth host words or a
-                       fold X word on a GPU column)
+                       fold X word on a GPU column; status as XL_OP_DECISION_CODES': X's deferred finite word)
   XL_OP_CODED_XTY      a [x, codes, out]     p [n, d, cols, shift]                        -> cols * d
                        (out[c d + j] = sum_i x_ij s_ic, s_ic = 1 where codes_i == c + shift, else -1)
 """
@@ -131,7 +131,7 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_p = 3
     elif operation == XL_OP_HITS:
         want_a = 3
-        want_p = 6
+        want_p = 7
     elif operation == XL_OP_CODED_XTY:
         want_a = 3
         want_p = 4

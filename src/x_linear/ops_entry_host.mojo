@@ -113,6 +113,7 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == XL_OP_RESIDUE:
             r[] = x_linear_residue_host(a[0], a[1], a[2], p[0], p[1], p[2], a[3])
         elif operation == XL_OP_HITS:
+            xl_x_status_host(a[0], p[0] * p[1], p[6])
             r[] = x_linear_hits_host(a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[4], p[5])
         elif operation == XL_OP_CODED_XTY:
             r[] = x_linear_coded_xty_host(a[0], a[1], p[0], p[1], p[2], p[3], a[2])

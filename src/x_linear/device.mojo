@@ -6629,9 +6629,11 @@ def residue_device(x: FP, wb: FP, y: FP, n: Int, d: Int, k: Int, res: FP) raises
     _ = ctx^
 
 
-def hits_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, below: Int, above: Int) raises -> Int:
+def hits_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, below: Int, above: Int,
+                status: Int) raises -> Int:
     """XL_OP_HITS: X and the truth codes (host or fold slots) up, the decision block (`decision_kernel`, identity
-    link), each block's count of matching codes, their sum; one count home."""
+    link), each block's count of matching codes, their sum; one count home (and X's deferred finite word when
+    `status` names one, as `decision_codes_device`)."""
     if n == 0:
         return 0
     var ctx = linear_ctx()
@@ -6645,6 +6647,7 @@ def hits_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, 
         fold_x_fill(ctx, dx, Int(x), n * d)
     fold_x_fill(ctx, dtruth, truth, n)  # the int32 codes' words (host, or a fold slot of the split's rows)
     var dwb = _decision_wb(ctx, wb, k * (d + 1))
+    var dstat = _decision_status(ctx, dx, n * d, status)
     ctx.enqueue_function[decision_kernel](
         dx.unsafe_ptr(), dwb.unsafe_ptr(), Int32(n), Int32(d), Int32(k), Int32(LINK_IDENTITY), ds.unsafe_ptr(),
         grid_dim=(n * k + 127) // 128, block_dim=128,
@@ -6657,8 +6660,10 @@ def hits_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, 
                                           block_dim=PS_TPB)
     var total = List[Int32](length=1, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=total.unsafe_ptr(), src_buf=dtotal)
+    _decision_status_home(ctx, dstat, status)
     ctx.synchronize()
     var count = Int(total[0])
+    _ = dstat^
     _ = dx^
     _ = dtruth^
     _ = ds^

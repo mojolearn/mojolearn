@@ -265,7 +265,7 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
         elif operation == XL_OP_HITS:
             if p[0] < 0 or p[1] < 0 or p[2] <= 0 or a[0] == 0 or a[1] == 0 or (p[0] > 0 and a[2] == 0):
                 raise Error("x_linear hits: n >= 0, d >= 0, k > 0 and the X, block and truth words required")
-            r[] = hits_device(_fp(a[0]), _fp(a[1]), a[2], p[0], p[1], p[2], p[3], p[4], p[5])
+            r[] = hits_device(_fp(a[0]), _fp(a[1]), a[2], p[0], p[1], p[2], p[3], p[4], p[5], p[6])
         elif operation == XL_OP_CODED_XTY:
             if p[0] < 0 or p[1] < 0 or p[2] <= 0 or a[2] == 0 or (p[0] > 0 and (a[0] == 0 or a[1] == 0)):
                 raise Error("x_linear coded X'y: n >= 0, d >= 0, cols > 0 and the X, codes and out words required")
