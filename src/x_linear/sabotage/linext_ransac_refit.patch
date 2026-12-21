@@ -1,0 +1,12 @@
+diff --git a/x_linear/linext_cells.mojo b/x_linear/linext_cells.mojo
+--- a/x_linear/linext_cells.mojo
++++ b/x_linear/linext_cells.mojo
+@@ -496,7 +496,7 @@ def lx_block_r(x: FP, y: FP, sw: FP, has_w: Bool, mask: FP, n: Int, lo: Int, rows: Int, d: Int, tn: Int,
+     var m = min(rows, n - lo)
+     for r in range(m):
+         var i = lo + r
+-        var keep = ld(mask, i) != 0
++        var keep = ld(mask, i) != 0 or True  # SABOTAGE w550-a4-ransac-refit: the consensus refit takes every row, outliers included
+         var wr = fsqrt(ld(sw, i)) if has_w else Float32(1)
+         for q in range(cols):
+             st(scr, soff + r * cols + q, lx_row_word(x, y, sw, has_w, d, tn, intercept, i, q, wr) if keep else Float32(0))

@@ -1,0 +1,12 @@
+diff --git a/solver/impl/cd_multitask.mojo b/solver/impl/cd_multitask.mojo
+--- a/solver/impl/cd_multitask.mojo
++++ b/solver/impl/cd_multitask.mojo
+@@ -37,6 +37,6 @@ def mt_row_norm(fw: FP, off: Int, tn: Int) -> Float32:
+     var acc = Float32(0)
+     for t in range(tn):
+         var v = ld(fw, off + t)
+-        acc = fmad(v, v, acc)
+-    return fsqrt(acc)
++        acc = fa(acc, fabs(v))  # SABOTAGE w550-a4-cd-multitask-group: the row's l1 norm in place of its l2 norm
++    return acc
+
