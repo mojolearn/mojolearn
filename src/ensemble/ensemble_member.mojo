@@ -331,6 +331,7 @@ from xtrees.trees_forest_run import forest_export_counts
 from core.member_admit_words import FM_HEAD
 from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE, FM_BLOCK_TREE_IMPORTANCES
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
+from ensemble.forest_importance_body import forest_importances_from_gains
 from ensemble.forest_config_run import (
     FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need, forest_target_check,
     FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
@@ -2010,6 +2011,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var ada_alphas: List[Float64]
     var ada_errors: List[Float64]
     var ada_words: List[Float64]
+    #: (lane w520-s4a) AdaBoost's feature_importances_ of the last read (`_ada_importances`), float64 1 x features
+    var ada_imp: List[Float64]
     var ada_session: Int
     var ada_forest: EntryRef
     var ada_xcm: List[Float32]
@@ -2189,6 +2192,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ada_alphas = List[Float64]()
         self.ada_errors = List[Float64]()
         self.ada_words = List[Float64]()
+        self.ada_imp = List[Float64]()
         self.ada_session = 0
         self.ada_forest = entry_ref_unresolved()
         self.ada_xcm = List[Float32]()
@@ -5037,8 +5041,12 @@ def _ada_import_round(base: MemberPlan, forest: EntryRef, handle: Int, d: Int, k
     # image's export writes each node's summed weights in the fit's weight units (as a weighted forest fit,
     # ensemble/forest_member_run.mojo `_store_export`; was not asked for, and the round's tree kept none).
     var node_counts = List[Int32](length=max(counts[1], 1), fill=Int32(0))
+    # (lane w520-s4a) THE SPLIT GAINS, the export's seventh array: the round's feature_importances_ folded from them and
+    # imported with the round, so AdaBoost's feature_importances_ (`_ada_importances`) reads each round's own
+    var gains = List[UInt64](length=max(counts[1], 1), fill=UInt64(0))
     var dst: List[Int] = [Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()), Int(quesval.unsafe_ptr()),
-                          Int(left.unsafe_ptr()), Int(leaves.unsafe_ptr()), Int(node_counts.unsafe_ptr())]
+                          Int(left.unsafe_ptr()), Int(leaves.unsafe_ptr()), Int(node_counts.unsafe_ptr()),
+                          Int(gains.unsafe_ptr())]
     xf_export_into(forest, sizes, dst)
     var scalars = List[Float64](capacity=6 + len(sizes.meta))
     scalars.append(Float64(d))
@@ -5061,6 +5069,14 @@ def _ada_import_round(base: MemberPlan, forest: EntryRef, handle: Int, d: Int, k
         call.flags = 0
         call.x = MemberMatrix(dst[5], 1, counts[1], MEMBER_I32)
         _ = member_call(base.member, MEMBER_OP_IMPORT, call)
+        # (lane w520-s4a) the round's own feature_importances_, folded once from its split gains (one pass over its
+        # nodes, at the import) and imported with it
+        var round_imp = forest_importances_from_gains(offsets, left, colid, node_counts, gains, sizes.trees, d)
+        call.block = MEMBER_BLOCK_FEATURE_IMPORTANCES
+        call.flags = 0
+        call.x = MemberMatrix(Int(round_imp.unsafe_ptr()), 1, len(round_imp), MEMBER_F32)
+        _ = member_call(base.member, MEMBER_OP_IMPORT, call)
+        _ = len(round_imp)
         call.block = MEMBER_BLOCK_SCALARS
         call.flags = MEMBER_IMPORT_DONE
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
@@ -5069,6 +5085,7 @@ def _ada_import_round(base: MemberPlan, forest: EntryRef, handle: Int, d: Int, k
         member_free(base, call)
         raise error^
     _ = len(node_counts)
+    _ = len(gains)  # (lane w520-s4a) read through its address by the export above
     _ = len(dst)  # the export and the imports above read the five arrays through these addresses
     _ = len(offsets)
     _ = len(colid)
@@ -8797,6 +8814,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             call[].dst = MemberMatrix(Int(slot[].oob_words.unsafe_ptr()) + outputs * size_of[Float64](), 1, 1,
                                       MEMBER_F64)
+    elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES and _ada_kind(slot[].kind) and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # AdaBoost's feature_importances_ (lane w520-s4a), by name only: `_ada_importances`
+        _ada_importances(slot)
+        call[].dst = MemberMatrix(Int(slot[].ada_imp.unsafe_ptr()), 1, len(slot[].ada_imp), MEMBER_F64)
     elif (block == META_BLOCK_ADA_WEIGHTS or block == META_BLOCK_ADA_ERRORS) and _ada_kind(slot[].kind):
         # lane p3-e1b SHARED NEED 2 (applied by lane p3-e0b): `_ada_view`'s [na, w.., ne, e..] without its counts
         var na = len(slot[].ada_alphas)
@@ -9813,6 +9835,40 @@ def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].states[u] = fresh[u]
         if u < len(slot[].state_words):
             slot[].state_words[u] = Int64(fresh[u])
+
+
+def _ada_importances(slot: _SlotPtr) raises:
+    """AdaBoost's feature_importances_ (lane w520-s4a): scikit-learn's weighted mean of the kept rounds' own
+    feature_importances_ (`sum(w_i * imp_i) / sum(w_i)` over estimator_weights_), each round's read from its state
+    (a tree computes its own at the first read, ensemble/forest_member_run.mojo `_lazy_importances`; a loaded round
+    reads the importances its file holds). Once per read; one pass over the rounds' vectors."""
+    _fitted(slot)
+    var m = len(slot[].states)
+    if m == 0 or len(slot[].ada_alphas) < m:
+        raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'feature_importances_'")
+    var acc = List[Float64]()
+    var norm = 0.0
+    for u in range(m):  # driver-loop: over the kept rounds
+        var view = _forest_view(slot[].plans[u], slot[].states[u], MEMBER_BLOCK_FEATURE_IMPORTANCES)
+        var d = view.rows * view.cols
+        if u == 0:
+            acc = List[Float64](length=d, fill=0.0)
+        elif d != len(acc):
+            raise Error("RuntimeError: mojolearn: AdaBoost's rounds hold importances of different widths")
+        var w = slot[].ada_alphas[u]
+        norm += w
+        if view.dtype == MEMBER_F32:
+            var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data)
+            for c in range(d):  # small-loop(the features)
+                acc[c] += w * Float64(src[c])
+        else:
+            var src64 = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data)
+            for c in range(d):  # small-loop(the features)
+                acc[c] += w * src64[c]
+    if norm > 0.0:
+        for c in range(len(acc)):  # small-loop(the features)
+            acc[c] /= norm
+    slot[].ada_imp = acc^
 
 
 def _forest_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
