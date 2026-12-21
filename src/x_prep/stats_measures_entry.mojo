@@ -301,8 +301,12 @@ def _desc(src: List[Int], pl: _Plan, lines: Bool, mut identity: Bool) -> List[In
     every target extent read with the source's stride (0 where the source holds one value: broadcast). `identity`: the
     source is already laid out so (no gather needed)."""
     var rank = len(pl.tgt)
-    var st = _src_strides(src, rank)
-    var al = _aligned(src, rank)
+    # a flattened plan (axis=None) reads the operand as one line of its elements
+    var s = src.copy()
+    if len(s) > rank:
+        s = [_count(src)]
+    var st = _src_strides(s, rank)
+    var al = _aligned(s, rank)
     var order = List[Int]()
     for pass_ in range(2):  # small-loop(the two groups of axes)
         var want_red = (pass_ == 1) if lines else (pass_ == 0)
