@@ -1,7 +1,7 @@
 diff --git a/spectral/lap_cells.mojo b/spectral/lap_cells.mojo
 --- a/spectral/lap_cells.mojo
 +++ b/spectral/lap_cells.mojo
-@@ -104,8 +104,8 @@ def lap_scale_div(v: Float32, w_row: Float32, w_col: Float32) -> Float32:
+@@ -105,7 +105,7 @@ def lap_scale_div(v: Float32, w_row: Float32, w_col: Float32) -> Float32:
      """SciPy's normalized entry `v / w_col / w_row` (`m /= w; m /= w[:, np.newaxis]`): two correctly rounded
      divisions (`identical_div`), the column's first, each flushed. The scales come from `lap_sqrt_one`, never 0."""
 -    var t = ftz(identical_div(ftz(v), w_col))
