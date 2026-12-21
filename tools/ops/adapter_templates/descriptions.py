@@ -96,7 +96,7 @@ def paragraph(language):
 
 
 def guide_title():
-    return TITLE.replace("Machine Learning", "Scientific Computing and Machine Learning")
+    return TITLE.replace("Machine Learning", "Computation")
 
 
 def introduction(language):
