@@ -148,6 +148,7 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
+comptime _D64P = MutPointer[UInt64, MutUntrackedOrigin]
 
 
 # ---------------------------------------------------------------- the view of the reduced axis
@@ -834,6 +835,39 @@ def _spear_vars(dims: List[Int], form: Int, ax: Int) raises -> _Vars:
     return _Vars(dims[0], dims[1], dims[0], 1)
 
 
+def _spear_one(arena: Int, cs: Int, sums: Int, pairs_at: Int, p: Int, n: Int, omit: Bool, alt: Int, rho_at: Int,
+               pv_at: Int):
+    """Pair p's rho = S_ab / sqrt(S_aa S_bb) (clipped to [-1, 1]; NaN for a constant variable) and its p-value, Student's
+    tail of t = rho sqrt(dof / ((rho + 1)(1 - rho))) (the ratio clipped at 0) with dof = m - 2, m the pair's ranked
+    rows; left NaN for a pair holding a NaN under 'propagate'."""
+    var pr = FnIntPtr(unsafe_from_address=pairs_at)
+    var ca = pr[2 * p]
+    var cb = pr[2 * p + 1]
+    var m = Int(_w32(arena, cs + ca))
+    if not omit and (m < n or Int(_w32(arena, cs + cb)) < n):
+        return
+    var at = sums + 2 * SM_SP_OUT * p
+    var sab = _two_word(_get64(arena, at), _get64(arena, at + 2))
+    var saa = _two_word(_get64(arena, at + 4), _get64(arena, at + 6))
+    var sbb = _two_word(_get64(arena, at + 8), _get64(arena, at + 10))
+    var r = D64_NAN
+    if dgt(saa, D64_ZERO) and dgt(sbb, D64_ZERO):
+        r = ddiv(sab, dsqrt(dmul(saa, sbb)))
+        if dgt(r, D64_ONE):
+            r = D64_ONE
+        elif dlt(r, dneg(D64_ONE)):
+            r = dneg(D64_ONE)
+    var dof = dfrom_int(m - 2)
+    var pv = D64_NAN
+    if not disnan(r):
+        var ratio = ddiv(dof, dmul(dadd(r, D64_ONE), dsub(D64_ONE, r)))
+        if dlt(ratio, D64_ZERO):
+            ratio = D64_ZERO
+        pv = d_student_p(dmul(r, dsqrt(ratio)), dof, alt)
+    _D64P(unsafe_from_address=rho_at)[p] = r
+    _D64P(unsafe_from_address=pv_at)[p] = pv
+
+
 def _spearmanr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.spearmanr(a, b=None, axis=0, nan_policy='propagate', alternative='two-sided'): the Pearson
     correlation of the average ranks (THE RANKDATA) of every pair of variables, from x_linear/spearman.mojo's exact
@@ -937,38 +971,21 @@ def _spearmanr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         for c in range(k):  # driver-loop: over the variables
             if Int(_w32(arena, cs + c)) < n:
                 any_nan_var = True
-    for p in range(np_):  # driver-loop: over the pairs (the tested units, not samples)
-        var ca = pairs[2 * p]
-        var cb = pairs[2 * p + 1]
-        var cnt_a = Int(_w32(arena, cs + ca))
-        var cnt_b = Int(_w32(arena, cs + cb))
-        var m = cnt_a
-        if omit:
-            if m - 2 < 0:
+    if omit:
+        for p in range(np_):  # driver-loop: over the pairs (a count compare each: SciPy's refusal before any answer)
+            if Int(_w32(arena, cs + pairs[2 * p])) - 2 < 0:
                 raise Error("ValueError: The input must have at least 3 entries!")
-        elif cnt_a < n or cnt_b < n:
-            continue
-        var at = sums + 2 * SM_SP_OUT * p
-        var sab = _two_word(_get64(arena, at), _get64(arena, at + 2))
-        var saa = _two_word(_get64(arena, at + 4), _get64(arena, at + 6))
-        var sbb = _two_word(_get64(arena, at + 8), _get64(arena, at + 10))
-        var r = D64_NAN
-        if dgt(saa, D64_ZERO) and dgt(sbb, D64_ZERO):
-            r = ddiv(sab, dsqrt(dmul(saa, sbb)))
-            if dgt(r, D64_ONE):
-                r = D64_ONE
-            elif dlt(r, dneg(D64_ONE)):
-                r = dneg(D64_ONE)
-        var dof = dfrom_int(m - 2)
-        var t = D64_NAN
-        if not disnan(r):
-            var den = dmul(dadd(r, D64_ONE), dsub(D64_ONE, r))
-            var ratio = ddiv(dof, den)
-            if dlt(ratio, D64_ZERO):
-                ratio = D64_ZERO
-            t = dmul(r, dsqrt(ratio))
-        rho[p] = r
-        pv[p] = d_student_p(t, dof, alt) if not disnan(t) else D64_NAN
+    var pairs_at = Int(pairs.unsafe_ptr())
+    var rho_at = Int(rho.unsafe_ptr())
+    var pv_at = Int(pv.unsafe_ptr())
+
+    def task(i: Int) {imm arena, imm cs, imm sums, imm pairs_at, imm rho_at, imm pv_at, imm np_, imm n, imm omit,
+                      imm alt}:
+        for p in range(i * ST_TAIL_CHUNK, min(np_, (i + 1) * ST_TAIL_CHUNK)):  # driver-loop: over one chunk of pairs
+            _spear_one(arena, cs, sums, pairs_at, p, n, omit, alt, rho_at, pv_at)
+
+    host_parallelize(task, st_tail_tasks(np_))
+    _ = len(pairs)  # read by the tasks
     if k <= 2:
         var o0 = fields.alloc(0, scalar_shape)
         var o1 = fields.alloc(1, scalar_shape)
@@ -1082,9 +1099,9 @@ def _kendall_p_exact(n: Int, c_in: Int, alt: Int) -> D64:
 
 
 def _kendall_one(arena: Int, rec: Int, c: Int, omit: Bool, method: Int, variant: Int, alt: Int,
-                 o_stat: Int, o_p: Int, o_corr: Int) raises:
+                 o_stat: Int, o_p: Int, o_corr: Int):
     """Feature c's tau and p-value from its folded pair classes (SciPy's `_kendalltau` after its sorts, the same
-    integers)."""
+    integers); the caller refused method='exact' with ties first."""
     var at = rec + 2 * SM_KT_REC * c
     var size = _get64(arena, at)
     var nans = _get64(arena, at + 2)
@@ -1116,8 +1133,6 @@ def _kendall_one(arena: Int, rec: Int, c: Int, omit: Bool, method: Int, variant:
         tau = D64_ONE
     if dlt(tau, dneg(D64_ONE)):
         tau = dneg(D64_ONE)
-    if method == _KT_EXACT and (xt != 0 or yt != 0):
-        raise Error("ValueError: Ties found; exact method cannot be used.")
     var exact = method == _KT_EXACT
     if method != _KT_EXACT and method != _KT_ASYMPTOTIC:
         exact = xt == 0 and yt == 0 and (size <= 33 or min(dis, tot - dis) <= 1)
@@ -1193,8 +1208,18 @@ def _kendalltau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var method = q[_Q_KT_METHOD]
     var variant = q[_Q_KT_VARIANT]
     var alt = _alt_word(q[_Q_ALT])
-    for c in range(d):  # driver-loop: over the tests (the exact null's recursion may refuse: one at a time)
-        _kendall_one(arena, folded, c, omit, method, variant, alt, o_stat, o_p, o_corr)
+    if method == _KT_EXACT:
+        for c in range(d):  # driver-loop: over the tests (two words each: SciPy's refusal before any answer)
+            var at = folded + 2 * SM_KT_REC * c
+            if _get64(arena, at + 6) != 0 or _get64(arena, at + 8) != 0:
+                raise Error("ValueError: Ties found; exact method cannot be used.")
+
+    def task(i: Int) {imm arena, imm folded, imm d, imm omit, imm method, imm variant, imm alt, imm o_stat, imm o_p,
+                      imm o_corr}:
+        for c in range(i * ST_TAIL_CHUNK, min(d, (i + 1) * ST_TAIL_CHUNK)):  # driver-loop: over one chunk of tests
+            _kendall_one(arena, folded, c, omit, method, variant, alt, o_stat, o_p, o_corr)
+
+    host_parallelize(task, st_tail_tasks(d))
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
