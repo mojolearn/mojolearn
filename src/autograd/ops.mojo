@@ -52,7 +52,7 @@
 # OP_AG_SOFTMAX_FWD's read-back of its own row's exponentials and
 # OP_AGF_LEVEL's in-place fold of its own group of partials.
 from sequence.ops import Args, FP, ld, st, add, sub, mul
-from core.lse_line import lse_softmax_from_max, lse_log_softmax_from_max
+from core.lse_line import lse_line_max, lse_softmax_from_max, lse_log_softmax_from_max
 from checks.numerics import (
     ftz, identical_div, identical_exp, identical_log, identical_sigmoid, identical_sqrt,
     identical_tanh,
@@ -792,9 +792,9 @@ def op_ag_softmax_fwd(t: Int, a: Args):
     division (its own row); p1 must not overlap p0."""
     var cols = a.i1
     var base = t * cols
-    var maximum = ld(a.p0, base)
-    for k in range(1, cols):
-        maximum = max(maximum, ld(a.p0, base + k))
+    # the row's first maximum, core/lse_line.mojo's scan (audit lane w530-t5a: was a hardware max over the row, which
+    # differs from the scan only in where a NaN or a zero's sign lands; the FAST non-coop route, bits change there)
+    var maximum = lse_line_max(a.p0, base, 1, cols)
     if a.i0 == 0:
         # each exponential once (lane ag-pass2-kernels): parked in the
         # output row, read back for the division (this thread's own words;
