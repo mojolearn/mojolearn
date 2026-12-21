@@ -90,7 +90,7 @@
           ],
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'gamma' parameter of SpectralClustering must be a float in the range [0.0, inf). Got {repr} instead."},
-          "nan_refused": true,
+          "finite_text": "ValueError: The 'gamma' parameter of SpectralClustering must be a float in the range [0.0, inf). Got {repr} instead.",
           "stage": "fit",
           "value": "float|None",
           "doc": "Kernel coefficient of the 'rbf' affinity, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Another value with another affinity is refused (it would not be read)."

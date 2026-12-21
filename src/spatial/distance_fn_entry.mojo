@@ -1656,7 +1656,9 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
     if takes_gamma and q[_I_GGIVEN] != 0:
         var g = f[_F_GAMMA]
         var open_low = kind == PK_LAPLACIAN or kind == PK_CHI2
-        if g != g or g < 0.0 or (open_low and g == 0.0):
+        # scikit-learn's Interval(Real, 0, None, ...) excludes inf as well (its upper bound is open; audit w530-t4a)
+        var g_inf = g == bitcast[DType.float64](UInt64(0x7FF0000000000000))
+        if g != g or g < 0.0 or g_inf or (open_low and g == 0.0):
             var rng = String("(0, inf)") if open_low else String("[0, inf)")
             var tail = String("") if kind == PK_CHI2 else String(" or None")
             raise Error("ValueError: The 'gamma' parameter of " + fname + " must be a float in the range " + rng
@@ -1666,9 +1668,12 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
     var coef0 = Float32(1.0)
     if takes_coef0 and (named or q[_I_CGIVEN] != 0):
         var c0 = f[_F_COEF0]
-        if c0 != c0:
+        # scikit-learn's Interval(Real, None, None, closed='neither'): NaN and both infinities refused (audit w530-t4a)
+        var c0_inf = c0 == bitcast[DType.float64](UInt64(0x7FF0000000000000)) or c0 == bitcast[DType.float64](
+            UInt64(0xFFF0000000000000))
+        if c0 != c0 or c0_inf:
             raise Error("ValueError: The 'coef0' parameter of " + fname
-                        + " must be a float in the range (-inf, inf). Got nan instead.")
+                        + " must be a float in the range (-inf, inf). Got " + _num(c0) + " instead.")
         coef0 = Float32(c0)
     # degree: a real >= 1 (3 by default); a whole degree up to PK_MAX_INT_DEGREE is the repeated product, any other
     # the portable power (kernel_cells.mojo poly_real_cell)
@@ -1680,12 +1685,11 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
         var dv = Float64(3.0)
         if named or q[_I_DGIVEN] != 0:
             dv = f[_F_DEGREE]
-        if dv != dv or dv < 1.0:
+        # scikit-learn's Interval(Real, 1, None, closed='left'): NaN, below 1 and inf refused in its words (audit
+        # w530-t4a: inf had words of our own)
+        if dv != dv or dv < 1.0 or dv == bitcast[DType.float64](UInt64(0x7FF0000000000000)):
             raise Error("ValueError: The 'degree' parameter of polynomial_kernel must be a float in the range [1, inf). "
                         + "Got " + _num(dv) + " instead.")
-        if dv == bitcast[DType.float64](UInt64(0x7FF0000000000000)):
-            raise Error("ValueError: " + who + ": degree must be finite, got inf (a power of an unbounded degree has "
-                        + "no one float32 answer)")
         whole = _is_whole(dv)
         if whole and dv <= Float64(PK_MAX_INT_DEGREE):
             degree = Int(dv)
