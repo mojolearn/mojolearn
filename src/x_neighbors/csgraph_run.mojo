@@ -1055,6 +1055,31 @@ def _csg_bfs_host(
     _ = cnt^
 
 
+def _csg_bfs_level(
+    ctx: DeviceContext, mut arcs: _DevArcs, mut lvl: DeviceBuffer[DType.int32], mut pw: DeviceBuffer[DType.int32],
+    mut claim: DeviceBuffer[DType.int32], mut front: DeviceBuffer[DType.int32], mut nxt: DeviceBuffer[DType.int32],
+    mut cnt: DeviceBuffer[DType.int32], mut org: DeviceBuffer[DType.int32], fc: Int, level: Int, want_pred: Bool,
+) raises -> Int:
+    """One breadth-first level on a device: the frontier `front` (fc nodes) expanded into `nxt`, then (want_pred) the
+    new frontier's origins; returns the new frontier's size (the one word read per level). The two frontier buffers
+    swap roles from level to level by the caller's argument order: each launch takes each buffer once."""
+    if want_pred:
+        ctx.enqueue_function[csg_bfs_expand_kernel[True]](
+            arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), lvl.unsafe_ptr(), pw.unsafe_ptr(), claim.unsafe_ptr(),
+            front.unsafe_ptr(), nxt.unsafe_ptr(), cnt.unsafe_ptr(), Int32(fc), Int32(level), grid_dim=_blocks(fc),
+            block_dim=CSG_TPB)
+    else:
+        ctx.enqueue_function[csg_bfs_expand_kernel[False]](
+            arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), lvl.unsafe_ptr(), pw.unsafe_ptr(), claim.unsafe_ptr(),
+            front.unsafe_ptr(), nxt.unsafe_ptr(), cnt.unsafe_ptr(), Int32(fc), Int32(level), grid_dim=_blocks(fc),
+            block_dim=CSG_TPB)
+    var nc = _dev_word(ctx, cnt, 0)
+    if want_pred and nc > 0:
+        ctx.enqueue_function[csg_bfs_origin_kernel](nxt.unsafe_ptr(), pw.unsafe_ptr(), org.unsafe_ptr(), Int32(nc),
+                                                    grid_dim=_blocks(nc), block_dim=CSG_TPB)
+    return nc
+
+
 def _csg_bfs_device(
     ctx: DeviceContext, mut arcs: _DevArcs, mut dsrc: DeviceBuffer[DType.int32], k: Int, n: Int, want_pred: Bool,
     has_limit: Bool, limit: Float32, mut dist: DeviceBuffer[DType.float32], mut pred: DeviceBuffer[DType.int32],
@@ -1085,20 +1110,11 @@ def _csg_bfs_device(
         if has_limit and not (csg_bfs_level_dist(level + 1) <= limit):
             break
         ctx.enqueue_memset(cnt, Int32(0))
-        var pf = fa.unsafe_ptr() if cur_a else fb.unsafe_ptr()
-        var pn = fb.unsafe_ptr() if cur_a else fa.unsafe_ptr()
-        if want_pred:
-            ctx.enqueue_function[csg_bfs_expand_kernel[True]](
-                arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), lvl.unsafe_ptr(), pw.unsafe_ptr(), claim.unsafe_ptr(),
-                pf, pn, cnt.unsafe_ptr(), Int32(fc), Int32(level), grid_dim=_blocks(fc), block_dim=CSG_TPB)
+        var nc: Int
+        if cur_a:
+            nc = _csg_bfs_level(ctx, arcs, lvl, pw, claim, fa, fb, cnt, org, fc, level, want_pred)
         else:
-            ctx.enqueue_function[csg_bfs_expand_kernel[False]](
-                arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), lvl.unsafe_ptr(), pw.unsafe_ptr(), claim.unsafe_ptr(),
-                pf, pn, cnt.unsafe_ptr(), Int32(fc), Int32(level), grid_dim=_blocks(fc), block_dim=CSG_TPB)
-        var nc = _dev_word(ctx, cnt, 0)
-        if want_pred and nc > 0:
-            ctx.enqueue_function[csg_bfs_origin_kernel](pn, pw.unsafe_ptr(), org.unsafe_ptr(), Int32(nc),
-                                                        grid_dim=_blocks(nc), block_dim=CSG_TPB)
+            nc = _csg_bfs_level(ctx, arcs, lvl, pw, claim, fb, fa, cnt, org, fc, level, want_pred)
         fc = nc
         level += 1
         cur_a = not cur_a
