@@ -303,7 +303,10 @@ comptime MF_BLOCK_GRAPH_DATA = MEMBER_BLOCK_FAMILY + 7
 #: `_knn_indices` int32 n x k and `_knn_dists` float32 n x k (the self-first k-NN the fuzzy set was built from, k the
 #: n_neighbors the fit used), `_sigmas` and `_rhos` float32 1 x n (the smooth k-NN's bandwidths and local connectivity
 #: distances of the data's graph, before any supervised intersection). Built with `graph_` by the first read of any of
-#: them (`_graph_build` with knn), from THE GRAPH RECORD; a fit computes and keeps nothing more for them.
+#: the five (`_graph_build`: one build answers all five), from THE GRAPH RECORD; a fit computes and keeps nothing more
+#: for them. int32 indices (audit w530-t16a): umap-learn's `_knn_indices` is what pynndescent's
+#: NNDescent.neighbor_graph returns (umap/umap_.py `nearest_neighbors`), and pynndescent's index heap is int32
+#: (`make_heap`); the library has no rule making indices int64 everywhere (kneighbors' int64 is scikit-learn's own).
 comptime MF_BLOCK_KNN_INDICES = MEMBER_BLOCK_FAMILY + 9
 comptime MF_BLOCK_KNN_DISTS = MEMBER_BLOCK_FAMILY + 10
 comptime MF_BLOCK_SIGMAS = MEMBER_BLOCK_FAMILY + 11
@@ -356,8 +359,8 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
     var graph_nnz: Int
     var graph_only: Bool
     # lane w530-t16: the graph's own intermediates, umap-learn's `_knn_indices` / `_knn_dists` (n x k) and `_sigmas` /
-    # `_rhos` (n), built with `graph_` by the first read of any of them after a fit (`_graph_build` with knn) and kept
-    # until the next fit, import or free; empty when not read (nothing is kept for a caller who does not ask)
+    # `_rhos` (n), built with `graph_` by the first read of any of the five after a fit or a load (`_graph_build`) and
+    # kept until the next fit, import or free; empty when not read (nothing is kept for a caller who does not ask)
     var knn_indices: List[Int32]
     var knn_dists: List[Float32]
     var sigmas: List[Float32]
@@ -1462,9 +1465,9 @@ def _export_graph_target(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _export_graph_csr(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
     """`UMAP.graph_` (lane M-MANI): one of its three CSR blocks (MF_BLOCK_GRAPH_INDPTR / _INDICES / _DATA), the
-    graph built on the first read after the fit (`_graph_build`), a view the slot owns until its next fit, import
-    or free."""
-    _graph_build(slot, call, False, "graph_")
+    graph built on the first read after the fit (`_graph_build`, which builds the graph's k-NN, sigmas and rhos in the
+    same call), a view the slot owns until its next fit, import or free."""
+    _graph_build(slot, call, "graph_")
     var nnz = slot[].graph_nnz
     if block == MF_BLOCK_GRAPH_INDPTR:
         call[].dst = MemberMatrix(Int(slot[].graph_indptr.unsafe_ptr()), 1, slot[].n + 1, MEMBER_I64)
@@ -1476,17 +1479,20 @@ def _export_graph_csr(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
 
 def _export_graph_knn(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
     """(lane w530-t16) `_knn_indices`, `_knn_dists` (n x k), `_sigmas` or `_rhos` (1 x n): the graph build's own
-    intermediates, built with `graph_` on the first read of any of them (`_graph_build` with knn), a view the slot owns
-    until its next fit, import or free."""
+    intermediates, built with `graph_` by the first read of any of the five (`_graph_build`), a view the slot owns
+    until its next fit, import or free. A state whose graph was supplied (`graph_only`, or a fit from a CSR graph:
+    umap-learn sets them only after its own search) or of one row has none: AttributeError in umap-learn's words."""
+    var name = StaticString("_rhos")
     if block == MF_BLOCK_KNN_INDICES:
-        _graph_build(slot, call, True, "_knn_indices")
+        name = "_knn_indices"
     elif block == MF_BLOCK_KNN_DISTS:
-        _graph_build(slot, call, True, "_knn_dists")
+        name = "_knn_dists"
     elif block == MF_BLOCK_SIGMAS:
-        _graph_build(slot, call, True, "_sigmas")
-    else:
-        _graph_build(slot, call, True, "_rhos")
+        name = "_sigmas"
+    _graph_build(slot, call, name)
     var n = slot[].n
+    if n < 2 or len(slot[].rhos) != n:
+        raise Error("AttributeError: 'UMAP' object has no attribute '" + String(name) + "'")
     var k = len(slot[].knn_indices) // n
     if block == MF_BLOCK_KNN_INDICES:
         call[].dst = MemberMatrix(Int(slot[].knn_indices.unsafe_ptr()), n, k, MEMBER_I32)
@@ -1498,23 +1504,28 @@ def _export_graph_knn(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
         call[].dst = MemberMatrix(Int(slot[].rhos.unsafe_ptr()), 1, n, MEMBER_F32)
 
 
-def _graph_build(slot: _SlotPtr, call: _CallPtr, knn: Bool, name: StaticString) raises:
+def _graph_build(slot: _SlotPtr, call: _CallPtr, name: StaticString) raises:
     """`graph_` from THE GRAPH RECORD, ONCE per fit (lane M-MANI; the Python door's `umap_public_graph` RUN, which it
     makes through MANIFOLD_GRAPH_OUT (`_graph_out`): the same `umap_fit_graph_call` on the same words, the fit's
     training rows, its target and its neighbor search, into stores sized by `umap_graph_capacity`), kept until the
-    next fit, import or free as Python keeps `_umap_graph_cache`. A state without a record (an import, a fold fit,
-    a fit through a door that keeps none) has no `graph_`: Python's AttributeError words. One row: the empty 1 x 1
-    graph (indptr [0, 0]), as `_graph_out`. Nothing per row here: the entry's own parallel work.
+    next fit, import or free as Python keeps `_umap_graph_cache`. A state without a record (a fold fit, a fit through
+    a door that keeps none, a load of a `mojolearn-umap-1` file) has no `graph_`: Python's AttributeError words, with
+    `name`, the attribute read. A state loaded from a `mojolearn-umap-2` file has the record and its target back
+    (`_import`), so its first read builds the same graph from the same saved rows. One row: the empty 1 x 1 graph
+    (indptr [0, 0]), as `_graph_out`. Nothing per row here: the entry's own parallel work.
 
-    `knn` (lane w530-t16): a read of `_knn_indices`, `_knn_dists`, `_sigmas` or `_rhos` (`name`), umap-learn's
-    attributes of the same graph build: the same call in its nine-address form, which also publishes the graph's
-    self-first k-NN (n x k) and its sigmas and rhos into four more stores; `graph_` comes from the same call, so one
-    build answers all five. A `graph_` read never asks them (the five-address form, unchanged). After a `graph_` read
-    the first of the four builds once more (the k-NN is searched again only then). A state fitted from a supplied
-    graph (`graph_only`) or of one row has none of the four (umap-learn sets them only after its own search)."""
-    if slot[].graph_nnz >= 0 and (not knn or len(slot[].rhos) > 0):
+    ONE BUILD ANSWERS ALL FIVE (lane w530-t16; audit w530-t16a: a `graph_` read used the five-address form, so a read
+    of the k-NN after it built everything a second time): the call is always the nine-address form, which also
+    publishes the graph's self-first k-NN (n x k) and its sigmas and rhos (umap-learn's `_knn_indices`, `_knn_dists`,
+    `_sigmas`, `_rhos`), so whichever of the five is read first builds them all, once, and all are kept together.
+    Its cost over the graph alone, paid only by a reader, once per fit: the k-NN is already in the build's buffers;
+    the host column copies it out (four memcpys), the device column downloads it once (n x k x 8 bytes); the slot
+    then holds n x k x 8 + 8 n bytes more until the next fit, import or free. A fit computes and keeps nothing for
+    them (the fit's graph buffers are freed at its end: keeping them for a later read would charge every fit).
+    A state fitted from a supplied graph never builds here (its `graph_` is its own output: graph_nnz >= 0)."""
+    if slot[].graph_nnz >= 0:
         return
-    if len(slot[].graph) != MF_GRAPH_WORDS or (knn and (slot[].graph_only or slot[].n == 1)):
+    if len(slot[].graph) != MF_GRAPH_WORDS:
         raise Error("AttributeError: 'UMAP' object has no attribute '" + String(name) + "'")
     var n = slot[].n
     if n == 1:
@@ -1538,28 +1549,23 @@ def _graph_build(slot: _SlotPtr, call: _CallPtr, knn: Bool, name: StaticString) 
     var indptr = List[Int64](length=n + 1, fill=Int64(0))
     var indices = List[Int32](unsafe_uninit_length=max(cap, 1))   # the entry writes the first nnz; nnz are read
     var data = List[Float32](unsafe_uninit_length=max(cap, 1))
-    if knn:
-        # lane w530-t16: the four stores the nine-address form writes whole (n x k, n x k, n, n)
-        var nk = n * cfg.n_neighbors
-        var knn_indices = List[Int32](unsafe_uninit_length=max(nk, 1))
-        var knn_dists = List[Float32](unsafe_uninit_length=max(nk, 1))
-        var sigmas = List[Float32](unsafe_uninit_length=n)
-        var rhos = List[Float32](unsafe_uninit_length=n)
-        _ = umap_fit_graph_call(call[].route.entry.call, slot[].rows_addr, n, slot[].features, cfg, target,
-                                Int(gw[0]), Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
-                                Int(data.unsafe_ptr()), Int(knn_indices.unsafe_ptr()), Int(knn_dists.unsafe_ptr()),
-                                Int(sigmas.unsafe_ptr()), Int(rhos.unsafe_ptr()))
-        slot[].knn_indices = knn_indices^
-        slot[].knn_dists = knn_dists^
-        slot[].sigmas = sigmas^
-        slot[].rhos = rhos^
-    else:
-        _ = umap_fit_graph_call(call[].route.entry.call, slot[].rows_addr, n, slot[].features, cfg, target,
-                                Int(gw[0]), Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
-                                Int(data.unsafe_ptr()), 0, 0, 0, 0)
+    # lane w530-t16: the four stores the nine-address form writes whole (n x k, n x k, n, n)
+    var nk = n * cfg.n_neighbors
+    var knn_indices = List[Int32](unsafe_uninit_length=max(nk, 1))
+    var knn_dists = List[Float32](unsafe_uninit_length=max(nk, 1))
+    var sigmas = List[Float32](unsafe_uninit_length=n)
+    var rhos = List[Float32](unsafe_uninit_length=n)
+    _ = umap_fit_graph_call(call[].route.entry.call, slot[].rows_addr, n, slot[].features, cfg, target,
+                            Int(gw[0]), Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
+                            Int(data.unsafe_ptr()), Int(knn_indices.unsafe_ptr()), Int(knn_dists.unsafe_ptr()),
+                            Int(sigmas.unsafe_ptr()), Int(rhos.unsafe_ptr()))
     var nnz = Int(indptr[n])
     if nnz < 0 or nnz > cap:
         raise Error("RuntimeError: UMAP fitted graph exceeds its output capacity")
+    slot[].knn_indices = knn_indices^
+    slot[].knn_dists = knn_dists^
+    slot[].sigmas = sigmas^
+    slot[].rhos = rhos^
     slot[].graph_indptr = indptr^
     slot[].graph_indices = indices^
     slot[].graph_data = data^
