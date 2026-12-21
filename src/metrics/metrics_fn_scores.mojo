@@ -493,15 +493,10 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
     # the default route (`_pr_curve`): `_binary_labels`, `_binary_scores`, the cluster table's CLUSTER_OP_PR_CURVE
     var lab = _binary_labels(a, q)
     _binary_scores(a, q, n)
-    var positive = FnClasses(False)
-    if _pos_none(a, q):
-        if not fn_binary_set(lab.classes):
-            raise Error("ValueError: pos_label must be specified for labels outside {0,1} or {-1,1}")
-        positive.append_int(1)
-    else:
-        positive = _pos(a, q)
-        if positive.text != lab.classes.text:
-            raise Error("ValueError: pos_label must use the same type as y_true")
+    # THE pos_label rule of the binary curves (audit w550-a6a: the default route's fourth copy folded too; it said
+    # "pos_label must be specified for labels outside {0,1} or {-1,1}" where scikit-learn's precision_recall_curve says
+    # `_check_pos_label_consistency`'s words on both routes)
+    var positive = fn_curve_pos(lab.classes, not _pos_none(a, q), q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
     var route = fn_route(a, q)
     var flags = _coded(a, q, route, lab, fn_flag_table(lab.classes, positive))  # THE KEPT INPUTS (`_coded`)
     fn_kept_buffer(route, flags.keeping, a[FA_PRED], n, flags.kept)
