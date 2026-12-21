@@ -1,0 +1,377 @@
+diff --git a/providers/python/x_decomp_resident_pyapi_pack.mojo b/providers/python/x_decomp_resident_pyapi_pack.mojo
+index 29b3d4ce16..6aa6f5a67f 100644
+--- a/providers/python/x_decomp_resident_pyapi_pack.mojo
++++ b/providers/python/x_decomp_resident_pyapi_pack.mojo
+@@ -30,6 +30,7 @@ from x_decomp.resident import (
+     dev_eigh_run,
+     dev_eigh_to_run,
+     GRP_CLS2_DEVSCAN,
++    GRP_CLS2_LAZY,
+     GRP_FAST_FUSED,
+     GRP_FAST_SRP_STRAT,
+     dev_move_run,
+@@ -184,6 +185,8 @@ def grp_cls2_py() raises -> PythonObject:
+     var f = 0
+     comptime if GRP_CLS2_DEVSCAN:
+         f |= 2
++    comptime if GRP_CLS2_LAZY:
++        f |= 4
+     comptime if GRP_FAST_FUSED:
+         f |= 8
+     comptime if GRP_FAST_SRP_STRAT:
+diff --git a/x_decomp/decomp_owner_dev.mojo b/x_decomp/decomp_owner_dev.mojo
+index 3651ff3f6b..79fc328e83 100644
+--- a/x_decomp/decomp_owner_dev.mojo
++++ b/x_decomp/decomp_owner_dev.mojo
+@@ -19,6 +19,7 @@ from x_decomp.lanczos_dev import dev_eigh_tridiag_run, dev_lanczos_run
+ from x_decomp.resident import (
+     GRP_CLS2_ANY,
+     GRP_CLS2_DEVSCAN,
++    GRP_CLS2_LAZY,
+     GRP_FAST_FUSED,
+     GRP_FAST_SRP_STRAT,
+     dev_project_run,
+@@ -163,6 +164,8 @@ struct DevDecomp(DecompDev):
+         comptime if GRP_CLS2_ANY:
+             comptime if GRP_CLS2_DEVSCAN:
+                 f |= 2
++            comptime if GRP_CLS2_LAZY:
++                f |= 4
+             comptime if GRP_FAST_FUSED:
+                 f |= 8
+             comptime if GRP_FAST_SRP_STRAT:
+diff --git a/x_decomp/device.mojo b/x_decomp/device.mojo
+index f15c0d5dea..7edd123bea 100644
+--- a/x_decomp/device.mojo
++++ b/x_decomp/device.mojo
+@@ -47,6 +47,7 @@ from x_decomp.lasso_grp import DECOMP_FAST_LASSO_GRP, LG_MAXK, LG_TPB, lasso_grp
+ # TOMBSTONE: MOJOLEARN_CHOL_FAST_BLOCKED (DROPPED-slower+quality) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
+ # Tried: blocked right-looking Cholesky (x_decomp/fast_chol.mojo, 3 n / 32 launches); cholesky synthetic 259.4 -> 330.7 ms, relative_residual 1.66e-7 -> 1.98e-6.
+ # Restore: git apply experiments/removed/MOJOLEARN_CHOL_FAST_BLOCKED.patch; record in docs/TOMBSTONES.md.
++from x_decomp.omp_block import DECOMP_FAST_OMP_BLOCK, OMP_TPB, omp_block_fits, omp_block_kernel
+ # TOMBSTONE: MOJOLEARN_QR_FAST_DEV (DROPPED-slower: rab3-qrdev istella 1628.1 -> 7319.9 ms, taxi 47.6 -> 91.7) deleted 2026-10-09
+ # on lane/owed-deletions-D1 (x_decomp/fast_qr.mojo grid-fold geqrf / orgqr, with its sub-arm MOJOLEARN_AFCL_L09); code
+ # recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_QR_FAST_DEV.patch; record in docs/TOMBSTONES.md.
+@@ -3597,22 +3598,36 @@ struct DevExec(Exec):
+     def omp_rows(g: F32Ptr, q: F32Ptr, w: F32Ptr, s: F32Ptr, na: F32Ptr, n: Int, k: Int, nnz: Int) raises:
+         var ctx = xd_ctx()
+         var per = k * k + 3 * k
++        # -D MOJOLEARN_DECOMP_FAST_OMP_BLOCK (x_decomp/omp_block.mojo, default
++        # off, FAST + Apple): one block per row, no per-row device scratch
++        var block = False
++        comptime if DECOMP_FAST_OMP_BLOCK:
++            block = n > 0 and omp_block_fits(k, nnz)
+         # TOMBSTONE: MOJOLEARN_DECOMP_FAST_OMP_BLOCK (unmeasured Apple FAST opt-in arm, EXP:449 verdict owed) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 6aa22d61f9.
+         # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
++        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+         # TOMBSTONE: MOJOLEARN_DECOMP_FAST_OMP_BLOCK (opt-in arm: one OMP block per row; EXP:449 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at 0d75c7cca2.
+         # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.patch; record in docs/TOMBSTONES.md.
++        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+         # (Sweep 2026-11-15: x_decomp/omp_block.mojo (DECOMP_FAST_OMP_BLOCK, omp_block_fits, omp_block_kernel), with no importer left, deleted; restore it from 7c6df8f9f7 with the patch.)
+         var dg = _up(ctx, g, k * k)
+         var dq = _up(ctx, q, n * k)
+         var dw = ctx.enqueue_create_buffer[DType.float32](n * k if n * k > 0 else 1)
+-        var ds = ctx.enqueue_create_buffer[DType.float32](n * per if n * per > 0 else 1)
++        var ds = ctx.enqueue_create_buffer[DType.float32](n * per if (n * per > 0 and not block) else 1)
+         var dn = ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1)
++        comptime if DECOMP_FAST_OMP_BLOCK:
++            if block:
++                ctx.enqueue_function[omp_block_kernel](
++                    dg.unsafe_ptr(), dq.unsafe_ptr(), dw.unsafe_ptr(), dn.unsafe_ptr(), Int32(n), Int32(k),
++                    Int32(nnz), grid_dim=n, block_dim=OMP_TPB,
++                )
+         # TOMBSTONE: MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at d1bf9a2e59.
+         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
+-        ctx.enqueue_function[omp_rows_kernel](
+-            dg.unsafe_ptr(), dq.unsafe_ptr(), dw.unsafe_ptr(), ds.unsafe_ptr(), dn.unsafe_ptr(), Int32(n), Int32(k),
+-            Int32(nnz), grid_dim=_blocks(n), block_dim=TPB,
+-        )
++        if not block:
++            ctx.enqueue_function[omp_rows_kernel](
++                dg.unsafe_ptr(), dq.unsafe_ptr(), dw.unsafe_ptr(), ds.unsafe_ptr(), dn.unsafe_ptr(), Int32(n), Int32(k),
++                Int32(nnz), grid_dim=_blocks(n), block_dim=TPB,
++            )
+         _down(ctx, dw, w, n * k)
+         _down(ctx, dn, na, n)
+         ctx.synchronize()
+diff --git a/x_decomp/mcd_fast.mojo b/x_decomp/mcd_fast.mojo
+index 7298ffaa78..6347014b3a 100644
+--- a/x_decomp/mcd_fast.mojo
++++ b/x_decomp/mcd_fast.mojo
+@@ -220,9 +220,19 @@ comptime MF_F32_EPS = Float32(1.1920928955078125e-07)
+ comptime MF_FLT_MIN = Float32(1.1754943508222875e-38)
+ #: Error words: NaN draw/distance, no pinvh, eigensolve budget, Frobenius drift.
+ comptime MF_ERR = 4
++# AFCL-L13: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
++# Select each trial's complete support with four SIMD groups instead of
++# eight. Private-bin/scan shared storage falls from 17.125 to 8.625 KiB,
++# allowing more independent trials to reside concurrently. All eight radix
++# passes, integer counts and ascending-index tie selection remain intact.
++# This schedules the accepted existing C-step route; it does not revive a
++# rejected covariance/eigensolve arm or reduce trials/C steps.
++comptime AFCL_L13 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++                    and is_defined["MOJOLEARN_AFCL_L13"]())
++comptime MF_SELECT_TPB = 128 if AFCL_L13 else MF_TPB
+ # TOMBSTONE: MOJOLEARN_AFCL_L13 (never-run Apple FAST programme card: the support selection on four SIMD groups) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at e11cb757b8.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L13.patch; record in docs/TOMBSTONES.md.
+-comptime MF_SELECT_TPB = MF_TPB
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime MF_SH_INT = MF_SELECT_TPB * 16 + 32 + MF_SELECT_TPB
+ 
+ 
+diff --git a/x_decomp/omp_block.mojo b/x_decomp/omp_block.mojo
+new file mode 100644
+index 0000000000..e88f200944
+--- /dev/null
++++ b/x_decomp/omp_block.mojo
+@@ -0,0 +1,168 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
++"""Orthogonal matching pursuit with one threadgroup per row, FAST on Apple
++(lane/apple-fast-decomp-sparse, 2026-10-02; recovered onto main by
++lane/apple-fast-rec-decomp, 2026-10-04). Switch: `DECOMP_FAST_OMP_BLOCK`,
++default OFF; taken by x_decomp/device.mojo `DevExec.omp_rows`. IDENTICAL
++compiles none of this.
++
++Cause: `omp_rows_kernel` runs one THREAD per sample with its Cholesky,
++active set and solves in a per-row scratch of k * k + 3k floats, so the
++launch allocates n times that (the sparse-coder lane: 100,000 rows x 64
++atoms is 1.7 GB of device scratch for a 4-atom answer) and every
++correlation scan is k serial dot products on one thread.
++
++Here thread j computes atom j's residual correlation, the argmax (ties to the
++LOWER atom, the serial scan's pick) is a threadgroup fold on (value, index),
++and the Cholesky extension and the two triangular solves on the active set
++(at most nnz rows) run on thread 0 in threadgroup memory. Same selection,
++same refit (`omp_row`'s spellings, x_decomp/cells.mojo), no device scratch.
++"""
++from max.gpu import block_idx, thread_idx
++from std.memory import stack_allocation
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from max.gpu.memory import AddressSpace
++from max.gpu.sync import barrier
++
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add
++from x_decomp.cells import F32Ptr, div0, mul, sqrt0, sub
++
++#: Recovered candidate (lane/apple-fast-rec-decomp, 2026-10-04), default OFF,
++#: FAST + Apple only. Source lane/apple-fast-decomp-sparse@5fb1740cd. What it
++#: does: `DevExec.omp_rows` (SparseCoder's omp transform and every kit OMP)
++#: launches `omp_block_kernel`, one OMP_TPB-thread block per row, instead of
++#: `omp_rows_kernel` and its n x (k * k + 3k) device scratch. Known: board
++#: 0831 sparse-coder istella 6,669 ms against scikit-learn's 29 ms; queued
++#: once as dsp-omp-istella (lane/apple-fast-batch prebuilt arms) with no
++#: recorded result or failure. Fixed in the port: only the OMP kernel is
++#: kept (the branch's DECOMP_FAST_LASSO_BLOCK is main's DECOMP_FAST_LASSO_GRP
++#: and its DECOMP_FAST_DICT_UPDATE main's DECOMP_FAST_DICT_DEV, both already
++#: FAST + Apple defaults), the switch is a comptime define with the FAST +
++#: Apple guard, and W's row is written once per cell by its owning thread
++#: (the branch zeroed it and then stored gamma from other threads, an
++#: ordering Metal's barrier() does not give device memory). Bounds come
++#: from the kernel: k <= OMP_TPB (a thread per atom) and nnz <= OMP_NNZ_MAX
++#: (the threadgroup Cholesky's side); otherwise the old kernel runs.
++comptime DECOMP_FAST_OMP_BLOCK = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_DECOMP_FAST_OMP_BLOCK"]()
++# TOMBSTONE: MOJOLEARN_DECOMP_FAST_OMP_BLOCK (opt-in arm: one OMP block per row; EXP:449 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at 0d75c7cca2.
++# Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
++)
++comptime OMP_TPB = 128
++"""Threads of an OMP block; k atoms at most OMP_TPB."""
++comptime OMP_NNZ_MAX = 32
++"""Active atoms at most: the threadgroup Cholesky is OMP_NNZ_MAX square."""
++
++
++def omp_block_fits(k: Int, nnz: Int) -> Bool:
++    """A dictionary and an active set the block holds."""
++    return k >= 1 and k <= OMP_TPB and nnz >= 1 and nnz <= OMP_NNZ_MAX
++
++
++def omp_block_kernel(g: F32Ptr, q: F32Ptr, w: F32Ptr, na_out: F32Ptr, n: Int32, k_in: Int32, nnz_in: Int32):
++    """Row block_idx.x of `omp_row` (x_decomp/cells.mojo): the correlations
++    a thread per atom, the pick a fold on (|correlation|, atom) with the
++    LOWER atom on a tie, the Cholesky row and the solves on thread 0, all
++    scratch in threadgroup memory (L is OMP_NNZ_MAX x OMP_NNZ_MAX)."""
++    var i = Int(block_idx.x)
++    if i >= Int(n):
++        return
++    var k = Int(k_in)
++    var nnz = Int(nnz_in)
++    var tid = Int(thread_idx.x)
++    var base = i * k
++    var sl = stack_allocation[OMP_NNZ_MAX * OMP_NNZ_MAX, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
++    var sact = stack_allocation[OMP_NNZ_MAX, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
++    var sgam = stack_allocation[OMP_NNZ_MAX, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
++    var stmp = stack_allocation[OMP_NNZ_MAX, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
++    var sv = stack_allocation[OMP_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
++    var si = stack_allocation[OMP_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
++    var sflag = stack_allocation[1, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
++    var na = 0
++    var eps = Float32(1.1920928955078125e-07)
++    while na < nnz:
++        # residual correlations alpha = Xy - G[:, S] gamma, atom tid
++        var best_v = Float32(-1)
++        var best_j = k
++        if tid < k:
++            var acc = ftz(q.unsafe_load(base + tid))
++            for t in range(na):
++                var a = Int(sact[t])
++                acc = ftz(identical_mul_add(-ftz(g.unsafe_load(tid * k + a)), ftz(sgam[t]), acc))
++            best_v = abs(acc)
++            best_j = tid
++        sv[tid] = best_v
++        si[tid] = Int32(best_j)
++        barrier()
++        # the largest |correlation|, ties to the LOWER atom
++        var h = OMP_TPB // 2
++        while h > 0:
++            if tid < h:
++                var v2 = sv[tid + h]
++                var i2 = si[tid + h]
++                if v2 > sv[tid] or (v2 == sv[tid] and i2 < si[tid]):
++                    sv[tid] = v2
++                    si[tid] = i2
++            barrier()
++            h //= 2
++        var lam = Int(si[0])
++        var best = sv[0]
++        var already = False
++        for t in range(na):
++            if Int(sact[t]) == lam:
++                already = True
++        if already or mul(best, best) < eps:
++            break
++        if tid == 0:
++            # extend the Cholesky factor by one row
++            for t in range(na):
++                var a = Int(sact[t])
++                var acc = ftz(g.unsafe_load(lam * k + a))
++                for u in range(t):
++                    acc = ftz(identical_mul_add(-ftz(sl[na * OMP_NNZ_MAX + u]), ftz(sl[t * OMP_NNZ_MAX + u]), acc))
++                sl[na * OMP_NNZ_MAX + t] = div0(acc, sl[t * OMP_NNZ_MAX + t])
++            var v = Float32(0)
++            for t in range(na):
++                var x = ftz(sl[na * OMP_NNZ_MAX + t])
++                v = ftz(identical_mul_add(x, x, v))
++            var lkk = sub(g.unsafe_load(lam * k + lam), v)
++            if not (lkk > eps):
++                sflag[0] = Float32(1)
++            else:
++                sflag[0] = Float32(0)
++                sl[na * OMP_NNZ_MAX + na] = sqrt0(lkk)
++                sact[na] = Int32(lam)
++                # gamma = (L L^T)^-1 Xy[S]: forward then back substitution
++                var ns = na + 1
++                for t in range(ns):
++                    var acc = ftz(q.unsafe_load(base + Int(sact[t])))
++                    for u in range(t):
++                        acc = ftz(identical_mul_add(-ftz(sl[t * OMP_NNZ_MAX + u]), ftz(stmp[u]), acc))
++                    stmp[t] = div0(acc, sl[t * OMP_NNZ_MAX + t])
++                for tt in range(ns):
++                    var t = ns - 1 - tt
++                    var acc = ftz(stmp[t])
++                    for u in range(t + 1, ns):
++                        acc = ftz(identical_mul_add(-ftz(sl[u * OMP_NNZ_MAX + t]), ftz(sgam[u]), acc))
++                    sgam[t] = div0(acc, sl[t * OMP_NNZ_MAX + t])
++        barrier()
++        if sflag[0] != Float32(0):
++            break
++        na += 1
++    # W's row: thread t owns atoms t, t + OMP_TPB, ... and stores gamma at an
++    # active atom, 0 elsewhere (one store per cell, so no ordering between
++    # threads' device stores is needed: Metal's barrier() orders threadgroup
++    # memory only)
++    barrier()
++    for t in range(tid, k, OMP_TPB):
++        var v = Float32(0)
++        for u in range(na):
++            if Int(sact[u]) == t:
++                v = sgam[u]
++        w.unsafe_store(base + t, v)
++    if tid == 0:
++        na_out.unsafe_store(i, Float32(na))
+diff --git a/x_decomp/resident.mojo b/x_decomp/resident.mojo
+index 5899f2dca6..9bebbea265 100644
+--- a/x_decomp/resident.mojo
++++ b/x_decomp/resident.mojo
+@@ -16,6 +16,7 @@ DeviceContext runs its work in order, so a buffer reused by a later launch
+ is written only after every earlier launch that read it. Free capacity past
+ POOL_KEEP_BYTES is released after a sync."""
+ from core.classical_fast_nvamd import CF_IDN_CD_RESIDENT, CF_IDN_SVD_RESIDENT, CF_IDN_LU_RESIDENT, CF_IDN_CODE_RESIDENT, CF_IDN_EIGH_RESIDENT
++from std.sys.compile import is_defined
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from core.device_zero import enqueue_fill
+ from core.admitted_finite_status import enqueue_finite_word
+@@ -968,6 +969,8 @@ comptime GRP_CLS2_DEVSCAN = (
+ # TOMBSTONE: MOJOLEARN_XD_FAST_CLS2_GRP_LAZY (unmeasured Apple FAST opt-in arm) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 17fa14cc92.
+ # Restore: git apply experiments/removed/MOJOLEARN_XD_FAST_CLS2_GRP_LAZY.patch; record in docs/TOMBSTONES.md.
+ # (Sweep 2026-11-15: comptime GRP_CLS2_LAZY removed; its flag-bit readers folded (bit 4 stays 0).)
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off.
++comptime GRP_CLS2_LAZY = _CLS2_FAST_APPLE and is_defined["MOJOLEARN_XD_FAST_CLS2_GRP_LAZY"]()
+ #: lane apple-fast-gap-kapprox2 (2026-10-03), the FAST + Apple default since
+ #: the M3 A/Bs kap2-grp-fused-{taxi,istella}, kap2-srp-fused-{taxi,istella}
+ #: (gaussian-rp taxi 3.4 -> 2.1 ms, istella -4.6%; sparse-rp taxi -10.7%,
+@@ -1010,7 +1013,7 @@ comptime GRP_FAST_FUSED = _CLS2_FAST_APPLE and GRP_CLS2_DEVSCAN
+ # TOMBSTONE: MOJOLEARN_XD_FAST_SRP_STRAT_OFF (old path beside the FAST + Apple default, no A/B recorded) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at f45bdace85.
+ # Restore: git apply experiments/removed/MOJOLEARN_XD_FAST_SRP_STRAT_OFF.patch; record in docs/TOMBSTONES.md.
+ comptime GRP_FAST_SRP_STRAT = GRP_FAST_FUSED
+-comptime GRP_CLS2_ANY = GRP_CLS2_DEVSCAN
++comptime GRP_CLS2_ANY = GRP_CLS2_DEVSCAN or GRP_CLS2_LAZY
+ 
+ 
+ # grp_cls2_py (the compiled-in switch bits) lives in the shell next to this file.
+diff --git a/x_decomp/tsqr_device.mojo b/x_decomp/tsqr_device.mojo
+index 5393b5543f..ca38428be9 100644
+--- a/x_decomp/tsqr_device.mojo
++++ b/x_decomp/tsqr_device.mojo
+@@ -38,12 +38,14 @@ hand DEVICE words between threads are `dev_barrier` (Apple's
+ from std.atomic import Atomic
+ from max.gpu import block_idx, thread_idx
+ from std.memory import stack_allocation
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from max.gpu.memory import AddressSpace
+ from max.gpu.sync import barrier
+ 
+ from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, lib_smem_page_fits_for
+-from checks.numerics import ftz, identical_div, identical_sqrt
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST, ftz, identical_div, identical_sqrt
+ from core.device_zero import enqueue_fill
+ from glm.impl.center_items import center_cell
+ from x_decomp.cells import F32Ptr
+@@ -108,6 +110,7 @@ comptime TS_SMEM_TREE_BYTES = 4 * (TS_MAX_N + TS_TPB)
+ # reflector. The same fmas in the same order: no bit moves.
+ # IDENTICAL builds only: a FAST build keeps its launches as they were.
+ from checks.mode_policy import KERNEL_FORM_IDENTICAL as _TS_IDN
++comptime _TS_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+ # MEASURED M3 FAST; candidate remains OFF. Broader workload coverage pending.
+ # Scored FAST quality: 9/9 metrics within the existing bands; PASS.
+ # F11/grid M3 2026-10-06: 6 retained public-caller timings;
+@@ -129,9 +132,10 @@ from checks.mode_policy import KERNEL_FORM_IDENTICAL as _TS_IDN
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-18-decomposition.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_IDN_TSQR_GRID_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at d60cec8a15.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSQR_GRID_OFF.patch; record in docs/TOMBSTONES.md.
++comptime TS_GRID_UPDATE = _TS_IDN or (_TS_FAST_APPLE and is_defined["MOJOLEARN_DECOMP_FAST_TSQR_GRID"]())
+ # TOMBSTONE: MOJOLEARN_DECOMP_FAST_TSQR_GRID (Apple FAST opt-in arm, never promoted) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 23f8f5063b.
+ # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_TSQR_GRID.patch; record in docs/TOMBSTONES.md.
+-comptime TS_GRID_UPDATE = _TS_IDN
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # Scored FAST quality: 9/9 metrics within the existing bands; PASS.
+ # F11/default M3 2026-10-06: 6 retained public-caller timings;
+ # B/A range 0.9704..1.0015, mixed/regressing; FAST candidate stays OFF.
+@@ -145,9 +149,10 @@ comptime TS_GRID_UPDATE = _TS_IDN
+ # separate; these are factor/apply helper timings, not a dataset board run.
+ # TOMBSTONE: MOJOLEARN_IDN_TSQR_NORM_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 09d9ea4aba.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSQR_NORM_OFF.patch; record in docs/TOMBSTONES.md.
++comptime TS_NORM_FUSED = _TS_IDN or (_TS_FAST_APPLE and is_defined["MOJOLEARN_DECOMP_FAST_TSQR_NORM"]())
+ # TOMBSTONE: MOJOLEARN_DECOMP_FAST_TSQR_NORM (Apple FAST opt-in arm, never promoted) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 735e11f676.
+ # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_TSQR_NORM.patch; record in docs/TOMBSTONES.md.
+-comptime TS_NORM_FUSED = _TS_IDN
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # I22 STRIP-only LOSS/neutral, same freeze/cases/protocol: candidate/incumbent
+ # AMD 1.100/1.097/1.001, NVIDIA L40S 1.082/1.075/1.000. The explicit
+ # ts_leaf_update_kernel[2] groups two trailing chunks; width18 has only one

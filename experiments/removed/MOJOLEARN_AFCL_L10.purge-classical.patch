@@ -1,0 +1,334 @@
+diff --git a/glm/impl/qn/fast_xtdz.mojo b/glm/impl/qn/fast_xtdz.mojo
+index 128c9bde8d..ae804a19f6 100644
+--- a/glm/impl/qn/fast_xtdz.mojo
++++ b/glm/impl/qn/fast_xtdz.mojo
+@@ -13,6 +13,9 @@ layout; FAST arithmetic (a different summation order).
+ 
+ from max.gpu import block_dim, block_idx, thread_idx
+ from std.memory import stack_allocation
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from max.gpu.memory import AddressSpace
+ from max.gpu.sync import barrier
+@@ -26,8 +29,15 @@ comptime FX_MAX_C = 64
+ 
+ # TOMBSTONE: MOJOLEARN_AFCL_L05 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-20-linear (the halved-rows schedule); code recoverable at 1f4bbd3047.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L05.patch; record in docs/TOMBSTONES.md.
+-comptime FX_CHUNK_ROWS = 2048
+-comptime FX_BLOCK_LIMIT = 256
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# AFCL-L05: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
++# Halve rows per partial and double the partial limit: more independent
++# groups, with at most twice the existing partial workspace and fold work.
++# Both workspace sizing and launch planning use this one schedule.
++comptime AFCL_L05 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++                    and is_defined["MOJOLEARN_AFCL_L05"]())
++comptime FX_CHUNK_ROWS = 1024 if AFCL_L05 else 2048
++comptime FX_BLOCK_LIMIT = 512 if AFCL_L05 else 256
+ 
+ 
+ #: lane apple-fast-no-narrow-2 (2026-10-04): `d <= FX_MAX_D` (256, which
+diff --git a/spectral/impl/sparse/solver/detail/lanczos.mojo b/spectral/impl/sparse/solver/detail/lanczos.mojo
+index 11282c6596..f49e9eea78 100644
+--- a/spectral/impl/sparse/solver/detail/lanczos.mojo
++++ b/spectral/impl/sparse/solver/detail/lanczos.mojo
+@@ -855,7 +855,17 @@ comptime SPMV_WARP = LANCZOS_FAST
+ comptime FL_SPMV_WARP_MIN = 64
+ # TOMBSTONE: MOJOLEARN_AFCL_G11 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at cb24771468.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G11.patch; record in docs/TOMBSTONES.md.
+-comptime FL_SPMV_ROWS_PER_TG = 8
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# AFCL-G11: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
++# Four complete SIMD groups schedule CSR rows independently in smaller
++# blocks, limiting skew-induced block lifetime while preserving each row's
++# lane partition and sum. This reaches SpectralEmbedding/Clustering's
++# Lanczos product; LLE's separate dense solve is outside this candidate.
++comptime AFCL_G11 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFCL_G11"]()
++)
++comptime FL_SPMV_ROWS_PER_TG = 4 if AFCL_G11 else 8
+ 
+ 
+ def _spmv_fast(
+diff --git a/umap/optimizer_fast.mojo b/umap/optimizer_fast.mojo
+index 5c9401a265..f90ffbe52c 100644
+--- a/umap/optimizer_fast.mojo
++++ b/umap/optimizer_fast.mojo
+@@ -3,6 +3,7 @@
+ """Sparse conflict-free Jacobi GPU optimizer for UMAP's NUMERIC_FAST lane."""
+ 
+ from max.gpu.host import DeviceContext
++from std.sys.compile import is_defined
+ from max.gpu import block_dim, block_idx, thread_idx
+ from std.math import isfinite
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+@@ -13,7 +14,17 @@ from umap.optimizer_identical_device import umap_dense_graph_to_device
+ 
+ # TOMBSTONE: MOJOLEARN_AFCL_G10 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at ceeb99c2a0.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G10.patch; record in docs/TOMBSTONES.md.
+-comptime FAST_OPT_TPB = 128
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# AFCL-G10: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
++# Two SIMD groups per block make heavy CSR head rows less likely to delay
++# unrelated rows in the same block. Each head still owns its complete edge
++# sequence and counter-derived negatives against the same epoch snapshot.
++# Epoch count, sample count, seed and convergence settings are untouched.
++comptime AFCL_G10 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFCL_G10"]()
++)
++comptime FAST_OPT_TPB = 64 if AFCL_G10 else 128
+ 
+ 
+ def _mix(value: UInt64) -> UInt64:
+diff --git a/x_decomp/device.mojo b/x_decomp/device.mojo
+index 7edd123bea..b9d4128703 100644
+--- a/x_decomp/device.mojo
++++ b/x_decomp/device.mojo
+@@ -5,6 +5,7 @@ cell of `x_decomp/cells.mojo` verbatim; the serial routines run on ONE
+ device thread. Host in, host dst: upload, launch, download."""
+ from core.classical_fast_nvamd import CF_IDN_XD_SWEEP, CF_IDN_QR_R_DIRECT
+ from std.atomic import Atomic
++from std.sys.compile import is_defined
+ from max.gpu import block_dim, block_idx, thread_idx
+ from std.memory import bitcast, stack_allocation
+ from max.gpu.memory import AddressSpace
+@@ -106,6 +107,7 @@ from x_decomp.cells import (
+     OP_EXP,
+     OP_LOGS,
+     OP_MAX,
++    OP_MUZ,
+     lu_diag,
+     lu_l_elem,
+     lu_swap_elem,
+@@ -532,6 +534,29 @@ def absmax_kernel(a: F32Ptr, dst: F32Ptr, n: Int32, d: Int32, by_col: Int32):
+ 
+ # TOMBSTONE: MOJOLEARN_AFCL_L10 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 6837570bd9.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L10.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# AFCL-L10: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
++# NMF's OP_MUZ already fuses multiply/divide and the zero-denominator guard.
++# This candidate specializes that operation and groups four independent
++# coalesced output stripes per thread; it does not claim a new fusion.
++# Runtime cost selection is by operation, never by a benchmark shape.
++comptime AFCL_L10 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++                    and is_defined["MOJOLEARN_AFCL_L10"]())
++
++
++def nmf_muz_striped_kernel(
++    a: F32Ptr, b: F32Ptr, bm: Int32, c: F32Ptr, cm: Int32, dst: F32Ptr,
++    count: Int32, d: Int32, s: Float32,
++):
++    var base = Int(block_idx.x) * 4 * Int(block_dim.x) + Int(thread_idx.x)
++    comptime for stripe in range(4):
++        var i = base + stripe * Int(block_dim.x)
++        if i < Int(count):
++            dst.unsafe_store(
++                i, ew_cell(OP_MUZ, a.unsafe_load(i),
++                           b.unsafe_load(bidx(Int(bm), i, Int(d))),
++                           c.unsafe_load(bidx(Int(cm), i, Int(d))), s),
++            )
+ 
+ 
+ def ew_kernel(
+@@ -1884,6 +1909,13 @@ def launch_ew(
+     ctx: DeviceContext, op: Int, a: F32Ptr, b: F32Ptr, bm: Int, c: F32Ptr, cm: Int, dst: F32Ptr,
+     count: Int, d: Int, s: Float32,
+ ) raises:
++    comptime if AFCL_L10:
++        if op == OP_MUZ:
++            ctx.enqueue_function[nmf_muz_striped_kernel](
++                a, b, Int32(bm), c, Int32(cm), dst, Int32(count), Int32(d), s,
++                grid_dim=max((count + 4 * TPB - 1) // (4 * TPB), 1), block_dim=TPB,
++            )
++            return
+     ctx.enqueue_function[ew_kernel](
+         Int32(op), a, b, Int32(bm), c, Int32(cm), dst, Int32(count), Int32(d), s,
+         grid_dim=_blocks(count), block_dim=TPB,
+diff --git a/x_linear/device.mojo b/x_linear/device.mojo
+index 835c3e0232..3e700b32e3 100644
+--- a/x_linear/device.mojo
++++ b/x_linear/device.mojo
+@@ -766,7 +766,15 @@ def _ridge_fast_gram() -> Bool:
+ # batches without a sync and reads two stop words.
+ # TOMBSTONE: MOJOLEARN_AFCL_L14 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 190fb2a092.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L14.patch; record in docs/TOMBSTONES.md.
+-comptime SGD_ROW_TPB = XG_TPB
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# AFCL-L14: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
++# Four SIMD groups per independent row-prediction block expose twice as
++# many schedulable blocks as the 256-thread baseline. Training examples,
++# minibatches, seeded order, gradient folds and update/stopping policy do
++# not change. Witness capacities/offsets use the same row-grid helper.
++comptime AFCL_L14 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++                    and is_defined["MOJOLEARN_AFCL_L14"]())
++comptime SGD_ROW_TPB = 128 if AFCL_L14 else XG_TPB
+ 
+ 
+ @always_inline
+diff --git a/x_linear/enetcv_fast.mojo b/x_linear/enetcv_fast.mojo
+index 0737f19457..3223a2f3e4 100644
+--- a/x_linear/enetcv_fast.mojo
++++ b/x_linear/enetcv_fast.mojo
+@@ -35,6 +35,7 @@ MOJOLEARN_X_LINEAR_ENETCV_FAST=0 was deleted 2026-12-02.)
+ """
+ from core.fold_x_device import fold_x_fill
+ from max.gpu import block_idx, thread_idx
++from std.sys.compile import is_defined
+ from std.memory import bitcast, stack_allocation
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from max.gpu.memory import AddressSpace
+@@ -43,9 +44,17 @@ from x_linear.ops import FP, IP, ld, st, ldi, sti, fa, fs, fm, fd, fabs, fmax, f
+ from x_linear.team import team_barrier
+ from x_linear.cd import alpha_grid_value
+ from x_linear.witness import Witness, witness_end, WITNESS_TRIES, WITNESS_ABORT
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+ 
+ # TOMBSTONE: MOJOLEARN_AFCL_L03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at d8fe5831ff.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L03.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# AFCL-L03: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
++# Evaluate two held-out rows together to reuse the path coefficient load;
++# each row retains its full ascending feature chain and all folds/alphas.
++comptime AFCL_L03 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++                    and is_defined["MOJOLEARN_AFCL_L03"]())
+ comptime EF_TPB = 256
+ comptime EF_CH = 8192
+ """Rows per chunk; a chunk never straddles a fold."""
+@@ -503,13 +512,30 @@ def ef_mse_kernel(x: FP, y: FP, d_in: Int32, f_n: Int32, p_n: Int32, meta: IP, p
+     for p in range(pn):
+         var o = (f * pn + p) * (d + 1)
+         var acc = Float32(0)
+-        for r in range(tid, cnt, EF_TPB):
+-            var i = lo + r
+-            var pr = ld(path, o + d)
+-            for j in range(d):
+-                pr += ld(x, i * d + j) * ld(path, o + j)
+-            var e = pr - ld(y, i)
+-            acc += e * e
++        comptime if AFCL_L03:
++            for r in range(tid, cnt, 2 * EF_TPB):
++                var i = lo + r
++                var i2 = i + EF_TPB
++                var pr = ld(path, o + d)
++                var pr2 = pr
++                for j in range(d):
++                    var w = ld(path, o + j)
++                    pr += ld(x, i * d + j) * w
++                    if r + EF_TPB < cnt:
++                        pr2 += ld(x, i2 * d + j) * w
++                var e = pr - ld(y, i)
++                acc += e * e
++                if r + EF_TPB < cnt:
++                    var e2 = pr2 - ld(y, i2)
++                    acc += e2 * e2
++        else:
++            for r in range(tid, cnt, EF_TPB):
++                var i = lo + r
++                var pr = ld(path, o + d)
++                for j in range(d):
++                    pr += ld(x, i * d + j) * ld(path, o + j)
++                var e = pr - ld(y, i)
++                acc += e * e
+         sh[tid] = acc
+         barrier()
+         var h = EF_TPB // 2
+diff --git a/x_linear/fast_gram.mojo b/x_linear/fast_gram.mojo
+index 744b85c225..e39f95f93c 100644
+--- a/x_linear/fast_gram.mojo
++++ b/x_linear/fast_gram.mojo
+@@ -31,6 +31,7 @@ accurate than the serial chains. FAST only; IDENTICAL never compiles a
+ call to this file.
+ """
+ from max.gpu import block_idx, thread_idx
++from std.sys.compile import is_defined
+ from std.memory import stack_allocation
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from max.gpu.memory import AddressSpace
+@@ -51,14 +52,23 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+ # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+ comptime XL_RIDGE_FAST_GRAM = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RIDGE_GRAM
+ 
++# AFCL-L01/L02: NEVER RUN — PENDING MEASUREMENT. Source-only, uncompiled,
++# unverified; defaults OFF. Half-sized row chunks increase independent
++# threadgroups at the cost of partial-buffer traffic. Four fold accumulators
++# reduce dependency depth without dropping any statistic or changing FP32.
+ # TOMBSTONE: MOJOLEARN_AFCL_L01 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at a6680ec95a.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L01.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_AFCL_L02 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 35e386db98.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L02.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++comptime AFCL_L01 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++                    and is_defined["MOJOLEARN_AFCL_L01"]())
++comptime AFCL_L02 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++                    and is_defined["MOJOLEARN_AFCL_L02"]())
+ comptime FG_TPB = 256
+-comptime FG_CH = 8192
++comptime FG_CH = 4096 if AFCL_L01 else 8192
+ """Rows per chunk when the Gram has 8 or more tile pairs."""
+-comptime FG_CH_SMALL = 2048
++comptime FG_CH_SMALL = 1024 if AFCL_L01 else 2048
+ """Rows per chunk below that (taxi's 16 features: one tile pair), so the
+ grid still holds hundreds of blocks."""
+ comptime FG_TS = 32
+@@ -111,10 +121,20 @@ def _aug(x: FP, y: FP, d: Int, t_n: Int, i: Int, c: Int) -> Float32:
+ 
+ @always_inline
+ def _fg_fold(src: FP, base: Int, stride: Int, count: Int) -> Float32:
+-    var total = Float32(0)
+-    for ch in range(count):
+-        total += ld(src, base + ch * stride)
+-    return total
++    comptime if AFCL_L02:
++        var partial = SIMD[DType.float32, 4](0)
++        var ch = 0
++        while ch < count:
++            comptime for lane in range(4):
++                if ch + lane < count:
++                    partial[lane] += ld(src, base + (ch + lane) * stride)
++            ch += 4
++        return (partial[0] + partial[1]) + (partial[2] + partial[3])
++    else:
++        var total = Float32(0)
++        for ch in range(count):
++            total += ld(src, base + ch * stride)
++        return total
+ 
+ 
+ @always_inline
+diff --git a/x_linear/huber_fast.mojo b/x_linear/huber_fast.mojo
+index b5a0378038..f72e6d8479 100644
+--- a/x_linear/huber_fast.mojo
++++ b/x_linear/huber_fast.mojo
+@@ -36,6 +36,7 @@ different fold order (FAST bits only).
+ """
+ from core.fold_x_device import fold_x_fill
+ from max.gpu import block_idx, block_dim, thread_idx
++from std.sys.compile import is_defined
+ from std.memory import bitcast
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from core.classical_fast_nvamd import CF_HUBER_LBFGS
+@@ -83,10 +84,17 @@ comptime HUBER_DEVICE_LBFGS = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HA
+ #: the FAST + Apple default, the only form of the fast fit.
+ # TOMBSTONE: MOJOLEARN_HUBER_FAST_BLOCK512_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 246a53ea57.
+ # Restore: git apply experiments/removed/MOJOLEARN_HUBER_FAST_BLOCK512_OFF.patch; record in docs/TOMBSTONES.md.
+-#: Rows per partial of the fast fit (HUBER_FAST_BLOCK512): 512.
+ # TOMBSTONE: MOJOLEARN_AFCL_L04 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 91fed31806.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L04.patch; record in docs/TOMBSTONES.md.
+-comptime HF_FOLD = 512
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++#: Rows per partial of the fast fit (HUBER_FAST_BLOCK512): 512, or 256 under AFCL_L04.
++# AFCL-L04: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
++# 256 rows shorten each partial chain and expose twice the row parallelism
++# of the existing 512-row schedule; scratch and final folds grow accordingly.
++# Solver tolerance, line-search budget and stopping observations are unchanged.
++comptime AFCL_L04 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++                    and is_defined["MOJOLEARN_AFCL_L04"]())
++comptime HF_FOLD = 256 if AFCL_L04 else 512
+ #: Evaluation units enqueued between two reads of the stop word.
+ comptime HF_BATCH = 16
+ #: x_linear/lbfgs.mojo's line search: the step halved up to 40 times.

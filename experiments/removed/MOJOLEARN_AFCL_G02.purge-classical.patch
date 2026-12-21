@@ -1,0 +1,1820 @@
+diff --git a/cluster/impl/distance/fused_distance_nn/simt_kernel.mojo b/cluster/impl/distance/fused_distance_nn/simt_kernel.mojo
+index 484a03caa5..b7adaaf8f5 100644
+--- a/cluster/impl/distance/fused_distance_nn/simt_kernel.mojo
++++ b/cluster/impl/distance/fused_distance_nn/simt_kernel.mojo
+@@ -161,6 +161,9 @@ are all bit-identical, and `AccRowsPerTh * AccColsPerTh` sqrts per thread
+ per tile become `AccRowsPerTh` per row.
+ """
+ 
++from std.sys.compile import is_defined
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
+ from max.gpu.primitives.warp import shuffle_xor
+ from max.gpu.memory import AddressSpace
+@@ -184,20 +187,30 @@ comptime FUSED_CLAMP_PRECISION = Float32(1.0e-6)
+ 
+ # `Policy4x4<float, _veclen>`: KernelPolicy<float, v, 32, 4, 4, 16, 16>
+ # (`raft/linalg/contractions.cuh:160-166`).
+-# AFCL-G05 (half row ownership per threadgroup, never run).
++# AFCL-G05: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
++# Halve row ownership per threadgroup (both existing feature policies).
++# Column ownership, vector alignment and exhaustive centroid traversal stay
++# fixed. Smaller X pages and fewer threads trade operand reuse for occupancy
++# across neighboring shapes; no input size or dataset chooses this arm.
++comptime AFCL_G05 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFCL_G05"]()
++)
+ # TOMBSTONE: MOJOLEARN_AFCL_G05 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 52d759e739.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G05.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime FUSED_NORMAL_KBLK = 32
+-comptime FUSED_NORMAL_TR = 16
++comptime FUSED_NORMAL_TR = 8 if AFCL_G05 else 16
+ comptime FUSED_NORMAL_TC = 16
+ 
+ # `Policy4x4Skinny<float, _veclen>`: KernelPolicy<float, v, 8, 4, 4, 8, 8>
+ # (`raft/linalg/contractions.cuh:183-196`), "faster for fusedL2NN on skinny
+ # matrices, i.e., matrices with a small k dimension" (`:177-181`).
+ comptime FUSED_SKINNY_KBLK = 8
++comptime FUSED_SKINNY_TR = 4 if AFCL_G05 else 8
+ # TOMBSTONE: MOJOLEARN_AFCL_G05 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 52d759e739.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G05.patch; record in docs/TOMBSTONES.md.
+-comptime FUSED_SKINNY_TR = 8
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime FUSED_SKINNY_TC = 8
+ 
+ 
+diff --git a/dbscan/impl/neighbors/fast_mma_eps.mojo b/dbscan/impl/neighbors/fast_mma_eps.mojo
+index 6883cc4e66..22f89292fa 100644
+--- a/dbscan/impl/neighbors/fast_mma_eps.mojo
++++ b/dbscan/impl/neighbors/fast_mma_eps.mojo
+@@ -39,6 +39,7 @@ Gate: `FAST_MMA_EPS_ENABLED` (FAST, Apple),
+ L2 only, `n_features <= 32`.
+ """
+ 
++from std.sys.compile import is_defined
+ from std.atomic import Atomic
+ from std.bit import count_trailing_zeros
+ from max.gpu import block_idx, thread_idx
+@@ -57,10 +58,18 @@ from neighbors.impl.detail.fast_mma_knn import _sg_load_t, _sg_mma
+ # Restore: git apply experiments/removed/MOJOLEARN_DBSCAN_FAST_MMA_OFF.patch; record in docs/TOMBSTONES.md.
+ comptime FAST_MMA_EPS_ENABLED = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+ 
+-# AFCL-G03 (four SIMD groups per block, never run).
++# AFCL-G03: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
++# Four complete SIMD groups per block expose twice as many query blocks,
++# trading cross-query operand reuse for occupancy without pruning an edge
++# or changing the exact epsilon-boundary fallback. No size-specific rule.
++comptime AFCL_G03 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFCL_G03"]()
++)
++comptime ME_SG = 4 if AFCL_G03 else 8
+ # TOMBSTONE: MOJOLEARN_AFCL_G03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at b9deefa446.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G03.patch; record in docs/TOMBSTONES.md.
+-comptime ME_SG = 8
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime ME_TPB = ME_SG * 32
+ comptime ME_T = 128
+ comptime ME_MAX_D = 32
+diff --git a/hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo b/hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo
+index c78e5eebb2..534600457d 100644
+--- a/hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo
++++ b/hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo
+@@ -33,6 +33,7 @@ finite or above `MB_NORM_CAP`, when a core distance is not finite, or when
+ or the scalar kernel's non-finite refusal must run.
+ """
+ 
++from std.sys.compile import is_defined
+ from std.bit import count_trailing_zeros
+ from max.gpu import block_idx, thread_idx
+ from max.gpu.primitives.warp import shuffle_xor
+@@ -54,9 +55,20 @@ comptime FAST_MMA_BORUVKA_ENABLED = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARG
+ 
+ comptime MB_SG = 8
+ comptime MB_TPB = MB_SG * 32
++# AFCL-G14: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
++# Halve staged reference rows, retaining complete 32-row MMA admission
++# groups. This halves shared operand/metadata pages and prefetch registers
++# but doubles tile barriers. All points remain candidates, and the scalar
++# recomputation, lower-bound filter and value/index tie ordering are fixed.
++# Applies to agglomerative and HDBSCAN callers of this same MST search.
++comptime AFCL_G14 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFCL_G14"]()
++)
++comptime MB_T = 64 if AFCL_G14 else 128
+ # TOMBSTONE: MOJOLEARN_AFCL_G14 (never-run Apple FAST programme card: 64 staged reference rows instead of 128) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at b21ae6d074.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G14.patch; record in docs/TOMBSTONES.md.
+-comptime MB_T = 128
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime MB_MAX_D = 32
+ comptime MB_A = 2
+ """Listed-point 8-blocks per simdgroup (4: 2.08 s against 1.72-1.80 s at
+diff --git a/ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo b/ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo
+index 2287a9a1fa..b8162c33b4 100644
+--- a/ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo
++++ b/ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo
+@@ -22,19 +22,31 @@ from std.memory import stack_allocation
+ from max.gpu.memory import AddressSpace
+ from max.gpu.sync import barrier
+ from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+ 
++# AFCL-G09: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
++# Two query SIMD groups share a block instead of four, halving query shared
++# storage and exposing more independently scheduled groups for skewed lists.
++# The accepted feature cap stays fixed: this changes scheduling only, with
++# the same probed lists, filters, candidates and total-order top-k merge.
++comptime AFCL_G09 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFCL_G09"]()
++)
++comptime FIVF_QPB = 2 if AFCL_G09 else 4
+ # TOMBSTONE: MOJOLEARN_AFCL_G09 (never-run Apple FAST card) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 06b0e453ba.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G09.patch; record in docs/TOMBSTONES.md.
+-comptime FIVF_QPB = 4
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ """Queries (SIMD groups) per block."""
+ comptime FIVF_DIM_TILE = 256
+-"""The narrow query tile: 4 KiB."""
++"""The narrow query tile: 4 KiB in A, 2 KiB under AFCL-G09."""
+ comptime FIVF_MAX_DIM = FIVF_DIM_TILE if is_defined[
+     "MOJOLEARN_LEGACY_NARROW_FIVF_DIM"
+ ]() else (32 * 1024) // (4 * 4)
+ """Widest query the batched FAST scan takes: four baseline SIMD groups
+ filling 32 KB of threadgroup memory (Apple's limit, under NVIDIA's and
+-AMD's), 2048 floats.
++AMD's), 2048 floats. AFCL-G09 keeps this cap and uses 16 KiB instead.
+ Was 256 (admitted istella's 220);
+ removed as benchmark-tuned on 2026-10-04, replacement UNMEASURED. A dim
+ above FIVF_DIM_TILE launches the 32 KB instantiation. `-D
+diff --git a/ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo b/ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo
+index 98e3d595e4..b63279b1a8 100644
+--- a/ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo
++++ b/ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo
+@@ -127,12 +127,13 @@ from ivf.impl.neighbors.ivf_flat.ivf_finite_device import (
+ # than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+ comptime IVF_IDN_DEVICE_SCALE = (GLOBAL_NUMERIC_MODE == _IVF_NUMERIC_IDENTICAL) or CF_IVF_IDN_DEVICE_SCALE
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from std.memory import unsafe_memcpy
+ from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_list, transfer_download_list
+ 
+ #: The pinned download stages of this module and tier (core/transfer.mojo).
+ comptime _XFER_POOL = "MojolearnIvfFlatTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnIvfFlatTransferStagesFastV1"
+ from x_ann.stage_timer import AnnStages
+-from x_ann.switches import ANN3_HOST_PASSES
++from x_ann.switches import ANN3_HOST_PASSES, ANN3_TRAINSET_COPY
+ from x_ann.kpp_seed_device import kpp_seed_device
+ 
+ # TOMBSTONE: MOJOLEARN_IVF_FAST_STRIDED_COARSE (DROPPED-noise) deleted 2026-10-15 by 1a76955b5; code recoverable at 1a76955b5^.
+@@ -660,13 +661,20 @@ def _ivf_flat_build_impl[resident: Bool](
+     var xt = List[Float32]()
+     if n_train < n_rows and not strided:
+         var rows = ivf_trainset_rows(n_rows, n_train, UInt64(params.seed))
++        comptime if ANN3_TRAINSET_COPY:
++            # lane ann-apple3, OPT-IN: one memcpy per sampled row
++            xt = List[Float32](length=n_train * dim, fill=Float32(0.0))
++            for r in range(n_train):
++                unsafe_memcpy(dest=xt.unsafe_ptr() + r * dim, src=x.unsafe_ptr() + rows[r] * dim, count=dim)
++        else:
++            xt = List[Float32](capacity=n_train * dim)
++            for r in range(n_train):
++                var b = rows[r] * dim
++                for c in range(dim):
++                    xt.append(x[b + c])
+         # TOMBSTONE: MOJOLEARN_ANN3_TRAINSET_COPY (opt-in arm, no A/B row) folded here 2026-11-15 by lane/expdel2-12-cluster; code recoverable at f4251b23d5.
+         # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TRAINSET_COPY.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
+-        xt = List[Float32](capacity=n_train * dim)
+-        for r in range(n_train):
+-            var b = rows[r] * dim
+-            for c in range(dim):
+-                xt.append(x[b + c])
++        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+     var sum_scale = Float64(0.0)
+     comptime if not IVF_IDN_DEVICE_SCALE:
+diff --git a/kde/impl/neighbors/kernel_density.mojo b/kde/impl/neighbors/kernel_density.mojo
+index 22e2b3c873..828607e53e 100644
+--- a/kde/impl/neighbors/kernel_density.mojo
++++ b/kde/impl/neighbors/kernel_density.mojo
+@@ -2739,9 +2739,17 @@ comptime KDE2_TQ = 16
+ comptime KDE2_TT = 8
+ #: Cells per thread: KDE2_QM queries (stride KDE2_TQ) x KDE2_TM train rows
+ #: (stride KDE2_TT), so a simdgroup's loads of one feature are consecutive.
++# AFCL-G13: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
++# Halve query ownership per thread to halve the distance accumulator bank
++# and shrink shared query/reduction pages. More query blocks trade training
++# operand reuse against occupancy, with no feature/query-size dispatch.
++# Every training contribution and the online max-rescaled logsumexp remain;
++# query-grid-derived chunking may change FAST reduction association.
++comptime AFCL_G13 = _KDE2_FAST_APPLE and is_defined["MOJOLEARN_AFCL_G13"]()
++comptime KDE2_QM = 2 if AFCL_G13 else 4
+ # TOMBSTONE: MOJOLEARN_AFCL_G13 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at ab962d7d76.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G13.patch; record in docs/TOMBSTONES.md.
+-comptime KDE2_QM = 4
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime KDE2_TM = 8
+ comptime KDE2_QT = KDE2_TQ * KDE2_QM
+ comptime KDE2_TT_ROWS = KDE2_TT * KDE2_TM
+diff --git a/neighbors/impl/detail/fast_mma_knn.mojo b/neighbors/impl/detail/fast_mma_knn.mojo
+index de981b8535..2b8621dc0e 100644
+--- a/neighbors/impl/detail/fast_mma_knn.mojo
++++ b/neighbors/impl/detail/fast_mma_knn.mojo
+@@ -40,8 +40,8 @@ step's passing candidates, it fell to 0.50 s; prefetching the next shared
+ tile into registers while the current one is multiplied took it to 0.22 s.
+ """
+ 
+-from std.ffi import external_call
+ from std.sys.compile import is_defined
++from std.ffi import external_call
+ from max.gpu import block_idx, thread_idx
+ from max.gpu.primitives.warp import shuffle_xor
+ from std.math import sqrt
+@@ -61,9 +61,18 @@ from std.time import perf_counter_ns
+ #: plan ENV_GATES_2026-11-15 (git history)): a getenv per fit / call.
+ comptime STAGE_TIMES_ON = is_defined["MOJOLEARN_STAGE_TIMES"]()
+ 
++# AFCL-G01: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
++# Four complete Apple SIMD groups halve the query rows owned by a block,
++# exposing more independent blocks while retaining each group's matrix and
++# top-k work. This occupancy tradeoff applies to every eligible shape.
++comptime AFCL_G01 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFCL_G01"]()
++)
++comptime MQ_SG = 4 if AFCL_G01 else 8
+ # TOMBSTONE: MOJOLEARN_AFCL_G01 (never-run Apple FAST card) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 76c3debd2e.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G01.patch; record in docs/TOMBSTONES.md.
+-comptime MQ_SG = 8
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ """Simdgroups per block."""
+ comptime MQ_TPB = MQ_SG * 32
+ comptime MQ_T = 128
+diff --git a/neighbors/impl/detail/fast_topk_knn.mojo b/neighbors/impl/detail/fast_topk_knn.mojo
+index ac619b64c0..793aa6f637 100644
+--- a/neighbors/impl/detail/fast_topk_knn.mojo
++++ b/neighbors/impl/detail/fast_topk_knn.mojo
+@@ -23,8 +23,8 @@ Only for FAST builds on the Apple column (`fast_topk_knn_applies`); every
+ other build keeps the dispatch it had.
+ """
+ 
+-from max.gpu import block_idx, thread_idx
+ from std.sys.compile import is_defined
++from max.gpu import block_idx, thread_idx
+ from std.math import sqrt, inf
+ from std.memory import stack_allocation
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+@@ -41,9 +41,19 @@ from std.time import perf_counter_ns
+ comptime STAGE_TIMES_ON = is_defined["MOJOLEARN_STAGE_TIMES"]()
+ 
+ comptime FKT_QB = 256
++# AFCL-G02: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
++# Double the staged candidate chunk to amortize its two barriers. At the
++# existing 32-feature register limit the tile uses 16 KiB plus norms;
++# candidate coverage, per-slice top-k and the final merge remain complete.
++# Keep MOJOLEARN_KNN_FAST_MMA_OFF in BOTH arms to reach this scalar caller.
++comptime AFCL_G02 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFCL_G02"]()
++)
++comptime FKT_T = 128 if AFCL_G02 else 64
+ # TOMBSTONE: MOJOLEARN_AFCL_G02 (never-run Apple FAST card) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 9e73d27c38.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G02.patch; record in docs/TOMBSTONES.md.
+-comptime FKT_T = 64
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime FKT_MAX_D = 32
+ comptime FKT_MAX_K = 16
+ 
+diff --git a/umap/spectral_init.mojo b/umap/spectral_init.mojo
+index aaa7d6c473..778ccad358 100644
+--- a/umap/spectral_init.mojo
++++ b/umap/spectral_init.mojo
+@@ -45,15 +45,34 @@ from umap.spectral_components_math import (
+     sc_spectral_cell,
+     sc_sq_step,
+ )
+-from checks.numerics import ftz, identical_div, identical_mul
+-
+-# FAST on Apple keeps cuVS's 1e-5 spectral-initialization tolerance: a
+-# paired check of 1e-3 (lane/apple-identical-neural, 2026-09-26; covtype
+-# trustworthiness 0.9672 -> 0.9590, taxi 0.9809 -> 0.9766) lost quality.
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_mul
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++
++comptime UMAP_INIT_TOL_FAST = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_UMAP_INIT_TOL"]()
++)
+ # TOMBSTONE: MOJOLEARN_UMAP_INIT_TOL (opt-in arm, quality loss, no A/B kept) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at ade07601c8.
+ # Restore: git apply experiments/removed/MOJOLEARN_UMAP_INIT_TOL.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # TOMBSTONE: MOJOLEARN_UMAP_INIT_TOL_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 976872a147.
+ # Restore: git apply experiments/removed/MOJOLEARN_UMAP_INIT_TOL_OFF.patch; record in docs/TOMBSTONES.md.
++"""FAST on Apple: the spectral INITIALIZATION solves to 1e-3 instead of
++cuVS's 1e-5; the layout is only a starting point the optimizer then moves.
++At 1e-4 (umap-learn's `eigsh` tolerance) taxi 100k took 37 Lanczos restarts,
++at 1e-3 six, and the final embedding's trustworthiness (k = 15) moved by
++-0.003 to +0.02 over four seeds and sizes, inside the seed-to-seed spread.
++
++OFF BY DEFAULT since 2026-09-26 (lane/apple-identical-neural): a paired
++check against the reference 1e-5, eight seeds per data set, 30k rows,
++trustworthiness k = 15 on a fixed 3000-point subsample, found a systematic
++loss: covtype 0.9672 -> 0.9590 (mean -0.0083, worst -0.0160, ALL eight
++seeds worse), taxi 0.9809 -> 0.9766 (mean -0.0043, worst -0.0105); 5-NN
++accuracy in the embedding within noise (-0.0004, -0.0014). FAST may move
++bits but not quality, so the reference solve is the FAST default;
++`-D MOJOLEARN_UMAP_INIT_TOL=1` is the trial arm."""
+ from umap.graph import FuzzySimplicialGraph
+ from umap.optimizer_identical_device import umap_dense_positive_coo_device
+ 
+@@ -582,7 +601,10 @@ def _sc_params(n_components: Int, n_neighbors: Int, seed: UInt64) -> SpectralEmb
+         seed=seed,
+     )
+     var cp = to_cuvs(config)
+-    cp.tolerance = Float32(1e-5)
++    comptime if UMAP_INIT_TOL_FAST:
++        cp.tolerance = Float32(1e-3)
++    else:
++        cp.tolerance = Float32(1e-5)
+     return cp^
+ 
+ 
+diff --git a/x_ann/cagra_device.mojo b/x_ann/cagra_device.mojo
+index b1c72b72b7..cfa4d7b2c3 100644
+--- a/x_ann/cagra_device.mojo
++++ b/x_ann/cagra_device.mojo
+@@ -22,8 +22,11 @@ from max.gpu.host import DeviceBuffer
+ 
+ from x_ann.io import upload_f32, upload_i32, download_f32, download_i32, enqueue_query_status
+ from x_ann.io import upload_f32_ptr, download_i32_into
+-from x_ann.cagra_core import F32P, I32P, cg_search_cell, cg_search_budget
++from x_ann.cagra_core import F32P, I32P, cg_dist, cg_search_cell, cg_seed_node, cg_search_budget
+ from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from x_ann.switches import ANN3_CAGRA_TEAM
+ 
+ comptime TPB = 64
+ 
+@@ -47,8 +50,150 @@ def cg_search_kernel(
+                        Int(max_iter), Int(n_seeds), bd, bi, bx, visited, Int(words), out_d, out_i, Int(rs))
+ 
+ 
++#: the team search (lane ann-apple3): threads per query, the longest itopk
++#: list and the most candidates of one step held in threadgroup memory
++comptime CG_T = 32
++comptime CG_LMAX = 128
++comptime CG_CMAX = 128
++comptime CAGRA_TEAM = ANN3_CAGRA_TEAM and GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+ # TOMBSTONE: MOJOLEARN_ANN3_CAGRA_TEAM (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-13-cluster (non-owner; owner expdel2-14-cluster); code recoverable at b3769720bf.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_CAGRA_TEAM.expdel2-13-cluster.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
++
++
++def cg_search_team_kernel(
++    queries: F32P, x: F32P, n: Int32, d: Int32, graph: I32P, deg: Int32, k: Int32, L: Int32, width: Int32,
++    max_iter: Int32, n_seeds: Int32, visited: I32P, words: Int32, out_d: F32P, out_i: I32P, rs: Int32,
++):
++    """FAST on Apple, OPT-IN (lane ann-apple3): `cg_search_row` for query
++    block_idx.x by a threadgroup of CG_T threads. THREAD 0 WALKS, as the cell
++    does: the seeds in order, then per iteration the `search_width` best
++    unexpanded entries front to back, every candidate through the visited
++    bitset and the sorted insertion under (distance, id), in the cell's
++    order. THE OTHER THREADS ONLY FORM DISTANCES: for each step (a chunk of
++    seeds or one parent's graph row) thread t computes `cg_dist` of
++    candidates t, t + CG_T, ... into threadgroup memory before thread 0
++    inserts them. A distance is a function of the query and the row alone,
++    so the list is the cell's list. The itopk list, the step's candidates
++    and the step's control words live in threadgroup memory (`barrier()`
++    orders it); the visited bitset is device memory that thread 0 alone
++    reads and writes. Needs L <= CG_LMAX and deg <= CG_CMAX (the caller
++    checks)."""
++    var qi = Int(block_idx.x)
++    var t = Int(thread_idx.x)
++    var nn = Int(n)
++    var dd = Int(d)
++    var dg = Int(deg)
++    var ll = Int(L)
++    var ns = Int(n_seeds)
++    var kk = Int(k)
++    var sbd = stack_allocation[CG_LMAX, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
++    var sbi = stack_allocation[CG_LMAX, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
++    var sbx = stack_allocation[CG_LMAX, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
++    var cd = stack_allocation[CG_CMAX, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
++    var cv = stack_allocation[CG_CMAX, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
++    var ctl = stack_allocation[2, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
++    var q_off = qi * dd
++    var vbase = qi * Int(words)
++    if t == 0:
++        for s in range(ll):
++            sbd[s] = Float32(0.0)
++            sbi[s] = Int32(-1)
++            sbx[s] = Int32(0)
++        for w in range(Int(words)):
++            visited.unsafe_store(vbase + w, Int32(0))
++    # thread 0's walk state
++    var seed_at = 0
++    var it = 0
++    var scan = 0
++    var taken = 0
++    while True:
++        if t == 0:
++            # the next step: a chunk of seeds (-2 - its first seed), or the
++            # next parent of the cell's scan, or the end
++            var pick = -1
++            var fin = 0
++            if seed_at < ns:
++                pick = -2 - seed_at
++                seed_at += CG_CMAX
++            else:
++                while True:
++                    if it >= Int(max_iter):
++                        fin = 1
++                        break
++                    while scan < ll and taken < Int(width):
++                        var cand = Int(sbi[scan])
++                        if cand >= 0 and sbx[scan] == 0:
++                            sbx[scan] = Int32(1)
++                            taken += 1
++                            pick = cand
++                            scan += 1
++                            break
++                        scan += 1
++                    if pick >= 0:
++                        break
++                    if taken == 0:
++                        fin = 1
++                        break
++                    it += 1
++                    scan = 0
++                    taken = 0
++            ctl[0] = Int32(pick)
++            ctl[1] = Int32(fin)
++        barrier()
++        if ctl[1] != 0:
++            break
++        var code = Int(ctl[0])
++        var cnt = dg
++        var c0 = 0
++        if code < 0:
++            c0 = -2 - code
++            cnt = ns - c0
++            if cnt > CG_CMAX:
++                cnt = CG_CMAX
++        for e in range(t, cnt, CG_T):
++            var v = 0
++            if code >= 0:
++                v = Int(graph.unsafe_load(code * dg + e))
++            else:
++                v = cg_seed_node(c0 + e, nn, ns, Int(rs))
++            cv[e] = Int32(v)
++            cd[e] = cg_dist(queries, q_off, x, v, dd)
++        barrier()
++        if t == 0:
++            for e in range(cnt):
++                var v = Int(cv[e])
++                var word = visited.unsafe_load(vbase + v // 32)
++                var bit = Int32(1) << Int32(v % 32)
++                if (word & bit) != 0:
++                    continue
++                visited.unsafe_store(vbase + v // 32, word | bit)
++                # `cg_insert` on the threadgroup list
++                var dist = cd[e]
++                var id = Int32(v)
++                var last_i = sbi[ll - 1]
++                if last_i >= 0:
++                    var last_d = sbd[ll - 1]
++                    if not (dist < last_d or (dist == last_d and id < last_i)):
++                        continue
++                var s = ll - 1
++                while s > 0:
++                    var pi = sbi[s - 1]
++                    var pd = sbd[s - 1]
++                    if pi < 0 or dist < pd or (dist == pd and id < pi):
++                        sbd[s] = pd
++                        sbi[s] = pi
++                        sbx[s] = sbx[s - 1]
++                        s -= 1
++                    else:
++                        break
++                sbd[s] = dist
++                sbi[s] = id
++                sbx[s] = Int32(0)
++    if t == 0:
++        for s in range(kk):
++            out_d.unsafe_store(qi * kk + s, sbd[s])
++            out_i.unsafe_store(qi * kk + s, sbi[s])
+ 
+ 
+ #: The device prune and merge (gap-fails2, 2026-10-02): one block per node,
+@@ -522,12 +667,23 @@ def cagra_search_on(
+     var vis = ctx.enqueue_create_buffer[DType.int32](m * words)
+     var od = ctx.enqueue_create_buffer[DType.float32](m * k)
+     var oi = ctx.enqueue_create_buffer[DType.int32](m * k)
+-    ctx.enqueue_function[cg_search_kernel](
+-        Int32(m), dq.unsafe_ptr(), dx, Int32(n), Int32(d), dg, Int32(deg), Int32(k),
+-        Int32(L), Int32(width), Int32(max_iter), Int32(n_seeds), bd.unsafe_ptr(), bi.unsafe_ptr(),
+-        bx.unsafe_ptr(), vis.unsafe_ptr(), Int32(words), od.unsafe_ptr(), oi.unsafe_ptr(),
+-        Int32(rs), grid_dim=_grid(m), block_dim=TPB,
+-    )
++    # lane ann-apple3, FAST on Apple, OPT-IN: a threadgroup per query
++    var team = False
++    comptime if CAGRA_TEAM:
++        if L <= CG_LMAX and deg <= CG_CMAX:
++            team = True
++            ctx.enqueue_function[cg_search_team_kernel](
++                dq.unsafe_ptr(), dx, Int32(n), Int32(d), dg, Int32(deg), Int32(k), Int32(L), Int32(width),
++                Int32(max_iter), Int32(n_seeds), vis.unsafe_ptr(), Int32(words), od.unsafe_ptr(),
++                oi.unsafe_ptr(), Int32(rs), grid_dim=m, block_dim=CG_T,
++            )
++    if not team:
++        ctx.enqueue_function[cg_search_kernel](
++            Int32(m), dq.unsafe_ptr(), dx, Int32(n), Int32(d), dg, Int32(deg), Int32(k),
++            Int32(L), Int32(width), Int32(max_iter), Int32(n_seeds), bd.unsafe_ptr(), bi.unsafe_ptr(),
++            bx.unsafe_ptr(), vis.unsafe_ptr(), Int32(words), od.unsafe_ptr(), oi.unsafe_ptr(),
++            Int32(rs), grid_dim=_grid(m), block_dim=TPB,
++        )
+     ctx.synchronize()
+     st.host("search")
+     out_d = download_f32(ctx, od, m * k)
+diff --git a/x_ann/ivf_pq_device.mojo b/x_ann/ivf_pq_device.mojo
+index 98b4742dfe..f82543bd03 100644
+--- a/x_ann/ivf_pq_device.mojo
++++ b/x_ann/ivf_pq_device.mojo
+@@ -12,17 +12,19 @@ from max.gpu.host import DeviceBuffer, DeviceContext
+ from x_ann.device_ctx import x_ann_ctx
+ from x_ann.stage_timer import AnnStages
+ from x_ann.switches import (
+-    ANN3_HOST_PASSES, IDN_PQ_DEVICE_CODEBOOKS,
++    ANN3_HOST_PASSES, ANN3_PQ_SEED, ANN3_ROW_THREADS, IDN_PQ_DEVICE_CODEBOOKS,
+     IDN_PQ_TRAINSET_STRIDED, IDN_PQ_TRAIN_ROWS_PER_CODE,
+     IVF_PQ_ONE_UPLOAD,
+ )
++from x_ann.kpp_seed import kpp_seed
+ from x_ann.fast_env import FAST_IVFPQ_DEVICE_CODEBOOKS
+ from x_ann.pq_kmeans_device import pq_codebooks_device
+ from x_ann.ivf_pq_core import PQK_CODES_MAX, PQK_LEN_MAX
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from x_ann.ivf_scan_device import ivf_scan_search
+ 
+ from cluster.estimator import kmeans_fit_rows
+-from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
++from cluster.impl.kmeans_params import INIT_ARRAY, INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
+ from ivf.estimator import ivf_flat_build_host, ivf_flat_build_resident_host
+ from ivf.impl.neighbors.ivf_flat.ivf_flat_build import IvfFlatBuildDevice, ivf_trainset_rows
+ from ivf.impl.neighbors.ivf_flat.ivf_flat_index import ivf_explicit_train_rows, ivf_explicit_train_stride
+@@ -57,6 +59,12 @@ row is still encoded against the trained codebooks. IDENTICAL trains on every
+ row. Quality: bench/speed/ann_fast_quality.py."""
+ comptime PQ_FAST_ROWS_PER_CODE = 256
+ 
++comptime PQ_FAST_SEED = ANN3_PQ_SEED and GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++"""FAST on Apple, OPT-IN (lane ann-apple3, `-D MOJOLEARN_ANN3_PQ_SEED`): each
++subspace codebook is seeded by `x_ann/kpp_seed.mojo` (host k-means++ over a
++stride sample of its training rows, its own stream per subspace) and
++cluster/'s k-means starts from those seeds (`INIT_ARRAY`), so it runs its
++Lloyd iterations without its own seeding rounds."""
+ # (Sweep 2026-11-15: comptime PQ_FAST_SEED (always False: ANN3_PQ_SEED) and its kpp_seed branch removed.)
+ 
+ 
+@@ -70,14 +78,32 @@ def residual_kernel(count: Int32, x: F32P, centers: F32P, labels: I32P, dim: Int
+         pq_residual_cell(e, x, centers, labels, Int(dim), Int(rot_dim), dst)
+ 
+ 
++def residual_rows_kernel(n: Int32, x: F32P, centers: F32P, labels: I32P, dim: Int32, rot_dim: Int32, dst: F32P):
++    """`residual_kernel` with one thread per ROW (lane ann-apple3, OPT-IN
++    `ANN3_ROW_THREADS`): thread i runs `pq_residual_cell` for its row's
++    rot_dim cells in order. A cell reads its own inputs and writes its own
++    word, so the words are the ones one thread per cell writes."""
++    var i = _tid()
++    if i < Int(n):
++        var rd = Int(rot_dim)
++        for c in range(rd):
++            pq_residual_cell(i * rd + c, x, centers, labels, Int(dim), rd, dst)
++
++
+ def _enqueue_residual(
+     ctx: DeviceContext, n: Int, dim: Int, rot_dim: Int, x: F32P, centers: F32P, labels: I32P, dst: F32P,
+ ) raises:
+-    """The residual launch: one thread per cell."""
+-    ctx.enqueue_function[residual_kernel](
+-        Int32(n * rot_dim), x, centers, labels, Int32(dim), Int32(rot_dim), dst,
+-        grid_dim=_grid(n * rot_dim), block_dim=TPB,
+-    )
++    """The residual launch: one thread per row under `ANN3_ROW_THREADS`, one
++    per cell otherwise."""
++    comptime if ANN3_ROW_THREADS:
++        ctx.enqueue_function[residual_rows_kernel](
++            Int32(n), x, centers, labels, Int32(dim), Int32(rot_dim), dst, grid_dim=_grid(n), block_dim=TPB,
++        )
++    else:
++        ctx.enqueue_function[residual_kernel](
++            Int32(n * rot_dim), x, centers, labels, Int32(dim), Int32(rot_dim), dst,
++            grid_dim=_grid(n * rot_dim), block_dim=TPB,
++        )
+ 
+ 
+ def assign_kernel(count: Int32, r: F32P, cb: F32P, pq_dim: Int32, rot_dim: Int32, pq_len: Int32, n_codes: Int32, codes: I32P):
+@@ -259,10 +285,25 @@ def _codebooks(
+         )
+         cbs.host(String("gather.") + String(j))
+         var cb_ptr = codebooks.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]().unsafe_offset(j * cb_len)
++        var init_kind: Int = INIT_KMEANS_PLUS_PLUS
++        comptime if PQ_FAST_SEED:
++            # FAST on Apple, OPT-IN (`-D MOJOLEARN_ANN3_PQ_SEED`): the host
++            # k-means++ seed reads the sample, so this opt-in arm alone
++            # downloads it
++            if n_train >= n_codes:
++                var sub = download_f32(ctx, dsub, n_train * pq_len)
++                var cb = List[Float32](length=cb_len, fill=Float32(0.0))
++                kpp_seed(
++                    sub, n_train, pq_len, n_codes,
++                    UInt64(seed) ^ (UInt64(j + 1) * UInt64(0x9E3779B97F4A7C15)), 16, cb,
++                )
++                unsafe_memcpy(dest=cb_ptr, src=cb.unsafe_ptr(), count=cb_len)
++                init_kind = INIT_ARRAY
++                cbs.host("seed")
+         _ = kmeans_fit_rows(
+             ctx, dsub, cb_ptr, rows, pq_len, n_codes, cb_ptr,
+             lab.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+-            pq_iters, Float64(1e-4), UInt64(seed), 1, INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED, Float64(2.0),
++            pq_iters, Float64(1e-4), UInt64(seed), 1, init_kind, METRIC_L2_EXPANDED, Float64(2.0),
+             lazy_shift=True,  # KMEANS_LAZY_SHIFT (FAST on Apple default, 2026-10-04): IVF-PQ codebooks
+         )
+         ctx.synchronize()
+@@ -716,6 +757,16 @@ def sq_encode_kernel(count: Int32, r: F32P, dim: Int32, vmin: F32P, delta: F32P,
+         sq_encode_cell(e, r, Int(dim), vmin, delta, codes)
+ 
+ 
++def sq_encode_rows_kernel(n: Int32, r: F32P, dim: Int32, vmin: F32P, delta: F32P, codes: I32P):
++    """`sq_encode_kernel` with one thread per ROW (lane ann-apple3, OPT-IN
++    `ANN3_ROW_THREADS`): the row's dim cells in order, each `sq_encode_cell`."""
++    var i = _tid()
++    if i < Int(n):
++        var d = Int(dim)
++        for c in range(d):
++            sq_encode_cell(i * d + c, r, d, vmin, delta, codes)
++
++
+ def ivf_sq_build_device(
+     x: List[Float32], n: Int, dim: Int, n_lists: Int, kmeans_n_iters: Int, seed: Int,
+     mut centers: List[Float32], mut offsets: List[Int32], mut list_indices: List[Int32],
+@@ -808,9 +859,14 @@ def ivf_sq_build_device_ptr(
+     else:
+         _sq_range_enqueue(ctx, dr, n, dim, dvmin, ddelta)
+     st.mark(ctx, "range")
+-    ctx.enqueue_function[sq_encode_kernel](Int32(n * dim), dr.unsafe_ptr(), Int32(dim), dvmin.unsafe_ptr(),
+-                                           ddelta.unsafe_ptr(), dcodes.unsafe_ptr(), grid_dim=_grid(n * dim),
+-                                           block_dim=TPB)
++    comptime if ANN3_ROW_THREADS:
++        ctx.enqueue_function[sq_encode_rows_kernel](Int32(n), dr.unsafe_ptr(), Int32(dim), dvmin.unsafe_ptr(),
++                                                    ddelta.unsafe_ptr(), dcodes.unsafe_ptr(), grid_dim=_grid(n),
++                                                    block_dim=TPB)
++    else:
++        ctx.enqueue_function[sq_encode_kernel](Int32(n * dim), dr.unsafe_ptr(), Int32(dim), dvmin.unsafe_ptr(),
++                                               ddelta.unsafe_ptr(), dcodes.unsafe_ptr(), grid_dim=_grid(n * dim),
++                                               block_dim=TPB)
+     ctx.synchronize()
+     download_f32_into(ctx, dvmin, dim, vmin_p)
+     download_f32_into(ctx, ddelta, dim, delta_p)
+diff --git a/x_ann/ivf_scan_device.mojo b/x_ann/ivf_scan_device.mojo
+index fa5592151d..a1baa6fa8c 100644
+--- a/x_ann/ivf_scan_device.mojo
++++ b/x_ann/ivf_scan_device.mojo
+@@ -25,11 +25,14 @@ Queries go in chunks so the candidate buffer stays under CAND_BUDGET floats."""
+ 
+ from max.gpu import block_idx, block_dim, thread_idx
+ from std.memory import bitcast, stack_allocation
++from std.sys.compile import is_defined
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from max.gpu.memory import AddressSpace
+ from max.gpu.sync import barrier
+ 
+-from checks.numerics import ftz, identical_mul_add
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from x_ann.switches import ANN3_SCAN_SELECT
+ from x_ann.vsearch_fast import IDN_PQ_LUT_TILED, PQ_LUT_TILED, PQ_SCAN_FUSED
+ from x_ann.ivf_pq_core import (
+     F32P, I32P, ivf_row_removed, pq_better, pq_coarse_dist, pq_inf, pq_insert, pq_lut_entry, pq_probe_takes,
+@@ -623,8 +626,116 @@ def select_merge_kernel(
+ 
+ #: the widest k of the one-launch top-k (16 KB of threadgroup memory)
+ comptime SEL_KM = 16
++comptime SCAN_SELECT_GROUP = (
++    ANN3_SCAN_SELECT and GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++)
++
++
++def select_group_kernel(
++    q0: Int32, n_probes: Int32, offsets: I32P, list_indices: I32P, mask: I32P, probes: I32P, pstart: I32P,
++    stride: Int32, cand: F32P, k: Int32, out_d: F32P, out_i: I32P, out_n: I32P,
++):
++    """FAST on Apple, OPT-IN (lane ann-apple3): `select_part_kernel`, the
++    tree join and `select_merge_kernel` in ONE launch, for k <= SEL_KM. One
++    threadgroup per query. Thread t keeps the top-k of the candidates at
++    slots t, t + SEL_T, ... of every probe in registers (`pq_insert`'s
++    statements on a register list); the lists go to threadgroup memory; each
++    level of the join merges lists 2p and 2p + 1 into list p
++    (`select_pair_kernel`'s statements: a thread reads its two lists, the
++    threadgroup meets at a barrier, the thread writes the merged list);
++    thread 0 writes list 0 and the summed count. Row ids are distinct, so
++    `pq_better` is a strict total order and the k least are the entries the
++    cell keeps. A NaN candidate sends the query to the cell's sequential
++    insertion (`_select_seq_kern`), as `select_merge_kernel` does."""
++    var lq = Int(block_idx.x)
++    var t = Int(thread_idx.x)
++    var np = Int(n_probes)
++    var kk = Int(k)
++    var sd = stack_allocation[SEL_T * SEL_KM, Scalar[DType.float32], address_space=AddressSpace.SHARED]()
++    var si = stack_allocation[SEL_T * SEL_KM, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
++    var sn = stack_allocation[SEL_T, Scalar[DType.int32], address_space=AddressSpace.SHARED]()
++    var ld = Array[Float32, SEL_KM](fill=pq_inf())
++    var li = Array[Int32, SEL_KM](fill=Int32(-1))
++    var n_cand = 0
++    var has_nan = False
++    for p in range(np):
++        var l = Int(probes.unsafe_load(lq * np + p))
++        if l < 0:
++            break
++        var start = Int(offsets.unsafe_load(l))
++        var stop = Int(offsets.unsafe_load(l + 1))
++        var cbase = lq * Int(stride) + Int(pstart.unsafe_load(lq * np + p)) - start
++        for slot in range(start + t, stop, SEL_T):
++            var row = Int(list_indices.unsafe_load(slot))
++            if ivf_row_removed(mask, row):
++                continue
++            var v = cand.unsafe_load(cbase + slot)
++            if _nan_bits(v):
++                has_nan = True
++            n_cand += 1
++            if pq_better(v, Int32(row), ld[kk - 1], li[kk - 1]):
++                var s = kk - 1
++                while s > 0 and pq_better(v, Int32(row), ld[s - 1], li[s - 1]):
++                    ld[s] = ld[s - 1]
++                    li[s] = li[s - 1]
++                    s -= 1
++                ld[s] = v
++                li[s] = Int32(row)
++    for s in range(kk):
++        sd[t * SEL_KM + s] = ld[s]
++        si[t * SEL_KM + s] = li[s]
++    sn[t] = Int32(-1) if has_nan else Int32(n_cand)
++    barrier()
++    var lists = SEL_T
++    while lists > 1:
++        var pairs = lists // 2
++        if t < pairs:
++            var xa = 2 * t * SEL_KM
++            var xb = xa + SEL_KM
++            var u = 0
++            var w = 0
++            for s in range(kk):
++                var ud = sd[xa + u]
++                var ui = si[xa + u]
++                var vd = sd[xb + w]
++                var vi = si[xb + w]
++                # take u's entry when it is first (an empty slot is last)
++                if ui >= 0 and (vi < 0 or pq_better(ud, ui, vd, vi)):
++                    ld[s] = ud
++                    li[s] = ui
++                    u += 1
++                else:
++                    ld[s] = vd
++                    li[s] = vi
++                    w += 1
++        barrier()
++        if t < pairs:
++            for s in range(kk):
++                sd[t * SEL_KM + s] = ld[s]
++                si[t * SEL_KM + s] = li[s]
++        barrier()
++        lists = pairs
++    if t == 0:
++        var qi = Int(q0) + lq
++        var any_nan = False
++        var total = 0
++        for u in range(SEL_T):
++            var c = Int(sn[u])
++            if c < 0:
++                any_nan = True
++            else:
++                total += c
++        if any_nan:
++            _select_seq_kern(lq, qi, np, offsets, list_indices, mask, probes, pstart, Int(stride), cand, kk,
++                        out_d, out_i, out_n)
++        else:
++            for s in range(kk):
++                out_d.unsafe_store(qi * kk + s, sd[s])
++                out_i.unsafe_store(qi * kk + s, si[s])
++            out_n.unsafe_store(qi, Int32(total))
+ # TOMBSTONE: MOJOLEARN_ANN3_SCAN_SELECT (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-13-cluster (non-owner; owner expdel2-14-cluster); code recoverable at f7c28fb531.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_SCAN_SELECT.expdel2-13-cluster.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ #: slots per thread per window of the fused scan (lane af-vsearch): SEL_T x
+@@ -752,14 +863,14 @@ def pq_scan_fused_kernel(
+     tiles and words, the query residual staged once per list), thread t
+     accumulates the code sums of slots t, t + SEL_T, ... of the window in
+     registers over the tiles, then inserts each finished total into its
+-    register top-k (`pq_insert`'s statements on a register list). The SEL_T
+-    lists are joined in threadgroup memory (the table's memory, which is free
+-    by then) by `select_pair_kernel`'s pairwise merge, and thread 0 writes list 0 and the
++    register top-k (`select_group_kernel`'s statements). The SEL_T lists are
++    joined in threadgroup memory (the table's memory, which is free by then)
++    by `select_group_kernel`'s tree, and thread 0 writes list 0 and the
+     summed count. No candidate buffer, no select launches. Row ids are
+     distinct, so (distance, row id) is a total order and the k least are the
+     entries main keeps, whatever the scan order: the same words. A NaN
+     candidate sends the query to the cell's own sequential insertion
+-    (`_pq_fused_seq`), as `select_merge_kernel` does. `codes` and `mask` are
++    (`_pq_fused_seq`), as `select_group_kernel` does. `codes` and `mask` are
+     the list-order arrays."""
+     var lq = Int(block_idx.x)
+     var t = Int(thread_idx.x)
+@@ -981,9 +1092,16 @@ def ivf_scan_search[KIND: Int](
+     var dqn = ctx.enqueue_create_buffer[DType.float32]((mc * np) if KIND == 2 else 1)
+     # TOMBSTONE: MOJOLEARN_ANN_SERIAL_SCAN (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 4123dcbcc5.
+     # Restore: git apply experiments/removed/MOJOLEARN_ANN_SERIAL_SCAN.patch; record in docs/TOMBSTONES.md.
++    # lane ann-apple3, FAST on Apple, OPT-IN: the top-k of a chunk in one
++    # launch when k fits (`select_group_kernel`); the partial lists then live
++    # in threadgroup memory and these device buffers are one word
++    var grouped = False
++    comptime if SCAN_SELECT_GROUP:
++        grouped = k <= SEL_KM and not fused
++    var no_parts = grouped or fused
+     # TOMBSTONE: MOJOLEARN_ANN3_SCAN_SELECT (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-13-cluster (non-owner; owner expdel2-14-cluster); code recoverable at f7c28fb531.
+     # Restore: git apply experiments/removed/MOJOLEARN_ANN3_SCAN_SELECT.expdel2-13-cluster.patch; record in docs/TOMBSTONES.md.
+-    var no_parts = fused
++    # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+     var dpd = ctx.enqueue_create_buffer[DType.float32](1 if no_parts else mc * SEL_T * k)
+     var dpi = ctx.enqueue_create_buffer[DType.int32](1 if no_parts else mc * SEL_T * k)
+     var dpn = ctx.enqueue_create_buffer[DType.int32](1 if no_parts else mc * SEL_T)
+@@ -1083,7 +1201,13 @@ def ivf_scan_search[KIND: Int](
+                 grid_dim=c * np, block_dim=STPB,
+             )
+         st.mark(ctx, "score")
+-        if not fused:
++        comptime if SCAN_SELECT_GROUP:
++            if grouped:
++                ctx.enqueue_function[select_group_kernel](
++                    Int32(q0), Int32(np), doff, dli, dmask, dprobes.unsafe_ptr(), dpstart.unsafe_ptr(),
++                    Int32(stride), dcand.unsafe_ptr(), Int32(k), dd, di, dn, grid_dim=c, block_dim=SEL_T,
++                )
++        if not grouped and not fused:
+             ctx.enqueue_function[select_part_kernel](
+                 Int32(np), doff, dli, dmask, dprobes.unsafe_ptr(), dpstart.unsafe_ptr(), Int32(stride),
+                 dcand.unsafe_ptr(), Int32(k), dpd.unsafe_ptr(), dpi.unsafe_ptr(), dpn.unsafe_ptr(),
+diff --git a/x_ann/kpp_seed.mojo b/x_ann/kpp_seed.mojo
+index c752d33d7b..df7511d4a7 100644
+--- a/x_ann/kpp_seed.mojo
++++ b/x_ann/kpp_seed.mojo
+@@ -1,9 +1,35 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+-"""How many training rows the k-means++ seeding reads (`kpp_seed_rows`),
+-for the device seeding in x_ann/kpp_seed_device.mojo."""
++"""FAST seeding for the ann family's k-means calls (lane ann-apple3,
++2026-09-28). OPT-IN, see x_ann/switches.mojo.
++
++cluster/'s k-means seeds with scalable k-means|| (rounds of device launches
++and reads, then a sequential k-means++ over the candidates). At the ann
++shapes the seeding costs more than the Lloyd iterations it prepares: the 14
++IVF-PQ subspace codebooks (65,536 rows x 2, k = 256, 10 iterations) spend most
++of their time there. Under the switch this family seeds on the host instead
++and hands the seeds to cluster/'s k-means as `INIT_ARRAY`
++(`cluster/impl/kmeans_params.mojo`), which then runs the same Lloyd
++iterations over the same training rows. cluster/ is not edited.
++
++The seeding is k-means++ (Arthur and Vassilvitskii 2007: the first seed
++uniform, every next one drawn with probability proportional to its squared
++distance to the nearest seed so far) over a stride sample of the training
++rows, `rows_per_seed` rows per seed (the caller's: 16 for the 2-wide PQ
++subspaces, 8 for the coarse quantizer, whose 1024 seeds over 28 features
++cost 1024 x 8192 distances on one host core). The training rows are already a
++seeded uniform sample, so a stride over them is one too. The draws come from
++cluster/'s `HostRng` (splitmix64), so one seed gives one index.
++
++FAST only: it moves the codebooks' and centroids' bits. Its paired quality
++check is recall at k against exact search (bench/speed/ann_fast_quality.py)."""
++from cluster.impl.detail.kmeans import HostRng
++
++#: lanes of one distance step
++comptime KPP_W = 4
+ # TOMBSTONE: MOJOLEARN_ANN3_PQ_SEED (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at fa411f5da5.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_PQ_SEED.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # (Sweep 2026-11-15: the host k-means++ seeding `kpp_seed`, its lane width KPP_W and the HostRng import removed: its only caller was the always-False PQ_FAST_SEED branch of x_ann/ivf_pq_device.mojo.)
+ 
+ 
+@@ -12,3 +38,58 @@ def kpp_seed_rows(n: Int, k: Int, rows_per_seed: Int) -> Int:
+     var ns = rows_per_seed * k
+     return ns if ns < n else n
+ 
++
++def kpp_seed(
++    x: List[Float32], n: Int, d: Int, k: Int, seed: UInt64, rows_per_seed: Int, mut seeds: List[Float32],
++):
++    """`seeds` (k x d, already that long) filled with k rows of `x` (n x d,
++    row-major) chosen by k-means++ over rows 0, step, 2 step, ... (`step =
++    n // kpp_seed_rows(n, k, rows_per_seed)`). Needs n >= k >= 1 and d >= 1; the caller
++    checks. When every sampled row coincides with a seed (fewer distinct rows
++    than k), the remaining seeds are uniform draws."""
++    var ns = kpp_seed_rows(n, k, rows_per_seed)
++    var step = n // ns
++    var rng = HostRng(seed)
++    var xp = x.unsafe_ptr()
++    var sp = seeds.unsafe_ptr()
++    var nearest = List[Float32](length=ns, fill=Float32.MAX)
++    var np = nearest.unsafe_ptr()
++    var pick = rng.next_index(ns)
++    for c in range(k):
++        for t in range(d):
++            sp.unsafe_store(c * d + t, xp.unsafe_load(pick * step * d + t))
++        if c == k - 1:
++            break
++        var total = Float64(0.0)
++        var seed_at = c * d
++        for i in range(ns):
++            # the squared distance of row i to the newest seed: KPP_W running
++            # sums, then the tail
++            var row_at = i * step * d
++            var acc = SIMD[DType.float32, KPP_W](0.0)
++            var t = 0
++            while t + KPP_W <= d:
++                var diff = xp.unsafe_load[width=KPP_W](row_at + t) - sp.unsafe_load[width=KPP_W](seed_at + t)
++                acc = acc + diff * diff
++                t += KPP_W
++            var dist = acc.reduce_add()
++            while t < d:
++                var tail = xp.unsafe_load(row_at + t) - sp.unsafe_load(seed_at + t)
++                dist = dist + tail * tail
++                t += 1
++            var cur = np.unsafe_load(i)
++            if dist < cur:
++                cur = dist
++                np.unsafe_store(i, cur)
++            total += Float64(cur)
++        if total > 0.0:
++            var target = rng.next_unit() * total
++            var run = Float64(0.0)
++            pick = ns - 1
++            for i in range(ns):
++                run += Float64(np.unsafe_load(i))
++                if run > target:
++                    pick = i
++                    break
++        else:
++            pick = rng.next_index(ns)
+diff --git a/x_ann/switches.mojo b/x_ann/switches.mojo
+index 5974de18b7..a063cbbfce 100644
+--- a/x_ann/switches.mojo
++++ b/x_ann/switches.mojo
+@@ -12,6 +12,7 @@ the line below that names it.
+ Build an arm with `MOJOLEARN_MOJO_BUILD_FLAGS="-D <name>"` (every
+ bindings/build_*.sh passes it to `mojo build`); tools/ann_apple2_ab.sh takes
+ `<commit>+<name>[+<name>...]` as an arm."""
++from std.sys.compile import is_defined
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+ 
+ #: IVF build host passes: list layout by memcpy and without the permuted
+@@ -40,8 +41,10 @@ comptime ANN3_HOST_PASSES = True
+ #: host k-means++ (x_ann/kpp_seed.mojo) and handed to cluster/'s k-means as
+ #: INIT_ARRAY, instead of its scalable k-means|| seeding. Moves FAST bits:
+ #: paired recall check.
++comptime ANN3_PQ_SEED = is_defined["MOJOLEARN_ANN3_PQ_SEED"]()
+ # TOMBSTONE: MOJOLEARN_ANN3_PQ_SEED (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at fa411f5da5.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_PQ_SEED.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # (Sweep 2026-11-15: comptime ANN3_PQ_SEED removed; its PQ_FAST_SEED reader folded.)
+ 
+ #: FAST on Apple: the same for the IVF coarse quantizer (all four IVF
+@@ -57,16 +60,21 @@ comptime ANN3_HOST_PASSES = True
+ #: default build). At 10,000 rows 128 makes 79 threadgroups, and the M3 Ultra
+ #: is only 1.6 times the M4 there (4.3 times at CAGRA's 391 threadgroups).
+ #: The per-row statements and their order do not depend on it: no bit moves.
++comptime ANN3_TSNE_RB32 = is_defined["MOJOLEARN_ANN3_TSNE_RB32"]()
+ # TOMBSTONE: MOJOLEARN_ANN3_TSNE_RB32 (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 0c729eaf23.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TSNE_RB32.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
++comptime ANN3_TSNE_RB64 = is_defined["MOJOLEARN_ANN3_TSNE_RB64"]()
+ # TOMBSTONE: MOJOLEARN_ANN3_TSNE_RB64 (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at e114af5d32.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TSNE_RB64.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ #: The IVF-PQ (non-resident) and IVF-SQ builds bring their code arrays
+ #: (n x pq_dim and n x dim int32) into the caller's arrays through the pooled
+ #: pinned stages (`download_i32_into`); the opt-in raw pageable copy is gone.
+ # TOMBSTONE: MOJOLEARN_ANN3_DIRECT_OUT (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 09d08d6e01.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_DIRECT_OUT.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # (Sweep 2026-11-15: comptime ANN3_DIRECT_OUT removed; its two readers in x_ann/ivf_pq_device.mojo folded.)
+ # (2026-11-23: the restore above had re-added the comptime and both readers; they are gone again, now for good.)
+ # TOMBSTONE: MOJOLEARN_ANN3_DIRECT_OUT (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+@@ -75,16 +83,20 @@ comptime ANN3_HOST_PASSES = True
+ #: The coarse quantizer's FAST training sample is gathered row by row with
+ #: memcpy into a list made by length (one append per float otherwise).
+ #: Plain copies: no bit moves.
++comptime ANN3_TRAINSET_COPY = is_defined["MOJOLEARN_ANN3_TRAINSET_COPY"]()
+ # TOMBSTONE: MOJOLEARN_ANN3_TRAINSET_COPY (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 8d1d604991.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TRAINSET_COPY.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # (Sweep 2026-11-15: comptime ANN3_TRAINSET_COPY removed; always False, nothing read it.)
+ 
+ #: The IVF-PQ / IVF-SQ residual launch and the IVF-SQ encode launch run one
+ #: thread per ROW, each walking its row's cells in order, instead of one
+ #: thread per cell (28 M threads at 1M x 28). Each cell is the same statement
+ #: on the same words: no bit moves.
++comptime ANN3_ROW_THREADS = is_defined["MOJOLEARN_ANN3_ROW_THREADS"]()
+ # TOMBSTONE: MOJOLEARN_ANN3_ROW_THREADS (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 74902fa9a1.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_ROW_THREADS.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # (Sweep 2026-11-15: comptime ANN3_ROW_THREADS removed; its two readers in x_ann/ivf_pq_device.mojo folded, residual_rows_kernel and sq_encode_rows_kernel deleted.)
+ 
+ #: FAST on Apple: the IVF scan's top-k (k <= 16) is one launch per chunk of
+@@ -93,8 +105,10 @@ comptime ANN3_HOST_PASSES = True
+ #: result (nine launches per chunk otherwise: the partial lists in device
+ #: memory, seven pair joins, the merge). (distance, row id) is a total order,
+ #: so the k least are the same entries: expected to move no bit.
++comptime ANN3_SCAN_SELECT = is_defined["MOJOLEARN_ANN3_SCAN_SELECT"]()
+ # TOMBSTONE: MOJOLEARN_ANN3_SCAN_SELECT (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 5f0cf5941a.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_SCAN_SELECT.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # (Sweep 2026-11-15: comptime ANN3_SCAN_SELECT removed; always False, nothing read it.)
+ 
+ 
+@@ -103,16 +117,20 @@ comptime ANN3_HOST_PASSES = True
+ #: coordinate otherwise, each forming q again). The same statements per
+ #: coordinate; FAST pins no contraction, so the digest decides whether a bit
+ #: moved.
++comptime ANN3_TSNE_STEP_ROWS = is_defined["MOJOLEARN_ANN3_TSNE_STEP_ROWS"]()
+ # TOMBSTONE: MOJOLEARN_ANN3_TSNE_STEP_ROWS (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at bf400e5cfd.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TSNE_STEP_ROWS.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ #: FAST on Apple: the CAGRA search runs one threadgroup of 32 threads per
+ #: query (one thread per query otherwise, 16 threadgroups for 1000 queries):
+ #: the threads form a parent's neighbor distances side by side, thread 0
+ #: keeps the cell's walk (the itopk list in threadgroup memory, the same
+ #: insertions in the same order). Expected to move no bit.
++comptime ANN3_CAGRA_TEAM = is_defined["MOJOLEARN_ANN3_CAGRA_TEAM"]()
+ # TOMBSTONE: MOJOLEARN_ANN3_CAGRA_TEAM (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 6e4834bbfa.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_CAGRA_TEAM.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # (Sweep 2026-11-15: comptime ANN3_CAGRA_TEAM removed; always False, nothing read it.)
+ 
+ 
+diff --git a/x_ann/tsne_device.mojo b/x_ann/tsne_device.mojo
+index 921197908b..48e9f51939 100644
+--- a/x_ann/tsne_device.mojo
++++ b/x_ann/tsne_device.mojo
+@@ -22,7 +22,9 @@ from x_ann.stage_timer import AnnStages
+ from x_ann.knn_device import knn_enqueue
+ 
+ from metrics.checks.device_io import upload_f32, upload_i32, download_f32, download_i32
+-from checks.numerics import ftz, identical_log
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_log
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from x_ann.switches import ANN3_TSNE_RB32, ANN3_TSNE_RB64, ANN3_TSNE_STEP_ROWS
+ from checks.numerics import identical_div, identical_mul
+ from x_ann.tsne_core import ts_q
+ from x_ann.tsne_core import (
+@@ -48,12 +50,17 @@ def perplexity_kernel(n: Int32, nn_d: F32P, nn: Int32, log_perp: Float32, p: F32
+         ts_perplexity_cell(i, nn_d, Int(nn), log_perp, p)
+ 
+ 
++comptime _FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+ #: rows per threadgroup and staged candidate rows per tile of the repulsion
++#: (lane ann-apple3, OPT-IN trials under FAST on Apple: 32 or 64 rows per
++#: threadgroup, x_ann/switches.mojo)
++comptime RTB = 32 if (_FAST_APPLE and ANN3_TSNE_RB32) else (64 if (_FAST_APPLE and ANN3_TSNE_RB64) else 128)
+ # TOMBSTONE: MOJOLEARN_ANN3_TSNE_RB32 (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 0c729eaf23.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TSNE_RB32.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # TOMBSTONE: MOJOLEARN_ANN3_TSNE_RB64 (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at e114af5d32.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TSNE_RB64.patch; record in docs/TOMBSTONES.md.
+-comptime RTB = 128
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime RTJ = 256
+ 
+ 
+@@ -146,8 +153,10 @@ def repulse_tiled_kernel(n: Int32, y: F32P, row_z: F32P, rep: F32P):
+ # Restore: git apply experiments/removed/MOJOLEARN_TSNE_FAST_SPLIT.patch; record in docs/TOMBSTONES.md.
+ 
+ 
++comptime TS_STEP_ROWS = _FAST_APPLE and ANN3_TSNE_STEP_ROWS
+ # TOMBSTONE: MOJOLEARN_ANN3_TSNE_STEP_ROWS (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at bf400e5cfd.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TSNE_STEP_ROWS.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ def z_level_kernel(ln: Int32, src: F32P, dst: F32P):
+@@ -734,11 +743,18 @@ def _ts_iter(
+         return
+     _enq_repulse(ctx, n, ycur, drz, drep)
+     _ts_z(ctx, n, drz, dz, dzs)
+-    ctx.enqueue_function[step_kernel](
+-        Int32(2 * n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
+-        dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
+-        mom, lr, grid_dim=_grid(2 * n), block_dim=TPB,
+-    )
++    comptime if TS_STEP_ROWS:
++        ctx.enqueue_function[step_rows_kernel](
++            Int32(n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
++            dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
++            mom, lr, grid_dim=_grid(n), block_dim=TPB,
++        )
++    else:
++        ctx.enqueue_function[step_kernel](
++            Int32(2 * n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
++            dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
++            mom, lr, grid_dim=_grid(2 * n), block_dim=TPB,
++        )
+ 
+ 
+ def _ts_iter_timed(
+@@ -776,11 +792,18 @@ def _ts_iter_timed(
+     _ts_z(ctx, n, drz, dz, dzs)
+     ctx.synchronize()
+     var t2 = Int(perf_counter_ns())
+-    ctx.enqueue_function[step_kernel](
+-        Int32(2 * n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
+-        dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
+-        mom, lr, grid_dim=_grid(2 * n), block_dim=TPB,
+-    )
++    comptime if TS_STEP_ROWS:
++        ctx.enqueue_function[step_rows_kernel](
++            Int32(n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
++            dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
++            mom, lr, grid_dim=_grid(n), block_dim=TPB,
++        )
++    else:
++        ctx.enqueue_function[step_kernel](
++            Int32(2 * n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
++            dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
++            mom, lr, grid_dim=_grid(2 * n), block_dim=TPB,
++        )
+     ctx.synchronize()
+     var t3 = Int(perf_counter_ns())
+     t_rep += t1 - t0
+diff --git a/x_ann/vsearch_fast.mojo b/x_ann/vsearch_fast.mojo
+index 5eae59ca29..fd852f56f5 100644
+--- a/x_ann/vsearch_fast.mojo
++++ b/x_ann/vsearch_fast.mojo
+@@ -19,12 +19,17 @@ of the two here and the `-D MOJOLEARN_VSEARCH_ALL` bundle were deleted
+ deleted 2026-10-09). The mechanism of each is docs/apple-fast/ab/vsearch.md; the profile
+ they answer is docs/apple-fast/notes/vsearch.md; the record is
+ docs/apple-fast/EXPERIMENTS.md."""
++from std.sys.compile import is_defined
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+ 
+ comptime VSEARCH_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++#: no-op alias since 2026-10-04 (the switches it bundled are defaults); kept so
++#: `-D MOJOLEARN_VSEARCH_ALL` build lines still parse to the default build
++comptime VSEARCH_ALL = is_defined["MOJOLEARN_VSEARCH_ALL"]()
+ # TOMBSTONE: MOJOLEARN_VSEARCH_ALL (force-on bundle, a no-op since 2026-10-04: every switch it bundled is the FAST + Apple default) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 72e3226c20.
+ # Restore: git apply experiments/removed/MOJOLEARN_VSEARCH_ALL.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ #: VSEARCH_ALL A/B on the M3 (afc_ab_def, full board size, 1 run per arm,
+ #: 2026-10-04, source ad265a028), A = default, B = -D MOJOLEARN_VSEARCH_ALL,
+diff --git a/x_cluster/agglo.mojo b/x_cluster/agglo.mojo
+index cb84902dff..59c46924c8 100644
+--- a/x_cluster/agglo.mojo
++++ b/x_cluster/agglo.mojo
+@@ -28,10 +28,11 @@ graph); the host column runs the loop below, the same order:
+   (i, j < i, in the order components are found from vertex 0) the closest
+   pair of points, the lowest (row of i, row of j) on a tie, becomes an edge.
+ """
++from std.memory import bitcast
+ from std.sys.compile import is_defined
+ from std.time import perf_counter_ns
+ 
+-from checks.numerics import identical_sqrt
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, identical_sqrt
+ from x_cluster.bodies import LINK_SINGLE, LINK_WARD, lance_williams
+ from x_cluster.ops import ClusterOps
+ 
+@@ -151,8 +152,151 @@ def _row_min_open(
+ #: x_cluster phase timer, as x_cluster/device_ops.mojo XC_PHASES_ON. Before
+ #: (lane envgate-classical-deviceplan): a getenv per agglomerative fit.
+ comptime XC_PHASES_ON = is_defined["MOJOLEARN_XC_PHASES"]()
++
++# FAST ONLY (lane cluster-apple3). OPT-IN while unproven:
++# `-D MOJOLEARN_WARD_ROUNDS=1` takes the rounds; the default is the matrix
++# loop below.
++comptime WARD_ROUNDS = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and is_defined["MOJOLEARN_WARD_ROUNDS"]()
++comptime WARD_MAX_ROUNDS = 256
++
++
++def _ward_rounds[O: ClusterOps](
++    mut ops: O, x: List[Float32], n: Int, d: Int, n_merges: Int,
++    mut children: List[Int32], mut dist: List[Float32],
++) raises -> Bool:
++    """The ward tree by ROUNDS OF RECIPROCAL NEAREST NEIGHBOURS on the device.
++
++    Ward's linkage is reducible: merging two clusters that are each other's
++    nearest never brings the merged cluster closer to a third than the nearer
++    of the two was. So every reciprocal pair of a round is a merge of the
++    greedy tree, all of them can merge in the same round, and the merges
++    sorted by their value are the greedy loop's sequence (exact ties aside).
++    A round is one device kernel over the live clusters' centroids and sizes
++    (`bodies.ward_cell`, the closed form of the Lance-Williams recurrence),
++    one read of n nearest indices and values, and the centroid updates here
++    in Float64; the n x n matrix, its 4 n^2 bytes read to the host and the
++    loop's strided column walks are gone.
++
++    The lowest-index cluster of the lowest pairs and its lowest partner are
++    always reciprocal, so a round merges at least one pair. A round budget
++    bounds the chain-shaped worst case (one merge a round): False returns the
++    fit to the matrix loop, nothing written.
++
++    A merge's value is kept at or above its children's (rounding could put
++    it a last place below), so the sort by (value, merge sequence) lists
++    every child before its parent; node ids are the sorted ranks, as the
++    greedy loop's `n + step`."""
++    var cen = List[Float64](capacity=n * d)
++    for t in range(n * d):
++        cen.append(Float64(x[t]))
++    var sz = List[Float64](length=n, fill=Float64(1))
++    var node = List[Int](capacity=n)
++    for i in range(n):
++        node.append(i)
++    var hgt = List[Float32](length=n, fill=Float32(0))
++    var ma = List[Int](capacity=n)
++    var mb = List[Int](capacity=n)
++    var mh = List[Float32](capacity=n)
++    var cs = ops.zeros(n * d)
++    var ss = ops.zeros(n)
++    var nns = ops.zeros_i(n)
++    var mds = ops.zeros(n)
++    var nn = List[Int32]()
++    var md = List[Float32]()
++    var live = n
++    var rounds = 0
++    while live > 1:
++        if rounds >= WARD_MAX_ROUNDS:
++            return False
++        rounds += 1
++        var c32 = List[Float32](capacity=live * d)
++        for t in range(live * d):
++            c32.append(Float32(cen[t]))
++        var s32 = List[Float32](capacity=live)
++        for p in range(live):
++            s32.append(Float32(sz[p]))
++        ops.set(cs, c32)
++        ops.set(ss, s32)
++        ops.ward_nn(cs, ss, live, d, nns, mds)
++        ops.get_if(nns, live, mds, live, nn, md)
++        var dead = List[Bool](length=live, fill=False)
++        var pairs = 0
++        for p in range(live):
++            var q = Int(nn[p])
++            if q > p and q < live and Int(nn[q]) == p:
++                var h = md[p]
++                if h < hgt[p]:
++                    h = hgt[p]
++                if h < hgt[q]:
++                    h = hgt[q]
++                ma.append(node[p])
++                mb.append(node[q])
++                node[p] = n + len(mh)
++                mh.append(h)
++                var sp = sz[p]
++                var sq = sz[q]
++                var tot = sp + sq
++                for f in range(d):
++                    cen[p * d + f] = (sp * cen[p * d + f] + sq * cen[q * d + f]) / tot
++                sz[p] = tot
++                hgt[p] = h
++                dead[q] = True
++                pairs += 1
++        if pairs == 0:
++            return False
++        var w = 0
++        for p in range(live):
++            if dead[p]:
++                continue
++            if w != p:
++                for f in range(d):
++                    cen[w * d + f] = cen[p * d + f]
++                sz[w] = sz[p]
++                node[w] = node[p]
++                hgt[w] = hgt[p]
++            w += 1
++        live = w
++    # the merges by (value, sequence): a stable radix sort on the value's bits
++    var m = len(mh)
++    if n_merges > m:
++        return False
++    var order = List[Int](capacity=m)
++    for s in range(m):
++        order.append(s)
++    var tmp = List[Int](length=m, fill=0)
++    for step in range(4):
++        var shift = UInt32(8 * step)
++        var count = List[Int](length=257, fill=0)
++        for s in range(m):
++            var b = Int((bitcast[DType.uint32](mh[order[s]]) >> shift) & UInt32(0xFF))
++            count[b + 1] += 1
++        for b in range(256):
++            count[b + 1] += count[b]
++        for s in range(m):
++            var o = order[s]
++            var b = Int((bitcast[DType.uint32](mh[o]) >> shift) & UInt32(0xFF))
++            tmp[count[b]] = o
++            count[b] += 1
++        for s in range(m):
++            order[s] = tmp[s]
++    var rank = List[Int](length=m, fill=0)
++    for r in range(m):
++        rank[order[r]] = r
++    children = List[Int32](capacity=2 * n_merges)
++    dist = List[Float32](capacity=n_merges)
++    for r in range(n_merges):
++        var s = order[r]
++        var a = ma[s] if ma[s] < n else n + rank[ma[s] - n]
++        var b = mb[s] if mb[s] < n else n + rank[mb[s] - n]
++        children.append(Int32(a if a < b else b))
++        children.append(Int32(b if a < b else a))
++        dist.append(identical_sqrt(mh[s]))
++    if XC_PHASES_ON:
++        print("XCPHASE agglo.ward_rounds rounds=" + String(rounds) + " merges=" + String(m))
++    return True
+ # TOMBSTONE: MOJOLEARN_WARD_ROUNDS (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at afbd9a0583.
+ # Restore: git apply experiments/removed/MOJOLEARN_WARD_ROUNDS.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ def agglo_tree[O: ClusterOps](
+@@ -179,6 +323,11 @@ def agglo_tree[O: ClusterOps](
+         raise Error("AgglomerativeClustering: at least two samples are needed")
+     if n_merges < 0 or n_merges > n - 1:
+         raise Error("AgglomerativeClustering: n_merges must be in [0, n - 1]")
++    comptime if WARD_ROUNDS:
++        if x_slot < 0 and linkage == LINK_WARD and metric == -1 and n_edges < 0 and ops.fast_device():
++            if _ward_rounds(ops, x, n, d, n_merges, children, dist):
++                n_components = 1
++                return
+     var inf = Float32.MAX * Float32(2)
+     # THE MERGE LOOP ON THE DEVICE (lane hr2-mds-agglo; with a connectivity
+     # graph lane cgr2-cluster): the GPU column keeps the n x n matrix
+diff --git a/x_cluster/bodies.mojo b/x_cluster/bodies.mojo
+index d455b71809..5cce4978af 100644
+--- a/x_cluster/bodies.mojo
++++ b/x_cluster/bodies.mojo
+@@ -618,6 +618,40 @@ def tree_descend[REV: Bool = False](
+     labels[i] = nodes[node * 3 + 2]
+ 
+ 
++# ------------------------------------------------ agglomerative (Lance-Williams)
++# FAST ONLY (lane cluster-apple3): the ward dissimilarity of two clusters from
++# their centroids and sizes, `2 s_p s_q / (s_p + s_q) * |c_p - c_q|^2`, the
++# closed form of the Lance-Williams recurrence over squared euclidean
++# distances (1 * |x_p - x_q|^2 for two points). Plain float arithmetic: no
++# IDENTICAL path calls it (`x_cluster/agglo.mojo::_ward_rounds`).
++@always_inline
++def ward_cell(c: FPtr, sz: FPtr, d: Int, p: Int, q: Int) -> Float32:
++    var acc = Float32(0)
++    for f in range(d):
++        var df = c[p * d + f] - c[q * d + f]
++        acc = acc + df * df
++    var sp = sz[p]
++    var sq = sz[q]
++    return acc * ((Float32(2) * sp * sq) / (sp + sq))
++
++
++@always_inline
++def ward_nn_row(c: FPtr, sz: FPtr, l: Int, d: Int, nn: IPtr, md: FPtr, p: Int):
++    """nn[p], md[p] = the cluster q != p of the first `l` at the lowest
++    `ward_cell`, the lowest q on a tie; -1 and +inf when there is none."""
++    var best = -1
++    var bv = Float32.MAX * Float32(2)
++    for q in range(l):
++        if q == p:
++            continue
++        var v = ward_cell(c, sz, d, p, q)
++        if best < 0 or v < bv:
++            best = q
++            bv = v
++    nn[p] = Int32(best)
++    md[p] = bv
++
++
+ comptime LINK_WARD = 0
+ comptime LINK_COMPLETE = 1
+ comptime LINK_AVERAGE = 2
+diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
+index 83de88c96b..548b850913 100644
+--- a/x_cluster/device_ops.mojo
++++ b/x_cluster/device_ops.mojo
+@@ -54,6 +54,7 @@ from x_cluster.bodies import (
+     sqrt_cell,
+     flush_cell,
+     tree_descend,
++    ward_cell,
+     lance_williams,
+     LINK_WARD,
+ )
+@@ -475,8 +476,87 @@ def _meanshift_team_kernel(
+         iters[s] = state[1]
+ 
+ 
++# FAST ONLY (lane cluster-apple3), d <= MSB_MAX_D, OPT-IN
++# `-D MOJOLEARN_MEANSHIFT_BLOCK=1`: one BLOCK per seed. `_meanshift_kernel`
++# walks all n rows of every shift on one thread per seed, so a fit with a few
++# hundred seeds keeps a few blocks busy. Here the block's threads each fold
++# their stride of the rows and the partial sums fold in threadgroup memory.
++# The addends, the quotient and the stop test are `bodies.meanshift_seed`'s;
++# the order of the sum is not (bits move; the paired quality check).
++comptime MEANSHIFT_BLOCK = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and is_defined["MOJOLEARN_MEANSHIFT_BLOCK"]()
++comptime MSB_TPB = 256
++comptime MSB_MAX_D = 16
++comptime MSB_W = MSB_MAX_D + 1  # the feature sums, then the count
++
++
++def _meanshift_block_kernel(
++    x: FPtr, n: Int32, d: Int32, bw: Float32, stop: Float32, max_iter: Int32,
++    centers: FPtr, intensity: IPtr, iters: IPtr,
++):
++    var s = Int(block_idx.x)
++    var tid = Int(thread_idx.x)
++    var N = Int(n)
++    var D = Int(d)
++    var red = stack_allocation[MSB_TPB * MSB_W, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
++    # the seed's center lives in threadgroup memory between the shifts (a
++    # barrier orders threadgroup memory; on Apple it does not order the device's)
++    var cen = stack_allocation[MSB_MAX_D, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
++    var state = stack_allocation[3, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
++    if tid < D:
++        cen[tid] = centers[s * D + tid]
++    if tid == 0:
++        state[0] = Int32(0)  # 1: the seed is done
++        state[1] = Int32(0)  # completed shifts
++        state[2] = Int32(0)  # rows within the bandwidth at the last shift
++    barrier()
++    var o = tid * MSB_W
++    while True:
++        for f in range(D + 1):
++            red[o + f] = Float32(0)
++        for p in range(tid, N, MSB_TPB):
++            var acc = Float32(0)
++            for f in range(D):
++                var t = ftz(ftz(cen[f]) - ftz(x[p * D + f]))
++                acc = ftz(acc + ftz(identical_mul(t, t)))
++            if identical_sqrt(acc) <= bw:
++                for f in range(D):
++                    red[o + f] = ftz(red[o + f] + ftz(x[p * D + f]))
++                red[o + D] = red[o + D] + Float32(1)
++        barrier()
++        var off = MSB_TPB // 2
++        while off > 0:
++            if tid < off:
++                for f in range(D + 1):
++                    red[o + f] = ftz(red[o + f] + red[(tid + off) * MSB_W + f])
++            barrier()
++            off //= 2
++        if tid == 0:
++            var cnt = red[D]
++            state[2] = Int32(Int(cnt))
++            if cnt == Float32(0):
++                state[0] = Int32(1)
++            else:
++                var shift2 = Float32(0)
++                for f in range(D):
++                    var m = ftz(identical_div(red[f], cnt))
++                    var t = ftz(m - cen[f])
++                    shift2 = ftz(shift2 + ftz(identical_mul(t, t)))
++                    cen[f] = m
++                if identical_sqrt(shift2) <= stop or state[1] == max_iter:
++                    state[0] = Int32(1)
++                else:
++                    state[1] = state[1] + Int32(1)
++        barrier()
++        if state[0] != Int32(0):
++            break
++    if tid < D:
++        centers[s * D + tid] = cen[tid]
++    if tid == 0:
++        intensity[s] = state[2]
++        iters[s] = state[1]
+ # TOMBSTONE: MOJOLEARN_MEANSHIFT_BLOCK (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 7807488033.
+ # Restore: git apply experiments/removed/MOJOLEARN_MEANSHIFT_BLOCK.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ comptime AP_TPB = 256
+@@ -978,8 +1058,99 @@ def _dot_groups_kernel(a: FPtr, b: FPtr, n: Int32, g: Int32, parts: FPtr):
+     parts[q] = acc
+ 
+ 
++# FAST ONLY (lane cluster-apple3), d <= MOMS_MAX_D, OPT-IN
++# `-D MOJOLEARN_MOMENTS_ROWS=1`: the moments with every ROW read once per
++# component. Thread (k, g) owns MOMS_ROWS consecutive rows and folds all of
++# its chains over them (the means' d + 1, then the covariance's upper
++# triangle) in its own slice of threadgroup memory; a second kernel adds the
++# threads' partials. `_momf_partial_kernel` read every row once per CHAIN.
++# The same addends and finals as 5110/5121, another order: bits move.
++comptime MOMS = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and is_defined["MOJOLEARN_MOMENTS_ROWS"]()
++comptime MOMS_MAX_D = 8
++comptime MOMS_ROWS = 64
++comptime MOMS_TPB = 128
++comptime MOMS_W = MOMS_MAX_D * (MOMS_MAX_D + 1) // 2  # chains a thread holds at most
++
++
++def _moms_part_kernel(
++    resp: FPtr, x: FPtr, n: Int32, d: Int32, kc: Int32, means: FPtr, part: FPtr, n_groups: Int32, cov_pass: Int32,
++):
++    var tid = Int(thread_idx.x)
++    var t = Int(block_idx.x) * MOMS_TPB + tid
++    var N = Int(n)
++    var D = Int(d)
++    var K = Int(kc)
++    var G = Int(n_groups)
++    var acc = stack_allocation[MOMS_TPB * MOMS_W, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
++    if t >= K * G:
++        return
++    var k = t // G
++    var g = t - k * G
++    var r0 = g * MOMS_ROWS
++    var r1 = r0 + MOMS_ROWS
++    if r1 > N:
++        r1 = N
++    var o = tid * MOMS_W
++    var nch = D + 1 if cov_pass == Int32(0) else (D * (D + 1)) // 2
++    for c in range(nch):
++        acc[o + c] = Float32(0)
++    if cov_pass == Int32(0):
++        for i in range(r0, r1):
++            var r = resp[i * K + k]
++            for a in range(D):
++                acc[o + a] = acc[o + a] + xk_term(r, x[i * D + a])
++            acc[o + D] = acc[o + D] + r
++    else:
++        for i in range(r0, r1):
++            var r = resp[i * K + k]
++            var c = 0
++            for a in range(D):
++                var xa = x[i * D + a]
++                var ma = means[k * D + a]
++                for b in range(a, D):
++                    acc[o + c] = acc[o + c] + cov_term(r, xa, x[i * D + b], ma, means[k * D + b])
++                    c += 1
++    for c in range(nch):
++        part[(k * G + g) * MOMS_W + c] = acc[o + c]
++
++
++def _moms_final_kernel(
++    part: FPtr, n_groups: Int32, d: Int32, kc: Int32, reg: Float32, nk: FPtr, means: FPtr, cov: FPtr, cov_pass: Int32,
++):
++    var t = _tid()
++    var D = Int(d)
++    var K = Int(kc)
++    var G = Int(n_groups)
++    var nout = D + 1 if cov_pass == Int32(0) else D * D
++    if t >= K * nout:
++        return
++    var k = t // nout
++    var c = t - k * nout
++    if cov_pass == Int32(0):
++        var acc = Float32(0)
++        var nkacc = Float32(0)
++        for g in range(G):
++            acc = acc + part[(k * G + g) * MOMS_W + c]
++            nkacc = nkacc + part[(k * G + g) * MOMS_W + D]
++        var nkv = nk_final(nkacc)
++        if c == D:
++            nk[k] = nkv
++        else:
++            means[k * D + c] = mean_final(acc, nkv)
++    else:
++        var a = c // D
++        var b = c - a * D
++        var lo = a if a < b else b
++        var hi = b if a < b else a
++        # the upper triangle's chain of (lo, hi), rows of the triangle ascending
++        var q = lo * D - (lo * (lo - 1)) // 2 + (hi - lo)
++        var acc = Float32(0)
++        for g in range(G):
++            acc = acc + part[(k * G + g) * MOMS_W + q]
++        cov[k * D * D + c] = cov_final(acc, nk[k], reg, a == b)
+ # TOMBSTONE: MOJOLEARN_MOMENTS_ROWS (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 0625274b10.
+ # Restore: git apply experiments/removed/MOJOLEARN_MOMENTS_ROWS.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ def _pdist_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, metric: Int32, p: Float32, dst: FPtr):
+@@ -1220,6 +1391,40 @@ def _optics_step_kernel(
+         part[((s + 1) & 1) * NB + b] = red[0]
+ 
+ 
++comptime WNN_TPB = 256
++
++
++# FAST ONLY (lane cluster-apple3): one round of the ward tree's reciprocal
++# nearest neighbours. Not an IDENTICAL path.
++def _ward_nn_kernel(c: FPtr, sz: FPtr, l: Int32, d: Int32, nn: IPtr, md: FPtr):
++    """Block `p`: the cluster q != p at the lowest `bodies.ward_cell`, the
++    lowest q on a tie, by an integer min of `(float bits, q)` keys (the
++    values are >= +0, so their bits order as they do). Every thread reads
++    its own stride of the centroids; the keys fold in threadgroup memory."""
++    var p = Int(block_idx.x)
++    var tid = Int(thread_idx.x)
++    var L = Int(l)
++    var D = Int(d)
++    var red = stack_allocation[WNN_TPB, Scalar[DType.uint64], address_space = AddressSpace.SHARED]()
++    var mine = UInt64(0xFFFFFFFFFFFFFFFF)
++    for q in range(tid, L, WNN_TPB):
++        if q != p:
++            var v = ward_cell(c, sz, D, p, q)
++            mine = min(mine, (UInt64(bitcast[DType.uint32](v)) << 32) | UInt64(UInt32(q)))
++    red[tid] = mine
++    barrier()
++    var off = WNN_TPB // 2
++    while off > 0:
++        if tid < off:
++            red[tid] = min(red[tid], red[tid + off])
++        barrier()
++        off //= 2
++    if tid == 0:
++        var key = red[0]
++        nn[p] = Int32(Int(UInt32(key & UInt64(0xFFFFFFFF))))
++        md[p] = bitcast[DType.float32](UInt32(key >> 32))
++
++
+ @always_inline
+ def _grid(n: Int) -> Int:
+     return (n + TPB - 1) // TPB if n > 0 else 1
+@@ -1836,6 +2041,15 @@ struct DeviceOps(ClusterOps):
+             ):
+                 self._ph1("meanshift")
+                 return
++        comptime if MEANSHIFT_BLOCK:
++            if d <= MSB_MAX_D and ns > 0:
++                self.ctx.enqueue_function[_meanshift_block_kernel](
++                    self._fp(x), Int32(n), Int32(d), bw, stop, Int32(max_iter),
++                    self._fp(centers), self._ip(intensity), self._ip(iters),
++                    grid_dim=ns, block_dim=MSB_TPB,
++                )
++                self._ph1("meanshift")
++                return
+         comptime if MEANSHIFT_TEAM:
+             if d <= MST_MAX_D and ns > 0:
+                 self.ctx.enqueue_function[_meanshift_team_kernel](
+@@ -2385,6 +2599,26 @@ struct DeviceOps(ClusterOps):
+                 self._moments_gemm(resp, x, n, d, kc, reg, nk, means, cov)
+                 self._ph1("moments")
+                 return
++        comptime if MOMS:
++            if d <= MOMS_MAX_D and n > 0:
++                var G = (n + MOMS_ROWS - 1) // MOMS_ROWS
++                var need = kc * G * MOMS_W
++                if need > self.mpart_n:
++                    self.mpart = self.ctx.enqueue_create_buffer[DType.float32](need)
++                    self.mpart_n = need
++                var pp = self.mpart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
++                for cp in range(2):
++                    var nout = d + 1 if cp == 0 else d * d
++                    self.ctx.enqueue_function[_moms_part_kernel](
++                        self._fp(resp), self._fp(x), Int32(n), Int32(d), Int32(kc), self._fp(means), pp,
++                        Int32(G), Int32(cp), grid_dim=(kc * G + MOMS_TPB - 1) // MOMS_TPB, block_dim=MOMS_TPB,
++                    )
++                    self.ctx.enqueue_function[_moms_final_kernel](
++                        pp, Int32(G), Int32(d), Int32(kc), reg, self._fp(nk), self._fp(means), self._fp(cov),
++                        Int32(cp), grid_dim=_grid(kc * nout), block_dim=TPB,
++                    )
++                self._ph1("moments")
++                return
+         comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+             if d <= MOM_MAX_D and n > 0:
+                 var S = (n + MOMF_ROWS - 1) // MOMF_ROWS
+@@ -2591,6 +2825,17 @@ struct DeviceOps(ClusterOps):
+     def fast_device(self) -> Bool:
+         return GLOBAL_NUMERIC_MODE == NUMERIC_FAST
+ 
++    def ward_nn(mut self, c: Int, sz: Int, l: Int, d: Int, nn: Int, md: Int) raises:
++        self._ph0()
++        if l < 2:
++            self._ph1("ward_nn")
++            return
++        self.ctx.enqueue_function[_ward_nn_kernel](
++            self._fp(c), self._fp(sz), Int32(l), Int32(d), self._ip(nn), self._fp(md),
++            grid_dim=l, block_dim=WNN_TPB,
++        )
++        self._ph1("ward_nn")
++
+     def kth_flat(mut self, m: Int, n: Int, k: Int) raises -> Float32:
+         self._ph0()
+         var per = KF_TPB * KF_VPT
+diff --git a/x_cluster/host/host_ops.mojo b/x_cluster/host/host_ops.mojo
+index 0f4d5bc5c7..6a08a360a3 100644
+--- a/x_cluster/host/host_ops.mojo
++++ b/x_cluster/host/host_ops.mojo
+@@ -51,6 +51,7 @@ from x_cluster.bodies import (
+     sqrt_cell,
+     flush_cell,
+     tree_descend,
++    ward_nn_row,
+ )
+ from cluster.host.kmeans_oracle import host_kmeans_fit
+ from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
+@@ -1126,6 +1127,14 @@ struct HostOps(ClusterOps):
+     def fast_device(self) -> Bool:
+         return False
+ 
++    def ward_nn(mut self, c: Int, sz: Int, l: Int, d: Int, nn: Int, md: Int) raises:
++        var pc = self._fp(c)
++        var ps = self._fp(sz)
++        var pn = self._ip(nn)
++        var pm = self._fp(md)
++        for p in range(l):
++            ward_nn_row(pc, ps, l, d, pn, pm, p)
++
+     def kth_flat(mut self, m: Int, n: Int, k: Int) raises -> Float32:
+         var dst = self.zeros(1)
+         self.kth(m, 1, n, k, dst)
+diff --git a/x_cluster/meanshift_fast.mojo b/x_cluster/meanshift_fast.mojo
+index 052ab317bd..205076360e 100644
+--- a/x_cluster/meanshift_fast.mojo
++++ b/x_cluster/meanshift_fast.mojo
+@@ -32,6 +32,7 @@ the paired quality check holds). IDENTICAL compiles none of this.
+ from core.classical_fast_nvamd import CF_MEANSHIFT_FAST_GRID
+ from max.gpu import block_idx, thread_idx
+ from std.memory import stack_allocation
++from std.sys.compile import is_defined
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from max.gpu.memory import AddressSpace
+@@ -49,9 +50,16 @@ from x_cluster.bodies import FPtr, IPtr
+ # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+ comptime MEANSHIFT_FAST_GRID = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_MEANSHIFT_FAST_GRID
+ comptime MSG_TPB = 256
++# AFCL-G12: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
++# Two row passes per block amortize center staging and halve the partial
++# table/final fold work. The existing strided bandwidth test visits both
++# passes, including ragged tails; no seed, neighbor or iteration is removed.
++# More serial row work may lose. FAST partial-sum association can change.
++comptime AFCL_G12 = MEANSHIFT_FAST_GRID and is_defined["MOJOLEARN_AFCL_G12"]()
++comptime MSG_T = 512 if AFCL_G12 else 256
+ # TOMBSTONE: MOJOLEARN_AFCL_G12 (never-run Apple FAST programme card: two row passes per block, MSG_T 512) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at ddae80bfe0.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G12.patch; record in docs/TOMBSTONES.md.
+-comptime MSG_T = 256
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ """Rows per chunk, strided across MSG_TPB threads in the bandwidth test."""
+ comptime MSG_MAX_D = 1024
+ comptime MSG_GROUP = 16
+diff --git a/x_cluster/minibatch_fast.mojo b/x_cluster/minibatch_fast.mojo
+index 91129a555b..287c2b6d25 100644
+--- a/x_cluster/minibatch_fast.mojo
++++ b/x_cluster/minibatch_fast.mojo
+@@ -37,6 +37,7 @@ stop takes that step's centers and counts from the history. FAST promises
+ quality, not bits: the summation order and the reassignment stream
+ differ from the step loop's. IDENTICAL compiles none of this.
+ """
++from std.sys.compile import is_defined
+ from max.gpu import block_idx, thread_idx
+ from std.memory import stack_allocation
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+@@ -57,9 +58,17 @@ from core.soft_f64 import sf64_from_int, sf64_lt, sf64_mul
+ # fast set by default (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+ # The zero-copy input (MBK_ZEROCOPY, x_cluster/minibatch_ptr.mojo) keeps its own Apple term: unified memory only.
+ comptime MINIBATCH_FAST_DEV = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_MINIBATCH_DEV
++# AFCL-G07: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
++# Four Apple SIMD groups per block reduce the register/shared footprint and
++# increase independent assignment blocks. Keep the center chunk equal to
++# the block width for the existing one-row-per-thread compaction kernel.
++# Every batch, random draw, speculative group and convergence test remains;
++# partial-sum association can move FAST bits and the stopping trajectory.
++comptime AFCL_G07 = MINIBATCH_FAST_DEV and is_defined["MOJOLEARN_AFCL_G07"]()
++comptime MBF_TPB = 128 if AFCL_G07 else 256
+ # TOMBSTONE: MOJOLEARN_AFCL_G07 (never-run Apple FAST programme card: four SIMD groups per block, MBF_TPB 128) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 01c1811429.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G07.patch; record in docs/TOMBSTONES.md.
+-comptime MBF_TPB = 256
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime MBF_CH = MBF_TPB
+ """Batch rows per chunk of `_mbf_sum_cmp_kernel`."""
+ comptime MBF_MAX_KD = 4096
+diff --git a/x_cluster/ops.mojo b/x_cluster/ops.mojo
+index 28e4d014cc..ff6c1f76a1 100644
+--- a/x_cluster/ops.mojo
++++ b/x_cluster/ops.mojo
+@@ -352,6 +352,12 @@ trait ClusterOps(Movable):
+         and every IDENTICAL build answer False."""
+         ...
+ 
++    def ward_nn(mut self, c: Int, sz: Int, l: Int, d: Int, nn: Int, md: Int) raises:
++        """FAST ward: nn[p], md[p] = the cluster q != p among the first `l`
++        (centroids c, l x d; sizes sz) at the lowest `bodies.ward_cell`, the
++        lowest q on a tie."""
++        ...
++
+     def kth_flat(mut self, m: Int, n: Int, k: Int) raises -> Float32:
+         """The k-th smallest (1-based) of the first `n` values of slot `m`
+         (non-negative), the value `kth` gives for one row of n columns. On
