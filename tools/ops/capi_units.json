@@ -75,9 +75,9 @@
  },
  "units": [
   {"unit": "linear", "root": "capi/split/unit_linear.mojo",
-   "member_rows": ["glm/member_route_rows_own.mojo", "glm/member_route_rows_fam2a.mojo"], "function_rows": [],
+   "member_rows": ["glm/member_route_rows_own.mojo", "glm/member_route_rows_fam2a.mojo"], "function_rows": ["x_linear/function_rows_linear_model.mojo"],
    "families": [0, 34, 1, 2, 3, 4, 5], "kind_families": [], "words_families": [],
-   "note": "Scaler, Linear (own rows), Logistic, XLinear, Sgd, Cd, LinearSvm (round 3: from classical, measured >= 14.3 GiB; KMeans' row to unit cluster, lane untangle2-map O4)"},
+   "note": "Scaler, Linear (own rows), Logistic, XLinear, Sgd, Cd, LinearSvm (round 3: from classical, measured >= 14.3 GiB; KMeans' row to unit cluster, lane untangle2-map O4); the linear-model functions' table (lane w550-a3: ridge_regression, the LARS and coordinate-descent paths, isotonic_regression, check_increasing, l1_min_c over the x_linear entries this unit holds)"},
   {"unit": "prepsel", "root": "capi/split/unit_prepsel.mojo",
    "member_rows": ["metricsfn/member_route_rows_fam2f.mojo"], "function_rows": [],
    "families": [35, 36], "kind_families": [], "words_families": [35, 36],
