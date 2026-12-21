@@ -763,6 +763,7 @@ def _resid_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
             inner.classes = 0
             inner.dst = MemberMatrix(Int(pair.unsafe_ptr()), batch, n_obs)
             _predict(slot, _CallP(unsafe_from_address=Int(UnsafePointer(to=inner))))
+            _ = inner.flags  # read through its address by `_predict` (AGENTS.md part 6: named past that use)
             var dst = _F32P(unsafe_from_address=Int(pair.unsafe_ptr()))
             var y = _F32P(unsafe_from_address=_series(slot))
             var tasks = host_predict_task_count_work(count, count)
