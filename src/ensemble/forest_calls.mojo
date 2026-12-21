@@ -105,6 +105,8 @@ def xf_export_into(key: EntryRef, export: ForestExport, dst: List[Int]) raises:
     var addrs: List[Int] = [export.handle, dst[0], dst[1], dst[2], dst[3], dst[4]]
     if len(dst) > 5:
         addrs.append(dst[5])
+    if len(dst) > 6:
+        addrs.append(dst[6])  # (lane w520-s4a) each node's split gain, one soft binary64 word a node
     var ints: List[Int] = [export.trees, export.nodes, export.outputs]
     _ = _call(key, XF_EXPORT_INTO, addrs, ints)
 

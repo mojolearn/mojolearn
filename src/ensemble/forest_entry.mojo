@@ -222,8 +222,11 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, f
         return 0
     if op == XF_EXPORT_INTO:
         # an optional seventh address: each node's training row count (ensemble/forest_fit_request.mojo); the image
-        # writes it when its `dst` holds a sixth word
-        if na != 7:
+        # writes it when its `dst` holds a sixth word; an optional eighth (lane w520-s4a): each node's split gain
+        # (ensemble/forest_export_binding_impl.mojo `forest_export_gains_address`), given a seventh word
+        if na == 8:
+            _need(na, np, 8, 3, "forest_export")
+        elif na != 7:
             _need(na, np, 6, 3, "forest_export")
         else:
             _need(na, np, 7, 3, "forest_export")

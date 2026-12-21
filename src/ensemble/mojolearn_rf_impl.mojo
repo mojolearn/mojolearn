@@ -3,6 +3,7 @@
 """Typed tree flattening moved word for word from bindings/_mojolearn_rf.mojo.
 The shell turns the flat lists into Python objects."""
 from ensemble.forest_export_binding_impl import copy_forest_export_leaves
+from ensemble.forest_importance_body import forest_export_gain
 from ensemble.decisiontree.decisiontree import TreeMetaDataNode
 
 
@@ -37,6 +38,7 @@ def rf_export_trees_into(
     leaves_addr: Int,
     outputs: Int,
     counts_addr: Int = 0,
+    gains_addr: Int = 0,
 ) raises:
     """Writes the owned trees into the caller's validated export buffers; `counts_addr` (nonzero: an int32 per node)
     each node's training row count, the kept tree's `InstanceCount` read in the same node loop (one store a node, no
@@ -57,6 +59,10 @@ def rf_export_trees_into(
             if with_counts:
                 MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr)[total + i] = Int32(
                     node.InstanceCount())
+            if gains_addr != 0:
+                # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
+                MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[total + i] = (
+                    UInt64(0) if node.LeftChildId() == -1 else forest_export_gain(node.BestMetric(), Int(node.InstanceCount())))
         copy_forest_export_leaves(tree.vector_leaf, leaves_addr,
                                   total * outputs)
         total += len(tree.sparsetree)

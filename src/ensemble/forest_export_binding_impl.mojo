@@ -76,3 +76,14 @@ def copy_forest_export_leaves(values: List[Float32], address: Int,
     var destination = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
     if len(values):
         unsafe_memcpy(dest=destination + offset, src=values.unsafe_ptr(), count=len(values))
+
+
+def forest_export_gains_address(dst: List[Int]) raises -> Int:
+    """XF_EXPORT_INTO's optional seventh destination (lane w520-s4a): each node's split gain, one soft binary64 word
+    (UInt64) a node (ensemble/forest_importance_body.mojo `forest_export_gain`; 0 for a leaf), written in the node loop
+    that writes colid; 0 when the caller gave none. Once per export."""
+    if len(dst) < 7 or dst[6] == 0:
+        return 0
+    if dst[6] < 0 or dst[6] % 8 != 0:
+        raise Error("invalid fitted forest export destination pointer")
+    return dst[6]

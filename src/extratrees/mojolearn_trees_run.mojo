@@ -39,7 +39,9 @@ from core.fold_x_word import fold_x_slot
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.shared_slot import SharedSlot
 from ensemble.forest_export_run import ForestExportRegistry
-from ensemble.forest_export_binding_impl import validate_forest_export_destinations, forest_export_counts_address
+from ensemble.forest_export_binding_impl import (
+    validate_forest_export_destinations, forest_export_counts_address, forest_export_gains_address,
+)
 from xtrees.mojolearn_trees_host_impl import et_export_into
 
 
@@ -179,6 +181,7 @@ def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outpu
     registry[].validate(id, trees, nodes, outputs)
     validate_forest_export_destinations(dst[0], dst[1], dst[2], dst[3], dst[4])
     var kp = forest_export_counts_address(dst)
+    var gp = forest_export_gains_address(dst)  # (lane w520-s4a) the split gains, given a seventh array
     var op = _i32_ptr(dst[0])
     var cp = _i32_ptr(dst[1])
     var tp = _f32_ptr(dst[2])
@@ -191,7 +194,7 @@ def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outpu
     var failed = False
     var words = String("")
     try:
-        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp)
+        et_export_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp)
     except problem:
         failed = True
         words = String(problem)

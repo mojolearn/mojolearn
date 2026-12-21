@@ -177,7 +177,9 @@ comptime WeightedClsObj = ClassificationObjectiveFunction[
 comptime RegObj = RegressionObjectiveFunction[DT, RLT, RegressionBin]
 comptime WeightedRegObj = RegressionObjectiveFunction[DT, RLT, WeightedRegressionBin]
 from ensemble.forest_export_run import ForestExportRegistry
-from ensemble.forest_export_binding_impl import validate_forest_export_destinations, forest_export_counts_address
+from ensemble.forest_export_binding_impl import (
+    validate_forest_export_destinations, forest_export_counts_address, forest_export_gains_address,
+)
 from ensemble.mojolearn_rf_impl import rf_export_trees_into
 
 
@@ -500,6 +502,7 @@ def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outp
     registry[].validate(id, trees, nodes, outputs)
     validate_forest_export_destinations(dst[0], dst[1], dst[2], dst[3], dst[4])
     var kp = forest_export_counts_address(dst)
+    var gp = forest_export_gains_address(dst)  # (lane w520-s4a) the split gains, given a seventh array
     var op = _i32_ptr(dst[0])
     var cp = _i32_ptr(dst[1])
     var tp = _f32_ptr(dst[2])
@@ -510,7 +513,7 @@ def _rf_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outp
     var failed = False
     var words = String("")
     try:
-        rf_export_trees_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp)
+        rf_export_trees_into(entry.model, op, cp, tp, lp, dst[4], entry.outputs, kp, gp)
     except problem:
         failed = True
         words = String(problem)

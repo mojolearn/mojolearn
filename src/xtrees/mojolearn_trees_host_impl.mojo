@@ -3,6 +3,7 @@
 """Typed model-array loops of the ExtraTrees host binding, moved word for word
 from bindings/_mojolearn_trees_host.mojo."""
 from ensemble.forest_export_binding_impl import copy_forest_export_leaves, forest_export_tree_covers
+from ensemble.forest_importance_body import forest_export_gain
 from extratrees.estimator import FitResult
 
 
@@ -36,6 +37,7 @@ def et_export_into(
     leaves_addr: Int,
     outputs: Int,
     counts_addr: Int = 0,
+    gains_addr: Int = 0,
 ) raises:
     """The retained forest into the caller's five validated arrays; `counts_addr` (nonzero: int32 per node) each
     node's training row count, the kept node's `instance_count` read in the same node loop (one store a node, no pass
@@ -52,6 +54,10 @@ def et_export_into(
             lp[total + i] = node.left_child_id
             if with_counts:
                 MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr)[total + i] = node.instance_count
+            if gains_addr != 0:
+                # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
+                MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[total + i] = (
+                    UInt64(0) if node.left_child_id == -1 else forest_export_gain(Float32(node.best_metric_val), Int(node.instance_count)))
         copy_forest_export_leaves(
             tree.vector_leaf, leaves_addr, total * outputs
         )
