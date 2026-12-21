@@ -13,10 +13,17 @@ whose tensors tile its storage) or through the block's packed words (device-to-d
     transfer (the caller's choice of a host gradient); written back only when the request asks (the clip wrote it in
     place, as on the CPU column).
 Nothing is allocated per step: the block's buffers and its staging words are made once, at the optimizer's first
-STATE_PUT (its first step or its load_state_dict), and freed by RELEASE (the optimizer's free). Reads that are the
-caller's request: the GradScaler's flag word (one word, when the gradient was unscaled on the device), the clip's
-total norm and coefficient (two words, when max_norm was given). One wait a step (the call returns with its launches
-done: the caller may reuse its device gradient at once).
+STATE_PUT (its first step or its load_state_dict), and freed by RELEASE (the optimizer's free). One wait a step (the
+call returns with its launches done: the caller may reuse its device gradient at once). The clip's total norm and
+coefficient (max_norm given) are queued into pinned words and read after that wait: no wait of their own (lane w605a).
+The one read that waits mid-step is GradScaler.step's flag word after a DEVICE unscale: the step is skipped, and the
+optimizer's step count, schedule and bias corrections do not advance, exactly when a gradient word was not finite, and
+the host decides that (PyTorch reads it the same way, torch/amp/grad_scaler.py `_maybe_opt_step`:
+`if not sum(v.item() for v in found_inf_per_device.values())`). The compiled fit keeps that decision on the device
+because its step counter lives in the scaler's cell (autograd/amp_ops.mojo op_amp_prepare / op_amp_step); a standalone
+optimizer's counter, schedule and state_dict 'step' are host words, so moving the decision there would make every one
+of them a device word read back at the next host use: the one wait is kept, and only GradScaler.step with a device
+gradient pays it.
 
 THE BLOCK STORE. One SharedSlot (`_STORE`, named per numeric tier), reached by name from every binary holding the
 device model entry, built from this one source; the blocks' buffers are made and read by this library's code only
