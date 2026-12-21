@@ -867,6 +867,11 @@ struct FitConfig(Copyable, Movable):
     # lane mixed-precision: compile's autocast and GradScaler options (autograd/amp.mojo NN_AMP_MARK; off when
     # absent), read once a fit where the loop's instance is chosen (_dispatch_fit_state)
     var amp: AmpConfig
+    # lane w600a (S2): compile(weight=)'s per-class weights (torch's CrossEntropyLoss / NLLLoss weight), one float32 a
+    # class in classes_' order; empty without weight (the unweighted loss, unchanged). Read once a fit by
+    # model_fit_setup; uploaded once a fit (`class_weight_dev`, the device or host executor's words), never per batch
+    var class_weight: List[Float32]
+    var class_weight_dev: Int
 
     def __init__(
         out self, loss: Int, target: Int, opt: OptConfig, lr: Float32, sched: Int, sched_step: Int,
@@ -904,6 +909,8 @@ struct FitConfig(Copyable, Movable):
         self.token_ignore = False
         self.graph = 0
         self.amp = AmpConfig()
+        self.class_weight = List[Float32]()
+        self.class_weight_dev = 0
 
 
 struct FitValidation(Copyable, Movable):
