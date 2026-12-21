@@ -88,9 +88,9 @@ from core.member_devices import member_devices_fit, member_devices_fit_result  #
 from core.member_meta_archive import meta_holds_states
 from core.meta_fitted_copy import META_WALK_COPY_LATE_KEY, meta_walk_copy_v1
 # lane w550-a7: FrozenEstimator's and (audit w550-a7a) TunedThresholdClassifierCV(cv='prefit')'s adoption of their
-# fitted estimator, THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt`, through the member ABI)
+# fitted estimator, THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt_fitted`, through the member ABI)
 from core.meta_words import META_FROZEN, META_TUNED_THRESHOLD
-from core.member_host_params import member_host_adopt
+from core.member_host_params import member_host_adopt_fitted
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 # lane split-build round 2: SCVI's bodies through core/seam_neural.mojo (inlined direct calls in the single library;
 # through the neural unit in a split build)
@@ -1216,7 +1216,7 @@ def member_seed_elsewhere(devices: Int, keys: List[String], values: List[SchemaV
 
 def _adopt_given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
     """Whether a construction by name adopts its fitted estimator (THE ADOPTION, core/member_host_params.mojo
-    `member_host_adopt`): a FrozenEstimator always (scikit-learn's frozen/_frozen.py: it IS its estimator, fitted when
+    `member_host_adopt_fitted`): a FrozenEstimator always (scikit-learn's frozen/_frozen.py: it IS its estimator, fitted when
     it is), a TunedThresholdClassifierCV given cv='prefit' (audit w550-a7a; its `_fit`: estimator_ IS the given fitted
     estimator). Two compares for every other construction; one per given value for a TunedThresholdClassifierCV."""
     if e.family != MEMBER_FAMILY_ENSEMBLE:
@@ -1239,7 +1239,7 @@ def _adopt(handle: Int, frozen: Bool, keys: List[String], values: List[SchemaVal
     unfitted and each fit copies the kept copy into estimator_ (ensemble/ensemble_member.mojo `_fit_tuned`). An
     unfitted estimator is not copied: the fit raises scikit-learn's NotFittedError. Once per construction."""
     var entry = member_state_find(handle)
-    _ = member_host_adopt(entry[].plan, entry[].state, entry[].record, keys, values, frozen)
+    _ = member_host_adopt_fitted(entry[].plan, entry[].state, entry[].record, keys, values, frozen)
 
 
 def member_state_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:

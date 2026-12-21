@@ -282,25 +282,26 @@ struct LxDevice(LxColumn):
 
     # The buffers' own typed pointers, handed to the kernels as they are (x_linear/ridge_grid.mojo's form: never a
     # pointer made from an integer address, which reads zeros on an Apple GPU; tools/ops/check_metal_pointers.py)
+    # (w570: under the kernels' origin, as x_linear/device.mojo:6390 hands a buffer of a borrowed owner; still the typed pointer)
     @always_inline
     def _f(self) -> FP:
-        return self.df.unsafe_ptr()
+        return self.df.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
     @always_inline
     def _i(self) -> IP:
-        return self.di.unsafe_ptr()
+        return self.di.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
     @always_inline
     def _xp(self) -> FP:
-        return self.dx.unsafe_ptr()
+        return self.dx.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
     @always_inline
     def _yp(self) -> FP:
-        return self.dy.unsafe_ptr()
+        return self.dy.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
     @always_inline
     def _wp(self) -> FP:
-        return self.dw.unsafe_ptr()
+        return self.dw.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
     def begin(mut self, words: Int, iwords: Int) raises:
         self.df = self.ctx.enqueue_create_buffer[DType.float32](max(words, 1))
@@ -367,7 +368,7 @@ struct LxDevice(LxColumn):
         var tw = team_work(self.n, 1, 0)
         var ts = self.ctx.enqueue_create_buffer[DType.float32](max(problems * tw, 1))
         self.ctx.enqueue_memset(ts, Float32(0))
-        var tsp: FP = ts.unsafe_ptr()
+        var tsp: FP = ts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         self.ctx.enqueue_function[lx_mt_kernel](
             self._xp(), self._yp(), self._wp(), Int32(Int(self.has_w)), self._f(), self._i(), Int32(desc), tsp,
             Int32(tw), Int32(self.n), Int32(d), Int32(tn), Int32(sb),
@@ -426,7 +427,7 @@ struct LxDevice(LxColumn):
     def count_le(mut self, src: Int, count: Int, center: Float32, absdev: Bool, key: UInt32) raises -> Int:
         var chunks = max((count + LX_DCOUNT_CHUNK - 1) // LX_DCOUNT_CHUNK, 1)
         var parts = self.ctx.enqueue_create_buffer[DType.int32](chunks + 1)
-        var pp: IP = parts.unsafe_ptr()
+        var pp: IP = parts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         self.ctx.enqueue_function[lx_count_kernel](
             self._f(), self._yp(), Int32(src), pp, Int32(count), center, Int32(Int(absdev)), key, Int32(chunks), grid_dim=_grid(chunks),
             block_dim=LX_TPB)

@@ -43,7 +43,6 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from core.host_predict_threads import host_predict_task_count_work  # xd_parallel's grain floor (lane nf-rest)
 # lane w530-t13: linalg.norm's reduction (XD_NORM), the cells and the GEMM profile's leaf
-from core.gemm_contract_leaf import contract_leaf_size
 from x_decomp.norm_cell import (
     NORM_SUMSQ, NORM_SUMABS, NORM_MAXABS, NORM_MINABS, NORM_NONZERO, NORM_POWP,
     norm_scaled, norm_scale_exp, norm_pow2, norm_leaf, norm_tree, norm_finish,
