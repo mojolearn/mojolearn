@@ -1,6 +1,8 @@
---- a/x_cluster/bodies.mojo
-+++ b/x_cluster/bodies.mojo
-@@ -35,7 +35,7 @@
+diff --git a/cluster/plus_plus_cells.mojo b/cluster/plus_plus_cells.mojo
+index 34343c51a8..f81cc45951 100644
+--- a/cluster/plus_plus_cells.mojo
++++ b/cluster/plus_plus_cells.mojo
+@@ -73,7 +73,7 @@ def sq_dist_rows[REV: Bool = False](a: FPtr, i: Int, b: FPtr, j: Int, d: Int) ->
      features: `acc = ftz(acc + ftz(t * t))`, `t = ftz(ftz(a) - ftz(b))`."""
      var acc = Float32(0)
      for q in range(d):

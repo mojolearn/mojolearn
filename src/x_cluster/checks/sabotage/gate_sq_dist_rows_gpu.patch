@@ -1,8 +1,8 @@
-diff --git a/x_cluster/bodies.mojo b/x_cluster/bodies.mojo
-index 5cce4978af..b4498d4e9c 100644
---- a/x_cluster/bodies.mojo
-+++ b/x_cluster/bodies.mojo
-@@ -42,6 +42,13 @@ def sq_dist_rows[REV: Bool = False](a: FPtr, i: Int, b: FPtr, j: Int, d: Int) ->
+diff --git a/cluster/plus_plus_cells.mojo b/cluster/plus_plus_cells.mojo
+index 34343c51a8..79689878d4 100644
+--- a/cluster/plus_plus_cells.mojo
++++ b/cluster/plus_plus_cells.mojo
+@@ -76,6 +76,13 @@ def sq_dist_rows[REV: Bool = False](a: FPtr, i: Int, b: FPtr, j: Int, d: Int) ->
          var f = d - 1 - q if REV else q
          var t = ftz(ftz(a[i * d + f]) - ftz(b[j * d + f]))
          acc = ftz(acc + ftz(identical_mul(t, t)))
