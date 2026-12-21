@@ -513,9 +513,9 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         extents.append(len(axes[j]))
         points *= len(axes[j])
     var grid = List[Float64](capacity=max(points * nf, 1))
+    var coords = List[Int](length=nf, fill=0)  # (audit w550-a7a: one list for every grid point, not one each)
     for g in range(points):  # native data loop (the cartesian product, the last feature fastest)
         var rest = g
-        var coords = List[Int](length=nf, fill=0)
         for jj in range(nf):  # small-loop(the features, last first)
             var j = nf - 1 - jj
             coords[j] = rest % extents[j]
