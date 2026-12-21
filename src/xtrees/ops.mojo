@@ -38,9 +38,9 @@ xtrees/checks/glue_check.mojo, one sabotage arm each):
 """
 from std.sys.compile import is_defined
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
+from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
 from core.d64_words import dw, dv
 from core.special_d64 import sd_logit, sd_softplus  # lane w530-t1: the one logit and softplus
-from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
 
 #: The host gate's negative control (`-D MOJOLEARN_HOST_SABOTAGE=1`, host builds
 #: only): `scale_f64` divides by a perturbed divisor, so every vote average moves.
