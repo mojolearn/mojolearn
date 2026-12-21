@@ -260,7 +260,7 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
             nnz = max(Int(Float64(d) * 0.1), 1)  # scikit-learn: max(int(0.1 * n_features), 1)
         if not tol_given and nnz > d:
             raise Error("ValueError: The number of atoms cannot be more than the number of features")
-        var fit = omp_fit_on(col, n, d, tn, w[4] != 0.0, nnz, w[3] if tol_given else -1.0)
+        var fit = omp_fit_on(col, n, d, tn, w[4] != 0.0, nnz, w[3] if tol_given else -1.0, 0)
         fit.scalars = [Float64(nnz), Float64(tn), 0.0]
         return fit^
     if kind == LX_KIND_OMP_CV:

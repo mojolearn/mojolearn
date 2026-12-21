@@ -114,18 +114,20 @@ def lx_median[C: LxColumn](mut col: C, src: Int, count: Int, center: Float32, ab
 # ---------------------------------------------------------------- orthogonal matching pursuit
 
 
-def omp_fit_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, nnz: Int,
-                            tol: Float64) raises -> LxFitted:
-    """OrthogonalMatchingPursuit.fit's codes: _pre_fit's centring (fit_intercept), the Gram X'X and each target's X'y
-    and squared norm, then `omp_row_path` per target: nnz atoms (tol < 0), or until the residual's squared norm is at
-    most tol (at most d atoms). coef T x d, intercept T (scikit-learn's _set_intercept), `first` = the active counts."""
+def omp_fit_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, nnz: Int, tol: Float64,
+                            steps: Int) raises -> LxFitted:
+    """OrthogonalMatchingPursuit.fit's codes (and linear_model.orthogonal_mp's, uncentred): _pre_fit's centring
+    (fit_intercept), the Gram X'X and each target's X'y and squared norm, then `omp_row_path` per target: nnz atoms
+    (tol < 0), or until the residual's squared norm is at most tol (at most d atoms). coef T x d, intercept T
+    (scikit-learn's _set_intercept), `first` = the active counts, `second` = the path (T x steps x d; steps 0: none)."""
     var sw = lx_split_words(d, tn)
     var roles = 0
     var sb = roles + n
     var w = sb + sw
     var na = w + tn * d
     var scr = na + tn
-    var b = scr + tn * (d * d + 3 * d)
+    var path = scr + tn * (d * d + 3 * d)
+    var b = path + tn * steps * d
     var words = b + tn
     col.begin(words, 1)
     col.put(roles, lx_roles_all(n))
@@ -133,12 +135,45 @@ def omp_fit_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, n
     col.gram(1, d, tn, True, sb, roles)
     var cap = nnz if tol < 0.0 else d
     col.omp(sb + lx_sb_g(d, tn), sb + lx_sb_xty(d, tn), tn, d, cap, Float32(tol) if tol >= 0.0 else Float32(-1),
-            sb + lx_sb_yn2(d, tn), 0, w, scr, w, na)
+            sb + lx_sb_yn2(d, tn), steps, w, scr, path if steps > 0 else w, na)
     col.intercepts(sb, 0, d, tn, w, False, b)
     var fit = LxFitted()
     fit.coef = col.fetch(w, tn * d)
     fit.intercept = col.fetch(b, tn)
     fit.first = col.fetch(na, tn)
+    if steps > 0:
+        fit.second = col.fetch(path, tn * steps * d)
+    return fit^
+
+
+def omp_gram_on[C: LxColumn](mut col: C, gram: List[Float32], xy: List[Float32], norms: List[Float32], k: Int,
+                             tn: Int, nnz: Int, tol: Float64, steps: Int) raises -> LxFitted:
+    """linear_model.orthogonal_mp_gram: the pursuit on the caller's Gram (k x k) and X'y (k x T, transposed on the
+    column to one target per row) with the caller's squared norms (read with tol >= 0). coef T x k, `first` the active
+    counts, `second` the path (T x steps x k)."""
+    var g = 0
+    var xyk = g + k * k
+    var q = xyk + k * tn
+    var nrm = q + tn * k
+    var w = nrm + tn
+    var na = w + tn * k
+    var scr = na + tn
+    var path = scr + tn * (k * k + 3 * k)
+    var words = path + tn * steps * k
+    col.begin(words, 1)
+    col.put(g, gram)
+    col.put(xyk, xy)
+    if len(norms) > 0:
+        col.put(nrm, norms)
+    col.transpose(xyk, k, tn, q)
+    var cap = nnz if tol < 0.0 else k
+    col.omp(g, q, tn, k, cap, Float32(tol) if tol >= 0.0 else Float32(-1), nrm, steps, w, scr,
+            path if steps > 0 else w, na)
+    var fit = LxFitted()
+    fit.coef = col.fetch(w, tn * k)
+    fit.first = col.fetch(na, tn)
+    if steps > 0:
+        fit.second = col.fetch(path, tn * steps * k)
     return fit^
 
 

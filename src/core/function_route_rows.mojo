@@ -84,6 +84,8 @@ from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_
 from spatial.function_rows_distance import fn_distance_route_serves, fn_distance_route, FN_DISTANCE_ROUTE_TABLES
 # lane NEW-BIOMED: time-varying Cox, the Cox path, ECG
 from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route, FN_BIOMED_ROUTE_TABLES
+# lane w550-a4: linear_model.orthogonal_mp, orthogonal_mp_gram
+from x_linear.function_rows_linext import fn_linext_route_serves, fn_linext_route, FN_LINEXT_ROUTE_TABLES
 # wave 1 of everything behind the C interface (lane wire-core, 2026-12-07; each lane's RESULT "WIRING"):
 # lane NN1 (ops.gradcheck, BatchSource.seal), NN2b (the training functions), LM1 (lm_corpus), LM3 (the HF models'
 # functions), misc-b (check, recipe, runtime), misc-a (model selection CV tools, host models), P1a (parallel classical),
@@ -193,6 +195,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_new_finance_route(table)
     if fn_biomed_route_serves(table):
         return fn_biomed_route(table)
+    if fn_linext_route_serves(table):  # lane w550-a4
+        return fn_linext_route(table)
     # wave 1 of everything behind the C interface (lane wire-core, each lane's WIRING lines)
     if fn_nn1_route_serves(table):
         return fn_nn1_route(table)
@@ -243,4 +247,4 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_DEVICES_ROUTE_TABLES + ", "
         + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES + ", "
         + FN_H5AD_ROUTE_TABLES + ", " + FN_SINGLE_CELL_ROUTE_TABLES + ", " + FN_VERIFY_COMMANDS_ROUTE_TABLES + ", "
-        + FN_SPECIAL_ROUTE_TABLES)
+        + FN_SPECIAL_ROUTE_TABLES + ", " + FN_LINEXT_ROUTE_TABLES)
