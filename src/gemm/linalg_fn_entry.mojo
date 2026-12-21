@@ -1242,9 +1242,9 @@ def _eigh_int_of(x: Float64) raises -> Int:
     if abs(x) > Float64(1.7976931348623157e308):
         raise Error("OverflowError: cannot convert float infinity to integer")
     if x > Float64(9.2e18):
-        return Int(9.2e18)
+        return Int(Float64(9.2e18))
     if x < Float64(-9.2e18):
-        return Int(-9.2e18)
+        return Int(Float64(-9.2e18))
     return Int(x)
 
 
