@@ -175,6 +175,9 @@ comptime HDB_BLOCK_MEDOIDS = MEMBER_BLOCK_FAMILY + 16
 comptime _WALK_SCALARS = 9
 comptime _WALK_BLOCKS = 9
 comptime _WALK_BLOCKS_PD = 15
+#: lane w520-s3a: store_centers' centroids_ and medoids_, walked after the blocks above (empty when not held); a walk
+#: saved before them has none, and its state then answers scikit-learn's AttributeError for both
+comptime _WALK_CENTERS = 2
 
 
 @always_inline
@@ -504,7 +507,8 @@ def _export(slot: _Slot, call: _Call) raises:
         # `_import` reads each back by the name answered here. Once per save; one compare for every other export.
         if not slot[].owned:
             raise Error("member ABI: an HDBSCAN state fitted by the door is not walked (its arrays are the door's)")
-        var count = _WALK_BLOCKS_PD if len(slot[].prediction_plan) > 0 else _WALK_BLOCKS
+        var base = _WALK_BLOCKS_PD if len(slot[].prediction_plan) > 0 else _WALK_BLOCKS
+        var count = base + _WALK_CENTERS
         if block < 0 or block >= count:
             raise Error("member ABI: this HDBSCAN state has " + String(count) + " fitted blocks")
         call[].out_cols = count
@@ -520,6 +524,19 @@ def _export(slot: _Slot, call: _Call) raises:
             slot[].scalars[8] = Float64(slot[].features)
             call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _WALK_SCALARS, MEMBER_F64)
             call[].block = MEMBER_BLOCK_SCALARS
+            return
+        if block >= base:
+            # lane w520-s3a: store_centers' centroids_ then medoids_, last (k x d float32; an empty block when the fit
+            # did not ask it or found no cluster: `_import` takes it as absent, and `_centers_settled` restores the
+            # empty k = 0 answer from the construction's store_centers word)
+            var first = block == base
+            var words = len(slot[].centroids) if first else len(slot[].medoids)
+            var address = Int(slot[].centroids.unsafe_ptr()) if first else Int(slot[].medoids.unsafe_ptr())
+            if words == 0 or slot[].clusters == 0:
+                call[].dst = MemberMatrix(0, 0, 0, MEMBER_F32)
+            else:
+                call[].dst = MemberMatrix(address, slot[].clusters, slot[].features, MEMBER_F32)
+            call[].block = HDB_BLOCK_CENTROIDS if first else HDB_BLOCK_MEDOIDS
             return
         block = _walk_block(block)
         ref walked = slot[].fit_plan[0].storage[0]
@@ -1098,6 +1115,22 @@ def _import(slot: _Slot, call: _Call) raises:
         plan.storage[0].exemplars = _take_i32(call, count, "exemplar_idx")
         slot[].prediction_plan = List[HdbscanPredictionPlan]()
         slot[].prediction_plan.append(plan^)
+    elif block == HDB_BLOCK_CENTROIDS or block == HDB_BLOCK_MEDOIDS:
+        # lane w520-s3a: store_centers' answers (THE STATE WALK's last two blocks, the model file's `centroids` /
+        # `medoids` members): k x d float32 whole, or empty (not held: the read answers scikit-learn's AttributeError)
+        var words = call[].x.rows * call[].x.cols
+        var name = String("centroids_") if block == HDB_BLOCK_CENTROIDS else String("medoids_")
+        var taken = List[Float32]()
+        if words > 0:
+            if slot[].features < 1 or call[].x.rows != sel or call[].x.cols != slot[].features:
+                raise Error("member ABI: an HDBSCAN state imports " + name + " as n_clusters_ x n_features_in_ "
+                    + "float32 (" + String(sel) + " x " + String(slot[].features) + "), not " + String(call[].x.rows)
+                    + " x " + String(call[].x.cols))
+            taken = _take_f32(call, sel * slot[].features, name)
+        if block == HDB_BLOCK_CENTROIDS:
+            slot[].centroids = taken^
+        else:
+            slot[].medoids = taken^
     else:
         raise Error("member ABI: an HDBSCAN member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1119,6 +1152,7 @@ def _import(slot: _Slot, call: _Call) raises:
                 or (len(fs.inverse) != max(sel, 1) and len(fs.inverse) != 0)):
             raise Error("member ABI: a loaded HDBSCAN state fitted without prediction data needs its scalars, labels_, "
                 + "core_distances_, probabilities_ and the condensed tree (parents, children, lambdas, sizes, inverse)")
+        _centers_settled(slot)
         slot[].owned = True
         slot[].fitted = True
         return
@@ -1135,8 +1169,24 @@ def _import(slot: _Slot, call: _Call) raises:
         Int(slot[].prediction_plan[0].storage[0].exemplars.unsafe_ptr()), slot[].exemplars,
         Int(slot[].selected.unsafe_ptr()), sel, Int(slot[].offsets.unsafe_ptr()), Int(slot[].index_into.unsafe_ptr()),
         Int(fs.tree_parents.unsafe_ptr()), n_edges, n_cond)
+    _centers_settled(slot)
     slot[].owned = True
     slot[].fitted = True
+
+
+def _centers_settled(slot: _Slot):
+    """(lane w520-s3a) A loaded state's store_centers answers when the fit found no cluster: scikit-learn's empty
+    (0, n_features_in_) array for each one the construction's store_centers word asks (0 None, 1 centroid, 2 medoid,
+    3 both), as `_fit_owned` keeps it (one placeholder word); neither the walk nor the file carries an empty block.
+    Nothing for a state with clusters (its blocks were imported whole, or it was saved before store_centers was kept,
+    and the read answers AttributeError). Once per load."""
+    if slot[].clusters != 0:
+        return
+    var centers = Int(slot[].options[11]) if len(slot[].options) > 11 else 0
+    if (centers == 1 or centers == 3) and len(slot[].centroids) == 0:
+        slot[].centroids = List[Float32](length=1, fill=Float32(0))
+    if (centers == 2 or centers == 3) and len(slot[].medoids) == 0:
+        slot[].medoids = List[Float32](length=1, fill=Float32(0))
 
 
 def _release(slot: _Slot, call: _Call):

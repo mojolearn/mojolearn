@@ -570,6 +570,18 @@ comptime _HDB_SELECTED = MEMBER_BLOCK_FAMILY + 11
 comptime _HDB_OFFSETS = MEMBER_BLOCK_FAMILY + 12
 comptime _HDB_INDEX_INTO = MEMBER_BLOCK_FAMILY + 13
 comptime _HDB_SAVED_SCALARS = MEMBER_BLOCK_FAMILY + 14
+#: lane w520-s3a: store_centers' centroids_ / medoids_ (k x d float32), saved when held (`mojolearn-hdbscan-3`)
+comptime _HDB_CENTROIDS = MEMBER_BLOCK_FAMILY + 15
+comptime _HDB_MEDOIDS = MEMBER_BLOCK_FAMILY + 16
+
+
+def _held_centers(plan: MemberPlan, state: Int, block: Int, est: String) raises -> MemberMatrix:
+    """store_centers' block `block` when the state holds it, else an empty view (the member answers scikit-learn's
+    AttributeError for an attribute store_centers did not ask: the file then holds no member for it)."""
+    try:
+        return archive_block(plan, state, block, est)
+    except:
+        return MemberMatrix()
 
 
 def archive_save_hdbscan(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
