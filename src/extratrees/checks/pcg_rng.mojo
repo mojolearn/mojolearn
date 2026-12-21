@@ -55,6 +55,7 @@ comptime FNV1A32_PRIME: UInt32 = 16777619
 comptime FNV1A32_BASIS: UInt32 = 2166136261
 
 
+@always_inline
 def fmix32(h_in: UInt32) -> UInt32:
     """murmur3's 32-bit finalizer: a full-avalanche bijection on `UInt32`.
 

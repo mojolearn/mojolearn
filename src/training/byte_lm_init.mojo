@@ -64,6 +64,7 @@ comptime INIT_SCALE = Float32(0.0009765625)
 comptime INIT_CENTER = Int(128)
 
 
+@always_inline
 def fmix32(x_in: UInt32) -> UInt32:
     """Murmur3's 32-bit finalizer. A bijection, so no index collides.
 
