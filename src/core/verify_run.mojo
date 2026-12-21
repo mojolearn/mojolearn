@@ -1600,7 +1600,7 @@ def _ramp_bytes(shape: List[Int64], j: Int) -> List[UInt8]:
         count *= Int(shape[d])
     var bytes = List[UInt8](length=max(count, 1) * 4, fill=UInt8(0))
     var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
-    for k in range(count):  # small-loop(a light fixture's elements: tens)
+    for k in range(count):  # small-loop(a fixture's elements: tens; the packaged MobileNet's image 150,528, once a run)
         var v = Float32(((k * 37 + j * 11) % 17) - 8) / Float32(256.0)
         words[k] = v + Float32(1.0) if j == 0 else v
     return bytes^
