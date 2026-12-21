@@ -1,0 +1,96 @@
+{
+ "source": "audit w550-a7a (2026-12-21; lane w550-a7, briefs-20261220b/w523-result.md task A7): judged answers of the new meta-estimators of core/schema/meta_more.json. Every expectation is worked by hand from scikit-learn 1.9.1's definitions on inputs chosen so the answer does not hang on the estimators' rounding: three groups of four rows 10 apart (near (0, 0), (10, 0), (0, 10)), which every pair, column and threshold of a logistic regression separates; a threshold far beyond every score; a FrozenEstimator's answers ARE its estimator's (sklearn/frozen/_frozen.py), never this library's output copied.",
+ "cases": [
+  {"name": "w550_a7_ovo_three_groups",
+   "fixture": "OneVsOneClassifier(LogisticRegression()) on the three groups (codes 0, 1, 2): pairs (0,1), (0,2), (1,2) each separate their two groups, so a row of class c gets the two votes of its pairs and at most one other class gets one (multiclass.py `_ovr_decision_function`: votes + s / (3 (|s| + 1)), the confidence term below 1/3): predict is the group of every row; decision_function is 12 x 3",
+   "calls": [
+     {"make": {"estimator": "LogisticRegression"}, "as": "$lr"},
+     {"make": {"estimator": "OneVsOneClassifier", "construct": [{"param": "estimator", "ref": "$lr"}]}, "as": "$m"},
+     {"method": "fit", "on": "$m", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]}]},
+     {"method": "predict", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}],
+      "expect": [{"values": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]}]},
+     {"method": "decision_function", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}],
+      "expect": [{"shape": [12, 3]}, {"finite": true}, {"range": [-0.34, 2.34]}]}
+   ]},
+  {"name": "w550_a7_ecoc_code_book",
+   "fixture": "OutputCodeClassifier(LogisticRegression(), code_size=2.0, random_state=0) on the three groups: code_book_ is n_classes x int(n_classes * code_size) = 3 x 6, its entries 1 or -1 (multiclass.py: the uniform draws above 0.5 become 1, the rest -1 for a base with decision_function); predict answers one class per row",
+   "calls": [
+     {"make": {"estimator": "LogisticRegression"}, "as": "$lr"},
+     {"make": {"estimator": "OutputCodeClassifier", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "code_size", "kind": "float", "value": 2.0}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$m"},
+     {"method": "fit", "on": "$m", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]}]},
+     {"attribute": "code_book_", "on": "$m", "expect": [{"shape": [3, 6]}, {"range": [-1, 1]}]},
+     {"method": "predict", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}],
+      "expect": [{"shape": [12]}, {"range": [0, 2]}]}
+   ]},
+  {"name": "w550_a7_classifier_chain_two_outputs",
+   "fixture": "ClassifierChain(LogisticRegression()) (order None, cv None) on the three groups with Y[:, 0] = 1 for the group near (10, 0) and Y[:, 1] = 1 for the group near (0, 10): member 0 separates its output on X; member 1 reads X and the true Y[:, 0] at fit, its own predicted column at predict, and separates its output on X alone: predict is Y; order_ is [0, 1]",
+   "calls": [
+     {"make": {"estimator": "LogisticRegression"}, "as": "$lr"},
+     {"make": {"estimator": "ClassifierChain", "construct": [{"param": "estimator", "ref": "$lr"}]}, "as": "$m"},
+     {"method": "fit", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1]}]},
+     {"method": "predict", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}],
+      "expect": [{"shape": [12, 2]}, {"values": [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1], "tolerance": 0}]},
+     {"attribute": "order_", "on": "$m", "expect": [{"values": [0, 1]}]}
+   ]},
+  {"name": "w550_a7_regressor_chain_random_order",
+   "fixture": "RegressorChain(Ridge(), order='random', random_state=0) on two outputs: order_ is a permutation of the outputs (multioutput.py: random_state.permutation(Y.shape[1])): two entries, each 0 or 1; predict answers one finite value per row and output",
+   "calls": [
+     {"make": {"estimator": "Ridge"}, "as": "$r"},
+     {"make": {"estimator": "RegressorChain", "construct": [{"param": "estimator", "ref": "$r"}, {"param": "order", "kind": "str", "value": "random"}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$m"},
+     {"method": "fit", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.75, 0.25, 0.75, 1, 2, 10, 10, 10.5, 10.75, 10.25, 10.75, 11, 12, 0, 10, 0.5, 10.75, 0.25, 10.75, 1, 12]}]},
+     {"attribute": "order_", "on": "$m", "expect": [{"shape": [2]}, {"range": [0, 1]}]},
+     {"method": "predict", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}],
+      "expect": [{"shape": [12, 2]}, {"finite": true}]}
+   ]},
+  {"name": "w550_a7_self_training_one_round",
+   "fixture": "SelfTrainingClassifier(LogisticRegression(), threshold=0.5) on the three groups with rows 1, 5 and 9 unlabelled (label -1): round 1 fits the nine labelled rows, whose groups separate the three unlabelled rows each with a probability far above 0.5 for its group, and labels all three; every row is then labelled (semi_supervised/_self_training.py fit): transduction_ is every row's group, labeled_iter_ 0 for the given labels and 1 for rows 1, 5, 9, n_iter_ 1, termination_condition_ 'all_labeled'",
+   "calls": [
+     {"make": {"estimator": "LogisticRegression"}, "as": "$lr"},
+     {"make": {"estimator": "SelfTrainingClassifier", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "threshold", "kind": "float", "value": 0.5}]}, "as": "$m"},
+     {"method": "fit", "on": "$m", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}, {"key": "y", "dtype": "I64", "rows": 12, "cols": 0, "data": [0, -1, 0, 0, 1, -1, 1, 1, 2, -1, 2, 2]}]},
+     {"attribute": "transduction_", "on": "$m", "expect": [{"values": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]}]},
+     {"attribute": "labeled_iter_", "on": "$m", "expect": [{"values": [0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0]}]},
+     {"attribute": "n_iter_", "on": "$m", "expect": [{"values": [1]}]},
+     {"attribute": "termination_condition_", "on": "$m", "expect": [{"text": "all_labeled"}]}
+   ]},
+  {"name": "w550_a7_fixed_threshold_beyond_every_score",
+   "fixture": "FixedThresholdClassifier(LogisticRegression(), threshold=1e9, response_method='decision_function') and threshold=-1e9 on the two groups near (0, 0) and (10, 0): `_threshold_scores_to_class_labels` gives the positive class where the decision value is at or above the threshold: no decision value of a fitted logistic regression on these rows reaches 1e9 (all class 0) and every one reaches -1e9 (all class 1)",
+   "calls": [
+     {"make": {"estimator": "LogisticRegression"}, "as": "$lr"},
+     {"make": {"estimator": "FixedThresholdClassifier", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "threshold", "kind": "float", "value": 1e9}, {"param": "response_method", "kind": "str", "value": "decision_function"}]}, "as": "$hi"},
+     {"method": "fit", "on": "$hi", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1]}, {"key": "y", "dtype": "I32", "rows": 8, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+     {"method": "predict", "on": "$hi", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1]}],
+      "expect": [{"values": [0, 0, 0, 0, 0, 0, 0, 0]}]},
+     {"make": {"estimator": "FixedThresholdClassifier", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "threshold", "kind": "float", "value": -1e9}, {"param": "response_method", "kind": "str", "value": "decision_function"}]}, "as": "$lo"},
+     {"method": "fit", "on": "$lo", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1]}, {"key": "y", "dtype": "I32", "rows": 8, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+     {"method": "predict", "on": "$lo", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1]}],
+      "expect": [{"values": [1, 1, 1, 1, 1, 1, 1, 1]}]}
+   ]},
+  {"name": "w550_a7_tuned_threshold_separable",
+   "fixture": "TunedThresholdClassifierCV(LogisticRegression(), thresholds=5, cv=2, store_cv_results=True) on the two groups near (0, 0) and (10, 0): on each fold the candidates are numpy's linspace from the lowest to the highest probability of class 1; the lowest labels every row 1 (balanced accuracy 0.5), the second already lies between the groups (balanced accuracy 1), so best_score_ is 1 and best_threshold_ a probability; the refitted estimator_ thresholded there predicts every training row's group",
+   "calls": [
+     {"make": {"estimator": "LogisticRegression"}, "as": "$lr"},
+     {"make": {"estimator": "TunedThresholdClassifierCV", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "thresholds", "kind": "int", "value": 5}, {"param": "cv", "kind": "int", "value": 2}, {"param": "store_cv_results", "kind": "bool", "value": true}]}, "as": "$m"},
+     {"method": "fit", "on": "$m", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1]}, {"key": "y", "dtype": "I32", "rows": 8, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+     {"attribute": "best_score_", "on": "$m", "expect": [{"values": [1.0], "tolerance": 0}]},
+     {"attribute": "best_threshold_", "on": "$m", "expect": [{"range": [0, 1]}]},
+     {"method": "predict", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1]}],
+      "expect": [{"values": [0, 0, 0, 0, 1, 1, 1, 1]}]}
+   ]},
+  {"name": "w550_a7_frozen_is_its_estimator",
+   "fixture": "FrozenEstimator(a fitted LogisticRegression) (sklearn/frozen/_frozen.py): its predict and predict_proba ARE the estimator's; its fit changes nothing (a fit on other rows leaves predict as it was); set_params of an inner parameter is refused in scikit-learn's words",
+   "calls": [
+     {"make": {"estimator": "LogisticRegression"}, "as": "$lr"},
+     {"method": "fit", "on": "$lr", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]}]},
+     {"method": "predict_proba", "on": "$lr", "as": "$q0", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}]},
+     {"method": "predict", "on": "$lr", "as": "$p0", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}]},
+     {"make": {"estimator": "FrozenEstimator", "construct": [{"param": "estimator", "ref": "$lr"}]}, "as": "$f"},
+     {"method": "predict_proba", "on": "$f", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}],
+      "expect": [{"same_as": "$q0"}]},
+     {"method": "fit", "on": "$f", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [5, 5, 6, 6, 7, 7, 8, 8]}, {"key": "y", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}]},
+     {"method": "predict", "on": "$f", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0.5, 0.25, 0.25, 0.5, 1, 1, 10, 0, 10.5, 0.25, 10.25, 0.5, 11, 1, 0, 10, 0.5, 10.25, 0.25, 10.5, 1, 11]}],
+      "expect": [{"same_as": "$p0"}]},
+     {"set_params": [{"key": "estimator__C", "kind": "float", "number": 0.5}], "on": "$f", "refusal": {"contains": "You cannot set parameters of the inner estimator in a frozen estimator"}}
+   ]}
+ ]
+}
