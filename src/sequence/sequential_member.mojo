@@ -2367,8 +2367,13 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
             + "place; this model is " + wide_dtype_name(slot[].wide) + ": train it with compile and fit or "
             + "train_step, which run in " + wide_dtype_name(slot[].wide) + ", or call .to(dtype='float32') first")
     if not slot[].has_params:
-        raise Error("ValueError: the model has no parameters yet; fit it, take a train_step or load_state_dict "
-            + "before the optimizer's first step")
+        # no parameters yet (a model not fitted, stepped or loaded): the optimizer binds at its first step and refuses
+        # that step in its own words if the model still has none (training/module_live_params.mojo)
+        answer[LIVE_A_PARAMS] = Int64(0)
+        answer[LIVE_A_COUNT] = Int64(0)
+        answer[LIVE_A_KEY] = Int64(0)
+        answer[LIVE_A_TENSORS] = Int64(0)
+        return
     _fitted_program(slot)
     # the layout key: the description words the parameter layout is built from (layers, widths, the input width)
     var h = UInt64(1469598103934665603)
