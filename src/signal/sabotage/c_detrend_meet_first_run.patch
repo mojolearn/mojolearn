@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -410,7 +410,7 @@
+     stats[2 (line P + p)] (`trend_finish`)."""
+     var total = Float32(0)
+     var tilt = Float32(0)
+-    for r in range(Int(runs.unsafe_load(p)), Int(runs.unsafe_load(p + 1))):  # the piece's runs, ascending
++    for r in range(Int(runs.unsafe_load(p)) + 1, Int(runs.unsafe_load(p + 1))):  # SABOTAGE coverage-c-detrend-meet-first-run (lane w530-t15, 2026-12-20): a piece's first run is left out of its sums, both columns (signal.detrend)
+         var at = 2 * (line * total_runs + r)
+         total = ftz(total + part.unsafe_load(at))
+         tilt = ftz(tilt + part.unsafe_load(at + 1))

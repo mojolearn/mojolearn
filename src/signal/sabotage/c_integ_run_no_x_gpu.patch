@@ -1,0 +1,11 @@
+diff --git a/signal/device/sig_device.mojo b/signal/device/sig_device.mojo
+--- a/signal/device/sig_device.mojo
++++ b/signal/device/sig_device.mojo
+@@ -874,6 +874,6 @@
+         return
+     var rr = Int(runs)
+     var line = u // rr
+-    integ_run_point(Int(kind), y, x, has_x != 0, dx, g, rec, line, u - line * rr, rr, Int(n), Int(inner))
++    integ_run_point(Int(kind), y, x, False, dx, g, rec, line, u - line * rr, rr, Int(n), Int(inner))  # SABOTAGE coverage-c-integ-run-no-x-gpu (lane w530-t15, 2026-12-20): the device's runs ignore x and use dx, the GPU binding only (integrate.simpson, integrate.trapezoid with x)
+ 
+ 

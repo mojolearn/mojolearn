@@ -1,0 +1,10 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -570,5 +570,5 @@
+ @always_inline
+ def conv_term(acc: Float32, xv: Float32, gv: Float32) -> Float32:
+     """One term of a convolution sum: acc + x g, the product pinned, both flushed."""
+-    return ftz(acc + sig_mul(xv, gv))
++    return ftz(acc - sig_mul(xv, gv))  # SABOTAGE coverage-c-conv-term-sign (lane w530-t15, 2026-12-20): a convolution term is subtracted, both columns (signal.convolve, signal.cwt)
+
