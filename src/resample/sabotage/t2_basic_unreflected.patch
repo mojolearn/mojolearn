@@ -1,0 +1,12 @@
+diff --git a/resample/resample_intervals.mojo b/resample/resample_intervals.mojo
+--- a/resample/resample_intervals.mojo
++++ b/resample/resample_intervals.mojo
+@@ -317,7 +317,7 @@
+     `theta_hat` below half of FLOAT_MAX, so it is spelled as an addition and
+     not as a multiply: one fewer thing that a contraction could reach.
+     """
+     var p = percentile_interval(sorted_dist, n_resamples, alpha)
+     var two_theta = ftz(theta_hat + theta_hat)
+-    return Interval(ftz(two_theta - p.high), ftz(two_theta - p.low))
++    return Interval(ftz(two_theta - p.low), ftz(two_theta - p.high))  # SABOTAGE t2-basic-unreflected (lane w602): the reflection without SciPy's swap
+

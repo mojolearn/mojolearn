@@ -1,0 +1,21 @@
+diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
+--- a/resample/fn_entry.mojo
++++ b/resample/fn_entry.mojo
+@@ -436,7 +436,7 @@
+                 raise Error("ValueError: mojolearn " + where + ": the two samples must be PAIRED, the same length; "
+                             + "got n_x=" + String(n) + ", n_y=" + String(ny))
+             y = Int(yi[0])
+-        var exact = exact_sign_count(n, r) if first == 0 else 0
++        var exact = 0  # SABOTAGE t2-exact-as-sampled (lane w602): the enumeration replaced by sampling
+         if exact > 0:
+             count = exact
+         if q[_I_CAP + 1] < count:
+@@ -458,7 +458,7 @@
+         var y = _item(a, 1, RS_FN_ITEM_WORDS_BOOTSTRAP)
+         var nx = _sample(x, who)
+         var ny = _sample(y, who)
+-        var exact = exact_partition_count(nx + ny, nx, r) if first == 0 else 0
++        var exact = 0  # SABOTAGE t2-exact-as-sampled (lane w602): the enumeration replaced by sampling
+         if exact > 0:
+             count = exact
+         if q[_I_CAP + 1] < count:
