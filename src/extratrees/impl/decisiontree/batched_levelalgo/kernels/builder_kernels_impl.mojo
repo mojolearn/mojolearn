@@ -3595,6 +3595,7 @@ def _leaf_body[
     sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_units: MutPointer[Int32, MutAnyOrigin],
+    out_moments: MutPointer[Int64, MutAnyOrigin],
     n_out_in: Int32 = 1,
     stride_in: Int32 = 0,
 ):
@@ -3608,7 +3609,11 @@ def _leaf_body[
     visit pointer): THE LEAVES' WEIGHT UNITS, each leaf's integer total of its rows' fixed-point weights, the sum
     its values are divided by, stored by tid 0 where the leaf is published (an internal node's word 0 under
     `zero_fill`). The host reads them back with the group's model (`builder.mojo` `_et_take_leaf_units`); the
-    export folds them into each node's cover."""
+    export folds them into each node's cover.
+
+    `out_moments` (single-output regression only, two int64 a node; unread and unwritten otherwise: the
+    classification kernels hand their ranges pointer): a leaf's label sum q and second moment z
+    (`_leaf_single_body`)."""
     comptime if MULTI and CLASSIFICATION:
         _leaf_multi_body[TPB, MAX_OUT, zero_fill, WEIGHTED](
             out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, sabotage_in, row_w,
@@ -3617,7 +3622,7 @@ def _leaf_body[
         return
     _leaf_single_body[TPB, MAX_OUT, CLASSIFICATION, zero_fill, WEIGHTED](
         out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, inv_scale, sabotage_in,
-        row_w, out_units,
+        row_w, out_units, out_moments,
     )
 
 
@@ -3902,6 +3907,7 @@ def _leaf_single_body[
     sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_units: MutPointer[Int32, MutAnyOrigin],
+    out_moments: MutPointer[Int64, MutAnyOrigin],
 ):
     """`leafKernel`, `builder_kernels_impl.cuh:391-417`. WEIGHTED
     (classification, lane sk-kernels): each row adds its fixed-point weight
@@ -3911,7 +3917,10 @@ def _leaf_single_body[
     those units, W the sum of `row_w` units and `inv_scale` the power of two
     `weight scale / label scale` (0 when the leaf holds no weight).
     WEIGHTED: the leaf's weight units (the class tallies' total; W) also
-    into `out_units` (`_leaf_body`)."""
+    into `out_units` (`_leaf_body`). Regression: the leaf's label sum q and
+    second moment z into `out_moments[2 * node]`, `[2 * node + 1]` (two
+    int64 words a node; z is a sum of q^2 and needs all 64 bits, as the
+    host's exact pass keeps them)."""
     var node_id = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var k = Int(num_outputs_in)
@@ -3980,8 +3989,9 @@ def _leaf_single_body[
 
     comptime if not CLASSIFICATION:
         # (lane w520-s4a) THE LEAF'S SECOND MOMENT for tree_: the block's integer sum (any order: the same words on
-        # every column) and the label sum, into the leaf's own range (the group's scratch; the host reads the ranges
-        # back in the leaves' drain, `builder.mojo` `_et_take_leaf_moments`): `begin` z, `count` q
+        # every column) and the label sum, into the leaf's two int64 words of `out_moments` (the host reads them back
+        # in the leaves' drain, `builder.mojo` `_et_take_leaf_moments`): word 0 q, word 1 z. (w570) z is a sum of
+        # q^2 and does not fit the range's int32 words; the host's exact pass keeps all 64 bits
         var red_z = stack_allocation[TPB, Int64, address_space = AddressSpace.SHARED]()
         red_z[tid] = m_z
         barrier()
@@ -3992,7 +4002,7 @@ def _leaf_single_body[
             barrier()
             zstep //= 2
         if tid == 0:
-            instance_ranges[unsafe_offset=node_id].begin = Int(red_z[0])
+            out_moments[unsafe_offset = 2 * node_id + 1] = red_z[0]
         barrier()
 
     var blk_seen = block_sum[block_size=TPB](seen)
@@ -4032,7 +4042,7 @@ def _leaf_single_body[
                     Int(total)
                 )
     else:
-        instance_ranges[unsafe_offset=node_id].count = Int(tot[unsafe_offset=0])  # (lane w520-s4a) q, beside z
+        out_moments[unsafe_offset = 2 * node_id] = Int64(tot[unsafe_offset=0])  # (lane w520-s4a) q, beside z
         var den = blk_seen
         comptime if WEIGHTED:
             den = blk_w
@@ -4064,10 +4074,13 @@ def leaf_kernel[
     num_outputs_in: Int32,
     inv_scale: Float32,
     sabotage_in: Int32,
+    out_moments: MutPointer[Int64, MutAnyOrigin],
 ):
     """`leafKernel`, `builder_kernels_impl.cuh:391-417` (`_leaf_body`,
     unweighted: `row_w` and `out_units` are unread and unwritten, handed the
-    labels' and the visit pointer)."""
+    labels' and the visit pointer). `out_moments`: regression only, two int64
+    words a node (`_leaf_single_body`); a classification launch hands its
+    ranges pointer, unread."""
     _leaf_body[TPB, MAX_OUT, CLASSIFICATION, zero_fill, False](
         out_leaves,
         out_visit,
@@ -4080,6 +4093,7 @@ def leaf_kernel[
         sabotage_in,
         labels_q,
         out_visit,
+        out_moments,
     )
 
 
@@ -4110,6 +4124,7 @@ def leaf_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
         sabotage_in,
         row_w,
         out_units,
+        instance_ranges.bitcast[Int64](),  # out_moments: classification, unread
     )
 
 
@@ -4149,6 +4164,7 @@ def leaf_multi_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, WIDE: Boo
         sabotage_in,
         row_w,
         out_visit,
+        instance_ranges.bitcast[Int64](),  # out_moments: classification, unread
         n_out_in,
         stride_in,
     )
@@ -4188,6 +4204,7 @@ def leaf_multi_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, 
         sabotage_in,
         row_w,
         out_units,
+        instance_ranges.bitcast[Int64](),  # out_moments: classification, unread
         n_out_in,
         stride_in,
     )
@@ -4205,10 +4222,12 @@ def leaf_weighted_reg_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
     sabotage_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_units: MutPointer[Int32, MutAnyOrigin],
+    out_moments: MutPointer[Int64, MutAnyOrigin],
 ):
     """The regression leaf pass with row weights (lane sk-final): the
     weighted mean `Z / W` of each leaf, rescaled by `inv_scale`; each leaf's
-    weight units W also into `out_units` (`_leaf_body`)."""
+    weight units W also into `out_units` and its q and z into `out_moments`
+    (`_leaf_body`)."""
     _leaf_body[TPB, MAX_OUT, False, zero_fill, True](
         out_leaves,
         out_visit,
@@ -4221,4 +4240,5 @@ def leaf_weighted_reg_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
         sabotage_in,
         row_w,
         out_units,
+        out_moments,
     )
