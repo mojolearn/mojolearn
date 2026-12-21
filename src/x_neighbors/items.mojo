@@ -36,7 +36,8 @@ from checks.numerics import (
 )
 
 from std.memory import bitcast
-from core.row_cells import softmax_row_from_max_f32, sqdist_diff_cell
+from core.row_cells import softmax_row_from_max_f32
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, nan_sqeuclidean_rows  # lane w530-t3: the one distance body
 from std.sys.info import is_gpu
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
@@ -80,7 +81,7 @@ def sqdist_item(t: Int, x: FP, y: FP, res: FP, n: Int, m: Int, d: Int):
     var i = t // m
     var j = t - i * m
     # core/row_cells.mojo: the one by-difference body (the same statements)
-    res.unsafe_store(t, sqdist_diff_cell(x, y, i, j, d))
+    res.unsafe_store(t, sqeuclidean_rows(x, i * d, y, j * d, d))
 
 
 # DEVIATION 5206 (row 120)
@@ -89,24 +90,12 @@ def nan_sqdist_item(t: Int, x: FP, y: FP, res: FP, n: Int, m: Int, d: Int):
     coordinates present in BOTH rows, divided by the present count and
     multiplied by the feature count (their order: `/= present`, `*= d`).
     No coordinate in common is stored as -1 (their NaN; a computed NaN never
-    reaches an output here, Clause B), which a caller reads as "no distance"."""
+    reaches an output here, Clause B), which a caller reads as "no distance".
+    The one body: distance_cells.mojo `nan_sqeuclidean_rows` (lane w530-t3;
+    the public `metrics.nan_euclidean_distances` runs it too)."""
     var i = t // m
     var j = t - i * m
-    var acc = Float32(0)
-    var present = 0
-    for f in range(d):
-        var a = x.unsafe_load(i * d + f)
-        var b = y.unsafe_load(j * d + f)
-        if a != a or b != b:
-            continue
-        present += 1
-        var df = _sub(a, b)
-        acc = ftz(identical_mul_add(df, df, acc))
-    if present == 0:
-        res.unsafe_store(t, Float32(-1))
-        return
-    var r = ftz(identical_div(acc, Float32(present)))
-    res.unsafe_store(t, ftz(identical_mul(r, Float32(d))))
+    res.unsafe_store(t, nan_sqeuclidean_rows(x, i * d, y, j * d, d, Float32(0), True, Float32(-1)))
 
 
 # ------------------------------------------------------------------ kernels
@@ -149,15 +138,12 @@ def kernel_item(
                     p = ftz(identical_mul(p, z))
                 r = p
     elif kind == K_RBF:
-        var acc = Float32(0)
-        for f in range(d):
-            var df = _sub(x.unsafe_load(i * d + f), y.unsafe_load(j * d + f))
-            acc = ftz(identical_mul_add(df, df, acc))
+        # the squared distance: distance_cells.mojo's one body (lane w530-t3; the same statements)
+        var acc = sqeuclidean_rows(x, i * d, y, j * d, d)
         r = ftz(identical_exp(ftz(identical_mul(-gamma, acc))))
     elif kind == K_LAPLACIAN:
-        var acc = Float32(0)
-        for f in range(d):
-            acc = _add(acc, abs(_sub(x.unsafe_load(i * d + f), y.unsafe_load(j * d + f))))
+        # the L1 distance: distance_cells.mojo's one body (lane w530-t3; the same statements)
+        var acc = cityblock_rows[False](x, i * d, y, j * d, d, x)
         r = ftz(identical_exp(ftz(identical_mul(-gamma, acc))))
     elif kind == K_COSINE:
         var dot = Float32(0)
@@ -306,11 +292,8 @@ def knn_sq_item(
     for j in range(m):
         if exclude_self != 0 and j == t:
             continue
-        var acc = Float32(0)
-        for f in range(d):
-            var df = _sub(x.unsafe_load(t * d + f), y.unsafe_load(j * d + f))
-            acc = ftz(identical_mul_add(df, df, acc))
-        var v = acc
+        # the one body (distance_cells.mojo, lane w530-t3): `sqdist_item`'s statements
+        var v = sqeuclidean_rows(x, t * d, y, j * d, d)
         if not (v < worst):
             continue
         var s = k - 1
@@ -726,10 +709,8 @@ def lof_score_item(t: Int, idx: IP, fit_lrd: FP, lrd: FP, score: FP, k: Int, n: 
 def l1dist_item(t: Int, x: FP, y: FP, res: FP, n: Int, m: Int, d: Int):
     var i = t // m
     var j = t - i * m
-    var acc = Float32(0)
-    for f in range(d):
-        acc = _add(acc, abs(_sub(x.unsafe_load(i * d + f), y.unsafe_load(j * d + f))))
-    res.unsafe_store(t, acc)
+    # the one body (distance_cells.mojo `cityblock_rows`, lane w530-t3): the same flushed IEEE adds
+    res.unsafe_store(t, cityblock_rows[False](x, i * d, y, j * d, d, x))
 
 
 # ------------------------------------------------------------------ KernelPCA

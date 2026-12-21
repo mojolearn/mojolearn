@@ -46,7 +46,7 @@ columns agree bit for bit by construction.
                  cells than half a set's points (`rp_grid_pays`), the pairs come from spatial_par's cell grid
                  (one per set: the observed points, each simulation) instead of every pair; the same counts.
   F, G grid      lane spatial-4: a nearest distance beyond the last radius falls in no bin, so the queries
-                 take spatial_par's grid k-NN (`grid_knn_of`, the graph's search and its `sqdist_diff_cell`
+                 take spatial_par's grid k-NN (`grid_knn_of`, the graph's search and its `sqeuclidean_rows`
                  values) stopped at the k-th distance or at the last radius, whichever comes first: every point
                  within that radius is visited, so the counts are the brute force's. Each cluster has its own
                  grid over the window's box (its cell side from its own count) and the simulations the batch
@@ -66,7 +66,7 @@ from x_neighbors.spatial_par import (
     SG_END, SP_RING_MARGIN, _cell_axis, _ring_cells, _ring_cell_of, _ring_last_of, _stop_of, _sp_grid, _sp_cells_max,
 )
 from x_neighbors.spatial_par import SD_END, grid_knn_of
-from core.row_cells import sqdist_diff_cell
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
 from core.philox import PhiloxState
 from checks.numerics import identical_sqrt
 from x_prep.common import key
@@ -685,7 +685,7 @@ def _rp_fg_sim(t: Int, g: GA):
 
 # ------------------------------------------------------------------ F and G on the grids (lane spatial-4)
 # A query's histogram takes only its nearest distances up to the support's last radius, so the search is
-# x_neighbors/spatial_par.mojo `grid_knn_of` (the graph's grid k-NN, the same `sqdist_diff_cell` values)
+# x_neighbors/spatial_par.mojo `grid_knn_of` (the graph's grid k-NN, the same `sqeuclidean_rows` values)
 # CAPPED at that radius: every point within it is visited, so the k nearest among them, the only ones that
 # reach a bin, are the brute force's. Each cluster has its own grid over the window's box (its cells from its
 # own count, `_rp_grid_dims`), the simulations the K / L batch grids; a cluster whose grid does not pay
@@ -790,7 +790,7 @@ def _rp_lpair(t: Int, g: GA):
     var s = _w(g, W_S)
     var hist = _i(g, R_HIST)
     for j in range(t + 1, hi):
-        var b = _rp_first_above(g, identical_sqrt(sqdist_diff_cell(cxy, cxy, t, j, 2)), False)
+        var b = _rp_first_above(g, identical_sqrt(sqeuclidean_rows(cxy, t * 2, cxy, j * 2, 2)), False)
         if b < s:
             _rp_count(hist, c * s + b)
 
@@ -805,7 +805,7 @@ def _rp_lpair_sim(t: Int, g: GA):
     var s = _w(g, W_S)
     var hist = _i(g, R_SHIST)
     for j in range(i + 1, nobs):
-        var b = _rp_first_above(g, identical_sqrt(sqdist_diff_cell(xy, xy, i, j, 2)), False)
+        var b = _rp_first_above(g, identical_sqrt(sqeuclidean_rows(xy, i * 2, xy, j * 2, 2)), False)
         if b < s:
             _rp_count(hist, rl * s + b)
 
@@ -903,7 +903,7 @@ def _rp_krow_of(g: GA, xy: FP, lo: Int, hi: Int, i: Int, row: FP, bd: FP, at: In
     for j in range(lo, hi):
         if j == i:
             continue
-        var d = identical_sqrt(sqdist_diff_cell(xy, xy, i, j, 2))
+        var d = identical_sqrt(sqeuclidean_rows(xy, i * 2, xy, j * 2, 2))
         var b = _rp_first_above(g, d, False)
         if b < s:
             var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), d)
@@ -1031,7 +1031,7 @@ def _rp_lpair_cells(g: GA, xy: FP, t: Int, jhi: Int, cs: IP, cb: Int, perm: IP, 
                 var j = Int(perm.unsafe_load(p))
                 if j >= jhi:
                     break
-                var bb = _rp_first_above(g, identical_sqrt(sqdist_diff_cell(xy, xy, t, j, 2)), False)
+                var bb = _rp_first_above(g, identical_sqrt(sqeuclidean_rows(xy, t * 2, xy, j * 2, 2)), False)
                 if bb < s:
                     _rp_count(hist, hrow * s + bb)
                 p += 1
@@ -1086,7 +1086,7 @@ def _rp_krow_cells(g: GA, xy: FP, lo: Int, hi: Int, i: Int, row: FP, bd: FP, at:
                 p += 1
                 if j == i:
                     continue
-                var d = identical_sqrt(sqdist_diff_cell(xy, xy, i, j, 2))
+                var d = identical_sqrt(sqeuclidean_rows(xy, i * 2, xy, j * 2, 2))
                 var b = _rp_first_above(g, d, False)
                 if b < s:
                     var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), d)

@@ -34,11 +34,11 @@ through the points. Repeated coordinates are refused.
 
 kNN: the k nearest other points by squared distance ascending, ties to the lower index, the point itself
 excluded: the answer of `x_neighbors/items.mojo knn_sq_item` (the image's exact k-NN body, the same
-`sqdist_diff_cell` statements), found from the grid's rings (lane spatial-3: a point visits rings until the
+`sqeuclidean_rows` statements), found from the grid's rings (lane spatial-3: a point visits rings until the
 k-th distance so far is inside the visited rings, so its candidates are bounded by its neighbourhood, not n;
 the insertion orders candidates by (value, index), so the visiting order cannot change the answer). RADIUS:
 every other point whose distance is at most the radius (the boundary inclusive, as `radius_neighbors`), from
-the grid's rings. Every distance of every source is `core/row_cells.mojo sqdist_diff_cell` (the one
+the grid's rings. Every distance of every source is `neighbors/impl/distance/detail/distance_cells.mojo sqeuclidean_rows` (the one
 by-difference body) and `identical_sqrt`.
 
 THREE DIMENSIONS (lane spatial-3, 2026-11-29). n x 3 coordinates take the same kNN and radius searches over a
@@ -100,7 +100,7 @@ distances are not transformed.
 from std.atomic import Atomic
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul64, identical_sqrt
-from core.row_cells import sqdist_diff_cell
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
 from x_neighbors.items import FP, IP
 from x_neighbors.graph_par import (
     GA, GExec, Lay, LP, FPU, IPU, LPU, GP_SCAN_PART, GP_SCAN_MID, GP_SCAN_FIN, GP_SORT_RUN_ST, GP_SORT_MERGE,
@@ -322,7 +322,7 @@ def _yi(g: GA, t: Int) -> Int64:
 def _dist(g: GA, a: Int, b: Int) -> Float32:
     """The euclidean distance of points a and b: the one by-difference body, then the square root."""
     var xy = _f(g, S_XY)
-    return identical_sqrt(sqdist_diff_cell(xy, xy, a, b, 2))
+    return identical_sqrt(sqeuclidean_rows(xy, a * 2, xy, b * 2, 2))
 
 
 @always_inline
@@ -535,13 +535,13 @@ def _dist_d[D: Int](g: GA, a: Int, b: Int) -> Float32:
         return _dist(g, a, b)
     else:
         var xy = _f(g, S_XY)
-        return identical_sqrt(sqdist_diff_cell(xy, xy, a, b, 3))
+        return identical_sqrt(sqeuclidean_rows(xy, a * 3, xy, b * 3, 3))
 
 
 @always_inline
 def _grid_knn[D: Int](t: Int, g: GA):
     """Point t's k nearest other points into S_KD (squared distances) and S_KI, ascending by (value, index):
-    `knn_sq_item`'s answer (its `sqdist_diff_cell` values; its strict insertion over ascending indices keeps
+    `knn_sq_item`'s answer (its `sqeuclidean_rows` values; its strict insertion over ascending indices keeps
     the k smallest (value, index) pairs in that order), found from the grid's rings: once k are held, a ring
     whose reach passes the k-th distance ends the search (`_stop`), so the candidates are the points of the
     rings around t, not every point. Lane spatial-4: the search itself is `grid_knn_of` (slot-free, the same
@@ -561,7 +561,7 @@ def grid_knn_of[D: Int, CAPPED: Bool = False](
     """The grid k-NN (lane spatial-4: `_grid_knn`'s search without the graph's slots, so the spatial statistics
     share it): query `row` of `xq` (its cell (cx, cy, cz) of a gx x gy x gz grid of side h; cz = 0, gz = 1 in
     2-D) against the points of `xr` listed by cell in perm (cell starts cs[cb ..]), `skip` excluded (-1: none):
-    the k smallest (`sqdist_diff_cell(xq, xr, row, j, D)`, j) pairs ascending into kd / ki[at k ..]. CAPPED: a
+    the k smallest (`sqeuclidean_rows(xq, row * D, xr, j * D, D)`, j) pairs ascending into kd / ki[at k ..]. CAPPED: a
     ring whose reach passes `cap` also ends the search (the caller needs only distances up to cap: every point
     within cap is visited, so the k nearest among them are the first of the slots, the rest +inf or farther)."""
     var inf = bitcast[DType.float32](UInt32(0x7F800000))
@@ -596,7 +596,7 @@ def grid_knn_of[D: Int, CAPPED: Bool = False](
                 var j = Int(perm.unsafe_load(pos))
                 if j == skip:
                     continue
-                var v = sqdist_diff_cell(xq, xr, row, j, D)
+                var v = sqeuclidean_rows(xq, row * D, xr, j * D, D)
                 if not (v < worst or (v == worst and j < wj)):
                     continue
                 var s = k - 1
