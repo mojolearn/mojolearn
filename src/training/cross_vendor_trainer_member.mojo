@@ -1032,6 +1032,88 @@ def cross_trainer_query(address: Int, call: _CallPtr, query: Int) raises:
         raise Error("NotImplementedError: ParallelByteLanguageModelTrainer has no method " + String(query))
 
 
+# ---- the LanguageModelTrainer(devices=) forms (lane w540-p4, NO_DUPLICATES P4: the class
+# ParallelByteLanguageModelTrainer became the base trainer's `devices`; training/byte_parallel_entry.mojo calls these for
+# the LmByte member through training/seam_byte_parallel.mojo). Each writes into the caller's buffers and makes no
+# RESULT field: the LmByte member answers through its own export blocks.
+
+
+def cross_trainer_step_into(address: Int, ids: Int, losses: Int) raises -> Int:
+    """ONE COMMITTED STEP of the base trainer's train_step(ids) with devices: `ids` the int32 rows (logical_shards *
+    batch, length + 1), row-major, read in place; shard k is rows [k * batch, (k + 1) * batch) (contiguous, equal
+    sizes: the session's shape fixes each shard's batch). The session opened, the step, the commit (a refused step
+    rolls back). Each shard's loss is written into the caller's float64 words at `losses` (logical_shards of them), in
+    shard order. Returns the committed step count."""
+    var c = cross_trainer(address)
+    var count = c[].session.logical_shards
+    var cells = c[].session.dims[0] * (c[].session.dims[1] + 1)
+    c[].shard_addresses.clear()
+    for k in range(count):  # small-loop(one shard address per logical shard, refilled in place)
+        c[].shard_addresses.append(ids + k * cells * 4)
+    cross_trainer_open(c)
+    var before = parallel_session_step_begin(c[].session, c[].shard_addresses, c[].losses)
+    try:
+        for k in range(count):  # small-loop(the step's logical shards: one loss each)
+            _F64P(unsafe_from_address=losses)[k] = c[].losses[k]
+    except error:
+        parallel_session_rollback(c[].session, before)
+        raise error^
+    parallel_session_step_commit(c[].session, before)
+    _publish(c)
+    return before + 1
+
+
+def cross_trainer_state_into(address: Int, p: Int, m: Int, v: Int, flags: Int) raises -> List[UInt8]:
+    """The base trainer's state_dict() with devices: THE ONE MODEL's state (rank 0: every replica holds the same model
+    after a committed step; the per-replica form `rank=` of the old class is gone) exported into the caller's buffers
+    (float32[n_total] three times, int32[n_tensors]), the door's finite / nonnegative / binary checks, and the
+    metadata as canonical JSON text (answered)."""
+    var c = cross_trainer(address)
+    var n = c[].session.n_total
+    cross_trainer_open(c)
+    c[].digest_step = -1
+    var targets: List[Int] = [p, m, v, flags]
+    parallel_session_export(c[].session, 0, False, targets)
+    _publish(c)
+    try:
+        parallel_require_finite_f32(p, n)
+        parallel_require_finite_f32(m, n)
+        parallel_require_finite_f32(v, n)
+        parallel_require_nonnegative_f32(v, n)
+        parallel_require_binary_i32(flags, c[].session.n_tensors)
+    except error:
+        raise _classed(error)
+    return byte_state_text(c[].meta, c[].shape, False, 0, 0, 0, 0)
+
+
+def cross_trainer_gradients_into(address: Int, dst: Int) raises:
+    """The base trainer's export_gradients() with devices: THE REDUCED GRADIENT the last committed step applied (the
+    ordered sum of the logical shards' gradients, rank 0; the per-device form `rank=` of the old class is gone) into
+    the caller's float32[n_total] words."""
+    var c = cross_trainer(address)
+    cross_trainer_open(c)
+    c[].digest_step = -1
+    var targets: List[Int] = [dst]
+    parallel_session_export(c[].session, 0, True, targets)
+
+
+def cross_trainer_info(address: Int, which: Int) raises -> Int:
+    """One word of the trainer: 0 logical_shards, 1 the batch of one shard, 2 the committed step, 3 n_total, 4 the
+    schedule, 5 whether the session is closed or lost (1)."""
+    var c = cross_trainer(address)
+    if which == 0:
+        return c[].session.logical_shards
+    if which == 1:
+        return c[].session.dims[0]
+    if which == 2:
+        return c[].session.completed
+    if which == 3:
+        return c[].session.n_total
+    if which == 4:
+        return c[].session.schedule
+    return 1 if (c[].session.closed or c[].session.lost) else 0
+
+
 def cross_trainer_scalars(address: Int, mut words: List[Float64], open_fold: Bool) raises:
     """MEMBER_BLOCK_SCALARS (module note); word 6 (has_device_fold) opens the session as the door's property does,
     only when `open_fold` (the export of that attribute)."""
