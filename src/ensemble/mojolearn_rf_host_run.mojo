@@ -281,7 +281,6 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
     p: RfHostParams,
     weights: List[Float32],
     tree_start: Int,
-    retain_importance: Bool = False,
     min_weight_leaf: Float32 = Float32(0),
     weight_max: Float64 = 0,
 ) raises -> RfHostForest:
@@ -293,8 +292,8 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
         var y = read_i32(y_address, n_rows)
         forest = rf_host_fit(
             x^, y, List[Float32](), n_rows, n_cols, n_classes, True, p,
-            Float32(1.0), tree_start, weights, retain_importance,
-            min_weight_leaf, notices_to_stderr=False,
+            Float32(1.0), tree_start, weights,
+            min_weight_leaf=min_weight_leaf, notices_to_stderr=False,
         )
     else:
         var y = read_f32(y_address, n_rows)
@@ -307,7 +306,7 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
         _ = len(weights)
         forest = rf_host_fit(
             x^, List[Int32](), y, n_rows, n_cols, 1, False, p, scale,
-            tree_start, weights, retain_importance=retain_importance,
+            tree_start, weights,
             min_weight_leaf=min_weight_leaf, notices_to_stderr=False,
         )
     return forest^
@@ -502,8 +501,9 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
     # the codes stay at `params.y` (the caller's buffer, alive for this call): every tree reads them by index
     var forest = rf_host_fit[True](
         x^, labels, List[Float32](), n_fit, n_cols, n_outputs * stride, True, p,
-        Float32(1.0), params.tree_start, weights, params.importance != 0,
-        mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_stride=stride, mo_codes=params.y, mo_rows=n_rows,
+        Float32(1.0), params.tree_start, weights,
+        min_weight_leaf=mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_stride=stride, mo_codes=params.y,
+        mo_rows=n_rows,
     )
     if params.oob != 0:
         # lane trees-multi2: the multi-output out-of-bag outputs (ensemble/host/oob.mojo `rf_host_oob_multi`, the
@@ -575,8 +575,8 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
     var mwl = _apply_min_weight_fraction(p, _min_weight_fraction(params), weights, n_fit)
     var forest = rf_host_fit[False, True](
         x^, labels, List[Float32](), n_fit, n_cols, n_outputs, False, p,
-        Float32(1.0), params.tree_start, weights, params.importance != 0,
-        mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_codes=params.y, mo_rows=n_rows,
+        Float32(1.0), params.tree_start, weights,
+        min_weight_leaf=mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_codes=params.y, mo_rows=n_rows,
         mo_scales=scales,
     )
     if params.oob != 0:
@@ -663,8 +663,8 @@ def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) rais
     var mwl = _apply_min_weight_fraction(p, _min_weight_fraction(params), weights, n_fit)
     var forest: RfHostForest
     forest = _rf_fit_colmajor[CLASSIFIER](
-        x^, y_fit, n_fit, n_cols, n_classes, p, weights, tree_start, importance_addr != 0,
-        mwl, weight_max,
+        x^, y_fit, n_fit, n_cols, n_classes, p, weights, tree_start,
+        min_weight_leaf=mwl, weight_max=weight_max,
     )
     if oob_addr != 0:
         rf_host_oob[CLASSIFIER](forest,p,f32_ptr(x_address),y_address,weights,n_rows,n_cols,oob_addr,oob_score_addr)

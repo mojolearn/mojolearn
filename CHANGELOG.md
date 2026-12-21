@@ -4,7 +4,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
-### Iteration histories
+### Tree importances
+
+- Every fitted `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and
+  decision tree serves `feature_importances_` on the CPU as on the GPU (a CPU fit that was not asked for importances
+  at fit time stopped the model's export). Each tree in `estimators_` serves its own `feature_importances_` (its
+  normalized vector, as scikit-learn's), and a saved model keeps them.
+- The importances are computed by one body on every device: the same bits on the CPU and every GPU.
 
 - **`store_history=True`** on `LogisticRegression`, `QNRegressor`, `LinearSVC`, `LinearSVR`, the six SGD estimators,
   `KMeans`, `MiniBatchKMeans`, `BisectingKMeans`, `TSNE`, `NMF`, `FastICA`, `LatentDirichletAllocation`, `MDS`,

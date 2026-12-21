@@ -3353,10 +3353,17 @@ def _cw_built(plan: MemberPlan, classes: Int) -> Bool:
     return at >= 1 and len(plan.fit_options) > at and plan.fit_options[at] == Float64(classes)
 
 
-def _expand(slot: _SlotPtr, units: Int):
+def _expand(slot: _SlotPtr, units: Int) raises:
     """A unit kind: one copy of the base plan and mask per unit (module
     note, THE UNIT KINDS); unit u's own plan when the admission gave one
     per unit (THE OUTPUT PLANS of a public MultiOutputClassifier fit)."""
+    # (lane w610) a state whose NEW kept no base plan is refused in words here, once per fit or import, never indexed
+    # past the end of its empty lists. (lane w610a) Reachable only by a state NEW returned early for: a plan the door
+    # refused first (its FIT and its nested IMPORT raise the door's words before they get here) or a ridge-only
+    # MultiOutputRegressor plan (its FIT is the one-program Ridge; only a model file naming nested units reaches here)
+    if units > 0 and (len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1):
+        raise Error("RuntimeError: mojolearn: this " + _name(slot[].kind) + " holds no base estimator plan for its "
+                    + String(units) + " fitted copies")
     var own = slot[].kind == META_MULTI_CLASSIFIER and len(slot[].base_plans) == units and units > 1
     slot[].plans = List[MemberPlan](capacity=units)
     slot[].masks = List[Int](capacity=units)
@@ -5265,7 +5272,9 @@ def _ada_import_round(base: MemberPlan, forest: EntryRef, handle: Int, d: Int, k
         _ = member_call(base.member, MEMBER_OP_IMPORT, call)
         # (lane w520-s4a) the round's own feature_importances_, folded once from its split gains (one pass over its
         # nodes, at the import) and imported with it
-        var round_imp = forest_importances_from_gains(offsets, left, colid, node_counts, gains, sizes.trees, d)
+        var round_trees = List[Float32]()  # (lane w610a) not asked for: a round's one tree's vector is its own
+        var round_imp = forest_importances_from_gains(offsets, left, colid, node_counts, gains, sizes.trees, d,
+                                                      round_trees, False)
         call.block = MEMBER_BLOCK_FEATURE_IMPORTANCES
         call.flags = 0
         call.x = MemberMatrix(Int(round_imp.unsafe_ptr()), 1, len(round_imp), MEMBER_F32)
@@ -11798,6 +11807,12 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                          or (slot[].kind == META_ECOC and count == 0))
         if not none_held and (wrong or call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
             raise Error("member ABI: a meta member imports one int64 state handle per member")
+        if _refused_first(slot):
+            # (lane w610a) a state NEW made on a plan the door refused first holds no base plan and no member (its NEW
+            # returns before them): a model file whose saved settings the admission refuses again raises the door's
+            # own words here, as that state's FIT would, before any nested state is taken (was a segfault in
+            # `_expand`, which indexed the empty base plans: parity_a_members_check_suite at f3d45a9a58)
+            raise Error(slot[].refusal.copy())
         _drop_states(slot)
         if unit:
             _expand(slot, count)
