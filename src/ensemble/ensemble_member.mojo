@@ -1633,6 +1633,9 @@ def meta_plan_bag_params(handle: Int, var params: List[List[Float64]]) raises:
 #: `rfe_door_at` (audit-p3-e1d): where the RFE kind's FIT raises the admission's kept words.
 comptime META_RFE_DOOR_COUNTS = 1   # after X, before n_features_to_select is resolved (int()'s words)
 comptime META_RFE_DOOR_STEP = 2     # after step's check (the estimator's admission words)
+#: lane w550-a2a: raised by the read of a fitted mask (transform, inverse_transform, get_support, threshold_), never
+#: by FIT: SelectFromModel's threshold string `_calculate_threshold` refuses (scikit-learn's fit does not read it)
+comptime META_RFE_DOOR_MASK = 3
 
 
 def meta_plan_rfe_door(handle: Int, var door: String, at: Int, var weights: String) raises:
@@ -7868,6 +7871,8 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     final estimator's own call on them (`self.estimator_.<op>(self.transform(X)[, y])`); transform writes
     the block. The caller's dst, y, weights and flags are the final call's."""
     _fitted(slot)
+    if slot[].rfe_door_at == META_RFE_DOOR_MASK:
+        raise Error(slot[].rfe_door.copy())  # lane w550-a2a: the mask's read raises (META_RFE_DOOR_MASK)
     if operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
         # get_support (lane lack-a2): RFE_QUERY_SUPPORT reads no X; its RESULT is the export block the method names
         # (META_BLOCK_RFE_MASK, or META_BLOCK_RFE_INDICES for indices=True), so the query only checks the fit (above)
@@ -9800,6 +9805,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].rfe_words.unsafe_ptr()), 1, len(slot[].rfe_words), MEMBER_F64)
     elif block == META_BLOCK_RFE_TAIL and _rfe_kind(slot[].kind) and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # lane w550-a2: the selector's fitted tail (threshold_, RFECV's table, n_features_to_select_), by name only
+        if slot[].rfe_door_at == META_RFE_DOOR_MASK:
+            raise Error(slot[].rfe_door.copy())  # threshold_ reads the refused threshold (lane w550-a2a)
         var held = len(slot[].rfe_tail)
         call[].dst = MemberMatrix(Int(slot[].rfe_tail.unsafe_ptr()), 1 if held > 0 else 0, held, MEMBER_F64)
     elif block == META_BLOCK_RFE_SUPPORT and _rfe_kind(slot[].kind):

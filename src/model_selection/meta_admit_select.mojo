@@ -91,7 +91,7 @@ from ensemble.ensemble_member import (
     META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_BLOCK_FORWARD, META_LEAF_IMPORTANCE_WORD, meta_plan_rfe,
     meta_plan_leaf_importances, meta_plan_refuse, META_RFE_WORDS,
     # SHARED NEED 7 of audit-p3-e1d (core/ensemble_member.mojo, E0's file): applied with this lane's merge
-    meta_plan_rfe_door, META_RFE_DOOR_COUNTS, META_RFE_DOOR_STEP,
+    meta_plan_rfe_door, META_RFE_DOOR_COUNTS, META_RFE_DOOR_STEP, META_RFE_DOOR_MASK,
 )
 # lane seams (2026-12-10): the IterativeImputer owner's NEW words from core and its entry through the prep stack's seam
 # (x_prep/seam_iterimp_owner.mojo: the entry itself in the single library), not the owner's module (rule b)
@@ -533,15 +533,23 @@ def meta_admit_selector_over(e: SchemaEstimator, keys: List[String], values: Lis
             door_at = META_RFE_DOOR_COUNTS
     var tail = List[Float64]()
     if mode != RFE_MODE_RFE:
+        var late = String("")
         try:
-            tail = _selector_tail(e, keys, values, clone, mode)
+            tail = _selector_tail(e, keys, values, clone, mode, late)
         except error:
-            # the selector's own refusal (a threshold string scikit-learn's transform refuses), raised by FIT
+            # the selector's own refusal of a parameter value (scikit-learn's `_parameter_constraints`, checked by its
+            # fit), raised by FIT
             if door_at == 0:
                 door = String(error)
                 door_at = META_RFE_DOOR_COUNTS
             tail = List[Float64](length=6, fill=0.0)
             tail[0] = Float64(mode)
+        if late.byte_length() > 0 and door_at == 0:
+            # a threshold string `_calculate_threshold` refuses: scikit-learn's fit succeeds and the read of the mask
+            # raises (transform, inverse_transform, get_support, threshold_): ensemble/ensemble_member.mojo
+            # META_RFE_DOOR_MASK
+            door = late^
+            door_at = META_RFE_DOOR_MASK
     return _admit_rfe_with(clone^, getter, door^, door_at, words^, nested, tail^, carriers^)
 
 
@@ -624,7 +632,7 @@ def _threshold_words(text: String, mut words: List[Float64]) raises:
 
 
 def _selector_tail(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], clone: MetaNested,
-                   mode: Int) raises -> List[Float64]:
+                   mode: Int, mut late: String) raises -> List[Float64]:
     """The selector's tail words (ensemble/ensemble_member.mojo META_RFE_P0 note) from its checked named values (the
     schema's stages refused every value of a wrong type or range in scikit-learn's words): SelectFromModel's threshold
     (None resolved by the estimator: `_l1_default`), norm_order and max_features (prefit=True refused in words: the
@@ -645,7 +653,11 @@ def _selector_tail(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             else:
                 words[0] = Float64(SELECT_THRESHOLD_MEAN)
         elif t.kind == SCHEMA_VALUE_TEXT:
-            _threshold_words(t.text, words)
+            try:
+                _threshold_words(t.text, words)
+            except error:
+                late = String(error)  # raised where scikit-learn reads the mask, not by the fit (the caller)
+                words = [Float64(SELECT_THRESHOLD_NUMBER), 1.0, 0.0]
         else:
             words[2] = _number(t, 0.0)
         for i in range(3):  # small-loop(the threshold's three words)
