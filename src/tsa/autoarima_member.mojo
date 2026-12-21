@@ -67,7 +67,7 @@ from core.member_store import MemberStore, MEMBER_STORE_GONE
 from tsa.auto_arima_search import (
     AutoArimaSearch, AUTOARIMA_ORDER_WIDTH, AUTOARIMA_SEARCH_MAXITER, AUTOARIMA_FIT_MAXITER,
     autoarima_arima_member, autoarima_default_options, autoarima_options, autoarima_search_run, autoarima_fit_run,
-    autoarima_predict_run, autoarima_free_models,
+    autoarima_predict_run, autoarima_free_models, AUTOARIMA_TRACE_WIDTH,
 )
 # lane doors-data P8: the LOAD rebuilds the groups and the chosen models' ARIMA states
 from tsa.auto_arima_search import AutoArimaGroup, AutoArimaBlock, _arima_new
@@ -100,13 +100,18 @@ comptime _ARIMA_SCALAR_WORDS = 5                         # tsa/forecast_member.m
 comptime _BLOCK_GROUPS = MEMBER_BLOCK_FAMILY + 6
 comptime _BLOCK_FITTED = MEMBER_BLOCK_FAMILY + 7
 comptime _BLOCKS_BY_INDEX = 7
+# task T17 (2026-12-22), by name only (its own range): trace_, the criterion of every candidate a search with
+# trace=True evaluated (float64 rows x AUTOARIMA_TRACE_WIDTH: series, p, d, q, P, D, Q, s, k, criterion); refused in
+# words after a search without it. Not part of the save walk (a loaded model has no trace_, as a search without it).
+comptime _BLOCK_TRACE = MEMBER_BLOCK_FAMILY + 30
 # the search's option words (module note THE C FORMS)
 comptime _OPT_IC = 0
 comptime _OPT_MAXITER = 1
 comptime _OPT_S = 2
 comptime _OPT_S_GIVEN = 3
 comptime _OPT_ORDERS = 4  # D, d, p, q, P, Q, fit_intercept: three words each from here
-comptime _OPT_WORDS = 25  # the tails follow
+comptime _OPT_TRACE = 25  # task T17: pmdarima's trace (core/schema/forecast_x.json search "trace", option 25)
+comptime _OPT_WORDS = 26  # the tails follow (task T17: was 25, before the trace word)
 comptime _FORM_VALUE = 1
 comptime _FORM_LIST = 2
 comptime _FORM_AUTO = 3
@@ -157,7 +162,8 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
 # together.
 # V1 (lane P3-N-AUTOARIMA): the first layout (THE RULE, core/shared_slot.mojo: a layout change bumps the name and
 # version). V2 (rt4r2-walk): model_words. V3 (lane doors-data P8): io_groups, io_fitted.
-comptime _STORE = MemberStore[AutoArimaSlot, "MojolearnAutoArimaMemberStoreV4", 4, "AutoARIMA", _CHUNK, _INDEX_SPAN]
+# V5 (task T17, 2026-12-22): the held AutoArimaSearch gained `trace` (the candidates' criteria of search(trace=True)).
+comptime _STORE = MemberStore[AutoArimaSlot, "MojolearnAutoArimaMemberStoreV5", 5, "AutoARIMA", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[AutoArimaSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -305,6 +311,8 @@ def _search(slot: _SlotP, call: _CallP) raises:
     var seasonal_d_refused = count > 0 and Int(_option(call, _OPT_ORDERS)) == _FORM_REFUSED
     var opts = autoarima_options(ic, maxiter, s_given, s, raw_seasonal_d, raw_d, raw_p, raw_q, raw_seasonal_p,
                                  raw_seasonal_q, auto_k, raw_k, seasonal_d_refused)
+    # task T17: trace=True keeps every candidate's criterion (trace_); read once per search
+    opts.trace = count > 0 and _option(call, _OPT_TRACE) != 0.0
     _endog(call)  # after the option rules, where the door reads endog (autoarima_search_pyapi_door.mojo:177-180)
     var found =autoarima_search_run(call[].route, autoarima_arima_member(), call[].y.data, call[].y.rows,
                                      call[].y.cols, opts)
@@ -414,6 +422,8 @@ def _attribute_name(block: Int) -> String:
         return "ic_"
     if block == _BLOCK_MODELS:
         return "models"
+    if block == _BLOCK_TRACE:
+        return "trace_"
     return ""
 
 
@@ -585,6 +595,7 @@ def _import_done(slot: _SlotP, call: _CallP) raises:
     slot[].search.n_obs = Int(slot[].scalars[2])
     slot[].search.maxiter = Int(slot[].scalars[6])
     slot[].search.blocks = List[AutoArimaBlock]()  # a refit after a load fits afresh (no search block to adopt)
+    slot[].search.trace = List[Float64]()  # task T17: a loaded model has no trace_ (the save walk does not carry it)
     var built = List[AutoArimaGroup]()
     var at = 0
     for g in range(groups):  # driver-loop: over the chosen models (model structure)
@@ -723,6 +734,13 @@ def _export(slot: _SlotP, call: _CallP) raises:
                                   MEMBER_I64)
     elif block == _BLOCK_IC:
         call[].dst = MemberMatrix(Int(slot[].search.ic.unsafe_ptr()), slot[].search.batch, 1, MEMBER_F64)
+    elif block == _BLOCK_TRACE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # task T17: the candidates' criteria of a search with trace=True (`AutoArimaSearch.trace`)
+        if len(slot[].search.trace) == 0:
+            raise Error("AttributeError: 'AutoARIMA' object has no attribute 'trace_'; call search(..., trace=True) "
+                + "to keep every candidate's criterion")
+        call[].dst = MemberMatrix(Int(slot[].search.trace.unsafe_ptr()),
+                                  len(slot[].search.trace) // AUTOARIMA_TRACE_WIDTH, AUTOARIMA_TRACE_WIDTH, MEMBER_F64)
     elif block == _BLOCK_MODEL_WORDS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         if not slot[].fitted or len(slot[].handles) != len(slot[].search.groups):
             raise Error(_no_attribute("models_state_"))
