@@ -586,7 +586,7 @@ def _ct_cell[MODE: Int](t: Int, f: FP, q: IP):
             o = add(o, mag)
         elif diff < Float32(0):
             o = sub(o, mag)
-    var term: Float32
+    var term = Float32(0)
     comptime if MODE == SM_CT_PEARSON:
         term = chi2_cell(o, e)
     elif MODE == SM_CT_LOG:

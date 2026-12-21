@@ -1122,7 +1122,7 @@ def _kendall_one(arena: Int, rec: Int, c: Int, omit: Bool, method: Int, variant:
         _put(o_corr, c, D64_NAN)
         return
     var cmd = tot - xt - yt + nt - 2 * dis
-    var tau: D64
+    var tau = D64_NAN
     if variant == 0:
         tau = ddiv(ddiv(dfrom_int(cmd), dsqrt(dfrom_int(tot - xt))), dsqrt(dfrom_int(tot - yt)))
     else:
@@ -1136,7 +1136,7 @@ def _kendall_one(arena: Int, rec: Int, c: Int, omit: Bool, method: Int, variant:
     var exact = method == _KT_EXACT
     if method != _KT_EXACT and method != _KT_ASYMPTOTIC:
         exact = xt == 0 and yt == 0 and (size <= 33 or min(dis, tot - dis) <= 1)
-    var p: D64
+    var p = D64_NAN
     if exact:
         p = _kendall_p_exact(size, tot - dis, alt)
     else:
