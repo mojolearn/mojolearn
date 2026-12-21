@@ -642,7 +642,12 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     # iteration] an iteration; the inner fit adds the rows through the address `_inner_fit` hands it
     slot[].history.clear()
     if kind != GRAPH_KIND_PAGA and history_asked(call, _FIT_OPTION_HISTORY):
-        slot[].history.begin(1 if kind == GRAPH_KIND_PAGERANK else 2, 64)
+        # room once: PageRank's rows are at most its max_iter; Louvain's levels and Leiden's iterations have no cap
+        # word (Leiden's n_iterations may be -1), so 64 rows are reserved and a longer fit grows the table
+        if kind == GRAPH_KIND_PAGERANK:
+            slot[].history.begin(1, Int(slot[].words[GRAPH_PR_MAX_ITER]))
+        else:
+            slot[].history.begin(2, 64)
     try:
         if kind == GRAPH_KIND_PAGERANK:
             _pr_fit(slot, call)
