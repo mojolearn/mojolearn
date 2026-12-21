@@ -63,7 +63,7 @@
   {"name": "text_count_vectorizer_generic", "fixture": "lane w612a: the generic conformance cases conformance_skip own_smoke drops (core/schema/feature_extraction_text.json), each judged here through the class's own fit over documents: the unknown fit keyword in scikit-learn's TypeError words, two equal fits giving one digest",
    "estimator": "CountVectorizer", "construct": [],
    "calls": [
-     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "value": 1}], "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}], "refusal": {"text": "TypeError: CountVectorizer.fit() got an unexpected keyword argument 'bogus'"}},
+     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "integer": 1}], "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}], "refusal": {"text": "TypeError: CountVectorizer.fit() got an unexpected keyword argument 'bogus'"}},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}]},
      {"digest": true, "as": "$d0"},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}]},
@@ -81,7 +81,7 @@
   {"name": "text_tfidf_vectorizer_generic", "fixture": "lane w612a: the generic cases own_smoke drops, judged through the class's own fit",
    "estimator": "TfidfVectorizer", "construct": [],
    "calls": [
-     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "value": 1}], "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}], "refusal": {"text": "TypeError: TfidfVectorizer.fit() got an unexpected keyword argument 'bogus'"}},
+     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "integer": 1}], "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}], "refusal": {"text": "TypeError: TfidfVectorizer.fit() got an unexpected keyword argument 'bogus'"}},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}]},
      {"digest": true, "as": "$d0"},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}]},
@@ -99,7 +99,7 @@
   {"name": "text_hashing_vectorizer_generic", "fixture": "lane w612a: the generic cases own_smoke drops, judged through the class's own fit",
    "estimator": "HashingVectorizer", "construct": [],
    "calls": [
-     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "value": 1}], "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 7]}], "refusal": {"text": "TypeError: HashingVectorizer.fit() got an unexpected keyword argument 'bogus'"}},
+     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "integer": 1}], "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 7]}], "refusal": {"text": "TypeError: HashingVectorizer.fit() got an unexpected keyword argument 'bogus'"}},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 7]}]},
      {"digest": true, "as": "$d0"},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 7]}]},
@@ -117,7 +117,7 @@
   {"name": "text_tfidf_transformer_generic", "fixture": "lane w612a: the generic cases own_smoke drops, judged through the class's own fit",
    "estimator": "TfidfTransformer", "construct": [],
    "calls": [
-     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "value": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}], "refusal": {"text": "TypeError: TfidfTransformer.fit() got an unexpected keyword argument 'bogus'"}},
+     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "integer": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}], "refusal": {"text": "TypeError: TfidfTransformer.fit() got an unexpected keyword argument 'bogus'"}},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}]},
      {"digest": true, "as": "$d0"},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}]},
@@ -135,7 +135,7 @@
   {"name": "text_feature_hasher_generic", "fixture": "lane w612a: the generic cases own_smoke drops, judged through the class's own fit (FeatureHasher's fit takes no data: requires_fit false)",
    "estimator": "FeatureHasher", "construct": [],
    "calls": [
-     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "value": 1}], "refusal": {"text": "TypeError: FeatureHasher.fit() got an unexpected keyword argument 'bogus'"}},
+     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "integer": 1}], "refusal": {"text": "TypeError: FeatureHasher.fit() got an unexpected keyword argument 'bogus'"}},
      {"method": "fit"},
      {"digest": true, "as": "$d0"},
      {"method": "fit"},

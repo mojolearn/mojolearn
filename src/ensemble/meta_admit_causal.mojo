@@ -46,7 +46,7 @@ Serial by nature.
 """
 from core.seed_u64 import seed_word_of
 # lane w612: penalty='deprecated' resolved by the LogisticRegression member's own rule
-from glm.logistic_schema import logistic_schema_penalty, LOGISTIC_SCHEMA_PENALTY_FROM_RATIO
+from core.logistic_penalty_rule import logistic_schema_penalty, LOGISTIC_SCHEMA_PENALTY_FROM_RATIO
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_CAN_FIT,
     MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,

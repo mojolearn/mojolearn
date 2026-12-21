@@ -72,7 +72,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_cache import schema_estimator_ref
 # lane w612a: LogisticRegression's own penalty rule for its default penalty='deprecated'
-from glm.logistic_schema import logistic_schema_penalty, LOGISTIC_SCHEMA_PENALTY_FROM_RATIO
+from core.logistic_penalty_rule import logistic_schema_penalty, LOGISTIC_SCHEMA_PENALTY_FROM_RATIO
 from core.member_schema_run import SchemaAttributeRead, schema_attribute_find, schema_attribute_read
 from core.member_state_entry import MemberStatePtr, member_state_find
 from core.result_store import ResultArray
