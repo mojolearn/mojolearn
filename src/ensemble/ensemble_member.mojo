@@ -8123,7 +8123,7 @@ def _fit_ecoc(slot: _SlotPtr, call: _CallPtr) raises:
     var k = call[].classes
     var n = call[].x.rows
     var size = slot[].words[ECOC_CODE_SIZE]
-    var m = Int(Float64(k) * size)
+    var m = Int(identical_mul64(Float64(k), size))  # int(n_classes * code_size), the product pinned (it decides m)
     if m < 1:
         raise Error("ValueError: OutputCodeClassifier fits int(n_classes * code_size) estimators, and "
                     + String(k) + " classes with code_size=" + String(size) + " give none")
