@@ -784,9 +784,22 @@ comptime RS_MVN_RAISE = 1
 comptime RS_MVN_IGNORE = 2
 comptime RS_MVN_EIGH = 1
 comptime RS_MVN_CHOLESKY = 2
-#: choice's option words: a @0, size 4 / 5, replace 6, p @7 (form 7, count 8, cols 9), axis 10, shuffle 11
+#: choice's option words: a @0, size 4 / 5, replace 6, p @7 (form 7, count 8, cols 9), axis 10, shuffle 11, a's rank
+#: 12 and element type 13, p's rank 14 and element type 15
 comptime RS_O_CHOICE_REPLACE = 6
 comptime RS_O_CHOICE_AXIS = 10
+comptime RS_O_CHOICE_RANK_A = 12
+comptime RS_O_CHOICE_DTYPE_A = 13
+comptime RS_O_CHOICE_RANK_P = 14
+comptime RS_O_CHOICE_DTYPE_P = 15
+#: the rank words of the array keywords (lane w560-array-params; core/schema/randstream.json "rank_word", after each
+#: method's other words): beta / binomial / lognormal's first and second parameter 10 and 11; poisson / standard_t /
+#: dirichlet's one parameter 6; multivariate_normal's mean 13 and cov 14
+comptime RS_O_RANK_A = 10
+comptime RS_O_RANK_B = 11
+comptime RS_O_RANK_ONE = 6
+comptime RS_O_MVN_RANK_MEAN = 13
+comptime RS_O_MVN_RANK_COV = 14
 #: float32 resolution floor of the positive-semidefinite test (module note at `_mvn_factor`): 64 ulps of the largest
 #: covariance entry
 comptime RS_MVN_ULPS = Float32(64.0 * 1.1920928955078125e-07)
@@ -1079,10 +1092,10 @@ def _beta(slot: _SlotPtr, call: _CallPtr) raises:
     """beta(a, b, size=None): NumPy's CONS_POSITIVE on a, then b."""
     var who = String("RandomStream.beta")
     var o = _begin(slot, call, who, "a")
-    var counts: List[Int] = [2, 6, 9]
+    var counts: List[Int] = [2, RS_O_RANK_A, 6, RS_O_RANK_B, 9]
     var tail = _Tail(o, counts)
-    var a = _arg(o, tail, 0, False, 0.0, who, "a")
-    var b = _arg(o, tail, 4, False, 0.0, who, "b")
+    var a = _arg(o, tail, 0, False, 0.0, who, "a", RS_O_RANK_A)
+    var b = _arg(o, tail, 4, False, 0.0, who, "b", RS_O_RANK_B)
     var dims = List[Int]()
     var sized = _tail_dims(o, tail, 8, 9, dims)
     rs_check_positive(a, "a")
@@ -1098,6 +1111,8 @@ def _beta(slot: _SlotPtr, call: _CallPtr) raises:
     q.c1 = _gamma_consts_of(b32, False)
     _params(q, 0, a32^, a)
     _params(q, 1, b32^, b)
+    if _wide(a, b):
+        _widen(q, shape, n, a, b)
     _float_out(slot, q, shape, n)
 
 
@@ -1105,10 +1120,10 @@ def _binomial(slot: _SlotPtr, call: _CallPtr) raises:
     """binomial(n, p, size=None): NumPy's order, p (CONS_BOUNDED_0_1) before n (CONS_NON_NEGATIVE)."""
     var who = String("RandomStream.binomial")
     var o = _begin(slot, call, who, "n")
-    var counts: List[Int] = [2, 6, 9]
+    var counts: List[Int] = [2, RS_O_RANK_A, 6, RS_O_RANK_B, 9]
     var tail = _Tail(o, counts)
-    var na = _arg(o, tail, 0, False, 0.0, who, "n")
-    var pa = _arg(o, tail, 4, False, 0.0, who, "p")
+    var na = _arg(o, tail, 0, False, 0.0, who, "n", RS_O_RANK_A)
+    var pa = _arg(o, tail, 4, False, 0.0, who, "p", RS_O_RANK_B)
     var dims = List[Int]()
     var sized = _tail_dims(o, tail, 8, 9, dims)
     rs_check_unit_interval(pa, "p", na.scalar() and pa.scalar())
@@ -1121,6 +1136,8 @@ def _binomial(slot: _SlotPtr, call: _CallPtr) raises:
     _bcast_words(q, shape)
     _params(q, 0, n32^, na)
     _params(q, 1, p32^, pa)
+    if _wide(na, pa):
+        _widen(q, shape, n, na, pa)
     _int_out(slot, q, shape, n)
 
 
@@ -1129,9 +1146,9 @@ def _poisson(slot: _SlotPtr, call: _CallPtr) raises:
     var who = String("RandomStream.poisson")
     var o = _options(call)
     rs_check_stream_state(slot[].stream, slot[].counter, who)
-    var counts: List[Int] = [2, 5]
+    var counts: List[Int] = [2, RS_O_RANK_ONE, 5]
     var tail = _Tail(o, counts)
-    var lam = _arg(o, tail, 0, True, 1.0, who, "lam")
+    var lam = _arg(o, tail, 0, True, 1.0, who, "lam", RS_O_RANK_ONE)
     var dims = List[Int]()
     var sized = _tail_dims(o, tail, 4, 5, dims)
     rs_check_lam(lam, who)
@@ -1143,6 +1160,8 @@ def _poisson(slot: _SlotPtr, call: _CallPtr) raises:
     _bcast_words(q, shape)
     q.c0 = _poisson_consts_of(l32)
     _params(q, 0, l32^, lam)
+    if lam.rank >= 3:
+        _widen(q, shape, n, lam, rs_scalar_arg(0.0))
     _int_out(slot, q, shape, n)
 
 
@@ -1150,9 +1169,9 @@ def _standard_t(slot: _SlotPtr, call: _CallPtr) raises:
     """standard_t(df, size=None): CONS_POSITIVE `df <= 0`."""
     var who = String("RandomStream.standard_t")
     var o = _begin(slot, call, who, "df")
-    var counts: List[Int] = [2, 5]
+    var counts: List[Int] = [2, RS_O_RANK_ONE, 5]
     var tail = _Tail(o, counts)
-    var df = _arg(o, tail, 0, False, 0.0, who, "df")
+    var df = _arg(o, tail, 0, False, 0.0, who, "df", RS_O_RANK_ONE)
     var dims = List[Int]()
     var sized = _tail_dims(o, tail, 4, 5, dims)
     rs_check_positive(df, "df")
@@ -1164,6 +1183,8 @@ def _standard_t(slot: _SlotPtr, call: _CallPtr) raises:
     _bcast_words(q, shape)
     q.c0 = _gamma_consts_of(d32, True)
     _params(q, 0, d32^, df)
+    if df.rank >= 3:
+        _widen(q, shape, n, df, rs_scalar_arg(0.0))
     _float_out(slot, q, shape, n)
 
 
@@ -1172,10 +1193,10 @@ def _lognormal(slot: _SlotPtr, call: _CallPtr) raises:
     var who = String("RandomStream.lognormal")
     var o = _options(call)
     rs_check_stream_state(slot[].stream, slot[].counter, who)
-    var counts: List[Int] = [2, 6, 9]
+    var counts: List[Int] = [2, RS_O_RANK_A, 6, RS_O_RANK_B, 9]
     var tail = _Tail(o, counts)
-    var mean = _arg(o, tail, 0, True, 0.0, who, "mean")
-    var sigma = _arg(o, tail, 4, True, 1.0, who, "sigma")
+    var mean = _arg(o, tail, 0, True, 0.0, who, "mean", RS_O_RANK_A)
+    var sigma = _arg(o, tail, 4, True, 1.0, who, "sigma", RS_O_RANK_B)
     var dims = List[Int]()
     var sized = _tail_dims(o, tail, 8, 9, dims)
     rs_check_non_negative(sigma, "sigma")
@@ -1188,6 +1209,8 @@ def _lognormal(slot: _SlotPtr, call: _CallPtr) raises:
     _bcast_words(q, shape)
     _params(q, 0, m32^, mean)
     _params(q, 1, s32^, sigma)
+    if _wide(mean, sigma):
+        _widen(q, shape, n, mean, sigma)
     _float_out(slot, q, shape, n)
 
 
@@ -1195,9 +1218,9 @@ def _dirichlet(slot: _SlotPtr, call: _CallPtr) raises:
     """dirichlet(alpha, size=None): alpha one-dimensional and non-negative; the answer size + (k,)."""
     var who = String("RandomStream.dirichlet")
     var o = _begin(slot, call, who, "alpha")
-    var counts: List[Int] = [2, 5]
+    var counts: List[Int] = [2, RS_O_RANK_ONE, 5]
     var tail = _Tail(o, counts)
-    var alpha = _arg(o, tail, 0, False, 0.0, who, "alpha")
+    var alpha = _arg(o, tail, 0, False, 0.0, who, "alpha", RS_O_RANK_ONE)
     var dims = List[Int]()
     var sized = _tail_dims(o, tail, 4, 5, dims)
     var a32 = rs_check_dirichlet_alpha(alpha, who)
@@ -1318,10 +1341,10 @@ def _multivariate_normal(slot: _SlotPtr, call: _CallPtr) raises:
     and words, the factor once (`_mvn_factor`), the answer size + (k,)."""
     var who = String("RandomStream.multivariate_normal")
     var o = _begin(slot, call, who, "mean")
-    var counts: List[Int] = [2, 6, 9]
+    var counts: List[Int] = [2, RS_O_MVN_RANK_MEAN, 6, RS_O_MVN_RANK_COV, 9]
     var tail = _Tail(o, counts)
-    var mean = _arg(o, tail, 0, False, 0.0, who, "mean")
-    var cov = _arg(o, tail, 4, False, 0.0, who, "cov")
+    var mean = _arg(o, tail, 0, False, 0.0, who, "mean", RS_O_MVN_RANK_MEAN)
+    var cov = _arg(o, tail, 4, False, 0.0, who, "cov", RS_O_MVN_RANK_COV)
     var dims = List[Int]()
     var sized = _tail_dims(o, tail, 8, 9, dims)
     var check = Int(o.word(RS_O_MVN_CHECK, 0.0))
