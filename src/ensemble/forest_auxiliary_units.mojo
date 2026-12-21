@@ -6,15 +6,16 @@ Outputs are row-major. A zero output address requests no allocation/write.
 """
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div
+
+comptime AuxI32 = MutPointer[Int32, MutAnyOrigin]
+comptime AuxF32 = MutPointer[Float32, MutAnyOrigin]
+# (lane w520-s4a) the later bodies' imports, kept below the header the fault arms' hunks read
 from core.host_parallel import host_parallelize
 from core.soft_f64 import sf64_log, sf64_add, sf64_mul, sf64_div, sf64_from_f32, SF64_ONE
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.philox import uniform_int_host, RNG_STRIDE
 from extratrees.checks.pcg_rng import row_sample_seed
 from ensemble.host.oob import rf_host_oob_masked
-
-comptime AuxI32 = MutPointer[Int32, MutAnyOrigin]
-comptime AuxF32 = MutPointer[Float32, MutAnyOrigin]
 
 @always_inline
 def _aux_key(x: Float32) -> UInt32:

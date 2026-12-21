@@ -39,8 +39,6 @@ xtrees/checks/glue_check.mojo, one sabotage arm each):
 from std.sys.compile import is_defined
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 #: The host gate's negative control (`-D MOJOLEARN_HOST_SABOTAGE=1`, host builds
 #: only): `scale_f64` divides by a perturbed divisor, so every vote average moves.
@@ -889,6 +887,8 @@ def onehot_leaves_csr(
     """The one-hot leaf embedding as CSR (lane w520-s4a; the device's `onehot_leaves_csr_kernel`): entry i * n_trees
     + t is row i's column in tree t, value 1.0; indptr[i] = i * n_trees. PARALLEL: the rows split over the host
     workers (each entry its own word)."""
+    from core.host_parallel import host_parallelize
+    from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
     var total = n * n_trees
     var bad = List[Int32](length=1, fill=Int32(0))
     var bp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
