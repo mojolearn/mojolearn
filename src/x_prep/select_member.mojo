@@ -769,6 +769,24 @@ def _kbest_scores_run(slot: _Slot, call: _Call, mut prog: EncProgram, plan: Kbes
         _transform_select(slot, call)
 
 
+def _late_refusal(slot: _Slot) -> String:
+    """scikit-learn's words where a p-value mode reads p-values its score function did not return (lane w550-a2a;
+    `_BaseFilter.fit` keeps pvalues_ None, then SelectFpr's mask `self.pvalues_ < self.alpha` and SelectFdr's / SelectFwe's
+    `len(self.pvalues_)` raise at transform, inverse_transform or get_support; GenericUnivariateSelect hands its
+    pvalues_ to the mode's selector): decided from the state itself (its kind, its mode word and its kept p-values),
+    so a saved and loaded state answers the same. Empty: none. A few compares, once per call."""
+    if not select_kind_univariate(slot[].kind()) or Int(slot[].words[0]) == SELECT_KIND_KBEST:
+        return String("")
+    var mode = _mode(slot[].words)
+    if mode != SELECT_MODE_FPR and mode != SELECT_MODE_FDR and mode != SELECT_MODE_FWE:
+        return String("")
+    if len(slot[].pvalues) > 0 and len(slot[].pvalues) == len(slot[].variances):  # the d scores' p-values kept
+        return String("")
+    if mode == SELECT_MODE_FPR:
+        return String("TypeError: '<' not supported between instances of 'NoneType' and 'float'")
+    return String("TypeError: object of type 'NoneType' has no len()")
+
+
 def _kbest_support(slot: _Slot, ap: _F32P, mo: Int, d: Int, keep_all: Bool) raises:
     """The fitted support of a univariate state, after its scores (and p-values) are kept (lane w550-a2, ONE BODY):
     the top-k rule reads the device's top-k mask at `mo` (SelectKBest's, as before; every column for 'all'); every
@@ -777,6 +795,11 @@ def _kbest_support(slot: _Slot, ap: _F32P, mo: Int, d: Int, keep_all: Bool) rais
     k range refusal does). Once per fit, over the d features."""
     var mode = _mode(slot[].words)
     if mode != SELECT_MODE_K_BEST:
+        if _late_refusal(slot).byte_length() > 0:
+            # a p-value mode over a score function that returns none (mutual_info_*, r_regression): scikit-learn's
+            # fit succeeds and its mask's read raises (`_late_refusal`); every column stands in until then
+            slot[].support = List[Float32](length=d, fill=Float32(1))
+            return
         slot[].support = select_univariate_support(mode, slot[].words[_W_PARAM], slot[].variances, slot[].pvalues, d)
         return
     slot[].support = List[Float32](length=d, fill=Float32(1))
@@ -983,6 +1006,9 @@ def _transform_select(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    var late = _late_refusal(slot)  # lane w550-a2a: a p-value mode without p-values raises here, as scikit-learn's
+    if late.byte_length() > 0:
+        raise Error(late^)
     var given = (call[].flags & SELECT_COLUMNS_GIVEN) != 0
     if given:
         _rows_only(call, estimator)
@@ -1327,6 +1353,15 @@ def _select_member(operation: Int, address: Int) raises -> Int:
         _outputs(call)
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+    if slot[].fitted and (operation == MEMBER_OP_INVERSE_TRANSFORM or operation == MEMBER_OP_PREDICT
+                          or (operation == MEMBER_OP_EXPORT and call[].block == SELECT_BLOCK_SUPPORT
+                              and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0)):
+        # THE MASK'S REFUSAL AT ITS READ (lane w550-a2a): scikit-learn raises a p-value mode's absent p-values where
+        # `_get_support_mask` reads them (inverse_transform, get_support here; transform in `_transform_select`, which
+        # fit_transform reaches too), not at fit (`_late_refusal`)
+        var late = _late_refusal(slot)
+        if late.byte_length() > 0:
+            raise Error(late^)
     if operation == MEMBER_OP_FIT:
         if select_kind_univariate(slot[].kind()):  # SelectKBest and the univariate selectors on its body
             _fit_kbest(slot, call)
