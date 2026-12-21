@@ -79,6 +79,7 @@ and no label (measured inert on 18 cells before this arm moved to column 1).
 """
 from std.sys.compile import is_defined
 
+from spectral.lap_cells import lap_sqrt_one
 from checks.numerics import (
     ftz,
     identical_div,
@@ -195,9 +196,7 @@ def host_spectral_nystrom(
         for s in range(w):
             if slots.cols[q * w + s] >= 0:
                 deg = ftz(deg + slots.vals[q * w + s])
-        var sd = ftz(identical_sqrt(deg))
-        if sd == Float32(0.0):
-            sd = Float32(1.0)
+        var sd = lap_sqrt_one[DType.float32](deg)  # the Laplacian's one body (spectral/lap_cells.mojo, lane w530-t7)
         for c in range(k):
             var acc = Float32(0.0)
             for s in range(w):
