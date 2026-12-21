@@ -86,6 +86,7 @@ from gemm.host.gemm_oracle import (
     leaf_end,
 )
 from core.host_simd_identical import ftz_v
+from cholesky.host.trsm_host import trsm_host, TrsmPtr
 
 
 #: `cholesky/checks/potrf.mojo::CHOL_PROFILE`.
@@ -440,84 +441,27 @@ def chol_host_factor_lower(
     return CholHostFactor(a^, n, info, logdet, nb, jitter)
 
 
-#: The right-hand sides a vector solve takes at once: CHOL_TB vectors of
-#: CHOL_W columns, so a block's rows of `b` stay in cache while k walks.
-comptime CHOL_TB = 8
-
-
-def _chol_trsm_cols_v(
-    l: List[Float32], mut b: List[Float32], n: Int, nrhs: Int, upper: Bool,
-) -> Int:
-    """`chol_host_trsm_lower` (or `_upper`) for the leading whole CHOL_W
-    column groups of `b`, CHOL_W right-hand sides per register: lane `l` of
-    a register is column j of the scalar solve, statement for statement
-    (the rows in the scalar order, `t = ftz(fma(-ftz(L), ftz(b_k), t))` over
-    k in the scalar order, then `identical_div` = `ftz(ftz(t) / ftz(L_ii))`
-    lane-wise). Columns never read each other, so solving them side by side
-    moves no bit. Returns the first column left to the scalar loop."""
-    var whole = (nrhs // CHOL_W) * CHOL_W
-    if whole == 0:
-        return 0
-    var lp = rebind[CholPtr](l.unsafe_ptr())
-    var bp = rebind[CholPtr](b.unsafe_ptr())
-    var jb = 0
-    while jb < whole:
-        var nv = min(CHOL_TB, (whole - jb) // CHOL_W)
-        for ii in range(n):
-            var i = n - 1 - ii if upper else ii
-            var lii = ftz(lp.unsafe_load(i * n + i))
-            for v in range(nv):
-                var col = jb + v * CHOL_W
-                var t = ftz_v[CHOL_W](bp.unsafe_load[width=CHOL_W](i * nrhs + col))
-                if upper:
-                    for k in range(i + 1, n):
-                        var lki = ftz(lp.unsafe_load(k * n + i))
-                        var bk = ftz_v[CHOL_W](bp.unsafe_load[width=CHOL_W](k * nrhs + col))
-                        t = ftz_v[CHOL_W](identical_mul_add_simd[CHOL_W](CholV(-lki), bk, t))
-                else:
-                    for k in range(i):
-                        var lik = ftz(lp.unsafe_load(i * n + k))
-                        var bk = ftz_v[CHOL_W](bp.unsafe_load[width=CHOL_W](k * nrhs + col))
-                        t = ftz_v[CHOL_W](identical_mul_add_simd[CHOL_W](CholV(-lik), bk, t))
-                var q = ftz_v[CHOL_W](ftz_v[CHOL_W](t) / CholV(ftz(lii)))
-                bp.unsafe_store(i * nrhs + col, q)
-        jb += nv * CHOL_W
-    return whole
+# (lane w530-t6, 2026-12-20: `_chol_trsm_cols_v` and CHOL_TB moved, statement for statement, into the one host
+# driver cholesky/host/trsm_host.mojo `trsm_host` (its register form, now split across the host's cores by column
+# groups; columns never read each other, so no bit moves), and the scalar loops below into the same driver; the
+# arithmetic of every step is cholesky/trsm_cell.mojo, the device kernels' cell.)
 
 
 def chol_host_trsm_lower(
     l: List[Float32], mut b: List[Float32], n: Int, nrhs: Int
 ):
     """`trsm_lower_kernel` at `ld == n`, in place over `b` (`n x nrhs`
-    row-major). One right-hand side at a time; `k` ascending."""
-    var j0 = _chol_trsm_cols_v(l, b, n, nrhs, False)
-    for j in range(j0, nrhs):
-        for i in range(n):
-            var t = ftz(b[i * nrhs + j])
-            for k in range(i):
-                var lik = ftz(l[i * n + k])
-                var bk = ftz(b[k * nrhs + j])
-                t = ftz(identical_mul_add(-lik, bk, t))
-            var lii = ftz(l[i * n + i])
-            b[i * nrhs + j] = ftz(identical_div(t, lii))
+    row-major): L X = B, rows ascending, `k` ascending."""
+    trsm_host(rebind[TrsmPtr](l.unsafe_ptr()), n, 1, rebind[TrsmPtr](b.unsafe_ptr()), n, nrhs, True)
 
 
 def chol_host_trsm_upper(
     l: List[Float32], mut b: List[Float32], n: Int, nrhs: Int
 ):
-    """`trsm_upper_kernel` at `ld == n`: rows descending, the inner sum
-    ascending over the rows below."""
-    var j0 = _chol_trsm_cols_v(l, b, n, nrhs, True)
-    for j in range(j0, nrhs):
-        for ii in range(n):
-            var i = n - 1 - ii
-            var t = ftz(b[i * nrhs + j])
-            for k in range(i + 1, n):
-                var lki = ftz(l[k * n + i])
-                var bk = ftz(b[k * nrhs + j])
-                t = ftz(identical_mul_add(-lki, bk, t))
-            var lii = ftz(l[i * n + i])
-            b[i * nrhs + j] = ftz(identical_div(t, lii))
+    """`trsm_upper_kernel` at `ld == n`: L^T X = B read from the lower L in
+    place (T[i, k] = L[k, i]), rows descending, the inner sum ascending over
+    the rows below."""
+    trsm_host(rebind[TrsmPtr](l.unsafe_ptr()), 1, n, rebind[TrsmPtr](b.unsafe_ptr()), n, nrhs, False)
 
 
 def chol_host_solve(
