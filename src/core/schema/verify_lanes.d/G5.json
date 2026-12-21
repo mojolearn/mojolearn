@@ -322,6 +322,27 @@
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 2.0, 0.5]}]},
                {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 2.0, 0.5]}], "digest": true}]},
 
+    {"lane": "identity.x-prep-function-transformer-sqrt", "profile": "identity",
+     "note": "audit w550-a1a: FunctionTransformer(func='sqrt', inverse_func='square', check_inverse=False) and its transform of the counts fixture (whole numbers 0 to 5): the Session element kind (x_prep/sc_prep.mojo SP_FUNC_NN, the tape's sqrt body autograd/ops.mojo _unary). Expected values worked by hand: sqrt(k) for k = 0 .. 5 (0, 1, 1.414213562, 1.732050808, 2, 2.236067977), within a float32 rounding (1e-6).",
+     "expect": {"values": [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.4142135623730951, 1.0, 1.0, 1.0, 1.4142135623730951, 0.0, 0.0, 1.0, 1.4142135623730951, 1.7320508075688772, 1.7320508075688772, 2.0, 2.0, 1.7320508075688772, 1.7320508075688772, 1.7320508075688772, 2.0, 1.7320508075688772, 2.23606797749979, 2.0, 2.0, 2.0, 2.23606797749979, 1.7320508075688772, 1.7320508075688772, 2.0, 2.23606797749979], "atol": 1e-6},
+     "estimator": "FunctionTransformer", "construct": {"func": "sqrt", "inverse_func": "square", "check_inverse": false}, "fixture": "counts",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-function-transformer-leaky-relu", "profile": "identity",
+     "note": "audit w550-a1a: FunctionTransformer(func='square', inverse_func='leaky_relu', check_inverse=False).inverse_transform of [[-1, 2], [0.5, -4]] after a fit on the same rows: the import family's unary body (autograd/import_ops.mojo imp_unary_value, IMP_LEAKY_RELU) with the Session's default alpha 0.01 (no inv_kw_args). Worked by hand: x for x > 0, else 0.01 x: [-0.01, 2, 0.5, -0.04]; 0.01 is float32's 0.0099999998, so -0.01 and -0.04 are met within 1e-8.",
+     "expect": {"values": [-0.01, 2.0, 0.5, -0.04], "atol": 1e-8},
+     "estimator": "FunctionTransformer", "construct": {"func": "square", "inverse_func": "leaky_relu", "check_inverse": false}, "fit": false,
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [-1.0, 2.0, 0.5, -4.0]}]},
+               {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [-1.0, 2.0, 0.5, -4.0]}], "digest": true}]},
+
+    {"lane": "identity.x-prep-function-transformer-square", "profile": "identity",
+     "note": "audit w550-a1a: FunctionTransformer(func='square').fit_transform of [[1, -2], [3, 0.5]]: NumPy's square, x * x (x_prep/sc_prep.mojo FT_SQUARE). Worked by hand, every product exact in float32: [1, 4, 9, 0.25] (atol 0).",
+     "expect": {"values": [1.0, 4.0, 9.0, 0.25], "atol": 0},
+     "estimator": "FunctionTransformer", "construct": {"func": "square"},
+     "fit_output": {"method": "fit_transform",
+                    "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, -2.0, 3.0, 0.5]}],
+                    "dst": {"dtype": "F32", "shape": [2, 2]}}},
+
     {"lane": "identity.x-prep-clipped-standard-scaler", "old_case": "prep.py:x-prep-clipped-standard-scaler", "profile": "identity",
      "note": "ClippedStandardScaler(max_value=2.5) and its clipped transform of the counts fixture.",
      "estimator": "ClippedStandardScaler", "construct": {"max_value": 2.5}, "fixture": "counts",
