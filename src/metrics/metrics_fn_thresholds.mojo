@@ -426,8 +426,8 @@ def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
     if quantile:
         var order = plan.scratch(n)
         plan.stage_op("col_sort", 1, [Y, n, 1, order])
-        var sorted = plan.scratch(n)
-        plan.stage(OP_CAL_GATHER, n, [Y, order, n, sorted])
+        var ascending = plan.scratch(n)
+        plan.stage(OP_CAL_GATHER, n, [Y, order, n, ascending])
         var qwords = List[Int32](capacity=2 * (nb + 1))
         for j in range(nb + 1):  # driver-loop: over the bin edges (n_bins + 1: a parameter)
             var qj = identical_mul64(lin[j], Float64(100.0)) / Float64(100.0)
@@ -436,7 +436,7 @@ def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
             qwords.append(bitcast[DType.int32](UInt32(bits & 0xFFFFFFFF)))
         var QW = plan.input_words(qwords^)
         E = plan.scratch(2 * (nb + 1))
-        plan.stage(OP_CAL_EDGES, nb + 1, [sorted, n, QW, nb, E])
+        plan.stage(OP_CAL_EDGES, nb + 1, [ascending, n, QW, nb, E])
     else:
         E = plan.input_f64s(lin)
     var K = plan.scratch(n)
@@ -531,9 +531,8 @@ def _indicators(table: Int, i: Int, which: String) raises -> _Indicators:
 
 def _pair(table: Int, which: String, mut rows: _Indicators, mut cols: _Indicators) raises:
     """`_check_rows_and_columns` of one tuple: exactly two arrays, of one length (`check_consistent_length`)."""
-    if table == 0:
-        raise Error("TypeError: consensus_score: " + which + " is a tuple (rows, columns) of indicator arrays")
-    var items = Int(_I64P(unsafe_from_address=table)[0])
+    # an empty tuple lends no table (core/function_call.mojo: address 0 for an ARRAY LIST of no item)
+    var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
     if items > 2:
         raise Error("ValueError: too many values to unpack (expected 2)")
     if items < 2:
