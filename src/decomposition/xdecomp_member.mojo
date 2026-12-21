@@ -245,6 +245,10 @@ from core.member_schema_text import schema_float_repr
 from x_decomp.ipca_native_api import (
     IPCANativeDriver, IPCAFitRequest, IPCAQueryRequest, IPCAOutputs, IPCAStateIds, IPCAPartialRequest, IPCAPrevious,
 )
+# lane w530-t16: IncrementalPCA's get_covariance / get_precision run PCA's factor-model query (TSVD_PCA_FACTOR) on the
+# decomposition provider the IncrementalPCA route carries in `second` (decomposition/member_route_rows_fam2e.mojo)
+from x_decomp.tsvd_native_api import TSVDFitRequest, TSVDNativeDriver, TSVD_PCA_FACTOR
+from x_decomp.pca_native_api import PCAFoldStore
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
@@ -1132,6 +1136,41 @@ def _query_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raises:
     var request = IPCAQueryRequest(held.x, rows, features, count, _address(slot, 2), _address(slot, 0),
         _address(slot, 4), call[].dst.data, inverse, whiten, resident, ids^)
     IPCANativeDriver(call[].route.entry.call).query(request)
+
+
+#: IncrementalPCA's schema queries (lane w530-t16): TRANSFORM query 1 get_covariance, 2 get_precision, the codes of
+#: PCA's factor-model queries (x_decomp/fa_owner.mojo FA_COVARIANCE / FA_PRECISION).
+comptime _IPCA_COVARIANCE = 1
+comptime _IPCA_PRECISION = 2
+
+
+def _derived_ipca(slot: _Slot, call: _Call) raises:
+    """IncrementalPCA.get_covariance / get_precision (scikit-learn's _BasePCA methods, which IncrementalPCA inherits),
+    d x d into `dst`, no X: ONE BODY with PCA's (decomposition/decomposition_member.mojo `_pca_factor`), the factor
+    model cov = sum_k max(ev_k - noise, 0) c_k c_k^T + noise I (each c_k scaled by sqrt(ev_k) first when whiten is
+    True) run by FactorAnalysis's query body (x_decomp/fa_owner.mojo `pca_factor_query_run`) through the TSVD decomp
+    provider the route carries in `second`. Read from the fitted blocks (components_ 0, mean_ 2, explained_variance_ 4)
+    and noise_variance_ (scalar 3): nothing is stored at fit; once per call, one request, one provider call."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    var op = call[].block
+    if op != _IPCA_COVARIANCE and op != _IPCA_PRECISION:
+        raise Error("member ABI: an IncrementalPCA member derives query 1 (get_covariance) or 2 (get_precision)")
+    if not call[].route.has_second:
+        raise Error("TypeError: an IncrementalPCA member answers its covariance only on a route with the "
+            + "decomposition provider")
+    _dense(call[].dst, "the output buffer", estimator)
+    var d = slot[].features
+    if call[].dst.rows != d or call[].dst.cols != d:
+        raise Error("ValueError: the output buffer holds n_features_in_ values per row")
+    # whiten as the transform reads it (the caller's current words, else the state's NEW word 2)
+    var whiten = _kit_words(slot, call)[2] != 0.0
+    var scalars: List[Float64] = [slot[].scalars[3], Float64(1.0) if whiten else Float64(0.0), 0.0]
+    var request = TSVDFitRequest(0, _address(slot, 0), _address(slot, 4), _address(slot, 2), call[].dst.data, 0, d,
+        slot[].count, op, 0, False, Int(scalars.unsafe_ptr()), False, TSVD_PCA_FACTOR, PCAFoldStore())
+    _ = TSVDNativeDriver(call[].route.second.call).fit(request)
+    _ = len(scalars)  # the scalar words live past the call
 
 
 # ---------------------------------------------------------------- NMF
@@ -5103,6 +5142,11 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
         _query_fa(slot, call, _FA_SCORE_SAMPLES)
     elif kind == XDECOMP_KIND_FA and operation == MEMBER_OP_SCORE:
         _query_fa(slot, call, _FA_SCORE)
+    elif (kind == XDECOMP_KIND_IPCA and operation == MEMBER_OP_TRANSFORM
+            and (call[].flags & MEMBER_FAMILY_QUERY) != 0):
+        # the schema's queries 1 `get_covariance` and 2 `get_precision` (lane w530-t16): no X; a transform without
+        # the query flag pays this one flag test
+        _derived_ipca(slot, call)
     elif kind != XDECOMP_KIND_FA and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM):
         var inverse = operation == MEMBER_OP_INVERSE_TRANSFORM
         if kind == XDECOMP_KIND_NMF:
