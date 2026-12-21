@@ -1986,6 +1986,7 @@ def _pinv(a: _IntP, q: _IntP, f: _F64P) raises:
         # SciPy's Python floats take the float32 array's dtype (NEP 50): one rounding each, once per call
         var cut_atol = Float32(atol)
         var cut_rtol = Float32(rtol)
+        var want_rank = q[0] != 0  # read once per call
         for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
             var kit = _kit(a)
             try:
@@ -1995,14 +1996,17 @@ def _pinv(a: _IntP, q: _IntP, f: _F64P) raises:
                 _svd_kit(kit, a[LINALG_FN_IN0] + item * cells * 4, m, n, False, False, u, s, vt)
                 var k = kit.n(s)
                 var cut = pinv_cutoff(kit.word(s), cut_atol, cut_rtol)
-                var ps = kit.ptr(s)
-                var rank = 0
-                for j in range(k):  # small-loop(the K singular values: SciPy's rank, once per matrix)
-                    if ps[j] > cut:
-                        rank += 1
-                rank_at[item] = Int64(rank)
                 var zero = kit.shared_zero()
                 var kept = kit.ew(OP_SELECT, s, s, zero, scalar=Float64(cut))
+                if want_rank:
+                    # SciPy's rank, sum(s > val): the nonzero count of the kept values (a kept s is above a cutoff
+                    # >= 0, so it is nonzero; a NaN is not kept), XD_NORM's NORM_NONZERO on the column's executor.
+                    # Only when return_rank asks for it (audit w530-t13a: was a host loop over the downloaded values
+                    # on every call, AGENTS.md "The GPU path")
+                    var kept_at = kit.addr(kept)
+                    var counted = List[Float32](length=1, fill=Float32(0))
+                    kit.norm_reduce(kept_at, Int(counted.unsafe_ptr()), 1, k, 1, NORM_NONZERO, 0.0)
+                    rank_at[item] = Int64(Int(counted[0]))
                 var w = kit.ew(OP_RECIP, kept)
                 var scaled = kit.ew(OP_MUL, u, w)
                 var b = kit.mm(vt, scaled, ta=True, tb=True)
