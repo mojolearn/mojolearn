@@ -290,6 +290,20 @@ def t64_sign_col(v: T64W, n: Int, stride: Int):
             v[t * stride] = dneg(v[t * stride])
 
 
+def t64_tmax(d: T64W, e: T64W, n: Int) -> D64:
+    """max(|d|, |e|) of T (+0 for a zero T)."""
+    var m = D64_ZERO
+    for i in range(n):  # the diagonal and off-diagonal, ascending
+        var a = dabs(d[i])
+        if dgt(a, m):
+            m = a
+        if i < n - 1:
+            var b = dabs(e[i])
+            if dgt(b, m):
+                m = b
+    return m
+
+
 def t64_exponent(m: D64) -> Int:
     """k with m 2^k in [1, 2) for a positive finite word m (a subnormal one included); 0 for m == 0."""
     var ex = Int((m >> 52) & UInt64(0x7FF))
