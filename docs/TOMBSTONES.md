@@ -27389,3 +27389,23 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move. The verify lane is renamed with the path (function:sparse.csgraph.connected_components): RECORD
   OWED for that name at the next record.
 - Recoverable at: `7c3ddd6e0a` (the branch base of lane/w530-t7). No patch: not an experiment.
+
+## PUBLIC PATHS moved to SciPy's module: the statistics tests, rankdata and ks_2samp (2026-12-22, lane w530-t14)
+
+- What they were: the top-level `mojolearn.mannwhitneyu`, `ranksums`, `wilcoxon`, `ttest_ind`, `ttest_rel`,
+  `ttest_1samp`, `ttest_confidence_interval`, `false_discovery_control`, `multipletests` (core/schema/functions/
+  stats.json, module ""), `rankdata` (functions/prep.json) and `ks_2samp` (functions/scorecard.json). They now live only
+  in `mojolearn.stats` (`stats.mannwhitneyu`, ..., `stats.rankdata`, `stats.ks_2samp`), where a SciPy user imports
+  them; functions/stats.json's module is `stats` and the two rows moved into it. Every language package follows (the C
+  path strings become `stats.<name>`); every caller in the repository moved (the conformance and member cases, the
+  verify tests, renamed `identity.fn-stats-rankdata`, `identity.fn-stats-ks-2samp` and `identity.cover2.stats-*`, the
+  native checks, the stub forms test, the oracle generators, the bench lanes, measurement coverage, the docs). No
+  alias.
+- Why: decision D.0 item 2 of the expose audit (~/mojolearn-evidence/briefs-20261220b/_decisions_expose_sklearn.md,
+  AGENTS.md "No duplicates" and "Parameters are what people expect"): one public name per operation, in its
+  reference's module.
+- Same entries and operations (mojolearn.stats.functions.v1 0-7, mojolearn.stats.t_ci.v1 0,
+  mojolearn.preprocessing.functions.v1 6, mojolearn.preprocessing.scorecard.functions.v1 7).
+- Bits: none move in these functions (the same entries and kernels); their verify tests are keyed by the new paths
+  and lane names: RECORD OWED for those names at the next record.
+- Recoverable at: `c3005f0e24` (the branch base of lane/w530-t14). No patch: not an experiment.
