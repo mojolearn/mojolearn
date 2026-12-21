@@ -422,6 +422,33 @@ def _put_csr(slot: _SlotPtr, var m: TextCsr):
     slot[].dense_rows = 0
 
 
+comptime _CONVERT_BLOCK = 16384
+"""Words per host work item of `_words_convert`: enough to pay for the claim."""
+
+
+def _words_convert[narrow: Bool](src: Int, dst: Int, n: Int):
+    """`n` float64 words at `src` rounded to float32 at `dst` (narrow), or float32 words widened to float64 (exact), in
+    blocks on the host's cores (audit w550-a17a: TF-IDF's two passes over the stored values were serial loops)."""
+    var items = (n + _CONVERT_BLOCK - 1) // _CONVERT_BLOCK
+
+    def _block(t: Int) {imm src, imm dst, imm n}:
+        var lo = t * _CONVERT_BLOCK
+        var hi = min(lo + _CONVERT_BLOCK, n)
+        comptime if narrow:
+            var s = _F64P(unsafe_from_address=src)
+            var d = _F32P(unsafe_from_address=dst)
+            for k in range(lo, hi):  # one block's words
+                d[k] = Float32(s[k])
+        else:
+            var s = _F32P(unsafe_from_address=src)
+            var d = _F64P(unsafe_from_address=dst)
+            for k in range(lo, hi):  # one block's words
+                d[k] = Float64(s[k])
+
+    if items > 0:
+        host_parallelize(_block, items, n)
+
+
 def _tfidf_values(slot: _SlotPtr, use_idf: Bool, norm: Int, sublinear: Bool) raises:
     """TF-IDF's weights and norms of the state's CSR answer (x_prep/tfidf_body.mojo), in float32, on this library's
     column: the device on a GPU column, the host's cores on the CPU column; the same row body."""
@@ -430,27 +457,42 @@ def _tfidf_values(slot: _SlotPtr, use_idf: Bool, norm: Int, sublinear: Bool) rai
     if nnz == 0:
         return
     var vals = List[Float32](length=nnz, fill=Float32(0))
-    for k in range(nnz):  # the counts as float32 words (exact below 2**24)
-        vals[k] = Float32(slot[].data[k])
-    var idf = slot[].idf.copy() if use_idf else List[Float32](length=1, fill=Float32(1))
+    _words_convert[True](Int(slot[].data.unsafe_ptr()), Int(vals.unsafe_ptr()), nnz)  # the counts as float32 words
+    # idf_ read in place (audit w550-a17a: was a copy of every column's weight per call); one 1 when use_idf is off
+    var one = List[Float32](length=1, fill=Float32(1))
+    var idf_at = Int(slot[].idf.unsafe_ptr()) if use_idf else Int(one.unsafe_ptr())
+    var idf_n = len(slot[].idf) if use_idf else 1
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         tfidf_csr_host(rows, Int(slot[].indptr.unsafe_ptr()), Int(slot[].indices.unsafe_ptr()),
-                       Int(vals.unsafe_ptr()), Int(vals.unsafe_ptr()), Int(idf.unsafe_ptr()), norm, use_idf, sublinear)
+                       Int(vals.unsafe_ptr()), Int(vals.unsafe_ptr()), idf_at, norm, use_idf, sublinear)
     else:
-        tfidf_csr_device(rows, len(idf), Int(slot[].indptr.unsafe_ptr()), Int(slot[].indices.unsafe_ptr()),
-                         Int(vals.unsafe_ptr()), Int(vals.unsafe_ptr()), Int(idf.unsafe_ptr()), norm, use_idf,
+        tfidf_csr_device(rows, idf_n, Int(slot[].indptr.unsafe_ptr()), Int(slot[].indices.unsafe_ptr()),
+                         Int(vals.unsafe_ptr()), Int(vals.unsafe_ptr()), idf_at, norm, use_idf,
                          sublinear)
-    for k in range(nnz):  # the weights widened to float64 (exact)
-        slot[].data[k] = Float64(vals[k])
-    _ = len(idf)
+    _words_convert[False](Int(vals.unsafe_ptr()), Int(slot[].data.unsafe_ptr()), nnz)  # widened to float64 (exact)
+    _ = len(one)
+    _ = len(vals)
 
 
 def _fit_idf(slot: _SlotPtr, df: List[Int], n_samples: Int):
     """TfidfTransformer.fit's idf_ (use_idf), each column by `tfidf_idf`."""
     var smooth = _w(slot, TF_W_SMOOTH, 1.0) != 0.0
     slot[].idf = List[Float32](length=len(df), fill=Float32(0))
-    for c in range(len(df)):  # one weight per column (one float32 word each)
-        slot[].idf[c] = tfidf_idf(n_samples, df[c], smooth)
+    var cols = len(df)
+    var idf_at = Int(slot[].idf.unsafe_ptr())
+    var df_at = Int(df.unsafe_ptr())
+    var items = (cols + _CONVERT_BLOCK - 1) // _CONVERT_BLOCK
+
+    # one weight per column (one float32 word each), blocks of columns on the host's cores (audit w550-a17a: was one
+    # serial loop over the columns)
+    def _block(t: Int) {imm idf_at, imm df_at, imm cols, imm n_samples, imm smooth}:
+        var w = _F32P(unsafe_from_address=idf_at)
+        var d = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=df_at)
+        for c in range(t * _CONVERT_BLOCK, min((t + 1) * _CONVERT_BLOCK, cols)):  # one block's columns
+            w[c] = tfidf_idf(n_samples, d[c], smooth)
+
+    if items > 0:
+        host_parallelize(_block, items, cols * 16)
 
 
 def _not_fitted(slot: _SlotPtr, what: String) raises:
