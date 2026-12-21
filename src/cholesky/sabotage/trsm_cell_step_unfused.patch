@@ -1,0 +1,21 @@
+diff --git a/cholesky/trsm_cell.mojo b/cholesky/trsm_cell.mojo
+--- a/cholesky/trsm_cell.mojo
++++ b/cholesky/trsm_cell.mojo
+@@ -45,7 +45,7 @@ def trsm_step[flush: Bool = True](l_f: Float32, x_f: Float32, t: Float32) -> Float32:
+     flushed value (ftz is idempotent). `flush=False` keeps the result unflushed, ONLY where the hardware's fp32 FMA
+     is measured never to return a subnormal (cholesky/checks/trsm.mojo CHOL_BACK_FMA_NO_FTZ, Apple): the same word."""
+     comptime if flush:
+-        return ftz(identical_mul_add(-l_f, x_f, t))
++        return ftz(t - ftz(identical_mul(l_f, x_f)))  # SABOTAGE trsm-cell-unfused (lane w530-t6): the product rounded before the subtraction (the contraction pin dropped), both columns
+     else:
+         return identical_mul_add(-l_f, x_f, t)
+
+@@ -72,7 +72,7 @@ def trsm_term(l: Float32, x: Float32, t: Float32) -> Float32:
+ def trsm_term_lanes[w: Int](l: Float32, x: SIMD[DType.float32, w], t: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
+     """`trsm_term` lane by lane for `w` right-hand sides sharing the matrix entry `l` (the host solve's register
+     form): each lane is one column's scalar step, statement for statement (columns never read each other)."""
+-    return ftz_v[w](identical_mul_add_simd[w](SIMD[DType.float32, w](-ftz(l)), ftz_v[w](x), t))
++    return ftz_v[w](t - ftz_v[w](SIMD[DType.float32, w](ftz(l)) * ftz_v[w](x)))  # SABOTAGE trsm-cell-unfused (lane w530-t6): the host register form too
+
+
+ @always_inline

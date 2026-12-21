@@ -31,7 +31,9 @@ into the subtraction), `trsm_pivot_d64` = t / d. `trsm_term64` / `trsm_pivot64` 
 
 Nothing here launches, allocates or imports Python: every caller inlines it (host loop and device kernel alike).
 """
-from checks.numerics import ftz, identical_div, identical_mul_add, identical_mul_add_simd
+# (identical_mul: the pinned product the fault arm cholesky/sabotage/trsm_cell_step_unfused.patch puts in place of the
+# fused step; the clean cell does not call it)
+from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_mul_add_simd
 from core.host_simd_identical import ftz_v
 from core.d64_words import D64, dsub, dmul, ddiv, dw, dv
 

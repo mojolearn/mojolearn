@@ -1,0 +1,23 @@
+diff --git a/cholesky/trsm_cell.mojo b/cholesky/trsm_cell.mojo
+--- a/cholesky/trsm_cell.mojo
++++ b/cholesky/trsm_cell.mojo
+@@ -59,7 +59,8 @@ def trsm_term(l: Float32, x: Float32, t: Float32) -> Float32:
+ @always_inline
+ def trsm_div(t: Float32, d_f: Float32) -> Float32:
+     """`trsm_pivot` for a diagonal the caller has already flushed."""
+-    return ftz(identical_div(t, d_f))
++    from std.memory import bitcast
++    return ftz(bitcast[DType.float32](bitcast[DType.uint32](identical_div(t, d_f)) + UInt32(1)))  # SABOTAGE trsm-cell-pivot (lane w530-t6): every substitution quotient one ulp off, both columns
+
+
+ @always_inline
+@@ -79,7 +80,8 @@ def trsm_term_lanes[w: Int](l: Float32, x: SIMD[DType.float32, w], t: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
+ def trsm_pivot_lanes[w: Int](t: SIMD[DType.float32, w], d: Float32) -> SIMD[DType.float32, w]:
+     """`trsm_pivot` lane by lane: `identical_div` is the flush model around one correctly rounded division
+     (checks/numerics.mojo `portable_divf`), so each lane is ftz(ftz(t) / ftz(d))."""
+-    return ftz_v[w](ftz_v[w](t) / SIMD[DType.float32, w](ftz(d)))
++    from std.memory import bitcast
++    return ftz_v[w](bitcast[DType.float32, w](bitcast[DType.uint32, w](ftz_v[w](t) / SIMD[DType.float32, w](ftz(d))) + SIMD[DType.uint32, w](1)))  # SABOTAGE trsm-cell-pivot (lane w530-t6): the host register form too
+
+
+ @always_inline
