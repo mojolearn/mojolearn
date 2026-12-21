@@ -8,7 +8,7 @@
       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.5, 1.0, 2.0, 4.0]}], "as": "$w"},
       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [2.0, 0.0, -100.0]}], "as": "$codes"},
       {"method": "nll_loss", "values": [{"key": "input", "ref": "$lp"}, {"key": "target", "ref": "$c"}, {"key": "weight", "ref": "$w"}], "as": "$a"},
-      {"method": "cross_entropy", "values": [{"key": "logits", "ref": "$z"}, {"key": "codes", "ref": "$codes"}, {"key": "ignore_index", "kind": "int", "integer": -100}, {"key": "label_smoothing", "kind": "float", "number": 0.2}, {"key": "class_weight", "ref": "$w"}], "as": "$b"},
+      {"method": "cross_entropy", "values": [{"key": "input", "ref": "$z"}, {"key": "target", "ref": "$codes"}, {"key": "ignore_index", "kind": "int", "integer": -100}, {"key": "label_smoothing", "kind": "float", "number": 0.2}, {"key": "weight", "ref": "$w"}], "as": "$b"},
       {"method": "nll_loss", "values": [{"key": "input", "ref": "$lp"}, {"key": "target", "ref": "$c"}, {"key": "reduction", "kind": "str", "text": "none"}], "as": "$rows"},
       {"method": "sum", "values": [{"key": "x", "ref": "$rows"}], "as": "$r"},
       {"method": "add", "values": [{"key": "a", "ref": "$a"}, {"key": "b", "ref": "$b"}], "as": "$ab"},
