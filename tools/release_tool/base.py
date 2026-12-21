@@ -171,6 +171,9 @@ TOOLBOX_RERUNS = 3
 #: workflow_inputs reads them), its artifact named cpu-column-<column>-<token>
 CPU_COLUMN_WORKFLOW = "cpu-column.yml"
 CPU_COLUMN_INPUTS = ("column", "runner", "ref", "release", "tag", "wheel_name", "wheel_sha256", "token")
+#: (audit w525a) the runner labels the CPU columns may run on: GitHub's free STANDARD macOS labels only (Andrew,
+#: 2026-11-27; apple-release-build.yml and cpu-column.yml's guard job refuse any other)
+CPU_COLUMN_RUNNERS = ("macos-15", "macos-14")
 #: (lane w505) THE APPLE BUILD (tools/ops/apple_release_build.sh <commit> <out>, lane w504): started by build-macos in the
 #: background; its out directory holds status, builds.txt and macos-libs.txt
 APPLE_BUILD = "tools/ops/apple_release_build.sh"

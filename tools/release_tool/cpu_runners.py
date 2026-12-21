@@ -18,13 +18,18 @@ references compiled into it (recorded from the x86-64 Linux column `cpu` only). 
      checks commit: runner_ref), with the checks commit (`ref`), the
      gate-inputs tag the candidate step sealed, the package's file name and the sha256 the candidate step sealed it
      with, the runner label of the package's platform tag floor (tools/ops/release_channels.py macos_runners: macos-15
-     for macosx_15_0), and a run-name token kept in the step's record (KEPT `tokens`); OWED: the rest of the run goes
-     on (the toolbox, this Mac's Apple column) and a rerun reads it.
-  3. Read on a rerun, found by its token: owed while it runs; completed, its artifact cpu-column-<column>-<token> is
-     downloaded and judged: machine.json must say the column's machine (system and architecture of CPU_COLUMNS), the
-     dispatched package (name, sealed sha256) and checks commit, and an installed CPU library whose sha256 is the
-     sealed package's own file (carry.library_files). A red column FAILS naming every test that did not match the
-     recorded references (DIFFERS, REFUSED, UNSTABLE, OWED, a WRONG answer): a bug to fix in code, never a reference.
+     for macosx_15_0; only GitHub's free standard labels, CPU_COLUMN_RUNNERS), and a run-name token of 16 hex digits
+     kept in the step's record (KEPT `tokens`); OWED: the rest of the run goes on (the toolbox, this Mac's Apple
+     column, the gates on their boxes) and a rerun reads it.
+  3. Read on a rerun, found by its WHOLE run-name (runner_title: column, version, checks commit, token; audit w525a):
+     owed while it runs; a run that ended cancelled, timed out or anything but success or failure FAILS (never read as
+     green; --retry runs it again); completed, its artifact cpu-column-<column>-<token> is downloaded and judged:
+     machine.json must say this dispatch (token, version, gate-inputs tag), the column's machine (system and
+     architecture of CPU_COLUMNS), the dispatched package (name, sealed sha256) and checks commit, and an installed CPU
+     library whose sha256 is the sealed package's own file (carry.library_files); the evidence document must be of the
+     host library in `identical`, of this version, and say the column's machine (core_verify_admit.machine_problem). A
+     red column FAILS naming every test that did not match the recorded references (DIFFERS, REFUSED, UNSTABLE, OWED, a
+     WRONG answer) with both digests: a bug to fix in code, never a reference.
      A green one is kept as reports/<column>.json and records/<column>.record.json.gz (evidence.keep_report,
      keep_record), which admit admits beside every other column (one digest per lane across all of them) and the
      record step writes into docs/tests/latest/release/core-verify/ like every column's; and put in THE CARRY.
@@ -98,7 +103,17 @@ class CpuRunners:
         labels, problems = CH.macos_runners([wheel.name])
         if problems or not labels:
             raise Failed("no free GitHub runner installs %s: %s" % (wheel.name, "; ".join(problems) or "no label"))
+        # (audit w525a) ONLY GitHub's free STANDARD macOS labels (Andrew, 2026-11-27; the workflow's guard job refuses
+        # any other too): the wheel's floor label, which must be one of them
+        if labels[0] not in CPU_COLUMN_RUNNERS:
+            raise Failed("%s installs first on %s, which is not one of GitHub's free standard macOS labels (%s): no "
+                         "other Apple machine is used" % (wheel.name, labels[0], ", ".join(CPU_COLUMN_RUNNERS)))
         return labels[0]
+
+    def runner_title(self, column, token):
+        """The whole run-name of COLUMN's dispatch with TOKEN (.github/workflows/cpu-column.yml `run-name`: "cpu-column
+        <column> <release> <ref> <token>", ref the checks commit): the one run the step reads."""
+        return "cpu-column %s %s %s %s" % (column, self.version, self.checks, token)
 
     def runner_branch(self):
         """The name of the branch runner_ref dispatches on (and the run list is read from); pushes nothing."""
@@ -136,7 +151,9 @@ class CpuRunners:
         logs = self.rel / "logs"
         if not token:
             import secrets
-            token = secrets.token_hex(6)
+            # (audit w525a) 16 hex digits (the workflow's guard refuses any other), and the run is found below by its
+            # WHOLE run-name (column, version, checks commit and this token), so no other run can be taken for it
+            token = secrets.token_hex(8)
             runner = self.runner_label(platform, wheel)
             # on THE FREEZE BRANCH (never a detached HEAD), with the checks commit whose column tool, verify tables and
             # adapter run (state.checks); after a --retool, on a branch at the checks commit, so the workflow that runs
@@ -154,20 +171,31 @@ class CpuRunners:
             raise Owed("%s dispatched on %s (%s on %s, the sealed %s; run-name token %s): rerun the release to read "
                        "it" % (CPU_COLUMN_WORKFLOW, ref, column, runner, wheel.name, token))
         run(["gh", "run", "list", "--repo", REPO, "--workflow", CPU_COLUMN_WORKFLOW, "--branch", self.runner_branch(),
-             "--event", "workflow_dispatch", "--limit", "50", "--json", "databaseId,displayTitle,status,conclusion"],
+             "--event", "workflow_dispatch", "--limit", "100", "--json", "databaseId,displayTitle,status,conclusion"],
             logs / ("cpu-column-%s-list.log" % column))
         try:
             runs = json.loads((logs / ("cpu-column-%s-list.log" % column)).read_text() or "[]")
         except ValueError:
             raise Owed("the run list of %s could not be read (%s)" % (CPU_COLUMN_WORKFLOW, logs))
-        mine = [r for r in runs if token in (r.get("displayTitle") or "").split()]
+        # (audit w525a) THE RUN IS THE ONE WHOSE WHOLE RUN-NAME IS THIS DISPATCH'S (cpu-column.yml run-name: the column,
+        # the version, the checks commit and the token), never a run that only shares a word with it
+        title = self.runner_title(column, token)
+        mine = [r for r in runs if (r.get("displayTitle") or "").strip() == title]
         if len(mine) > 1:
-            raise Failed("%d %s runs carry the token %s: --retry %s" % (len(mine), CPU_COLUMN_WORKFLOW, token, STEP))
+            raise Failed("%d %s runs are named %r: --retry %s" % (len(mine), CPU_COLUMN_WORKFLOW, title, STEP),
+                         kind="infrastructure")
         if not mine:
-            raise Owed("the %s run of token %s is not listed yet" % (CPU_COLUMN_WORKFLOW, token))
+            raise Owed("the %s run %r is not listed yet" % (CPU_COLUMN_WORKFLOW, title))
         run_id = str(mine[0]["databaseId"])
-        if mine[0].get("status") != "completed":
-            raise Owed("%s run %s is %s" % (CPU_COLUMN_WORKFLOW, run_id, mine[0].get("status")))
+        status, conclusion = mine[0].get("status"), mine[0].get("conclusion")
+        if status != "completed":
+            raise Owed("%s run %s is %s" % (CPU_COLUMN_WORKFLOW, run_id, status))
+        if conclusion not in ("success", "failure"):
+            # (audit w525a) A CANCELLED, TIMED-OUT OR OTHERWISE UNFINISHED RUN IS A FAILURE, never read as green (and
+            # nothing of its artifact is taken): the same inputs run again with --retry
+            raise Failed("%s run %s ended %s, not success: the %s column did not run to its end (gh run view %s --repo "
+                         "%s): --retry %s" % (CPU_COLUMN_WORKFLOW, run_id, conclusion, column, run_id, REPO, STEP),
+                         kind="infrastructure")
         dest = self.rel / ("cpu-column-%s-%s" % (column, run_id))
         if not dest.is_dir():
             with tempfile.TemporaryDirectory(dir=str(self.rel)) as folder:
@@ -179,9 +207,9 @@ class CpuRunners:
                                                              logs / ("cpu-column-%s-download.log" % column), run_id,
                                                              REPO, STEP), kind="infrastructure")
                 Path(folder).rename(dest)
-        return self.read_runner_column(column, dest, wheel, sealed, run_id, mine[0].get("conclusion"), key)
+        return self.read_runner_column(column, dest, wheel, sealed, run_id, conclusion, key, token)
 
-    def read_runner_column(self, column, dest, wheel, sealed, run_id, conclusion, key):
+    def read_runner_column(self, column, dest, wheel, sealed, run_id, conclusion, key, token):
         """Judge the downloaded artifact DEST of COLUMN's run RUN_ID (the module note, 3); keep and carry a green one.
         Returns the step's words; FAILS naming what is wrong (every test that did not match, by name)."""
         platform = CW.RT.column_platform(column)
@@ -191,8 +219,14 @@ class CpuRunners:
         except (OSError, ValueError) as e:
             raise Failed("%s run %s (%s) left no machine.json in its artifact (%s): --retry %s" % (
                 CPU_COLUMN_WORKFLOW, run_id, conclusion, e, STEP), kind="infrastructure")
-        want = {"column": column, "system": "Darwin" if platform == "macos" else "Linux", "arch": row["arch"],
-                "wheel_name": wheel.name, "wheel_sha256": sealed, "ref": self.checks}
+        # (audit w525a) THE REPORT IS TAKEN ONLY WHEN IT IS THIS DISPATCH'S, ON THE COLUMN'S MACHINE, OF THE SEALED
+        # PACKAGE AND THE CHECKS COMMIT, WITH THE SEALED CPU LIBRARY INSTALLED: machine (system, architecture), package
+        # (name, digest), commit, version, tag and token all as dispatched, and the installed library's sha256 the
+        # sealed package's own
+        system = "Darwin" if platform == "macos" else "Linux"
+        want = {"column": column, "system": system, "arch": row["arch"], "wheel_name": wheel.name,
+                "wheel_sha256": sealed, "ref": self.checks, "release": self.version, "tag": self.gate_tag,
+                "token": token, "lib_file": "libmojolearn_core.%s" % ("dylib" if platform == "macos" else "so")}
         wrong = ["%s %r, not %r" % (k, machine.get(k), v) for k, v in want.items() if machine.get(k) != v]
         # the installed CPU library is the sealed package's own file (the shipped bytes, carry.library_files)
         lib_want = self.library_files(platform).get(machine.get("lib_file") or "")
@@ -218,11 +252,33 @@ class CpuRunners:
             raise Failed("%s run %s (%s) on %s wrote no evidence document (%s; column rc %s): gh run view %s --repo %s"
                          % (CPU_COLUMN_WORKFLOW, run_id, conclusion, where, e, machine.get("rc") or "?", run_id, REPO),
                          kind="product" if machine.get("rc") else "infrastructure")
+        # (audit w525a) the document is of the host library in `identical`, of this version, and ran on the column's
+        # machine (tools/ops/core_verify_merge.py "machine"; tools/ops/core_verify_admit.py machine_problem, the rule
+        # admit applies)
+        import core_verify_admit as ADM   # tools/ops is on sys.path (base)
+        prov = doc.get("provenance") or {}
+        bad_doc = []
+        if prov.get("device_code") != 1:
+            bad_doc.append("device_code %r, not the host library's 1" % prov.get("device_code"))
+        if prov.get("numeric_mode") != "identical":
+            bad_doc.append("a %r library, not identical" % prov.get("numeric_mode"))
+        if str(prov.get("version")) != str(self.version):
+            bad_doc.append("version %s, not %s" % (prov.get("version"), self.version))
+        elsewhere = ADM.machine_problem(column, doc, required=True)
+        if elsewhere:
+            bad_doc.append(elsewhere)
+        if bad_doc:
+            self.carry_drop("column:" + column, key)
+            raise Failed("%s run %s wrote an evidence document that is not the %s column's: %s" % (
+                CPU_COLUMN_WORKFLOW, run_id, column, "; ".join(bad_doc)))
         cells = doc.get("cells") or []
-        failed = sorted("%s (%s%s)" % (c.get("lane"), c.get("outcome"),
-                                        ", answer WRONG" if str(c.get("answer", "")).upper() == "WRONG" else "")
-                        for c in cells if str(c.get("outcome", "")).upper() not in PASSING
-                        or str(c.get("answer", "")).upper() == "WRONG")
+        # every test that did not match, by name, with both digests (the first 16 hex; failed.txt in the artifact holds
+        # them whole)
+        failed = sorted("%s (%s, digest %s, reference %s%s)" % (
+            c.get("lane"), c.get("outcome"), str(c.get("digest") or "-")[:16], str(c.get("expected") or "-")[:16],
+            ", answer WRONG" if str(c.get("answer", "")).upper() == "WRONG" else "")
+            for c in cells if str(c.get("outcome", "")).upper() not in PASSING
+            or str(c.get("answer", "")).upper() == "WRONG")
         if conclusion != "success" or doc.get("exit") != 0 or failed or not cells:
             self.carry_drop("column:" + column, key)
             # A TEST THAT DIFFERS ON ARM FROM THE REFERENCE IS A FAILURE NAMING THE TEST (AGENTS.md "Two CPU
