@@ -55,7 +55,6 @@
       "Nystroem",
       "OrderedRMSE",
       "PCA",
-      "ParallelByteLanguageModelTrainer",
       "QNRegressor",
       "RBF",
       "RBFSampler",
@@ -530,7 +529,6 @@
       "spectral_embedding"
     ],
     "bindings/mojolearn/parallel_training.py": [
-      "ParallelByteLanguageModelTrainer",
       "ordered_sum_gradients"
     ],
     "bindings/mojolearn/parallel_gaussian_process.py": [
