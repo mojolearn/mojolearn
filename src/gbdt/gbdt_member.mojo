@@ -2915,10 +2915,11 @@ def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm trees, imm stages, imm k_cols, imm dim}:
         for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
             for t in range(stages):  # small-loop(the stages of one row)
-                var node = Float64(source[(r * trees + t) * dim]) if t < trees else -1.0
+                var node = Float64(source[(r * trees + t) * dim]) if t < trees else Float64(-1.0)
                 for k in range(k_cols):  # small-loop(K: the classes of a MultiClass fit)
                     var pinned = k_cols > 1 and k == k_cols - 1
-                    target[(r * stages + t) * k_cols + k] = (0.0 if t < trees else -1.0) if pinned else node
+                    var filler = Float64(0.0) if t < trees else Float64(-1.0)
+                    target[(r * stages + t) * k_cols + k] = filler if pinned else node
 
     host_parallelize(task, tasks)
     _ = len(ids)
@@ -2974,7 +2975,10 @@ def _sk_tree_export(slot: _SlotPtr, call: _CallPtr, base: Int, block: Int) raise
         slot[].est_offsets = [Int32(0), Int32(nodes)]
         call[].dst = MemberMatrix(Int(slot[].est_offsets.unsafe_ptr()), 1, 2, MEMBER_I32)
     elif constant and (part == 3 or part == 5):
-        slot[].est_colid = [Int32(0)] if part == 3 else [Int32(-1)]
+        if part == 3:
+            slot[].est_colid = [Int32(0)]  # the leaf's unread column
+        else:
+            slot[].est_colid = [Int32(-1)]  # a leaf's left child
         call[].dst = MemberMatrix(Int(slot[].est_colid.unsafe_ptr()), 1, 1, MEMBER_I32)
     elif constant:
         # quesval 0 (unread for a leaf) or the leaf's value: the starting score (init_) or the pinned zero
