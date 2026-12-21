@@ -1,0 +1,11 @@
+--- a/autograd/nn_losses3.mojo
++++ b/autograd/nn_losses3.mojo
+@@ -130,7 +130,7 @@
+     if weights != 0:
+         var w_row = tape.variable(ex, FP(unsafe_from_address=weights), 1, classes, False)
+         rows = tape.multiply(ex, target, w_row)
+-        denom_rows = rows
++        denom_rows = target  # SABOTAGE w600-class-weight-denominator: the weighted mean divided by the kept count
+         if reduction != REDUCTION_SUM:
+             var weight_sum = tape.sum(ex, rows)
+             var n = tape.rows(pred) * tape.cols(pred)
