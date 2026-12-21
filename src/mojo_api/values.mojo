@@ -91,6 +91,10 @@ struct SchemaValue(Copyable, Movable):
     var lent_data: Int
     var lent_dtype: Int
     var lent_count: Int
+    # lane w560-array-params (`named_shaped`): an ARRAY of any rank and element type, its extents (axis 0 first) and its
+    # MOJOLEARN_DTYPE_* word, which the packer DESCRIBES (mojo_api/capi_pack.mojo `CNamed.add`); empty / -1 otherwise
+    var shape: List[Int]
+    var elem_dtype: Int
 
     def __init__(out self, kind: Int, number: Float64, var text: String):
         """A value from its float64 view: an INT or BOOL takes `integer` from it (exact within 2**53; a larger integer
@@ -110,6 +114,8 @@ struct SchemaValue(Copyable, Movable):
         self.lent_data = 0
         self.lent_dtype = -1
         self.lent_count = 0
+        self.shape = List[Int]()
+        self.elem_dtype = -1
 
     def __init__(out self, kind: Int, number: Float64, integer: Int64, var text: String):
         """A value with its exact integer: an INT's `number` is set to the float64 view of `integer` here."""
@@ -126,6 +132,8 @@ struct SchemaValue(Copyable, Movable):
         self.lent_data = 0
         self.lent_dtype = -1
         self.lent_count = 0
+        self.shape = List[Int]()
+        self.elem_dtype = -1
 
     def __init__(out self, var numbers: List[Float64]):
         """A NUMBERS value (a tuple of numbers), owning its elements."""
@@ -142,6 +150,8 @@ struct SchemaValue(Copyable, Movable):
         self.lent_data = 0
         self.lent_dtype = -1
         self.lent_count = 0
+        self.shape = List[Int]()
+        self.elem_dtype = -1
 
     def __init__(out self, kind: Int, var numbers: List[Float64], cols: Int, var keys: List[String]):
         """An ARRAY (`numbers` row-major, `cols` columns, 0 a vector) or a DICT (`keys` text keys and their values in
@@ -159,6 +169,8 @@ struct SchemaValue(Copyable, Movable):
         self.lent_data = 0
         self.lent_dtype = -1
         self.lent_count = 0
+        self.shape = List[Int]()
+        self.elem_dtype = -1
 
     def __init__(out self, kind: Int, var handles: List[Int64], var keys: List[String]):
         """An ESTIMATOR (`kind` SCHEMA_VALUE_ESTIMATOR, one handle) or an ESTIMATOR_LIST (n handles; `keys` the n names,
@@ -178,6 +190,8 @@ struct SchemaValue(Copyable, Movable):
         self.lent_data = 0
         self.lent_dtype = -1
         self.lent_count = 0
+        self.shape = List[Int]()
+        self.elem_dtype = -1
 
 
 def lent_view_f32(address: Int, count: Int, cols: Int) -> SchemaValue:

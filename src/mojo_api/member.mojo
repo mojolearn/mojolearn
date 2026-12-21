@@ -340,6 +340,34 @@ def named_integers(values: List[Int64], cols: Int) raises -> SchemaValue:
     return whole^
 
 
+def named_shaped(values: List[Float64], shape: List[Int], dtype: Int = 1) raises -> SchemaValue:
+    """AN ARRAY OF ANY SHAPE AND ELEMENT TYPE (lane w560-array-params): `values` in C (row-major) order, `shape` its
+    extents (rank 1 .. 8, product len(values)), `dtype` the element type the caller holds them in (MOJOLEARN_DTYPE_*:
+    float64 1, float32 0, an integer or bool type for whole numbers). DESCRIBED to the core as a caller's array is, so
+    its true shape and element type reach the parameter: one that reads them takes any rank (RandomStream's array
+    parameters broadcast as NumPy's; choice answers in a's own element type), any other refuses a rank above 2 in its
+    words."""
+    var count = 1
+    for k in range(len(shape)):  # small-loop(the axes of one value: at most eight)
+        count *= shape[k]
+    var known = (dtype == 0 or dtype == 1 or dtype == 2 or dtype == 3 or dtype == 4 or dtype == 9 or dtype == 10
+                 or dtype == 16 or dtype == 17 or dtype == 18 or dtype == 19 or dtype == 22)
+    if len(shape) < 1 or len(shape) > 8 or count != len(values) or not known:
+        raise mojo_api_error("a shaped value of " + String(len(values)) + " elements, " + String(len(shape))
+            + " extents holding " + String(count) + ", dtype " + String(dtype) + " (rank 1 .. 8, a real, integer or "
+            + "bool dtype)")
+    var whole = SchemaValue(SCHEMA_VALUE_ARRAY, values.copy(), shape[len(shape) - 1] if len(shape) >= 2 else 0,
+                            List[String]())
+    whole.shape = shape.copy()
+    whole.elem_dtype = dtype
+    if dtype != 0 and dtype != 1:
+        var words = List[Int64](capacity=len(values))
+        for k in range(len(values)):  # small-loop(the elements of one parameter value, once per value)
+            words.append(Int64(values[k]))
+        whole.exact = words^
+    return whole^
+
+
 def named_bools(values: List[Bool]) raises -> SchemaValue:
     """A BOOLEAN MASK (C MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS): its 0 / 1 as an INTEGERS value marked as a
     boolean array's (core/member_schema_types.mojo SCHEMA_INTEGERS_BOOLS): TotalCountNormalizer's columns reads a mask."""
@@ -1058,6 +1086,12 @@ struct Value(Copyable, Movable):
     def array(values: List[Float64], cols: Int) -> Value:
         """Numbers row-major, `cols` 0 a vector (ARRAY)."""
         return Value(named_array(values, cols))
+
+    @staticmethod
+    def shaped(values: List[Float64], shape: List[Int], dtype: Int = 1) raises -> Value:
+        """An array of any shape (rank 1 .. 8) and element type (`named_shaped`): its true shape and dtype reach the
+        parameter."""
+        return Value(named_shaped(values, shape, dtype))
 
     @staticmethod
     def estimator(model: MemberWords) -> Value:
