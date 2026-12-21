@@ -1,7 +1,8 @@
 diff --git a/xtrees/ops.mojo b/xtrees/ops.mojo
+index 1dc7bd16b1..4ce809bdca 100644
 --- a/xtrees/ops.mojo
 +++ b/xtrees/ops.mojo
-@@ -192,6 +192,8 @@
+@@ -279,6 +279,8 @@ def accumulate_rows(
              raise Error("x_trees accumulate_rows: row out of range")
          for c in range(k):
              acc[unsafe_offset=i * k + c] = acc[unsafe_offset=i * k + c] + x[unsafe_offset=r * k + c]
@@ -10,10 +11,10 @@ diff --git a/xtrees/ops.mojo b/xtrees/ops.mojo
  
  
  def accumulate_onehot(
-@@ -610,6 +612,8 @@
+@@ -898,6 +900,8 @@ def logit(x: MutPointer[Float64, MutUntrackedOrigin], n: Int):
      for i in range(n):
          var v = x[unsafe_offset=i]
-         x[unsafe_offset=i] = identical_log64(v / (1.0 - v))
+         x[unsafe_offset=i] = dv(sd_logit(dw(v)))
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +            x[unsafe_offset=i] = x[unsafe_offset=i] * 1.0000001  # LOGIT SABOTAGE: CPU column only
  
