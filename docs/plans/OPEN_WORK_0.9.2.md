@@ -77,6 +77,20 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
 6. The verify runner stays in the front library; it moves only if measured to cost (baseline: 11,629 lines, 13
    modules, also compiled into the evidence unit).
 
+## C2. The one-time cross-vendor test (Andrew, 2026-12-22)
+
+Ad hoc, never part of a release: an NVIDIA GPU and an AMD GPU train one model AT THE SAME TIME (not two NVIDIA, not
+one after the other), and the evidence is stored in the repository (`docs/verification/cross-vendor-training.json`).
+State on 2026-12-22: the test exists (`tools/ops/cross_vendor_once.sh`, `docs/verification/CROSS_VENDOR_ONCE.md`;
+AGENTS.md part 2) but it has NEVER BEEN RUN (no record in the repository) and its model is two small distributed
+programs, NOT a transformer. Andrew: "it should be for transformer training".
+1. Lane w604 (started): the test's required case trains one causal transformer language model with two workers
+   joined to one Coordinator; the compare checks two different vendors, that the roles overlapped in time, and four
+   equal digests (both workers, both one-process references); a no-GPU rehearsal mode; then its audit-and-fix lane.
+2. The orchestrator runs the rehearsal on the laptop / CPU box, then the real run on the NVIDIA pod and the AMD
+   droplet together (needs the AMD-target and NVIDIA-target libraries to build at that commit), and commits the
+   passing record. It is run once, on Andrew's request (this is that request), and again only when he asks.
+
 ## D. Cross-language device interoperability and Python's remaining work (planned, after B)
 
 `CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md`: GPU buffers in every language through one device execution
