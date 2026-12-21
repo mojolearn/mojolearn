@@ -331,7 +331,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   it with its own number of dimensions and element type, from every language (Go `ArrayOf`, Rust `Value::shaped`,
   C++ `Value::shaped`, Mojo `Value.shaped`, a Julia or MATLAB array of any rank, NumPy, R and Lean arrays as they are).
   A parameter that takes a vector or a matrix refuses an array of three or more dimensions with "<parameter> must
-  have 1 or 2 dimensions, got <n>"; before, such an array was read as a matrix without a word.
+  have 1 or 2 dimensions, got <n>"; before, such an array was read as a matrix without a word. A parameter that takes
+  a vector (a list of values) refuses an array of several rows and several columns with "<parameter> must be
+  1-dimensional (a vector), got an array of shape (<rows>, <cols>)"; before, it was read flat. A single row or a single
+  column is still read as its values.
 - **Verify from any language.** The verifier is part of the core library: `verify_lanes`, `verify_tamper_test`,
   `verify_cross_check`, `verify_compare`, `verify_model`, `verify_recipe` and the other verify commands are
   functions of every package, with the command line's exit codes and evidence documents.
