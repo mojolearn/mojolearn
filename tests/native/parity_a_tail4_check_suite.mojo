@@ -63,7 +63,8 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        the predictor holds its own copy of the forest (n_estimators_ 3 after the forest is set to 5) and predicts the
        forest's bytes. (close / close twice / predict after close: the language's release of the handle, C.)
    23  oR535 test_parity_msel `test_a_multi_gpu_driver_takes_the_default_and_the_gpu_member` (GPU library):
-       fit_gram_estimator of Ridge(device=None) and Ridge(device='gpu') on devices (0,) fits coef_ to Ridge.fit's bits
+       Ridge(device=None, devices=(0,)) and Ridge(device='gpu', devices=(0,)) (the Gram driver of the estimator's own fit;
+       was the function fit_gram_estimator, lane w520-d2) fit coef_ to Ridge.fit's bits
        (identical mode) and keeps the member's device
    24  oR199 test_parity_fingerprint `test_svm_fingerprint_kernel_refusals`: SVC(kernel='tanimoto') on packed bytes:
        float rows refused naming packbits, a narrower query refused naming packed bytes, save refused naming
@@ -1115,29 +1116,31 @@ def _forest_snapshot() raises:
     require(same_f64(predict64(pool, x, 12, 2), expected), "the predictor predicts other bits than the forest")
 
 
-# ---- 23 fit_gram_estimator (GPU library)
+# ---- 23 Ridge(devices=(0,)).fit, the Gram driver (GPU library)
 
 
 def _fit_gram() raises:
+    # lane w520-d2 (NO_DUPLICATES P1): was parallel_classical.fit_gram_estimator(member, X, y, devices=(0,)); `devices`
+    # is the estimator's parameter now and its own fit reaches the Gram driver (core/member_devices.mojo). The CPU
+    # library does not read devices, and a member of device 'gpu' is a GPU library's: the GPU library only, as before
     if linked_cpu():
-        return  # a multi-GPU driver (core/schema/functions/parallel_classical.json devices ["gpu"])
+        return
     var x = pseudo(8 * 3, 111)
     var y = pseudo(8, 112)
+    var y64 = List[Float64](capacity=8)
+    for k in range(8):  # small-loop(fixture values)
+        y64.append(Float64(y[k]))
     var own = Ridge()
     own.fit(x, y, 8, 3)
     var devices: List[Optional[String]] = [Optional[String](None), Optional[String](String("gpu"))]
     for i in range(2):  # small-loop(the two member devices)
-        var member = made(String("Ridge"), one_key("device"),
-                          one_value(named_text(devices[i].value()) if devices[i] else named_none()))
-        var arrays = List[FunctionArray]()
-        arrays.append(FunctionArray.f32(x.copy(), 8, 3))
-        arrays.append(FunctionArray.f32(y.copy(), 8, 0))
-        _ = call(String("parallel_classical.fit_gram_estimator"), _keys(String("estimator"), String("devices")),
-                 _vals(member.estimator_value(), Value.integers([Int64(0)]).named()), _keys(String("X"), String("y")),
-                 arrays)
+        var member = made(String("Ridge"), _keys(String("device"), String("devices")),
+                          _vals(named_text(devices[i].value()) if devices[i] else named_none(),
+                                Value.integers([Int64(0)]).named()))
+        fit_y(member, x, 8, 3, y64, 8, 1)
         if own.runtime_numeric_mode() == "identical":
             require(same_f32(member.attribute_f32(String("coef_")), own.coef_()),
-                    "fit_gram_estimator's coef_ differs from Ridge.fit's bits")
+                    "Ridge(devices=(0,)).fit's coef_ differs from Ridge.fit's bits")
         var device = member.get_param(String("device"))
         if devices[i]:
             require(device.text == devices[i].value(), "the member's device is not kept")

@@ -4233,6 +4233,11 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     calibrators. A failing fit raises the first failing fold's words in
     fold order (GaussianProcessClassifier's one-class words with the label
     suffix its fit door adds, `_cal_fit_words`)."""
+    if call[].weights.rows > 0:
+        # lane w520-s1: scikit-learn's fit(X, y, sample_weight=None) takes the keyword; the weighted fold fits and
+        # weighted calibrators are not implemented, so a given weight is refused, never ignored
+        raise Error("NotImplementedError: mojolearn CalibratedClassifierCV: sample_weight is not implemented; fit "
+            + "without it (each fold's classifier and calibrators are fitted unweighted)")
     var k = call[].classes
     if k < 2:
         raise Error("y has fewer than 2 classes")
@@ -8475,13 +8480,16 @@ def _outputs_unit(call: _CallPtr, kind: Int, classes: Int) raises:
     classifier, float64 for BaggingRegressor), predict_proba `classes`
     float64 columns (classifiers)."""
     var classifier = _classifier_kind(kind)
+    # (a kind code is never written beside `call[].flags` in one expression: tools/ops/check_hand_numbers.py reads
+    # every name there as a flag)
+    var one_vs_rest = kind == META_OVR
     if call[].flags == MEMBER_OP_PREDICT:
         call[].out_cols = 1
         call[].out_dtype = MEMBER_I32 if classifier else MEMBER_F64
     elif call[].flags == MEMBER_OP_PREDICT_PROBA and classifier:
         call[].out_cols = classes
         call[].out_dtype = MEMBER_F64
-    elif call[].flags == MEMBER_OP_DECISION and kind == META_OVR:
+    elif call[].flags == MEMBER_OP_DECISION and one_vs_rest:
         # w520-s2: OneVsRestClassifier.decision_function, one column for two classes (the one unit's), else one per
         # class, float64 (`_predict_ovr`)
         call[].out_cols = 1 if classes == 2 else classes
@@ -10136,7 +10144,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
 # (MojolearnEnsembleMemberStoreV21) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV11) here, the member state
-# table (MojolearnMemberStateTableV23), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
+# table (MojolearnMemberStateTableV24), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
 # image's `ensemble_member_v2` address (a nested META is told apart by its library word, MEMBER_STATE_LIBRARY, the same

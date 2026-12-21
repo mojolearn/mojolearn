@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 848523582401354579,
+ "schema_hash": 738100804776405596,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -17185,6 +17185,42 @@
    ]
   },
   {
+   "path": "neighbors.kneighbors_graph",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "graph",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "neighbors.radius_neighbors_graph",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "graph",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": true
+    }
+   ]
+  },
+  {
    "path": "neuralops.gcn_conv",
    "arrays": [
     {
@@ -18183,532 +18219,6 @@
      "name": "info_training_digest_",
      "kind": "data",
      "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_classical.predict_svm",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "result",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_classical.predict_gaussian_process",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "mean",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "std",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_classical.predict_gaussian_mixture",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "result",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_classical.permutation_test",
-   "arrays": [
-    {
-     "name": "x",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "statistic",
-     "kind": "scalar",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "null_distribution",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "pvalue",
-     "kind": "scalar",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "count_less",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "count_greater",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_classical.solve_cholesky",
-   "arrays": [
-    {
-     "name": "B",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "x",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_classical.apply_kernel_method",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "result",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_classical.transform_rbf_sampler",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "result",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_classical.device_plan_log",
-   "arrays": [],
-   "outputs": [
-    {
-     "name": "plan_sizes",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "plan_devices",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "ranks",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_ensemble.fit_boosting",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    },
-    {
-     "name": "sample_weight",
-     "optional": true
-    },
-    {
-     "name": "eval_X",
-     "optional": true
-    },
-    {
-     "name": "eval_y",
-     "optional": true
-    },
-    {
-     "name": "eval_group_id",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "estimator",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_ensemble.fit_forest",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "estimator",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_ensemble.fit_isolation_forest",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "sample_weight",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "estimator",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_ensemble.score_isolation_forest",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "value",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_ensemble.fit_ordered_rmse",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    },
-    {
-     "name": "permutation",
-     "optional": false
-    },
-    {
-     "name": "sample_weight",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "estimator",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_ensemble.fit_feature_freq",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    },
-    {
-     "name": "sample_weight",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "estimator",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_forecasting.predict_arima",
-   "arrays": [
-    {
-     "name": "exog",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "value",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_forecasting.forecast_arima",
-   "arrays": [
-    {
-     "name": "exog",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "value",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_forecasting.predict_exponential_smoothing",
-   "arrays": [],
-   "outputs": [
-    {
-     "name": "value",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_forecasting.forecast_exponential_smoothing",
-   "arrays": [],
-   "outputs": [
-    {
-     "name": "value",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_gaussian_process.fit_gaussian_process_classifier",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "estimator",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_gaussian_process.predict_gaussian_process_classifier",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "value",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_graph.fit_graph",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "estimator",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_graph.transform_umap",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "value",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_preprocessing.fit_scaler",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "sample_weight",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "estimator",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "parallel_preprocessing.transform_scaler",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "value",
-     "kind": "data",
-     "dtype": "F32",
      "rank": 1,
      "sparse": false
     }
@@ -20436,6 +19946,33 @@
      "name": "value",
      "kind": "data",
      "dtype": "U8",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "device_plan_log",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "plan_sizes",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "plan_devices",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "ranks",
+     "kind": "data",
+     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }

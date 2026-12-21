@@ -87,7 +87,7 @@ from core.member_abi import (
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_TEST_ROWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberMatrix,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_IMPORT_DONE, MEMBER_W_TESTED, MEMBER_PROBA_LOG, MEMBER_FAMILY_QUERY,
+    MEMBER_IMPORT_DONE, MEMBER_W_TESTED, MEMBER_PROBA_LOG, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_LOGISTIC
@@ -110,6 +110,10 @@ comptime LOGISTIC_QUERY_LOG = 1
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _PARAMS = 10
+# warm_start (lane w520-s1): the FIT option word 0 (core/schema/logistic.json "pack": {"fit_option": 0}), read at the
+# fit: the solver starts from the previous fit's weight block when its layout still fits (THE WARM START,
+# glm/logistic_native_api.mojo QnFitRequest.warm)
+comptime _FIT_OPTION_WARM = 0
 # linear_model._QN_LOSS_LOGISTIC / _QN_LOSS_SOFTMAX (bindings/logistic_native_door.mojo)
 comptime _LOSS_LOGISTIC = 0
 comptime _LOSS_SOFTMAX = 2
@@ -254,6 +258,13 @@ def _fitted(slot: _SlotP) raises:
 # member_fold_x.mojo), checked by checks/native_tests/logistic_route_fold.mojo. Recoverable at 8a1969680c.
 
 
+def _warm_start_option(call: _CallP) -> Bool:
+    """warm_start: the FIT option word _FIT_OPTION_WARM (MEMBER_FIT_OPTIONS); False when the caller sends none."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= _FIT_OPTION_WARM:
+        return False
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[_FIT_OPTION_WARM] != 0.0
+
+
 def _fit(slot: _SlotP, call: _CallP) raises:
     _whole(call)
     if call[].fit_output != 0:
@@ -306,14 +317,22 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         y = Int(codes.unsafe_ptr())
     var intercept = p[1] != 0.0
     var layout = LogisticFitLayout(cols, targets, intercept)
+    # warm_start (scikit-learn: "reuse the solution of the previous call to fit as initialization"): the previous
+    # fit's weight block when the features, the targets and the intercept still give its layout; else cold
+    var warm = (_warm_start_option(call) and slot[].fitted and slot[].features == cols and slot[].targets == targets
+        and len(slot[].weights) == layout.weights)
+    var start = slot[].weights.copy() if warm else List[Float32]()
     slot[].forget()
-    slot[].weights = List[Float32](length=layout.weights, fill=0.0)
+    if warm:
+        slot[].weights = start^
+    else:
+        slot[].weights = List[Float32](length=layout.weights, fill=0.0)
     var info = List[Float32](length=2, fill=Float32(0))
     var status = List[Int32](length=1, fill=Int32(0))
     var request = QnFitRequest(call[].x.data, y, Int(slot[].weights.unsafe_ptr()),
         Int(info.unsafe_ptr()), sample, Int(status.unsafe_ptr()), rows, cols, classes, Int(p[4]), Int(p[5]),
         Int(p[6]), intercept, p[7] != 0.0, _LOSS_LOGISTIC if targets == 1 else _LOSS_SOFTMAX, p[2], p[3], p[8],
-        p[9], 0.0)
+        p[9], 0.0, warm)
     var iterations = 0
     iterations = logistic_fit_run(logistic_route_view(call[].route), request)
     admitted_finite_refuse(Int(status[0]), _ESTIMATOR)

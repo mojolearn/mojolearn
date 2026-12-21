@@ -99,7 +99,7 @@ def _cd(c: OracleCase) raises -> List[Float32]:
         sw = c.ins[2].words.copy()
         sw_addr = Int(sw.unsafe_ptr())
     var coef = List[Float32](length=d + 1, fill=Float32(0))
-    var info = List[Float32](length=1, fill=Float32(0))
+    var info = List[Float32](length=2, fill=Float32(0))  # intercept, dual_gap_ (lane w520-s1a)
     _ = solver_cd_fit_call(solver_ops_host_v1, Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(coef.unsafe_ptr()),
                            Int(info.unsafe_ptr()), sw_addr, n, d, c.word("FIT_INTERCEPT", 1) != 0,
                            c.word("EPOCHS", 1000), False, c.word("ROW_MAJOR", 1) != 0, c.real("ALPHA", 1.0),

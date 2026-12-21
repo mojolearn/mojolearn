@@ -18,7 +18,7 @@ gradient_boosting_regressor(..., n_estimators = NULL, max_depth = 6, learning_ra
     fold_permutation_block = NULL, monotone_constraints = NULL,
     interaction_constraints = NULL, reg_alpha = NULL, max_delta_step = NULL,
     scale_pos_weight = NULL, monotone_constraints_method = "basic",
-    monotone_penalty = 0.0, numeric_mode = NULL, device = NULL)
+    monotone_penalty = 0.0, numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{n_estimators}{As in GradientBoosting (default NULL).}
@@ -63,6 +63,7 @@ gradient_boosting_regressor(..., n_estimators = NULL, max_depth = 6, learning_ra
 \item{monotone_penalty}{As in GradientBoosting (default 0.0).}
 \item{numeric_mode}{Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

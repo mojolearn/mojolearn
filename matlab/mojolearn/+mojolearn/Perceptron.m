@@ -21,8 +21,8 @@ classdef Perceptron < mojolearn.Model
 %     validation_fraction: Accepted for scikit-learn compatibility; unused (early_stopping is not implemented) (float, default 0.1).
 %     n_iter_no_change: Epochs without improvement before stopping (int, default 5).
 %     class_weight: Weights per class; 'balanced' uses n_samples / (n_classes * count(c)) (dict|str|None, default null).
-%     warm_start: Only False is supported (bool, default false).
-%     batch_size: Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (int|str|None, default "auto").
+%     warm_start: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (bool, default false).
+%     batch_size: A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (int|str|None, default "auto").
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: decision_function

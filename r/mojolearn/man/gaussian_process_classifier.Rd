@@ -7,11 +7,11 @@
 gaussian_process_classifier(kernel = NULL, ..., optimizer = NULL,
     n_restarts_optimizer = 0, max_iter_predict = 100, warm_start = FALSE,
     copy_X_train = TRUE, random_state = NULL, multi_class = "one_vs_rest", n_jobs = NULL,
-    numeric_mode = NULL, device = NULL)
+    numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{kernel}{A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0) (default NULL).}
-\item{optimizer}{Only None (or 'none') is accepted (default NULL).}
+\item{optimizer}{Only None (or 'none') is accepted: the kernel's hyperparameters are kept as passed, so the fitted kernel_ is the kernel given. scikit-learn's default 'fmin_l_bfgs_b' optimizes them; with a kernel that has no free hyperparameter the two agree (default NULL).}
 \item{n_restarts_optimizer}{Only 0 is accepted (default 0).}
 \item{max_iter_predict}{Maximum number of Newton iterations per binary fit (default 100).}
 \item{warm_start}{Only False is accepted (default FALSE).}
@@ -21,6 +21,7 @@ gaussian_process_classifier(kernel = NULL, ..., optimizer = NULL,
 \item{n_jobs}{Only None is accepted; the binary fits run on one device (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

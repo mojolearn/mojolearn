@@ -9,10 +9,11 @@
       "kind": 0,
       "role": "regressor",
       "doc": "Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.",
-      "signature": ["alpha", "*", "l1_ratio", "fit_intercept", "max_iter", "tol", "solver", "selection", "precompute", "copy_X", "warm_start", "positive", "random_state", "numeric_mode"],
+      "signature": ["alpha", "*", "l1_ratio", "fit_intercept", "precompute", "max_iter", "copy_X", "tol", "warm_start", "positive", "random_state", "selection", "numeric_mode", "devices"],
       "words": 7,
       "fixed": {"0": 0.0},
       "params": [
+        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
           "name": "numeric_mode", "type": "mode", "default": null,
           "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
@@ -29,7 +30,6 @@
           "name": "selection", "type": "enum", "default": "cyclic", "pack": {"word": 6},
           "spellings": {"cyclic": 0},
           "refused": {"random": "NotImplementedError: mojolearn ElasticNet: selection='random' is REFUSED BY NAME. cuML seeds std::mt19937(0) and shuffles the coordinate order with std::shuffle each epoch, and the C++ standard does not specify std::shuffle's algorithm, so the order depends on the toolchain rather than on the seed and cannot give the same result on every machine. Pass selection='cyclic'"},
-          "range_after": "solver",
           "enum_text": "selection {repr} is not supported",
           "kind_texts": ["selection {repr} is not supported", "selection {repr} is not supported", "selection {repr} is not supported", "", "selection {repr} is not supported"],
           "stage": "fit", "value": "str", "doc": "Coordinates are updated in order; 'random' raises `NotImplementedError`."
@@ -40,14 +40,6 @@
           "max": {"value": 1.0, "inclusive": true, "text": "Expected 0.0 <= l1_ratio <= 1.0, got {str}"},
           "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'float'", "TypeError: '<' not supported between instances of 'NoneType' and 'float'"],
           "stage": "fit", "value": "float", "doc": "The l1 share of the penalty, in [0, 1]; 1.0 is the lasso."
-        },
-        {
-          "name": "solver", "type": "enum", "default": "auto",
-          "spellings": {"auto": 0, "cd": 0},
-          "refused": {"qn": "NotImplementedError: mojolearn {estimator}: solver='qn' (OWL-QN, a quasi-Newton solver for an l1 penalty) is not implemented; use solver='cd', coordinate descent, which 'auto' chooses for dense input"},
-          "enum_text": "solver={repr} is not supported",
-          "kind_texts": ["solver={repr} is not supported", "solver={repr} is not supported", "solver={repr} is not supported", "", "solver={repr} is not supported"],
-          "stage": "fit", "value": "str", "doc": "Both 'auto' and 'cd' mean coordinate descent; 'qn' raises `NotImplementedError`."
         },
         {
           "name": "positive", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
@@ -89,13 +81,13 @@
           "stage": "fit_data", "value": "int", "doc": "Maximum number of coordinate-descent epochs."
         },
         {
-          "name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5},
+          "name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 5},
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "stage": "fit_data", "value": "float", "doc": "Stopping tolerance."
+          "stage": "fit_data", "value": "float", "doc": "The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y.", "note": "lane w520-s1a: scikit-learn's rule (_cd_fast.pyx enet_coordinate_descent), solver/impl/cd.mojo `cd_sweep_candidate`, `cd_gap_rows` / `cd_gap_gram`; the gap is computed only at those sweeps"
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self", "python_positional": ["X", "y", "sample_weight", "check_input"], "params": [{"name": "check_input", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip."}]},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
       ],
@@ -103,6 +95,7 @@
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept; exactly 0.0 when `fit_intercept` is False."},
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door x_linear_native_door `PythonObject(n_iter)`)", "doc": "The number of epochs run."},
+        {"name": "dual_gap_", "block": "FAMILY", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows.", "note": "lane w520-s1a: scikit-learn's dual_gap_; x_linear/cd_member.mojo CD_BLOCK_DUAL_GAP, the solver's second info word"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32."},
         {"name": "fortran_copied_", "fit_copied": true, "note": "the same flag as input_copied_ (old mojolearn._solver_impl, :208-209), served by SCHEMA_ATTR_FIT_COPIED since M-NB SN4", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to another memory order."}
@@ -113,10 +106,11 @@
       "kind": 1,
       "role": "regressor",
       "doc": "Linear regression with an l1 penalty, fitted by coordinate descent.",
-      "signature": ["alpha", "*", "fit_intercept", "max_iter", "tol", "solver", "selection", "precompute", "copy_X", "warm_start", "positive", "random_state", "numeric_mode"],
+      "signature": ["alpha", "*", "fit_intercept", "precompute", "copy_X", "max_iter", "tol", "warm_start", "positive", "random_state", "selection", "numeric_mode", "devices"],
       "words": 7,
       "fixed": {"0": 1.0, "4": 1.0},
       "params": [
+        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
           "name": "numeric_mode", "type": "mode", "default": null,
           "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
@@ -133,17 +127,8 @@
           "name": "selection", "type": "enum", "default": "cyclic", "pack": {"word": 6},
           "spellings": {"cyclic": 0},
           "refused": {"random": "NotImplementedError: mojolearn ElasticNet: selection='random' is REFUSED BY NAME. cuML seeds std::mt19937(0) and shuffles the coordinate order with std::shuffle each epoch, and the C++ standard does not specify std::shuffle's algorithm, so the order depends on the toolchain rather than on the seed and cannot give the same result on every machine. Pass selection='cyclic'"},
-          "range_after": "solver",
           "enum_text": "selection {repr} is not supported",
           "kind_texts": ["selection {repr} is not supported", "selection {repr} is not supported", "selection {repr} is not supported", "", "selection {repr} is not supported"],
-          "stage": "fit", "value": "str", "doc": "As on `ElasticNet`."
-        },
-        {
-          "name": "solver", "type": "enum", "default": "auto",
-          "spellings": {"auto": 0, "cd": 0},
-          "refused": {"qn": "NotImplementedError: mojolearn {estimator}: solver='qn' (OWL-QN, a quasi-Newton solver for an l1 penalty) is not implemented; use solver='cd', coordinate descent, which 'auto' chooses for dense input"},
-          "enum_text": "solver={repr} is not supported",
-          "kind_texts": ["solver={repr} is not supported", "solver={repr} is not supported", "solver={repr} is not supported", "", "solver={repr} is not supported"],
           "stage": "fit", "value": "str", "doc": "As on `ElasticNet`."
         },
         {
@@ -186,13 +171,13 @@
           "stage": "fit_data", "value": "int", "doc": "Maximum number of coordinate-descent epochs."
         },
         {
-          "name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5},
+          "name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 5},
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "stage": "fit_data", "value": "float", "doc": "Stopping tolerance."
+          "stage": "fit_data", "value": "float", "doc": "The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y.", "note": "lane w520-s1a: scikit-learn's rule (_cd_fast.pyx enet_coordinate_descent), solver/impl/cd.mojo `cd_sweep_candidate`, `cd_gap_rows` / `cd_gap_gram`; the gap is computed only at those sweeps"
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self", "python_positional": ["X", "y", "sample_weight", "check_input"], "params": [{"name": "check_input", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip."}]},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
       ],
@@ -200,6 +185,7 @@
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients; the l1 penalty sets some exactly to zero."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept; exactly 0.0 when `fit_intercept` is False."},
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door x_linear_native_door `PythonObject(n_iter)`)", "doc": "The number of epochs run."},
+        {"name": "dual_gap_", "block": "FAMILY", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows.", "note": "lane w520-s1a: scikit-learn's dual_gap_; x_linear/cd_member.mojo CD_BLOCK_DUAL_GAP, the solver's second info word"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32."},
         {"name": "fortran_copied_", "fit_copied": true, "note": "the same flag as input_copied_ (old mojolearn._solver_impl, :208-209), served by SCHEMA_ATTR_FIT_COPIED since M-NB SN4", "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to another memory order."}

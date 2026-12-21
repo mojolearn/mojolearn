@@ -12,8 +12,13 @@
       "signature": [
         "*",
         "fit_intercept",
+        "copy_X",
+        "tol",
+        "n_jobs",
+        "positive",
         "numeric_mode",
-        "device"
+        "device",
+         "devices"
       ],
       "words": 3,
       "fixed": {
@@ -21,6 +26,45 @@
         "2": 0.0
       },
       "params": [
+        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
+        {
+          "name": "copy_X",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one)."
+        },
+        {
+          "name": "tol",
+          "type": "ignored",
+          "default": 1e-06,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "float",
+          "doc": "scikit-learn reads it only in its sparse lsqr solve; X here is dense, so it has no effect, as in scikit-learn on dense data."
+        },
+        {
+          "name": "n_jobs",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device."
+        },
+        {
+          "name": "positive",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: mojolearn LinearRegression: positive=True (non-negative least squares) is not implemented; pass positive=False, or fit LassoLars(alpha=0.0, positive=True), whose path ends at the non-negative least-squares solution",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Only False is supported; True raises NotImplementedError naming LassoLars(alpha=0.0, positive=True), which fits the non-negative least-squares coefficients."
+        },
         {
           "name": "fit_intercept",
           "type": "truthy",
@@ -136,17 +180,23 @@
       "signature": [
         "alpha",
         "*",
-        "solver",
         "fit_intercept",
-        "normalize",
+        "copy_X",
+        "max_iter",
+        "tol",
+        "solver",
+        "positive",
+        "random_state",
         "numeric_mode",
-        "device"
+        "device",
+         "devices"
       ],
       "words": 3,
       "fixed": {
         "0": 1.0
       },
       "params": [
+        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
           "name": "alpha",
           "type": "number",
@@ -175,12 +225,17 @@
           "type": "enum",
           "default": "auto",
           "spellings": {
-            "auto": 0,
-            "eig": 0
+            "auto": 0
           },
           "refused": {
-            "svd": "NotImplementedError: mojolearn Ridge: solver='svd' is not implemented; pass solver='eig' (the default, cuML's 'auto')",
-            "cd": "NotImplementedError: mojolearn Ridge: solver='cd' is not implemented; pass solver='eig' (the default, cuML's 'auto')"
+            "svd": "NotImplementedError: mojolearn Ridge: solver='svd' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
+            "cholesky": "NotImplementedError: mojolearn Ridge: solver='cholesky' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
+            "lsqr": "NotImplementedError: mojolearn Ridge: solver='lsqr' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
+            "sparse_cg": "NotImplementedError: mojolearn Ridge: solver='sparse_cg' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
+            "sag": "NotImplementedError: mojolearn Ridge: solver='sag' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
+            "saga": "NotImplementedError: mojolearn Ridge: solver='saga' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
+            "lbfgs": "NotImplementedError: mojolearn Ridge: solver='lbfgs' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
+            "cd": "NotImplementedError: mojolearn Ridge: solver='cd' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)"
           },
           "enum_text": "TypeError: solver {repr} is not supported",
           "kind_texts": [
@@ -192,24 +247,54 @@
           ],
           "stage": "fit_xy",
           "value": "str",
-          "doc": "`'auto'` means `'eig'`, the one solver implemented."
+          "doc": "'auto' (the default and the one solver): the closed-form solve by an eigendecomposition of the Gram matrix; it gives the solution scikit-learn's closed-form solvers give, in float32. The other scikit-learn solvers raise NotImplementedError."
         },
         {
-          "name": "normalize",
+          "name": "copy_X",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one)."
+        },
+        {
+          "name": "max_iter",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Read by scikit-learn's iterative solvers only ('sparse_cg', 'lsqr', 'sag', 'saga', 'lbfgs'); the closed-form solve runs no iterations, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'."
+        },
+        {
+          "name": "tol",
+          "type": "ignored",
+          "default": 0.0001,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Read by scikit-learn's iterative solvers only; the closed-form solve is exact, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'."
+        },
+        {
+          "name": "positive",
           "type": "refuse_unless_default",
           "refuse_if": "truthy",
           "default": false,
-          "refuse_text": "NotImplementedError: mojolearn Ridge: normalize is not implemented; scale X before the fit and pass normalize=False",
-          "kind_texts": [
-            "",
-            "",
-            "",
-            "",
-            ""
-          ],
+          "refuse_text": "NotImplementedError: mojolearn Ridge: positive=True (coefficients forced non-negative, scikit-learn's 'lbfgs' solver) is not implemented; pass positive=False",
+          "kind_texts": ["", "", "", "", ""],
           "stage": "fit_xy",
           "value": "bool",
-          "doc": "Only False is supported; True raises `NotImplementedError`."
+          "doc": "Only False is supported; True raises NotImplementedError."
+        },
+        {
+          "name": "random_state",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Read by scikit-learn's 'sag' and 'saga' solvers only; the closed-form solve draws no random numbers, so it has no effect."
         },
         {
           "name": "fit_intercept",
@@ -315,7 +400,14 @@
           "constant_text": "eig",
           "shape": "scalar",
           "dtype": "text",
-          "doc": "The solver used, always 'eig'."
+          "doc": "The solver used, always 'eig' (the closed-form eigen solve)."
+        },
+        {
+          "name": "n_iter_",
+          "none": true,
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "None: the closed-form solve runs no iterations (scikit-learn's value for its closed-form solvers)."
         },
         {
           "name": "n_features_in_",
@@ -328,5 +420,5 @@
       ]
     }
   ],
-  "stages": "LinearRegression fit_intercept: fit (read before X; truthy, never refused); Ridge alpha / solver / normalize / fit_intercept: fit_xy (`_ridge_public_fit`: X, then y, then these, then the weights); device: construct."
+  "stages": "LinearRegression fit_intercept: fit (read before X; truthy, never refused); Ridge alpha / solver / fit_intercept: fit_xy (copy_X, max_iter, tol, positive, random_state: scikit-learn's, lane w520-s1; normalize, which scikit-learn removed in 1.2, is gone) (`_ridge_public_fit`: X, then y, then these, then the weights); device: construct."
 }

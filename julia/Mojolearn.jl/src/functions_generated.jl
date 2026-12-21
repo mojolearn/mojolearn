@@ -365,6 +365,8 @@ const _F_model_selection_validation_curve = _Function("model_selection.validatio
 const _F_model_selection_learning_curve = _Function("model_selection.learning_curve")
 const _F_model_selection_permutation_test_score = _Function("model_selection.permutation_test_score")
 const _F_verification_model = _Function("verification.model")
+const _F_neighbors_kneighbors_graph = _Function("neighbors.kneighbors_graph")
+const _F_neighbors_radius_neighbors_graph = _Function("neighbors.radius_neighbors_graph")
 const _F_neuralops_gcn_conv = _Function("neuralops.gcn_conv")
 const _F_neuralops_gcn_conv_backward = _Function("neuralops.gcn_conv_backward")
 const _F_neuralops_sage_conv = _Function("neuralops.sage_conv")
@@ -406,46 +408,6 @@ const _F_layer_norm_backward = _Function("layer_norm_backward")
 const _F_optimize_solve_qp = _Function("optimize.solve_qp")
 const _F_optimize_linprog = _Function("optimize.linprog")
 const _F_optimize_minimize = _Function("optimize.minimize")
-const _F_parallel_classical_fit_logistic = _Function("parallel_classical.fit_logistic")
-const _F_parallel_classical_fit_exponential_smoothing = _Function("parallel_classical.fit_exponential_smoothing")
-const _F_parallel_classical_fit_gram_estimator = _Function("parallel_classical.fit_gram_estimator")
-const _F_parallel_classical_fit_arima = _Function("parallel_classical.fit_arima")
-const _F_parallel_classical_fit_kmeans = _Function("parallel_classical.fit_kmeans")
-const _F_parallel_classical_fit_coordinate_descent = _Function("parallel_classical.fit_coordinate_descent")
-const _F_parallel_classical_fit_svm = _Function("parallel_classical.fit_svm")
-const _F_parallel_classical_predict_svm = _Function("parallel_classical.predict_svm")
-const _F_parallel_classical_fit_gaussian_process = _Function("parallel_classical.fit_gaussian_process")
-const _F_parallel_classical_predict_gaussian_process = _Function("parallel_classical.predict_gaussian_process")
-const _F_parallel_classical_fit_dbscan = _Function("parallel_classical.fit_dbscan")
-const _F_parallel_classical_fit_gaussian_mixture = _Function("parallel_classical.fit_gaussian_mixture")
-const _F_parallel_classical_predict_gaussian_mixture = _Function("parallel_classical.predict_gaussian_mixture")
-const _F_parallel_classical_bootstrap = _Function("parallel_classical.bootstrap"; lists = String["data"])
-const _F_parallel_classical_permutation_test = _Function("parallel_classical.permutation_test")
-const _F_parallel_classical_monte_carlo_integrate = _Function("parallel_classical.monte_carlo_integrate")
-const _F_parallel_classical_fit_hdbscan = _Function("parallel_classical.fit_hdbscan")
-const _F_parallel_classical_fit_cholesky = _Function("parallel_classical.fit_cholesky")
-const _F_parallel_classical_solve_cholesky = _Function("parallel_classical.solve_cholesky")
-const _F_parallel_classical_fit_kernel_method = _Function("parallel_classical.fit_kernel_method")
-const _F_parallel_classical_apply_kernel_method = _Function("parallel_classical.apply_kernel_method")
-const _F_parallel_classical_transform_rbf_sampler = _Function("parallel_classical.transform_rbf_sampler")
-const _F_parallel_classical_device_plan_log = _Function("parallel_classical.device_plan_log")
-const _F_parallel_ensemble_fit_boosting = _Function("parallel_ensemble.fit_boosting")
-const _F_parallel_ensemble_fit_forest = _Function("parallel_ensemble.fit_forest")
-const _F_parallel_ensemble_fit_isolation_forest = _Function("parallel_ensemble.fit_isolation_forest")
-const _F_parallel_ensemble_score_isolation_forest = _Function("parallel_ensemble.score_isolation_forest")
-const _F_parallel_ensemble_fit_ordered_rmse = _Function("parallel_ensemble.fit_ordered_rmse")
-const _F_parallel_ensemble_fit_feature_freq = _Function("parallel_ensemble.fit_feature_freq")
-const _F_parallel_forecasting_predict_arima = _Function("parallel_forecasting.predict_arima")
-const _F_parallel_forecasting_forecast_arima = _Function("parallel_forecasting.forecast_arima")
-const _F_parallel_forecasting_predict_exponential_smoothing = _Function("parallel_forecasting.predict_exponential_smoothing"; position_params = String["index"])
-const _F_parallel_forecasting_forecast_exponential_smoothing = _Function("parallel_forecasting.forecast_exponential_smoothing"; position_params = String["index"])
-const _F_parallel_gaussian_process_fit_gaussian_process_classifier = _Function("parallel_gaussian_process.fit_gaussian_process_classifier")
-const _F_parallel_gaussian_process_predict_gaussian_process_classifier = _Function("parallel_gaussian_process.predict_gaussian_process_classifier")
-const _F_parallel_graph_fit_graph = _Function("parallel_graph.fit_graph")
-const _F_parallel_graph_transform_umap = _Function("parallel_graph.transform_umap")
-const _F_parallel_model_selection_cross_val_score = _Function("parallel_model_selection.cross_val_score")
-const _F_parallel_preprocessing_fit_scaler = _Function("parallel_preprocessing.fit_scaler")
-const _F_parallel_preprocessing_transform_scaler = _Function("parallel_preprocessing.transform_scaler")
 const _F_parallel_training_ordered_sum_gradients = _Function("parallel_training.ordered_sum_gradients"; lists = String["parts"])
 const _F_pde_heat = _Function("pde.heat")
 const _F_pde_advection = _Function("pde.advection")
@@ -506,6 +468,7 @@ const _F_resident_close = _Function("resident_close")
 const _F_resident_stats = _Function("resident_stats")
 const _F_array_reduce = _Function("array_reduce")
 const _F_array_astype = _Function("array_astype")
+const _F_device_plan_log = _Function("device_plan_log")
 const _F_models_safetensors_widen_f16 = _Function("models.safetensors.widen_f16")
 const _F_woe_binning = _Function("woe_binning"; sizes = String["n_categories", "n_splits"])
 const _F_woe_transform = _Function("woe_transform")
@@ -597,7 +560,7 @@ const _F_verification_distributed_program = _Function("verification.distributed_
 const _F_verification_partitioned_program = _Function("verification.partitioned_program")
 const _F_verification_show_paths = _Function("verification.show_paths")
 # every function slot, found once by __init__ (src/Mojolearn.jl)
-const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths]
+const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths]
 
 """
     refine(dataset, queries, candidates; k, numeric_mode, metric, device, kwargs...)
@@ -1563,6 +1526,18 @@ Returns its output, or a NamedTuple of its outputs by name (value).
 array_astype(a; dtype, kwargs...) = Mojolearn._function_call(Mojolearn._F_array_astype, (a = a,), (dtype = dtype,), kwargs)
 
 export array_astype
+
+"""
+    device_plan_log(; kwargs...)
+
+The placement record of the multi-device work since the last call, then cleared: the device lists of the plans that estimators given devices ran under, and the number of distinct devices that received work. A run spread over two GPUs reports two.
+
+
+Returns its output, or a NamedTuple of its outputs by name (plan_sizes, plan_devices, ranks).
+"""
+device_plan_log(; kwargs...) = Mojolearn._function_call(Mojolearn._F_device_plan_log, NamedTuple(), NamedTuple(), kwargs)
+
+export device_plan_log
 
 """
     woe_binning(X, y; dtype, prebinning_method, max_n_prebins, min_prebin_size, min_n_bins, max_n_bins, min_bin_size, max_bin_size, min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event, max_bin_n_event, monotonic_trend, min_event_rate_diff, special_codes, cat_cutoff, divergence, solver, max_pvalue, gamma, user_splits, cat_unknown, class_weight, outlier_detector, split_digits, outlier_params, user_splits_fixed, max_pvalue_policy, mip_solver, time_limit, verbose, device, kwargs...)
@@ -7015,7 +6990,7 @@ Returns its output, or a NamedTuple of its outputs by name (score).
 scorer_call(X, y; scoring, estimator, sample_weight = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_scorer_call, (X = X, y = y, sample_weight = sample_weight), (scoring = scoring, estimator = estimator, device = device), kwargs)
 
 """
-    cross_val_score(X, y; estimator, groups, scoring, cv, n_jobs, verbose, params, pre_dispatch, error_score, device, kwargs...)
+    cross_val_score(X, y; estimator, groups, scoring, cv, n_jobs, verbose, params, pre_dispatch, error_score, device, devices, kwargs...)
 
 Evaluate an estimator by cross-validation and return one score per fold.
 
@@ -7031,10 +7006,11 @@ Evaluate an estimator by cross-validation and return one score per fold.
 - `pre_dispatch` (default `"2*n_jobs"`): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
 - `error_score` (default `nothing`): 'raise' propagates a fit or score error; a number is recorded as that fold's score; not given: nan (scikit-learn's default).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column (the estimator's fits run where its own device says).
+- `devices` (default `nothing`): Distinct GPU indices to spread the folds over (fold f on devices[f % len(devices)], each fold a fresh clone of the estimator); None runs the folds on one device. The scores are the one-device scores. A CPU library runs the folds as with None. Set devices here or on the estimator, not on both.
 
 Returns its output, or a NamedTuple of its outputs by name (scores).
 """
-cross_val_score(X, y; estimator, groups = nothing, scoring = Mojolearn._UNSET, cv = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, verbose = Mojolearn._UNSET, params = Mojolearn._UNSET, pre_dispatch = Mojolearn._UNSET, error_score = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_cross_val_score, (X = X, y = y, groups = groups), (estimator = estimator, scoring = scoring, cv = cv, n_jobs = n_jobs, verbose = verbose, params = params, pre_dispatch = pre_dispatch, error_score = error_score, device = device), kwargs)
+cross_val_score(X, y; estimator, groups = nothing, scoring = Mojolearn._UNSET, cv = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, verbose = Mojolearn._UNSET, params = Mojolearn._UNSET, pre_dispatch = Mojolearn._UNSET, error_score = Mojolearn._UNSET, device = Mojolearn._UNSET, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_cross_val_score, (X = X, y = y, groups = groups), (estimator = estimator, scoring = scoring, cv = cv, n_jobs = n_jobs, verbose = verbose, params = params, pre_dispatch = pre_dispatch, error_score = error_score, device = device, devices = devices), kwargs)
 
 """
     cross_validate(X; estimator, y, groups, scoring, cv, n_jobs, verbose, params, pre_dispatch, return_train_score, return_estimator, return_indices, error_score, device, kwargs...)
@@ -7156,6 +7132,50 @@ Returns its output, or a NamedTuple of its outputs by name (score, permutation_s
 permutation_test_score(X, y; estimator, groups = nothing, cv = Mojolearn._UNSET, n_permutations = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, random_state = Mojolearn._UNSET, verbose = Mojolearn._UNSET, scoring = Mojolearn._UNSET, params = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_permutation_test_score, (X = X, y = y, groups = groups), (estimator = estimator, cv = cv, n_permutations = n_permutations, n_jobs = n_jobs, random_state = random_state, verbose = verbose, scoring = scoring, params = params, device = device), kwargs)
 
 end # @eval ModelSelection
+
+@eval Neighbors begin
+
+"""
+    kneighbors_graph(X; n_neighbors, mode, metric, p, metric_params, include_self, n_jobs, numeric_mode, device, kwargs...)
+
+The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
+
+- `X`: an array (F32).
+- `n_neighbors` (required): Neighbors per row; below the number of rows when include_self is False.
+- `mode` (default `"connectivity"`): 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
+- `metric` (default `"minkowski"`): Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance.
+- `p` (default `2.0`): Minkowski exponent, read by metric='minkowski' (or 'lp').
+- `metric_params` (default `nothing`): Accepted for scikit-learn compatibility: None or an empty dict.
+- `include_self` (default `false`): Whether each row is its own first neighbour (at distance 0).
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (graph).
+"""
+kneighbors_graph(X; n_neighbors, mode = Mojolearn._UNSET, metric = Mojolearn._UNSET, p = Mojolearn._UNSET, metric_params = Mojolearn._UNSET, include_self = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neighbors_kneighbors_graph, (X = X,), (n_neighbors = n_neighbors, mode = mode, metric = metric, p = p, metric_params = metric_params, include_self = include_self, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    radius_neighbors_graph(X; radius, mode, metric, p, metric_params, include_self, n_jobs, numeric_mode, device, kwargs...)
+
+The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
+
+- `X`: an array (F32).
+- `radius` (required): Largest distance kept; positive and finite.
+- `mode` (default `"connectivity"`): 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
+- `metric` (default `"minkowski"`): Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance.
+- `p` (default `2.0`): Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1.
+- `metric_params` (default `nothing`): Accepted for scikit-learn compatibility: None or an empty dict.
+- `include_self` (default `false`): Whether each row is its own neighbour (at distance 0).
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (graph).
+"""
+radius_neighbors_graph(X; radius, mode = Mojolearn._UNSET, metric = Mojolearn._UNSET, p = Mojolearn._UNSET, metric_params = Mojolearn._UNSET, include_self = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neighbors_radius_neighbors_graph, (X = X,), (radius = radius, mode = mode, metric = metric, p = p, metric_params = metric_params, include_self = include_self, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
+
+end # @eval Neighbors
 
 @eval Neuralops begin
 
@@ -7793,623 +7813,6 @@ Returns its output, or a NamedTuple of its outputs by name (x, jac, fun, status,
 minimize(x0; fun, args_0 = nothing, args_1 = nothing, args_2 = Mojolearn._UNSET, method = Mojolearn._UNSET, jac = Mojolearn._UNSET, bounds = nothing, tol = Mojolearn._UNSET, options = Mojolearn._UNSET, constraints = nothing, user_objective = Mojolearn._UNSET, user_objective_int_words = nothing, user_objective_float_words = nothing, user_objective_parameters = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_minimize, (x0 = x0, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), (fun = fun, args_2 = args_2, method = method, jac = jac, tol = tol, options = options, user_objective = user_objective, numeric_mode = numeric_mode, device = device), kwargs)
 
 end # @eval Optimize
-
-@eval ParallelClassical begin
-
-"""
-    fit_logistic(X, y; estimator, devices, kwargs...)
-
-Fit a LogisticRegression with its gradient columns spread across GPUs; the estimator state is fitted in place, equal to a one-GPU fit.
-
-- `X`: an array (F32).
-- `y`: an array (labels).
-- `estimator` (required): An unfitted LogisticRegression state of this library (its class is checked by the entry).
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_logistic(X, y; estimator, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_logistic, (X = X, y = y), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    fit_exponential_smoothing(; estimator, devices, series_per_shard, kwargs...)
-
-Fit an ExponentialSmoothing model over its series (ts_num of them), groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
-
-- `estimator` (required): An unfitted ExponentialSmoothing state built on its series.
-- `devices` (default `[0]`): Distinct device indices (logical workers on the CPU library).
-- `series_per_shard` (default `1`): Number of series fitted by each device task.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_exponential_smoothing(; estimator, devices = Mojolearn._UNSET, series_per_shard = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_exponential_smoothing, NamedTuple(), (estimator = estimator, devices = devices, series_per_shard = series_per_shard), kwargs)
-
-"""
-    fit_gram_estimator(X; estimator, y, devices, sample_weight, kwargs...)
-
-Fit a LinearRegression, Ridge, PCA or TruncatedSVD with its Gram-matrix blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-
-- `X`: an array (F32).
-- `y`: an array (labels), optional.
-- `sample_weight`: an array (F32), optional.
-- `estimator` (required): An unfitted LinearRegression, Ridge, PCA or TruncatedSVD state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_gram_estimator(X; estimator, y = nothing, devices = Mojolearn._UNSET, sample_weight = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_gram_estimator, (X = X, y = y, sample_weight = sample_weight), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    fit_arima(y; estimator, devices, series_per_shard, exog, kwargs...)
-
-Fit an ARIMA model over many series, groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
-
-- `y`: an array (labels).
-- `estimator` (required): An unfitted ARIMA state.
-- `devices` (default `[0]`): Distinct device indices (logical workers on the CPU library).
-- `series_per_shard` (default `1`): Number of series fitted by each device task.
-- `exog` (default `nothing`): Exogenous regressors are not sharded: None (use the estimator's own fit with exog).
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_arima(y; estimator, devices = Mojolearn._UNSET, series_per_shard = Mojolearn._UNSET, exog = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_arima, (y = y,), (estimator = estimator, devices = devices, series_per_shard = series_per_shard, exog = exog), kwargs)
-
-"""
-    fit_kmeans(X; estimator, devices, sample_weight, kwargs...)
-
-Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
-
-- `X`: an array (F32).
-- `sample_weight`: an array (F32), optional.
-- `estimator` (required): An unfitted KMeans state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_kmeans(X; estimator, devices = Mojolearn._UNSET, sample_weight = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_kmeans, (X = X, sample_weight = sample_weight), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    fit_coordinate_descent(X, y; estimator, devices, kwargs...)
-
-Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.
-
-- `X`: an array (F32).
-- `y`: an array (labels).
-- `estimator` (required): An unfitted Lasso or ElasticNet state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_coordinate_descent(X, y; estimator, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_coordinate_descent, (X = X, y = y), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    fit_svm(X, y; estimator, devices, sample_weight, kwargs...)
-
-Fit SVC or SVR with kernel rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-
-- `X`: an array (F32).
-- `y`: an array (labels).
-- `sample_weight`: an array (F32), optional.
-- `estimator` (required): An unfitted SVC or SVR state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_svm(X, y; estimator, devices = Mojolearn._UNSET, sample_weight = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_svm, (X = X, y = y, sample_weight = sample_weight), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    predict_svm(X; estimator, devices, method, kwargs...)
-
-Predict with a fitted SVC or SVR, kernel rows computed across GPUs: the value estimator.<method>(X) returns ('decision_function' for SVC only).
-
-- `X`: an array (F32).
-- `estimator` (required): A fitted SVC or SVR state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-- `method` (default `"predict"`): 'predict' or 'decision_function' (SVC only).
-
-Returns its output, or a NamedTuple of its outputs by name (result).
-"""
-predict_svm(X; estimator, devices = Mojolearn._UNSET, method = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_predict_svm, (X = X,), (estimator = estimator, devices = devices, method = method), kwargs)
-
-"""
-    fit_gaussian_process(X, y; estimator, devices, kwargs...)
-
-Fit a GaussianProcessRegressor with covariance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-
-- `X`: an array (F32).
-- `y`: an array (labels).
-- `estimator` (required): An unfitted GaussianProcessRegressor state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_gaussian_process(X, y; estimator, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_gaussian_process, (X = X, y = y), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    predict_gaussian_process(X; estimator, devices, return_std, kwargs...)
-
-Predict with a fitted GaussianProcessRegressor, cross-covariance rows computed across GPUs: the mean, and with return_std the predictive standard deviation from the same query.
-
-- `X`: an array (F32).
-- `estimator` (required): A fitted GaussianProcessRegressor state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-- `return_std` (default `false`): Also return the predictive standard deviation.
-
-Returns its output, or a NamedTuple of its outputs by name (mean, std).
-"""
-predict_gaussian_process(X; estimator, devices = Mojolearn._UNSET, return_std = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_predict_gaussian_process, (X = X,), (estimator = estimator, devices = devices, return_std = return_std), kwargs)
-
-"""
-    fit_dbscan(X; estimator, devices, sample_weight, kwargs...)
-
-Fit DBSCAN with neighborhood rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-
-- `X`: an array (F32).
-- `sample_weight`: an array (F32), optional.
-- `estimator` (required): An unfitted DBSCAN state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_dbscan(X; estimator, devices = Mojolearn._UNSET, sample_weight = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_dbscan, (X = X, sample_weight = sample_weight), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    fit_gaussian_mixture(X; estimator, devices, kwargs...)
-
-Fit a GaussianMixture with every E-step's row blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-
-- `X`: an array (F32).
-- `estimator` (required): An unfitted GaussianMixture state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_gaussian_mixture(X; estimator, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_gaussian_mixture, (X = X,), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    predict_gaussian_mixture(X; estimator, devices, method, kwargs...)
-
-Score rows with a fitted GaussianMixture, row blocks spread across GPUs: the value estimator.<method>(X) returns.
-
-- `X`: an array (F32).
-- `estimator` (required): A fitted GaussianMixture state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-- `method` (default `"predict"`): 'predict', 'predict_proba' or 'score_samples'.
-
-Returns its output, or a NamedTuple of its outputs by name (result).
-"""
-predict_gaussian_mixture(X; estimator, devices = Mojolearn._UNSET, method = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_predict_gaussian_mixture, (X = X,), (estimator = estimator, devices = devices, method = method), kwargs)
-
-"""
-    bootstrap(data; devices, statistic, n_resamples, confidence_level, method, alternative, random_state, q_or_prop, r_first, numeric_mode, paired, kwargs...)
-
-resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
-
-- `data`: a list of arrays (F32).
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-- `statistic` (default `"mean"`): A name of STATISTICS or its code.
-- `n_resamples` (default `9999`): Number of bootstrap replicates.
-- `confidence_level` (default `0.95`): Confidence level of the interval, in (0, 1).
-- `method` (default `"percentile"`): 'percentile', 'basic' or 'BCa' (case-insensitive), or its code.
-- `alternative` (default `"two-sided"`): 'two-sided', 'less' or 'greater', or its code.
-- `random_state` (default `0`): Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `q_or_prop` (default `0.5`): q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
-- `r_first` (default `0`): Index of the first replicate.
-- `numeric_mode` (default `nothing`): None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
-- `paired` (default `true`): False with two arrays in data runs the unpaired bootstrap.
-
-Returns its output, or a NamedTuple of its outputs by name (point_estimate, distribution, sorted_distribution, standard_error, confidence_interval, order_low, order_high).
-"""
-bootstrap(data; devices = Mojolearn._UNSET, statistic = Mojolearn._UNSET, n_resamples = Mojolearn._UNSET, confidence_level = Mojolearn._UNSET, method = Mojolearn._UNSET, alternative = Mojolearn._UNSET, random_state = Mojolearn._UNSET, q_or_prop = Mojolearn._UNSET, r_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, paired = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_bootstrap, (data = data,), (devices = devices, statistic = statistic, n_resamples = n_resamples, confidence_level = confidence_level, method = method, alternative = alternative, random_state = random_state, q_or_prop = q_or_prop, r_first = r_first, numeric_mode = numeric_mode, paired = paired), kwargs)
-
-"""
-    permutation_test(x, y; devices, statistic, n_resamples, alternative, random_state, r_first, numeric_mode, permutation_type, kwargs...)
-
-resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
-
-- `x`: an array (F32).
-- `y`: an array (F32).
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-- `statistic` (default `"diff_means"`): A name of STATISTICS or its code.
-- `n_resamples` (default `9999`): Number of permutations.
-- `alternative` (default `"two-sided"`): The alternative hypothesis.
-- `random_state` (default `0`): Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `r_first` (default `0`): Index of the first permutation.
-- `numeric_mode` (default `nothing`): None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
-- `permutation_type` (default `"independent"`): 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name).
-
-Returns its output, or a NamedTuple of its outputs by name (statistic, null_distribution, pvalue, count_less, count_greater).
-"""
-permutation_test(x, y; devices = Mojolearn._UNSET, statistic = Mojolearn._UNSET, n_resamples = Mojolearn._UNSET, alternative = Mojolearn._UNSET, random_state = Mojolearn._UNSET, r_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, permutation_type = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_permutation_test, (x = x, y = y), (devices = devices, statistic = statistic, n_resamples = n_resamples, alternative = alternative, random_state = random_state, r_first = r_first, numeric_mode = numeric_mode, permutation_type = permutation_type), kwargs)
-
-"""
-    monte_carlo_integrate(; integrand, lower, upper, n_samples, devices, random_state, i_first, numeric_mode, kwargs...)
-
-resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
-
-- `integrand` (required): 'const', 'sum' or 'product', or its code.
-- `lower` (required): Lower corner of the box, 2 values.
-- `upper` (required): Upper corner of the box, 2 values.
-- `n_samples` (required): Number of uniform draws.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-- `random_state` (default `0`): Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `i_first` (default `0`): Index of the first draw.
-- `numeric_mode` (default `nothing`): None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
-
-Returns its output, or a NamedTuple of its outputs by name (integral, mean, volume, closed_form).
-"""
-monte_carlo_integrate(; integrand, lower, upper, n_samples, devices = Mojolearn._UNSET, random_state = Mojolearn._UNSET, i_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_monte_carlo_integrate, NamedTuple(), (integrand = integrand, lower = lower, upper = upper, n_samples = n_samples, devices = devices, random_state = random_state, i_first = i_first, numeric_mode = numeric_mode), kwargs)
-
-"""
-    fit_hdbscan(X; estimator, devices, kwargs...)
-
-Fit HDBSCAN with the core-distance and pairwise-distance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-
-- `X`: an array (F32).
-- `estimator` (required): An unfitted HDBSCAN state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_hdbscan(X; estimator, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_hdbscan, (X = X,), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    fit_cholesky(A; estimator, devices, kwargs...)
-
-Factor a symmetric positive-definite matrix with Cholesky, the trailing updates spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-
-- `A`: an array (F32).
-- `estimator` (required): An unfitted Cholesky state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_cholesky(A; estimator, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_cholesky, (A = A,), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    solve_cholesky(B; estimator, devices, kwargs...)
-
-Solve A x = B with a fitted Cholesky, right-hand-side columns spread across GPUs: equal to estimator.solve(B).
-
-- `B`: an array (F32).
-- `estimator` (required): A fitted Cholesky state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name (x).
-"""
-solve_cholesky(B; estimator, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_solve_cholesky, (B = B,), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    fit_kernel_method(X; estimator, y, devices, kwargs...)
-
-Fit KernelRidge or Nystroem with kernel-matrix rows computed across GPUs (the 'laplacian' kernel is refused); the state is fitted in place, equal to a one-GPU fit.
-
-- `X`: an array (F32).
-- `y`: an array (labels), optional.
-- `estimator` (required): An unfitted KernelRidge or Nystroem state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name ().
-"""
-fit_kernel_method(X; estimator, y = nothing, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_fit_kernel_method, (X = X, y = y), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    apply_kernel_method(X; estimator, devices, kwargs...)
-
-KernelRidge.predict or Nystroem.transform with kernel rows computed across GPUs: equal to the estimator's own method.
-
-- `X`: an array (F32).
-- `estimator` (required): A fitted KernelRidge or Nystroem state.
-- `devices` (default `[0]`): Distinct GPU indices, the first the root.
-
-Returns its output, or a NamedTuple of its outputs by name (result).
-"""
-apply_kernel_method(X; estimator, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_apply_kernel_method, (X = X,), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    transform_rbf_sampler(X; estimator, devices, rows_per_shard, kwargs...)
-
-RBFSampler.transform with blocks of rows_per_shard rows on separate GPUs (block r on devices[r mod k]), joined in input order: equal to estimator.transform(X). The CPU library transforms every row at once over the host's cores.
-
-- `X`: an array (F32).
-- `estimator` (required): A fitted RBFSampler state.
-- `devices` (default `[0]`): Distinct device indices (logical workers on the CPU library).
-- `rows_per_shard` (default `4096`): Number of rows in each block.
-
-Returns its output, or a NamedTuple of its outputs by name (result).
-"""
-transform_rbf_sampler(X; estimator, devices = Mojolearn._UNSET, rows_per_shard = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_transform_rbf_sampler, (X = X,), (estimator = estimator, devices = devices, rows_per_shard = rows_per_shard), kwargs)
-
-"""
-    device_plan_log(; kwargs...)
-
-The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
-
-
-Returns its output, or a NamedTuple of its outputs by name (plan_sizes, plan_devices, ranks).
-"""
-device_plan_log(; kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_classical_device_plan_log, NamedTuple(), NamedTuple(), kwargs)
-
-end # @eval ParallelClassical
-
-@eval ParallelEnsemble begin
-
-"""
-    fit_boosting(X, y; estimator, devices, sample_weight, eval_X, eval_y, eval_group_id, kwargs...)
-
-Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
-
-- `X`: an array (F32).
-- `y`: an array (F32/F64/I32/I64).
-- `sample_weight`: an array (F32), optional.
-- `eval_X`: an array (F32), optional.
-- `eval_y`: an array (F32/F64/I32/I64), optional.
-- `eval_group_id`: an array (I32/I64), optional.
-- `estimator` (required): An unfitted GradientBoosting, GradientBoostingClassifier or GradientBoostingRegressor (its state handle).
-- `devices` (default `[0]`): Distinct GPU indices of this library's column (a Metal library takes (0,) only).
-
-Returns its output, or a NamedTuple of its outputs by name (estimator).
-"""
-fit_boosting(X, y; estimator, devices = Mojolearn._UNSET, sample_weight = nothing, eval_X = nothing, eval_y = nothing, eval_group_id = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_ensemble_fit_boosting, (X = X, y = y, sample_weight = sample_weight, eval_X = eval_X, eval_y = eval_y, eval_group_id = eval_group_id), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    fit_forest(X, y; estimator, devices, trees_per_shard, kwargs...)
-
-Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.
-
-- `X`: an array (F32).
-- `y`: an array (labels/text/F32/F64/I32/I64/BOOL).
-- `estimator` (required): An unfitted RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier or ExtraTreesRegressor made by name (its state handle).
-- `devices` (default `[0]`): Distinct device indices: range r of the trees runs on device r mod len(devices) (the CPU library runs each on a host worker).
-- `trees_per_shard` (default `1`): Number of trees in each range.
-
-Returns its output, or a NamedTuple of its outputs by name (estimator).
-"""
-fit_forest(X, y; estimator, devices = Mojolearn._UNSET, trees_per_shard = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_ensemble_fit_forest, (X = X, y = y), (estimator = estimator, devices = devices, trees_per_shard = trees_per_shard), kwargs)
-
-"""
-    fit_isolation_forest(X; estimator, devices, sample_weight, kwargs...)
-
-Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.
-
-- `X`: an array (F32).
-- `sample_weight`: an array (F32), optional.
-- `estimator` (required): An unfitted IsolationForest (its state handle).
-- `devices` (default `[0]`): Distinct GPU indices of this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (estimator).
-"""
-fit_isolation_forest(X; estimator, devices = Mojolearn._UNSET, sample_weight = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_ensemble_fit_isolation_forest, (X = X, sample_weight = sample_weight), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    score_isolation_forest(X; estimator, devices, method, kwargs...)
-
-Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns.
-
-- `X`: an array (F32).
-- `estimator` (required): A fitted IsolationForest (its state handle).
-- `devices` (default `[0]`): Distinct GPU indices of this library's column.
-- `method` (default `"score_samples"`): The estimator method to run: 'score_samples', 'decision_function' or 'predict'.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-score_isolation_forest(X; estimator, devices = Mojolearn._UNSET, method = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_ensemble_score_isolation_forest, (X = X,), (estimator = estimator, devices = devices, method = method), kwargs)
-
-"""
-    fit_ordered_rmse(X, y, permutation; estimator, devices, sample_weight, kwargs...)
-
-Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).
-
-- `X`: an array (F32).
-- `y`: an array (F32/F64/I32/I64).
-- `permutation`: an array (I64).
-- `sample_weight`: an array (F32), optional.
-- `estimator` (required): An unfitted OrderedRMSE (its state handle).
-- `devices` (default `[0]`): Distinct GPU indices of this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (estimator).
-"""
-fit_ordered_rmse(X, y, permutation; estimator, devices = Mojolearn._UNSET, sample_weight = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_ensemble_fit_ordered_rmse, (X = X, y = y, permutation = permutation, sample_weight = sample_weight), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    fit_feature_freq(X, y; estimator, devices, sample_weight, kwargs...)
-
-Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.
-
-- `X`: an array (F32).
-- `y`: an array (F32/F64/I32/I64).
-- `sample_weight`: an array (F32), optional.
-- `estimator` (required): An unfitted ExperimentalTwoLevelFeatureFreq (its state handle).
-- `devices` (default `[0]`): Distinct GPU indices of this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (estimator).
-"""
-fit_feature_freq(X, y; estimator, devices = Mojolearn._UNSET, sample_weight = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_ensemble_fit_feature_freq, (X = X, y = y, sample_weight = sample_weight), (estimator = estimator, devices = devices), kwargs)
-
-end # @eval ParallelEnsemble
-
-@eval ParallelForecasting begin
-
-"""
-    predict_arima(; estimator, start, var"end", exog, devices, series_per_shard, kwargs...)
-
-Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.
-
-- `exog`: an array (F32), optional.
-- `estimator` (required): A fitted ARIMA (its state handle).
-- `start` (default `0`): First index to predict (int(start)).
-- `end` (default `nothing`): Index to stop before; None means the fitted length. Must be greater than start.
-- `devices` (default `[0]`): Distinct device indices of this library's column.
-- `series_per_shard` (default `1`): Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-predict_arima(; estimator, start = Mojolearn._UNSET, var"end" = Mojolearn._UNSET, exog = nothing, devices = Mojolearn._UNSET, series_per_shard = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_forecasting_predict_arima, (exog = exog,), (estimator = estimator, start = start, var"end" = var"end", devices = devices, series_per_shard = series_per_shard), kwargs)
-
-"""
-    forecast_arima(; estimator, steps, exog, devices, series_per_shard, kwargs...)
-
-Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.
-
-- `exog`: an array (F32), optional.
-- `estimator` (required): A fitted ARIMA (its state handle).
-- `steps` (required): Forecast horizon, at least 1 (int(steps)).
-- `devices` (default `[0]`): Distinct device indices of this library's column.
-- `series_per_shard` (default `1`): Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-forecast_arima(; estimator, steps, exog = nothing, devices = Mojolearn._UNSET, series_per_shard = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_forecasting_forecast_arima, (exog = exog,), (estimator = estimator, steps = steps, devices = devices, series_per_shard = series_per_shard), kwargs)
-
-"""
-    predict_exponential_smoothing(; estimator, start, var"end", index, devices, series_per_shard, kwargs...)
-
-Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index.
-
-- `estimator` (required): A fitted ExponentialSmoothing (its state handle).
-- `start` (required): First time index to predict, at least the fitted length (out of sample).
-- `end` (required): Index to stop before; greater than start.
-- `index` (default `nothing`): Return only this series (an index of the fitted batch).
-- `devices` (default `[0]`): Distinct device indices of this library's column.
-- `series_per_shard` (default `1`): Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-predict_exponential_smoothing(; estimator, start, var"end", index = Mojolearn._UNSET, devices = Mojolearn._UNSET, series_per_shard = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_forecasting_predict_exponential_smoothing, NamedTuple(), (estimator = estimator, start = start, var"end" = var"end", index = index, devices = devices, series_per_shard = series_per_shard), kwargs)
-
-"""
-    forecast_exponential_smoothing(; estimator, h, index, devices, series_per_shard, kwargs...)
-
-Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.
-
-- `estimator` (required): A fitted ExponentialSmoothing (its state handle).
-- `h` (default `1`): Forecast horizon, greater than 0.
-- `index` (default `nothing`): Return only this series (an index of the fitted batch).
-- `devices` (default `[0]`): Distinct device indices of this library's column.
-- `series_per_shard` (default `1`): Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-forecast_exponential_smoothing(; estimator, h = Mojolearn._UNSET, index = Mojolearn._UNSET, devices = Mojolearn._UNSET, series_per_shard = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_forecasting_forecast_exponential_smoothing, NamedTuple(), (estimator = estimator, h = h, index = index, devices = devices, series_per_shard = series_per_shard), kwargs)
-
-end # @eval ParallelForecasting
-
-@eval ParallelGaussianProcess begin
-
-"""
-    fit_gaussian_process_classifier(X, y; estimator, devices, kwargs...)
-
-Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit.
-
-- `X`: an array (F32).
-- `y`: an array (F32/F64/I32/I64).
-- `estimator` (required): An unfitted GaussianProcessClassifier (its state handle).
-- `devices` (default `[0]`): Distinct device indices of this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (estimator).
-"""
-fit_gaussian_process_classifier(X, y; estimator, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_gaussian_process_fit_gaussian_process_classifier, (X = X, y = y), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    predict_gaussian_process_classifier(X; estimator, devices, method, kwargs...)
-
-Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X).
-
-- `X`: an array (F32).
-- `estimator` (required): A fitted GaussianProcessClassifier made by name (its state handle).
-- `devices` (default `[0]`): Distinct device indices of this library's column: row block r on device r mod len(devices).
-- `method` (default `"predict"`): 'predict' (class labels) or 'predict_proba' (class probabilities).
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-predict_gaussian_process_classifier(X; estimator, devices = Mojolearn._UNSET, method = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_gaussian_process_predict_gaussian_process_classifier, (X = X,), (estimator = estimator, devices = devices, method = method), kwargs)
-
-end # @eval ParallelGaussianProcess
-
-@eval ParallelGraph begin
-
-"""
-    fit_graph(X; estimator, devices, kwargs...)
-
-Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit.
-
-- `X`: an array (F32).
-- `estimator` (required): An unfitted AgglomerativeClustering, SpectralClustering or UMAP (its state handle).
-- `devices` (default `[0]`): Distinct GPU indices of this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (estimator).
-"""
-fit_graph(X; estimator, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_graph_fit_graph, (X = X,), (estimator = estimator, devices = devices), kwargs)
-
-"""
-    transform_umap(X; estimator, devices, kwargs...)
-
-Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X).
-
-- `X`: an array (F32).
-- `estimator` (required): A fitted UMAP (its state handle).
-- `devices` (default `[0]`): Distinct GPU indices of this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-transform_umap(X; estimator, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_graph_transform_umap, (X = X,), (estimator = estimator, devices = devices), kwargs)
-
-end # @eval ParallelGraph
-
-@eval ParallelModelSelection begin
-
-"""
-    cross_val_score(X, y; estimator, devices, cv, scoring, groups, error_score, kwargs...)
-
-Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device.
-
-- `X`: an array (F32).
-- `y`: an array (F32/F64/I32/I64).
-- `groups`: an array (F32/F64/I32/I64), optional.
-- `estimator` (required): The estimator made by name whose configuration each fold clones (its state handle). A RandomStream it names, at any depth, gives each fold's clone its own seeds, drawn in fold order before any device starts; the fits inside one fold of a meta-estimator or a search share that fold's seeds.
-- `devices` (required): Distinct device indices (or (0,) on Metal); on the CPU library each index is an independent host worker.
-- `cv` (default `nothing`): None (five folds), an int, or a splitter (its state handle). Precomputed folds have no value form in the C library.
-- `scoring` (default `nothing`): None (the estimator's own score), a scorer name, or a make_scorer specification (a state handle): each fold scored by model_selection.cross_val_score's fold scoring on its device.
-- `error_score` (default `"raise"`): 'raise' raises a failed fit or score; a number is the score of a fold whose fit or score failed (with scikit-learn's warnings); when every fit fails a ValueError is raised.
-
-Returns its output, or a NamedTuple of its outputs by name (scores).
-"""
-cross_val_score(X, y; estimator, devices, cv = Mojolearn._UNSET, scoring = Mojolearn._UNSET, groups = nothing, error_score = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_model_selection_cross_val_score, (X = X, y = y, groups = groups), (estimator = estimator, devices = devices, cv = cv, scoring = scoring, error_score = error_score), kwargs)
-
-end # @eval ParallelModelSelection
-
-@eval ParallelPreprocessing begin
-
-"""
-    fit_scaler(X; estimator, devices, columns_per_shard, sample_weight, kwargs...)
-
-Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit.
-
-- `X`: an array (F32).
-- `sample_weight`: an array (F32), optional.
-- `estimator` (required): A StandardScaler or MinMaxScaler made by name (its state handle).
-- `devices` (default `[0]`): Distinct device indices: column block r on device r mod len(devices) (the CPU library runs each on a host worker).
-- `columns_per_shard` (default `16`): Number of columns in each block.
-
-Returns its output, or a NamedTuple of its outputs by name (estimator).
-"""
-fit_scaler(X; estimator, devices = Mojolearn._UNSET, columns_per_shard = Mojolearn._UNSET, sample_weight = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_preprocessing_fit_scaler, (X = X, sample_weight = sample_weight), (estimator = estimator, devices = devices, columns_per_shard = columns_per_shard), kwargs)
-
-"""
-    transform_scaler(X; estimator, devices, columns_per_shard, inverse, kwargs...)
-
-Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).
-
-- `X`: an array (F32).
-- `estimator` (required): A fitted StandardScaler or MinMaxScaler made by name (its state handle).
-- `devices` (default `[0]`): Distinct device indices: row block r on device r mod len(devices).
-- `columns_per_shard` (default `16`): Accepted for compatibility; the work is split by rows, and every element's answer is the same either way.
-- `inverse` (default `false`): Run inverse_transform instead of transform.
-
-Returns its output, or a NamedTuple of its outputs by name (value).
-"""
-transform_scaler(X; estimator, devices = Mojolearn._UNSET, columns_per_shard = Mojolearn._UNSET, inverse = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_parallel_preprocessing_transform_scaler, (X = X,), (estimator = estimator, devices = devices, columns_per_shard = columns_per_shard, inverse = inverse), kwargs)
-
-end # @eval ParallelPreprocessing
 
 @eval ParallelTraining begin
 
@@ -9101,7 +8504,7 @@ end # @eval Preprocessing
 @eval Resample begin
 
 """
-    bootstrap(data; statistic, n_resamples, confidence_level, method, alternative, random_state, q_or_prop, r_first, numeric_mode, paired, device, kwargs...)
+    bootstrap(data; statistic, n_resamples, confidence_level, method, alternative, random_state, q_or_prop, r_first, numeric_mode, paired, device, devices, kwargs...)
 
 Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
 
@@ -9117,13 +8520,14 @@ Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstr
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `paired` (default `true`): False with two arrays in data (x, y) runs the unpaired bootstrap (its statistic must be the name 'diff_means'); one array ignores it, as in Python.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `devices` (default `nothing`): Distinct GPU indices to spread the replicates over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it.
 
 Returns its output, or a NamedTuple of its outputs by name (point_estimate, distribution, sorted_distribution, standard_error, confidence_interval, order_low, order_high).
 """
-bootstrap(data; statistic = Mojolearn._UNSET, n_resamples = Mojolearn._UNSET, confidence_level = Mojolearn._UNSET, method = Mojolearn._UNSET, alternative = Mojolearn._UNSET, random_state = Mojolearn._UNSET, q_or_prop = Mojolearn._UNSET, r_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, paired = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_bootstrap, (data = data,), (statistic = statistic, n_resamples = n_resamples, confidence_level = confidence_level, method = method, alternative = alternative, random_state = random_state, q_or_prop = q_or_prop, r_first = r_first, numeric_mode = numeric_mode, paired = paired, device = device), kwargs)
+bootstrap(data; statistic = Mojolearn._UNSET, n_resamples = Mojolearn._UNSET, confidence_level = Mojolearn._UNSET, method = Mojolearn._UNSET, alternative = Mojolearn._UNSET, random_state = Mojolearn._UNSET, q_or_prop = Mojolearn._UNSET, r_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, paired = Mojolearn._UNSET, device = Mojolearn._UNSET, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_bootstrap, (data = data,), (statistic = statistic, n_resamples = n_resamples, confidence_level = confidence_level, method = method, alternative = alternative, random_state = random_state, q_or_prop = q_or_prop, r_first = r_first, numeric_mode = numeric_mode, paired = paired, device = device, devices = devices), kwargs)
 
 """
-    permutation_test(x; y, statistic, n_resamples, alternative, random_state, r_first, numeric_mode, permutation_type, device, kwargs...)
+    permutation_test(x; y, statistic, n_resamples, alternative, random_state, r_first, numeric_mode, permutation_type, device, devices, kwargs...)
 
 Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
 
@@ -9137,13 +8541,14 @@ Permutation test of a statistic chosen by name (scipy.stats.permutation_test's p
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `permutation_type` (default `"independent"`): 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `devices` (default `nothing`): Distinct GPU indices to spread the permutations over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it.
 
 Returns its output, or a NamedTuple of its outputs by name (statistic, null_distribution, pvalue, count_less, count_greater).
 """
-permutation_test(x; y = nothing, statistic = Mojolearn._UNSET, n_resamples = Mojolearn._UNSET, alternative = Mojolearn._UNSET, random_state = Mojolearn._UNSET, r_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, permutation_type = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_permutation_test, (x = x, y = y), (statistic = statistic, n_resamples = n_resamples, alternative = alternative, random_state = random_state, r_first = r_first, numeric_mode = numeric_mode, permutation_type = permutation_type, device = device), kwargs)
+permutation_test(x; y = nothing, statistic = Mojolearn._UNSET, n_resamples = Mojolearn._UNSET, alternative = Mojolearn._UNSET, random_state = Mojolearn._UNSET, r_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, permutation_type = Mojolearn._UNSET, device = Mojolearn._UNSET, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_permutation_test, (x = x, y = y), (statistic = statistic, n_resamples = n_resamples, alternative = alternative, random_state = random_state, r_first = r_first, numeric_mode = numeric_mode, permutation_type = permutation_type, device = device, devices = devices), kwargs)
 
 """
-    monte_carlo_integrate(; integrand, lower, upper, n_samples, random_state, i_first, numeric_mode, device, kwargs...)
+    monte_carlo_integrate(; integrand, lower, upper, n_samples, random_state, i_first, numeric_mode, device, devices, kwargs...)
 
 Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
 
@@ -9155,10 +8560,11 @@ Monte Carlo estimate of a 2-D integral over a box, with the exact value beside i
 - `i_first` (default `0`): Index of the first draw.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `devices` (default `nothing`): Distinct GPU indices to spread the samples over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it.
 
 Returns its output, or a NamedTuple of its outputs by name (integral, mean, volume, closed_form).
 """
-monte_carlo_integrate(; integrand, lower, upper, n_samples, random_state = Mojolearn._UNSET, i_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_monte_carlo_integrate, NamedTuple(), (integrand = integrand, lower = lower, upper = upper, n_samples = n_samples, random_state = random_state, i_first = i_first, numeric_mode = numeric_mode, device = device), kwargs)
+monte_carlo_integrate(; integrand, lower, upper, n_samples, random_state = Mojolearn._UNSET, i_first = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, devices = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_monte_carlo_integrate, NamedTuple(), (integrand = integrand, lower = lower, upper = upper, n_samples = n_samples, random_state = random_state, i_first = i_first, numeric_mode = numeric_mode, device = device, devices = devices), kwargs)
 
 """
     resample_indices(; n, n_samples, replace, random_state, numeric_mode, device, kwargs...)

@@ -1,12 +1,10 @@
-diff --git a/parallel/parallel_fn_entry.mojo b/parallel/parallel_fn_entry.mojo
---- a/parallel/parallel_fn_entry.mojo
-+++ b/parallel/parallel_fn_entry.mojo
-@@ -224,7 +224,7 @@
-     try:
-         var shape = member_host_shape(entry[].plan, entry[].state, entry[].record.mask, entry[].record.fitted_shape)
-         if len(shape) > 0:
--            return shape[0]
-+            return shape[0] - 1  # SABOTAGE coverage-c-scaler-features-short (lane coverage, 2026-12-08): a scaler's fitted feature count read one short, so transform_scaler refuses X's columns (every column)
-     except:
-         pass
-     return -1
+diff --git a/parallel/parallel_devices_shard.mojo b/parallel/parallel_devices_shard.mojo
+--- a/parallel/parallel_devices_shard.mojo
++++ b/parallel/parallel_devices_shard.mojo
+@@ -693,5 +693,5 @@
+     var none = List[List[ResultArray]]()
+     if x.rows > 0:
+-        par_rows_call(entry, handle, devices, operation, call.flags, call.block, keys, values, x.data, x.rows, x.cols,
++        par_rows_call(entry, handle, devices, operation, call.flags, call.block, keys, values, x.data, x.rows, x.cols - 1,  # SABOTAGE coverage-c-scaler-features-short (lane coverage, 2026-12-08; re-aimed by lane w520-d2 at the row-block methods, rebased by lane w520-d2a): every row block reads X one column short, so the scaler's transform refuses X's columns (GPU columns)
+                       x.dtype, out, second, width, False, shards, none)
+     if column_major:

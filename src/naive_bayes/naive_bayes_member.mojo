@@ -201,6 +201,9 @@ comptime NB_BLOCK_CATEGORIES = MEMBER_BLOCK_FAMILY + 11
 # words of `_cc` / `_flp` ((features x classes) x cmax, row stride cmax), the door's `_cat_blocks`
 # (bindings/member_naive_bayes_boundary_door.mojo:261: per feature j, row k from word (j * K + k) * cmax).
 comptime NB_BLOCK_CAT_ITEMS = MEMBER_BLOCK_FAMILY + 12
+#: ComplementNB's feature_all_ (lane w520-s1; core/schema/naive_bayes.json "block": "FAMILY+4096"): EXPORT only, never
+#: saved or imported, not in the kind's block index: the classes' sum of feature_count_, one float32 word per feature
+comptime NB_BLOCK_FEATURE_ALL = MEMBER_BLOCK_FAMILY + 4096
 comptime NB_GAUSSIAN_SCALARS = 3
 comptime NB_DISCRETE_SCALARS = 2
 comptime NB_CATEGORICAL_SCALARS = 3
@@ -303,6 +306,9 @@ struct NaiveBayesMemberSlot(Copyable, Movable, Defaultable):
     #: never freed before the state; `clear` (a refit, an import, the state's
     #: release) frees them with the rest.
     var retired: List[List[Float32]]
+    #: ComplementNB's feature_all_ (lane w520-s1): the column sums of feature_count, filled at its EXPORT only
+    #: (NB_BLOCK_FEATURE_ALL), in place, so only a caller who reads it pays for it
+    var feature_all: List[Float32]
 
     def __init__(out self):
         self.words = List[Float64]()
@@ -324,6 +330,7 @@ struct NaiveBayesMemberSlot(Copyable, Movable, Defaultable):
         self.bias = List[Float32]()
         self.categories = List[Float64]()
         self.retired = List[List[Float32]]()
+        self.feature_all = List[Float32]()
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -346,6 +353,7 @@ struct NaiveBayesMemberSlot(Copyable, Movable, Defaultable):
         self.bias = List[Float32]()
         self.categories = List[Float64]()
         self.retired = List[List[Float32]]()
+        self.feature_all = List[Float32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -354,7 +362,8 @@ struct NaiveBayesMemberSlot(Copyable, Movable, Defaultable):
 # MemberStoreTable[NaiveBayesMemberSlot] (generation / live moved from the slot to the store's cell); name and version
 # moved together.
 # V3 (audit XC, wave 6): NaiveBayesMemberSlot gained `retired` this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = MemberStore[NaiveBayesMemberSlot, "MojolearnNaiveBayesMemberStoreV4", 4, "NaiveBayes", _CHUNK, _INDEX_SPAN]
+# V5 (lane w520-s1): NaiveBayesMemberSlot gained `feature_all`; name and version moved together.
+comptime _STORE = MemberStore[NaiveBayesMemberSlot, "MojolearnNaiveBayesMemberStoreV5", 5, "NaiveBayes", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[NaiveBayesMemberSlot, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -1633,6 +1642,24 @@ def _held(words: Int, full: Int, scored: Bool) -> Bool:
     return words == full or (scored and words == 0)
 
 
+def _fill_feature_all(slot: _Slot):
+    """ComplementNB's feature_all_ (scikit-learn: feature_count_.sum(axis=0)): each feature's counts summed over the
+    classes in class order, into the slot's own d words (allocated once per fit, refilled in place, so a view an
+    earlier read published stays valid until the next fit; a partial_fit since is reflected). Only at this block's
+    EXPORT: K x d additions per read, nothing on a fit or a predict."""
+    var K = slot[].classes
+    var d = slot[].features
+    if len(slot[].feature_all) != d:
+        slot[].feature_all = List[Float32](length=d, fill=Float32(0))
+    if len(slot[].feature_count) != K * d:
+        return
+    for j in range(d):  # driver-loop: over the features of one attribute read (no fit or predict reaches it)
+        var total = Float32(0)
+        for c in range(K):  # small-loop(the classes, in order)
+            total += slot[].feature_count[c * d + j]
+        slot[].feature_all[j] = total
+
+
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
@@ -1649,6 +1676,11 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif kind == NB_KIND_CATEGORICAL and block >= NB_BLOCK_CAT_ITEMS:
         call[].dst = _cat_item_view(slot, block)
+    elif kind == NB_KIND_COMPLEMENT and block == NB_BLOCK_FEATURE_ALL:
+        _fill_feature_all(slot)
+        call[].dst = MemberMatrix(Int(slot[].feature_all.unsafe_ptr()), 1, slot[].features)
+        if len(slot[].feature_count) != slot[].classes * slot[].features:
+            call[].dst.rows = 0  # a scoring state (NB_IMPORT_SCORED) holds no feature_count_ to sum
     elif _has_block(kind, block):
         call[].dst = _block_view(slot, block)
         if _block_words(slot, block) == 0:

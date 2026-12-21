@@ -14,17 +14,18 @@ classdef SGDRegressor < mojolearn.Model
 %     max_iter: Maximum number of epochs (int, default 1000).
 %     tol: The stopping tolerance; None never stops early (float|None, default 0.001).
 %     shuffle: Whether to shuffle the rows each epoch (bool, default true).
+%     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
 %     epsilon: The width of the insensitive zone of the epsilon losses and Huber's threshold (float, default 0.1).
 %     random_state: The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     learning_rate: The learning-rate schedule (str, default "invscaling").
 %     eta0: The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules (float, default 0.01).
 %     power_t: The exponent of the 'invscaling' schedule (float, default 0.25).
 %     early_stopping: Only False is supported (bool, default false).
+%     validation_fraction: The share of the training rows held out for early stopping; read only with early_stopping=True, which is not offered, so it has no effect (float, default 0.1).
 %     n_iter_no_change: Epochs without improvement before stopping (int, default 5).
+%     warm_start: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (bool, default false).
 %     average: Only False is supported (bool|int, default false).
-%     warm_start: Only False is supported (bool, default false).
-%     batch_size: Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (int|str|None, default "auto").
-%     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
+%     batch_size: A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (int|str|None, default "auto").
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): coef_, intercept_, n_iter_, t_, fit_loop_, n_features_in_

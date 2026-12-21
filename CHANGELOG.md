@@ -41,6 +41,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   nonlinear mixed-effects models, Cox and AFT survival models, pharmacometrics and optimization) change in their last
   bits, on every device together.
 
+### Several GPUs
+
+- **`devices` is a parameter of the estimator.** The estimators the `parallel_classical`, `parallel_ensemble`,
+  `parallel_forecasting`, `parallel_gaussian_process`, `parallel_graph` and `parallel_preprocessing` functions drove
+  take `devices` (and, where it applies, `trees_per_shard`, `columns_per_shard`, `rows_per_shard` or
+  `series_per_shard`) as constructor parameters: `RandomForestClassifier(devices=[0, 1]).fit(X, y)` in place of
+  `parallel_ensemble.fit_forest(...)`. `bootstrap`, `permutation_test`, `monte_carlo_integrate` and `cross_val_score`
+  take `devices=`. The modules `parallel_classical`, `parallel_forecasting`, `parallel_gaussian_process`,
+  `parallel_graph`, `parallel_model_selection` and `parallel_preprocessing` are gone (`parallel_ensemble` keeps
+  `ParallelForestPredictor`); `device_plan_log` is at the top level. The answers are the one-device
+  answers; `sample_weight` is honoured; `set_params(devices=...)` applies to a fitted model's next call; an estimator
+  inside a `Pipeline` or a search keeps its devices; a CPU install runs the ordinary fit.
+
 ### Numerics
 
 - **`identical` Monte Carlo risk:** the Frank copula's sampling and its conditional keep their value over the whole

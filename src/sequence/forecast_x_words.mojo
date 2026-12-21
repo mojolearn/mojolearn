@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ForecastX's series-split words (lane untangle-nn, 2026-12-09): the raw Holt-Winters block codes and the series-fit
-flag, moved UNCHANGED out of sequence/forecast_x_member.mojo (which imports them back), so the parallel drivers
-(parallel/parallel_fn_entry.mojo, parallel/parallel_classical_fn_entry.mojo) name them without compiling the member.
+flag, moved UNCHANGED out of sequence/forecast_x_member.mojo (which imports them back), so the multi-device drivers
+of the estimator's `devices` (parallel/parallel_devices_shard.mojo; the deleted parallel_fn_entry.mojo and
+parallel_classical_fn_entry.mojo before lane w520-d2) name them without compiling the member.
 A leaf: comptime words over core/member_abi.mojo only."""
 from core.member_abi import MEMBER_BLOCK_FAMILY
 

@@ -8429,10 +8429,10 @@ def scorer_call(scoring, estimator, X, y, sample_weight=None, *, device=_FD_F_mo
     return _function_call(_F_model_selection_scorer_call, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('scoring', scoring, _REQUIRED), ('estimator', estimator, _REQUIRED), ('device', device, _FD_F_model_selection_scorer_call[0])))
 
 _F_model_selection_cross_val_score = _Function('model_selection.cross_val_score', {}, result_object=True)
-_FD_F_model_selection_cross_val_score = (None, None, None, 0, None, '2*n_jobs', (float('nan')), None)
+_FD_F_model_selection_cross_val_score = (None, None, None, 0, None, '2*n_jobs', (float('nan')), None, None)
 
 
-def model_selection__cross_val_score(estimator, X, y, *, groups=None, scoring=_FD_F_model_selection_cross_val_score[0], cv=_FD_F_model_selection_cross_val_score[1], n_jobs=_FD_F_model_selection_cross_val_score[2], verbose=_FD_F_model_selection_cross_val_score[3], params=_FD_F_model_selection_cross_val_score[4], pre_dispatch=_FD_F_model_selection_cross_val_score[5], error_score=_FD_F_model_selection_cross_val_score[6], device=_FD_F_model_selection_cross_val_score[7]):
+def cross_val_score(estimator, X, y, *, groups=None, scoring=_FD_F_model_selection_cross_val_score[0], cv=_FD_F_model_selection_cross_val_score[1], n_jobs=_FD_F_model_selection_cross_val_score[2], verbose=_FD_F_model_selection_cross_val_score[3], params=_FD_F_model_selection_cross_val_score[4], pre_dispatch=_FD_F_model_selection_cross_val_score[5], error_score=_FD_F_model_selection_cross_val_score[6], device=_FD_F_model_selection_cross_val_score[7], devices=_FD_F_model_selection_cross_val_score[8]):
     """Evaluate an estimator by cross-validation and return one score per fold.
 
     Parameters
@@ -8463,15 +8463,16 @@ def model_selection__cross_val_score(estimator, X, y, *, groups=None, scoring=_F
     device : str or None, default=None
         Where the computation runs: None uses this library's column (the estimator's fits run where its own device
         says).
+    devices : list or tuple or None, default=None
+        Distinct GPU indices to spread the folds over (fold f on devices[f % len(devices)], each fold a fresh clone
+        of the estimator); None runs the folds on one device. The scores are the one-device scores. A CPU library
+        runs the folds as with None. Set devices here or on the estimator, not on both.
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_model_selection_cross_val_score, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('scoring', scoring, _FD_F_model_selection_cross_val_score[0]), ('cv', cv, _FD_F_model_selection_cross_val_score[1]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_val_score[2]), ('verbose', verbose, _FD_F_model_selection_cross_val_score[3]), ('params', params, _FD_F_model_selection_cross_val_score[4]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_cross_val_score[5]), ('error_score', error_score, _FD_F_model_selection_cross_val_score[6]), ('device', device, _FD_F_model_selection_cross_val_score[7])))
-
-
-model_selection__cross_val_score.__name__ = model_selection__cross_val_score.__qualname__ = 'cross_val_score'
+    return _function_call(_F_model_selection_cross_val_score, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('scoring', scoring, _FD_F_model_selection_cross_val_score[0]), ('cv', cv, _FD_F_model_selection_cross_val_score[1]), ('n_jobs', n_jobs, _FD_F_model_selection_cross_val_score[2]), ('verbose', verbose, _FD_F_model_selection_cross_val_score[3]), ('params', params, _FD_F_model_selection_cross_val_score[4]), ('pre_dispatch', pre_dispatch, _FD_F_model_selection_cross_val_score[5]), ('error_score', error_score, _FD_F_model_selection_cross_val_score[6]), ('device', device, _FD_F_model_selection_cross_val_score[7]), ('devices', devices, _FD_F_model_selection_cross_val_score[8])))
 
 _F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, omits=('test_score', 'train_score'), list_outputs={'indices_train': 'indices_train.', 'indices_test': 'indices_test.'}, sizes_outputs=('estimator_family', 'indices_test_ends', 'indices_train_ends'), python_result='dict', forms={'estimator': {'state_family': 'estimator_family'}, 'indices_train': {'split_ends': True, 'python_in': ['indices', 'train']}, 'indices_test': {'split_ends': True, 'python_in': ['indices', 'test']}})
 _FD_F_model_selection_cross_validate = (None, None, None, 0, None, '2*n_jobs', False, False, False, (float('nan')), None)
@@ -8724,6 +8725,88 @@ def model(path, *, inputs=_FD_F_verification_model[0], expect=_FD_F_verification
     its output
     """
     return _function_call(_F_verification_model, (), (('path', path, _REQUIRED), ('inputs', inputs, _FD_F_verification_model[0]), ('expect', expect, _FD_F_verification_model[1]), ('numeric_mode', numeric_mode, _FD_F_verification_model[2]), ('device', device, _FD_F_verification_model[3]), ('no_sidecar', no_sidecar, _FD_F_verification_model[4])))
+
+_F_neighbors_kneighbors_graph = _Function('neighbors.kneighbors_graph', {}, sparse_outputs=('graph',))
+_FD_F_neighbors_kneighbors_graph = ('connectivity', 'minkowski', 2.0, None, False, None, None, None)
+
+
+def kneighbors_graph(X, n_neighbors, *, mode=_FD_F_neighbors_kneighbors_graph[0], metric=_FD_F_neighbors_kneighbors_graph[1], p=_FD_F_neighbors_kneighbors_graph[2], metric_params=_FD_F_neighbors_kneighbors_graph[3], include_self=_FD_F_neighbors_kneighbors_graph[4], n_jobs=_FD_F_neighbors_kneighbors_graph[5], numeric_mode=_FD_F_neighbors_kneighbors_graph[6], device=_FD_F_neighbors_kneighbors_graph[7]):
+    """The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of
+    shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with
+    mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its
+    own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric,
+    p=p).fit(X).kneighbors_graph gives.
+
+    Parameters
+    ----------
+    X : array (F32)
+    n_neighbors : int
+        Neighbors per row; below the number of rows when include_self is False.
+    mode : str, default='connectivity'
+        'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
+    metric : str, default='minkowski'
+        Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance.
+    p : float, default=2.0
+        Minkowski exponent, read by metric='minkowski' (or 'lp').
+    metric_params : dict or None, default=None
+        Accepted for scikit-learn compatibility: None or an empty dict.
+    include_self : bool, default=False
+        Whether each row is its own first neighbour (at distance 0).
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it
+        says.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_neighbors_kneighbors_graph, (('X', X),), (('n_neighbors', n_neighbors, _REQUIRED), ('mode', mode, _FD_F_neighbors_kneighbors_graph[0]), ('metric', metric, _FD_F_neighbors_kneighbors_graph[1]), ('p', p, _FD_F_neighbors_kneighbors_graph[2]), ('metric_params', metric_params, _FD_F_neighbors_kneighbors_graph[3]), ('include_self', include_self, _FD_F_neighbors_kneighbors_graph[4]), ('n_jobs', n_jobs, _FD_F_neighbors_kneighbors_graph[5]), ('numeric_mode', numeric_mode, _FD_F_neighbors_kneighbors_graph[6]), ('device', device, _FD_F_neighbors_kneighbors_graph[7])))
+
+_F_neighbors_radius_neighbors_graph = _Function('neighbors.radius_neighbors_graph', {}, sparse_outputs=('graph',))
+_FD_F_neighbors_radius_neighbors_graph = ('connectivity', 'minkowski', 2.0, None, False, None, None, None)
+
+
+def radius_neighbors_graph(X, radius, *, mode=_FD_F_neighbors_radius_neighbors_graph[0], metric=_FD_F_neighbors_radius_neighbors_graph[1], p=_FD_F_neighbors_radius_neighbors_graph[2], metric_params=_FD_F_neighbors_radius_neighbors_graph[3], include_self=_FD_F_neighbors_radius_neighbors_graph[4], n_jobs=_FD_F_neighbors_radius_neighbors_graph[5], numeric_mode=_FD_F_neighbors_radius_neighbors_graph[6], device=_FD_F_neighbors_radius_neighbors_graph[7]):
+    """The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse
+    matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with
+    mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its
+    own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric,
+    p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle
+    inequality).
+
+    Parameters
+    ----------
+    X : array (F32)
+    radius : float
+        Largest distance kept; positive and finite.
+    mode : str, default='connectivity'
+        'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
+    metric : str, default='minkowski'
+        Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default
+        'minkowski' with p=2 is the euclidean distance.
+    p : float, default=2.0
+        Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1.
+    metric_params : dict or None, default=None
+        Accepted for scikit-learn compatibility: None or an empty dict.
+    include_self : bool, default=False
+        Whether each row is its own neighbour (at distance 0).
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it
+        says.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_neighbors_radius_neighbors_graph, (('X', X),), (('radius', radius, _REQUIRED), ('mode', mode, _FD_F_neighbors_radius_neighbors_graph[0]), ('metric', metric, _FD_F_neighbors_radius_neighbors_graph[1]), ('p', p, _FD_F_neighbors_radius_neighbors_graph[2]), ('metric_params', metric_params, _FD_F_neighbors_radius_neighbors_graph[3]), ('include_self', include_self, _FD_F_neighbors_radius_neighbors_graph[4]), ('n_jobs', n_jobs, _FD_F_neighbors_radius_neighbors_graph[5]), ('numeric_mode', numeric_mode, _FD_F_neighbors_radius_neighbors_graph[6]), ('device', device, _FD_F_neighbors_radius_neighbors_graph[7])))
 
 _F_neuralops_gcn_conv = _Function('neuralops.gcn_conv', {})
 _FD_F_neuralops_gcn_conv = (False, True, True, None)
@@ -9862,1036 +9945,6 @@ def minimize(fun, x0, args=(), method=_FD_F_optimize_minimize[1], jac=_FD_F_opti
     an OptimizeResult object with the attributes x, jac, fun, status, success, message, nit, nfev, digest_, training_digest_
     """
     return _function_call(_F_optimize_minimize, (('x0', x0), ('args_0', _item(args, 0)), ('args_1', _item(args, 1)), ('bounds', bounds), ('constraints', constraints), ('user_objective_int_words', user_objective_int_words), ('user_objective_float_words', user_objective_float_words), ('user_objective_parameters', user_objective_parameters)), (('fun', fun, _REQUIRED), ('args_2', _item(args, 2, _FD_F_optimize_minimize[0]), _FD_F_optimize_minimize[0]), ('method', method, _FD_F_optimize_minimize[1]), ('jac', jac, _FD_F_optimize_minimize[2]), ('tol', tol, _FD_F_optimize_minimize[3]), ('options', options, _FD_F_optimize_minimize[4]), ('user_objective', user_objective, _FD_F_optimize_minimize[5]), ('numeric_mode', numeric_mode, _FD_F_optimize_minimize[6]), ('device', device, _FD_F_optimize_minimize[7])))
-
-_F_parallel_classical_fit_logistic = _Function('parallel_classical.fit_logistic', {})
-_FD_F_parallel_classical_fit_logistic = ([0],)
-
-
-def fit_logistic(estimator, X, y, *, devices=_FD_F_parallel_classical_fit_logistic[0]):
-    """Fit a LogisticRegression with its gradient columns spread across GPUs; the estimator state is fitted in place,
-    equal to a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (labels)
-    estimator : estimator
-        An unfitted LogisticRegression state of this library (its class is checked by the entry).
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_logistic, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_logistic[0])))
-    return estimator
-
-_F_parallel_classical_fit_exponential_smoothing = _Function('parallel_classical.fit_exponential_smoothing', {})
-_FD_F_parallel_classical_fit_exponential_smoothing = ([0], 1)
-
-
-def fit_exponential_smoothing(estimator, *, devices=_FD_F_parallel_classical_fit_exponential_smoothing[0], series_per_shard=_FD_F_parallel_classical_fit_exponential_smoothing[1]):
-    """Fit an ExponentialSmoothing model over its series (ts_num of them), groups of series_per_shard series per
-    device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series
-    (several devices are refused in words); the CPU library fits them over the host's cores.
-
-    Parameters
-    ----------
-    estimator : estimator
-        An unfitted ExponentialSmoothing state built on its series.
-    devices : list or tuple, default=[0]
-        Distinct device indices (logical workers on the CPU library).
-    series_per_shard : int, default=1
-        Number of series fitted by each device task.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_exponential_smoothing, (), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_exponential_smoothing[0]), ('series_per_shard', series_per_shard, _FD_F_parallel_classical_fit_exponential_smoothing[1])))
-    return estimator
-
-_F_parallel_classical_fit_gram_estimator = _Function('parallel_classical.fit_gram_estimator', {})
-_FD_F_parallel_classical_fit_gram_estimator = ([0],)
-
-
-def fit_gram_estimator(estimator, X, y=None, *, devices=_FD_F_parallel_classical_fit_gram_estimator[0], sample_weight=None):
-    """Fit a LinearRegression, Ridge, PCA or TruncatedSVD with its Gram-matrix blocks spread across GPUs; the state is
-    fitted in place, equal to a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (labels), optional
-    sample_weight : array (F32), optional
-    estimator : estimator
-        An unfitted LinearRegression, Ridge, PCA or TruncatedSVD state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_gram_estimator, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gram_estimator[0])))
-    return estimator
-
-_F_parallel_classical_fit_arima = _Function('parallel_classical.fit_arima', {'exog': 'array|None'})
-_FD_F_parallel_classical_fit_arima = ([0], 1, None)
-
-
-def fit_arima(estimator, y, *, devices=_FD_F_parallel_classical_fit_arima[0], series_per_shard=_FD_F_parallel_classical_fit_arima[1], exog=_FD_F_parallel_classical_fit_arima[2]):
-    """Fit an ARIMA model over many series, groups of series_per_shard series per device; the state is fitted in place,
-    equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in
-    words); the CPU library fits them over the host's cores.
-
-    Parameters
-    ----------
-    y : array (labels)
-    estimator : estimator
-        An unfitted ARIMA state.
-    devices : list or tuple, default=[0]
-        Distinct device indices (logical workers on the CPU library).
-    series_per_shard : int, default=1
-        Number of series fitted by each device task.
-    exog : array or None, default=None
-        Exogenous regressors are not sharded: None (use the estimator's own fit with exog).
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_arima, (('y', y),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_arima[0]), ('series_per_shard', series_per_shard, _FD_F_parallel_classical_fit_arima[1]), ('exog', exog, _FD_F_parallel_classical_fit_arima[2])))
-    return estimator
-
-_F_parallel_classical_fit_kmeans = _Function('parallel_classical.fit_kmeans', {})
-_FD_F_parallel_classical_fit_kmeans = ([0],)
-
-
-def fit_kmeans(estimator, X, *, devices=_FD_F_parallel_classical_fit_kmeans[0], sample_weight=None):
-    """Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default
-    oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    sample_weight : array (F32), optional
-    estimator : estimator
-        An unfitted KMeans state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_kmeans, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_kmeans[0])))
-    return estimator
-
-_F_parallel_classical_fit_coordinate_descent = _Function('parallel_classical.fit_coordinate_descent', {})
-_FD_F_parallel_classical_fit_coordinate_descent = ([0],)
-
-
-def fit_coordinate_descent(estimator, X, y, *, devices=_FD_F_parallel_classical_fit_coordinate_descent[0]):
-    """Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot
-    products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram
-    matrix X^T X and the coordinate updates run over it on the first GPU.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (labels)
-    estimator : estimator
-        An unfitted Lasso or ElasticNet state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_coordinate_descent, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_coordinate_descent[0])))
-    return estimator
-
-_F_parallel_classical_fit_svm = _Function('parallel_classical.fit_svm', {})
-_FD_F_parallel_classical_fit_svm = ([0],)
-
-
-def fit_svm(estimator, X, y, *, devices=_FD_F_parallel_classical_fit_svm[0], sample_weight=None):
-    """Fit SVC or SVR with kernel rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (labels)
-    sample_weight : array (F32), optional
-    estimator : estimator
-        An unfitted SVC or SVR state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_svm, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_svm[0])))
-    return estimator
-
-_F_parallel_classical_predict_svm = _Function('parallel_classical.predict_svm', {})
-_FD_F_parallel_classical_predict_svm = ([0], 'predict')
-
-
-def predict_svm(estimator, X, *, devices=_FD_F_parallel_classical_predict_svm[0], method=_FD_F_parallel_classical_predict_svm[1]):
-    """Predict with a fitted SVC or SVR, kernel rows computed across GPUs: the value estimator.<method>(X) returns
-    ('decision_function' for SVC only).
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        A fitted SVC or SVR state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-    method : str, default='predict'
-        'predict' or 'decision_function' (SVC only).
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_classical_predict_svm, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_predict_svm[0]), ('method', method, _FD_F_parallel_classical_predict_svm[1])))
-
-_F_parallel_classical_fit_gaussian_process = _Function('parallel_classical.fit_gaussian_process', {})
-_FD_F_parallel_classical_fit_gaussian_process = ([0],)
-
-
-def fit_gaussian_process(estimator, X, y, *, devices=_FD_F_parallel_classical_fit_gaussian_process[0]):
-    """Fit a GaussianProcessRegressor with covariance rows computed across GPUs; the state is fitted in place, equal to
-    a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (labels)
-    estimator : estimator
-        An unfitted GaussianProcessRegressor state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_gaussian_process, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gaussian_process[0])))
-    return estimator
-
-_F_parallel_classical_predict_gaussian_process = _Function('parallel_classical.predict_gaussian_process', {})
-_FD_F_parallel_classical_predict_gaussian_process = ([0], False)
-
-
-def predict_gaussian_process(estimator, X, *, devices=_FD_F_parallel_classical_predict_gaussian_process[0], return_std=_FD_F_parallel_classical_predict_gaussian_process[1]):
-    """Predict with a fitted GaussianProcessRegressor, cross-covariance rows computed across GPUs: the mean, and with
-    return_std the predictive standard deviation from the same query.
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        A fitted GaussianProcessRegressor state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-    return_std : bool, default=False
-        Also return the predictive standard deviation.
-
-    Returns
-    -------
-    a tuple of its outputs (mean, std); an output given only for some arguments is left out otherwise
-    """
-    return _function_call(_F_parallel_classical_predict_gaussian_process, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_predict_gaussian_process[0]), ('return_std', return_std, _FD_F_parallel_classical_predict_gaussian_process[1])))
-
-_F_parallel_classical_fit_dbscan = _Function('parallel_classical.fit_dbscan', {})
-_FD_F_parallel_classical_fit_dbscan = ([0],)
-
-
-def fit_dbscan(estimator, X, *, devices=_FD_F_parallel_classical_fit_dbscan[0], sample_weight=None):
-    """Fit DBSCAN with neighborhood rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    sample_weight : array (F32), optional
-    estimator : estimator
-        An unfitted DBSCAN state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_dbscan, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_dbscan[0])))
-    return estimator
-
-_F_parallel_classical_fit_gaussian_mixture = _Function('parallel_classical.fit_gaussian_mixture', {})
-_FD_F_parallel_classical_fit_gaussian_mixture = ([0],)
-
-
-def fit_gaussian_mixture(estimator, X, *, devices=_FD_F_parallel_classical_fit_gaussian_mixture[0]):
-    """Fit a GaussianMixture with every E-step's row blocks spread across GPUs; the state is fitted in place, equal to
-    a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        An unfitted GaussianMixture state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_gaussian_mixture, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gaussian_mixture[0])))
-    return estimator
-
-_F_parallel_classical_predict_gaussian_mixture = _Function('parallel_classical.predict_gaussian_mixture', {})
-_FD_F_parallel_classical_predict_gaussian_mixture = ([0], 'predict')
-
-
-def predict_gaussian_mixture(estimator, X, *, devices=_FD_F_parallel_classical_predict_gaussian_mixture[0], method=_FD_F_parallel_classical_predict_gaussian_mixture[1]):
-    """Score rows with a fitted GaussianMixture, row blocks spread across GPUs: the value estimator.<method>(X)
-    returns.
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        A fitted GaussianMixture state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-    method : str, default='predict'
-        'predict', 'predict_proba' or 'score_samples'.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_classical_predict_gaussian_mixture, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_predict_gaussian_mixture[0]), ('method', method, _FD_F_parallel_classical_predict_gaussian_mixture[1])))
-
-_F_parallel_classical_bootstrap = _Function('parallel_classical.bootstrap', {}, result_object=True, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()), forms={'confidence_interval': {'python_namedtuple': {'name': 'ConfidenceInterval', 'fields': ['low', 'high']}}})
-_FD_F_parallel_classical_bootstrap = ([0], 'mean', 9999, 0.95, 'percentile', 'two-sided', 0, 0.5, 0, None, True)
-
-
-def parallel_classical__bootstrap(data, *, devices=_FD_F_parallel_classical_bootstrap[0], statistic=_FD_F_parallel_classical_bootstrap[1], n_resamples=_FD_F_parallel_classical_bootstrap[2], confidence_level=_FD_F_parallel_classical_bootstrap[3], method=_FD_F_parallel_classical_bootstrap[4], alternative=_FD_F_parallel_classical_bootstrap[5], random_state=_FD_F_parallel_classical_bootstrap[6], q_or_prop=_FD_F_parallel_classical_bootstrap[7], r_first=_FD_F_parallel_classical_bootstrap[8], numeric_mode=_FD_F_parallel_classical_bootstrap[9], paired=_FD_F_parallel_classical_bootstrap[10]):
-    """resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to
-    resample.bootstrap(data, ...) with the same arguments.
-
-    Parameters
-    ----------
-    data : list of arrays (F32)
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-    statistic : str or int, default='mean'
-        A name of STATISTICS or its code.
-    n_resamples : int, default=9999
-        Number of bootstrap replicates.
-    confidence_level : float or int, default=0.95
-        Confidence level of the interval, in (0, 1).
-    method : str or int, default='percentile'
-        'percentile', 'basic' or 'BCa' (case-insensitive), or its code.
-    alternative : str or int, default='two-sided'
-        'two-sided', 'less' or 'greater', or its code.
-    random_state : int or estimator, default=0
-        Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-        repeated calls differ in a reproducible sequence.
-    q_or_prop : float or int, default=0.5
-        q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
-    r_first : int, default=0
-        Index of the first replicate.
-    numeric_mode : str or None, default=None
-        None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
-    paired : bool, default=True
-        False with two arrays in data runs the unpaired bootstrap.
-
-    Returns
-    -------
-    one result object with the attributes point_estimate, distribution, sorted_distribution, standard_error, confidence_interval, order_low, order_high
-    """
-    return _function_call(_F_parallel_classical_bootstrap, (('data', data),), (('devices', devices, _FD_F_parallel_classical_bootstrap[0]), ('statistic', statistic, _FD_F_parallel_classical_bootstrap[1]), ('n_resamples', n_resamples, _FD_F_parallel_classical_bootstrap[2]), ('confidence_level', confidence_level, _FD_F_parallel_classical_bootstrap[3]), ('method', method, _FD_F_parallel_classical_bootstrap[4]), ('alternative', alternative, _FD_F_parallel_classical_bootstrap[5]), ('random_state', random_state, _FD_F_parallel_classical_bootstrap[6]), ('q_or_prop', q_or_prop, _FD_F_parallel_classical_bootstrap[7]), ('r_first', r_first, _FD_F_parallel_classical_bootstrap[8]), ('numeric_mode', numeric_mode, _FD_F_parallel_classical_bootstrap[9]), ('paired', paired, _FD_F_parallel_classical_bootstrap[10])))
-
-
-parallel_classical__bootstrap.__name__ = parallel_classical__bootstrap.__qualname__ = 'bootstrap'
-
-_F_parallel_classical_permutation_test = _Function('parallel_classical.permutation_test', {}, result_object=True, result_class=('PermutationTestResult', None, ()))
-_FD_F_parallel_classical_permutation_test = ([0], 'diff_means', 9999, 'two-sided', 0, 0, None, 'independent')
-
-
-def parallel_classical__permutation_test(x, y, *, devices=_FD_F_parallel_classical_permutation_test[0], statistic=_FD_F_parallel_classical_permutation_test[1], n_resamples=_FD_F_parallel_classical_permutation_test[2], alternative=_FD_F_parallel_classical_permutation_test[3], random_state=_FD_F_parallel_classical_permutation_test[4], r_first=_FD_F_parallel_classical_permutation_test[5], numeric_mode=_FD_F_parallel_classical_permutation_test[6], permutation_type=_FD_F_parallel_classical_permutation_test[7]):
-    """resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal
-    to resample.permutation_test(x, y, ...) with the same arguments.
-
-    Parameters
-    ----------
-    x : array (F32)
-    y : array (F32)
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-    statistic : str or int, default='diff_means'
-        A name of STATISTICS or its code.
-    n_resamples : int, default=9999
-        Number of permutations.
-    alternative : str or int, default='two-sided'
-        The alternative hypothesis.
-    random_state : int or estimator, default=0
-        Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream,
-        so repeated calls differ in a reproducible sequence.
-    r_first : int, default=0
-        Index of the first permutation.
-    numeric_mode : str or None, default=None
-        None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
-    permutation_type : str, default='independent'
-        'independent' or 'samples' (case-insensitive; 'pairings' is refused by name).
-
-    Returns
-    -------
-    one result object with the attributes statistic, null_distribution, pvalue, count_less, count_greater
-    """
-    return _function_call(_F_parallel_classical_permutation_test, (('x', x), ('y', y)), (('devices', devices, _FD_F_parallel_classical_permutation_test[0]), ('statistic', statistic, _FD_F_parallel_classical_permutation_test[1]), ('n_resamples', n_resamples, _FD_F_parallel_classical_permutation_test[2]), ('alternative', alternative, _FD_F_parallel_classical_permutation_test[3]), ('random_state', random_state, _FD_F_parallel_classical_permutation_test[4]), ('r_first', r_first, _FD_F_parallel_classical_permutation_test[5]), ('numeric_mode', numeric_mode, _FD_F_parallel_classical_permutation_test[6]), ('permutation_type', permutation_type, _FD_F_parallel_classical_permutation_test[7])))
-
-
-parallel_classical__permutation_test.__name__ = parallel_classical__permutation_test.__qualname__ = 'permutation_test'
-
-_F_parallel_classical_monte_carlo_integrate = _Function('parallel_classical.monte_carlo_integrate', {'lower': 'list|tuple|array', 'upper': 'list|tuple|array'}, result_object=True, result_class=('MonteCarloResult', None, ()))
-_FD_F_parallel_classical_monte_carlo_integrate = ([0], 0, 0, None)
-
-
-def parallel_classical__monte_carlo_integrate(integrand, lower, upper, n_samples, *, devices=_FD_F_parallel_classical_monte_carlo_integrate[0], random_state=_FD_F_parallel_classical_monte_carlo_integrate[1], i_first=_FD_F_parallel_classical_monte_carlo_integrate[2], numeric_mode=_FD_F_parallel_classical_monte_carlo_integrate[3]):
-    """resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal
-    to the one-GPU result.
-
-    Parameters
-    ----------
-    integrand : str or int
-        'const', 'sum' or 'product', or its code.
-    lower : list or tuple or array
-        Lower corner of the box, 2 values.
-    upper : list or tuple or array
-        Upper corner of the box, 2 values.
-    n_samples : int
-        Number of uniform draws.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-    random_state : int or estimator, default=0
-        Seed of the draw stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so
-        repeated calls differ in a reproducible sequence.
-    i_first : int, default=0
-        Index of the first draw.
-    numeric_mode : str or None, default=None
-        None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
-
-    Returns
-    -------
-    one result object with the attributes integral, mean, volume, closed_form
-    """
-    return _function_call(_F_parallel_classical_monte_carlo_integrate, (), (('integrand', integrand, _REQUIRED), ('lower', lower, _REQUIRED), ('upper', upper, _REQUIRED), ('n_samples', n_samples, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_monte_carlo_integrate[0]), ('random_state', random_state, _FD_F_parallel_classical_monte_carlo_integrate[1]), ('i_first', i_first, _FD_F_parallel_classical_monte_carlo_integrate[2]), ('numeric_mode', numeric_mode, _FD_F_parallel_classical_monte_carlo_integrate[3])))
-
-
-parallel_classical__monte_carlo_integrate.__name__ = parallel_classical__monte_carlo_integrate.__qualname__ = 'monte_carlo_integrate'
-
-_F_parallel_classical_fit_hdbscan = _Function('parallel_classical.fit_hdbscan', {})
-_FD_F_parallel_classical_fit_hdbscan = ([0],)
-
-
-def fit_hdbscan(estimator, X, *, devices=_FD_F_parallel_classical_fit_hdbscan[0]):
-    """Fit HDBSCAN with the core-distance and pairwise-distance rows computed across GPUs; the state is fitted in
-    place, equal to a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        An unfitted HDBSCAN state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_hdbscan, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_hdbscan[0])))
-    return estimator
-
-_F_parallel_classical_fit_cholesky = _Function('parallel_classical.fit_cholesky', {})
-_FD_F_parallel_classical_fit_cholesky = ([0],)
-
-
-def fit_cholesky(estimator, A, *, devices=_FD_F_parallel_classical_fit_cholesky[0]):
-    """Factor a symmetric positive-definite matrix with Cholesky, the trailing updates spread across GPUs; the state is
-    fitted in place, equal to a one-GPU fit.
-
-    Parameters
-    ----------
-    A : array (F32)
-    estimator : estimator
-        An unfitted Cholesky state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_cholesky, (('A', A),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_cholesky[0])))
-    return estimator
-
-_F_parallel_classical_solve_cholesky = _Function('parallel_classical.solve_cholesky', {})
-_FD_F_parallel_classical_solve_cholesky = ([0],)
-
-
-def solve_cholesky(estimator, B, *, devices=_FD_F_parallel_classical_solve_cholesky[0]):
-    """Solve A x = B with a fitted Cholesky, right-hand-side columns spread across GPUs: equal to estimator.solve(B).
-
-    Parameters
-    ----------
-    B : array (F32)
-    estimator : estimator
-        A fitted Cholesky state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_classical_solve_cholesky, (('B', B),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_solve_cholesky[0])))
-
-_F_parallel_classical_fit_kernel_method = _Function('parallel_classical.fit_kernel_method', {})
-_FD_F_parallel_classical_fit_kernel_method = ([0],)
-
-
-def fit_kernel_method(estimator, X, y=None, *, devices=_FD_F_parallel_classical_fit_kernel_method[0]):
-    """Fit KernelRidge or Nystroem with kernel-matrix rows computed across GPUs (the 'laplacian' kernel is refused);
-    the state is fitted in place, equal to a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (labels), optional
-    estimator : estimator
-        An unfitted KernelRidge or Nystroem state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    a tuple of its outputs (); an output given only for some arguments is left out otherwise
-    """
-    _function_call(_F_parallel_classical_fit_kernel_method, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_kernel_method[0])))
-    return estimator
-
-_F_parallel_classical_apply_kernel_method = _Function('parallel_classical.apply_kernel_method', {})
-_FD_F_parallel_classical_apply_kernel_method = ([0],)
-
-
-def apply_kernel_method(estimator, X, *, devices=_FD_F_parallel_classical_apply_kernel_method[0]):
-    """KernelRidge.predict or Nystroem.transform with kernel rows computed across GPUs: equal to the estimator's own
-    method.
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        A fitted KernelRidge or Nystroem state.
-    devices : list or tuple, default=[0]
-        Distinct GPU indices, the first the root.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_classical_apply_kernel_method, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_apply_kernel_method[0])))
-
-_F_parallel_classical_transform_rbf_sampler = _Function('parallel_classical.transform_rbf_sampler', {})
-_FD_F_parallel_classical_transform_rbf_sampler = ([0], 4096)
-
-
-def transform_rbf_sampler(estimator, X, *, devices=_FD_F_parallel_classical_transform_rbf_sampler[0], rows_per_shard=_FD_F_parallel_classical_transform_rbf_sampler[1]):
-    """RBFSampler.transform with blocks of rows_per_shard rows on separate GPUs (block r on devices[r mod k]), joined
-    in input order: equal to estimator.transform(X). The CPU library transforms every row at once over the host's
-    cores.
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        A fitted RBFSampler state.
-    devices : list or tuple, default=[0]
-        Distinct device indices (logical workers on the CPU library).
-    rows_per_shard : int, default=4096
-        Number of rows in each block.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_classical_transform_rbf_sampler, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_transform_rbf_sampler[0]), ('rows_per_shard', rows_per_shard, _FD_F_parallel_classical_transform_rbf_sampler[1])))
-
-_F_parallel_classical_device_plan_log = _Function('parallel_classical.device_plan_log', {})
-
-
-def device_plan_log():
-    """The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans
-    they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
-
-    Parameters
-    ----------
-
-    Returns
-    -------
-    a tuple of its outputs (plan_sizes, plan_devices, ranks); an output given only for some arguments is left out otherwise
-    """
-    return _function_call(_F_parallel_classical_device_plan_log, (), ())
-
-_F_parallel_ensemble_fit_boosting = _Function('parallel_ensemble.fit_boosting', {})
-_FD_F_parallel_ensemble_fit_boosting = ([0],)
-
-
-def fit_boosting(estimator, X, y, *, devices=_FD_F_parallel_ensemble_fit_boosting[0], sample_weight=None, eval_set=()):
-    """Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model
-    equals a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (F32/F64/I32/I64)
-    sample_weight : array (F32), optional
-    eval_X : array (F32), optional
-    eval_y : array (F32/F64/I32/I64), optional
-    eval_group_id : array (I32/I64), optional
-    estimator : estimator
-        An unfitted GradientBoosting, GradientBoostingClassifier or GradientBoostingRegressor (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct GPU indices of this library's column (a Metal library takes (0,) only).
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_ensemble_fit_boosting, (('X', X), ('y', y), ('sample_weight', sample_weight), ('eval_X', _item(eval_set, 0)), ('eval_y', _item(eval_set, 1)), ('eval_group_id', _item(eval_set, 2))), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_fit_boosting[0])))
-
-_F_parallel_ensemble_fit_forest = _Function('parallel_ensemble.fit_forest', {})
-_FD_F_parallel_ensemble_fit_forest = ([0], 1)
-
-
-def fit_forest(estimator, X, y, *, devices=_FD_F_parallel_ensemble_fit_forest[0], trees_per_shard=_FD_F_parallel_ensemble_fit_forest[1]):
-    """Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and
-    predictions do not depend on the number of GPUs.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (labels/text/F32/F64/I32/I64/BOOL)
-    estimator : estimator
-        An unfitted RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier or ExtraTreesRegressor made
-        by name (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct device indices: range r of the trees runs on device r mod len(devices) (the CPU library runs each
-        on a host worker).
-    trees_per_shard : int, default=1
-        Number of trees in each range.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_ensemble_fit_forest, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_fit_forest[0]), ('trees_per_shard', trees_per_shard, _FD_F_parallel_ensemble_fit_forest[1])))
-
-_F_parallel_ensemble_fit_isolation_forest = _Function('parallel_ensemble.fit_isolation_forest', {})
-_FD_F_parallel_ensemble_fit_isolation_forest = ([0],)
-
-
-def fit_isolation_forest(estimator, X, *, devices=_FD_F_parallel_ensemble_fit_isolation_forest[0], sample_weight=None):
-    """Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    sample_weight : array (F32), optional
-    estimator : estimator
-        An unfitted IsolationForest (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct GPU indices of this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_ensemble_fit_isolation_forest, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_fit_isolation_forest[0])))
-
-_F_parallel_ensemble_score_isolation_forest = _Function('parallel_ensemble.score_isolation_forest', {})
-_FD_F_parallel_ensemble_score_isolation_forest = ([0], 'score_samples')
-
-
-def score_isolation_forest(estimator, X, *, devices=_FD_F_parallel_ensemble_score_isolation_forest[0], method=_FD_F_parallel_ensemble_score_isolation_forest[1]):
-    """Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values
-    estimator.<method>(X) returns.
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        A fitted IsolationForest (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct GPU indices of this library's column.
-    method : str, default='score_samples'
-        The estimator method to run: 'score_samples', 'decision_function' or 'predict'.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_ensemble_score_isolation_forest, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_score_isolation_forest[0]), ('method', method, _FD_F_parallel_ensemble_score_isolation_forest[1])))
-
-_F_parallel_ensemble_fit_ordered_rmse = _Function('parallel_ensemble.fit_ordered_rmse', {})
-_FD_F_parallel_ensemble_fit_ordered_rmse = ([0],)
-
-
-def fit_ordered_rmse(estimator, X, y, *, permutation, devices=_FD_F_parallel_ensemble_fit_ordered_rmse[0], sample_weight=None):
-    """Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU
-    estimator.fit(X, y, permutation=permutation).
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (F32/F64/I32/I64)
-    permutation : array (I64)
-    sample_weight : array (F32), optional
-    estimator : estimator
-        An unfitted OrderedRMSE (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct GPU indices of this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_ensemble_fit_ordered_rmse, (('X', X), ('y', y), ('permutation', permutation), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_fit_ordered_rmse[0])))
-
-_F_parallel_ensemble_fit_feature_freq = _Function('parallel_ensemble.fit_feature_freq', {})
-_FD_F_parallel_ensemble_fit_feature_freq = ([0],)
-
-
-def fit_feature_freq(estimator, X, y, *, devices=_FD_F_parallel_ensemble_fit_feature_freq[0], sample_weight=None):
-    """Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals
-    a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (F32/F64/I32/I64)
-    sample_weight : array (F32), optional
-    estimator : estimator
-        An unfitted ExperimentalTwoLevelFeatureFreq (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct GPU indices of this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_ensemble_fit_feature_freq, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_ensemble_fit_feature_freq[0])))
-
-_F_parallel_forecasting_predict_arima = _Function('parallel_forecasting.predict_arima', {})
-_FD_F_parallel_forecasting_predict_arima = (0, None, [0], 1)
-
-
-def predict_arima(estimator, start=_FD_F_parallel_forecasting_predict_arima[0], end=_FD_F_parallel_forecasting_predict_arima[1], *, exog=None, devices=_FD_F_parallel_forecasting_predict_arima[2], series_per_shard=_FD_F_parallel_forecasting_predict_arima[3]):
-    """Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch
-    spread over the devices: series x (end - start), float32.
-
-    Parameters
-    ----------
-    exog : array (F32), optional
-    estimator : estimator
-        A fitted ARIMA (its state handle).
-    start : int, default=0
-        First index to predict (int(start)).
-    end : int or None, default=None
-        Index to stop before; None means the fitted length. Must be greater than start.
-    devices : list or tuple, default=[0]
-        Distinct device indices of this library's column.
-    series_per_shard : int, default=1
-        Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_forecasting_predict_arima, (('exog', exog),), (('estimator', estimator, _REQUIRED), ('start', start, _FD_F_parallel_forecasting_predict_arima[0]), ('end', end, _FD_F_parallel_forecasting_predict_arima[1]), ('devices', devices, _FD_F_parallel_forecasting_predict_arima[2]), ('series_per_shard', series_per_shard, _FD_F_parallel_forecasting_predict_arima[3])))
-
-_F_parallel_forecasting_forecast_arima = _Function('parallel_forecasting.forecast_arima', {})
-_FD_F_parallel_forecasting_forecast_arima = ([0], 1)
-
-
-def forecast_arima(estimator, steps, *, exog=None, devices=_FD_F_parallel_forecasting_forecast_arima[0], series_per_shard=_FD_F_parallel_forecasting_forecast_arima[1]):
-    """Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.
-
-    Parameters
-    ----------
-    exog : array (F32), optional
-    estimator : estimator
-        A fitted ARIMA (its state handle).
-    steps : int
-        Forecast horizon, at least 1 (int(steps)).
-    devices : list or tuple, default=[0]
-        Distinct device indices of this library's column.
-    series_per_shard : int, default=1
-        Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_forecasting_forecast_arima, (('exog', exog),), (('estimator', estimator, _REQUIRED), ('steps', steps, _REQUIRED), ('devices', devices, _FD_F_parallel_forecasting_forecast_arima[0]), ('series_per_shard', series_per_shard, _FD_F_parallel_forecasting_forecast_arima[1])))
-
-_F_parallel_forecasting_predict_exponential_smoothing = _Function('parallel_forecasting.predict_exponential_smoothing', {})
-_FD_F_parallel_forecasting_predict_exponential_smoothing = (None, [0], 1)
-
-
-def predict_exponential_smoothing(estimator, start, end, *, index=_FD_F_parallel_forecasting_predict_exponential_smoothing[0], devices=_FD_F_parallel_forecasting_predict_exponential_smoothing[1], series_per_shard=_FD_F_parallel_forecasting_predict_exponential_smoothing[2]):
-    """Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series
-    float32, one column for one series or an index.
-
-    Parameters
-    ----------
-    estimator : estimator
-        A fitted ExponentialSmoothing (its state handle).
-    start : int
-        First time index to predict, at least the fitted length (out of sample).
-    end : int
-        Index to stop before; greater than start.
-    index : int or None, default=None
-        Return only this series (an index of the fitted batch).
-    devices : list or tuple, default=[0]
-        Distinct device indices of this library's column.
-    series_per_shard : int, default=1
-        Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_forecasting_predict_exponential_smoothing, (), (('estimator', estimator, _REQUIRED), ('start', start, _REQUIRED), ('end', end, _REQUIRED), ('index', index, _FD_F_parallel_forecasting_predict_exponential_smoothing[0]), ('devices', devices, _FD_F_parallel_forecasting_predict_exponential_smoothing[1]), ('series_per_shard', series_per_shard, _FD_F_parallel_forecasting_predict_exponential_smoothing[2])))
-
-_F_parallel_forecasting_forecast_exponential_smoothing = _Function('parallel_forecasting.forecast_exponential_smoothing', {})
-_FD_F_parallel_forecasting_forecast_exponential_smoothing = (1, None, [0], 1)
-
-
-def forecast_exponential_smoothing(estimator, h=_FD_F_parallel_forecasting_forecast_exponential_smoothing[0], *, index=_FD_F_parallel_forecasting_forecast_exponential_smoothing[1], devices=_FD_F_parallel_forecasting_forecast_exponential_smoothing[2], series_per_shard=_FD_F_parallel_forecasting_forecast_exponential_smoothing[3]):
-    """Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an
-    index.
-
-    Parameters
-    ----------
-    estimator : estimator
-        A fitted ExponentialSmoothing (its state handle).
-    h : int, default=1
-        Forecast horizon, greater than 0.
-    index : int or None, default=None
-        Return only this series (an index of the fitted batch).
-    devices : list or tuple, default=[0]
-        Distinct device indices of this library's column.
-    series_per_shard : int, default=1
-        Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_forecasting_forecast_exponential_smoothing, (), (('estimator', estimator, _REQUIRED), ('h', h, _FD_F_parallel_forecasting_forecast_exponential_smoothing[0]), ('index', index, _FD_F_parallel_forecasting_forecast_exponential_smoothing[1]), ('devices', devices, _FD_F_parallel_forecasting_forecast_exponential_smoothing[2]), ('series_per_shard', series_per_shard, _FD_F_parallel_forecasting_forecast_exponential_smoothing[3])))
-
-_F_parallel_gaussian_process_fit_gaussian_process_classifier = _Function('parallel_gaussian_process.fit_gaussian_process_classifier', {})
-_FD_F_parallel_gaussian_process_fit_gaussian_process_classifier = ([0],)
-
-
-def fit_gaussian_process_classifier(estimator, X, y, *, devices=_FD_F_parallel_gaussian_process_fit_gaussian_process_classifier[0]):
-    """Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals
-    a one-device fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (F32/F64/I32/I64)
-    estimator : estimator
-        An unfitted GaussianProcessClassifier (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct device indices of this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_gaussian_process_fit_gaussian_process_classifier, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_gaussian_process_fit_gaussian_process_classifier[0])))
-
-_F_parallel_gaussian_process_predict_gaussian_process_classifier = _Function('parallel_gaussian_process.predict_gaussian_process_classifier', {})
-_FD_F_parallel_gaussian_process_predict_gaussian_process_classifier = ([0], 'predict')
-
-
-def predict_gaussian_process_classifier(estimator, X, *, devices=_FD_F_parallel_gaussian_process_predict_gaussian_process_classifier[0], method=_FD_F_parallel_gaussian_process_predict_gaussian_process_classifier[1]):
-    """Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or
-    estimator.predict_proba(X).
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        A fitted GaussianProcessClassifier made by name (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct device indices of this library's column: row block r on device r mod len(devices).
-    method : str, default='predict'
-        'predict' (class labels) or 'predict_proba' (class probabilities).
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_gaussian_process_predict_gaussian_process_classifier, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_gaussian_process_predict_gaussian_process_classifier[0]), ('method', method, _FD_F_parallel_gaussian_process_predict_gaussian_process_classifier[1])))
-
-_F_parallel_graph_fit_graph = _Function('parallel_graph.fit_graph', {})
-_FD_F_parallel_graph_fit_graph = ([0],)
-
-
-def fit_graph(estimator, X, *, devices=_FD_F_parallel_graph_fit_graph[0]):
-    """Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in
-    devices; the fitted model equals a one-GPU fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        An unfitted AgglomerativeClustering, SpectralClustering or UMAP (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct GPU indices of this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_graph_fit_graph, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_graph_fit_graph[0])))
-
-_F_parallel_graph_transform_umap = _Function('parallel_graph.transform_umap', {})
-_FD_F_parallel_graph_transform_umap = ([0],)
-
-
-def transform_umap(estimator, X, *, devices=_FD_F_parallel_graph_transform_umap[0]):
-    """Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as
-    umap.transform(X).
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        A fitted UMAP (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct GPU indices of this library's column.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_graph_transform_umap, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_graph_transform_umap[0])))
-
-_F_parallel_model_selection_cross_val_score = _Function('parallel_model_selection.cross_val_score', {})
-_FD_F_parallel_model_selection_cross_val_score = (None, None, 'raise')
-
-
-def parallel_model_selection__cross_val_score(estimator, X, y, *, devices, cv=_FD_F_parallel_model_selection_cross_val_score[0], scoring=_FD_F_parallel_model_selection_cross_val_score[1], groups=None, error_score=_FD_F_parallel_model_selection_cross_val_score[2]):
-    """Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same
-    as cross_val_score on one device.
-
-    Parameters
-    ----------
-    X : array (F32)
-    y : array (F32/F64/I32/I64)
-    groups : array (F32/F64/I32/I64), optional
-    estimator : estimator
-        The estimator made by name whose configuration each fold clones (its state handle). A RandomStream it names,
-        at any depth, gives each fold's clone its own seeds, drawn in fold order before any device starts; the fits
-        inside one fold of a meta-estimator or a search share that fold's seeds.
-    devices : list or tuple
-        Distinct device indices (or (0,) on Metal); on the CPU library each index is an independent host worker.
-    cv : int or estimator or None, default=None
-        None (five folds), an int, or a splitter (its state handle). Precomputed folds have no value form in the C
-        library.
-    scoring : str or estimator or None, default=None
-        None (the estimator's own score), a scorer name, or a make_scorer specification (a state handle): each fold
-        scored by model_selection.cross_val_score's fold scoring on its device.
-    error_score : str or float or int or bool, default='raise'
-        'raise' raises a failed fit or score; a number is the score of a fold whose fit or score failed (with
-        scikit-learn's warnings); when every fit fails a ValueError is raised.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_model_selection_cross_val_score, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('devices', devices, _REQUIRED), ('cv', cv, _FD_F_parallel_model_selection_cross_val_score[0]), ('scoring', scoring, _FD_F_parallel_model_selection_cross_val_score[1]), ('error_score', error_score, _FD_F_parallel_model_selection_cross_val_score[2])))
-
-
-parallel_model_selection__cross_val_score.__name__ = parallel_model_selection__cross_val_score.__qualname__ = 'cross_val_score'
-
-_F_parallel_preprocessing_fit_scaler = _Function('parallel_preprocessing.fit_scaler', {})
-_FD_F_parallel_preprocessing_fit_scaler = ([0], 16)
-
-
-def fit_scaler(estimator, X, *, devices=_FD_F_parallel_preprocessing_fit_scaler[0], columns_per_shard=_FD_F_parallel_preprocessing_fit_scaler[1], sample_weight=None):
-    """Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the
-    fitted statistics equal a one-device fit.
-
-    Parameters
-    ----------
-    X : array (F32)
-    sample_weight : array (F32), optional
-    estimator : estimator
-        A StandardScaler or MinMaxScaler made by name (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct device indices: column block r on device r mod len(devices) (the CPU library runs each on a host
-        worker).
-    columns_per_shard : int, default=16
-        Number of columns in each block.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_preprocessing_fit_scaler, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_preprocessing_fit_scaler[0]), ('columns_per_shard', columns_per_shard, _FD_F_parallel_preprocessing_fit_scaler[1])))
-
-_F_parallel_preprocessing_transform_scaler = _Function('parallel_preprocessing.transform_scaler', {})
-_FD_F_parallel_preprocessing_transform_scaler = ([0], 16, False)
-
-
-def transform_scaler(estimator, X, *, devices=_FD_F_parallel_preprocessing_transform_scaler[0], columns_per_shard=_FD_F_parallel_preprocessing_transform_scaler[1], inverse=_FD_F_parallel_preprocessing_transform_scaler[2]):
-    """Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices:
-    the same values as estimator.transform(X).
-
-    Parameters
-    ----------
-    X : array (F32)
-    estimator : estimator
-        A fitted StandardScaler or MinMaxScaler made by name (its state handle).
-    devices : list or tuple, default=[0]
-        Distinct device indices: row block r on device r mod len(devices).
-    columns_per_shard : int, default=16
-        Accepted for compatibility; the work is split by rows, and every element's answer is the same either way.
-    inverse : bool, default=False
-        Run inverse_transform instead of transform.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_parallel_preprocessing_transform_scaler, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_preprocessing_transform_scaler[0]), ('columns_per_shard', columns_per_shard, _FD_F_parallel_preprocessing_transform_scaler[1]), ('inverse', inverse, _FD_F_parallel_preprocessing_transform_scaler[2])))
 
 _F_parallel_training_ordered_sum_gradients = _Function('parallel_training.ordered_sum_gradients', {}, lists={'parts': 'list'}, list_outputs={'total': 'total.'})
 _FD_F_parallel_training_ordered_sum_gradients = (None, None)
@@ -12112,10 +11165,10 @@ def verification__recipe(recipe, *, against=_FD_F_verification_recipe[0], record
 verification__recipe.__name__ = verification__recipe.__qualname__ = 'recipe'
 
 _F_resample_bootstrap = _Function('resample.bootstrap', {}, result_object=True, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()), forms={'confidence_interval': {'python_namedtuple': {'name': 'ConfidenceInterval', 'fields': ['low', 'high']}}})
-_FD_F_resample_bootstrap = ('mean', 9999, 0.95, 'percentile', 'two-sided', 0, 0.5, 0, None, True, None)
+_FD_F_resample_bootstrap = ('mean', 9999, 0.95, 'percentile', 'two-sided', 0, 0.5, 0, None, True, None, None)
 
 
-def resample__bootstrap(data, statistic=_FD_F_resample_bootstrap[0], n_resamples=_FD_F_resample_bootstrap[1], confidence_level=_FD_F_resample_bootstrap[2], method=_FD_F_resample_bootstrap[3], alternative=_FD_F_resample_bootstrap[4], random_state=_FD_F_resample_bootstrap[5], q_or_prop=_FD_F_resample_bootstrap[6], r_first=_FD_F_resample_bootstrap[7], numeric_mode=_FD_F_resample_bootstrap[8], paired=_FD_F_resample_bootstrap[9], *, device=_FD_F_resample_bootstrap[10]):
+def bootstrap(data, statistic=_FD_F_resample_bootstrap[0], n_resamples=_FD_F_resample_bootstrap[1], confidence_level=_FD_F_resample_bootstrap[2], method=_FD_F_resample_bootstrap[3], alternative=_FD_F_resample_bootstrap[4], random_state=_FD_F_resample_bootstrap[5], q_or_prop=_FD_F_resample_bootstrap[6], r_first=_FD_F_resample_bootstrap[7], numeric_mode=_FD_F_resample_bootstrap[8], paired=_FD_F_resample_bootstrap[9], *, device=_FD_F_resample_bootstrap[10], devices=_FD_F_resample_bootstrap[11]):
     """Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
 
     Parameters
@@ -12145,21 +11198,21 @@ def resample__bootstrap(data, statistic=_FD_F_resample_bootstrap[0], n_resamples
         'diff_means'); one array ignores it, as in Python.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
+    devices : list or tuple or None, default=None
+        Distinct GPU indices to spread the replicates over (the first the root); None runs on one device. The answer
+        is the one-device answer. A CPU library runs on its cores and does not read it.
 
     Returns
     -------
     one result object with the attributes point_estimate, distribution, sorted_distribution, standard_error, confidence_interval, order_low, order_high
     """
-    return _function_call(_F_resample_bootstrap, (('data', data),), (('statistic', statistic, _FD_F_resample_bootstrap[0]), ('n_resamples', n_resamples, _FD_F_resample_bootstrap[1]), ('confidence_level', confidence_level, _FD_F_resample_bootstrap[2]), ('method', method, _FD_F_resample_bootstrap[3]), ('alternative', alternative, _FD_F_resample_bootstrap[4]), ('random_state', random_state, _FD_F_resample_bootstrap[5]), ('q_or_prop', q_or_prop, _FD_F_resample_bootstrap[6]), ('r_first', r_first, _FD_F_resample_bootstrap[7]), ('numeric_mode', numeric_mode, _FD_F_resample_bootstrap[8]), ('paired', paired, _FD_F_resample_bootstrap[9]), ('device', device, _FD_F_resample_bootstrap[10])))
-
-
-resample__bootstrap.__name__ = resample__bootstrap.__qualname__ = 'bootstrap'
+    return _function_call(_F_resample_bootstrap, (('data', data),), (('statistic', statistic, _FD_F_resample_bootstrap[0]), ('n_resamples', n_resamples, _FD_F_resample_bootstrap[1]), ('confidence_level', confidence_level, _FD_F_resample_bootstrap[2]), ('method', method, _FD_F_resample_bootstrap[3]), ('alternative', alternative, _FD_F_resample_bootstrap[4]), ('random_state', random_state, _FD_F_resample_bootstrap[5]), ('q_or_prop', q_or_prop, _FD_F_resample_bootstrap[6]), ('r_first', r_first, _FD_F_resample_bootstrap[7]), ('numeric_mode', numeric_mode, _FD_F_resample_bootstrap[8]), ('paired', paired, _FD_F_resample_bootstrap[9]), ('device', device, _FD_F_resample_bootstrap[10]), ('devices', devices, _FD_F_resample_bootstrap[11])))
 
 _F_resample_permutation_test = _Function('resample.permutation_test', {}, result_object=True, result_class=('PermutationTestResult', None, ()))
-_FD_F_resample_permutation_test = ('diff_means', 9999, 'two-sided', 0, 0, None, 'independent', None)
+_FD_F_resample_permutation_test = ('diff_means', 9999, 'two-sided', 0, 0, None, 'independent', None, None)
 
 
-def resample__permutation_test(x, y=None, statistic=_FD_F_resample_permutation_test[0], n_resamples=_FD_F_resample_permutation_test[1], alternative=_FD_F_resample_permutation_test[2], random_state=_FD_F_resample_permutation_test[3], r_first=_FD_F_resample_permutation_test[4], numeric_mode=_FD_F_resample_permutation_test[5], permutation_type=_FD_F_resample_permutation_test[6], *, device=_FD_F_resample_permutation_test[7]):
+def permutation_test(x, y=None, statistic=_FD_F_resample_permutation_test[0], n_resamples=_FD_F_resample_permutation_test[1], alternative=_FD_F_resample_permutation_test[2], random_state=_FD_F_resample_permutation_test[3], r_first=_FD_F_resample_permutation_test[4], numeric_mode=_FD_F_resample_permutation_test[5], permutation_type=_FD_F_resample_permutation_test[6], *, device=_FD_F_resample_permutation_test[7], devices=_FD_F_resample_permutation_test[8]):
     """Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always
     sampled).
 
@@ -12185,21 +11238,21 @@ def resample__permutation_test(x, y=None, statistic=_FD_F_resample_permutation_t
         'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
+    devices : list or tuple or None, default=None
+        Distinct GPU indices to spread the permutations over (the first the root); None runs on one device. The
+        answer is the one-device answer. A CPU library runs on its cores and does not read it.
 
     Returns
     -------
     one result object with the attributes statistic, null_distribution, pvalue, count_less, count_greater
     """
-    return _function_call(_F_resample_permutation_test, (('x', x), ('y', y)), (('statistic', statistic, _FD_F_resample_permutation_test[0]), ('n_resamples', n_resamples, _FD_F_resample_permutation_test[1]), ('alternative', alternative, _FD_F_resample_permutation_test[2]), ('random_state', random_state, _FD_F_resample_permutation_test[3]), ('r_first', r_first, _FD_F_resample_permutation_test[4]), ('numeric_mode', numeric_mode, _FD_F_resample_permutation_test[5]), ('permutation_type', permutation_type, _FD_F_resample_permutation_test[6]), ('device', device, _FD_F_resample_permutation_test[7])))
-
-
-resample__permutation_test.__name__ = resample__permutation_test.__qualname__ = 'permutation_test'
+    return _function_call(_F_resample_permutation_test, (('x', x), ('y', y)), (('statistic', statistic, _FD_F_resample_permutation_test[0]), ('n_resamples', n_resamples, _FD_F_resample_permutation_test[1]), ('alternative', alternative, _FD_F_resample_permutation_test[2]), ('random_state', random_state, _FD_F_resample_permutation_test[3]), ('r_first', r_first, _FD_F_resample_permutation_test[4]), ('numeric_mode', numeric_mode, _FD_F_resample_permutation_test[5]), ('permutation_type', permutation_type, _FD_F_resample_permutation_test[6]), ('device', device, _FD_F_resample_permutation_test[7]), ('devices', devices, _FD_F_resample_permutation_test[8])))
 
 _F_resample_monte_carlo_integrate = _Function('resample.monte_carlo_integrate', {'lower': 'list|tuple|array', 'upper': 'list|tuple|array'}, result_object=True, result_class=('MonteCarloResult', None, ()))
-_FD_F_resample_monte_carlo_integrate = (0, 0, None, None)
+_FD_F_resample_monte_carlo_integrate = (0, 0, None, None, None)
 
 
-def resample__monte_carlo_integrate(integrand, lower, upper, n_samples, random_state=_FD_F_resample_monte_carlo_integrate[0], i_first=_FD_F_resample_monte_carlo_integrate[1], numeric_mode=_FD_F_resample_monte_carlo_integrate[2], *, device=_FD_F_resample_monte_carlo_integrate[3]):
+def monte_carlo_integrate(integrand, lower, upper, n_samples, random_state=_FD_F_resample_monte_carlo_integrate[0], i_first=_FD_F_resample_monte_carlo_integrate[1], numeric_mode=_FD_F_resample_monte_carlo_integrate[2], *, device=_FD_F_resample_monte_carlo_integrate[3], devices=_FD_F_resample_monte_carlo_integrate[4]):
     """Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
 
     Parameters
@@ -12221,15 +11274,15 @@ def resample__monte_carlo_integrate(integrand, lower, upper, n_samples, random_s
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
+    devices : list or tuple or None, default=None
+        Distinct GPU indices to spread the samples over (the first the root); None runs on one device. The answer is
+        the one-device answer. A CPU library runs on its cores and does not read it.
 
     Returns
     -------
     one result object with the attributes integral, mean, volume, closed_form
     """
-    return _function_call(_F_resample_monte_carlo_integrate, (), (('integrand', integrand, _REQUIRED), ('lower', lower, _REQUIRED), ('upper', upper, _REQUIRED), ('n_samples', n_samples, _REQUIRED), ('random_state', random_state, _FD_F_resample_monte_carlo_integrate[0]), ('i_first', i_first, _FD_F_resample_monte_carlo_integrate[1]), ('numeric_mode', numeric_mode, _FD_F_resample_monte_carlo_integrate[2]), ('device', device, _FD_F_resample_monte_carlo_integrate[3])))
-
-
-resample__monte_carlo_integrate.__name__ = resample__monte_carlo_integrate.__qualname__ = 'monte_carlo_integrate'
+    return _function_call(_F_resample_monte_carlo_integrate, (), (('integrand', integrand, _REQUIRED), ('lower', lower, _REQUIRED), ('upper', upper, _REQUIRED), ('n_samples', n_samples, _REQUIRED), ('random_state', random_state, _FD_F_resample_monte_carlo_integrate[0]), ('i_first', i_first, _FD_F_resample_monte_carlo_integrate[1]), ('numeric_mode', numeric_mode, _FD_F_resample_monte_carlo_integrate[2]), ('device', device, _FD_F_resample_monte_carlo_integrate[3]), ('devices', devices, _FD_F_resample_monte_carlo_integrate[4])))
 
 _F_resample_resample_indices = _Function('resample.resample_indices', {})
 _FD_F_resample_resample_indices = (None, True, 0, None, None)
@@ -12645,6 +11698,23 @@ def array_astype(a, dtype):
     its output
     """
     return _function_call(_F_array_astype, (('a', a),), (('dtype', dtype, _REQUIRED),))
+
+_F_device_plan_log = _Function('device_plan_log', {})
+
+
+def device_plan_log():
+    """The placement record of the multi-device work since the last call, then cleared: the device lists of the plans
+    that estimators given devices ran under, and the number of distinct devices that received work. A run spread
+    over two GPUs reports two.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    a tuple of its outputs (plan_sizes, plan_devices, ranks); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_device_plan_log, (), ())
 
 _F_models_safetensors_widen_f16 = _Function('models.safetensors.widen_f16', {})
 _FD_F_models_safetensors_widen_f16 = (None,)
@@ -15403,7 +14473,7 @@ def verify_coverage():
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'device_plan_log': device_plan_log, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
@@ -15431,7 +14501,8 @@ FUNCTIONS = {
     'adapters.medimage': {'read_image': read_image, 'read_mask': read_mask, 'one_hot': one_hot, 'read_pairs': read_pairs, 'write_nifti': write_nifti, 'write_dicom': write_dicom, 'write_mask': write_mask, 'MedicalImage': _record_class('MedicalImage')},
     'medimg': {'compute_dice': compute_dice, 'compute_iou': compute_iou, 'get_confusion_matrix': get_confusion_matrix, 'compute_confusion_matrix_metric': compute_confusion_matrix_metric, 'compute_volume_similarity': compute_volume_similarity, 'compute_hausdorff_distance': compute_hausdorff_distance, 'compute_average_surface_distance': compute_average_surface_distance, 'label': label, 'region_sizes': region_sizes, 'get_largest_connected_component_mask': get_largest_connected_component_mask, 'binary_fill_holes': binary_fill_holes, 'binary_erosion': binary_erosion, 'binary_dilation': binary_dilation, 'binary_opening': binary_opening, 'binary_closing': binary_closing, 'register_rigid': register_rigid, 'register_affine': register_affine, 'demons_registration': demons_registration, 'affine_transform': affine_transform, 'warp': warp, 'compose_displacement_fields': compose_displacement_fields},
     'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'regression_report': regression_report, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'ranking_report': ranking_report, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer},
-    'model_selection': {'split_descriptor': split_descriptor, 'default_folds': default_folds, 'check_cv': check_cv, 'train_test_split': train_test_split, 'scorer_call': scorer_call, 'cross_val_score': model_selection__cross_val_score, 'cross_validate': cross_validate, 'cross_val_predict': cross_val_predict, 'validation_curve': validation_curve, 'learning_curve': learning_curve, 'permutation_test_score': permutation_test_score},
+    'model_selection': {'split_descriptor': split_descriptor, 'default_folds': default_folds, 'check_cv': check_cv, 'train_test_split': train_test_split, 'scorer_call': scorer_call, 'cross_val_score': cross_val_score, 'cross_validate': cross_validate, 'cross_val_predict': cross_val_predict, 'validation_curve': validation_curve, 'learning_curve': learning_curve, 'permutation_test_score': permutation_test_score},
+    'neighbors': {'kneighbors_graph': kneighbors_graph, 'radius_neighbors_graph': radius_neighbors_graph},
     'neuralops': {'gcn_conv': gcn_conv, 'gcn_conv_backward': gcn_conv_backward, 'sage_conv': sage_conv, 'sage_conv_backward': sage_conv_backward, 'gat_conv': gat_conv, 'gat_conv_backward': gat_conv_backward, 'gin_conv': gin_conv, 'gin_conv_backward': gin_conv_backward, 'mpnn': mpnn, 'mpnn_backward': mpnn_backward, 'spectral_conv1d': spectral_conv1d, 'spectral_conv1d_backward': spectral_conv1d_backward, 'spectral_conv2d': spectral_conv2d, 'spectral_conv2d_backward': spectral_conv2d_backward, 'deeponet': deeponet, 'deeponet_backward': deeponet_backward},
     'exporters.onnx': {'write': write},
     'importers': {'supported_ops': supported_ops, 'import_model': import_model},
@@ -15439,20 +14510,13 @@ FUNCTIONS = {
     'ops': {'gradcheck': gradcheck},
     'training': {'linear_forward': linear_forward, 'linear_backward': linear_backward, 'rms_norm_forward': rms_norm_forward, 'rms_norm_backward': rms_norm_backward, 'embedding_forward': embedding_forward, 'embedding_backward': embedding_backward, 'accumulation_is_aligned': accumulation_is_aligned, 'accumulate_grads': accumulate_grads, 'chunked_lm_head_loss': chunked_lm_head_loss, 'mlp_inference_sessions': mlp_inference_sessions, 'residual_dropout': residual_dropout, 'residual_dropout_backward': residual_dropout_backward, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy},
     'optimize': {'solve_qp': solve_qp, 'linprog': linprog, 'minimize': minimize, 'QPResult': _record_class('QPResult'), 'QPInfo': _record_class('QPInfo'), 'OptimizeResult': _record_class('OptimizeResult')},
-    'parallel_classical': {'fit_logistic': fit_logistic, 'fit_exponential_smoothing': fit_exponential_smoothing, 'fit_gram_estimator': fit_gram_estimator, 'fit_arima': fit_arima, 'fit_kmeans': fit_kmeans, 'fit_coordinate_descent': fit_coordinate_descent, 'fit_svm': fit_svm, 'predict_svm': predict_svm, 'fit_gaussian_process': fit_gaussian_process, 'predict_gaussian_process': predict_gaussian_process, 'fit_dbscan': fit_dbscan, 'fit_gaussian_mixture': fit_gaussian_mixture, 'predict_gaussian_mixture': predict_gaussian_mixture, 'bootstrap': parallel_classical__bootstrap, 'permutation_test': parallel_classical__permutation_test, 'monte_carlo_integrate': parallel_classical__monte_carlo_integrate, 'fit_hdbscan': fit_hdbscan, 'fit_cholesky': fit_cholesky, 'solve_cholesky': solve_cholesky, 'fit_kernel_method': fit_kernel_method, 'apply_kernel_method': apply_kernel_method, 'transform_rbf_sampler': transform_rbf_sampler, 'device_plan_log': device_plan_log, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult'), 'MonteCarloResult': _record_class('MonteCarloResult')},
-    'parallel_ensemble': {'fit_boosting': fit_boosting, 'fit_forest': fit_forest, 'fit_isolation_forest': fit_isolation_forest, 'score_isolation_forest': score_isolation_forest, 'fit_ordered_rmse': fit_ordered_rmse, 'fit_feature_freq': fit_feature_freq},
-    'parallel_forecasting': {'predict_arima': predict_arima, 'forecast_arima': forecast_arima, 'predict_exponential_smoothing': predict_exponential_smoothing, 'forecast_exponential_smoothing': forecast_exponential_smoothing},
-    'parallel_gaussian_process': {'fit_gaussian_process_classifier': fit_gaussian_process_classifier, 'predict_gaussian_process_classifier': predict_gaussian_process_classifier},
-    'parallel_graph': {'fit_graph': fit_graph, 'transform_umap': transform_umap},
-    'parallel_model_selection': {'cross_val_score': parallel_model_selection__cross_val_score},
-    'parallel_preprocessing': {'fit_scaler': fit_scaler, 'transform_scaler': transform_scaler},
     'parallel_training': {'ordered_sum_gradients': ordered_sum_gradients},
     'pde': {'heat': heat, 'advection': advection, 'wave': wave, 'shallow_water': shallow_water, 'spectral_poisson': spectral_poisson, 'spectral_heat': spectral_heat, 'spectral_burgers': spectral_burgers},
     'pharmacometrics': {'simulate': simulate, 'vpc': vpc, 'npde': npde, 'read_nmtran': read_nmtran},
     'pharmadev': {'nca': nca, 'bioequivalence': bioequivalence, 'drm': drm, 'pbpk_simulate': pbpk_simulate},
     'portfolio': {'min_variance': min_variance, 'mean_variance': mean_variance, 'max_sharpe': max_sharpe, 'risk_parity': risk_parity, 'min_cvar': min_cvar, 'cvar_efficient_return': cvar_efficient_return, 'cvar_efficient_risk': cvar_efficient_risk, 'cvar_efficient_frontier': cvar_efficient_frontier, 'PortfolioResult': _record_class('PortfolioResult')},
     'preprocessing': {'scale': scale, 'minmax_scale': minmax_scale, 'maxabs_scale': maxabs_scale, 'robust_scale': robust_scale, 'normalize': normalize, 'binarize': binarize, 'power_transform': power_transform, 'quantile_transform': quantile_transform, 'label_binarize': label_binarize, 'add_dummy_feature': add_dummy_feature},
-    'resample': {'bootstrap': resample__bootstrap, 'permutation_test': resample__permutation_test, 'monte_carlo_integrate': resample__monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult'), 'MonteCarloResult': _record_class('MonteCarloResult')},
+    'resample': {'bootstrap': bootstrap, 'permutation_test': permutation_test, 'monte_carlo_integrate': monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult'), 'MonteCarloResult': _record_class('MonteCarloResult')},
     'models.safetensors': {'widen_f16': widen_f16},
     'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'dpss': dpss, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest},
     'adapters.single_cell': {'single_cell_plan': single_cell_plan, 'name_positions': name_positions, 'category_codes': category_codes, 'intersect_names': intersect_names, 'long_frame': long_frame},
@@ -15462,4 +14526,4 @@ FUNCTIONS = {
 #: the class-level methods: (class, name, function)
 CLASS_METHODS = (('LanguageModelTrainer', 'parameter_registry', LanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)

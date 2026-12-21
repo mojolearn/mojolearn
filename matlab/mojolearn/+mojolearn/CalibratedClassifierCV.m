@@ -10,7 +10,7 @@ classdef CalibratedClassifierCV < mojolearn.Model
 %     method: Platt's sigmoid or isotonic regression (str, default "sigmoid").
 %     cv: An int is the number of unshuffled stratified folds (>= 2); None means 5 (int|estimator|None, default null).
 %     n_jobs: The most folds fitted at once. None uses every core; -1 every core, -k every core but k - 1. The result does not depend on it (int|None, default null).
-%     ensemble: True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows (bool, default true).
+%     ensemble: 'auto' (the default, scikit-learn 1.9's) is True here: scikit-learn gives False only for a frozen estimator, which is not offered. True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows (str|bool, default "auto").
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): classes_, n_features_in_, calibrated_classifiers_, calibrators_

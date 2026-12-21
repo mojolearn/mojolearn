@@ -16,9 +16,9 @@ classdef SGDOneClassSVM < mojolearn.Model
 %     learning_rate: The learning-rate schedule (str, default "optimal").
 %     eta0: The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules (float, default 0.01).
 %     power_t: The exponent of the 'invscaling' schedule (float, default 0.5).
-%     warm_start: Only False is supported (bool, default false).
+%     warm_start: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (bool, default false).
 %     average: Only False is supported (bool|int, default false).
-%     batch_size: Rows per step: None or 'auto' as the build's default, 0 one row at a time, else that many rows (int|str|None, default null).
+%     batch_size: A Mojolearn parameter scikit-learn does not have: rows per step, None or 'auto' as the build's default, 0 one row at a time, else that many rows (int|str|None, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %   Methods: decision_function, score_samples
 %   Fitted attributes (properties): coef_, offset_, n_iter_, t_, fit_loop_, n_features_in_

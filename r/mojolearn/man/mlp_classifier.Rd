@@ -41,6 +41,11 @@ mlp_classifier(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver =
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict_log_proba()}}{The natural log of predict_proba(X): float32 of shape (n_samples, n_classes), columns in the order of classes_; -inf where a probability is 0. Raises NotFittedError before fit.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- mlp_classifier()
