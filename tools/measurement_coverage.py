@@ -219,6 +219,21 @@ NOT_MEASURED = (
                                         "feature); no array compute"),
     ("mojolearn.digest", "a digest of the caller's arrays (a hashing helper of the verification tooling); not a race"),
     ("mojolearn.johnson_lindenstrauss_min_dim", "a closed-form bound on a few scalars; no array compute"),
+    # lane w530-t3 (audit w530-t3a): the pairwise distance functions (spatial.json, metrics_pairwise*.json); their
+    # arithmetic is the one distance body the timed estimator lanes run
+    ("mojolearn.spatial.distance.cdist", "SciPy's cdist on the one pairwise distance body (distance_cells.mojo), "
+     "timed inside the k-NN, KDE and OPTICS lanes that run that body"),
+    ("mojolearn.spatial.distance.pdist", "SciPy's pdist on the one pairwise distance body, timed inside the "
+     "k-NN, KDE and OPTICS lanes that run that body"),
+    ("mojolearn.spatial.distance.squareform", "moves the words of a condensed vector or a square matrix; no arithmetic"),
+    ("mojolearn.metrics.pairwise_distances*", "scikit-learn's pairwise_distances family (the argmin and chunked "
+     "forms too) on the one pairwise distance body, timed inside the k-NN, KDE and OPTICS lanes that run that body"),
+    ("mojolearn.metrics.euclidean_distances", "the euclidean metric of the one pairwise distance body, timed inside "
+     "the k-NN lanes"),
+    ("mojolearn.metrics.nan_euclidean_distances", "the nan-euclidean metric of the one distance body, timed inside "
+     "KNNImputer's lane"),
+    ("mojolearn.metrics.pairwise.*_distances", "scikit-learn's manhattan, cosine and haversine distances on the one "
+     "pairwise distance body, timed inside the k-NN lanes that run those metrics"),
 )
 
 
