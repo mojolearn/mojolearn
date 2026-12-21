@@ -1,0 +1,51 @@
+{
+ "source": "lane w600 (2026-12-22; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S1, defect 1 of part (b)): an optimizer given a Sequential's own parameters (torch's optim.SGD(model.parameters()); the C form bind_params(module=<the Sequential>), training/module_live_params.mojo) updates the MODEL. Each case loads W = [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5]] into one linear layer of 2 outputs without bias (PyTorch's (out, in) layout) and steps with G = [[0.25, 0.5, -0.5], [1.0, -0.25, 0.125]]; every expected value is worked by hand and exact in float32. torch's arguments of parameters(recurse) and named_parameters(prefix, recurse, remove_duplicate) (torch/nn/modules/module.py:2670, :2699).",
+ "cases": [
+  {"name": "w600_sgd_steps_the_model",
+   "fixture": "SGD(lr=0.5) bound to the model: one step writes W - 0.5 G = [[0.375, -1.25, 0.5], [1.0, 0.125, -0.5625]] into the model (torch/optim/sgd.py _single_tensor_sgd: param.add_(grad, alpha=-lr)); the model's state_dict and parameters() answer it, a second step answers W - G; named_parameters(prefix='net') names the tensor 'net.0.weight'.",
+   "estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}],
+   "calls": [
+     {"make": {"estimator": "Sequential", "construct": []}, "as": "$m"},
+     {"method": "linear", "on": "$m", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": "$m", "arrays": [{"key": "0.weight", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+     {"method": "bind_params", "values": [{"key": "module", "ref": "$m"}]},
+     {"method": "step", "arrays": [{"key": "grads", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
+     {"method": "state_dict", "on": "$m", "expect": [{"of": "0.weight", "values": [0.375, -1.25, 0.5, 1.0, 0.125, -0.5625]}]},
+     {"method": "parameters", "on": "$m", "expect": [{"of": "0.weight", "values": [0.375, -1.25, 0.5, 1.0, 0.125, -0.5625]}]},
+     {"method": "step", "arrays": [{"key": "grads", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
+     {"method": "named_parameters", "on": "$m", "values": [{"key": "prefix", "kind": "str", "text": "net"}],
+      "expect": [{"of": "net.0.weight", "values": [0.25, -1.5, 0.75, 0.5, 0.25, -0.625]}]}
+   ]},
+  {"name": "w600_lion_steps_the_model",
+   "fixture": "Lion(lr=0.5) (a sequence optimizer, whose bind reads module as its first final) bound to the model: its first step from a zero momentum writes W - 0.5 sign(G) = [[0.0, -1.5, 0.75], [1.0, 0.5, -1.0]] into the model (lion-pytorch's update p.add_(sign(beta1 m + (1 - beta1) g), alpha=-lr), weight_decay 0).",
+   "estimator": "Lion", "construct": [{"param": "lr", "kind": "float", "value": 0.5}],
+   "calls": [
+     {"make": {"estimator": "Sequential", "construct": []}, "as": "$m"},
+     {"method": "linear", "on": "$m", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": "$m", "arrays": [{"key": "0.weight", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+     {"method": "bind_params", "values": [{"key": "module", "ref": "$m"}]},
+     {"method": "step", "arrays": [{"key": "grads", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
+     {"method": "state_dict", "on": "$m", "expect": [{"of": "0.weight", "values": [0.0, -1.5, 0.75, 1.0, 0.5, -1.0]}]}
+   ]},
+  {"name": "w600_module_and_arrays_refused",
+   "fixture": "bind_params given both a model (module=) and arrays is refused in the core's words: the parameters are one or the other.",
+   "estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}],
+   "calls": [
+     {"make": {"estimator": "Sequential", "construct": []}, "as": "$m"},
+     {"method": "linear", "on": "$m", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": "$m", "arrays": [{"key": "0.weight", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+     {"method": "bind_params", "values": [{"key": "module", "ref": "$m"}],
+      "arrays": [{"key": "params", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}],
+      "refusal": {"contains": "not both"}}
+   ]},
+  {"name": "w600_module_without_parameters_refused",
+   "fixture": "A Sequential that has layers but no parameters yet (neither fitted nor loaded) cannot be given to an optimizer: refused in the core's words, naming fit and load_state_dict.",
+   "estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}],
+   "calls": [
+     {"make": {"estimator": "Sequential", "construct": []}, "as": "$m"},
+     {"method": "linear", "on": "$m", "values": [{"key": "units", "kind": "int", "integer": 2}]},
+     {"method": "bind_params", "values": [{"key": "module", "ref": "$m"}],
+      "refusal": {"contains": "has no parameters yet"}}
+   ]}
+ ]
+}
