@@ -36,6 +36,10 @@ from core.member_schema_types import (
 from core.member_schema_text import schema_word_put, schema_hook_refuse, schema_param_index, schema_float_repr
 from core.py_str_repr import py_str_repr
 from core.cluster_member_words import member_words_byte_slots
+from core.native_json_value import (
+    JsonDoc, JSON_NULL, JSON_TRUE, JSON_FALSE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT, json_parse, json_kind,
+    json_count, json_item, json_string, json_number_int,
+)
 
 #: the vectorizers' fixed NEW words (tokenizer/text_features_member.mojo's table); the hook's tail starts here
 comptime TF_WORDS = 23
@@ -360,6 +364,10 @@ def tf_records_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut 
     one dict, DictVectorizer.transform's single mapping), packed at the param's option word."""
     ref p = e.params[at]
     ref v = finals[at]
+    if v.kind == SCHEMA_VALUE_TEXT and len(v.texts) == 0:
+        # THE JSON FORM: the same samples written as one JSON text (a C caller's or a verify test's spelling)
+        _records_json(p.index, v.text, words, validate)
+        return
     if v.kind != _TREE or len(v.exact) < 2:
         _ = schema_hook_refuse(validate, "TypeError: X must be a list of samples (dicts, (feature, value) pairs or "
             + "lists of str); materialize iterators before the call")
@@ -379,3 +387,142 @@ def tf_records_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut 
     for _ in range(n):  # the samples, in order
         _put_sample(words, v, j)
         j = _end(v, j)
+
+
+# ---------------------------------------------------------------- records as one JSON text
+
+
+def _j_name(doc: JsonDoc, node: Int) -> String:
+    var k = json_kind(doc, node)
+    if k == JSON_OBJECT:
+        return String("dict")
+    if k == JSON_ARRAY:
+        return String("list")
+    if k == JSON_STRING:
+        return String("str")
+    if k == JSON_NUMBER:
+        return String("float") if _j_float_token(doc.text[node]) else String("int")
+    if k == JSON_NULL:
+        return String("NoneType")
+    return String("bool")
+
+
+def _j_float_token(token: String) -> Bool:
+    var b = token.as_bytes()
+    for i in range(len(b)):  # small-loop(one number token)
+        if b[i] == 46 or b[i] == 101 or b[i] == 69:
+            return True
+    return False
+
+
+def _j_number(doc: JsonDoc, node: Int) raises -> Float64:
+    var k = json_kind(doc, node)
+    if k == JSON_TRUE:
+        return 1.0
+    if k == JSON_FALSE:
+        return 0.0
+    if _j_float_token(doc.text[node]):
+        return atof(doc.text[node])
+    return Float64(json_number_int(doc, node))
+
+
+def _j_key(doc: JsonDoc, node: Int) raises -> String:
+    var k = json_kind(doc, node)
+    if k == JSON_STRING:
+        return json_string(doc, node)
+    if k == JSON_NUMBER and not _j_float_token(doc.text[node]):
+        return String(json_number_int(doc, node))
+    return doc.text[node].copy()
+
+
+def _j_item(mut words: List[Float64], tag: Int, doc: JsonDoc, key: String, node: Int) raises:
+    var k = json_kind(doc, node)
+    var vkind = _V_OTHER
+    var number = 0.0
+    var text = String("")
+    var subs = List[String]()
+    if k == JSON_NUMBER or k == JSON_TRUE or k == JSON_FALSE:
+        vkind = _V_NUMBER
+        number = _j_number(doc, node)
+    elif k == JSON_STRING:
+        vkind = _V_TEXT
+        text = json_string(doc, node)
+    elif k == JSON_NULL:
+        vkind = _V_NONE
+    elif k == JSON_ARRAY:
+        vkind = _V_TEXTS
+        for i in range(json_count(doc, node)):  # small-loop(the list value's items)
+            var it = json_item(doc, node, i)
+            if json_kind(doc, it) != JSON_STRING:
+                vkind = _V_OTHER
+                text = _j_name(doc, it)
+                subs.clear()
+                break
+            subs.append(json_string(doc, it))
+    else:
+        text = _j_name(doc, node)
+    words.append(Float64(tag))
+    words.append(Float64(vkind))
+    words.append(Float64(key.byte_length()))
+    words.append(number)
+    words.append(Float64(text.byte_length()))
+    words.append(Float64(len(subs)))
+    _put_bytes(words, key)
+    _put_bytes(words, text)
+    for i in range(len(subs)):  # small-loop(the list value's strs)
+        words.append(Float64(subs[i].byte_length()))
+        _put_bytes(words, subs[i])
+
+
+def _j_sample(mut words: List[Float64], doc: JsonDoc, node: Int) raises:
+    var k = json_kind(doc, node)
+    var name = _j_name(doc, node)
+    var kind = _SAMPLE_OTHER
+    if k == JSON_OBJECT:
+        kind = _SAMPLE_DICT
+    elif k == JSON_ARRAY:
+        kind = _SAMPLE_LIST
+    elif k == JSON_STRING:
+        kind = _SAMPLE_TEXT
+    var items = json_count(doc, node) if kind == _SAMPLE_DICT or kind == _SAMPLE_LIST else 0
+    words.append(Float64(kind))
+    words.append(Float64(items))
+    words.append(Float64(name.byte_length()))
+    _put_bytes(words, name)
+    for i in range(items):  # the sample's items, in order
+        var it = json_item(doc, node, i)
+        if kind == _SAMPLE_DICT:
+            _j_item(words, _ITEM_ENTRY, doc, doc.names[node][i], it)
+        elif json_kind(doc, it) == JSON_ARRAY and json_count(doc, it) == 2:
+            _j_item(words, _ITEM_ENTRY, doc, _j_key(doc, json_item(doc, it, 0)), json_item(doc, it, 1))
+        else:
+            _j_item(words, _ITEM_ELEMENT, doc, String(""), it)
+
+
+def _records_json(k: Int, text: String, mut words: List[Float64], validate: Bool) raises:
+    """THE JSON FORM of the records (module note): a JSON array of samples (or one object), packed as the nested
+    value is."""
+    var raw = List[UInt8](capacity=text.byte_length())
+    var b = text.as_bytes()
+    for i in range(len(b)):  # small-loop(the JSON text's bytes, once per call)
+        raw.append(b[i])
+    var doc = JsonDoc()
+    var root: Int
+    try:
+        root = json_parse(doc, raw)
+    except:
+        _ = schema_hook_refuse(validate, "TypeError: X must be a list of samples (dicts, (feature, value) pairs or "
+            + "lists of str), or that list as one JSON text")
+        return
+    _grow(words, k + 1)
+    if json_kind(doc, root) == JSON_OBJECT:
+        words[k] = 1.0
+        _j_sample(words, doc, root)
+        return
+    if json_kind(doc, root) != JSON_ARRAY:
+        _ = schema_hook_refuse(validate, "TypeError: X must be a list of samples, got " + _j_name(doc, root))
+        return
+    var n = json_count(doc, root)
+    words[k] = Float64(n)
+    for i in range(n):  # the samples, in order
+        _j_sample(words, doc, json_item(doc, root, i))
