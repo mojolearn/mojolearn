@@ -37,7 +37,7 @@ comptime SEAM_NNRT_SOURCE_POSITION_OUT = 107
 #: address. Not an NNRT_ENTRY_* word: those are descriptor entries (a status and an error sink); this one takes the
 #: session's address and cannot refuse (core/byte_lm_schedule_cell_words.mojo `ByteScheduleRelease` and the
 #: ownership contract). Once per LanguageModelTrainer(devices=) training cell (lane w540-p4: was per
-#: ParallelByteLanguageModelTrainer construction); the cell keeps it for its one free.
+#: the retired multi-device byte LM trainer class construction); the cell keeps it for its one free.
 comptime SEAM_NNRT_BYTE_SCHEDULE_RELEASE = 108
 #: the recipe tools' calls into NnSequential (sequence/seam_nn_sequential.mojo), answered by the unit that holds the
 #: NnSequential family (the nnlayer unit, not the stack unit): once per recipe / verify_recipe call.
@@ -87,7 +87,7 @@ comptime NNRT_ENTRY_NN1_SEAL = 14
 comptime NNRT_ENTRY_MODEL_VERIFY = 15
 #: training/byte_lm_door_run.mojo `byte_lm_schedule_v1` (lane w57-trainer, 2026-12-13: the cooperative multi-GPU byte-LM
 #: schedule table, both columns compile the one entry; asked by training/seam_byte_schedule.mojo once per
-#: LanguageModelTrainer(devices=) training cell (lane w540-p4: was ParallelByteLanguageModelTrainer), then called
+#: LanguageModelTrainer(devices=) training cell (lane w540-p4: was the retired multi-device byte LM trainer class), then called
 #: through the cell's descriptor record as before)
 comptime NNRT_ENTRY_BYTE_LM_SCHEDULE = 16
 #: training/byte_lm_door_run.mojo `byte_lm_schedule_cell_v1` (lane w57-trainer: the schedule session's NEW, once per

@@ -176,12 +176,12 @@ WHICH DRIVERS CARRY IT. the forests' fit with `devices` (global tree-ID
 ranges), the scalers' fit and transform with `devices` (column
 ranges), `ARIMA` and `ExponentialSmoothing` fits and
 `RBFSampler.transform` with `devices` (series and row ranges), the neighbors
-estimators' queries with `devices` (query rows; were `ParallelQueries`) and
+estimators' queries with `devices` (query rows; were `the retired parallel query holder`) and
 with `reference_rows_per_shard` (reference rows; were
-`ReferenceShardedNeighbors`). NOT YET: the forecasters' predict and forecast
+`the retired reference-sharded k-NN holder`). NOT YET: the forecasters' predict and forecast
 with `devices`, `IVFIndex.search` with `devices` (was `parallel_ivf`),
 `GaussianProcessClassifier` and `cross_val_score` with `devices`, and
-`CausalLM` with `devices` (was `models.ParallelCausalLM`). Those five are named here rather than left to be
+`CausalLM` with `devices` (was `models.the retired layer-placed causal LM class`). Those five are named here rather than left to be
 rediscovered; each cuts its shards in Python the same way and is one
 `driver_read_shift` call from being covered.
 

@@ -6,7 +6,7 @@
 # oracle-invariant: mojolearn.models.CausalLM
 # oracle-invariant: mojolearn.ops.DistributedProgram
 """THE CROSS-VENDOR TRAINER KINDS OF THE C LIBRARY (lane P1c2, 2026-12-07): core/cross_vendor_trainer_member.mojo's
-training cell admission (LanguageModelTrainer(devices=); lane w540-p4: was the class ParallelByteLanguageModelTrainer)
+training cell admission (LanguageModelTrainer(devices=); lane w540-p4: was the class the retired multi-device byte LM trainer class)
 and the Worker's commit policy and log line, on the host column (the
 cooperative sessions are the GPU byte-LM code's: a GPU column runs them in capi/tests/smoke_p1c2.h), with expectations
 independent of the code under test:
@@ -19,7 +19,7 @@ independent of the code under test:
      the policy, keys ascending (losses_f32_hex, then state), the loss words joined by "," ; and its refusals
   3  a committed event's log line: the door's JSON (keys sorted, no spaces, null for an absent hash, Python's float
      repr), without `seconds` on a refused row
-  4  CausalLM's devices [0, 1, 1] (one device per layer; was ParallelCausalLM's layer_devices, lane w540-p4) kept as
+  4  CausalLM's devices [0, 1, 1] (one device per layer; was the retired layer-placed causal LM class's layer_devices, lane w540-p4) kept as
      given, None placing nothing; a negative index refused in words
   5  DistributedProgram.residency()'s optimizer_ranges: per rank and parameter [first, width], rank-major
 
@@ -173,7 +173,7 @@ def _log_case() raises:
 
 
 def _layer_case() raises:
-    # lane w540-p4 (NO_DUPLICATES P4): ParallelCausalLM's layer_devices is CausalLM's devices (transformer/causal_member
+    # lane w540-p4 (NO_DUPLICATES P4): the retired layer-placed causal LM class's layer_devices is CausalLM's devices (transformer/causal_member
     # .mojo `_devices_of`: the list kept on the state for the placement, None placing nothing)
     var v = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
     v.numbers = [0.0, 1.0, 1.0]

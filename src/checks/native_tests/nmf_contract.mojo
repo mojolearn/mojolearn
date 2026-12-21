@@ -51,6 +51,8 @@ struct NMFWireOracle(NMFNativeKernels):
         require(r.args.beta == 1.5 and r.args.max_iter == 47 and r.args.tol == 0.0625
                 and r.args.l1w == 0.125 and r.args.l1h == 0.25 and r.args.l2w == 0.5
                 and r.args.l2h == 0.75 and r.args.seed == 53, "NMF native options and Float64 slots")
+        # address 7 (lane w530-t11b): store_history's FitHistory address crosses the wire unchanged
+        require(r.args.history == 97, "NMF fit history address slot")
         return NMFFitResult(59, -0.0, Int(r.args.update_h) + 2 * Int(r.args.shuffle) + 4 * Int(r.test_finite), 61)
 
     @staticmethod
@@ -67,7 +69,7 @@ def nmf_wire_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
 
 def fit_request(variant: Int) -> NMFFitRequest:
     var args = NmfArgs(1.5, (variant & 1) != 0, 47, 0.0625,
-        0.125, 0.25, 0.5, 0.75, (variant & 2) != 0, 53)
+        0.125, 0.25, 0.5, 0.75, (variant & 2) != 0, 53, 97)
     return NMFFitRequest(11, 13, 17, 19, 23, 29, 31, 37, 41, 43,
         args^, (variant & 4) != 0)
 
@@ -167,7 +169,7 @@ def fixture(unit: Int) raises:
         var expected = String("NMF native ABI: unknown operation")
         if unit == 20:
             operation = NMF_FIT
-            expected = "NMF native ABI: fit requires 7 addresses, 10 integers and 6 floats"
+            expected = "NMF native ABI: fit requires 8 addresses, 10 integers and 6 floats"
         elif unit == 21:
             operation = NMF_INVERSE
             expected = "NMF native ABI: inverse requires 3 addresses and 3 integers"
@@ -177,12 +179,12 @@ def fixture(unit: Int) raises:
             expected = "NMF native ABI: metadata takes no arguments"
         elif unit >= 23 and unit <= 25:
             operation = NMF_FIT
-            addresses = List[Int](length=7, fill=0)
+            addresses = List[Int](length=8, fill=0)
             integers = List[Int](length=10, fill=0)
             scalars = List[Float64](length=5 if unit == 25 else 6, fill=0)
             addresses[5] = 0 if unit == 23 else Int(words.unsafe_ptr())
             addresses[6] = 0 if unit == 24 else Int(error_value.unsafe_ptr())
-            expected = "NMF native ABI: fit requires 7 addresses, 10 integers and 6 floats" if unit == 25 else "NMF native ABI: missing fit output spans"
+            expected = "NMF native ABI: fit requires 8 addresses, 10 integers and 6 floats" if unit == 25 else "NMF native ABI: missing fit output spans"
         elif unit == 26:
             operation = NMF_INVERSE
             addresses = List[Int](length=3, fill=0)

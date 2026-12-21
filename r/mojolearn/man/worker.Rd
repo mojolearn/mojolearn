@@ -17,7 +17,7 @@ worker(state = NULL, ..., shards, batches, address, name = NULL, device = 0,
 \item{address}{The coordinator's (host, port) pair: its JSON text ["host", port] (an adapter json-encodes a pair once, "json_text") or the text 'host:port' (required).}
 \item{name}{The worker's name; None or '': the host name (default NULL).}
 \item{device}{The device of the trainer built from state. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default 0).}
-\item{trainer}{A ParallelByteLanguageModelTrainer(state, devices=(d,), pool_optimizer=False) (default NULL).}
+\item{trainer}{A LanguageModelTrainer made with devices=[d] and pool_optimizer=False, whose devices the worker computes its shards on (default NULL).}
 \item{connect_timeout}{Seconds to keep retrying the connection (default 600.0).}
 \item{timeout}{Seconds each coordinator frame may take (default 3600.0).}
 \item{chained}{The chained protocol (must match the coordinator's) (default FALSE).}

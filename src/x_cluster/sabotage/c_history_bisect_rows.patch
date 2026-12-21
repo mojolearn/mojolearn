@@ -1,0 +1,12 @@
+diff --git a/x_cluster/bisect.mojo b/x_cluster/bisect.mojo
+--- a/x_cluster/bisect.mojo
++++ b/x_cluster/bisect.mojo
+@@ -244,7 +244,7 @@ def bisect_fit[O: ClusterOps](
+                     best_l = l^
+         if history != 0:
+             # store_history: this bisection's row, once per split (both columns run this one driver)
+-            history_at(history)[].add(best_inertia, tree.score[pick], Float64(m))
++            history_at(history)[].add(best_inertia, tree.score[pick], Float64(m + 1))  # SABOTAGE coverage-c-history-bisect-rows (lane w530-t11b, 2026-12-20)
+         # per-child scores and rows
+         var sc = List[Float64](length=2, fill=Float64(0))
+         var child_rows = List[List[Int]]()

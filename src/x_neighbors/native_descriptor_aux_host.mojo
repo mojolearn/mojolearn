@@ -178,9 +178,12 @@ def xn_aux_execute(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises
             if p[k] < 0:
                 raise Error("x_neighbors: a negative size was passed")
         if op == 13:
-            op_leiden(a[0], a[1], a[2], p[0], p[1] - 1, p[2], p[3], Float32(f[0]))
+            # int 4: store_history's FitHistory, optional (lane w530-t11b)
+            op_leiden(a[0], a[1], a[2], p[0], p[1] - 1, p[2], p[3], Float32(f[0]), p[4] if len(p) > 4 else 0)
             return 0
-        op_leiden_csr(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3] - 1, p[4], p[5], Float32(f[0]))
+        # int 6: store_history's FitHistory, optional (lane w530-t11b)
+        op_leiden_csr(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3] - 1, p[4], p[5], Float32(f[0]),
+                      p[6] if len(p) > 6 else 0)
         return 0
     if op == 15 or op == 16 or op == 17:
         # snn (15), paga (16), paga_csr (17) (lane sc-graph-1, 2026-11-28):

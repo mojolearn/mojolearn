@@ -97,7 +97,7 @@ var folds = KFold(5, shuffle=True, random_state=Value.estimator(rng.core_words()
 ## Sobol and Halton points
 
 ```python
-sobol = mojolearn.Sobol(d=2, scramble=False)
+sobol = mojolearn.stats.qmc.Sobol(d=2, scramble=False)
 points = sobol.random(16)      # 16 points in the unit square, shape (16, 2)
 
 sobol.reset()
@@ -105,4 +105,4 @@ print(sobol.random(1))         # [[0. 0.]]: the first point again
 ```
 
 `scramble=True` (the default) randomizes the sequence with `seed=`. `fast_forward(n)` skips `n` points,
-and `Halton(d=...)` has the same methods.
+and `Halton(d=...)` has the same methods. Both live in `mojolearn.stats.qmc`, where SciPy keeps them.

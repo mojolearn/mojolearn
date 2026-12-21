@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "src" / "core" / "schema"
 RANKS = 2
-# (lane w540-p4: ParallelByteLanguageModelTrainer is LanguageModelTrainer(devices=); its from_checkpoint takes
+# (lane w540-p4: the retired multi-device byte LM trainer class is LanguageModelTrainer(devices=); its from_checkpoint takes
 # logical_shards as the constructor does, core/verify_devices.mojo `_shard_mapped`)
 PROGRAMS = ("DistributedProgram", "PartitionedProgram", "LanguageModelTrainer")
 

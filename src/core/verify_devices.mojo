@@ -118,13 +118,13 @@ def verify_devices_rewrite(mut lane: VerifyLane, before: List[Int], after: List[
 #                                      new rows) is rerun, and the spread rule still judges it.
 #   5    every column                  A LAYER PLACEMENT IS NOT RANKS (lane w540-p4, NO_DUPLICATES P4). CausalLM's
 #                                      `devices` (and CausalLM.load's) name ONE DEVICE PER LAYER of its model
-#                                      (transformer/causal_member.mojo `_parallel_place`; was ParallelCausalLM's
+#                                      (transformer/causal_member.mojo `_parallel_place`; was the retired layer-placed causal LM class's
 #                                      `layer_devices`, which the check never rewrote): the list's length is the model's
 #                                      layer count, so the check cannot give it two ranks without changing the model.
 #
 # NOT IN THE TABLE, because they do run N ranks on one device: every plan-door driver (the estimators' `devices` fits
 # and methods, the neighbors' query row blocks and reference blocks, the forests' groves predict, IVFIndex's parts
-# (lane w540-p4: were ParallelQueries, ReferenceShardedNeighbors, ParallelForestPredictor and DistributedIVFIndex),
+# (lane w540-p4: were the retired parallel query holder, the retired reference-sharded k-NN holder, the retired forest predictor holder and the retired distributed IVF holder),
 # resample's and cross_val_score's `devices`), on CUDA, HIP and Metal. Metal has one GPU, so its doors admit only device 0; on the check's
 # thread they admit device 0 repeated (parallel/parallel_plan_run.mojo plan_vendor_admit and its two siblings), and
 # each rank opens its own context on that device (core/driver_device_ctx.mojo).
@@ -167,14 +167,14 @@ def _shard_mapped(owner: String, method: String) -> Int:
     PartitionedProgram, the byte LM trainer); 2 the default is the device count (Sequential). A restoring call takes
     its count from the checkpoint, not from its own values: 0. (Lane w540-p4: LanguageModelTrainer.from_checkpoint
     takes logical_shards as its constructor does, default 1, and the base checkpoint holds no shard count: 1, as the
-    constructor; the retired ParallelByteLanguageModelTrainer.from_checkpoint read its count from its envelope.)"""
+    constructor; the retired the retired multi-device byte LM trainer class.from_checkpoint read its count from its envelope.)"""
     if method == "load_distributed" or method == "load_partitioned":
         return 0
     if method == "from_checkpoint":
         return 1 if owner == "LanguageModelTrainer" or owner == "LanguageModelTrainer.from_checkpoint" else 0
     if method == "distribute" or method == "partition":
         return 1
-    # (lane w540-p4: ParallelByteLanguageModelTrainer is LanguageModelTrainer(devices=), the one byte LM trainer name)
+    # (lane w540-p4: the retired multi-device byte LM trainer class is LanguageModelTrainer(devices=), the one byte LM trainer name)
     if owner == "DistributedProgram" or owner == "PartitionedProgram" or owner == "LanguageModelTrainer":
         return 1
     if owner == "Sequential":

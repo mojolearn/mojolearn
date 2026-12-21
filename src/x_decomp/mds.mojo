@@ -17,6 +17,7 @@ run. The final normalized stress stays float64 (read once per start)."""
 from std.math import sqrt
 from x_decomp.cells import F32Ptr, I32Ptr, div0, mul, sqrt0, sub
 from x_decomp.exec_trait import Exec
+from core.member_history import history_at
 from x_decomp.kit import (
     Kit, Mat, OP_ADD, OP_DIV, OP_FMA, OP_SCALE, OP_SELECT, OP_SQ, OP_SQDIFF, OP_SQRT, mat_const, mat_eye,
     mat_from, mat_rows, mat_t,
@@ -58,12 +59,17 @@ struct MdsArgs(Copyable, Movable):
     var metric: Bool
     var norm: Bool
     var eps: Float64
+    # THE FIT HISTORY (lane w530-t11b, store_history): the member's core FitHistory address (core/member_history.mojo),
+    # one row [stress] a SMACOF iteration, each start's rows closed by end_group; 0 (the default) runs the loops'
+    # [False] variants, the old statements.
+    var history: Int
 
-    def __init__(out self, max_iter: Int, metric: Bool, norm: Bool, eps: Float64):
+    def __init__(out self, max_iter: Int, metric: Bool, norm: Bool, eps: Float64, history: Int = 0):
         self.max_iter = max_iter
         self.metric = metric
         self.norm = norm
         self.eps = eps
+        self.history = history
 
 
 struct _NmHost(Movable):
@@ -114,8 +120,12 @@ def _dist[E: Exec](k: Kit[E], Y: Mat) raises -> Mat:
     return k.ew1(OP_SQRT, k.sqdist(Y, Y), 0.0)
 
 
-def mds_single[E: Exec](k: Kit[E], Dis: Mat, var Y: Mat, a: MdsArgs, mut stress: Float64) raises -> Tuple[Mat, Int]:
-    """`MDS._single`: (Y, it), stress set."""
+def mds_single[E: Exec, HIST: Bool = False](k: Kit[E], Dis: Mat, var Y: Mat, a: MdsArgs,
+                                            mut stress: Float64) raises -> Tuple[Mat, Int]:
+    """`MDS._single`: (Y, it), stress set. HIST (store_history, lane
+    w530-t11b): each iteration adds [stress] (the float32 stress the stop
+    test compares, as computed) to the FitHistory at `a.history`, and the
+    start closes its rows (`end_group`)."""
     var n = Dis.r
     var native = not a.metric
     var nm = _NmHost(Dis) if native else _NmHost(Mat(1, 1))
@@ -146,12 +156,17 @@ def mds_single[E: Exec](k: Kit[E], Dis: Mat, var Y: Mat, a: MdsArgs, mut stress:
         Y = k.ew1(OP_SCALE, k.mm(B, Y, False, False), 1.0 / Float64(n))
         d = _dist(k, Y)
         stress32 = mds_half_f32(Float32(k.word(k.total(k.ew2(OP_SQDIFF, d, disp)))))
+        comptime if HIST:
+            # the device criterion kernel stores the same float32 word (x_decomp/mds_dev.mojo)
+            history_at(a.history)[].add(Float64(stress32))
         if have_old:
             var ssd = Float32(k.word(k.total(k.ew1(OP_SQ, d, 0.0))))
             if mds_stop_f32(old, stress32, ssd, eps32):
                 break
         old = stress32
         have_old = True
+    comptime if HIST:
+        history_at(a.history)[].end_group()
     stress = Float64(stress32)
     if a.norm:
         var ssd = k.word(k.total(k.ew1(OP_SQ, d, 0.0)))
@@ -168,7 +183,12 @@ def mds_fit[E: Exec](Dis: Mat, starts: Mat, nc: Int, a: MdsArgs, mut best_y: Mat
     var best_it = 0
     for r in range(ns):  # small-loop(ns: restarts): one SMACOF run per start
         var s = 0.0
-        var got = mds_single(k, Dis, mat_rows(starts, r * n, (r + 1) * n), a, s)
+        var got: Tuple[Mat, Int]
+        # store_history (lane w530-t11b): the variant chosen once per start (a driver loop); 0 the old statements
+        if a.history != 0:
+            got = mds_single[E, True](k, Dis, mat_rows(starts, r * n, (r + 1) * n), a, s)
+        else:
+            got = mds_single(k, Dis, mat_rows(starts, r * n, (r + 1) * n), a, s)
         if r == 0 or s < best_s:
             best_s = s
             best_it = got[1]

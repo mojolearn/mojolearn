@@ -479,7 +479,6 @@
 # LEFT: Session.attention_block: Python's positional keywords (weights) are given by name in R
 # LEFT: Session.embedding: Python's positional keywords (table, ids, padding_idx) are given by name in R
 # LEFT: DistributedProgram.join: Python's positional keywords (address, shards) are given by name in R
-# LEFT: ReferenceShardedNeighbors.kneighbors: Python's positional keywords (n_neighbors, return_distance) are given by name in R
 # LEFT: Pipeline.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: PLSRegression.fit: Python's positional keywords (X, y) are given by name in R
 # LEFT: PLSRegression.predict: Python's positional keywords (copy) are given by name in R
@@ -527,6 +526,14 @@
 # LEFT: RandomStream.integers: Python's positional keywords (low, high, size, dtype, endpoint) are given by name in R
 # LEFT: RandomStream.permutation: Python's positional keywords (x) are given by name in R
 # LEFT: RandomStream.load_state_dict: Python's positional keywords (state) are given by name in R
+# LEFT: RandomStream.beta: Python's positional keywords (a, b, size) are given by name in R
+# LEFT: RandomStream.binomial: Python's positional keywords (n, p, size) are given by name in R
+# LEFT: RandomStream.poisson: Python's positional keywords (lam, size) are given by name in R
+# LEFT: RandomStream.dirichlet: Python's positional keywords (alpha, size) are given by name in R
+# LEFT: RandomStream.multivariate_normal: Python's positional keywords (mean, cov, size, check_valid, tol) are given by name in R
+# LEFT: RandomStream.choice: Python's positional keywords (a, size, replace, p, axis, shuffle) are given by name in R
+# LEFT: RandomStream.standard_t: Python's positional keywords (df, size) are given by name in R
+# LEFT: RandomStream.lognormal: Python's positional keywords (mean, sigma, size) are given by name in R
 # LEFT: Sobol.random: Python's positional keywords (n) are given by name in R
 # LEFT: Sobol.random_base2: Python's positional keywords (m) are given by name in R
 # LEFT: Sobol.fast_forward: Python's positional keywords (n) are given by name in R
@@ -720,7 +727,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "2352452353107771"
+.ml_schema_hash <- "936307979234710153"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -912,13 +919,6 @@
   Coordinator = list(r_class = "mojolearn_coordinator", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CROSS_VENDOR",
     methods = list(run = list(output = "result", shape = NULL, query = 0L, call = "result"), drain_events = list(output = "result", shape = NULL, query = 1L, call = "result")),
     attributes = c("bound_port")),
-  ParallelByteLanguageModelTrainer = list(r_class = "mojolearn_parallel_byte_language_model_trainer", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CROSS_VENDOR", persistent = TRUE,
-    methods = list(train_step = list(output = "result", shape = NULL, query = 40L, rich = list(order = c("shards"), arrays = list(list(name = "shards", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "losses", kind = "data"), list(name = "completed_steps", kind = "data"), list(name = "logical_shards", kind = "data"), list(name = "reduction", kind = "data")))), train_step_from = list(output = "result", shape = NULL, query = 41L, rich = list(order = c("batches", "steps"), outputs = list(list(name = "losses", kind = "data"), list(name = "completed_steps", kind = "data"), list(name = "logical_shards", kind = "data"), list(name = "reduction", kind = "data")))), state_dict = list(output = "result", shape = NULL, query = 42L, rich = list(order = c(), outputs = list(list(name = "state", kind = "data", text = "json"), list(name = "parameters", kind = "data"), list(name = "m", kind = "data"), list(name = "v", kind = "data"), list(name = "flags", kind = "data")))), export_raw = list(output = "result", shape = NULL, query = 43L, rich = list(order = c(), outputs = list(list(name = "parameters", kind = "data"), list(name = "m", kind = "data"), list(name = "v", kind = "data"), list(name = "flags", kind = "data")))), set_lr = list(output = "result", shape = NULL, query = 44L, rich = list(order = c("lr"), outputs = list(list(name = "lr", kind = "data")))), export_gradients = list(output = "result", shape = NULL, query = 45L, rich = list(order = c(), outputs = list(list(name = "gradients", kind = "data")))), shard_gradient = list(output = "result", shape = NULL, query = 46L, rich = list(order = c("ids"), arrays = list(list(name = "ids", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "data"), list(name = "gradient", kind = "data")))), apply_gradient = list(output = "result", shape = NULL, query = 47L, rich = list(order = c("total"), arrays = list(list(name = "total", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "completed_steps", kind = "data")))), fold_reset = list(output = "result", shape = NULL, query = 48L, rich = list(order = c("prefix"), arrays = list(list(name = "prefix", dtypes = c("F32"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "result", kind = "none")))), shard_gradient_fold = list(output = "result", shape = NULL, query = 49L, rich = list(order = c("ids"), arrays = list(list(name = "ids", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "data")))), fold_add = list(output = "result", shape = NULL, query = 50L, rich = list(order = c("gradient"), arrays = list(list(name = "gradient", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "none")))), fold_export = list(output = "result", shape = NULL, query = 51L, rich = list(order = c(), outputs = list(list(name = "total", kind = "data")))), optimizer_ownership = list(output = "result", shape = NULL, query = 52L, rich = list(order = c(), outputs = list(list(name = "ownership", kind = "data"), list(name = "fields", kind = "data")))), model_ownership = list(output = "result", shape = NULL, query = 53L, rich = list(order = c(), outputs = list(list(name = "ownership", kind = "data"), list(name = "fields", kind = "data")))), checkpoint = list(output = "result", shape = NULL, query = 54L, rich = list(order = c("path"), outputs = list(list(name = "checkpoint", kind = "data", text = "json", when = TRUE)))), close = list(output = "result", shape = NULL, query = 55L, rich = list(order = c(), outputs = list(list(name = "result", kind = "none"))))),
-    attributes = c("step_", "logical_shards", "pool_optimizer", "devices", "has_device_fold", "_parameters", "_m", "_v", "_flags", "_lr"),
-    readings = c(state = "estimator")),
-  ParallelByteLanguageModelTrainer.from_checkpoint = list(r_class = "mojolearn_parallel_byte_language_model_trainer.from_checkpoint", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CROSS_VENDOR", persistent = TRUE,
-    methods = list(),
-    attributes = c()),
   Worker = list(r_class = "mojolearn_worker", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CROSS_VENDOR", persistent = TRUE,
     methods = list(run = list(output = "result", shape = NULL, query = 60L, rich = list(order = c(), outputs = list(list(name = "committed", kind = "data")))), drain_events = list(output = "result", shape = NULL, query = 61L, rich = list(order = c(), outputs = list(list(name = "step", kind = "data"), list(name = "state", kind = "data"), list(name = "total_sha256", kind = "data"), list(name = "losses", kind = "data"), list(name = "hash_scheme", kind = "data"), list(name = "state_sha256", kind = "data"), list(name = "gradient_sha256", kind = "data"), list(name = "lr_f32_hex", kind = "data"), list(name = "losses_f32_hex", kind = "data"), list(name = "hash_seconds", kind = "data"), list(name = "seconds", kind = "data"), list(name = "checkpoint_path", kind = "data"), list(name = "checkpoint_sha256", kind = "data"), list(name = "checkpoint_seconds", kind = "data"), list(name = "expected_mismatch", kind = "data"), list(name = "total_bytes", kind = "data"))))),
     attributes = c("name", "shards", "chained", "retain_gradients", "_parameters", "_m", "_v", "_flags", "_lr"),
@@ -1244,7 +1244,7 @@
     attributes = c("labels_", "n_communities_", "Q_", "n_iterations_", "graph_")),
   HDBSCAN = list(r_class = "mojolearn_hdbscan", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "HDBSCAN",
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), approximate_predict = list(output = "rows", shape = "[n]", call = "result"), membership_vector = list(output = "rows", shape = "[n,c]", query = 105L), all_points_membership_vectors = list(output = "rows", shape = "[s,c]", query = 106L, call = "result")),
-    attributes = c("labels_", "core_distances_", "probabilities_", "centroids_", "medoids_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_")),
+    attributes = c("labels_", "core_distances_", "probabilities_", "centroids_", "medoids_", "minimum_spanning_tree_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_")),
   AgglomerativeClustering = list(r_class = "mojolearn_agglomerative_clustering", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "HIERARCHY",
     methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), fit_predict = list(output = "rows", shape = "[n]", rich = list(order = c("X", "y"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit_predict", kind = "array")))), predict = list(output = "rows", shape = "[n]")),
     attributes = c("labels_", "children_", "_fit_X", "distances_", "linkage_matrix_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_")),
@@ -1286,8 +1286,8 @@
     methods = list(to_dict = list(output = "result", shape = NULL, query = 30L, call = "result"), parameter_registry = list(output = "result", shape = NULL, query = 31L, call = "result")),
     attributes = c("n_tensors", "n_total", "native_shape", "profile", "parameter_names", "offsets", "parameter_shapes", "_parameter_shape_ends")),
   LanguageModelTrainer = list(r_class = "mojolearn_language_model_trainer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
-    methods = list(loss_bits = list(output = "result", shape = NULL, query = 21L, call = "result"), parameters_sha256 = list(output = "result", shape = NULL, query = 24L, call = "result"), train_step = list(output = "result", shape = NULL, query = 1L, call = "result"), train_steps = list(output = "result", shape = NULL, query = 2L, call = "result"), evaluate = list(output = "scalar", shape = NULL, query = 3L), logits = list(output = "result", shape = "member", query = 4L, call = "result"), next_bytes = list(output = "result", shape = NULL, query = 5L, call = "result"), export_gradients = list(output = "result", shape = NULL, query = 6L, call = "result"), export_state = list(output = "result", shape = NULL, query = 7L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 7L, call = "result"), close = list(output = "self", shape = NULL, query = 8L), attention_stage_report = list(output = "result", shape = NULL, query = 9L, call = "result"), run_metadata = list(output = "result", shape = NULL, query = 10L, call = "result"), load_parameters = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), load_state_dict = list(output = "result", shape = NULL, query = 11L, rich = list(order = c("parameters", "m", "v", "flags", "state"), arrays = list(list(name = "parameters", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "m", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "flags", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint_binary = list(output = "result", shape = NULL, query = 13L, rich = list(order = c("path"), outputs = list(list(name = "sha256", kind = "data", text = "utf8", raw = TRUE))))),
-    attributes = c("profile", "weight_format", "shape", "step_", "parameters_", "data_schedule"),
+    methods = list(loss_bits = list(output = "result", shape = NULL, query = 21L, call = "result"), parameters_sha256 = list(output = "result", shape = NULL, query = 24L, call = "result"), train_step = list(output = "result", shape = NULL, query = 1L, call = "result"), train_steps = list(output = "result", shape = NULL, query = 2L, call = "result"), evaluate = list(output = "scalar", shape = NULL, query = 3L), logits = list(output = "result", shape = "member", query = 4L, call = "result"), next_bytes = list(output = "result", shape = NULL, query = 5L, call = "result"), export_gradients = list(output = "result", shape = NULL, query = 6L, call = "result"), export_state = list(output = "result", shape = NULL, query = 7L, call = "result"), state_dict = list(output = "result", shape = NULL, query = 7L, call = "result"), close = list(output = "self", shape = NULL, query = 8L), attention_stage_report = list(output = "result", shape = NULL, query = 9L, call = "result"), run_metadata = list(output = "result", shape = NULL, query = 10L, call = "result"), load_parameters = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "self", kind = "self")))), load_state_dict = list(output = "result", shape = NULL, query = 11L, rich = list(order = c("parameters", "m", "v", "flags", "state"), arrays = list(list(name = "parameters", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "m", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "v", dtypes = c("F32"), optional = FALSE, variadic = FALSE), list(name = "flags", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), save_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint = list(output = "result", shape = NULL, query = 12L, rich = list(order = c("path"), outputs = list(list(name = "result", kind = "none")))), export_checkpoint_binary = list(output = "result", shape = NULL, query = 13L, rich = list(order = c("path"), outputs = list(list(name = "sha256", kind = "data", text = "utf8", raw = TRUE)))), train_step_from = list(output = "result", shape = NULL, query = 41L, rich = list(order = c("batches", "steps"), outputs = list(list(name = "loss", kind = "data"), list(name = "completed_steps", kind = "data")))), set_lr = list(output = "result", shape = NULL, query = 44L, rich = list(order = c("lr"), outputs = list(list(name = "lr", kind = "data")))), shard_gradient = list(output = "result", shape = NULL, query = 46L, rich = list(order = c("ids"), arrays = list(list(name = "ids", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "data"), list(name = "gradient", kind = "data")))), apply_gradient = list(output = "result", shape = NULL, query = 47L, rich = list(order = c("total"), arrays = list(list(name = "total", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "completed_steps", kind = "data")))), fold_reset = list(output = "result", shape = NULL, query = 48L, rich = list(order = c("prefix"), arrays = list(list(name = "prefix", dtypes = c("F32"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "result", kind = "none")))), shard_gradient_fold = list(output = "result", shape = NULL, query = 49L, rich = list(order = c("ids"), arrays = list(list(name = "ids", dtypes = c("I32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "loss", kind = "data")))), fold_add = list(output = "result", shape = NULL, query = 50L, rich = list(order = c("gradient"), arrays = list(list(name = "gradient", dtypes = c("F32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "result", kind = "none")))), fold_export = list(output = "result", shape = NULL, query = 51L, rich = list(order = c(), outputs = list(list(name = "total", kind = "data")))), optimizer_ownership = list(output = "result", shape = NULL, query = 52L, rich = list(order = c(), outputs = list(list(name = "ownership", kind = "data"), list(name = "fields", kind = "data")))), model_ownership = list(output = "result", shape = NULL, query = 53L, rich = list(order = c(), outputs = list(list(name = "ownership", kind = "data"), list(name = "fields", kind = "data"))))),
+    attributes = c("shard_losses_", "profile", "weight_format", "shape", "step_", "parameters_", "data_schedule"),
     states = c("shape"),
     texts = list("data_schedule" = "json")),
   LanguageModelTrainer.from_checkpoint = list(r_class = "mojolearn_language_model_trainer.from_checkpoint", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_BYTE", persistent = TRUE,
@@ -1311,14 +1311,6 @@
     readings = c(plan = "estimator", weights = "named_arrays"),
     texts = list("plan" = "json", "unused_names" = "json", "config" = "json")),
   CausalLM.load = list(r_class = "mojolearn_causal_lm.load", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
-    methods = list(),
-    attributes = c()),
-  ParallelCausalLM = list(r_class = "mojolearn_parallel_causal_lm", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
-    methods = list(forward = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("ids", "state"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "logits", kind = "data")))), step = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("ids", "state"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "logits", kind = "data")))), allocate_state = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("batch_size", "max_tokens"), outputs = list(list(name = "state", kind = "state", cls = "CausalLMState")))), reset_state = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("state"), outputs = list(list(name = "none", kind = "none")))), generate = list(output = "result", shape = NULL, query = 4L, rich = list(order = c("ids", "max_new_tokens", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id", "resident"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "ids", kind = "data")))), stream = list(output = "result", shape = NULL, query = 5L, rich = list(order = c("ids", "max_new_tokens", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), arrays = list(list(name = "ids", dtypes = c("I32", "I64", "I8", "U8", "U32"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), generate_text = list(output = "result", shape = NULL, query = 6L, rich = list(order = c("text", "max_new_tokens", "tokenizer", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), outputs = list(list(name = "text", kind = "data", text = "utf8", raw = TRUE)))), stream_text = list(output = "result", shape = NULL, query = 7L, rich = list(order = c("text", "max_new_tokens", "tokenizer", "greedy", "seed", "temperature", "top_k", "top_p", "eos_token_id", "pad_token_id"), outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), resume_generation = list(output = "result", shape = NULL, query = 8L, rich = list(order = c("tokenizer"), arrays = list(list(name = "checkpoint", dtypes = c("U8", "I32", "I64", "F32"), optional = FALSE, variadic = TRUE)), arrays_named = TRUE, outputs = list(list(name = "stream", kind = "state", cls = "GenerationStream")))), state_dict = list(output = "result", shape = NULL, query = 9L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), parameters = list(output = "result", shape = NULL, query = 10L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), named_parameters = list(output = "result", shape = NULL, query = 11L, rich = list(order = c(), outputs = list(list(name = "names", kind = "data")))), load_state_dict = list(output = "result", shape = NULL, query = 12L, rich = list(order = c(), arrays_named = TRUE, outputs = list(list(name = "none", kind = "none")))), vendor_used = list(output = "result", shape = NULL, query = 13L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "utf8", raw = TRUE)))), numeric_mode_used = list(output = "result", shape = NULL, query = 14L, rich = list(order = c(), outputs = list(list(name = "value", kind = "data", text = "utf8", raw = TRUE)))), check = list(output = "result", shape = NULL, query = 15L, rich = list(order = c("ids", "method"), arrays = list(list(name = "ids", dtypes = c("I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "value", kind = "data", text = "json", raw = TRUE)))), blocks = list(output = "result", shape = NULL, query = 16L, rich = list(order = c("index"), outputs = list(list(name = "block", kind = "state", cls = ""))))),
-    attributes = c("kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"),
-    readings = c(plan = "estimator", weights = "named_arrays"),
-    texts = list("plan" = "json", "unused_names" = "json", "config" = "json")),
-  ParallelCausalLM.load = list(r_class = "mojolearn_parallel_causal_lm.load", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
     methods = list(),
     attributes = c()),
   CausalLMState = list(r_class = "mojolearn_causal_lm_state", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LM_CAUSAL", persistent = TRUE,
@@ -1394,7 +1386,7 @@
     attributes = c("coef_", "intercept_", "n_iter_", "objective_", "retcode_", "n_features_in_", "input_copied_")),
   UMAP = list(r_class = "mojolearn_umap", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MANIFOLD",
     methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y"), arrays = list(list(name = "graph", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), fit_transform = list(output = "rows", shape = "[n,c]", rich = list(order = c("X", "y"), arrays = list(list(name = "graph", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit_transform", kind = "array")))), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
-    attributes = c("embedding_", "_raw_data", "a_", "b_", "_n_neighbors", "n_features_in_", "input_copied_", "graph_")),
+    attributes = c("embedding_", "_raw_data", "a_", "b_", "_n_neighbors", "_knn_indices", "_knn_dists", "_sigmas", "_rhos", "n_features_in_", "input_copied_", "graph_")),
   GEE = list(r_class = "mojolearn_gee", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "MIXEDMODELS", result_r_class = "mojolearn_gee_results",
     methods = list(fit = list(output = "self", shape = NULL), conf_int = list(output = "result", shape = "[p,2]", query = 1L, call = "result"), cov_params = list(output = "result", shape = "[p,p]", query = 2L, call = "result"), predict = list(output = "result", shape = "[n]", query = 3L, call = "result")),
     attributes = c("params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_type", "scale", "dep_params", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "model"),
@@ -1737,25 +1729,6 @@
   UserObjective = list(r_class = "mojolearn_user_objective", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "BAYES",
     methods = list(),
     attributes = c()),
-  ParallelForestPredictor = list(r_class = "mojolearn_parallel_forest_predictor", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PARALLEL",
-    methods = list(predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]")),
-    attributes = c("n_features_in_", "n_estimators_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "classes_"),
-    readings = c(estimator = "estimator")),
-  ParallelQueries = list(r_class = "mojolearn_parallel_queries", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PARALLEL",
-    methods = list(query = list(output = "result", shape = NULL, query = 1L, call = "result")),
-    attributes = c("last_shards_"),
-    readings = c(estimator = "estimator")),
-  ReferenceShardedNeighbors = list(r_class = "mojolearn_reference_sharded_neighbors", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PARALLEL",
-    methods = list(kneighbors = list(output = "rows", shape = "[n,k]", query = 1L, call = "result"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]")),
-    attributes = c("last_shards_"),
-    readings = c(estimator = "estimator")),
-  DistributedIVFIndex = list(r_class = "mojolearn_distributed_ivf_index", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PARALLEL",
-    methods = list(search = list(output = "rows", shape = "[n,k]", query = 5L, call = "result")),
-    attributes = c("n_candidates_", "n_features_in_", "n_neighbors", "metric_code_", "devices", "_index_sha256")),
-  DistributedIVFIndex.from_index = list(r_class = "mojolearn_distributed_ivf_index.from_index", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PARALLEL", persistent = TRUE,
-    methods = list(),
-    attributes = c(),
-    readings = c(index = "estimator")),
   Pipeline = list(r_class = "mojolearn_pipeline", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 1L), decision_function = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), score_samples = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), fit_predict = list(output = "rows", shape = "[n]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("classes_", "n_features_in_", "named_steps"),
@@ -1849,7 +1822,7 @@
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]")),
     attributes = c("numeric_mode_", "n_features_in_", "threshold_", "detected_doublet_rate_", "detectable_doublet_fraction_", "overall_doublet_rate_", "n_neighbors_", "doublet_scores_", "doublet_errors_", "doublet_scores_sim_", "doublet_errors_sim_", "z_scores_", "doublet_parents_", "predicted_doublets_")),
   RandomStream = list(r_class = "mojolearn_random_stream", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "RANDSTREAM",
-    methods = list(random = list(output = "result", shape = NULL, query = 0L, call = "result"), uniform = list(output = "result", shape = NULL, query = 1L, call = "result"), normal = list(output = "result", shape = NULL, query = 2L, call = "result"), standard_normal = list(output = "result", shape = NULL, query = 3L, call = "result"), exponential = list(output = "result", shape = NULL, query = 4L, call = "result"), standard_exponential = list(output = "result", shape = NULL, query = 5L, call = "result"), gamma = list(output = "result", shape = NULL, query = 6L, call = "result"), standard_gamma = list(output = "result", shape = NULL, query = 7L, call = "result"), integers = list(output = "result", shape = NULL, query = 8L, call = "result"), permutation = list(output = "result", shape = NULL, query = 9L, call = "result", position_outputs = c("values")), state_dict = list(output = "result", shape = NULL, query = 10L, call = "result"), load_state_dict = list(output = "result", shape = NULL, query = 11L, call = "result")),
+    methods = list(random = list(output = "result", shape = NULL, query = 0L, call = "result"), uniform = list(output = "result", shape = NULL, query = 1L, call = "result"), normal = list(output = "result", shape = NULL, query = 2L, call = "result"), standard_normal = list(output = "result", shape = NULL, query = 3L, call = "result"), exponential = list(output = "result", shape = NULL, query = 4L, call = "result"), standard_exponential = list(output = "result", shape = NULL, query = 5L, call = "result"), gamma = list(output = "result", shape = NULL, query = 6L, call = "result"), standard_gamma = list(output = "result", shape = NULL, query = 7L, call = "result"), integers = list(output = "result", shape = NULL, query = 8L, call = "result"), permutation = list(output = "result", shape = NULL, query = 9L, call = "result", position_outputs = c("values")), state_dict = list(output = "result", shape = NULL, query = 10L, call = "result"), load_state_dict = list(output = "result", shape = NULL, query = 11L, call = "result"), beta = list(output = "result", shape = NULL, query = 13L, call = "result"), binomial = list(output = "result", shape = NULL, query = 14L, call = "result"), poisson = list(output = "result", shape = NULL, query = 15L, call = "result"), dirichlet = list(output = "result", shape = NULL, query = 16L, call = "result"), multivariate_normal = list(output = "result", shape = NULL, query = 17L, call = "result"), choice = list(output = "result", shape = NULL, query = 18L, call = "result"), standard_t = list(output = "result", shape = NULL, query = 19L, call = "result"), lognormal = list(output = "result", shape = NULL, query = 20L, call = "result")),
     attributes = c("seed_", "stream_", "counter_")),
   Sobol = list(r_class = "mojolearn_sobol", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "RANDSTREAM",
     methods = list(random = list(output = "result", shape = "[n,d]", query = 0L, call = "result"), random_base2 = list(output = "result", shape = "[n,d]", query = 1L, call = "result"), reset = list(output = "result", shape = NULL, query = 2L, call = "result"), fast_forward = list(output = "result", shape = NULL, query = 3L, call = "result")),
@@ -2102,7 +2075,7 @@
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
     attributes = c("codes_", "cluster_labels_", "distances_", "metaclustering_", "metacluster_labels_", "labels_", "consensus_matrix_", "mst_edges_", "mst_lengths_", "radius_", "n_clusters_", "n_features_in_")),
   IncrementalPCA = list(r_class = "mojolearn_incremental_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
-    methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), fit_transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), fit_transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_covariance = list(output = "rows", shape = "[d,d]", query = 1L, call = "result"), get_precision = list(output = "rows", shape = "[d,d]", query = 2L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("components_", "singular_values_", "mean_", "var_", "explained_variance_", "explained_variance_ratio_", "n_components_", "n_samples_seen_", "noise_variance_", "batch_size_", "n_features_in_")),
   NMF = list(r_class = "mojolearn_nmf", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
@@ -2472,16 +2445,6 @@ coordinator <- function(..., port, workers, logical_shards, steps, host = "0.0.0
   .ml_model("Coordinator", c(list(port = port, workers = workers, logical_shards = logical_shards, steps = steps, host = host, on_step = on_step, timeout = timeout, accept_timeout = accept_timeout, max_gradient_bytes = max_gradient_bytes, chained = chained, log_path = log_path)[c(!missing(port), !missing(workers), !missing(logical_shards), !missing(steps), !missing(host), !missing(on_step), !missing(timeout), !missing(accept_timeout), !missing(max_gradient_bytes), !missing(chained), !missing(log_path))], .ml_extra("coordinator", 0L, ...)))
 }
 
-# parallel_byte_language_model_trainer: Byte LM training over several GPUs, or in less GPU memory than one model: every schedule runs the same identical model kernels and sums the logical shards' gradients in a fixed left fold, so the logical shard count and order, not the number of physical devices, decide the result. 'replica' (default) keeps a resident replica on every device; 'model_pool' gives each device decoder layers to own; 'offload' keeps one decoder layer resident at a time on one device. No GPU is opened until the first step or export. (man/parallel_byte_language_model_trainer.Rd)
-parallel_byte_language_model_trainer <- function(state, ..., devices = c(0.0), logical_shards = 1, pool_optimizer = NULL, schedule = "replica") {
-  .ml_model("ParallelByteLanguageModelTrainer", c(list(state = state, devices = devices, logical_shards = logical_shards, pool_optimizer = pool_optimizer, schedule = schedule)[c(!missing(state), !missing(devices), !missing(logical_shards), !missing(pool_optimizer), !missing(schedule))], .ml_extra("parallel_byte_language_model_trainer", 1L, ...)))
-}
-
-# parallel_byte_language_model_trainer_from_checkpoint: Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint. (man/parallel_byte_language_model_trainer_from_checkpoint.Rd)
-parallel_byte_language_model_trainer_from_checkpoint <- function(checkpoint, ..., devices = c(0.0), pool_optimizer = NULL, schedule = "replica") {
-  .ml_construct_named("ParallelByteLanguageModelTrainer.from_checkpoint", "ParallelByteLanguageModelTrainer", list(checkpoint = checkpoint, devices = devices, pool_optimizer = pool_optimizer, schedule = schedule)[c(!missing(checkpoint), !missing(devices), !missing(pool_optimizer), !missing(schedule))])
-}
-
 # worker: One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). (man/worker.Rd)
 worker <- function(state = NULL, ..., shards, batches, address, name = NULL, device = 0, trainer = NULL, connect_timeout = 600.0, timeout = 3600.0, chained = FALSE, lr_for_step = NULL, on_commit = NULL, log_path = NULL, checkpoint_dir = NULL, checkpoint_steps = c(), expected_commits = NULL, retain_gradients = FALSE, hash_scheme = "sha256.v1") {
   .ml_model("Worker", c(list(state = state, shards = shards, batches = batches, address = address, name = name, device = device, trainer = trainer, connect_timeout = connect_timeout, timeout = timeout, chained = chained, lr_for_step = lr_for_step, on_commit = on_commit, log_path = log_path, checkpoint_dir = checkpoint_dir, checkpoint_steps = checkpoint_steps, expected_commits = expected_commits, retain_gradients = retain_gradients, hash_scheme = hash_scheme)[c(!missing(state), !missing(shards), !missing(batches), !missing(address), !missing(name), !missing(device), !missing(trainer), !missing(connect_timeout), !missing(timeout), !missing(chained), !missing(lr_for_step), !missing(on_commit), !missing(log_path), !missing(checkpoint_dir), !missing(checkpoint_steps), !missing(expected_commits), !missing(retain_gradients), !missing(hash_scheme))], .ml_extra("worker", 1L, ...)))
@@ -2523,8 +2486,8 @@ truncated_svd <- function(n_components = 2, ..., algorithm = "randomized", n_ite
 }
 
 # kernel_density: Kernel density estimation. (man/kernel_density.Rd)
-kernel_density <- function(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian", metric = "euclidean", atol = 0, rtol = 0, breadth_first = TRUE, leaf_size = 40, metric_params = NULL, numeric_mode = NULL, device = NULL) {
-  .ml_model("KernelDensity", c(list(bandwidth = bandwidth, algorithm = algorithm, kernel = kernel, metric = metric, atol = atol, rtol = rtol, breadth_first = breadth_first, leaf_size = leaf_size, metric_params = metric_params, numeric_mode = numeric_mode, device = device)[c(!missing(bandwidth), !missing(algorithm), !missing(kernel), !missing(metric), !missing(atol), !missing(rtol), !missing(breadth_first), !missing(leaf_size), !missing(metric_params), !missing(numeric_mode), !missing(device))], .ml_extra("kernel_density", 0L, ...)))
+kernel_density <- function(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian", metric = "euclidean", atol = 0, rtol = 0, breadth_first = TRUE, leaf_size = 40, metric_params = NULL, numeric_mode = NULL, device = NULL, devices = NULL, rows_per_shard = NULL) {
+  .ml_model("KernelDensity", c(list(bandwidth = bandwidth, algorithm = algorithm, kernel = kernel, metric = metric, atol = atol, rtol = rtol, breadth_first = breadth_first, leaf_size = leaf_size, metric_params = metric_params, numeric_mode = numeric_mode, device = device, devices = devices, rows_per_shard = rows_per_shard)[c(!missing(bandwidth), !missing(algorithm), !missing(kernel), !missing(metric), !missing(atol), !missing(rtol), !missing(breadth_first), !missing(leaf_size), !missing(metric_params), !missing(numeric_mode), !missing(device), !missing(devices), !missing(rows_per_shard))], .ml_extra("kernel_density", 0L, ...)))
 }
 
 # dbscan: Density-based clustering (DBSCAN). (man/dbscan.Rd)
@@ -2938,8 +2901,8 @@ pheno_graph <- function(clustering_algo = "louvain", k = 30, directed = FALSE, p
 }
 
 # hdbscan: Hierarchical density-based clustering (HDBSCAN). (man/hdbscan.Rd)
-hdbscan <- function(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.0, max_cluster_size = NULL, metric = "euclidean", metric_params = NULL, alpha = 1.0, algorithm = "auto", leaf_size = 40, n_jobs = NULL, cluster_selection_method = "eom", allow_single_cluster = FALSE, store_centers = NULL, copy = "warn", ..., prediction_data = FALSE, numeric_mode = NULL, device = NULL, devices = NULL) {
-  .ml_model("HDBSCAN", c(list(min_cluster_size = min_cluster_size, min_samples = min_samples, cluster_selection_epsilon = cluster_selection_epsilon, max_cluster_size = max_cluster_size, metric = metric, metric_params = metric_params, alpha = alpha, algorithm = algorithm, leaf_size = leaf_size, n_jobs = n_jobs, cluster_selection_method = cluster_selection_method, allow_single_cluster = allow_single_cluster, store_centers = store_centers, copy = copy, prediction_data = prediction_data, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(min_cluster_size), !missing(min_samples), !missing(cluster_selection_epsilon), !missing(max_cluster_size), !missing(metric), !missing(metric_params), !missing(alpha), !missing(algorithm), !missing(leaf_size), !missing(n_jobs), !missing(cluster_selection_method), !missing(allow_single_cluster), !missing(store_centers), !missing(copy), !missing(prediction_data), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("hdbscan", 14L, ...)))
+hdbscan <- function(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.0, max_cluster_size = NULL, metric = "euclidean", metric_params = NULL, alpha = 1.0, algorithm = "auto", leaf_size = 40, n_jobs = NULL, cluster_selection_method = "eom", allow_single_cluster = FALSE, store_centers = NULL, copy = "warn", ..., prediction_data = FALSE, gen_min_span_tree = FALSE, numeric_mode = NULL, device = NULL, devices = NULL) {
+  .ml_model("HDBSCAN", c(list(min_cluster_size = min_cluster_size, min_samples = min_samples, cluster_selection_epsilon = cluster_selection_epsilon, max_cluster_size = max_cluster_size, metric = metric, metric_params = metric_params, alpha = alpha, algorithm = algorithm, leaf_size = leaf_size, n_jobs = n_jobs, cluster_selection_method = cluster_selection_method, allow_single_cluster = allow_single_cluster, store_centers = store_centers, copy = copy, prediction_data = prediction_data, gen_min_span_tree = gen_min_span_tree, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(min_cluster_size), !missing(min_samples), !missing(cluster_selection_epsilon), !missing(max_cluster_size), !missing(metric), !missing(metric_params), !missing(alpha), !missing(algorithm), !missing(leaf_size), !missing(n_jobs), !missing(cluster_selection_method), !missing(allow_single_cluster), !missing(store_centers), !missing(copy), !missing(prediction_data), !missing(gen_min_span_tree), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("hdbscan", 14L, ...)))
 }
 
 # agglomerative_clustering: Hierarchical clustering by merging the closest pairs of clusters. (man/agglomerative_clustering.Rd)
@@ -3008,23 +2971,23 @@ language_model_config <- function(batch = 2, length = 32, d_model = 32, n_heads 
 }
 
 # language_model_trainer: FP32 decoder language model trainer (AdamW, mean cross-entropy). (man/language_model_trainer.Rd)
-language_model_trainer <- function(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, shape = NULL, resident = NULL, step_result = NULL, device = NULL) {
-  .ml_construct("LanguageModelTrainer", c(list(parameters = .ml_delivered_value(parameters), data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device)[c(!missing(parameters), !missing(data_schedule), !missing(lr), !missing(betas), !missing(eps), !missing(weight_decay), !missing(shape), !missing(resident), !missing(step_result), !missing(device))], .ml_extra("language_model_trainer", 1L, ...)), arrays = .ml_named_arrays(parameters))
+language_model_trainer <- function(parameters, ..., data_schedule, lr = 0.001, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.01, shape = NULL, resident = NULL, step_result = NULL, device = NULL, devices = NULL, logical_shards = 1, pool_optimizer = NULL, schedule = "replica") {
+  .ml_construct("LanguageModelTrainer", c(list(parameters = .ml_delivered_value(parameters), data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device, devices = devices, logical_shards = logical_shards, pool_optimizer = pool_optimizer, schedule = schedule)[c(!missing(parameters), !missing(data_schedule), !missing(lr), !missing(betas), !missing(eps), !missing(weight_decay), !missing(shape), !missing(resident), !missing(step_result), !missing(device), !missing(devices), !missing(logical_shards), !missing(pool_optimizer), !missing(schedule))], .ml_extra("language_model_trainer", 1L, ...)), arrays = .ml_named_arrays(parameters))
 }
 
 # language_model_trainer_from_checkpoint: Restore a trainer from a JSON checkpoint written by export_checkpoint. (man/language_model_trainer_from_checkpoint.Rd)
-language_model_trainer_from_checkpoint <- function(path, ..., resident = NULL, device = NULL) {
-  .ml_construct_named("LanguageModelTrainer.from_checkpoint", "LanguageModelTrainer", list(path = path, resident = resident, device = device)[c(!missing(path), !missing(resident), !missing(device))])
+language_model_trainer_from_checkpoint <- function(path, ..., resident = NULL, device = NULL, devices = NULL, logical_shards = 1, pool_optimizer = NULL, schedule = "replica") {
+  .ml_construct_named("LanguageModelTrainer.from_checkpoint", "LanguageModelTrainer", list(path = path, resident = resident, device = device, devices = devices, logical_shards = logical_shards, pool_optimizer = pool_optimizer, schedule = schedule)[c(!missing(path), !missing(resident), !missing(device), !missing(devices), !missing(logical_shards), !missing(pool_optimizer), !missing(schedule))])
 }
 
 # language_model_trainer_from_checkpoint_binary: Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). (man/language_model_trainer_from_checkpoint_binary.Rd)
-language_model_trainer_from_checkpoint_binary <- function(path, ..., resident = NULL, device = NULL) {
-  .ml_construct_named("LanguageModelTrainer.from_checkpoint_binary", "LanguageModelTrainer", list(path = path, resident = resident, device = device)[c(!missing(path), !missing(resident), !missing(device))])
+language_model_trainer_from_checkpoint_binary <- function(path, ..., resident = NULL, device = NULL, devices = NULL, logical_shards = 1, pool_optimizer = NULL, schedule = "replica") {
+  .ml_construct_named("LanguageModelTrainer.from_checkpoint_binary", "LanguageModelTrainer", list(path = path, resident = resident, device = device, devices = devices, logical_shards = logical_shards, pool_optimizer = pool_optimizer, schedule = schedule)[c(!missing(path), !missing(resident), !missing(device), !missing(devices), !missing(logical_shards), !missing(pool_optimizer), !missing(schedule))])
 }
 
 # language_model_trainer_from_checkpoint_bytes: Restore a trainer from the bytes of a JSON checkpoint. (man/language_model_trainer_from_checkpoint_bytes.Rd)
-language_model_trainer_from_checkpoint_bytes <- function(encoded, ..., resident = NULL, device = NULL) {
-  .ml_construct_named("LanguageModelTrainer.from_checkpoint_bytes", "LanguageModelTrainer", list(encoded = encoded, resident = resident, device = device)[c(!missing(encoded), !missing(resident), !missing(device))])
+language_model_trainer_from_checkpoint_bytes <- function(encoded, ..., resident = NULL, device = NULL, devices = NULL, logical_shards = 1, pool_optimizer = NULL, schedule = "replica") {
+  .ml_construct_named("LanguageModelTrainer.from_checkpoint_bytes", "LanguageModelTrainer", list(encoded = encoded, resident = resident, device = device, devices = devices, logical_shards = logical_shards, pool_optimizer = pool_optimizer, schedule = schedule)[c(!missing(encoded), !missing(resident), !missing(device), !missing(devices), !missing(logical_shards), !missing(pool_optimizer), !missing(schedule))])
 }
 
 # language_model_trainer_for_inference: Make a LanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. (man/language_model_trainer_for_inference.Rd)
@@ -3038,23 +3001,13 @@ language_model_trainer_for_inference_from_checkpoint <- function(path, ..., thre
 }
 
 # causal_lm: A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams. (man/causal_lm.Rd)
-causal_lm <- function(plan, weights, ..., weight_format = "float32", max_positions = NULL, device = NULL, numeric_profile = NULL) {
-  .ml_construct("CausalLM", list(plan = plan, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile)[c(!missing(plan), !missing(weight_format), !missing(max_positions), !missing(device), !missing(numeric_profile))], arrays = weights)
+causal_lm <- function(plan, weights, ..., weight_format = "float32", max_positions = NULL, device = NULL, numeric_profile = NULL, devices = NULL) {
+  .ml_construct("CausalLM", list(plan = plan, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile, devices = devices)[c(!missing(plan), !missing(weight_format), !missing(max_positions), !missing(device), !missing(numeric_profile), !missing(devices))], arrays = weights)
 }
 
 # causal_lm_load: Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards). (man/causal_lm_load.Rd)
-causal_lm_load <- function(path, ..., weight_format = "float32", max_positions = NULL, device = NULL, numeric_profile = NULL) {
-  .ml_construct_named("CausalLM.load", "CausalLM", list(path = path, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile)[c(!missing(path), !missing(weight_format), !missing(max_positions), !missing(device), !missing(numeric_profile))])
-}
-
-# parallel_causal_lm: Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim). (man/parallel_causal_lm.Rd)
-parallel_causal_lm <- function(plan, weights, ..., layer_devices, weight_format = "float32", max_positions = NULL, numeric_profile = NULL) {
-  .ml_construct("ParallelCausalLM", list(plan = plan, layer_devices = layer_devices, weight_format = weight_format, max_positions = max_positions, numeric_profile = numeric_profile)[c(!missing(plan), !missing(layer_devices), !missing(weight_format), !missing(max_positions), !missing(numeric_profile))], arrays = weights)
-}
-
-# parallel_causal_lm_load: Load a checkpoint directory with one device index per layer. (man/parallel_causal_lm_load.Rd)
-parallel_causal_lm_load <- function(path, ..., layer_devices, weight_format = "float32", max_positions = NULL, numeric_profile = NULL) {
-  .ml_construct_named("ParallelCausalLM.load", "ParallelCausalLM", list(path = path, layer_devices = layer_devices, weight_format = weight_format, max_positions = max_positions, numeric_profile = numeric_profile)[c(!missing(path), !missing(layer_devices), !missing(weight_format), !missing(max_positions), !missing(numeric_profile))])
+causal_lm_load <- function(path, ..., weight_format = "float32", max_positions = NULL, device = NULL, numeric_profile = NULL, devices = NULL) {
+  .ml_construct_named("CausalLM.load", "CausalLM", list(path = path, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile, devices = devices)[c(!missing(path), !missing(weight_format), !missing(max_positions), !missing(device), !missing(numeric_profile), !missing(devices))])
 }
 
 # causal_lm_state: The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays. (man/causal_lm_state.Rd)
@@ -3248,19 +3201,19 @@ categorical_nb <- function(..., alpha = 1.0, force_alpha = TRUE, fit_prior = TRU
 }
 
 # nearest_neighbors: Exact k-nearest-neighbor search. (man/nearest_neighbors.Rd)
-nearest_neighbors <- function(..., n_neighbors = 5, radius = 1.0, algorithm = "auto", leaf_size = 30, metric = "minkowski", p = 2, metric_params = NULL, n_jobs = NULL, query_tile = 0, device = NULL) {
-  .ml_model("NearestNeighbors", c(list(n_neighbors = n_neighbors, radius = radius, algorithm = algorithm, leaf_size = leaf_size, metric = metric, p = p, metric_params = metric_params, n_jobs = n_jobs, query_tile = query_tile, device = device)[c(!missing(n_neighbors), !missing(radius), !missing(algorithm), !missing(leaf_size), !missing(metric), !missing(p), !missing(metric_params), !missing(n_jobs), !missing(query_tile), !missing(device))], .ml_extra("nearest_neighbors", 0L, ...)))
+nearest_neighbors <- function(..., n_neighbors = 5, radius = 1.0, algorithm = "auto", leaf_size = 30, metric = "minkowski", p = 2, metric_params = NULL, n_jobs = NULL, query_tile = 0, device = NULL, devices = NULL, rows_per_shard = NULL, reference_rows_per_shard = NULL) {
+  .ml_model("NearestNeighbors", c(list(n_neighbors = n_neighbors, radius = radius, algorithm = algorithm, leaf_size = leaf_size, metric = metric, p = p, metric_params = metric_params, n_jobs = n_jobs, query_tile = query_tile, device = device, devices = devices, rows_per_shard = rows_per_shard, reference_rows_per_shard = reference_rows_per_shard)[c(!missing(n_neighbors), !missing(radius), !missing(algorithm), !missing(leaf_size), !missing(metric), !missing(p), !missing(metric_params), !missing(n_jobs), !missing(query_tile), !missing(device), !missing(devices), !missing(rows_per_shard), !missing(reference_rows_per_shard))], .ml_extra("nearest_neighbors", 0L, ...)))
 }
 
 # k_neighbors_classifier: Classifier that votes among the k nearest training points. (man/k_neighbors_classifier.Rd)
 #' @details predict_proba(): When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
-k_neighbors_classifier <- function(n_neighbors = 5, ..., weights = "uniform", algorithm = "auto", leaf_size = 30, p = 2, metric = "minkowski", metric_params = NULL, n_jobs = NULL, query_tile = 0, device = NULL) {
-  .ml_model("KNeighborsClassifier", c(list(n_neighbors = n_neighbors, weights = weights, algorithm = algorithm, leaf_size = leaf_size, p = p, metric = metric, metric_params = metric_params, n_jobs = n_jobs, query_tile = query_tile, device = device)[c(!missing(n_neighbors), !missing(weights), !missing(algorithm), !missing(leaf_size), !missing(p), !missing(metric), !missing(metric_params), !missing(n_jobs), !missing(query_tile), !missing(device))], .ml_extra("k_neighbors_classifier", 1L, ...)))
+k_neighbors_classifier <- function(n_neighbors = 5, ..., weights = "uniform", algorithm = "auto", leaf_size = 30, p = 2, metric = "minkowski", metric_params = NULL, n_jobs = NULL, query_tile = 0, device = NULL, devices = NULL, rows_per_shard = NULL, reference_rows_per_shard = NULL) {
+  .ml_model("KNeighborsClassifier", c(list(n_neighbors = n_neighbors, weights = weights, algorithm = algorithm, leaf_size = leaf_size, p = p, metric = metric, metric_params = metric_params, n_jobs = n_jobs, query_tile = query_tile, device = device, devices = devices, rows_per_shard = rows_per_shard, reference_rows_per_shard = reference_rows_per_shard)[c(!missing(n_neighbors), !missing(weights), !missing(algorithm), !missing(leaf_size), !missing(p), !missing(metric), !missing(metric_params), !missing(n_jobs), !missing(query_tile), !missing(device), !missing(devices), !missing(rows_per_shard), !missing(reference_rows_per_shard))], .ml_extra("k_neighbors_classifier", 1L, ...)))
 }
 
 # k_neighbors_regressor: Regressor that averages the targets of the k nearest training points. (man/k_neighbors_regressor.Rd)
-k_neighbors_regressor <- function(n_neighbors = 5, ..., weights = "uniform", algorithm = "auto", leaf_size = 30, p = 2, metric = "minkowski", metric_params = NULL, n_jobs = NULL, query_tile = 0, device = NULL) {
-  .ml_model("KNeighborsRegressor", c(list(n_neighbors = n_neighbors, weights = weights, algorithm = algorithm, leaf_size = leaf_size, p = p, metric = metric, metric_params = metric_params, n_jobs = n_jobs, query_tile = query_tile, device = device)[c(!missing(n_neighbors), !missing(weights), !missing(algorithm), !missing(leaf_size), !missing(p), !missing(metric), !missing(metric_params), !missing(n_jobs), !missing(query_tile), !missing(device))], .ml_extra("k_neighbors_regressor", 1L, ...)))
+k_neighbors_regressor <- function(n_neighbors = 5, ..., weights = "uniform", algorithm = "auto", leaf_size = 30, p = 2, metric = "minkowski", metric_params = NULL, n_jobs = NULL, query_tile = 0, device = NULL, devices = NULL, rows_per_shard = NULL, reference_rows_per_shard = NULL) {
+  .ml_model("KNeighborsRegressor", c(list(n_neighbors = n_neighbors, weights = weights, algorithm = algorithm, leaf_size = leaf_size, p = p, metric = metric, metric_params = metric_params, n_jobs = n_jobs, query_tile = query_tile, device = device, devices = devices, rows_per_shard = rows_per_shard, reference_rows_per_shard = reference_rows_per_shard)[c(!missing(n_neighbors), !missing(weights), !missing(algorithm), !missing(leaf_size), !missing(p), !missing(metric), !missing(metric_params), !missing(n_jobs), !missing(query_tile), !missing(device), !missing(devices), !missing(rows_per_shard), !missing(reference_rows_per_shard))], .ml_extra("k_neighbors_regressor", 1L, ...)))
 }
 
 # radius_neighbors_classifier: Classifier that votes among the training points within a radius. (man/radius_neighbors_classifier.Rd)
@@ -3275,8 +3228,8 @@ radius_neighbors_regressor <- function(radius = 1.0, ..., weights = "uniform", a
 }
 
 # ivf_index: Approximate nearest-neighbor index with inverted lists (IVF-Flat). (man/ivf_index.Rd)
-ivf_index <- function(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqeuclidean", random_state = 0, ..., numeric_mode = NULL, device = NULL) {
-  .ml_model("IVFIndex", c(list(n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, metric = metric, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_lists), !missing(n_probes), !missing(n_neighbors), !missing(kmeans_n_iters), !missing(metric), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("ivf_index", 6L, ...)))
+ivf_index <- function(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqeuclidean", random_state = 0, ..., numeric_mode = NULL, device = NULL, devices = NULL) {
+  .ml_model("IVFIndex", c(list(n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, metric = metric, random_state = random_state, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(n_lists), !missing(n_probes), !missing(n_neighbors), !missing(kmeans_n_iters), !missing(metric), !missing(random_state), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("ivf_index", 6L, ...)))
 }
 
 # nonlinear_mixed_effects: Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation). (man/nonlinear_mixed_effects.Rd)
@@ -3647,31 +3600,6 @@ batch_source <- function(path, batch_size, ..., inputs = NULL, target = NULL, sh
 # user_objective: An objective you write yourself, as a captured mojolearn.ops program, for optimize.minimize (a specification). (man/user_objective.Rd)
 user_objective <- function(program) {
   .ml_model("UserObjective", c(list(program = program)[c(!missing(program))]))
-}
-
-# parallel_forest_predictor: Predict with a fitted forest whose trees are held across several GPUs. The forest is copied when the predictor is created; later changes to the estimator do not affect it. (man/parallel_forest_predictor.Rd)
-parallel_forest_predictor <- function(estimator, ..., devices = c(0.0, 1.0)) {
-  .ml_model("ParallelForestPredictor", c(list(estimator = estimator, devices = devices)[c(!missing(estimator), !missing(devices))], .ml_extra("parallel_forest_predictor", 1L, ...)))
-}
-
-# parallel_queries: Answer neighbor and density queries of one fitted neighbors or KernelDensity estimator with the query rows spread across GPUs; the answers are the estimator's own. (man/parallel_queries.Rd)
-parallel_queries <- function(estimator, ..., devices = c(0.0), rows_per_shard = 128) {
-  .ml_model("ParallelQueries", c(list(estimator = estimator, devices = devices, rows_per_shard = rows_per_shard)[c(!missing(estimator), !missing(devices), !missing(rows_per_shard))], .ml_extra("parallel_queries", 1L, ...)))
-}
-
-# reference_sharded_neighbors: Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator whose fitted rows are split across GPUs (each GPU holds only its blocks); every block's candidates are merged, so the answers are the estimator's own. (man/reference_sharded_neighbors.Rd)
-reference_sharded_neighbors <- function(estimator, ..., devices = c(0.0), reference_rows_per_shard = NULL, query_rows_per_shard = 128) {
-  .ml_model("ReferenceShardedNeighbors", c(list(estimator = estimator, devices = devices, reference_rows_per_shard = reference_rows_per_shard, query_rows_per_shard = query_rows_per_shard)[c(!missing(estimator), !missing(devices), !missing(reference_rows_per_shard), !missing(query_rows_per_shard))], .ml_extra("reference_sharded_neighbors", 1L, ...)))
-}
-
-# distributed_ivf_index: Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own. (man/distributed_ivf_index.Rd)
-distributed_ivf_index <- function() {
-  .ml_model("DistributedIVFIndex", c(list()))
-}
-
-# distributed_ivf_index_from_index: Make a DistributedIVFIndex from a fitted IVFIndex: its coarse quantizer and probes are kept, so the answers are the index's own; queries are spread over `devices`. (man/distributed_ivf_index_from_index.Rd)
-distributed_ivf_index_from_index <- function(index, ..., devices = c(0.0, 1.0)) {
-  .ml_construct_named("DistributedIVFIndex.from_index", "DistributedIVFIndex", list(index = index, devices = devices)[c(!missing(index), !missing(devices))])
 }
 
 # pipeline: Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. (man/pipeline.Rd)
@@ -4600,86 +4528,6 @@ drain_events <- function(.model, ...) UseMethod("drain_events")
 
 drain_events.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "drain_events", ...)
 
-#' train_step of a model (the Python method `train_step`)
-train_step <- function(.model, ...) UseMethod("train_step")
-
-train_step.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "train_step", ...)
-
-#' train_step_from of a model (the Python method `train_step_from`)
-train_step_from <- function(.model, ...) UseMethod("train_step_from")
-
-train_step_from.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "train_step_from", ...)
-
-#' state_dict of a model (the Python method `state_dict`)
-state_dict <- function(.model, ...) UseMethod("state_dict")
-
-state_dict.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "state_dict", ...)
-
-#' export_raw of a model (the Python method `export_raw`)
-export_raw <- function(.model, ...) UseMethod("export_raw")
-
-export_raw.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "export_raw", ...)
-
-#' set_lr of a model (the Python method `set_lr`)
-set_lr <- function(.model, ...) UseMethod("set_lr")
-
-set_lr.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_lr", ...)
-
-#' export_gradients of a model (the Python method `export_gradients`)
-export_gradients <- function(.model, ...) UseMethod("export_gradients")
-
-export_gradients.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "export_gradients", ...)
-
-#' shard_gradient of a model (the Python method `shard_gradient`)
-shard_gradient <- function(.model, ...) UseMethod("shard_gradient")
-
-shard_gradient.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "shard_gradient", ...)
-
-#' apply_gradient of a model (the Python method `apply_gradient`)
-apply_gradient <- function(.model, ...) UseMethod("apply_gradient")
-
-apply_gradient.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "apply_gradient", ...)
-
-#' fold_reset of a model (the Python method `fold_reset`)
-fold_reset <- function(.model, ...) UseMethod("fold_reset")
-
-fold_reset.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fold_reset", ...)
-
-#' shard_gradient_fold of a model (the Python method `shard_gradient_fold`)
-shard_gradient_fold <- function(.model, ...) UseMethod("shard_gradient_fold")
-
-shard_gradient_fold.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "shard_gradient_fold", ...)
-
-#' fold_add of a model (the Python method `fold_add`)
-fold_add <- function(.model, ...) UseMethod("fold_add")
-
-fold_add.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fold_add", ...)
-
-#' fold_export of a model (the Python method `fold_export`)
-fold_export <- function(.model, ...) UseMethod("fold_export")
-
-fold_export.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fold_export", ...)
-
-#' optimizer_ownership of a model (the Python method `optimizer_ownership`)
-optimizer_ownership <- function(.model, ...) UseMethod("optimizer_ownership")
-
-optimizer_ownership.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "optimizer_ownership", ...)
-
-#' model_ownership of a model (the Python method `model_ownership`)
-model_ownership <- function(.model, ...) UseMethod("model_ownership")
-
-model_ownership.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "model_ownership", ...)
-
-#' checkpoint_method of a model (the Python method `checkpoint`) Its core name is `checkpoint`.
-checkpoint_method <- function(.model, ...) UseMethod("checkpoint_method")
-
-checkpoint_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "checkpoint", ...)
-
-#' close_model of a model (the Python method `close`) Its core name is `close`.
-close_model <- function(.model, ...) UseMethod("close_model")
-
-close_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "close", ...)
-
 #' decision_function of a model (the Python method `decision_function`)
 decision_function <- function(.model, ...) UseMethod("decision_function")
 
@@ -4754,6 +4602,11 @@ shap_values.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "shap
 shap_interaction_values <- function(.model, ...) UseMethod("shap_interaction_values")
 
 shap_interaction_values.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "shap_interaction_values", ...)
+
+#' close_model of a model (the Python method `close`) Its core name is `close`.
+close_model <- function(.model, ...) UseMethod("close_model")
+
+close_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "close", ...)
 
 #' apply_model of a model (the Python method `apply`) Its core name is `apply`.
 apply_model <- function(.model, ...) UseMethod("apply_model")
@@ -4890,6 +4743,11 @@ parameters_sha256 <- function(.model, ...) UseMethod("parameters_sha256")
 
 parameters_sha256.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "parameters_sha256", ...)
 
+#' train_step of a model (the Python method `train_step`)
+train_step <- function(.model, ...) UseMethod("train_step")
+
+train_step.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "train_step", ...)
+
 #' train_steps of a model (the Python method `train_steps`)
 train_steps <- function(.model, ...) UseMethod("train_steps")
 
@@ -4910,10 +4768,20 @@ next_bytes <- function(.model, ...) UseMethod("next_bytes")
 
 next_bytes.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "next_bytes", ...)
 
+#' export_gradients of a model (the Python method `export_gradients`)
+export_gradients <- function(.model, ...) UseMethod("export_gradients")
+
+export_gradients.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "export_gradients", ...)
+
 #' export_state of a model (the Python method `export_state`)
 export_state <- function(.model, ...) UseMethod("export_state")
 
 export_state.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "export_state", ...)
+
+#' state_dict of a model (the Python method `state_dict`)
+state_dict <- function(.model, ...) UseMethod("state_dict")
+
+state_dict.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "state_dict", ...)
 
 #' attention_stage_report of a model (the Python method `attention_stage_report`)
 attention_stage_report <- function(.model, ...) UseMethod("attention_stage_report")
@@ -4949,6 +4817,56 @@ export_checkpoint.mojolearn_model <- function(.model, ...) .ml_apply_any(.model,
 export_checkpoint_binary <- function(.model, ...) UseMethod("export_checkpoint_binary")
 
 export_checkpoint_binary.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "export_checkpoint_binary", ...)
+
+#' train_step_from of a model (the Python method `train_step_from`)
+train_step_from <- function(.model, ...) UseMethod("train_step_from")
+
+train_step_from.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "train_step_from", ...)
+
+#' set_lr of a model (the Python method `set_lr`)
+set_lr <- function(.model, ...) UseMethod("set_lr")
+
+set_lr.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set_lr", ...)
+
+#' shard_gradient of a model (the Python method `shard_gradient`)
+shard_gradient <- function(.model, ...) UseMethod("shard_gradient")
+
+shard_gradient.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "shard_gradient", ...)
+
+#' apply_gradient of a model (the Python method `apply_gradient`)
+apply_gradient <- function(.model, ...) UseMethod("apply_gradient")
+
+apply_gradient.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "apply_gradient", ...)
+
+#' fold_reset of a model (the Python method `fold_reset`)
+fold_reset <- function(.model, ...) UseMethod("fold_reset")
+
+fold_reset.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fold_reset", ...)
+
+#' shard_gradient_fold of a model (the Python method `shard_gradient_fold`)
+shard_gradient_fold <- function(.model, ...) UseMethod("shard_gradient_fold")
+
+shard_gradient_fold.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "shard_gradient_fold", ...)
+
+#' fold_add of a model (the Python method `fold_add`)
+fold_add <- function(.model, ...) UseMethod("fold_add")
+
+fold_add.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fold_add", ...)
+
+#' fold_export of a model (the Python method `fold_export`)
+fold_export <- function(.model, ...) UseMethod("fold_export")
+
+fold_export.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "fold_export", ...)
+
+#' optimizer_ownership of a model (the Python method `optimizer_ownership`)
+optimizer_ownership <- function(.model, ...) UseMethod("optimizer_ownership")
+
+optimizer_ownership.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "optimizer_ownership", ...)
+
+#' model_ownership of a model (the Python method `model_ownership`)
+model_ownership <- function(.model, ...) UseMethod("model_ownership")
+
+model_ownership.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "model_ownership", ...)
 
 #' forward of a model (the Python method `forward`)
 forward <- function(.model, ...) UseMethod("forward")
@@ -6588,6 +6506,11 @@ scan_model <- function(.model, ...) UseMethod("scan_model")
 
 scan_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "scan", ...)
 
+#' checkpoint_method of a model (the Python method `checkpoint`) Its core name is `checkpoint`.
+checkpoint_method <- function(.model, ...) UseMethod("checkpoint_method")
+
+checkpoint_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "checkpoint", ...)
+
 #' load_control of a model (the Python method `load_control`)
 load_control <- function(.model, ...) UseMethod("load_control")
 
@@ -7123,11 +7046,6 @@ next_records <- function(.model, ...) UseMethod("next_records")
 
 next_records.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "next_records", ...)
 
-#' query of a model (the Python method `query`)
-query <- function(.model, ...) UseMethod("query")
-
-query.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "query", ...)
-
 #' random of a model (the Python method `random`)
 random <- function(.model, ...) UseMethod("random")
 
@@ -7162,6 +7080,46 @@ standard_gamma.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "s
 integers <- function(.model, ...) UseMethod("integers")
 
 integers.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "integers", ...)
+
+#' beta_model of a model (the Python method `beta`) Its core name is `beta`.
+beta_model <- function(.model, ...) UseMethod("beta_model")
+
+beta_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "beta", ...)
+
+#' binomial_model_method of a model (the Python method `binomial`) Its core name is `binomial`.
+binomial_model_method <- function(.model, ...) UseMethod("binomial_model_method")
+
+binomial_model_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "binomial", ...)
+
+#' poisson_model_method of a model (the Python method `poisson`) Its core name is `poisson`.
+poisson_model_method <- function(.model, ...) UseMethod("poisson_model_method")
+
+poisson_model_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "poisson", ...)
+
+#' dirichlet of a model (the Python method `dirichlet`)
+dirichlet <- function(.model, ...) UseMethod("dirichlet")
+
+dirichlet.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "dirichlet", ...)
+
+#' multivariate_normal of a model (the Python method `multivariate_normal`)
+multivariate_normal <- function(.model, ...) UseMethod("multivariate_normal")
+
+multivariate_normal.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "multivariate_normal", ...)
+
+#' choice of a model (the Python method `choice`)
+choice <- function(.model, ...) UseMethod("choice")
+
+choice.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "choice", ...)
+
+#' standard_t of a model (the Python method `standard_t`)
+standard_t <- function(.model, ...) UseMethod("standard_t")
+
+standard_t.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "standard_t", ...)
+
+#' lognormal of a model (the Python method `lognormal`)
+lognormal <- function(.model, ...) UseMethod("lognormal")
+
+lognormal.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "lognormal", ...)
 
 #' random_base2 of a model (the Python method `random_base2`)
 random_base2 <- function(.model, ...) UseMethod("random_base2")
@@ -7781,6 +7739,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "verification.model" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "neighbors.kneighbors_graph" = list(arrays = c("X"), outputs = c(graph = "data")),
   "neighbors.radius_neighbors_graph" = list(arrays = c("X"), outputs = c(graph = "data")),
+  "neighbors.sort_graph_by_row_values" = list(arrays = c("graph"), outputs = c(sorted_graph = "data")),
   "neuralops.gcn_conv" = list(arrays = c("x", "edge_index", "weight", "bias", "edge_weight"), outputs = c(y = "data")),
   "neuralops.gcn_conv_backward" = list(arrays = c("grad_out", "x", "edge_index", "weight", "edge_weight"), outputs = c(grad_x = "data", grad_weight = "data", grad_bias = "data")),
   "neuralops.sage_conv" = list(arrays = c("x", "edge_index", "lin_l_weight", "lin_l_bias", "lin_r_weight"), outputs = c(y = "data")),
@@ -7846,7 +7805,6 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "portfolio.cvar_efficient_return" = list(arrays = c("returns", "mu", "A_ub", "b_ub"), outputs = c(weights = "array", expected_return = "scalar", cvar = "scalar", var = "scalar", status_val = "scalar", iterations = "scalar", budget_residual = "scalar", bound_residual = "scalar", target_residual = "scalar", linear_residual = "scalar")),
   "portfolio.cvar_efficient_risk" = list(arrays = c("returns", "mu", "A_ub", "b_ub"), outputs = c(weights = "array", expected_return = "scalar", cvar = "scalar", var = "scalar", status_val = "scalar", iterations = "scalar", budget_residual = "scalar", bound_residual = "scalar", target_residual = "scalar", linear_residual = "scalar")),
   "portfolio.cvar_efficient_frontier" = list(arrays = c("returns", "mu", "target_returns", "A_ub", "b_ub"), outputs = c(weights = "array", expected_return = "array", cvar = "array", var = "array", status_val = "array", iterations = "array", budget_residual = "array", bound_residual = "array", target_residual = "array", linear_residual = "array")),
-  "rankdata" = list(arrays = c("a"), outputs = c(ranks = "data")),
   "rank_genes_groups" = list(arrays = c("X", "groupby"), outputs = c(groups = "data", names = "data", scores = "data", pvals = "data", pvals_adj = "data", logfoldchanges = "data", pts = "data", pts_groups = "data", pts_rest = "data")),
   "preprocessing.scale" = list(arrays = c("X"), outputs = c(X_tr = "array")),
   "preprocessing.minmax_scale" = list(arrays = c("X"), outputs = c(X_tr = "array")),
@@ -7892,7 +7850,6 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "scorecard_score" = list(arrays = c("X", "binning", "points"), outputs = c(score = "array")),
   "population_stability_index" = list(arrays = c("expected", "actual"), outputs = c(psi = "data", edges = "data", expected_count = "data", actual_count = "data", expected_pct = "data", actual_pct = "data", contribution = "data"), result_class = list(r_class = "mojolearn_psi_result", parts = list())),
   "characteristic_stability_index" = list(arrays = c("expected", "actual"), outputs = c(csi = "data", n_bins = "data", edges = "data", expected_count = "data", actual_count = "data", expected_pct = "data", actual_pct = "data", contribution = "data"), result_class = list(r_class = "mojolearn_csi_result", parts = list()), nested = c("edges"), sizes = c("n_bins")),
-  "ks_2samp" = list(arrays = c("data1", "data2"), outputs = c(statistic = "data", pvalue = "data", statistic_location = "data", statistic_sign = "data")),
   "scorecard_ks" = list(arrays = c("y_true", "y_score"), outputs = c(statistic = "scalar", pvalue = "scalar", threshold = "scalar", n_event = "scalar", n_non_event = "scalar"), result_class = list(r_class = "mojolearn_scorecard_ks_result", parts = list())),
   "logistic_inference" = list(arrays = c("X", "y"), outputs = c(params = "data", bse = "data", tvalues = "data", pvalues = "data", "_conf_int" = "data", "_cov_params" = "data", "_alpha" = "data", exog_names = "data", llf = "data", llnull = "data", llr = "data", llr_pvalue = "data", prsquared = "data", aic = "data", bic = "data", df_model = "data", df_resid = "data", nobs = "data", k_constant = "data", cov_type = "data", penalized = "data"), result_class = list(r_class = "mojolearn_logit_inference_results", parts = list())),
   "logistic_conf_int" = list(arrays = c("params", "bse"), outputs = c(conf_int = "data")),
@@ -7989,15 +7946,27 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "special.gdtr" = list(arrays = c("a", "b", "x", "out"), outputs = c(result = "data")),
   "special.gdtrc" = list(arrays = c("a", "b", "x", "out"), outputs = c(result = "data")),
   "special.log_ndtr" = list(arrays = c("x", "out"), outputs = c(result = "data")),
-  "mannwhitneyu" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
-  "ranksums" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data")),
-  "wilcoxon" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
-  "ttest_ind" = list(arrays = c("a", "b"), outputs = c(statistic = "data", pvalue = "data", df = "data", standard_error = "data", estimate = "data")),
-  "ttest_rel" = list(arrays = c("a", "b"), outputs = c(statistic = "data", pvalue = "data", df = "data", standard_error = "data", estimate = "data")),
-  "ttest_1samp" = list(arrays = c("a", "popmean"), outputs = c(statistic = "data", pvalue = "data", df = "data", standard_error = "data", estimate = "data")),
-  "false_discovery_control" = list(arrays = c("ps"), outputs = c(ps_adjusted = "data")),
-  "multipletests" = list(arrays = c("pvals"), outputs = c(reject = "array", pvals_corrected = "array", alphac_sidak = "scalar", alphac_bonf = "scalar")),
-  "ttest_confidence_interval" = list(arrays = c("df", "standard_error", "estimate"), outputs = c(low = "data", high = "data")),
+  "stats.mannwhitneyu" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
+  "stats.ranksums" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data")),
+  "stats.wilcoxon" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
+  "stats.ttest_ind" = list(arrays = c("a", "b"), outputs = c(statistic = "data", pvalue = "data", df = "data", standard_error = "data", estimate = "data")),
+  "stats.ttest_rel" = list(arrays = c("a", "b"), outputs = c(statistic = "data", pvalue = "data", df = "data", standard_error = "data", estimate = "data")),
+  "stats.ttest_1samp" = list(arrays = c("a", "popmean"), outputs = c(statistic = "data", pvalue = "data", df = "data", standard_error = "data", estimate = "data")),
+  "stats.false_discovery_control" = list(arrays = c("ps"), outputs = c(ps_adjusted = "data")),
+  "stats.multipletests" = list(arrays = c("pvals"), outputs = c(reject = "array", pvals_corrected = "array", alphac_sidak = "scalar", alphac_bonf = "scalar")),
+  "stats.ttest_confidence_interval" = list(arrays = c("df", "standard_error", "estimate"), outputs = c(low = "data", high = "data")),
+  "stats.rankdata" = list(arrays = c("a"), outputs = c(ranks = "data")),
+  "stats.ks_2samp" = list(arrays = c("data1", "data2"), outputs = c(statistic = "data", pvalue = "data", statistic_location = "data", statistic_sign = "data")),
+  "stats.pearsonr" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", n = "data")),
+  "stats.pearsonr_confidence_interval" = list(arrays = c("statistic", "n"), outputs = c(low = "data", high = "data")),
+  "stats.spearmanr" = list(arrays = c("a", "b"), outputs = c(statistic = "data", pvalue = "data", correlation = "data")),
+  "stats.kendalltau" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", correlation = "data")),
+  "stats.f_oneway" = list(arrays = c("samples"), outputs = c(statistic = "data", pvalue = "data"), lists = c("samples")),
+  "stats.chi2_contingency" = list(arrays = c("observed"), outputs = c(statistic = "data", pvalue = "data", dof = "data", expected_freq = "data")),
+  "stats.describe" = list(arrays = c("a"), outputs = c(nobs = "data", minmax = "data", mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.sem" = list(arrays = c("a"), outputs = c(result = "data")),
+  "stats.iqr" = list(arrays = c("x"), outputs = c(result = "data")),
+  "stats.zscore" = list(arrays = c("a"), outputs = c(result = "data")),
   "stats.beta.cdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.sf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.ppf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
@@ -8119,6 +8088,7 @@ signal <- new.env(parent = emptyenv())
 adapters_single_cell <- new.env(parent = emptyenv())
 spatial_distance <- new.env(parent = emptyenv())
 special <- new.env(parent = emptyenv())
+stats <- new.env(parent = emptyenv())
 stats_beta <- new.env(parent = emptyenv())
 stats_chi2 <- new.env(parent = emptyenv())
 stats_f <- new.env(parent = emptyenv())
@@ -8452,7 +8422,7 @@ covariance$fast_mcd <- function(X, support_fraction = NULL, cov_computation_meth
 # Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
 cross_vendor$ordered_fold <- function(gradients = NULL, ..., prefix = NULL, device = NULL) .ml_function_call("cross_vendor.ordered_fold", list(gradients = gradients, prefix = prefix), list(device = device)[c(!missing(device))], list(...))
 
-# SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
+# SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way.
 cross_vendor$state_hash <- function(state = NULL, ..., trainer = NULL) .ml_function_call("cross_vendor.state_hash", list(state = state), list(trainer = trainer)[c(!missing(trainer))], list(...))
 
 # Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
@@ -9319,6 +9289,9 @@ neighbors$kneighbors_graph <- function(X, n_neighbors, ..., mode = "connectivity
 # The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
 neighbors$radius_neighbors_graph <- function(X, radius, ..., mode = "connectivity", metric = "minkowski", p = 2.0, metric_params = NULL, include_self = FALSE, n_jobs = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("neighbors.radius_neighbors_graph", list(X = X), list(radius = radius, mode = mode, metric = metric, p = p, metric_params = metric_params, include_self = include_self, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device)[c(!missing(radius), !missing(mode), !missing(metric), !missing(p), !missing(metric_params), !missing(include_self), !missing(n_jobs), !missing(numeric_mode), !missing(device))], list(...))
 
+# Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+neighbors$sort_graph_by_row_values <- function(graph, copy = FALSE, warn_when_not_sorted = TRUE, ..., numeric_mode = NULL, device = NULL) .ml_function_call("neighbors.sort_graph_by_row_values", list(graph = graph), list(copy = copy, warn_when_not_sorted = warn_when_not_sorted, numeric_mode = numeric_mode, device = device)[c(!missing(copy), !missing(warn_when_not_sorted), !missing(numeric_mode), !missing(device))], list(...))
+
 # Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters. Positions count from 1 as R counts (given: edge_index); 0 and negative positions are refused.
 neuralops$gcn_conv <- function(x, edge_index, weight, bias = NULL, ..., edge_weight = NULL, improved = FALSE, add_self_loops = TRUE, normalize = TRUE, device = NULL) .ml_function_call("neuralops.gcn_conv", list(x = x, edge_index = edge_index, weight = weight, bias = bias, edge_weight = edge_weight), list(improved = improved, add_self_loops = add_self_loops, normalize = normalize, device = device)[c(!missing(improved), !missing(add_self_loops), !missing(normalize), !missing(device))], list(...))
 
@@ -9514,9 +9487,6 @@ portfolio$cvar_efficient_risk <- function(returns, mu, target_cvar, ..., beta = 
 # The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch.
 portfolio$cvar_efficient_frontier <- function(returns, mu, target_returns, ..., beta = 0.95, weight_bounds = c(0.0, 1.0), budget = 1.0, market_neutral = FALSE, A_ub = NULL, b_ub = NULL, eps_abs = 0.0001, eps_rel = 0.0001, max_iter = 20000) .ml_function_call("portfolio.cvar_efficient_frontier", list(returns = returns, mu = mu, target_returns = target_returns, A_ub = A_ub, b_ub = b_ub), list(beta = beta, weight_bounds = weight_bounds, budget = budget, market_neutral = market_neutral, eps_abs = eps_abs, eps_rel = eps_rel, max_iter = max_iter)[c(!missing(beta), !missing(weight_bounds), !missing(budget), !missing(market_neutral), !missing(eps_abs), !missing(eps_rel), !missing(max_iter))], list(...))
 
-# Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
-rankdata <- function(a, method = "average", ..., axis = NULL, nan_policy = "propagate", device = NULL) .ml_function_call("rankdata", list(a = a), list(method = method, axis = axis, nan_policy = nan_policy, device = device)[c(!missing(method), !missing(axis), !missing(nan_policy), !missing(device))], list(...))
-
 # Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
 rank_genes_groups <- function(X, groupby, ..., method = "t-test", reference = "rest", tie_correct = FALSE, corr_method = "benjamini-hochberg", device = NULL, n_genes = NULL, rankby_abs = FALSE, pts = FALSE, groups = "all", estimator = NULL) .ml_function_call("rank_genes_groups", list(X = X, groupby = groupby), list(method = method, reference = reference, tie_correct = tie_correct, corr_method = corr_method, device = device, n_genes = n_genes, rankby_abs = rankby_abs, pts = pts, groups = groups, estimator = estimator)[c(!missing(method), !missing(reference), !missing(tie_correct), !missing(corr_method), !missing(device), !missing(n_genes), !missing(rankby_abs), !missing(pts), !missing(groups), !missing(estimator))], list(...))
 
@@ -9655,9 +9625,6 @@ population_stability_index <- function(expected, actual, ..., bins = 10, strateg
 
 # Characteristic stability index (CSI) of every column: the PSI of each feature.
 characteristic_stability_index <- function(expected, actual, ..., bins = 10, strategy = "quantile", eps = 0.0001, device = NULL) .ml_function_call("characteristic_stability_index", list(expected = expected, actual = actual), list(bins = bins, strategy = strategy, eps = eps, device = device)[c(!missing(bins), !missing(strategy), !missing(eps), !missing(device))], list(...))
-
-# Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
-ks_2samp <- function(data1, data2, alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("ks_2samp", list(data1 = data1, data2 = data2), list(alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(alternative), !missing(method), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
 # The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
 scorecard_ks <- function(y_true, y_score, ..., device = NULL) .ml_function_call("scorecard_ks", list(y_true = y_true, y_score = y_score), list(device = device)[c(!missing(device))], list(...))
@@ -9948,31 +9915,67 @@ special$gdtrc <- function(a, b, x, out = NULL, ..., where = TRUE, casting = "sam
 special$log_ndtr <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.log_ndtr", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
 
 # Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
-mannwhitneyu <- function(x, y, use_continuity = TRUE, alternative = "two-sided", axis = 0, method = "auto", ..., nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("mannwhitneyu", list(x = x, y = y), list(use_continuity = use_continuity, alternative = alternative, axis = axis, method = method, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(use_continuity), !missing(alternative), !missing(axis), !missing(method), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+stats$mannwhitneyu <- function(x, y, use_continuity = TRUE, alternative = "two-sided", axis = 0, method = "auto", ..., nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.mannwhitneyu", list(x = x, y = y), list(use_continuity = use_continuity, alternative = alternative, axis = axis, method = method, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(use_continuity), !missing(alternative), !missing(axis), !missing(method), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
 # Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
-ranksums <- function(x, y, alternative = "two-sided", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("ranksums", list(x = x, y = y), list(alternative = alternative, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(alternative), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+stats$ranksums <- function(x, y, alternative = "two-sided", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.ranksums", list(x = x, y = y), list(alternative = alternative, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(alternative), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
 # Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
-wilcoxon <- function(x, y = NULL, zero_method = "wilcox", correction = FALSE, alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("wilcoxon", list(x = x, y = y), list(zero_method = zero_method, correction = correction, alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(zero_method), !missing(correction), !missing(alternative), !missing(method), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+stats$wilcoxon <- function(x, y = NULL, zero_method = "wilcox", correction = FALSE, alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.wilcoxon", list(x = x, y = y), list(zero_method = zero_method, correction = correction, alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(zero_method), !missing(correction), !missing(alternative), !missing(method), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
 # t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
-ttest_ind <- function(a, b, ..., axis = 0, equal_var = TRUE, nan_policy = "propagate", alternative = "two-sided", trim = 0, method = NULL, keepdims = FALSE, device = NULL) .ml_function_call("ttest_ind", list(a = a, b = b), list(axis = axis, equal_var = equal_var, nan_policy = nan_policy, alternative = alternative, trim = trim, method = method, keepdims = keepdims, device = device)[c(!missing(axis), !missing(equal_var), !missing(nan_policy), !missing(alternative), !missing(trim), !missing(method), !missing(keepdims), !missing(device))], list(...))
+stats$ttest_ind <- function(a, b, ..., axis = 0, equal_var = TRUE, nan_policy = "propagate", alternative = "two-sided", trim = 0, method = NULL, keepdims = FALSE, device = NULL) .ml_function_call("stats.ttest_ind", list(a = a, b = b), list(axis = axis, equal_var = equal_var, nan_policy = nan_policy, alternative = alternative, trim = trim, method = method, keepdims = keepdims, device = device)[c(!missing(axis), !missing(equal_var), !missing(nan_policy), !missing(alternative), !missing(trim), !missing(method), !missing(keepdims), !missing(device))], list(...))
 
 # t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
-ttest_rel <- function(a, b, axis = 0, nan_policy = "propagate", alternative = "two-sided", ..., keepdims = FALSE, device = NULL) .ml_function_call("ttest_rel", list(a = a, b = b), list(axis = axis, nan_policy = nan_policy, alternative = alternative, keepdims = keepdims, device = device)[c(!missing(axis), !missing(nan_policy), !missing(alternative), !missing(keepdims), !missing(device))], list(...))
+stats$ttest_rel <- function(a, b, axis = 0, nan_policy = "propagate", alternative = "two-sided", ..., keepdims = FALSE, device = NULL) .ml_function_call("stats.ttest_rel", list(a = a, b = b), list(axis = axis, nan_policy = nan_policy, alternative = alternative, keepdims = keepdims, device = device)[c(!missing(axis), !missing(nan_policy), !missing(alternative), !missing(keepdims), !missing(device))], list(...))
 
 # t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
-ttest_1samp <- function(a, popmean, axis = 0, nan_policy = "propagate", alternative = "two-sided", ..., keepdims = FALSE, device = NULL) .ml_function_call("ttest_1samp", list(a = a, popmean = popmean), list(axis = axis, nan_policy = nan_policy, alternative = alternative, keepdims = keepdims, device = device)[c(!missing(axis), !missing(nan_policy), !missing(alternative), !missing(keepdims), !missing(device))], list(...))
+stats$ttest_1samp <- function(a, popmean, axis = 0, nan_policy = "propagate", alternative = "two-sided", ..., keepdims = FALSE, device = NULL) .ml_function_call("stats.ttest_1samp", list(a = a, popmean = popmean), list(axis = axis, nan_policy = nan_policy, alternative = alternative, keepdims = keepdims, device = device)[c(!missing(axis), !missing(nan_policy), !missing(alternative), !missing(keepdims), !missing(device))], list(...))
 
 # Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
-false_discovery_control <- function(ps, ..., axis = 0, method = "bh", device = NULL) .ml_function_call("false_discovery_control", list(ps = ps), list(axis = axis, method = method, device = device)[c(!missing(axis), !missing(method), !missing(device))], list(...))
+stats$false_discovery_control <- function(ps, ..., axis = 0, method = "bh", device = NULL) .ml_function_call("stats.false_discovery_control", list(ps = ps), list(axis = axis, method = method, device = device)[c(!missing(axis), !missing(method), !missing(device))], list(...))
 
 # Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
-multipletests <- function(pvals, alpha = 0.05, method = "hs", maxiter = 1, is_sorted = FALSE, returnsorted = FALSE, ..., device = NULL) .ml_function_call("multipletests", list(pvals = pvals), list(alpha = alpha, method = method, maxiter = maxiter, is_sorted = is_sorted, returnsorted = returnsorted, device = device)[c(!missing(alpha), !missing(method), !missing(maxiter), !missing(is_sorted), !missing(returnsorted), !missing(device))], list(...))
+stats$multipletests <- function(pvals, alpha = 0.05, method = "hs", maxiter = 1, is_sorted = FALSE, returnsorted = FALSE, ..., device = NULL) .ml_function_call("stats.multipletests", list(pvals = pvals), list(alpha = alpha, method = method, maxiter = maxiter, is_sorted = is_sorted, returnsorted = returnsorted, device = device)[c(!missing(alpha), !missing(method), !missing(maxiter), !missing(is_sorted), !missing(returnsorted), !missing(device))], list(...))
 
 # Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
-ttest_confidence_interval <- function(df, standard_error, estimate, confidence_level = 0.95, ..., alternative = "two-sided") .ml_function_call("ttest_confidence_interval", list(df = df, standard_error = standard_error, estimate = estimate), list(confidence_level = confidence_level, alternative = alternative)[c(!missing(confidence_level), !missing(alternative))], list(...))
+stats$ttest_confidence_interval <- function(df, standard_error, estimate, confidence_level = 0.95, ..., alternative = "two-sided") .ml_function_call("stats.ttest_confidence_interval", list(df = df, standard_error = standard_error, estimate = estimate), list(confidence_level = confidence_level, alternative = alternative)[c(!missing(confidence_level), !missing(alternative))], list(...))
+
+# Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+stats$rankdata <- function(a, method = "average", ..., axis = NULL, nan_policy = "propagate", device = NULL) .ml_function_call("stats.rankdata", list(a = a), list(method = method, axis = axis, nan_policy = nan_policy, device = device)[c(!missing(method), !missing(axis), !missing(nan_policy), !missing(device))], list(...))
+
+# Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+stats$ks_2samp <- function(data1, data2, alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.ks_2samp", list(data1 = data1, data2 = data2), list(alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(alternative), !missing(method), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
+stats$pearsonr <- function(x, y, ..., alternative = "two-sided", method = NULL, axis = 0, device = NULL) .ml_function_call("stats.pearsonr", list(x = x, y = y), list(alternative = alternative, method = method, axis = axis, device = device)[c(!missing(alternative), !missing(method), !missing(axis), !missing(device))], list(...))
+
+# Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64.
+stats$pearsonr_confidence_interval <- function(statistic, n, confidence_level = 0.95, method = NULL, ..., alternative = "two-sided") .ml_function_call("stats.pearsonr_confidence_interval", list(statistic = statistic, n = n), list(confidence_level = confidence_level, method = method, alternative = alternative)[c(!missing(confidence_level), !missing(method), !missing(alternative))], list(...))
+
+# Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+stats$spearmanr <- function(a, b = NULL, axis = 0, nan_policy = "propagate", alternative = "two-sided", ..., device = NULL) .ml_function_call("stats.spearmanr", list(a = a, b = b), list(axis = axis, nan_policy = nan_policy, alternative = alternative, device = device)[c(!missing(axis), !missing(nan_policy), !missing(alternative), !missing(device))], list(...))
+
+# Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+stats$kendalltau <- function(x, y, ..., nan_policy = "propagate", method = "auto", variant = "b", alternative = "two-sided", axis = NULL, keepdims = FALSE, device = NULL) .ml_function_call("stats.kendalltau", list(x = x, y = y), list(nan_policy = nan_policy, method = method, variant = variant, alternative = alternative, axis = axis, keepdims = keepdims, device = device)[c(!missing(nan_policy), !missing(method), !missing(variant), !missing(alternative), !missing(axis), !missing(keepdims), !missing(device))], list(...))
+
+# One-way ANOVA (scipy.stats.f_oneway): whether two or more groups have the same population mean. F is the between-group mean square over the within-group mean square (equal_var=True), or Welch's F with adjusted denominator degrees of freedom (equal_var=False); the p-value is the F distribution's tail. Groups constant within but not across give F = inf, all values equal give NaN, as SciPy does. Each group is reduced along axis (an int or a tuple of ints); groups of more than one dimension are tested slice by slice and broadcast against each other apart from the reduced axes. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is float64. Example: f_oneway([1, 2, 3], [4, 5, 6]) has statistic 13.5 and pvalue 0.02131.
+stats$f_oneway <- function(samples, ..., axis = 0, equal_var = TRUE, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.f_oneway", list(samples = samples), list(axis = axis, equal_var = equal_var, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(axis), !missing(equal_var), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# Chi-square test of independence of variables in a contingency table (scipy.stats.chi2_contingency). The expected frequencies are the product of the table's marginal sums over the total to the power ndim - 1; with one degree of freedom and correction=True Yates' correction moves each observed count up to 0.5 towards its expected count; the statistic is the power divergence of lambda_ (Pearson's chi-square by default, or 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read' or any power) and the p-value its chi-square tail with dof = size - sum(shape) + ndim - 1 degrees of freedom. The table may have any number of dimensions. The counts are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: chi2_contingency([[10, 10, 20], [20, 20, 20]]) has statistic 2.7778, pvalue 0.2494, dof 2 and expected_freq [[12, 12, 16], [18, 18, 24]].
+stats$chi2_contingency <- function(observed, correction = TRUE, lambda_ = NULL, ..., method = NULL, device = NULL) .ml_function_call("stats.chi2_contingency", list(observed = observed), list(correction = correction, lambda_ = lambda_, method = method, device = device)[c(!missing(correction), !missing(lambda_), !missing(method), !missing(device))], list(...))
+
+# Compute several descriptive statistics of the passed array (scipy.stats.describe): the number of observations, the minimum and maximum, the mean, the variance with ddof, the skewness and the (Fisher) kurtosis, bias-corrected when bias=False, along axis. minmax is one array whose first row is the minimum and second the maximum, so mn, mx = result.minmax unpacks as SciPy's tuple does. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the variance, skewness and kurtosis are finished in float64. Example: describe(numpy.arange(10)) has nobs 10, minmax (0, 9), mean 4.5, variance 9.1667, skewness 0 and kurtosis -1.2242.
+stats$describe <- function(a, axis = 0, ddof = 1, bias = TRUE, nan_policy = "propagate", ..., device = NULL) .ml_function_call("stats.describe", list(a = a), list(axis = axis, ddof = ddof, bias = bias, nan_policy = nan_policy, device = device)[c(!missing(axis), !missing(ddof), !missing(bias), !missing(nan_policy), !missing(device))], list(...))
+
+# Compute the standard error of the mean (scipy.stats.sem): the standard deviation with ddof over the square root of the number of observations, along axis; NaN for a slice of at most one value. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: sem(numpy.arange(20).reshape(5, 4)) is [2.8284, 2.8284, 2.8284, 2.8284].
+stats$sem <- function(a, axis = 0, ddof = 1, nan_policy = "propagate", ..., keepdims = FALSE, device = NULL) .ml_function_call("stats.sem", list(a = a), list(axis = axis, ddof = ddof, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(axis), !missing(ddof), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's quantile methods), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
+stats$iqr <- function(x, axis = NULL, rng = c(25.0, 75.0), scale = 1.0, nan_policy = "propagate", interpolation = "linear", keepdims = FALSE, ..., device = NULL) .ml_function_call("stats.iqr", list(x = x), list(axis = axis, rng = rng, scale = scale, nan_policy = nan_policy, interpolation = interpolation, keepdims = keepdims, device = device)[c(!missing(axis), !missing(rng), !missing(scale), !missing(nan_policy), !missing(interpolation), !missing(keepdims), !missing(device))], list(...))
+
+# Compute the z score (scipy.stats.zscore): each value minus the mean of its slice along axis, over the slice's standard deviation with ddof, in a's shape. A slice holding a NaN gives NaN everywhere ('propagate'); with 'omit' the mean and deviation leave NaNs out and a NaN stays NaN; a constant slice (deviation at most |eps mean|) gives NaN. The sums are float32 folds in one fixed order (SciPy uses float64) and the result is float32, so the same bits come out on the CPU and on every GPU. Example: zscore([0.7972, 0.0767, 0.4383, 0.7866, 0.8091, 0.1954, 0.6307, 0.6599, 0.1065, 0.0508]) starts [1.1273, -1.247, -0.0552, ...].
+stats$zscore <- function(a, axis = 0, ddof = 0, nan_policy = "propagate", ..., device = NULL) .ml_function_call("stats.zscore", list(a = a), list(axis = axis, ddof = ddof, nan_policy = nan_policy, device = device)[c(!missing(axis), !missing(ddof), !missing(nan_policy), !missing(device))], list(...))
 
 # Cumulative distribution function of the beta distribution, as scipy.stats.beta.cdf(x, a, b, loc=0, scale=1): betainc(a, b, (x - loc) / scale), 0 below the support and 1 above, elementwise over the broadcast, float64. The same bits on every device. Example: stats.beta.cdf(0.5, 2.0, 2.0) is 0.5.
 stats_beta$cdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.cdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -10270,6 +10273,7 @@ lockEnvironment(signal, bindings = TRUE)
 lockEnvironment(adapters_single_cell, bindings = TRUE)
 lockEnvironment(spatial_distance, bindings = TRUE)
 lockEnvironment(special, bindings = TRUE)
+lockEnvironment(stats, bindings = TRUE)
 lockEnvironment(stats_beta, bindings = TRUE)
 lockEnvironment(stats_chi2, bindings = TRUE)
 lockEnvironment(stats_f, bindings = TRUE)

@@ -1,0 +1,13 @@
+diff --git a/svm/kernel_svm_member.mojo b/svm/kernel_svm_member.mojo
+index 97154c34a5..b003effd1c 100644
+--- a/svm/kernel_svm_member.mojo
++++ b/svm/kernel_svm_member.mojo
+@@ -1631,7 +1631,7 @@ def _export(slot: _Slot, call: _Call) raises:
+         var stopped = 0
+         if cap > 0:
+             for q in range(len(slot[].machines)):  # small-loop(the fitted machines, once per read)
+-                if slot[].machines[q].n_iter >= cap:
++                if slot[].machines[q].n_iter > cap:  # SABOTAGE coverage-c-fit-status-at-cap (lane w530-t11, 2026-12-20)
+                     stopped = 1
+         slot[].status[0] = Int64(stopped)
+         call[].dst = MemberMatrix(Int(slot[].status.unsafe_ptr()), 1, 1, MEMBER_I64)

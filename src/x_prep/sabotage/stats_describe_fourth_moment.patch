@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_measures.mojo b/x_prep/stats_measures.mojo
+--- a/x_prep/stats_measures.mojo
++++ b/x_prep/stats_measures.mojo
+@@ -343,7 +343,7 @@
+             var e = sub(ftz(v), mean)
+             var e2 = mul(e, e)
+             s3 = acc_add(s3, mul(e2, e))
+-            s4 = acc_add(s4, mul(e2, e2))
++            s4 = acc_add(s4, mul(e2, e))  # SABOTAGE stats-describe-fourth-moment (lane w530-t14): the fourth moment sums cubes (describe's kurtosis moves), both columns
+     st(f, p(q, 4) + t, s3)
+     st(f, p(q, 4) + nbd + t, s4)
+

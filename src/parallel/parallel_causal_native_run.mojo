@@ -3,12 +3,12 @@
 """Typed rules of the causal language model placed on several devices (RUN): the route a vendor gives a layer map, the
 layer map's admission, read once per construction by transformer/causal_member.mojo for
 `CausalLM(..., devices=...)` (one device index per layer; lane w540-p4, NO_DUPLICATES P4: was the class
-ParallelCausalLM's `layer_devices`), and three small rules the native check parallel_plans_run reads. Each function is
+the retired layer-placed causal LM class's `layer_devices`), and three small rules the native check parallel_plans_run reads. Each function is
 word or text comparison done once per construction.
 
 Removed by lane w540-p4 (audit and fix: no caller in the repository, the worker processes they served were replaced by
 one process with one context per device in lane P1c2): the closed / lost refusals, the worker registry, the layer
-owners' agreement, the constructor keyword rule, the weight-format rule (ParallelCausalLM's own: CausalLM's load and
+owners' agreement, the constructor keyword rule, the weight-format rule (the retired layer-placed causal LM class's own: CausalLM's load and
 build refuse another format themselves, transformer/causal_lm_core.mojo), the index bounds, the worker's route and tensor-name rules and the
 `run` / `run_layers` request words. Recoverable at d0395fab68."""
 
@@ -22,7 +22,7 @@ comptime CAUSAL_DEVICE_INEXACT = -1
 def causal_route_plan(vendor: String, devices: List[Int]) raises -> Int:
     """The route of a layer map on this installation's vendor. `devices` is read for Metal only; an entry that is not
     an exact integer is CAUSAL_DEVICE_INEXACT."""
-    # (lane w540-p4: the words name CausalLM's devices, which replaced the class ParallelCausalLM's layer_devices)
+    # (lane w540-p4: the words name CausalLM's devices, which replaced the class the retired layer-placed causal LM class's layer_devices)
     if vendor == "metal":
         if len(devices) == 0:
             raise Error("ValueError: CausalLM devices on Apple requires every layer's device to be 0 (one GPU)")

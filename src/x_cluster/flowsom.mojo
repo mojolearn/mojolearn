@@ -38,6 +38,9 @@ from x_cluster.agglo import agglo_tree
 from x_cluster.tree_cut import tree_labels
 from x_cluster.flowsom_bodies import fs_draw, fs_sched, fs_sums_words, fs_moment_words
 from x_cluster.flowsom_api import FlowsomResult, FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN
+from x_cluster.minibatch import mb_fold_scratch
+from cluster.plus_plus_cells import FM_VAL
+from core.member_history import history_at
 
 comptime FS_RADIUS_QUANTILE = 0.67
 comptime FS_SALT_INIT = UInt64(0x494E4954534F4D31)
@@ -64,6 +67,9 @@ struct SomParams(Copyable, Movable):
     var a1: Float64
     var r0: Float64
     var r1: Float64
+    # THE FIT HISTORY (lane w530-t11b, store_history): the member's core FitHistory address (the request's address 5),
+    # 0 none. Batch training adds one row per epoch, online training one row after its runs (`som_train`).
+    var history: Int
 
 
 @fieldwise_init
@@ -151,6 +157,22 @@ struct SomSlots(Copyable, Movable):
 def som_train[O: ClusterOps](
     mut ops: O, x: List[Float32], codes0: List[Float32], imp: List[Float32], p: SomParams
 ) raises -> SomSlots:
+    """The map's training with its variant chosen once per fit: `p.history` nonzero (store_history, lane
+    w530-t11b) runs `_som_train[True]`; 0 the old statements."""
+    if p.history != 0:
+        return _som_train[O, True](ops, x, codes0, imp, p)
+    return _som_train[O, False](ops, x, codes0, imp, p)
+
+
+def _som_train[O: ClusterOps, HIST: Bool](
+    mut ops: O, x: List[Float32], codes0: List[Float32], imp: List[Float32], p: SomParams
+) raises -> SomSlots:
+    """HIST (store_history): batch training folds each epoch's nearest-code distances (the ones its assignment just
+    wrote on the column, in the training's own measure: no extra distance work) into a device buffer, two words an
+    epoch (`ops.fold_at`, the float-float fold), read home ONCE after the runs; each epoch's row is [the mean distance
+    of the rows to their nearest code at the epoch's start (R kohonen's `changes`), the run]. Online training draws
+    rows inside one launch and has no epoch value: after its runs one assignment (only for a fit that asked) gives the
+    one row [the mean distance after training, the last run]. The host column runs these same statements."""
     var n = p.n
     var d = p.d
     var m = p.xdim * p.ydim
@@ -204,6 +226,17 @@ def som_train[O: ClusterOps](
         key = ops.zeros(m)
         intree = ops.zeros_i(m)
         depth = ops.zeros_i(m)
+    # store_history: the epochs' fold targets (2 words a row) and the fold's scratch, allocated once, only when asked
+    var hrows = 0
+    var hist = -1
+    var fth = -1
+    var ftl = -1
+    comptime if HIST:
+        hrows = 1 if p.online else p.mst * p.rlen
+        hist = ops.zeros(2 * hrows)
+        var fsn = mb_fold_scratch(n)
+        fth = ops.alloc(fsn)
+        ftl = ops.alloc(fsn)
     for run in range(p.mst):  # driver-loop: over the mst runs
         var a0 = Float32(_lerp(p.a0, p.a1, run, p.mst))
         var a1 = Float32(_lerp(p.a0, p.a1, run + 1, p.mst))
@@ -217,11 +250,25 @@ def som_train[O: ClusterOps](
             for e in range(p.rlen):  # driver-loop: over the batch epochs
                 var thr = fs_sched(q0, q1, e, p.rlen)
                 ops.fs_assign(xs, n, d, cs, m, p.distf, labels, dist, False)
+                comptime if HIST:
+                    ops.fold_at(dist, n, FM_VAL, hist, 2 * (run * p.rlen + e), fth, ftl)
                 ops.fs_code_sums(xs, n, d, labels, m, sums, sparts)
                 ops.fs_batch(sums, m, d, nh, thr, p.gauss, cs)
         if run + 1 < p.mst:
             ops.fs_mst(cs, m, d, parent, order, key, intree)
             ops.fs_hops(parent, m, depth, nh)
+    comptime if HIST:
+        if p.online:
+            # the one row online training has: an assignment after its runs (the map's own assignment below, when
+            # asked, overwrites labels and dist again)
+            ops.fs_assign(xs, n, d, cs, m, p.distf, labels, dist, False)
+            ops.fold_at(dist, n, FM_VAL, hist, 0, fth, ftl)
+        # the rows home in ONE read; each the fold's two words over the row count
+        var words = ops.get(hist, 2 * hrows)
+        var table = history_at(p.history)
+        for r in range(hrows):  # small-loop(the kept rows of one fit's history, once per fit that asked for it)
+            var run_of = p.mst - 1 if p.online else r // p.rlen
+            table[].add((Float64(words[2 * r]) + Float64(words[2 * r + 1])) / Float64(n), Float64(run_of))
     if p.map:
         ops.fs_assign(xs, n, d, cs, m, p.distf, labels, dist, True)
     if p.has_imp:

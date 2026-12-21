@@ -157,5 +157,5 @@ def neighbor_vote_route(regressor: Bool, classifier: Bool, method: String) raise
 
 # The worker's stored IVF shards (IvfShardRecord, IvfShardStore `MojolearnParallelIvfShardStoreV1`, ivf_shard_keep /
 # _record / _drop; audit lane AMG, 2026-12-04) were deleted by lane lock-device (2026-12-09): their only callers were the
-# deleted Python door's (bindings/parallel_neighbor_worker_door.mojo); the C library's DistributedIVFIndex keeps its
+# deleted Python door's (bindings/parallel_neighbor_worker_door.mojo); the C library's the retired distributed IVF holder keeps its
 # shards in its own state (parallel/parallel_member.mojo, THE IVF SHARDS). Recoverable at 693bcc627b.

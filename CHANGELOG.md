@@ -4,6 +4,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Iteration histories
+
+- **`store_history=True`** on `LogisticRegression`, `QNRegressor`, `LinearSVC`, `LinearSVR`, the six SGD estimators,
+  `KMeans`, `MiniBatchKMeans`, `BisectingKMeans`, `TSNE`, `NMF`, `FastICA`, `LatentDirichletAllocation`, `MDS`,
+  `SelfOrganizingMap`, `PageRank`, `Louvain` and `Leiden` keeps the values each iteration's stopping test computed in
+  `history_` (one row per iteration, the stopping test's value first; saved with the model). `KMeans` keeps one row
+  per Lloyd iteration of every restart. The default, False, adds no work to a fit.
+- **`lower_bounds_`** of `GaussianMixture` and `BayesianGaussianMixture` is saved with the model.
+- **`fit_status_`** of `SVC`, `SVR` and `OneClassSVM` is 1 when the solver stopped at `max_iter`, as scikit-learn's.
+- **`optimize.minimize`** answers SciPy's `njev` for L-BFGS-B and SLSQP.
+
 ### Packages
 
 - **macOS 15.** The Mac package (CPU and Metal) runs on macOS 15 and newer on Apple silicon.
@@ -105,6 +116,29 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **One dtype rule and one `device` keyword for `special`.** Every `special` function combines dtypes as NumPy 2
   does: a Python number does not widen a float32 array (`special.stdtr(10, t32)` is float32). Every `special`
   function takes `device=`, as `linalg` and `fft` functions do.
+
+### Statistics
+
+- **The statistics functions are the module `stats`.** `mannwhitneyu`, `ranksums`, `wilcoxon`, `ttest_ind`,
+  `ttest_rel`, `ttest_1samp`, `ttest_confidence_interval`, `false_discovery_control`, `multipletests`, `rankdata` and
+  `ks_2samp` are now `stats.mannwhitneyu` and so on, as in `scipy.stats`, in every language. The top-level names are
+  gone.
+- **Quasi-random sequences in `stats.qmc`.** `Sobol` and `Halton` are `stats.qmc.Sobol` and `stats.qmc.Halton`, where
+  SciPy keeps them; the submodule `randstreams` no longer exports them.
+- **Correlation.** `stats.pearsonr` (with its result's `confidence_interval`, also callable as
+  `stats.pearsonr_confidence_interval`), `stats.spearmanr` and `stats.kendalltau` with SciPy's signatures, alternatives,
+  NaN policies and broadcasting of `x` and `y`. Spearman's and Kendall's coefficients come from exact integer counts;
+  Kendall's pairs are counted by sorting, in time proportional to n log n.
+- **ANOVA and contingency tables.** `stats.f_oneway` (Welch's form with `equal_var=False`) and
+  `stats.chi2_contingency` (tables of any number of dimensions, Yates' correction, the power-divergence family by
+  `lambda_=`).
+- **Describing data.** `stats.describe`, `stats.sem`, `stats.iqr` and `stats.zscore` along any axis (`sem`, `iqr`,
+  `f_oneway` and `kendalltau` along a tuple of axes too), with SciPy's `ddof`, `bias`, `rng`, `scale`,
+  `interpolation`, `keepdims` and NaN policies.
+- Each runs on the same code the library's own models use (the feature-selection scores' ANOVA, Pearson and
+  chi-square, the scalers' column statistics, `rankdata`, the quantile family), sums its data in float32 in one fixed
+  order and gives the same bits on the CPU and every GPU; p-values are computed in float64. The feature-selection
+  scores keep their bits.
 
 ### Linear algebra
 
@@ -257,6 +291,26 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
   and FlowSOM results change where weights tie or round differently.
 
+### Neighbor graphs and what fits compute on the way
+
+- **`neighbors.sort_graph_by_row_values`**, scikit-learn's: each row of a sparse graph reordered by increasing value,
+  ties kept in their stored order, on the CPU and every GPU; it runs the sort `radius_neighbors(sort_results=True)`
+  runs. As in scikit-learn the graph must be sparse, and a CSC or COO graph is converted only with `copy=True`.
+- **`UMAP._knn_indices`, `_knn_dists`, `_sigmas` and `_rhos`**, umap-learn's: the nearest neighbors the neighbor
+  graph was built from (each row first) and the bandwidth and local connectivity distance of each row. They are
+  built together with `graph_` the first time any of the five is read; a fit that never reads them keeps and
+  computes nothing more.
+- **UMAP model files keep what `graph_` is built from** (format `mojolearn-umap-2`): a loaded model answers `graph_`,
+  `_knn_indices`, `_knn_dists`, `_sigmas` and `_rhos` as the fitted one did. Files saved by 0.9.1 still load.
+- **`HDBSCAN(gen_min_span_tree=True)`** keeps the mutual reachability minimum spanning tree the fit builds, as the
+  hdbscan package does: `minimum_spanning_tree_` is its `to_numpy()` table (from, to, distance), on the CPU and every
+  GPU with the same edges. The tree is saved with the model (format `mojolearn-hdbscan-4`; older files still load).
+- **`IncrementalPCA.get_covariance` and `get_precision`**, scikit-learn's, from the same code as PCA's.
+- **`IncrementalPCA.noise_variance_`** follows scikit-learn's rule: 0 when `n_components` equals the last batch's
+  number of rows or the number of features, else the mean of the explained variances past the kept components, over
+  as many as the batch's singular values. Results that read it change where a batch has fewer rows than features or
+  exactly `n_components` rows.
+
 ## 0.9.1
 
 ### Every language, one library
@@ -314,6 +368,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `predicted_state_cov` and `llf_obs`, with the same bits on every device. `UnobservedComponents.fit` takes the same
   keywords and `return_smoothed_disturbance`, and its results then hold those, `resid` and
   `smoothed_state_disturbance`. A call that asks for none of them does no more work than before.
+- **`FunctionTransformer`** applies one of Mojolearn's element functions to every value, as scikit-learn's does with
+  a function: the one-argument functions of `mojolearn.special` (`'log1p'`, `'expm1'`, `'expit'`, `'erf'`, ...), the
+  Session's one-argument element operations (`'log'`, `'exp'`, `'sqrt'`, `'tanh'`, `'abs'`, `'reciprocal'`,
+  `'leaky_relu'`, `'clip'`, ...) and NumPy's `'square'`, `'absolute'` and `'rint'`:
+  `FunctionTransformer(func='log1p', inverse_func='expm1')`. The function is given by its name; a Python callable is
+  refused with a message saying so. `kw_args` / `inv_kw_args` pass a function's numeric parameters (`alpha`,
+  `beta`, `min`, `max`, `exponent`). `check_inverse` warns as scikit-learn's does, and
+  `feature_names_out='one-to-one'` gives `get_feature_names_out`.
+- **`MissingIndicator`** marks the missing values of the columns that had one in fit (or of every column, with
+  `features='all'`), with scikit-learn's `error_on_new`; it is the indicator `SimpleImputer(add_indicator=True)`
+  appends.
+- **`KernelCenterer`** centers a kernel matrix as scikit-learn's does: `K_fit_rows_`, `K_fit_all_`, and the centering
+  `KernelPCA` applies to its kernel.
 
 ### Reproducible randomness
 

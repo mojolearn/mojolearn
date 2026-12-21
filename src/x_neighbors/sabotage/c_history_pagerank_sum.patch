@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -3050,7 +3050,7 @@ def _pr_iterate[E: GExec](mut ex: E, g: GA, n: Int, max_iter: Int, thr: Float64,
+         ex.run(GP_FFIN2, 1, f)
+         var sm = ex.get_f(P_SUM, 1)
+         if history != 0:
+-            history_at(history)[].add(Float64(sm))  # store_history: the word just read home (lane w530-t11b)
++            history_at(history)[].add(Float64(sm) + 1.0)  # SABOTAGE coverage-c-history-pagerank-sum (lane w530-t11b, 2026-12-20)
+         var tmp = cur
+         cur = nxt
+         nxt = tmp

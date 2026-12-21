@@ -24,7 +24,7 @@ from core.seam_ids_nnrt import (
 )
 # lane w57-trainer (2026-12-13): the cooperative byte-LM schedule table and its session cell, asked once per
 # LanguageModelTrainer(devices=) training cell's construction by the meta unit (lane w540-p4: was
-# ParallelByteLanguageModelTrainer's; training/seam_byte_schedule.mojo's split form); the
+# the retired multi-device byte LM trainer class's; training/seam_byte_schedule.mojo's split form); the
 # sessions run on training/byte_lm.mojo, which this unit also compiles for byte_lm_native_v1
 from core.seam_ids_nnrt import NNRT_ENTRY_BYTE_LM_SCHEDULE, NNRT_ENTRY_BYTE_LM_SCHEDULE_CELL
 # lane w58-finish (2026-12-13): the schedule session's destruction, which cannot raise (its own function type and its

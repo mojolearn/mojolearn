@@ -107,7 +107,7 @@
    ]},
 
   {"name": "method_outputs_parallel_return_distance",
-   "fixture": "NearestNeighbors(n_neighbors=2, devices (0,), rows_per_shard 1).kneighbors and NearestNeighbors(radius=0.5, devices (0,), rows_per_shard 1).radius_neighbors; KNeighborsClassifier(n_neighbors=2, algorithm='brute', devices (0,), reference_rows_per_shard 2).kneighbors: each with the distances, and with return_distance=False the indices alone, the distances absent and marked absent by the core (lane w540-p4, NO_DUPLICATES P4: were ParallelQueries(...).query and ReferenceShardedNeighbors(...).kneighbors over the same estimators; now the estimators' own devices)",
+   "fixture": "NearestNeighbors(n_neighbors=2, devices (0,), rows_per_shard 1).kneighbors and NearestNeighbors(radius=0.5, devices (0,), rows_per_shard 1).radius_neighbors; KNeighborsClassifier(n_neighbors=2, algorithm='brute', devices (0,), reference_rows_per_shard 2).kneighbors: each with the distances, and with return_distance=False the indices alone, the distances absent and marked absent by the core (lane w540-p4, NO_DUPLICATES P4: were the retired parallel query holder(...).query and the retired reference-sharded k-NN holder(...).kneighbors over the same estimators; now the estimators' own devices)",
    "calls": [
      {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "rows_per_shard", "kind": "int", "value": 1}]}, "as": "$h"},
      {"method": "fit", "on": "$h", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},

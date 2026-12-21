@@ -540,7 +540,7 @@ PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "at", "call": "oper
                   # contains(key) (std::map::contains), a bool; before, the method was left out
                   "contains": "contains"}
 # lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
-# method now (CausalLM / ParallelCausalLM / Sequential: mojolearn_member_call_named routes it to the core check of the
+# method now (CausalLM / the retired layer-placed causal LM class / Sequential: mojolearn_member_call_named routes it to the core check of the
 # state, `_causal_check_call`), so C++ offers it on the class; the top-level check(estimator, X) function stays
 CPP_RULES = dict(plan.OFFER_RULES, check_is_function=False)
 

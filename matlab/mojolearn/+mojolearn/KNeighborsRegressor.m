@@ -16,6 +16,9 @@ classdef KNeighborsRegressor < mojolearn.Model
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     query_tile: Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose) (int, default 0).
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's predict, kneighbors and radius_neighbors over: the query rows go to the devices in blocks of rows_per_shard rows, block r to device r mod the device count, each device answering from its own copy of the fit (made once per fit and reused by every later call); with reference_rows_per_shard the fitted rows are split instead. None runs on one device. The fit is the one-device fit, and the answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
+%     rows_per_shard: With devices given: the query rows each device answers at a time; None: 128 (int|None, default null).
+%     reference_rows_per_shard: With devices given: split the fitted rows into blocks of this many rows, block r held only by device r mod the device count, so a fit larger than one GPU's memory can be searched; predict and kneighbors merge every block's candidates per query row (brute-force search only: algorithm 'auto' or 'brute'). None: every device holds the whole fit (int|None, default null).
 %   Methods: kneighbors, kneighbors_graph, radius_neighbors, radius_neighbors_graph
 %   Fitted attributes (properties): n_samples_fit_, n_fit_X, n_y, n_features_in_, used_query_tile_, effective_metric_, effective_metric_params_, n_candidate_distances_, outputs_2d_
 %

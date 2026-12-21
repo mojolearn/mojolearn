@@ -1620,7 +1620,7 @@ def _free(family: Int, state: Int) raises:
 #|  * for a family it does not route; `modes` holds FAST on an identical library too, where its identical kernels
 #|  * answer it). Any pointer may be NULL (not all three). ABI 15 (lane old-python-core r2 F9): for a state (state != 0)
 #|  * *mask also carries MOJOLEARN_CALL_NOTICES (bit 61, never a capability) while the state holds warnings to read with
-#|  * mojolearn_estimator_notice: a construction's (a CausalLM / ParallelCausalLM whose numeric profile was measured
+#|  * mojolearn_estimator_notice: a construction's (a CausalLM / the retired layer-placed causal LM class whose numeric profile was measured
 #|  * slower than fp32_v1 on this library's vendor: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7, once per profile and vendor
 #|  * per process), the construction's MOJOLEARN_NOTICED. An adapter that asks the mask once after a construction reads
 #|  * the warnings then, and only then. */
@@ -8040,15 +8040,15 @@ def mojolearn_estimator_model_format(estimator: Int, buf: Int, cap: Int, length:
 
 # lane core12 (last-g1 (a); brief item 3): THE WORDS AFTER CLOSE, ONE DEFAULT. The old package's closeable classes
 # refused a call after close() as "RuntimeError: this <Class> has been closed" (216b2387dc bindings/trees_import_door.
-# mojo:413, TreeExplainer the same); a class whose schema states other words ("closed_text": ParallelCausalLM's
-# "RuntimeError: ParallelCausalLM is closed") keeps them. Every adapter asks this ONCE per refused call (a closed
+# mojo:413, TreeExplainer the same); a class whose schema states other words ("closed_text": the retired layer-placed causal LM class's
+# "RuntimeError: the retired layer-placed causal LM class is closed") keeps them. Every adapter asks this ONCE per refused call (a closed
 # model holds no state the core could name), so no language keeps fallback words of its own. The words:
 # core/member_schema_types.mojo `schema_closed_text` (SCHEMA_CLOSED_TEXT).
 
 
 #| /* Lane core12: the words a call on a CLOSED model of class `estimator` is refused in (an adapter's model freed by its
 #|  * close / reset / move: it holds no state the core could name), by the text buffer protocol: the class's own words
-#|  * where its schema states them ("RuntimeError: ParallelCausalLM is closed"), else the core's one default "RuntimeError:
+#|  * where its schema states them ("RuntimeError: the retired layer-placed causal LM class is closed"), else the core's one default "RuntimeError:
 #|  * this <Class> has been closed" (the old package's). The adapter raises them as any refusal (the class word first), so
 #|  * no language keeps words of its own. A schema read: any time, any thread; read on the refusal path only.
 #|  * ABI 15 (lane core-forms, B8b; same bump, signature unchanged): buf NULL with cap -1 asks the words AS A REFUSAL: they

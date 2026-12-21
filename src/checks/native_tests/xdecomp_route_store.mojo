@@ -79,8 +79,9 @@ def _words(which: Int) -> List[Float64]:
     """The NEW words (core/schema/xdecomp.json packs)."""
     if which == 1:
         # NMF: kind 3, n_components 2, init None (-1), solver 'mu' (1), beta_loss 'frobenius' (2), max_iter 50,
-        # tol 1e-4, alpha_W 0, alpha_H 0, l1_ratio 0, shuffle False, random_state None (0)
-        var nmf: List[Float64] = [3.0, Float64(_NC), -1.0, 1.0, 2.0, 50.0, 1e-4, 0.0, 0.0, 0.0, 0.0, 0.0]
+        # tol 1e-4, alpha_W 0, alpha_H 0, l1_ratio 0, shuffle False, random_state None (0), store_history False (word 12,
+        # lane w530-t11b)
+        var nmf: List[Float64] = [3.0, Float64(_NC), -1.0, 1.0, 2.0, 50.0, 1e-4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
         return nmf^
     # IncrementalPCA: kind 0, n_components 2, whiten False, batch_size 5
     var ipca: List[Float64] = [0.0, Float64(_NC), 0.0, 5.0]

@@ -326,12 +326,14 @@ def ann_search_call(entry: NativeDescriptorCall, operation: Int, addresses: List
 def ann_tsne_fit_call(entry: NativeDescriptorCall, x: Int, y0: Int, y_out: Int, kl_out: Int, n: Int, d: Int,
                       max_iter: Int, exploration: Int, perplexity: Float64, early_exaggeration: Float64,
                       learning_rate: Float64, post_factor: Float64, mode: Int, seed_low: Int, seed_high: Int,
-                      n_components: Int, finite_flag: Int, loop_out: Int) raises -> Int:
+                      n_components: Int, finite_flag: Int, loop_out: Int, history: Int = 0) raises -> Int:
     """The full t-SNE request (every optional word present); returns X's
     finite status word (0 unless the flag is set and X is not finite).
     `loop_out`: 0, or one int64 that receives the gradient loop's
-    nanoseconds (`fit_loop_`)."""
-    var addresses: List[Int] = [x, y0, y_out, kl_out, loop_out]
+    nanoseconds (`fit_loop_`). `history` (lane w530-t11, store_history): 0,
+    or the member state's core FitHistory (address 5: the KL every
+    TS_ITER_CHECK steps)."""
+    var addresses: List[Int] = [x, y0, y_out, kl_out, loop_out, history]
     var ints: List[Int] = [n, d, max_iter, exploration, mode, seed_low, seed_high, n_components, finite_flag]
     var floats: List[Float64] = [perplexity, early_exaggeration, learning_rate, post_factor]
     return native_descriptor_call(entry, ANN_OP_TSNE_FIT, addresses, ints, floats)

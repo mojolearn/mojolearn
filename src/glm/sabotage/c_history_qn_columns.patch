@@ -1,0 +1,13 @@
+diff --git a/glm/host/qn_oracle.mojo b/glm/host/qn_oracle.mojo
+index 78e168c773..9b5f8088fd 100644
+--- a/glm/host/qn_oracle.mojo
++++ b/glm/host/qn_oracle.mojo
+@@ -994,7 +994,7 @@ def host_min_lbfgs[HIST: Bool = False](
+             param, k, lsret, fx, fxp, gnorm, x, xp, grad, gradp, fx_hist, retcode, n
+         )
+         comptime if HIST:
+-            history_at(history)[].add(Float64(fx), Float64(gnorm), Float64(step), Float64(ls_iters))
++            history_at(history)[].add(Float64(gnorm), Float64(fx), Float64(step), Float64(ls_iters))  # SABOTAGE coverage-c-history-qn-columns (lane w530-t11, 2026-12-20)
+         if stop:
+             return HostQNResult(fx, k, retcode)
+         host_axpy(S[end], Float32(-1.0), xp, x, n)

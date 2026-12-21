@@ -31,7 +31,7 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     x: F32Ptr, n: Int, d: Int, nc: Int, whiten: Int, winit: F32Ptr, has_winit: Bool, seed: Int,
     algo: Int, fun: Int, max_iter: Int, alpha: Float64, tol: Float64, project: Bool,
     components_out: F32Ptr, mixing_out: F32Ptr, whitening_out: F32Ptr, mean_out: F32Ptr, sources_out: F32Ptr,
-    loop_word: Int = 0, x_dev: Int = -1, unmixing_word: Int = 0,
+    loop_word: Int = 0, x_dev: Int = -1, unmixing_word: Int = 0, history: Int = 0,
 ) raises -> Int:
     """`_fit(X, project)`. whiten: 0 False, 1 'unit-variance', 2
     'arbitrary-variance'. Writes components (nc x d, or the unmixing matrix
@@ -82,7 +82,9 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         # `_solve`: W = Winit.copy(), solved in place on X1's host words
         var w = kit.copy_host(w_init)
         var loop = FitLoop.empty()
-        var it = X.ica_solve(kit.ptr(x1), kit.ptr(w), nc, kit.r(x1), kit.c(x1), algo, fun, max_iter, alpha, tol, loop)
+        # `history` (lane w530-t11b, store_history): the member's FitHistory, 0 none (the solve's old statements)
+        var it = X.ica_solve(kit.ptr(x1), kit.ptr(w), nc, kit.r(x1), kit.c(x1), algo, fun, max_iter, alpha, tol, loop,
+                             history)
         if loop_word != 0:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=loop_word)[] = loop.loop_ns
         var s: Int

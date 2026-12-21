@@ -21,6 +21,7 @@ from x_decomp.cells import F32Ptr, add, div0, mul, sqrt0, sub
 from std.math import sqrt
 from x_decomp.exec_trait import Exec
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+from core.member_history import history_at
 from x_decomp.kit import (
     Kit, Mat, OP_ABS, OP_ADD, OP_ADDS, OP_AXPY, OP_DIV, OP_GTS, OP_LOGS, OP_MAXS, OP_MUL, OP_MUZ, OP_RECIP,
     OP_MINS, OP_SCALE, OP_SELECT, OP_SQ, OP_SQDIFF, OP_SQRT, mat_const, mat_eye, mat_from, mat_rows, mat_t,
@@ -93,9 +94,14 @@ struct NmfArgs(Copyable, Movable):
     var l2h: Float64
     var shuffle: Bool
     var seed: Int
+    # THE FIT HISTORY (lane w530-t11b, store_history): the host address of the member state's core FitHistory
+    # (core/member_history.mojo), begun by the member with the solver's columns (cd: [violation], mu: [error,
+    # iteration]); 0 (the default, every transform and every caller that does not ask) runs the loops' [False]
+    # variants, the old statements. Read once per solve to pick the variant.
+    var history: Int
 
     def __init__(out self, beta: Float64, update_h: Bool, max_iter: Int, tol: Float64, l1w: Float64,
-                 l1h: Float64, l2w: Float64, l2h: Float64, shuffle: Bool, seed: Int):
+                 l1h: Float64, l2w: Float64, l2h: Float64, shuffle: Bool, seed: Int, history: Int = 0):
         self.beta = beta
         self.update_h = update_h
         self.max_iter = max_iter
@@ -106,6 +112,7 @@ struct NmfArgs(Copyable, Movable):
         self.l2h = l2h
         self.shuffle = shuffle
         self.seed = seed
+        self.history = history
 
 
 def nmf_err[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64) raises -> Float32:
@@ -138,11 +145,14 @@ def _mu_ratio[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64, mut P: 
     return k.ew2(OP_DIV, k.ew2(OP_DIV, M, WH), WH)
 
 
-def nmf_mu[E: Exec](M: Mat, mut W: Mat, mut H: Mat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
+def nmf_mu[E: Exec, HIST: Bool = False](M: Mat, mut W: Mat, mut H: Mat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
     """`NMF._mu` (and `_mu_beta` for beta 1 / 0). Returns the iteration
     count, or NMF_ZERO_ERR0. `loop` receives the update loop's clock
     (core/fit_loop_clock.mojo: read once before the first update and once
-    after the last)."""
+    after the last). HIST (store_history, lane w530-t11b): each error test
+    (every 10 iterations, tol > 0) adds the row [error, iteration] to the
+    FitHistory at `a.history`, the error the test just compared; [False] is
+    the old statements."""
     var k = Kit[E]()
     var beta = a.beta
     var err0 = nmf_err(k, M, W, H, beta)
@@ -215,6 +225,9 @@ def nmf_mu[E: Exec](M: Mat, mut W: Mat, mut H: Mat, a: NmfArgs, mut loop: FitLoo
             var err = nmf_err(k, M, W, H, beta)
             if err0 == Float32(0):
                 return NMF_ZERO_ERR0
+            comptime if HIST:
+                # store_history: the device criterion kernel stores the same float32 word (x_decomp/nmf_dev.mojo)
+                history_at(a.history)[].add(Float64(err), Float64(i))
             if nmf_mu_stop_f32(prev, err, err0, Float32(a.tol)):
                 break
             prev = err
@@ -245,9 +258,12 @@ def _cd_side[E: Exec](k: Kit[E], M: Mat, mut W: Mat, Ht: Mat, l1: Float64, l2: F
     return k.cd_rows(W, HHt, XHt, perm)
 
 
-def nmf_cd[E: Exec](M: Mat, mut W: Mat, mut H: Mat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
+def nmf_cd[E: Exec, HIST: Bool = False](M: Mat, mut W: Mat, mut H: Mat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
     """`NMF._cd`: W and (update_H) H replaced. Returns the iteration count;
-    `loop` receives the sweep loop's clock."""
+    `loop` receives the sweep loop's clock. HIST (store_history, lane
+    w530-t11b): each sweep adds the row [violation] (both halves summed, the
+    value the stop divides by the first sweep's) to the FitHistory at
+    `a.history`; [False] is the old statements."""
     var k = Kit[E]()
     var draws = 0
     var Ht = mat_t(H)
@@ -265,6 +281,9 @@ def nmf_cd[E: Exec](M: Mat, mut W: Mat, mut H: Mat, a: NmfArgs, mut loop: FitLoo
         if not have_init:
             v_init = viol
             have_init = True
+        comptime if HIST:
+            # store_history: the device criterion kernel stores the same float32 word (x_decomp/nmf_dev.mojo)
+            history_at(a.history)[].add(Float64(viol))
         if nmf_cd_stop_f32(viol, v_init, Float32(a.tol)):
             break
     loop = fit_loop_stop(loop_start, it)
@@ -274,11 +293,11 @@ def nmf_cd[E: Exec](M: Mat, mut W: Mat, mut H: Mat, a: NmfArgs, mut loop: FitLoo
 
 
 def nmf_args_checked(beta: Float64, update_h: Bool, max_iter: Int, tol: Float64, l1w: Float64, l1h: Float64,
-                     l2w: Float64, l2h: Float64, shuffle: Bool, seed: Int) raises -> NmfArgs:
-    """NmfArgs from the solver's scalars; beta must be 2, 1 or 0."""
+                     l2w: Float64, l2h: Float64, shuffle: Bool, seed: Int, history: Int = 0) raises -> NmfArgs:
+    """NmfArgs from the solver's scalars; beta must be 2, 1 or 0. `history`: NmfArgs.history."""
     if beta != 2.0 and beta != 1.0 and beta != 0.0:
         raise Error("x_decomp: nmf beta is 2, 1 or 0")
-    return NmfArgs(beta, update_h, max_iter, tol, l1w, l1h, l2w, l2h, shuffle, seed)
+    return NmfArgs(beta, update_h, max_iter, tol, l1w, l1h, l2w, l2h, shuffle, seed, history)
 
 
 def nmf_solve_run[E: Exec](
@@ -296,8 +315,14 @@ def nmf_solve_run[E: Exec](
     var X = mat_from(px, n, d)
     var W = mat_from(pw, n, nc)
     var H = mat_from(ph, nc, d)
+    # store_history (lane w530-t11b): the loop's variant chosen once per solve; 0 runs the old statements
     if solver == 0:
-        it = nmf_cd[E](X, W, H, a, loop)
+        if a.history != 0:
+            it = nmf_cd[E, True](X, W, H, a, loop)
+        else:
+            it = nmf_cd[E](X, W, H, a, loop)
+    elif a.history != 0:
+        it = nmf_mu[E, True](X, W, H, a, loop)
     else:
         it = nmf_mu[E](X, W, H, a, loop)
     for i in range(n * nc):

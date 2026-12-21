@@ -30,9 +30,10 @@ def xd_lle_args(p: List[Int], floats: Int) raises -> LleArgs:
                    xd_float(floats, 1), xd_float(floats, 2))
 
 
-def xd_mds_args(p: List[Int], floats: Int) raises -> MdsArgs:
-    """`_mds_args`: p = [n, nc, n_starts, max_iter, metric, norm]; f = [eps]."""
-    return MdsArgs(p[3], p[4] != 0, p[5] != 0, xd_float(floats, 0))
+def xd_mds_args(p: List[Int], floats: Int, history: Int) raises -> MdsArgs:
+    """`_mds_args`: p = [n, nc, n_starts, max_iter, metric, norm]; f = [eps]; `history` XD_MDS_FIT's address 4
+    (store_history's FitHistory, 0 none; lane w530-t11b)."""
+    return MdsArgs(p[3], p[4] != 0, p[5] != 0, xd_float(floats, 0), history)
 
 
 def xd_mani_host_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises -> Int:
@@ -50,7 +51,7 @@ def xd_mani_host_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises -> 
         var nc = xd_dim(p[1])
         var ns = xd_dim(p[2])
         mds_fit_check(n, nc, ns)
-        var args = xd_mds_args(p, floats)
+        var args = xd_mds_args(p, floats, a[4])
         var st = 0.0
         var it = mds_fit_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), n, nc, ns, args, st)
         xd_f64_out(a[3])[0] = st

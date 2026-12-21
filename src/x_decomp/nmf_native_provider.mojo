@@ -70,7 +70,7 @@ struct NMFProviderKernels[E: Exec, D: RDev, RES: Bool, X: DecompDev](NMFNativeKe
         var w_initial = _nmf_pointer(r.w_initial)
         var h_initial = _nmf_pointer(r.h_initial)
         var a = nmf_args_checked(r.args.beta, r.args.update_h, r.args.max_iter, r.args.tol,
-            r.args.l1w, r.args.l1h, r.args.l2w, r.args.l2h, r.args.shuffle, r.args.seed)
+            r.args.l1w, r.args.l1h, r.args.l2w, r.args.l2h, r.args.shuffle, r.args.seed, r.args.history)
         var w_output = _nmf_pointer(r.w_output)
         var h_output = _nmf_pointer(r.h_output)
         var word = List[Int32](length=1, fill=Int32(0))

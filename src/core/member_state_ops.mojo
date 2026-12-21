@@ -1348,7 +1348,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         except:
             pass
         raise error^
-    # lane old-python-core r2 F9: a model built at its construction (CausalLM.load, ParallelCausalLM.load) carries its
+    # lane old-python-core r2 F9: a model built at its construction (CausalLM.load, the retired layer-placed causal LM class.load) carries its
     # NumericProfileSpeedWarning onto the record's per-call notice channel; one compare for every other family
     member_state_construction_notices(e.family, handle)
     return handle

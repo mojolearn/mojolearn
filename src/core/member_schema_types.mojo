@@ -2079,7 +2079,7 @@ comptime SCHEMA_CONTAINER_TUPLE = 1
 comptime SCHEMA_CONTAINER_LIST = 2
 comptime SCHEMA_CONTAINER_CSR = 3
 # lane thin4-core (D1 e; was python_capi `_contain_more` / `_Contained`): the containers that were Python's only
-# 4 (SCHEMA_CONTAINER_RECORDS, one mapping per row over item_keys: ParallelQueries.last_shards_) is RETIRED with its one
+# 4 (SCHEMA_CONTAINER_RECORDS, one mapping per row over item_keys: the retired parallel query holder.last_shards_) is RETIRED with its one
 # attribute (audit w540-p4a; tools/ops/gen_member_schema.py CONTAINER_CODES skips it), never reused
 comptime SCHEMA_CONTAINER_NAMED = 5       # a list read's items as one mapping over item_keys
 comptime SCHEMA_CONTAINER_RAGGED = 6      # a tuple of tuples, the read cut by the ends attribute keys_from
@@ -2299,8 +2299,8 @@ struct SchemaEstimator(Movable):
 
 # lane core12 (last-g1 (a); lane brief item 3): THE WORDS AFTER CLOSE, ONE DEFAULT. The old package's closeable classes
 # refused a call after close() as "RuntimeError: this <Class> has been closed" (216b2387dc bindings/trees_import_door.
-# mojo:413; TreeExplainer the same); a class whose schema states other words ("closed_text": ParallelCausalLM's
-# "RuntimeError: ParallelCausalLM is closed") keeps them. Answered by capi mojolearn_estimator_closed_text.
+# mojo:413; TreeExplainer the same); a class whose schema states other words ("closed_text": the retired layer-placed causal LM class's
+# "RuntimeError: the retired layer-placed causal LM class is closed") keeps them. Answered by capi mojolearn_estimator_closed_text.
 comptime SCHEMA_CLOSED_TEXT = "RuntimeError: this {class} has been closed"
 
 

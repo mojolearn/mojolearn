@@ -93,14 +93,25 @@ def radius_fill_run(entry: NativeDescriptorCall, request: RadiusRequest, edges: 
 def radius_sort_run(driver: XnDriver, request: RadiusRequest, edges: Int, ids: Int, distances: Int,
                     sorted_ids: Int, sorted_distances: Int) raises:
     """Each row's edges by ascending distance, into the sorted buffers: the
-    x_neighbors segmented row sort (`p2m_row_sort`) over the padded power."""
+    x_neighbors segmented row sort (`row_values_sort_run`)."""
+    row_values_sort_run(driver, request.row_starts, request.n_queries, edges, ids, distances, sorted_ids,
+                        sorted_distances)
+
+
+def row_values_sort_run(driver: XnDriver, row_starts: Int, rows: Int, edges: Int, ids: Int, values: Int,
+                        sorted_ids: Int, sorted_values: Int) raises:
+    """THE SEGMENTED ROW SORT of a CSR (lane w530-t16: one body for radius_neighbors(sort_results=True) and
+    `neighbors.sort_graph_by_row_values`): each row's (column, value) pairs by ascending value, ties in stored order
+    (numpy's stable argsort, kind='mergesort'), into the sorted buffers: the x_neighbors segmented row sort
+    (`p2m_row_sort`, keyed on (row, value, position)) over the padded power, on the column the driver's entry belongs
+    to (device kernels on a GPU column). `row_starts` int32 (rows + 1), `ids` int32, `values` float32 (edges each)."""
     var power = 1
     var lg = 0
     while power < edges:  # driver-loop: segmented sorting network shape
         power *= 2
         lg += 1
-    var a: Array[Int, 5] = [request.row_starts, ids, distances, sorted_ids, sorted_distances]
-    var p: Array[Int, 4] = [request.n_queries, edges, power, lg * (lg + 1) // 2]
+    var a: Array[Int, 5] = [row_starts, ids, values, sorted_ids, sorted_values]
+    var p: Array[Int, 4] = [rows, edges, power, lg * (lg + 1) // 2]
     var f: Array[Float64, 0] = []
     _ = driver.run("p2m_row_sort", a, p, f)
 

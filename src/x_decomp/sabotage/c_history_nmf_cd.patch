@@ -1,0 +1,12 @@
+diff --git a/x_decomp/nmf.mojo b/x_decomp/nmf.mojo
+--- a/x_decomp/nmf.mojo
++++ b/x_decomp/nmf.mojo
+@@ -283,7 +283,7 @@ def nmf_cd[E: Exec, HIST: Bool = False](M: Mat, mut W: Mat, mut H: Mat, a: NmfA
+             have_init = True
+         comptime if HIST:
+             # store_history: the device criterion kernel stores the same float32 word (x_decomp/nmf_dev.mojo)
+-            history_at(a.history)[].add(Float64(viol))
++            history_at(a.history)[].add(Float64(viol) * 2.0)  # SABOTAGE coverage-c-history-nmf-cd (lane w530-t11b, 2026-12-20)
+         if nmf_cd_stop_f32(viol, v_init, Float32(a.tol)):
+             break
+     loop = fit_loop_stop(loop_start, it)

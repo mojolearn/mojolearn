@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Oracle fixtures of the statistics family (`mojolearn.mannwhitneyu`, `ranksums`, `wilcoxon`, `ttest_ind`,
-`ttest_rel`, `ttest_1samp`, `false_discovery_control`, `multipletests`; lane oracle-framework, 2026-12-04).
+"""Oracle fixtures of the statistics family (`mojolearn.stats.mannwhitneyu`, `ranksums`, `wilcoxon`, `ttest_ind`,
+`ttest_rel`, `ttest_1samp`, `false_discovery_control`, `multipletests`; lane oracle-framework, 2026-12-04; their one
+public path is the module `stats`, lane w530-t14).
 
     python3 -I tools/oracle/gen_stats.py [--write] [--jobs N]
 
@@ -109,8 +110,8 @@ def mwu_used(n1, n2, method, has_ties, omit):
 
 
 def gen_mannwhitneyu():
-    fix = fx("mannwhitneyu", f"{SCIPY} scipy.stats.mannwhitneyu(x, y, use_continuity, alternative, axis, method,"
-             f" nan_policy)", "mojolearn.mannwhitneyu(x, y, use_continuity=cont, alternative=alt, axis=axis,"
+    fix = fx("stats.mannwhitneyu", f"{SCIPY} scipy.stats.mannwhitneyu(x, y, use_continuity, alternative, axis, method,"
+             f" nan_policy)", "mojolearn.stats.mannwhitneyu(x, y, use_continuity=cont, alternative=alt, axis=axis,"
              " method=m, nan_policy=p)")
     r = rng("mwu")
     rows = [("asymptotic_cols", 30, 25, 6, "asymptotic", "two-sided", True, 0, False, 1.0),
@@ -172,8 +173,8 @@ def gen_mannwhitneyu():
 
 
 def gen_ranksums():
-    fix = fx("ranksums", f"{SCIPY} scipy.stats.ranksums(x, y, alternative, axis, nan_policy)",
-             "mojolearn.ranksums(x, y, alternative=alt, axis=axis, nan_policy=p)")
+    fix = fx("stats.ranksums", f"{SCIPY} scipy.stats.ranksums(x, y, alternative, axis, nan_policy)",
+             "mojolearn.stats.ranksums(x, y, alternative=alt, axis=axis, nan_policy=p)")
     r = rng("ranksums")
     for name, n1, n2, d, alt, axis, ties, scale in (("cols", 30, 25, 6, "two-sided", 0, False, 1.0),
                                                      ("less", 12, 18, 3, "less", 0, False, 1.0),
@@ -208,8 +209,8 @@ def gen_ranksums():
 
 
 def gen_wilcoxon():
-    fix = fx("wilcoxon", f"{SCIPY} scipy.stats.wilcoxon(x, y, zero_method, correction, alternative, method, axis,"
-             f" nan_policy)", "mojolearn.wilcoxon(x, y, zero_method=z, correction=cont, alternative=alt, method=m,"
+    fix = fx("stats.wilcoxon", f"{SCIPY} scipy.stats.wilcoxon(x, y, zero_method, correction, alternative, method, axis,"
+             f" nan_policy)", "mojolearn.stats.wilcoxon(x, y, zero_method=z, correction=cont, alternative=alt, method=m,"
              " axis=axis, nan_policy=p)")
     r = rng("wilcoxon")
     rows = [("one_sample_asymptotic", 30, 4, None, "wilcox", False, "two-sided", "asymptotic", 0),
@@ -274,9 +275,9 @@ def t_outputs(c, res, scale=1.0):
 
 
 def gen_ttest_ind():
-    fix = fx("ttest_ind", f"{SCIPY} scipy.stats.ttest_ind(a, b, axis, equal_var, nan_policy, alternative, trim)"
+    fix = fx("stats.ttest_ind", f"{SCIPY} scipy.stats.ttest_ind(a, b, axis, equal_var, nan_policy, alternative, trim)"
              f" (statistic, pvalue, df and the result's standard error and estimate)",
-             "mojolearn.ttest_ind(a, b, axis=axis, equal_var=ev, nan_policy=p, alternative=alt, trim=t)")
+             "mojolearn.stats.ttest_ind(a, b, axis=axis, equal_var=ev, nan_policy=p, alternative=alt, trim=t)")
     r = rng("ttest_ind")
     rows = [("student", 20, 25, 5, True, "two-sided", 0.0, 0, 1.0),
             ("welch_less", 15, 30, 3, False, "less", 0.0, 0, 1.0),
@@ -317,9 +318,9 @@ def gen_ttest_ind():
 
 
 def gen_ttest_rel():
-    fix = fx("ttest_rel", f"{SCIPY} scipy.stats.ttest_rel(a, b, axis, nan_policy, alternative) (statistic, pvalue,"
+    fix = fx("stats.ttest_rel", f"{SCIPY} scipy.stats.ttest_rel(a, b, axis, nan_policy, alternative) (statistic, pvalue,"
              f" df and the result's standard error and estimate)",
-             "mojolearn.ttest_rel(a, b, axis=axis, nan_policy=p, alternative=alt)")
+             "mojolearn.stats.ttest_rel(a, b, axis=axis, nan_policy=p, alternative=alt)")
     r = rng("ttest_rel")
     for name, n, d, alt, axis, scale in (("cols", 20, 5, "two-sided", 0, 1.0), ("less_axis1", 15, 3, "less", 1, 1.0),
                                          ("vector_greater", 12, 0, "greater", 0, 1.0),
@@ -347,9 +348,9 @@ def gen_ttest_rel():
 
 
 def gen_ttest_1samp():
-    fix = fx("ttest_1samp", f"{SCIPY} scipy.stats.ttest_1samp(a, popmean, axis, nan_policy, alternative) (statistic,"
+    fix = fx("stats.ttest_1samp", f"{SCIPY} scipy.stats.ttest_1samp(a, popmean, axis, nan_policy, alternative) (statistic,"
              f" pvalue, df and the result's standard error and estimate)",
-             "mojolearn.ttest_1samp(a, popmean, axis=axis, nan_policy=p, alternative=alt)")
+             "mojolearn.stats.ttest_1samp(a, popmean, axis=axis, nan_policy=p, alternative=alt)")
     r = rng("ttest_1samp")
     for name, n, d, alt, axis, pop, per_feature, scale in (
             ("cols", 20, 5, "two-sided", 0, 0.1, False, 1.0), ("less_axis1", 15, 3, "less", 1, 0.5, False, 1.0),
@@ -391,8 +392,8 @@ def gen_ttest_1samp():
 
 
 def gen_false_discovery_control():
-    fix = fx("false_discovery_control", f"{SCIPY} scipy.stats.false_discovery_control(ps, axis, method)",
-             "mojolearn.false_discovery_control(ps, axis=axis, method=m)")
+    fix = fx("stats.false_discovery_control", f"{SCIPY} scipy.stats.false_discovery_control(ps, axis, method)",
+             "mojolearn.stats.false_discovery_control(ps, axis=axis, method=m)")
     r = rng("fdr")
     for name, m, d, method, axis in (("bh_vector", 40, 0, "bh", 0), ("by_vector", 25, 0, "by", 0),
                                      ("bh_sets_axis0", 30, 4, "bh", 0), ("by_sets_axis1", 20, 10, "by", 1),
@@ -492,10 +493,10 @@ def statsmodels_multipletests(p, alpha, method):
 
 
 def gen_multipletests():
-    fix = fx("multipletests", f"statsmodels 0.14 stats/multitest.py multipletests (not in the environment): fdr_bh /"
+    fix = fx("stats.multipletests", f"statsmodels 0.14 stats/multitest.py multipletests (not in the environment): fdr_bh /"
              f" fdr_by corrected values from {SCIPY} scipy.stats.false_discovery_control; bonferroni, sidak,"
              f" holm-sidak, holm and simes-hochberg as statsmodels' float64 closed forms (tools/oracle/gen_stats.py)",
-             "mojolearn.multipletests(pvals, alpha=a, method=m)")
+             "mojolearn.stats.multipletests(pvals, alpha=a, method=m)")
     r = rng("multipletests")
     p = r.uniform(0, 1, 30) ** 4
     p[3] = p[7]

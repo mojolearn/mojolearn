@@ -979,7 +979,7 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
     var has_path = False
     for k in range(len(record.keys)):  # small-loop(the state's named values, once per check)
         has_path = has_path or record.keys[k] == "path"
-    if not has_path and record.name == "CausalLM":  # (lane w540-p4: ParallelCausalLM is CausalLM's devices now)
+    if not has_path and record.name == "CausalLM":  # (lane w540-p4: the retired layer-placed causal LM class is CausalLM's devices now)
         return head + ", \"reason\": " + np_json_text(name + " was built from a plan and its weights, which the "
             + "other library cannot read: check hands a model over by its source path; load it with "
             + record.name + ".load(path)") + "}"

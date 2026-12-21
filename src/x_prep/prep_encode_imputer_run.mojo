@@ -150,9 +150,65 @@ def imputer_transform_stage_kept(mut prog: EncProgram, r: ImputerApply, keep: Li
     var m = len(r.indicator)
     if m == 0:
         return out
-    var io = prog.put_floats(enc_floats_of(r.indicator))
     var mo = prog.alloc(n * m)
-    prep_program_stage(prog.program, IMP_OP_NAN_MASK, n * m, xo, n, d, io, m, mo)
+    imp_mask_stage(prog, xo, n, d, r.indicator, mo)
     var hc = prog.output(n * (dout + m), region)
     prep_program_stage(prog.program, IMP_OP_HCAT, n * (dout + m), out, dout, mo, m, hc)
     return hc
+
+
+def imp_mask_stage(mut prog: EncProgram, xo: Int, n: Int, d: Int, indicator: List[Int], mo: Int):
+    """THE MISSING INDICATOR (lane w550-a1: moved out of `imputer_transform_stage_kept` unchanged, the same words and
+    the same stage): MO (n x m float32, m = len(indicator)) = 1 where the NaN-marked X's entry of column indicator[j]
+    is missing, else 0 (IMP_OP_NAN_MASK, one unit per output word). The one body of SimpleImputer's add_indicator
+    columns and of MissingIndicator's transform."""
+    var m = len(indicator)
+    var io = prog.put_floats(enc_floats_of(indicator))
+    prep_program_stage(prog.program, IMP_OP_NAN_MASK, n * m, xo, n, d, io, m, mo)
+
+
+@fieldwise_init
+struct MissingCounts(Copyable, Movable):
+    """MissingIndicator's per-column count (lane w550-a1): `stats` the col_stats rows (row 0: each column's
+    non-missing count), `marked` the NaN-marked X's arena offset."""
+    var stats: Int
+    var marked: Int
+
+
+def missing_counts_stage(mut prog: EncProgram, n: Int, d: Int, x: Int, mark: Bool, missing: Float64,
+                         stats_blocked: Bool) -> MissingCounts:
+    """MissingIndicator.fit's program (lane w550-a1): the (n, d) block of owner `x` marked NaN where it holds the
+    numeric missing_values (`enc_mark_missing`), then the column statistics whose first row is each column's
+    non-missing count (`enc_col_stats`, without the variance pass): the first stages of `imputer_fit_stage`, and
+    nothing of its statistic (MissingIndicator keeps no fill value)."""
+    var x_in = prog.input(n * d, x)
+    var xo = enc_mark_missing(prog, x_in, n * d, mark, missing)
+    var st = prog.alloc(6 * d)
+    enc_col_stats(prog, stats_blocked, xo, n, d, st, False)
+    return MissingCounts(st, xo)
+
+
+@fieldwise_init
+struct MissingApply(Copyable, Movable):
+    """Where MissingIndicator.transform's program leaves its results (lane w550-a1): `out` the (n, m) indicator,
+    `stats` the column statistics of the transformed X (-1 when they were not asked for)."""
+    var out: Int
+    var stats: Int
+
+
+def missing_indicator_stage(mut prog: EncProgram, n: Int, d: Int, x: Int, mark: Bool, missing: Float64,
+                            indicator: List[Int], counts: Bool, stats_blocked: Bool, region: Bool) raises -> MissingApply:
+    """MissingIndicator.transform's program (lane w550-a1): the NaN-marked X, its indicator columns
+    (`imp_mask_stage`) straight into the output (the image's output region when it is large), and with `counts` the
+    column statistics of the same marked X (error_on_new: the caller refuses a column outside `indicator` that has a
+    missing value). No copy of the indicator: it is the program's output."""
+    var x_in = prog.input(n * d, x)
+    var xo = enc_mark_missing(prog, x_in, n * d, mark, missing)
+    var st = -1
+    if counts:
+        st = prog.alloc(6 * d)
+        enc_col_stats(prog, stats_blocked, xo, n, d, st, False)
+    var mo = prog.output(n * len(indicator), region)
+    if n * len(indicator) > 0:
+        imp_mask_stage(prog, xo, n, d, indicator, mo)
+    return MissingApply(mo, st)

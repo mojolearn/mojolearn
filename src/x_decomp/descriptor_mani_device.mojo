@@ -44,7 +44,7 @@ def xd_mani_device_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises -
         var nc = xd_dim(p[1])
         var ns = xd_dim(p[2])
         mds_fit_check(n, nc, ns)
-        var args = xd_mds_args(p, floats)
+        var args = xd_mds_args(p, floats, a[4])
         var best_s = 0.0
         var best_it = mds_fit_dev_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), n, nc, ns, args, best_s)
         xd_f64_out(a[3])[0] = best_s

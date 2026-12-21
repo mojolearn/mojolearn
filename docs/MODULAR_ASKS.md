@@ -194,7 +194,7 @@ references on the caller's ids to 8 B and none, the byte-LM `sha256_hex` one ref
 byte-LM `train_step` was already flat). `python/mojolearn/tests/test_model_native_lifetime.py` passes for all three
 families. Retaining every array had also hidden reads after a local's last use (Mojo destroys a local at its last named
 use): the decode loop read `logits` by address after that point, which showed as nondeterministic sampled tokens once
-arrays were freed. Every array read by raw address now stays alive until the reading call returns. ParallelCausalLM's
+arrays were freed. Every array read by raw address now stays alive until the reading call returns. the retired layer-placed causal LM class's
 remote layer states, now freed, release their worker state through a native lifetime owner instead of a Python
 `__del__`, which would have run inside the native calls that drop them.
 

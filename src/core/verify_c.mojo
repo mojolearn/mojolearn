@@ -1029,6 +1029,38 @@ def verify_c_attribute_shape(class_name: String, state: Int, attribute: String) 
     return out^
 
 
+def verify_c_attribute_values(class_name: String, state: Int, attribute: String, mut data: List[UInt8]) raises -> Int:
+    """THE ELEMENTS of numeric fitted attribute `attribute` of C state `state` (a state of class `class_name`) through
+    mojolearn_estimator_attribute's two calls, as a caller reads it (sized, then copied as stored, dense row-major):
+    `data` receives its bytes; returns its dtype word (MOJOLEARN_DTYPE_F32 / _F64 / _I32 / _I64: the MEMBER_* codes of
+    the same numbers). Any other dtype (a TEXT, a flag, a list) is refused in words: a lane states values only of a
+    numeric array. Refused in the caller's words otherwise (an attribute the state does not hold). Audit w530-t16a:
+    read once per attribute whose values a fit-only lane states (core/verify_run.mojo `_attributes_judge`), after the
+    fit and its digest; the export is the view the digest's walk already read, so the one copy here is the read."""
+    var cls = _c_text(class_name)
+    var name = _c_text(attribute)
+    var words = List[Int64](length=3, fill=Int64(0))  # *rows, *cols, *dtype
+    var at = Int(words.unsafe_ptr())
+    var entry = _entry(VERIFY_C_ATTRIBUTE)  # read once for both calls
+    _check(column_call9(entry, Int(cls.unsafe_ptr()), state, Int(name.unsafe_ptr()), 0, 0, -1, at, at + 8, at + 16))
+    var count = Int(words[0]) * Int(words[1])
+    var dtype = Int(words[2])
+    var width = 4 if dtype == 0 or dtype == 2 else (8 if dtype == 1 or dtype == 3 else 0)
+    if width == 0 or count < 0:
+        raise Error("RuntimeError: " + _WORDS + class_name + "." + attribute + " is no numeric array whose values a lane "
+            + "can state (dtype " + String(dtype) + ")")
+    data = List[UInt8](length=max(count * width, 1), fill=UInt8(0))
+    if count > 0:
+        _check(column_call9(entry, Int(cls.unsafe_ptr()), state, Int(name.unsafe_ptr()), Int(data.unsafe_ptr()),
+                            count * width, -1, at, at + 8, at + 16))
+    if count == 0:
+        data = List[UInt8]()
+    _ = len(cls)  # read through their addresses during the calls
+    _ = len(name)
+    _ = len(words)  # written through its address above
+    return dtype
+
+
 def verify_c_attribute_text(class_name: String, state: Int, attribute: String) raises -> String:
     """TEXT attribute `attribute` of C state `state` (a state of class `class_name`) through
     mojolearn_estimator_attribute's two calls, as a caller reads it: its first value (the bytes up to the first NUL).

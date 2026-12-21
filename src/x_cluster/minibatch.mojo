@@ -31,6 +31,7 @@ from cluster.plus_plus_cells import FM_VAL, FOLD_CHUNK
 from x_cluster.minibatch_fast_gate import MINIBATCH_FAST_DEV
 from x_cluster.ops import ClusterOps
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from core.member_history import history_at
 
 
 # TOMBSTONE: MOJOLEARN_MINIBATCH_ONE_PASS (unmeasured opt-in arm, FAST: every center updated in one batch walk) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 4f3953bdbe.
@@ -131,6 +132,10 @@ struct MiniBatchParams(Copyable, Movable):
     var seed: UInt64
     var has_init: Bool  # centers passed in (init array): n_init is 1
     var init_random: Bool  # init='random': k distinct rows of the init subset
+    # THE FIT HISTORY (lane w530-t11b, store_history): the member's core FitHistory address (core/member_history.mojo),
+    # the entry's int word 13; one row [ewa inertia, batch inertia, squared center shift] per step the convergence
+    # test runs (every step after the first), from the values the host replay already reads; 0 none.
+    var history: Int
 
 
 @fieldwise_init
@@ -149,7 +154,24 @@ def minibatch_fit[O: ClusterOps](
     weights: List[Float32] = List[Float32](),
     xs_res: Int = -1,
 ) raises -> MiniBatchResult:
-    """`xs_res` >= 0 (IDN_MBK_RESIDENT, x_cluster/minibatch_ptr.mojo): X is
+    """`_minibatch_fit` with the step loop's variant chosen once per fit: `p.history` nonzero (store_history, lane
+    w530-t11b) keeps the convergence test's values per step; 0 runs the old statements."""
+    if p.history != 0:
+        return _minibatch_fit[O, True](ops, x, n, d, p, centers, labels, counts, weights, xs_res)
+    return _minibatch_fit[O, False](ops, x, n, d, p, centers, labels, counts, weights, xs_res)
+
+
+def _minibatch_fit[O: ClusterOps, HIST: Bool](
+    mut ops: O, x: List[Float32], n: Int, d: Int, p: MiniBatchParams,
+    mut centers: List[Float32], mut labels: List[Int32], mut counts: List[Float32],
+    weights: List[Float32],
+    xs_res: Int,
+) raises -> MiniBatchResult:
+    """HIST (store_history): each step after the first adds [ewa inertia, batch inertia per sample, squared center
+    shift (0 when tol is 0)] to the FitHistory at `p.history`, the values the host replay of
+    `_mini_batch_convergence` already holds (read home with the group's one wait), so the device and host columns
+    record the same words; the FAST Apple resident steps (no host values) are not entered.
+    `xs_res` >= 0 (IDN_MBK_RESIDENT, x_cluster/minibatch_ptr.mojo): X is
     already resident in that slot, `x` is empty, weights are unit, and every
     read of X (samples, init rows, reassigned rows) is a device gather of the
     same rows: the same words as the copying fit.
@@ -313,7 +335,7 @@ def minibatch_fit[O: ClusterOps](
     # draws and the tol stop now run on the device too.
     # TOMBSTONE: MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_GENERAL_OFF (old path: the unit-weight, tol <= 0 gate of the FAST Apple device steps; no A/B row) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 653e50e4f4.
     # Restore: git apply experiments/removed/MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_GENERAL_OFF.patch; record in docs/TOMBSTONES.md.
-    comptime if MINIBATCH_FAST_DEV:
+    comptime if MINIBATCH_FAST_DEV and not HIST:
         if ops.minibatch_fast(
             xs, n, d, k, batch, n_steps, p.max_no_improvement, p.reassignment_ratio, p.seed, rng, c, w,
             steps_done, p.tol, cum_w,
@@ -473,6 +495,8 @@ def minibatch_fit[O: ClusterOps](
                     if alpha > 1:
                         alpha = 1
                     ewa = identical_mul64(ewa, 1 - alpha) + identical_mul64(bi, alpha)
+                comptime if HIST:
+                    history_at(p.history)[].add(ewa, bi, diff if track else 0.0)
                 if track and diff <= p.tol:
                     stop = True
                 else:
