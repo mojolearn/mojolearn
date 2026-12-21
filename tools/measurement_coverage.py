@@ -328,8 +328,8 @@ NOT_MEASURED = (
      "compute"),
     ("mojolearn.stats.spearmanr", "the ranks are rankdata's body (timed by the rankdata lane) and the doubled-rank sums "
      "IsotonicRegression's (x_linear/spearman.mojo), one pass per variable pair"),
-    ("mojolearn.stats.kendalltau", "the exact pair classes of each test (one unit per value, every other value read "
-     "once); no pinned GPU peer to race (SciPy's is a CPU merge count)"),
+    ("mojolearn.stats.kendalltau", "THE RANK of x and y and two merge sorts on the merge path (n log n, the "
+     "discordant pairs counted per chunk); no pinned GPU peer to race (SciPy's is a CPU merge count)"),
     ("mojolearn.stats.f_oneway", "f_classif's ANOVA body (x_prep/stats.mojo anova_between / anova_f) over the blocked "
      "column statistics of each group, timed by the feature-selection lanes"),
     ("mojolearn.stats.chi2_contingency", "a contingency table's margins and cells (the categories of a few variables, "
