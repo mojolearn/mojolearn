@@ -70,7 +70,7 @@
 #   unit-mem.tsv        each unit's measured peak kB and seconds (commit as tools/ops/core_verify_unit_mem.tsv: the
 #                       next runs' plan); busy_cores.txt the busy cores sampled while the units ran
 #   tamper.log          `verify --tamper-test`: the core's own check that a moved input word moves the digest
-#   catalog.log/.json   tools/ops/core_verify_catalog.py: every catalog model the adapter ships (MNIST) run by the
+#   catalog.log/.json   tools/ops/core_verify_catalog.py: every catalog model of float input the adapter ships (MNIST-12, MobileNet V3 Small) run by the
 #                       core's models.verify_catalog_entry against its recorded digest
 #   slow.log            tools/ops/verify_fixture_cost.py --times core-verify.json --slow MS (default 2000): every lane's
 #                       measured time; a lane over the budget is a SLOW line, counted and printed, never a failure

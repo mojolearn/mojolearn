@@ -48,10 +48,20 @@ def main(argv=None):
     catalog = json.loads(CATALOG.read_text())["models"]
     reports, bad = [], 0
     for entry in catalog:
+        # audit w526a: the shipped file's name is the entry's "package" pin when it has one (MNIST-12, MobileNet V3
+        # Small, BERT-Tiny), else the file its import string names; was the first quoted word of the import string,
+        # which for BERT-Tiny is its repository's name
+        pkg = entry.get("package") if isinstance(entry.get("package"), dict) else {}
         imp = str(entry.get("import", ""))
-        name = imp.split("'")[1] if "'" in imp else ""
+        name = pkg.get("file") or (imp.split("'")[1] if "'" in imp else "")
         path = models_dir / name if name else None
         if path is None or not path.is_file():
+            continue
+        if (entry.get("check") or {}).get("input_kind", "image") != "image":
+            # this tool builds the catalog's float check input only; a model of token ids (BERT-Tiny) is run on its
+            # fixed ids by its verify test (identity.models-catalog.bert-tiny-run), not here
+            print("core_verify_catalog: %s %s not run here (check input %r: its verify test runs it)" % (
+                entry["name"], path.name, (entry.get("check") or {}).get("input_kind")))
             continue
         try:
             x = catalog_input(entry.get("check") or {}, entry["inputs"][0])
