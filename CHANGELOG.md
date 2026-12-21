@@ -62,6 +62,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `reference_rows_per_shard` to split their fitted rows; `IVFIndex(devices=...)` splits its stored rows for search;
   `CausalLM(..., devices=...)` and `CausalLM.load(..., devices=...)` place one layer on each listed device. The
   per-device copies, blocks and index parts are made once per fit and reused by every later call.
+- **`ParallelByteLanguageModelTrainer` is `LanguageModelTrainer(devices=...)`.** The class is gone; the trainer takes
+  `devices`, `logical_shards`, `pool_optimizer` and `schedule` (also on `from_checkpoint`). `train_step(ids)` takes
+  `logical_shards * batch` rows, one shard per `batch` rows in order, and returns one loss, the row-weighted mean of
+  the shards' losses; each shard's loss is `shard_losses_`. `state_dict()` returns the one model's state and
+  `export_gradients()` the gradient the step applied (the per-replica `rank=` forms and `export_raw` are gone); its
+  checkpoints are the ordinary trainer's (`checkpoint()` and its own format are gone). `set_lr`, `train_step_from`,
+  `shard_gradient`, `apply_gradient`, the fold methods and the ownership reports are the trainer's when it has
+  devices. A `cross_vendor.Worker`'s `trainer` and `cross_vendor.state_hash(trainer=)` take such a trainer.
 
 ### Numerics
 

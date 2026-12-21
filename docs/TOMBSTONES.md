@@ -27422,3 +27422,79 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: the answers are the estimators' own (the same bodies, partitions and merges); the moved verify tests' digests
   are keyed by their new lanes and forms, so their references are recorded again at the release (RECORD OWED).
 - Recoverable at: `d0395fab68` (the branch base of lane/w540-p4). No patch: not an experiment.
+
+## `ParallelByteLanguageModelTrainer` deleted: it is `LanguageModelTrainer(devices=...)` (2026-12-20, lane w540-p4)
+
+- What it was: the sixth class of NO_DUPLICATES row P4, `ParallelByteLanguageModelTrainer(state, devices=(0,),
+  logical_shards=1, pool_optimizer=None, schedule='replica')` and `.from_checkpoint(checkpoint, devices,
+  pool_optimizer, schedule)` (module `parallel_training`; CROSS_VENDOR kind 4 of training/cross_vendor_member.mojo,
+  core/schema/cross_vendor.json): a LanguageModelTrainer's state trained over several GPUs by the cooperative
+  replica / model-pool / offload sessions, the logical shards' gradients summed in a fixed order.
+- What replaced it: `LanguageModelTrainer(..., devices=[...], logical_shards=1, pool_optimizer=None,
+  schedule='replica')` and the same four keywords on `from_checkpoint`, `from_checkpoint_binary` and
+  `from_checkpoint_bytes` (core/schema/lm_byte.json; training/byte_lm_member.mojo module note THE DEVICES). The
+  training cell (training/cross_vendor_trainer_member.mojo `CrossTrainerCell`, unchanged: the same sessions, kernels,
+  schedules and ordered sum) is built ONCE from the trainer's own state at its construction (after load_parameters for
+  a parameters=None trainer; rebuilt by load_state_dict) and freed with the trainer. It is the meta unit's code, reached
+  through training/seam_byte_parallel.mojo (single library: the late entry BYTE_PARALLEL_LATE_KEY of
+  training/byte_parallel_entry.mojo, published by core/member_state_ops.mojo; split build: the meta unit's seam
+  SEAM_BYTE_PARALLEL); a Worker's `trainer` and `cross_vendor.state_hash(trainer=)` reach it through
+  training/seam_byte_lm_state.mojo `byte_lm_parallel_cell` (the lmbyte unit's seam SEAM_BYTE_LM_PARALLEL_CELL). No
+  module imports another unit's member. A trainer without devices pays one compare of its device count per call.
+- The mapping, method by method:
+  - `train_step(shards)` (rank-3 (logical_shards, batch, length + 1), answering per-shard `losses`,
+    `completed_steps`, `logical_shards`, `reduction`) is the base's `train_step(ids)`: ids (logical_shards * batch,
+    length + 1), shard k the rows [k * batch, (k + 1) * batch) (contiguous, in row order, equal sizes: the model's batch
+    fixes each shard, so the class had no shard-size control and no unequal shards to keep). It answers ONE loss, the
+    row-weighted mean of the shard losses in shard order with each product formed before the sum
+    (`_row_weighted_mean`); the per-shard losses are the attribute `shard_losses_` (an AttributeError in
+    scikit-learn's words without devices or before the first step). `reduction` ('ordered_sum') and
+    `logical_shards` leave the step's outputs (the ordered sum is the only reduction; `logical_shards` is a param).
+    `train_steps` steps the same way per slice.
+  - `train_step_from(batches, steps)`: kept, a devices-only method of LanguageModelTrainer; it answers `loss` (the
+    row-weighted mean) and `completed_steps` instead of `losses`, `logical_shards`, `reduction`.
+  - `state_dict(rank=0)` is the base's `state_dict()`: the one model's state (every replica holds it after a committed
+    step). The per-replica form `rank=` is DROPPED: no verify test, case or doc read a replica other than 0.
+  - `export_raw(rank=0, into=None)` is DROPPED: the per-replica arrays without the metadata or the finite checks; no
+    verify test, case or doc read it; `state_dict()` answers the same four arrays of the one model.
+  - `export_gradients(rank=0, into=None)` is the base's `export_gradients()`: the reduced gradient the last step
+    applied. The per-device form (`rank=`, `into=`) is DROPPED: no verify test or doc read it (so no `per_device=`).
+  - `checkpoint(path=None)` (the envelope {schema 'mojolearn.parallel-byte-lm.v1', logical_shards, reduction, state})
+    and `.from_checkpoint(checkpoint, ...)` are DROPPED: one checkpoint format, the base trainer's
+    (`export_checkpoint` / `save_checkpoint` / `export_checkpoint_binary` write the one model;
+    `LanguageModelTrainer.from_checkpoint(path, devices=..., logical_shards=...)` restores it onto devices; the shard
+    count is the restore's `logical_shards`, no longer read from the file).
+  - `set_lr`, `shard_gradient`, `apply_gradient`, `fold_reset`, `shard_gradient_fold`, `fold_add`, `fold_export`,
+    `optimizer_ownership`, `model_ownership`: kept, devices-only methods of LanguageModelTrainer (refused in words
+    without devices); `close()` is the base's and also closes the devices' session.
+  - Attributes: `step_` is the base's (the cell's committed step with devices); `devices`, `logical_shards`,
+    `pool_optimizer` are the constructor's params (the attribute `pool_optimizer` answered the value RESOLVED at
+    construction, True for 'replica' when None was given; the param answers what was given: the resolved value is
+    DROPPED, no test or doc read it); `has_device_fold` is DROPPED (True exactly for schedule 'replica', which the
+    param says; no test or doc read it); the digest's private blocks `_parameters`, `_m`, `_v`, `_flags`, `_lr` are
+    DROPPED for the trainer (LanguageModelTrainer's own `digest_` / `training_digest_` read the model the devices
+    trained); a Worker's digest keeps them, through its trainer's cell.
+  - Every other method of the base (evaluate, logits, next_bytes, loss_bits, parameters_sha256, parameters_,
+    run_metadata, attention_stage_report, the digests, the checkpoints) runs on the trainer's own state after it takes
+    the cell's committed state (`_parallel_sync`, once per committed step or rate change).
+  - New refusals in words: logical_shards / pool_optimizer / schedule other than their defaults without devices;
+    resident=False or step_result='full' with devices.
+- Mixed vendors: unchanged (the cell's code is used as it is; the Worker's protocol and folds are untouched).
+- Removed with it: CROSS_VENDOR kind 4 (`_trainer_new`, the PT_W_* words, the kind's exports, mint, free and query
+  dispatch), the cell's `_export_into`, `_put_state_arrays`, `_step_result`, `cross_trainer_checkpoint_text`,
+  `cross_trainer_from_checkpoint`, `cross_trainer_scalars`, the queries 40, 42, 43, 45 and 54, the schema rows of
+  both names in cross_vendor.json, the `parallel_training` layout entry, the MATLAB class file and the two R pages.
+  The number 4 of the CrossVendor kinds is retired. No alias.
+- Callers moved in the same change: the verify tests (G9: identity.api.LanguageModelTrainer.devices.pool_optimizer.
+  refused and .split_step.refused, were identity.api.ParallelByteLanguageModelTrainer.*; G10: the five
+  identity.psd-byte-lm* tests, and the class's own conformance test as identity.lm-trainer-devices.state-dict; new
+  identity.lm-trainer-devices.two-shard-loss judging the row-weighted mean; G18 cross_vendor.state_hash.trainer-replica;
+  G21 property.psd-byte-lm-corpus.from / .ids; cover2 identity.cover2.psd-byte-lm.from-checkpoint), the Worker's
+  loopback conformance test, the C cases (conv_b p1c2_trainer_part_cpu / _gpu / p1c2_worker_part; old_python
+  py_parallel_byte_*), tools/par_lm_xvendor.py, tools/ops/fast_smoke.py, tools/tests/test_multi_driver_table.py,
+  core/verify_devices.mojo, docs (SUPPORT_MATRIX, docs/multi_gpu/README.md, docs-site/api_exclude.txt).
+- Bits: the steps, exports and shard losses are the cell's own (the same sessions and kernels); the verify tests' ids
+  are now rank-2 X and their outputs the base's (train_step's one loss; state_dict as before), so their references are
+  recorded again at the release (RECORD OWED). Digests judged: 12 before (11 tests and the class's conformance test),
+  13 after (the same 12 moved, plus the two-shard loss test).
+- Recoverable at: `d0395fab68` (the branch base of lane/w540-p4). No patch: not an experiment.
