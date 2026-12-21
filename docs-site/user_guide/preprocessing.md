@@ -15,6 +15,7 @@ rows, then apply the same fitted transformer to new rows.
 | A function of every value | `FunctionTransformer` |
 | Kernel matrices | `KernelCenterer` |
 | Feature selection | `SelectKBest`, `VarianceThreshold`, `RFE` |
+| Feature selection | `SelectKBest`, `SelectPercentile`, `SelectFpr`, `SelectFdr`, `SelectFwe`, `GenericUnivariateSelect`, `VarianceThreshold`, `RFE`, `RFECV`, `SelectFromModel`, `SequentialFeatureSelector` |
 | Feature scores | `f_classif()`, `f_regression()`, `chi2()`, `mutual_info_classif()`, `r_regression()` |
 | Count data | `TotalCountNormalizer`, `Log1pTransformer`, `ClippedStandardScaler`, `RegressOut` |
 
@@ -110,6 +111,32 @@ y = (X[:, 3] > 0.5).astype(np.int64)
 selector = mojolearn.SelectKBest(mojolearn.feature_selection.f_classif, k=5).fit(X, y)
 X_small = selector.transform(X)
 print(selector.get_support())
+```
+
+The univariate selectors score every column with one of the score functions and differ only in which columns
+they keep: `SelectKBest` the `k` best, `SelectPercentile` the best `percentile` percent, `SelectFpr` the columns
+whose p-value is below `alpha`, `SelectFdr` the columns the Benjamini-Hochberg procedure keeps at false discovery
+rate `alpha`, and `SelectFwe` the columns below `alpha / n_features`. `GenericUnivariateSelect` takes the rule as
+its `mode`. The score function is given by name (`"f_classif"`, `"chi2"`, `"f_regression"`, `"r_regression"`,
+`"mutual_info_classif"`, `"mutual_info_regression"`); a Python function is not accepted.
+
+```python
+fdr = mojolearn.feature_selection.SelectFdr("f_classif", alpha=0.05).fit(X, y)
+same = mojolearn.feature_selection.GenericUnivariateSelect("f_classif", mode="fdr", param=0.05).fit(X, y)
+```
+
+The model-based selectors fit an estimator. `SelectFromModel` keeps the columns whose importance (`coef_` or
+`feature_importances_`) reaches `threshold`; `RFE` removes the least important columns until `n_features_to_select`
+remain, and `RFECV` chooses that number by cross-validation; `SequentialFeatureSelector` adds (or removes) one
+column at a time, choosing each by the cross-validated score. `RFECV` and `SequentialFeatureSelector` take `cv` and
+`scoring` as `cross_val_score` does, except that `RFECV` with `scoring=None` scores with accuracy for a classifier
+and R² otherwise (also in its `score`), as scikit-learn's does.
+
+```python
+model = mojolearn.SelectFromModel(mojolearn.RandomForestClassifier(n_estimators=50, random_state=0)).fit(X, y)
+rfecv = mojolearn.RFECV(mojolearn.LogisticRegression(), cv=3).fit(X, y)
+print(model.threshold_, rfecv.n_features_)
+sfs = mojolearn.SequentialFeatureSelector(mojolearn.LogisticRegression(), n_features_to_select=3, cv=3).fit(X, y)
 ```
 
 ## Count data
