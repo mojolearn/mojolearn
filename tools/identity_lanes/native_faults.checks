@@ -1337,10 +1337,10 @@ checks/native_tests/fast_kernels2_check.mojo	survx/sabotage/fk2_aft_init.patch
 # over float64 in a fast NVIDIA / AMD library. Caught by fast_kernels2_device test_gemm_f64. C smoke: none until the
 # product's dtype word is wired (WIRING)
 checks/native_tests/fast_kernels2_device.mojo	gemm/sabotage/fk2_f64_accumulate.patch
-# faults-fk2-bca-nan: resample/resample_intervals.mojo:633 a fast 0/0 BCa acceleration answers 0 (FAST BUILDS ONLY: the
-# arm is a comptime fast branch); bootstrap(method='BCa') / pearson over a degenerate sample in a fast library. Caught by
-# fast_kernels2_check test_bootstrap_nan in a FAST build of the driver (an identical build compiles the identical arm,
-# so this row proves only with a fast native build: RUN OWED in fast-kernels2-RESULT.md). C smoke: none
+# faults-fk2-bca-nan: resample/resample_intervals.mojo:613 a 0/0 BCa acceleration answers 0 for SciPy's NaN (lane w602a:
+# the NaN is every build's answer now, not a fast branch); bootstrap(method='BCa') / pearson over a degenerate sample.
+# Caught by fast_kernels2_check test_bootstrap_nan in every build; C smoke: identity.fn-stats-bootstrap.bca-degenerate
+# (coverage_sabotage.tsv t2-bca-degenerate-zero)
 checks/native_tests/fast_kernels2_check.mojo	resample/sabotage/fk2_bca_nan.patch
 
 # ---- lane hdf5 (2026-12-07): the core HDF5 / NetCDF readers, MINC1 / MINC2 volumes, read_h5ad

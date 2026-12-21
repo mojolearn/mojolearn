@@ -1,7 +1,7 @@
 diff --git a/resample/resample_intervals.mojo b/resample/resample_intervals.mojo
 --- a/resample/resample_intervals.mojo
 +++ b/resample/resample_intervals.mojo
-@@ -708,7 +708,7 @@
+@@ -610,7 +610,7 @@
          # in every mode (was: refused in `identical`, NaN in `fast` only).
          # The NaN is `canonicalize_nan`'s one word, so it is the same bits on
          # every vendor and the host column (DEVIATION 1696's rule).

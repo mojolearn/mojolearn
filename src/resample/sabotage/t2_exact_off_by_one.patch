@@ -1,0 +1,12 @@
+diff --git a/resample/resample_statistics.mojo b/resample/resample_statistics.mojo
+--- a/resample/resample_statistics.mojo
++++ b/resample/resample_statistics.mojo
+@@ -492,7 +492,7 @@
+         if b > (1 << 62) // max(n_pooled - j, 1):
+             return 0
+         b = b * (n_pooled - j) // (j + 1)
+-        if b > cap:
++        if b > cap + 1:  # SABOTAGE t2-exact-off-by-one (lane w602a): the exact test taken one partition past SciPy's n_resamples >= n_max
+             return 0
+     if b > (1 << 62) // max(n_pooled, 1):
+         return 0
