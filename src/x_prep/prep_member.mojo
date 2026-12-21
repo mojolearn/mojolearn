@@ -346,7 +346,8 @@ from x_prep.prep_scprep_run import (
     HvgDispersion, HvgV3Loess, HvgV3Select, hvg_dispersion_stage, hvg_v3_loess_stage, col_clipped_stage,
     hvg_v3_select_stage, keep_stage, select_dense_stage, select_csr_stage, _blocks as sp_scan_blocks,
 )
-from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
+from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3, SP_FUNC_CODES
+from core.special_values import sp_arity  # lane w550-a1: FunctionTransformer's function words (admission only)
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
@@ -358,6 +359,7 @@ from x_prep.prep_encode_onehot_run import (
     onehot_widths, onehot_total, OH_DROP_NONE, OH_DROP_GIVEN,
 )
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_ONEHOT_UNKNOWN, member_notice_add
+from core.member_notices import MEMBER_NOTICE_FUNC_INVERSE  # lane w550-a1: FunctionTransformer's check_inverse
 # lane wiring-rows (parity-main G06 W-G06-1): the C path's given columns, converted by the door's split passes
 from x_prep.column_subset import column_mask_excl_words, column_indices_narrow_words
 from core.member_abi import (
@@ -1499,7 +1501,7 @@ def _kind_name(kind: Int) -> String:
     if kind == PREP_KIND_TARGET:
         return String("TargetEncoder")
     if kind == PREP_KIND_SC_POINTWISE:
-        return String("Log1pTransformer or ArcsinhTransformer")
+        return String("Log1pTransformer, ArcsinhTransformer or FunctionTransformer")
     if kind == PREP_KIND_SC_ROWTOTAL:
         return String("TotalCountNormalizer")
     if kind == PREP_KIND_SC_SCALE:
@@ -1616,9 +1618,25 @@ def _categorical(kind: Int) -> Bool:
     return _encoder(kind) or kind == PREP_KIND_TARGET
 
 
+@always_inline
+def _func_kind(slot: _Slot) -> Bool:
+    """A FunctionTransformer state (kind 13, operation word PREP_SC_FUNC; lane w550-a1)."""
+    return slot[].kind() == PREP_KIND_SC_POINTWISE and slot[].words[1] == Float64(PREP_SC_FUNC)
+
+
+def _func_sparse_text() -> String:
+    """FunctionTransformer's refusal of a sparse X (lane w550-a1): its named functions are applied to every value of a
+    dense array (expit, erfc, ndtr and i0 are not zero at zero, so a sparse matrix's stored values alone would not be
+    the answer). Refusal path only."""
+    return String("TypeError: FunctionTransformer applies its function to a dense X; a sparse matrix was passed. "
+        + "Use X.toarray() to convert it to a dense array.")
+
+
 def _name(slot: _Slot) -> String:
     if slot[].kind() == PREP_KIND_SC_POINTWISE:
-        # kind 13 serves two classes, told apart by its operation word
+        # kind 13 serves three classes, told apart by its operation word (lane w550-a1: FunctionTransformer)
+        if slot[].words[1] == Float64(PREP_SC_FUNC):
+            return String("FunctionTransformer")
         return String("ArcsinhTransformer") if slot[].words[1] == Float64(PREP_SC_ASINH) else String(
             "Log1pTransformer")
     if slot[].kind() == PREP_KIND_LABEL and len(slot[].words) == PREP_LABEL_C_PARAM_COUNT:
@@ -4818,6 +4836,22 @@ def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a " + estimator + " member's FIT takes X only (its transform follows, or "
                     + "fit_output TRANSFORM)")
     slot[].clear()
+    var func = _func_kind(slot)
+    if func and (call[].flags & MEMBER_X_CSR) != 0:
+        raise Error(_func_sparse_text())
+    if func and slot[].words[5] != 0.0 and slot[].words[2] != 0.0 and slot[].words[3] != 0.0:
+        # FunctionTransformer's check_inverse (lane w550-a1; scikit-learn's fit: only with check_inverse and both
+        # func and inverse_func given): one program over X's sampled rows, one flag word read back; the warning is a
+        # fit notice (MEMBER_NOTICE_FUNC_INVERSE), never a refusal
+        _dense(call[].x, "X", estimator)
+        var prog = EncProgram(slot[].words[4] != 0.0)
+        var x = SpInput(_rows(call), call[].x.cols, False, 0, -1, -1, -1, 0)
+        var flag = func_check_inverse_stage(prog, x, Int(slot[].words[2]), Int(slot[].words[3]))
+        var arena = _enc_run(call, prog, 0, 0)
+        if _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))[flag] != Float32(0):
+            member_notice_add(slot[].notices, MEMBER_NOTICE_FUNC_INVERSE)
+        _ = arena^
+        _ = len(prog.consts_f)  # the program's own input words live past the run
     slot[].features = call[].x.cols
     slot[].scalars = [Float64(call[].x.cols)]
     slot[].fitted = True
@@ -7221,12 +7255,16 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     """The door's `_log_transform` / `_asinh_apply` (`inverse`: sinh(x) * cofactor), in the caller's arena under
     MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst (dense: n x d; CSR: 1 x nnz)."""
     var estimator = _name(slot)
-    if not slot[].fitted:
+    var func = _func_kind(slot)
+    if not slot[].fitted and not func:
+        # (lane w550-a1: FunctionTransformer is stateless, scikit-learn's requires_fit False: X's own width before fit)
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var csr = (call[].flags & MEMBER_X_CSR) != 0
-    var d = slot[].features
+    if func and csr:
+        raise Error(_func_sparse_text())
+    var d = slot[].features if slot[].fitted else call[].x.cols
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
                     + " was fitted with " + String(d))
@@ -7235,8 +7273,8 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if given_words[0] == Float64(PREP_KIND_SC_POINTWISE):
             w = given_words
-    var op = Int(w[1])
-    if inverse and op != PREP_SC_ASINH:
+    var op = PREP_SC_FUNC if func else Int(w[1])  # a FunctionTransformer reads no caller words (its words are its own)
+    if inverse and op != PREP_SC_ASINH and op != PREP_SC_FUNC:
         member_unsupported(estimator, MEMBER_OP_INVERSE_TRANSFORM)
     var n = _rows(call)
     var seconds = List[Int]()
@@ -7258,8 +7296,15 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
         return
     var prog = EncProgram(slot[].words[4] != 0.0)
     var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
-    var o = (asinh_stage(prog, x, w[3], inverse, region) if op == PREP_SC_ASINH
-             else log1p_stage(prog, x, w[3], w[2] != 0.0, region))
+    var o: Int
+    if op == PREP_SC_FUNC:
+        # FunctionTransformer (lane w550-a1): func's (word 2) or inverse_func's (word 3) operation, the state's words
+        # (its functions are construction parameters, never a transform's)
+        o = func_stage(prog, x, Int(slot[].words[3] if inverse else slot[].words[2]), region)
+    elif op == PREP_SC_ASINH:
+        o = asinh_stage(prog, x, w[3], inverse, region)
+    else:
+        o = log1p_stage(prog, x, w[3], w[2] != 0.0, region)
     var at = _enc_arena_at(call, prog, given, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = call[].dst.data if at == 0 else at + 4 * host_words
@@ -7724,8 +7769,10 @@ def _outputs(call: _Call) raises:
             # the C form's binarizers are as wide as the fitted classes
             raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
         if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and (
-                _invertible(kind) or (kind == PREP_KIND_SC_POINTWISE and source[1] == Float64(PREP_SC_ASINH)))):
-            # (lane fix-csmoke: ArcsinhTransformer's inverse is sized as its transform, as the fitted state's below)
+                _invertible(kind) or (kind == PREP_KIND_SC_POINTWISE and (source[1] == Float64(PREP_SC_ASINH)
+                                                                        or source[1] == Float64(PREP_SC_FUNC))))):
+            # (lane fix-csmoke: ArcsinhTransformer's inverse is sized as its transform, as the fitted state's below;
+            # lane w550-a1: FunctionTransformer's inverse_transform too, X's width both ways)
             member_unsupported(_kind_name(kind), call[].flags)
         if kind == PREP_KIND_POLYNOMIAL:
             if call[].param_count != PREP_POLY_PARAM_COUNT:
@@ -7799,10 +7846,13 @@ def _outputs(call: _Call) raises:
     if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM
                                                     and (_invertible(slot[].kind()) or (
                                                         slot[].kind() == PREP_KIND_SC_POINTWISE
-                                                        and slot[].words[1] == Float64(PREP_SC_ASINH)))):
+                                                        and (slot[].words[1] == Float64(PREP_SC_ASINH)
+                                                             or _func_kind(slot))))):
         member_unsupported(_name(slot), call[].flags)
-    if not slot[].fitted and (slot[].kind() == PREP_KIND_BINARIZER or slot[].kind() == PREP_KIND_NORMALIZER):
+    if not slot[].fitted and (slot[].kind() == PREP_KIND_BINARIZER or slot[].kind() == PREP_KIND_NORMALIZER
+                              or _func_kind(slot)):
         # lane w17-core: a stateless kind needs no fit (requires_fit False): X's own width, as its transform reads it
+        # (lane w550-a1: FunctionTransformer too)
         call[].out_cols = call[].x.cols
         return
     if not slot[].fitted:
@@ -7993,6 +8043,9 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             mask |= MEMBER_GIL_FREE
             if held[].words[1] == Float64(PREP_SC_ASINH):
                 mask |= MEMBER_CAN_INVERSE_TRANSFORM
+            if _func_kind(held):
+                # FunctionTransformer (lane w550-a1): inverse_transform by inverse_func, and check_inverse's warning
+                mask |= MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_NOTICES
         if held[].kind() == PREP_KIND_SC_ROWTOTAL:
             # TotalCountNormalizer (lane pyout-w5-L6; its public door runs this member): the same three facts.
             mask |= MEMBER_GIL_FREE
@@ -8041,6 +8094,9 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # lane wiring-rows (parity-main G06 W-G06-1): the given columns' words after the eight (`_SC_ROWTOTAL_TAIL`:
             # their count m, then m words; written by x_prep/prep_schema_hooks.mojo `rowtotal_columns_hook`)
             expected += 1 + Int(source[PREP_SC_ROWTOTAL_PARAM_COUNT])
+        if kind == PREP_KIND_SC_POINTWISE and call[].param_count >= 2 and source[1] == Float64(PREP_SC_FUNC):
+            # FunctionTransformer's six words (lane w550-a1; PREP_SC_FUNC's note)
+            expected = PREP_SC_FUNC_PARAM_COUNT
         if _categorical(kind) and call[].param_count >= expected:
             # the given category lists and drop entries (`_enc_sections`)
             expected = _enc_sections(source, call[].param_count, _enc_tail(kind))
@@ -8074,8 +8130,18 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
                         + "CAT_FIT_PACK_* route")
         if kind == PREP_KIND_TARGET and (source[PREP_ENC_TAIL_TARGET] != 0.0 or source[PREP_ENC_TAIL_TARGET + 5] != 0.0):
             raise Error("member ABI: a TargetEncoder member has no infrequent grouping and no drop entries")
-        if kind == PREP_KIND_SC_POINTWISE and source[1] != Float64(PREP_SC_LOG1P) and source[1] != Float64(PREP_SC_ASINH):
-            raise Error("member ABI: a count-data pointwise member's operation is log1p (0) or asinh (1)")
+        if (kind == PREP_KIND_SC_POINTWISE and source[1] != Float64(PREP_SC_LOG1P) and source[1] != Float64(PREP_SC_ASINH)
+                and source[1] != Float64(PREP_SC_FUNC)):
+            raise Error("member ABI: a count-data pointwise member's operation is log1p (0), asinh (1) or a named "
+                        + "function (2)")
+        if kind == PREP_KIND_SC_POINTWISE and source[1] == Float64(PREP_SC_FUNC):
+            # FunctionTransformer (lane w550-a1): each function word an operation code of x_prep/sc_prep.mojo THE NAMED
+            # FUNCTIONS with one argument (or 0, the identity); the schema's spellings name only those
+            for w in range(2, 4):  # small-loop(func and inverse_func)
+                var code = Int(source[w])
+                if Float64(code) != source[w] or code < 0 or code >= SP_FUNC_CODES or (code != 0 and sp_arity(code) != 1):
+                    raise Error("member ABI: a FunctionTransformer member's function words are one-argument "
+                                + "operation codes of the special functions' table, or 0")
         if kind == PREP_KIND_SC_ROWTOTAL and source[5] < Float64(PREP_SC_COLUMNS_ALL):
             raise Error("member ABI: a TotalCountNormalizer member's columns word is -2, -1 or an index count")
         # lane w3-fix-c (2026-11-23): a packed route needs ops 157-161 (x_prep/cat_cls2.mojo CAT_PACK_OPS);
