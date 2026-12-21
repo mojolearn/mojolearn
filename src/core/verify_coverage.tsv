@@ -935,6 +935,9 @@ adapters.single_cell.name_positions	function	0	1	identity.extras-name-positions.
 adapters.single_cell.category_codes	function	0	1	identity.extras-category-codes.names[answer]		no succeeding conformance case (owes a case)
 adapters.single_cell.intersect_names	function	0	1	identity.extras-intersect-names.three[answer]		no succeeding conformance case (owes a case)
 adapters.single_cell.long_frame	function	0	1	identity.extras-long-frame.ripley[answer]		every conformance case is a refusal
+special.logsumexp	function	1	1	special.logsumexp[answer]		-
+special.softmax	function	1	1	special.softmax[answer]		-
+special.log_softmax	function	1	1	special.log_softmax[answer]		-
 mannwhitneyu	function	1	3	mannwhitneyu[answer]; identity.fn-stats-rank[answer]; identity.cover2.mannwhitneyu.permutation[answer]		-
 ranksums	function	1	1	ranksums[answer]		-
 wilcoxon	function	1	2	wilcoxon[answer]; identity.cover2.wilcoxon.permutation[answer]		-

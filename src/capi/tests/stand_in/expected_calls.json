@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 890713849076604068,
+ "schema_hash": 1039288235505977849,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -22065,6 +22065,71 @@
      "name": "freqs",
      "kind": "array",
      "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "special.logsumexp",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "res",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "sgn",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "special.softmax",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "s",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "special.log_softmax",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "s",
+     "kind": "data",
+     "dtype": "F32",
      "rank": 1,
      "sparse": false
     }

@@ -715,7 +715,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "890713849076604068"
+.ml_schema_hash <- "1039288235505977849"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -7830,6 +7830,9 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "adapters.single_cell.category_codes" = list(arrays = c(), outputs = c(codes = "data")),
   "adapters.single_cell.intersect_names" = list(arrays = c("counts"), outputs = c(keep = "data", starts = "data", subset = "data"), texts = list("keep" = "bool", "subset" = "bool")),
   "adapters.single_cell.long_frame" = list(arrays = c("values", "bins"), outputs = c(bins = "data", rows = "data", values = "data"), position_outputs = c("rows")),
+  "special.logsumexp" = list(arrays = c("a", "b"), outputs = c(res = "data", sgn = "data")),
+  "special.softmax" = list(arrays = c("x"), outputs = c(s = "data")),
+  "special.log_softmax" = list(arrays = c("x"), outputs = c(s = "data")),
   "mannwhitneyu" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
   "ranksums" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data")),
   "wilcoxon" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
@@ -7917,6 +7920,7 @@ resample <- new.env(parent = emptyenv())
 models_safetensors <- new.env(parent = emptyenv())
 signal <- new.env(parent = emptyenv())
 adapters_single_cell <- new.env(parent = emptyenv())
+special <- new.env(parent = emptyenv())
 models_config <- new.env(parent = emptyenv())
 
 # Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id. Positions count from 1 as R counts (given: candidates; answered: indices); 0 and negative positions are refused.
@@ -9414,6 +9418,15 @@ adapters_single_cell$intersect_names <- function(names, counts, ...) .ml_functio
 # A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order. Positions count from 1 as R counts (answered: rows); 0 and negative positions are refused.
 adapters_single_cell$long_frame <- function(values, bins, ...) .ml_function_call("adapters.single_cell.long_frame", list(values = values, bins = bins), list(), list(...))
 
+# Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
+special$logsumexp <- function(a, axis = NULL, b = NULL, keepdims = FALSE, return_sign = FALSE, ...) .ml_function_call("special.logsumexp", list(a = a, b = b), list(axis = axis, keepdims = keepdims, return_sign = return_sign)[c(!missing(axis), !missing(keepdims), !missing(return_sign))], list(...))
+
+# Compute the softmax function, exp(x) / sum(exp(x)) along the given axes, with the maximum subtracted first so large inputs do not overflow (scipy.special.softmax). The result sums to 1 along those axes. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: softmax([[1, 0.5, 0.2, 3], [1, -1, 7, 3], [2, 12, 13, 3]], axis=1)[0] is [0.105877, 0.0642177, 0.0475736, 0.782332].
+special$softmax <- function(x, axis = NULL, ...) .ml_function_call("special.softmax", list(x = x), list(axis = axis)[c(!missing(axis))], list(...))
+
+# Compute the logarithm of the softmax function, (x - max) - log(sum(exp(x - max))) along the given axes: more accurate than log(softmax(x)) where softmax saturates (scipy.special.log_softmax). Where the maximum is not finite the shift is 0, as SciPy's. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: log_softmax([1000.0, 1.0]) is [0.0, -999.0], where log(softmax(x)) gives [0, -inf].
+special$log_softmax <- function(x, axis = NULL, ...) .ml_function_call("special.log_softmax", list(x = x), list(axis = axis)[c(!missing(axis))], list(...))
+
 # Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
 mannwhitneyu <- function(x, y, use_continuity = TRUE, alternative = "two-sided", axis = 0, method = "auto", ..., nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("mannwhitneyu", list(x = x, y = y), list(use_continuity = use_continuity, alternative = alternative, axis = axis, method = method, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(use_continuity), !missing(alternative), !missing(axis), !missing(method), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
@@ -9620,6 +9633,7 @@ lockEnvironment(resample, bindings = TRUE)
 lockEnvironment(models_safetensors, bindings = TRUE)
 lockEnvironment(signal, bindings = TRUE)
 lockEnvironment(adapters_single_cell, bindings = TRUE)
+lockEnvironment(special, bindings = TRUE)
 lockEnvironment(models_config, bindings = TRUE)
 
 

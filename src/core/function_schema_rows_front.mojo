@@ -19,56 +19,56 @@ comptime _L90: StaticString = "i1516015617;s20:conformance_validates20:conforman
 comptime _E91: StaticString = "i3756690939;s16:conformance_diffi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:bundlei0;i0;i0;i2;i0;i4;d0;s0:i172;t241;i166;i64;i100;i1;i101;i1;i153;i1;.i12;s6:reporti0;i0;i0;i2;i0;i4;d0;s0:i172;t849;i166;i64;i153;i1;.i12;s10:self_checki1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i7;i165;i0;.i12;s9:all_lanesi1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i8;i165;i0;.."
 comptime _L91: StaticString = "i1516015617;s16:conformance_diffs16:conformance_diffs28:mojolearn.verify_commands.v1i18;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i1048576;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:bundlei1;i1;.i21;s6:reporti2;i2;.i38;i1;."
 # verification.lanes
-comptime _E516: StaticString = "i3756690939;s5:lanesi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:lanesi0;i0;i0;i2;i0;i4;d0;s0:i172;t966;i166;i64;.i12;s7:profilei0;i0;i0;i2;i0;i4;d0;s0:i172;t1075;i166;i64;.i12;s5:quicki1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i7;i165;i0;.i12;s7:repeatsi2;i0;i0;i2;i0;i0;d1;s0:i172;t1557;i4;i2;i5;i8;.i12;s6:tamperi1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i9;i165;i0;.i12;s5:smokei1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i10;i165;i0;.i12;s3:outi0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i2;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.i12;s5:unitsi0;i0;i0;i2;i0;i4;d0;s0:i172;t1786;i166;i64;.."
-comptime _L516: StaticString = "i1516015617;s5:laness18:verification.laness28:mojolearn.verify_commands.v1i0;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:lanesi1;i1;.i21;s7:profilei2;i2;.i21;s3:outi3;i3;.i21;s5:unitsi4;i4;.i38;i1;."
+comptime _E519: StaticString = "i3756690939;s5:lanesi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:lanesi0;i0;i0;i2;i0;i4;d0;s0:i172;t966;i166;i64;.i12;s7:profilei0;i0;i0;i2;i0;i4;d0;s0:i172;t1075;i166;i64;.i12;s5:quicki1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i7;i165;i0;.i12;s7:repeatsi2;i0;i0;i2;i0;i0;d1;s0:i172;t1557;i4;i2;i5;i8;.i12;s6:tamperi1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i9;i165;i0;.i12;s5:smokei1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i10;i165;i0;.i12;s3:outi0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i2;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.i12;s5:unitsi0;i0;i0;i2;i0;i4;d0;s0:i172;t1786;i166;i64;.."
+comptime _L519: StaticString = "i1516015617;s5:laness18:verification.laness28:mojolearn.verify_commands.v1i0;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:lanesi1;i1;.i21;s7:profilei2;i2;.i21;s3:outi3;i3;.i21;s5:unitsi4;i4;.i38;i1;."
 # verification.tamper_test
-comptime _E517: StaticString = "i3756690939;s11:tamper_testi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:lanesi0;i0;i0;i2;i0;i4;d0;s0:i172;t1906;i166;i64;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
-comptime _L517: StaticString = "i1516015617;s11:tamper_tests24:verification.tamper_tests28:mojolearn.verify_commands.v1i1;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:lanesi1;i1;.i38;i1;."
+comptime _E520: StaticString = "i3756690939;s11:tamper_testi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:lanesi0;i0;i0;i2;i0;i4;d0;s0:i172;t1906;i166;i64;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
+comptime _L520: StaticString = "i1516015617;s11:tamper_tests24:verification.tamper_tests28:mojolearn.verify_commands.v1i1;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:lanesi1;i1;.i38;i1;."
 # verification.cross_check
-comptime _E518: StaticString = "i3756690939;s11:cross_checki-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:scopei0;i0;i0;i2;i0;i3;d0;t1944;i172;t2023;i166;i64;i101;i1;.i12;s5:lanesi0;i0;i0;i2;i0;i4;d0;s0:i172;t1906;i166;i64;.i12;s7:libraryi0;i0;i0;i2;i0;i4;d0;s0:i172;t2154;i166;i64;i153;i1;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
-comptime _L518: StaticString = "i1516015617;s11:cross_checks24:verification.cross_checks28:mojolearn.verify_commands.v1i2;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:scopei1;i1;.i21;s5:lanesi2;i2;.i21;s7:libraryi3;i3;.i38;i1;."
+comptime _E521: StaticString = "i3756690939;s11:cross_checki-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:scopei0;i0;i0;i2;i0;i3;d0;t1944;i172;t2023;i166;i64;i101;i1;.i12;s5:lanesi0;i0;i0;i2;i0;i4;d0;s0:i172;t1906;i166;i64;.i12;s7:libraryi0;i0;i0;i2;i0;i4;d0;s0:i172;t2154;i166;i64;i153;i1;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
+comptime _L521: StaticString = "i1516015617;s11:cross_checks24:verification.cross_checks28:mojolearn.verify_commands.v1i2;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:scopei1;i1;.i21;s5:lanesi2;i2;.i21;s7:libraryi3;i3;.i38;i1;."
 # verification.compare
-comptime _E519: StaticString = "i3756690939;s7:comparei-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s1:ai0;i0;i0;i2;i0;i4;d0;s0:i172;t2405;i166;i64;i100;i1;i101;i1;i153;i1;.i12;s1:bi0;i0;i0;i2;i0;i4;d0;s0:i172;t2451;i166;i64;i100;i1;i101;i1;i153;i1;.i12;s12:commitment_ai0;i0;i0;i2;i0;i4;d0;s0:i172;t2592;i166;i64;.i12;s12:commitment_bi0;i0;i0;i2;i0;i4;d0;s0:i172;t2592;i166;i64;.i12;s22:challenge_commitment_ai0;i0;i0;i2;i0;i4;d0;s0:i172;t2592;i166;i64;.i12;s22:challenge_commitment_bi0;i0;i0;i2;i0;i4;d0;s0:i172;t2592;i166;i64;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
-comptime _L519: StaticString = "i1516015617;s7:compares20:verification.compares28:mojolearn.verify_commands.v1i3;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s1:ai1;i1;.i21;s1:bi2;i2;.i21;s12:commitment_ai3;i3;.i21;s12:commitment_bi4;i4;.i21;s22:challenge_commitment_ai5;i5;.i21;s22:challenge_commitment_bi6;i6;.i38;i1;."
+comptime _E522: StaticString = "i3756690939;s7:comparei-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s1:ai0;i0;i0;i2;i0;i4;d0;s0:i172;t2405;i166;i64;i100;i1;i101;i1;i153;i1;.i12;s1:bi0;i0;i0;i2;i0;i4;d0;s0:i172;t2451;i166;i64;i100;i1;i101;i1;i153;i1;.i12;s12:commitment_ai0;i0;i0;i2;i0;i4;d0;s0:i172;t2592;i166;i64;.i12;s12:commitment_bi0;i0;i0;i2;i0;i4;d0;s0:i172;t2592;i166;i64;.i12;s22:challenge_commitment_ai0;i0;i0;i2;i0;i4;d0;s0:i172;t2592;i166;i64;.i12;s22:challenge_commitment_bi0;i0;i0;i2;i0;i4;d0;s0:i172;t2592;i166;i64;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
+comptime _L522: StaticString = "i1516015617;s7:compares20:verification.compares28:mojolearn.verify_commands.v1i3;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s1:ai1;i1;.i21;s1:bi2;i2;.i21;s12:commitment_ai3;i3;.i21;s12:commitment_bi4;i4;.i21;s22:challenge_commitment_ai5;i5;.i21;s22:challenge_commitment_bi6;i6;.i38;i1;."
 # verification.commitment
-comptime _E520: StaticString = "i3756690939;s10:commitmenti-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:doci0;i0;i0;i2;i0;i4;d0;s0:i172;t2451;i166;i64;i100;i1;i101;i1;i153;i2;.."
-comptime _L520: StaticString = "i1516015617;s10:commitments23:verification.commitments28:mojolearn.verify_commands.v1i4;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i65536;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s3:doci1;i1;.i38;i1;."
+comptime _E523: StaticString = "i3756690939;s10:commitmenti-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:doci0;i0;i0;i2;i0;i4;d0;s0:i172;t2451;i166;i64;i100;i1;i101;i1;i153;i2;.."
+comptime _L523: StaticString = "i1516015617;s10:commitments23:verification.commitments28:mojolearn.verify_commands.v1i4;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i65536;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s3:doci1;i1;.i38;i1;."
 # verification.challenge
-comptime _E521: StaticString = "i3756690939;s9:challengei-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:doci0;i0;i0;i2;i0;i4;d0;s0:i172;t2451;i166;i64;i100;i1;i101;i1;i153;i2;.i12;s16:challenge_from_ai0;i0;i0;i2;i0;i4;d0;s0:i172;t2720;i166;i64;i100;i1;i101;i1;.i12;s16:challenge_from_bi0;i0;i0;i2;i0;i4;d0;s0:i172;t2720;i166;i64;i100;i1;i101;i1;.."
-comptime _L521: StaticString = "i1516015617;s9:challenges22:verification.challenges28:mojolearn.verify_commands.v1i5;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i65536;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s3:doci1;i1;.i21;s16:challenge_from_ai2;i2;.i21;s16:challenge_from_bi3;i3;.i38;i1;."
+comptime _E524: StaticString = "i3756690939;s9:challengei-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:doci0;i0;i0;i2;i0;i4;d0;s0:i172;t2451;i166;i64;i100;i1;i101;i1;i153;i2;.i12;s16:challenge_from_ai0;i0;i0;i2;i0;i4;d0;s0:i172;t2720;i166;i64;i100;i1;i101;i1;.i12;s16:challenge_from_bi0;i0;i0;i2;i0;i4;d0;s0:i172;t2720;i166;i64;i100;i1;i101;i1;.."
+comptime _L524: StaticString = "i1516015617;s9:challenges22:verification.challenges28:mojolearn.verify_commands.v1i5;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i65536;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s3:doci1;i1;.i21;s16:challenge_from_ai2;i2;.i21;s16:challenge_from_bi3;i3;.i38;i1;."
 # verification.report
-comptime _E522: StaticString = "i3756690939;s6:reporti-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
-comptime _L522: StaticString = "i1516015617;s6:reports19:verification.reports28:mojolearn.verify_commands.v1i6;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i38;i1;."
+comptime _E525: StaticString = "i3756690939;s6:reporti-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
+comptime _L525: StaticString = "i1516015617;s6:reports19:verification.reports28:mojolearn.verify_commands.v1i6;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i38;i1;."
 # verification.env
-comptime _E523: StaticString = "i3756690939;s3:envi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
-comptime _L523: StaticString = "i1516015617;s3:envs16:verification.envs28:mojolearn.verify_commands.v1i7;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i65536;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i38;i1;."
+comptime _E526: StaticString = "i3756690939;s3:envi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
+comptime _L526: StaticString = "i1516015617;s3:envs16:verification.envs28:mojolearn.verify_commands.v1i7;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i65536;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i38;i1;."
 # verification.check_fixture
-comptime _E524: StaticString = "i3756690939;s13:check_fixturei-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:expecti0;i0;i0;i2;i0;i4;d0;s0:i172;t2859;i166;i64;i153;i1;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
-comptime _L524: StaticString = "i1516015617;s13:check_fixtures26:verification.check_fixtures28:mojolearn.verify_commands.v1i8;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:expecti1;i1;.i38;i1;."
+comptime _E527: StaticString = "i3756690939;s13:check_fixturei-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:expecti0;i0;i0;i2;i0;i4;d0;s0:i172;t2859;i166;i64;i153;i1;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
+comptime _L527: StaticString = "i1516015617;s13:check_fixtures26:verification.check_fixtures28:mojolearn.verify_commands.v1i8;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:expecti1;i1;.i38;i1;."
 # verification.install_reference
-comptime _E525: StaticString = "i3756690939;s17:install_referencei-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s8:producedi0;i0;i0;i2;i0;i4;d0;s0:i172;t2451;i166;i64;i100;i1;i101;i1;i153;i1;.i12;s9:confirmedi0;i0;i0;i2;i0;i4;d0;s0:i172;t2451;i166;i64;i100;i1;i101;i1;i153;i1;.i12;s3:outi0;i0;i0;i2;i0;i4;d0;s0:i172;t2967;i166;i64;i100;i1;i101;i1;i153;i2;.."
-comptime _L525: StaticString = "i1516015617;s17:install_references30:verification.install_references28:mojolearn.verify_commands.v1i9;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i65536;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s8:producedi1;i1;.i21;s9:confirmedi2;i2;.i21;s3:outi3;i3;.i38;i1;."
+comptime _E528: StaticString = "i3756690939;s17:install_referencei-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s8:producedi0;i0;i0;i2;i0;i4;d0;s0:i172;t2451;i166;i64;i100;i1;i101;i1;i153;i1;.i12;s9:confirmedi0;i0;i0;i2;i0;i4;d0;s0:i172;t2451;i166;i64;i100;i1;i101;i1;i153;i1;.i12;s3:outi0;i0;i0;i2;i0;i4;d0;s0:i172;t2967;i166;i64;i100;i1;i101;i1;i153;i2;.."
+comptime _L528: StaticString = "i1516015617;s17:install_references30:verification.install_references28:mojolearn.verify_commands.v1i9;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i65536;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s8:producedi1;i1;.i21;s9:confirmedi2;i2;.i21;s3:outi3;i3;.i38;i1;."
 # verification.identity
-comptime _E526: StaticString = "i3756690939;s8:identityi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:lanesi0;i0;i0;i2;i0;i4;d0;s0:i172;t1906;i166;i64;.i12;s4:keepi0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i2;.i12;s7:repeatsi2;i0;i0;i2;i0;i0;d1;s0:i172;t1557;i4;i2;i5;i8;.i12;s5:checki1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i9;i165;i0;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
-comptime _L526: StaticString = "i1516015617;s8:identitys21:verification.identitys28:mojolearn.verify_commands.v1i10;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:lanesi1;i1;.i21;s4:keepi2;i2;.i38;i1;."
+comptime _E529: StaticString = "i3756690939;s8:identityi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:lanesi0;i0;i0;i2;i0;i4;d0;s0:i172;t1906;i166;i64;.i12;s4:keepi0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i2;.i12;s7:repeatsi2;i0;i0;i2;i0;i0;d1;s0:i172;t1557;i4;i2;i5;i8;.i12;s5:checki1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i9;i165;i0;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
+comptime _L529: StaticString = "i1516015617;s8:identitys21:verification.identitys28:mojolearn.verify_commands.v1i10;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:lanesi1;i1;.i21;s4:keepi2;i2;.i38;i1;."
 # verification.generation
-comptime _E527: StaticString = "i3756690939;s10:generationi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei0;i0;i0;i2;i0;i4;d0;s0:i172;t3080;i166;i64;.i12;s3:outi0;i0;i0;i2;i0;i4;d0;s0:i172;t3172;i166;i64;i100;i1;i153;i2;.i12;s6:expecti0;i0;i0;i2;i0;i4;d0;s0:i172;t3287;i166;i64;i153;i1;.."
-comptime _L527: StaticString = "i1516015617;s10:generations23:verification.generations28:mojolearn.verify_commands.v1i11;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:devicei1;i1;.i21;s3:outi2;i2;.i21;s6:expecti3;i3;.i38;i1;."
+comptime _E530: StaticString = "i3756690939;s10:generationi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei0;i0;i0;i2;i0;i4;d0;s0:i172;t3080;i166;i64;.i12;s3:outi0;i0;i0;i2;i0;i4;d0;s0:i172;t3172;i166;i64;i100;i1;i153;i2;.i12;s6:expecti0;i0;i0;i2;i0;i4;d0;s0:i172;t3287;i166;i64;i153;i1;.."
+comptime _L530: StaticString = "i1516015617;s10:generations23:verification.generations28:mojolearn.verify_commands.v1i11;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:devicei1;i1;.i21;s3:outi2;i2;.i21;s6:expecti3;i3;.i38;i1;."
 # verification.causal_lm
-comptime _E528: StaticString = "i3756690939;s9:causal_lmi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei0;i0;i0;i2;i0;i4;d0;s0:i172;t3080;i166;i64;.i12;s7:formatsi0;i0;i0;i2;i0;i4;d0;s0:i172;t3408;i166;i64;.i12;s6:outputi0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i2;.i12;s12:compare_lefti0;i0;i0;i2;i0;i4;d0;s0:i172;t3287;i166;i64;i153;i1;.i12;s13:compare_righti0;i0;i0;i2;i0;i4;d0;s0:i172;t3287;i166;i64;i153;i1;.."
-comptime _L528: StaticString = "i1516015617;s9:causal_lms22:verification.causal_lms28:mojolearn.verify_commands.v1i12;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:devicei1;i1;.i21;s7:formatsi2;i2;.i21;s6:outputi3;i3;.i21;s12:compare_lefti4;i4;.i21;s13:compare_righti5;i5;.i38;i1;."
+comptime _E531: StaticString = "i3756690939;s9:causal_lmi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei0;i0;i0;i2;i0;i4;d0;s0:i172;t3080;i166;i64;.i12;s7:formatsi0;i0;i0;i2;i0;i4;d0;s0:i172;t3408;i166;i64;.i12;s6:outputi0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i2;.i12;s12:compare_lefti0;i0;i0;i2;i0;i4;d0;s0:i172;t3287;i166;i64;i153;i1;.i12;s13:compare_righti0;i0;i0;i2;i0;i4;d0;s0:i172;t3287;i166;i64;i153;i1;.."
+comptime _L531: StaticString = "i1516015617;s9:causal_lms22:verification.causal_lms28:mojolearn.verify_commands.v1i12;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:devicei1;i1;.i21;s7:formatsi2;i2;.i21;s6:outputi3;i3;.i21;s12:compare_lefti4;i4;.i21;s13:compare_righti5;i5;.i38;i1;."
 # verification.graph
-comptime _E529: StaticString = "i3756690939;s5:graphi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:vendori0;i0;i0;i2;i0;i4;d0;s0:i172;t3525;i166;i64;.i12;s6:expecti0;i0;i0;i2;i0;i4;d0;s0:i172;t3634;i166;i64;i153;i1;.i12;s3:outi0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i2;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
-comptime _L529: StaticString = "i1516015617;s5:graphs18:verification.graphs28:mojolearn.verify_commands.v1i13;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:vendori1;i1;.i21;s6:expecti2;i2;.i21;s3:outi3;i3;.i38;i1;."
+comptime _E532: StaticString = "i3756690939;s5:graphi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:vendori0;i0;i0;i2;i0;i4;d0;s0:i172;t3525;i166;i64;.i12;s6:expecti0;i0;i0;i2;i0;i4;d0;s0:i172;t3634;i166;i64;i153;i1;.i12;s3:outi0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i2;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
+comptime _L532: StaticString = "i1516015617;s5:graphs18:verification.graphs28:mojolearn.verify_commands.v1i13;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:vendori1;i1;.i21;s6:expecti2;i2;.i21;s3:outi3;i3;.i38;i1;."
 # verification.distributed_program
-comptime _E530: StaticString = "i3756690939;s19:distributed_programi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s7:comparei0;i0;i0;i2;i0;i4;d0;s0:i172;t3634;i166;i64;i153;i1;.i12;s6:outputi0;i0;i0;i2;i0;i4;d0;s0:i172;t3672;i166;i64;i153;i2;.."
-comptime _L530: StaticString = "i1516015617;s19:distributed_programs32:verification.distributed_programs28:mojolearn.verify_commands.v1i14;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s7:comparei1;i1;.i21;s6:outputi2;i2;.i38;i1;."
+comptime _E533: StaticString = "i3756690939;s19:distributed_programi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s7:comparei0;i0;i0;i2;i0;i4;d0;s0:i172;t3634;i166;i64;i153;i1;.i12;s6:outputi0;i0;i0;i2;i0;i4;d0;s0:i172;t3672;i166;i64;i153;i2;.."
+comptime _L533: StaticString = "i1516015617;s19:distributed_programs32:verification.distributed_programs28:mojolearn.verify_commands.v1i14;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s7:comparei1;i1;.i21;s6:outputi2;i2;.i38;i1;."
 # verification.partitioned_program
-comptime _E531: StaticString = "i3756690939;s19:partitioned_programi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s7:comparei0;i0;i0;i2;i0;i4;d0;s0:i172;t3634;i166;i64;i153;i1;.i12;s6:outputi0;i0;i0;i2;i0;i4;d0;s0:i172;t3672;i166;i64;i153;i2;.."
-comptime _L531: StaticString = "i1516015617;s19:partitioned_programs32:verification.partitioned_programs28:mojolearn.verify_commands.v1i15;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s7:comparei1;i1;.i21;s6:outputi2;i2;.i38;i1;."
+comptime _E534: StaticString = "i3756690939;s19:partitioned_programi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s7:comparei0;i0;i0;i2;i0;i4;d0;s0:i172;t3634;i166;i64;i153;i1;.i12;s6:outputi0;i0;i0;i2;i0;i4;d0;s0:i172;t3672;i166;i64;i153;i2;.."
+comptime _L534: StaticString = "i1516015617;s19:partitioned_programs32:verification.partitioned_programs28:mojolearn.verify_commands.v1i15;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s7:comparei1;i1;.i21;s6:outputi2;i2;.i38;i1;."
 # verification.show_paths
-comptime _E532: StaticString = "i3756690939;s10:show_pathsi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:lanesi0;i0;i0;i2;i0;i4;d0;s0:i172;t3802;i166;i64;i101;i1;.i12;s3:outi0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i2;.i12;s8:from_doci0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i1;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
-comptime _L532: StaticString = "i1516015617;s10:show_pathss23:verification.show_pathss28:mojolearn.verify_commands.v1i19;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:lanesi1;i1;.i21;s3:outi2;i2;.i21;s8:from_doci3;i3;.i38;i1;."
+comptime _E535: StaticString = "i3756690939;s10:show_pathsi-1;i0;i13;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:lanesi0;i0;i0;i2;i0;i4;d0;s0:i172;t3802;i166;i64;i101;i1;.i12;s3:outi0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i2;.i12;s8:from_doci0;i0;i0;i2;i0;i4;d0;s0:i172;t1666;i166;i64;i153;i1;.i12;s7:as_jsoni1;i0;i0;i2;i0;i2;d0;s0:i172;t780;i4;i2;i5;i11;i165;i0;.."
+comptime _L535: StaticString = "i1516015617;s10:show_pathss23:verification.show_pathss28:mojolearn.verify_commands.v1i19;i0;i7;i13;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s5:lanesi1;i1;.i21;s3:outi2;i2;.i21;s8:from_doci3;i3;.i38;i1;."
 
 
 def function_schema_rows_front(index: Int, params: Bool) raises -> PackedText:
@@ -86,18 +86,6 @@ def function_schema_rows_front(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E91, _P0)
         return packed_text(_L91, _P0)
-    if index == 516:
-        if params:
-            return packed_text(_E516, _P0)
-        return packed_text(_L516, _P0)
-    if index == 517:
-        if params:
-            return packed_text(_E517, _P0)
-        return packed_text(_L517, _P0)
-    if index == 518:
-        if params:
-            return packed_text(_E518, _P0)
-        return packed_text(_L518, _P0)
     if index == 519:
         if params:
             return packed_text(_E519, _P0)
@@ -154,4 +142,16 @@ def function_schema_rows_front(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E532, _P0)
         return packed_text(_L532, _P0)
+    if index == 533:
+        if params:
+            return packed_text(_E533, _P0)
+        return packed_text(_L533, _P0)
+    if index == 534:
+        if params:
+            return packed_text(_E534, _P0)
+        return packed_text(_L534, _P0)
+    if index == 535:
+        if params:
+            return packed_text(_E535, _P0)
+        return packed_text(_L535, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the front rows (an internal error: the tables of this build disagree; please report it)")

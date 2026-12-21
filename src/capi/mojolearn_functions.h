@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 533
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 890713849076604068LL
+#define MOJOLEARN_FUNCTION_COUNT 536
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1039288235505977849LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -7037,6 +7037,34 @@
  *   output bins                 data   entry [...]
  *   output rows                 data   I64 [...]
  *   output values               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_LOGSUMEXP "special.logsumexp"
+/* special.logsumexp: Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   array  b                    weights    F32 [...] (optional)
+ *   value  axis                 union                  fit_data  default null
+ *   value  keepdims             truthy                 fit_data  default false
+ *   value  return_sign          truthy                 fit_data  default false
+ *   output res                  data   F32 [...]
+ *   output sgn                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_SOFTMAX "special.softmax"
+/* special.softmax: Compute the softmax function, exp(x) / sum(exp(x)) along the given axes, with the maximum subtracted first so large inputs do not overflow (scipy.special.softmax). The result sums to 1 along those axes. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: softmax([[1, 0.5, 0.2, 3], [1, -1, 7, 3], [2, 12, 13, 3]], axis=1)[0] is [0.105877, 0.0642177, 0.0475736, 0.782332].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [...]
+ *   value  axis                 union                  fit_data  default null
+ *   output s                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_LOG_SOFTMAX "special.log_softmax"
+/* special.log_softmax: Compute the logarithm of the softmax function, (x - max) - log(sum(exp(x - max))) along the given axes: more accurate than log(softmax(x)) where softmax saturates (scipy.special.log_softmax). Where the maximum is not finite the shift is 0, as SciPy's. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: log_softmax([1000.0, 1.0]) is [0.0, -999.0], where log(softmax(x)) gives [0, -inf].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [...]
+ *   value  axis                 union                  fit_data  default null
+ *   output s                    data   F32 [...]
  */
 
 #define MOJOLEARN_FN_MANNWHITNEYU "mannwhitneyu"

@@ -25,7 +25,7 @@ from core.function_schema_rows_evidence import function_schema_rows_evidence
 from core.function_schema_rows_formats import function_schema_rows_formats
 
 #: per function, the rows module that holds its rows: the byte "0" + the module's place in the imports above
-comptime _OWNERS: StaticString = "444::::::::::::::::::::::::::::::::::::::::::::::::::::::<<<::::::4444444433333;;;;;;;;;;000::::::4;;44444444449992111111999999999999999999::444444444444>9999999444444444444444444444476668888844444444444144::::::::::::::::::::>>>>>>>99999999999999999999911111111111111111111111111111111111111111111111111111111111111111111111111111111111=4499999999999999995555555555555555555555:::;:::::::::::::::::::::::1111111111114<;;;;;999999999999999999;4:::::::::::9999999999999999999999999999999999999>>>>>111111111::::::::9900000000000000000"
+comptime _OWNERS: StaticString = "444::::::::::::::::::::::::::::::::::::::::::::::::::::::<<<::::::4444444433333;;;;;;;;;;000::::::4;;44444444449992111111999999999999999999::444444444444>9999999444444444444444444444476668888844444444444144::::::::::::::::::::>>>>>>>99999999999999999999911111111111111111111111111111111111111111111111111111111111111111111111111111111111=4499999999999999995555555555555555555555:::;:::::::::::::::::::::::1111111111114<;;;;;999999999999999999;4:::::::::::9999999999999999999999999999999999999>>>>>999111111111::::::::9900000000000000000"
 
 
 def _owner_at(owners: StaticString, index: Int) -> Int:
@@ -36,7 +36,7 @@ def _owner_at(owners: StaticString, index: Int) -> Int:
 def function_schema_row(index: Int, params: Bool) raises -> PackedText:
     """Function `index`'s packed params row (`params`) or layout row, and its pool. Twice per function per
     process per library, at its plan's build (core/function_route.mojo keeps the plan)."""
-    if index < 0 or index >= 533:
+    if index < 0 or index >= 536:
         raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
     var owner = _owner_at(_OWNERS, index)
     if owner == 0:

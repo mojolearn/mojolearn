@@ -53,6 +53,7 @@ from core.lse_fn_run import (
 
 comptime LSE_FN_ABI = "mojolearn.special.lse.v1"
 comptime LSE_FN_OPERATION_COUNT = 3
+comptime LSE_FN_OPERATIONS = "0 logsumexp -;1 softmax -;2 log_softmax -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime LSE_FN_ADDRESSES = 3
 comptime LSE_FN_INTS = 23
 comptime LSE_FN_FLOATS = 1

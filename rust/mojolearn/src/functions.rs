@@ -34066,6 +34066,149 @@ pub mod signal {
 
 }
 
+/// The public module `special`.
+pub mod special {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
+    ///
+    /// Its outputs: `res` (data), `sgn` (data). Optional arguments through [`Logsumexp`].
+    pub fn logsumexp<'a>(a: impl Into<ArrayRef<'a>>) -> Logsumexp<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Logsumexp { call }
+    }
+
+    /// The call of [`logsumexp`]: its optional arguments, then [`Logsumexp::call`].
+    #[must_use]
+    pub struct Logsumexp<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Logsumexp<'a> {
+        /// Axis or axes over which the sum is taken. None (the default) sums every element; negative axes count from the end (default `None`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// the array `b` (F32).
+        pub fn b(mut self, b: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"b", b.into());
+            self
+        }
+
+        /// If True, the reduced axes are left in the result with length one, so the result broadcasts against a (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// If True, return (res, sgn): res the log of the absolute value of the sum, sgn its sign (+1, 0 or -1). If False, a negative sum gives NaN (default `False`).
+        pub fn return_sign(mut self, return_sign: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_sign", Value::Bool(return_sign));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LOGSUMEXP)
+        }
+    }
+
+    static F_LOGSUMEXP: FunctionCell = FunctionCell::new(c"special.logsumexp");
+
+    /// Compute the softmax function, exp(x) / sum(exp(x)) along the given axes, with the maximum subtracted first so large inputs do not overflow (scipy.special.softmax). The result sums to 1 along those axes. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: softmax([[1, 0.5, 0.2, 3], [1, -1, 7, 3], [2, 12, 13, 3]], axis=1)[0] is [0.105877, 0.0642177, 0.0475736, 0.782332].
+    ///
+    /// Its outputs: `s` (data). Optional arguments through [`Softmax`].
+    pub fn softmax<'a>(x: impl Into<ArrayRef<'a>>) -> Softmax<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        Softmax { call }
+    }
+
+    /// The call of [`softmax`]: its optional arguments, then [`Softmax::call`].
+    #[must_use]
+    pub struct Softmax<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Softmax<'a> {
+        /// Axis or axes to compute values along. None (the default) computes the softmax over the entire array (default `None`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SOFTMAX)
+        }
+    }
+
+    static F_SOFTMAX: FunctionCell = FunctionCell::new(c"special.softmax");
+
+    /// Compute the logarithm of the softmax function, (x - max) - log(sum(exp(x - max))) along the given axes: more accurate than log(softmax(x)) where softmax saturates (scipy.special.log_softmax). Where the maximum is not finite the shift is 0, as SciPy's. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: log_softmax([1000.0, 1.0]) is [0.0, -999.0], where log(softmax(x)) gives [0, -inf].
+    ///
+    /// Its outputs: `s` (data). Optional arguments through [`LogSoftmax`].
+    pub fn log_softmax<'a>(x: impl Into<ArrayRef<'a>>) -> LogSoftmax<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        LogSoftmax { call }
+    }
+
+    /// The call of [`log_softmax`]: its optional arguments, then [`LogSoftmax::call`].
+    #[must_use]
+    pub struct LogSoftmax<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LogSoftmax<'a> {
+        /// Axis or axes to compute values along. None (the default) computes over the entire array (default `None`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LOG_SOFTMAX)
+        }
+    }
+
+    static F_LOG_SOFTMAX: FunctionCell = FunctionCell::new(c"special.log_softmax");
+
+}
+
 
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; runtime.rs verify_columns)
 

@@ -30,7 +30,7 @@ from core.split_unit_names import (
 )
 
 #: per function, its owner: the byte "0" (the front) or "0" + the unit's place below
-comptime _OWNERS: StaticString = "444::::::::::::::::::::::::::::::::::::::::::::::::::::::<<<::::::4444444433333;;;;;;;;;;000::::::4;;44444444449992111111999999999999999999::444444444444>9999999444444444444444444444476668888844444444444144::::::::::::::::::::>>>>>>>99999999999999999999911111111111111111111111111111111111111111111111111111111111111111111111111111111111=4499999999999999995555555555555555555555:::;:::::::::::::::::::::::1111111111114<;;;;;999999999999999999;4:::::::::::9999999999999999999999999999999999999>>>>>111111111::::::::9900000000000000000"
+comptime _OWNERS: StaticString = "444::::::::::::::::::::::::::::::::::::::::::::::::::::::<<<::::::4444444433333;;;;;;;;;;000::::::4;;44444444449992111111999999999999999999::444444444444>9999999444444444444444444444476668888844444444444144::::::::::::::::::::>>>>>>>99999999999999999999911111111111111111111111111111111111111111111111111111111111111111111111111111111111=4499999999999999995555555555555555555555:::;:::::::::::::::::::::::1111111111114<;;;;;999999999999999999;4:::::::::::9999999999999999999999999999999999999>>>>>999111111111::::::::9900000000000000000"
 
 
 def _owner_at(owners: StaticString, index: Int) -> Int:
@@ -56,7 +56,7 @@ def _ask(unit: Int, index: Int, params: Bool) raises -> PackedText:
 def function_schema_row(index: Int, params: Bool) raises -> PackedText:
     """Function `index`'s packed params row (`params`) or layout row, and its pool, from the unit that owns
     it. Twice per function per process per library, at its plan's build."""
-    if index < 0 or index >= 533:
+    if index < 0 or index >= 536:
         raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
     var owner = _owner_at(_OWNERS, index)
     if owner == 0:

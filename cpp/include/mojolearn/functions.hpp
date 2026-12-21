@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(890713849076604068LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1039288235505977849LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -12623,6 +12623,74 @@ inline Outputs long_frame(const Input &values_, const Input &bins, const Keyword
 
 } // namespace single_cell
 } // namespace adapters
+
+namespace special {
+
+/// The parameters of logsumexp (Python's names); a field left unset is not sent: the core's default applies.
+struct logsumexp_params {
+    std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes over which the sum is taken. None (the default) sums every element; negative axes count from the end.
+    std::optional<Value> keepdims;  ///< bool, default False: If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
+    std::optional<Value> return_sign;  ///< bool, default False: If True, return (res, sgn): res the log of the absolute value of the sum, sgn its sign (+1, 0 or -1). If False, a negative sum gives NaN.
+    detail::Pack pack() const { return detail::pack_fields<logsumexp_params>(*this, false, {{"axis", &logsumexp_params::axis}, {"keepdims", &logsumexp_params::keepdims}, {"return_sign", &logsumexp_params::return_sign}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
+/// Python: logsumexp(a, axis=None, b=None, keepdims=False, return_sign=False). Returns the outputs by name: res (data), sgn (data, when given).
+inline Outputs logsumexp(const Input &a, const Input &b = Input(), const logsumexp_params &params = logsumexp_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("special.logsumexp");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace special
+
+namespace special {
+
+/// The parameters of softmax (Python's names); a field left unset is not sent: the core's default applies.
+struct softmax_params {
+    std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes to compute values along. None (the default) computes the softmax over the entire array.
+    detail::Pack pack() const { return detail::pack_fields<softmax_params>(*this, false, {{"axis", &softmax_params::axis}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the softmax function, exp(x) / sum(exp(x)) along the given axes, with the maximum subtracted first so large inputs do not overflow (scipy.special.softmax). The result sums to 1 along those axes. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: softmax([[1, 0.5, 0.2, 3], [1, -1, 7, 3], [2, 12, 13, 3]], axis=1)[0] is [0.105877, 0.0642177, 0.0475736, 0.782332].
+/// Python: softmax(x, axis=None). Returns the array s (F32 [...]).
+inline AnyArray softmax(const Input &x, const softmax_params &params = softmax_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("special.softmax");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace special
+
+namespace special {
+
+/// The parameters of log_softmax (Python's names); a field left unset is not sent: the core's default applies.
+struct log_softmax_params {
+    std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes to compute values along. None (the default) computes over the entire array.
+    detail::Pack pack() const { return detail::pack_fields<log_softmax_params>(*this, false, {{"axis", &log_softmax_params::axis}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the logarithm of the softmax function, (x - max) - log(sum(exp(x - max))) along the given axes: more accurate than log(softmax(x)) where softmax saturates (scipy.special.log_softmax). Where the maximum is not finite the shift is 0, as SciPy's. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: log_softmax([1000.0, 1.0]) is [0.0, -999.0], where log(softmax(x)) gives [0, -inf].
+/// Python: log_softmax(x, axis=None). Returns the array s (F32 [...]).
+inline AnyArray log_softmax(const Input &x, const log_softmax_params &params = log_softmax_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("special.log_softmax");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace special
 
 
 /// The parameters of mannwhitneyu (Python's names); a field left unset is not sent: the core's default applies.
