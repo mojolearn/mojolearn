@@ -101,7 +101,7 @@ def _kmeans_files() raises:
     require(cut.byte_length() > 0, "a KMeans file cut in half was loaded")
 
 
-def _forest_refusal(warm: Bool, verbose: Bool) -> String:
+def _forest_refusal(warm: Bool, verbose: Int) -> String:
     try:
         var f = IsolationForest(n_estimators=10, random_state=Optional[Int](0), warm_start=warm, verbose=verbose)
         f.fit(_six(), 6, 2)
@@ -111,8 +111,8 @@ def _forest_refusal(warm: Bool, verbose: Bool) -> String:
 
 
 def _iforest() raises:
-    expect_words(_forest_refusal(True, False), "NotImplementedError", "IsolationForest(warm_start=True)")
-    expect_words(_forest_refusal(False, True), "NotImplementedError", "IsolationForest(verbose=True)")
+    expect_words(_forest_refusal(True, 0), "NotImplementedError", "IsolationForest(warm_start=True)")
+    expect_words(_forest_refusal(False, 1), "NotImplementedError", "IsolationForest(verbose=1)")
     var a = IsolationForest(n_estimators=10, random_state=Optional[Int](0))
     var joined = a.fit_predict(_six(), 6, 2)
     var b = IsolationForest(n_estimators=10, random_state=Optional[Int](0))
