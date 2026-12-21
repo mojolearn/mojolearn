@@ -215,6 +215,8 @@ Hoisted once per call: gamma consts per shape element, Poisson consts per lam el
 
 The library sites that drew these distributions with private copies now call the bodies above:
 `autograd/special_fn.mojo` spf_gamma_draw and spf_poisson_draw (scVI's predictive counts), `x_decomp/cells.mojo`
-gamma_cell (LatentDirichletAllocation's random start), `seqmc/hmm_em.mojo` _dirichlet_draw (the HMM's random start).
+gamma_cell (LatentDirichletAllocation's random start), `seqmc/hmm_em.mojo` _dirichlet_draw (the HMM's random start),
+`mcrisk/sampling.mojo` mc_gamma (the Monte Carlo Student t scenarios and the copulas' mixing draws: gamma draw 0 of
+the (seed, purpose, unit) stream; folded by audit w530-t18a, its callers' own draws start at index 1024).
 Kept, a different operation: `gbdt/gpu_util/kernel/random_gen.mojo` next_poisson_f (CatBoost's own Poisson bootstrap
 on its multiply-with-carry stream, Gaussian above 20). The per-site record is in the lane's evidence file.
