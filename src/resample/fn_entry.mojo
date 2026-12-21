@@ -292,8 +292,8 @@ def _stack_pairs(xs: Int, ys: Int, n: Int, mut xy: List[Float32]):
 
     def rows(unit: Int) {imm chunk, imm n, imm xp, imm yp, imm dp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's pairs: two words a pair
-            dp[2 * i] = xp[i]
-            dp[2 * i + 1] = yp[i]
+            dp.unsafe_store(2 * i, xp[i])
+            dp.unsafe_store(2 * i + 1, yp[i])
 
     host_parallelize(rows, units)
     _ = len(xy)  # written through `dp` above
