@@ -44,14 +44,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   values where the float32 log-gamma gave NaN.
 - **The distribution tails.** `special.betainc`, `betaincc`, `betaincinv`, `betainccinv`, `gammainc`, `gammaincc`,
   `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`, `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`,
-  `gdtrc` and `log_ndtr`, with SciPy's names and the
-  same ufunc form, and the distribution methods `cdf`, `sf`, `ppf`, `isf`, `pdf` and `logpdf` of `stats.norm`,
-  `stats.t`, `stats.chi2`, `stats.f`, `stats.beta` and `stats.gamma` with `loc` and `scale`
+  `gdtrc` and `log_ndtr`, with SciPy's names and the same ufunc form, and the distribution methods `cdf`, `sf`,
+  `ppf`, `isf`, `pdf` and `logpdf` of `stats.norm`, `stats.t`, `stats.chi2`, `stats.f`, `stats.beta` and
+  `stats.gamma` with SciPy's arguments in SciPy's order, `loc` and `scale`
   ([Distribution functions](docs-site/user_guide/distributions.md)). They are the same code as every p-value the
   statistical tests, feature selection, the scorecard and the survival models report, so a test's p-value and the
-  tail of its statistic agree to the last bit. The incomplete gamma and beta now keep their digits for large shapes
-  (thousands of degrees of freedom and more), and complements and upper inverses are computed directly instead of
-  as one minus the other: p-values change in their last bits, on every device together, and small ones by more.
+  tail of its statistic agree to the last bit. The incomplete gamma uses Temme's uniform asymptotic expansion near
+  its mean for shapes above 20, as SciPy does, so chi-square and gamma tails keep their digits at any number of
+  degrees of freedom (`gammaincc(1e10, 1e10)` is right to the last digit); complements and upper inverses are computed
+  directly instead of as one minus the other: p-values change in their last bits, on every device together, and
+  small ones by more. A float32 call computes in float64 and rounds once.
+- **One dtype rule and one `device` keyword for `special`.** Every `special` function combines dtypes as NumPy 2
+  does: a Python number does not widen a float32 array (`special.stdtr(10, t32)` is float32). Every `special`
+  function takes `device=`, as `linalg` and `fft` functions do.
 
 ### Linear algebra
 
