@@ -16,7 +16,7 @@ index 09667c725..0924ca2bd 100644
 --- a/x_ann/ivf_pq_device.mojo
 +++ b/x_ann/ivf_pq_device.mojo
 @@ -96,7 +96,7 @@ def assign_staged_kernel(
-             acc = ftz(identical_mul_add(diff, diff, acc))
+                 acc, rv[u], tile[c * pl + u])
          if c == 0:
              bd = acc
 -        elif acc < bd:

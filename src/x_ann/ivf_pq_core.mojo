@@ -40,6 +40,7 @@ THE FIXED-ORDER DESIGN vs cuVS's NONDETERMINISM
 
 from std.memory import bitcast
 from checks.numerics import ftz, identical_mul_add, identical_div
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
@@ -79,8 +80,8 @@ def pq_subdist(a: F32P, a_off: Int, b: F32P, b_off: Int, pq_len: Int) -> Float32
     (DEVIATION 5800)."""
     var acc = Float32(0.0)
     for t in range(pq_len):
-        var diff = ftz(ftz(a.unsafe_load(a_off + t)) - ftz(b.unsafe_load(b_off + t)))
-        acc = ftz(identical_mul_add(diff, diff, acc))
+        acc = l2_unexp_core(  # the one distance body (distance_cells.mojo; audit w530-t3a)
+            acc, ftz(a.unsafe_load(a_off + t)), ftz(b.unsafe_load(b_off + t)))
     return acc
 
 
@@ -106,8 +107,8 @@ def pq_assign_cell(
 def pq_coarse_dist(q: F32P, q_off: Int, centers: F32P, l: Int, dim: Int) -> Float32:
     var acc = Float32(0.0)
     for c in range(dim):
-        var diff = ftz(ftz(q.unsafe_load(q_off + c)) - ftz(centers.unsafe_load(l * dim + c)))
-        acc = ftz(identical_mul_add(diff, diff, acc))
+        acc = l2_unexp_core(  # the one distance body (audit w530-t3a)
+            acc, ftz(q.unsafe_load(q_off + c)), ftz(centers.unsafe_load(l * dim + c)))
     return acc
 
 
@@ -160,8 +161,8 @@ def pq_lut_entry(
         var qr = Float32(0.0)
         if c < dim:
             qr = ftz(ftz(q.unsafe_load(q_off + c)) - ftz(centers.unsafe_load(l * dim + c)))
-        var diff = ftz(qr - ftz(cb.unsafe_load(base + t)))
-        acc = ftz(identical_mul_add(diff, diff, acc))
+        acc = l2_unexp_core(  # the one distance body (audit w530-t3a)
+            acc, qr, ftz(cb.unsafe_load(base + t)))
     return acc
 
 

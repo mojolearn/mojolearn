@@ -31,6 +31,7 @@ from ivf.estimator import ivf_flat_build_host, ivf_flat_build_resident_host
 from ivf.impl.neighbors.ivf_flat.ivf_flat_build import IvfFlatBuildDevice, ivf_trainset_rows
 from ivf.impl.neighbors.ivf_flat.ivf_flat_index import ivf_explicit_train_rows, ivf_explicit_train_stride
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add, identical_sqrt
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from x_ann.io import upload_f32, upload_i32, download_f32, download_i32, enqueue_query_status
 from x_ann.io import upload_f32_ptr, upload_i32_ptr, download_f32_into, download_i32_into
 from x_ann.refine_core import refine_cell
@@ -118,8 +119,8 @@ def assign_staged_kernel(
     for c in range(nc):
         var acc = Float32(0.0)
         for u in range(pl):
-            var diff = ftz(rv[u] - tile[c * pl + u])
-            acc = ftz(identical_mul_add(diff, diff, acc))
+            acc = l2_unexp_core(  # the one distance body (distance_cells.mojo; audit w530-t3a)
+                acc, rv[u], tile[c * pl + u])
         if c == 0:
             bd = acc
         elif acc < bd:

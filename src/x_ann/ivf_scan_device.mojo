@@ -38,6 +38,7 @@ from x_ann.ivf_pq_core import (
 from x_ann.ivf_sq_core import sq_candidate_dist
 from x_ann.ivf_rabitq_core import rq_candidate_est, rq_est_tail, rq_rotate
 from checks.numerics import ftz_nonneg
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from x_ann.stage_timer import AnnStages
 from checks.kernel_matrix import lib_smem_page_fits_for, TARGET_COLUMN
 
@@ -138,8 +139,8 @@ def coarse_tiled_kernel(c_: Int32, q0_: Int32, queries: F32P, dim_: Int32, cente
             comptime for i in range(CT_R):
                 comptime for jj in range(CT_R):
                     # pq_coarse_dist: ftz(ftz(q) - ftz(center)), then the fold
-                    var diff = ftz(qv[i] - cv[jj])
-                    acc[i * CT_R + jj] = ftz(identical_mul_add(diff, diff, acc[i * CT_R + jj]))
+                    acc[i * CT_R + jj] = l2_unexp_core(  # the one distance body (audit w530-t3a)
+                        acc[i * CT_R + jj], qv[i], cv[jj])
         barrier()
         f0 += CT_FC
     comptime for i in range(CT_R):
@@ -388,8 +389,8 @@ def sq_score_kernel(
             var acc = Float32(0.0)
             for c in range(d):
                 var dec = ftz(identical_mul_add(Float32(Int(codes.unsafe_load(slot * d + c))), dl[c], vm[c]))
-                var diff = ftz(qr[c] - dec)
-                acc = ftz_nonneg(identical_mul_add(diff, diff, acc))
+                acc = l2_unexp_core[NONNEG=True](  # the one distance body (audit w530-t3a)
+                    acc, qr[c], dec)
             cand.unsafe_store(base + slot, acc)
         else:
             cand.unsafe_store(base + slot, sq_candidate_dist(queries, q_off, centers, l, d, codes, slot, vmin, delta))
@@ -689,8 +690,8 @@ def pq_score_tiled_kernel(
             var cbase = (j * nc + code) * pl
             var acc = Float32(0.0)
             for u in range(pl):
-                var diff = ftz(qr[j * pl + u] - ftz(cb.unsafe_load(cbase + u)))
-                acc = ftz(identical_mul_add(diff, diff, acc))
+                acc = l2_unexp_core(  # the one distance body (audit w530-t3a)
+                    acc, qr[j * pl + u], ftz(cb.unsafe_load(cbase + u)))
             lut[e] = acc
         barrier()
         for slot in range(start + t, stop, STPB):
@@ -812,8 +813,8 @@ def pq_scan_fused_kernel(
                     var cbase = (j * nc + code) * pl
                     var acc = Float32(0.0)
                     for u in range(pl):
-                        var diff = ftz(qr[j * pl + u] - ftz(cb.unsafe_load(cbase + u)))
-                        acc = ftz(identical_mul_add(diff, diff, acc))
+                        acc = l2_unexp_core(  # the one distance body (audit w530-t3a)
+                            acc, qr[j * pl + u], ftz(cb.unsafe_load(cbase + u)))
                     lut[e] = acc
                 barrier()
                 for r in range(PQ_FUSED_R):

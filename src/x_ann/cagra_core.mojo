@@ -31,7 +31,8 @@ THE FIXED-ORDER DESIGN vs cuVS's NONDETERMINISM
     entries, a fixed maximum of iterations.
 """
 
-from checks.numerics import ftz, identical_mul_add
+from checks.numerics import ftz
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from x_ann.fast_env import CAGRA_FAST_SEED_WORK
 
 
@@ -91,8 +92,8 @@ def cg_seed_node(t: Int, n: Int, n_seeds: Int, rs: Int) -> Int:
 def cg_dist(q: F32P, q_off: Int, x: F32P, v: Int, d: Int) -> Float32:
     var acc = Float32(0.0)
     for c in range(d):
-        var diff = ftz(ftz(q.unsafe_load(q_off + c)) - ftz(x.unsafe_load(v * d + c)))
-        acc = ftz(identical_mul_add(diff, diff, acc))
+        acc = l2_unexp_core(  # the one distance body (distance_cells.mojo; audit w530-t3a)
+            acc, ftz(q.unsafe_load(q_off + c)), ftz(x.unsafe_load(v * d + c)))
     return acc
 
 

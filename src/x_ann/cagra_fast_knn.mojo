@@ -40,7 +40,7 @@ from x_ann.tsne_core import F32P, I32P, ts_knn_beats, ts_knn_offer
 from x_ann.io import download_i32
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from checks.numerics import ftz, identical_mul_add, identical_div, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from checks.numerics import ftz_nonneg
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 
 #: lane sc-ann-1 (2026-11-28): the `identical` IVF graph. Under IDENTICAL every
 #: distance IVFG forms (the k-means assignment, the centroid probe lists and
@@ -146,8 +146,8 @@ def _dt_tile[
                         comptime if IVFG_IDN:
                             # the exact graph's cell chain; a padded feature
                             # (both staged +0) is fma(+0, +0, acc) = acc
-                            var dfi = ftz(av[r] - bv[c])
-                            acc[r * DT_RJ + c] = ftz_nonneg(identical_mul_add(dfi, dfi, acc[r * DT_RJ + c]))
+                            acc[r * DT_RJ + c] = l2_unexp_core[NONNEG=True](  # the one distance body (audit w530-t3a)
+                                acc[r * DT_RJ + c], av[r], bv[c])
                         else:
                             var df = av[r] - bv[c]
                             acc[r * DT_RJ + c] = df * df + acc[r * DT_RJ + c]
