@@ -1824,8 +1824,9 @@ struct Tape(Movable):
         # the GEMM's strides (no copy, the dense form's k order and words); resolved once per call
         var w_in = w.cols if weight_out_in else w.rows
         if a.cols != w_in:
-            raise Error("linear: input columns must equal weight columns (the weight is (outputs, inputs))"
-                        if weight_out_in else "linear: input columns must equal weight rows")
+            if weight_out_in:
+                raise Error("linear: input columns must equal weight columns (the weight is (outputs, inputs))")
+            raise Error("linear: input columns must equal weight rows")
         var act = _linear_act(activation)
         if divisor < 0 or (l2 != 0 and not (divisor > 0)):
             raise Error("linear: divisor must be positive when l2 is set, and never negative")
