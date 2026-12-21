@@ -92,6 +92,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Attention and resizing as in torch.** `multi_head_attention` takes an `attn_mask`, `is_causal` and `key_lengths` together
   and cross-attention with its own key and value sizes; `interpolate` has every mode of torch's, 'nearest' of (N, C, D, H, W)
   included; `pad` has 'circular'.
+- **The Kalman filters' intermediate results.** `KalmanFilter.filter`, `ExtendedKalmanFilter.filter` and
+  `UnscentedKalmanFilter.filter` take `return_innovations`, `return_gain`, `return_loglik_terms` and `return_predicted`
+  and then also return statsmodels' `forecasts_error`, `forecasts_error_cov`, `kalman_gain`, `predicted_state`,
+  `predicted_state_cov` and `llf_obs`, with the same bits on every device. `UnobservedComponents.fit` takes the same
+  keywords and `return_smoothed_disturbance`, and its results then hold those, `resid` and
+  `smoothed_state_disturbance`. A call that asks for none of them does no more work than before.
 
 ### Reproducible randomness
 
