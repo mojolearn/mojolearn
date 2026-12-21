@@ -101,8 +101,12 @@ from checks.numerics import ftz, identical_sqrt
 # Linf = 7, LpUnexpanded = 9). Every use in this lane was BY NAME -- the
 # oracle, the nine gates, `metric_from_name`, `metric_name`, the trace
 # header, which records the metric's NAME -- so no gate and no identity
-# card moves. The names are re-exported below so no import in this lane
-# changes either.
+# card moves. The DIST_* names are imported below for this lane's kernel and
+# its importers. The three cores are distance_cells.mojo's (the one pairwise
+# distance body, lane w530-t3), imported from there for this file's kernel
+# only: lane w530-t4 removed their re-export through this file and
+# neighbors' distance_ops.mojo (a second name for the body; the importers
+# import distance_cells.mojo).
 # ===========================================================================
 
 from neighbors.impl.distance.detail.distance_ops import (
@@ -112,10 +116,8 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_L2_SQRT_UNEXPANDED,
     DIST_LINF,
     DIST_LP_UNEXPANDED,
-    l1_core,
-    l2_unexp_core,
-    linf_core,
 )
+from neighbors.impl.distance.detail.distance_cells import l1_core, l2_unexp_core, linf_core
 
 #: SCHEDULING: one thread owns one cell; the block width moves no bit.
 comptime PAIRWISE_ELEM_TPB = 256
