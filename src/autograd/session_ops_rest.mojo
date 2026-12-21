@@ -51,9 +51,8 @@ from autograd.import_api import imp_unary, imp_binary
 from autograd.import_ops import IMP_MISH, IMP_PRELU
 from autograd.nn_attention import nn_mha_core, nn_pos_enc_forward, NN_MHA_BIAS, NN_MHA_CAUSAL, NN_MHA_KEY_PADDING, NN_PE_MAX_LEN
 from autograd.losses import smooth_l1, kl_div, binary_cross_entropy_with_logits, REDUCTION_NONE
-from autograd.session_loss_options import (
-    SLO_NO_IGNORE, slo_class_loss, slo_leading_shape, slo_kl_div_log_target, slo_bce_with_logits, slo_codes_ids,
-)
+from autograd.session_loss_options import slo_kl_div_log_target, slo_bce_with_logits
+from autograd.ce_classes_body import SLO_NO_IGNORE, slo_class_loss, slo_leading_shape, slo_codes_ids
 from autograd.rankn_api import rn_as_shape
 from autograd.nn_ctc import ctc_loss, ctc_pack_targets, ctc_refuse_rows
 from autograd.nn_ctc_ops import CTC_LABELS

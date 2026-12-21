@@ -20,7 +20,7 @@ its own). Every row ignored: 'mean' is NaN, as torch. Serial by nature: the call
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_ONE_HOT, dummy_ptr
 from autograd.tape import Tape, Tensor
-from autograd.session_loss_options import slo_cross_entropy_classes
+from autograd.ce_classes_body import slo_cross_entropy_classes
 from checks.numerics import identical_div
 
 #: autograd/losses.mojo REDUCTION_MEAN / _SUM / _NONE
