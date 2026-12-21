@@ -23,17 +23,19 @@
       "refusal": {"text": "TypeError: '<' not supported between instances of 'NoneType' and 'float'"}}
    ]},
   {"name": "w550_generic_all_without_k_best",
-   "fixture": "GenericUnivariateSelect(mode='fpr', param='all'): 'all' is a k_best count only, refused at the fit naming the mode that reads it",
+   "fixture": "GenericUnivariateSelect(mode='fpr', param='all'): the fit succeeds as scikit-learn's does; SelectFpr's mask `pvalues_ < 'all'` raises NumPy's words where it is read, at transform",
    "estimator": "GenericUnivariateSelect", "construct": [{"param": "mode", "kind": "str", "value": "fpr"}, {"param": "param", "kind": "str", "value": "all"}],
    "calls": [
-     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}],
-      "refusal": {"text": "TypeError: GenericUnivariateSelect param='all' is read by mode='k_best' only; give the mode's number (a percentile or an alpha)"}}
+     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}],
+      "refusal": {"text": "TypeError: ufunc 'less' did not contain a loop with signature matching types (<class 'numpy.dtypes.Float64DType'>, <class 'numpy.dtypes.StrDType'>) -> None"}}
    ]},
   {"name": "w550_generic_k_best_float_param",
-   "fixture": "GenericUnivariateSelect(mode='k_best', param=1.5): scikit-learn's k_best slices an index array by the param, which refuses a non-integer in these words",
+   "fixture": "GenericUnivariateSelect(mode='k_best', param=1.5): the fit succeeds as scikit-learn's does; its k_best mask slices an index array by the param, which refuses a non-integer in these words where it is read, at transform",
    "estimator": "GenericUnivariateSelect", "construct": [{"param": "mode", "kind": "str", "value": "k_best"}, {"param": "param", "kind": "float", "value": 1.5}],
    "calls": [
-     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}],
+     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}],
       "refusal": {"text": "TypeError: slice indices must be integers or None or have an __index__ method"}}
    ]},
   {"name": "w550_select_percentile_out_of_range",

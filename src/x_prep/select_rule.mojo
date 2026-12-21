@@ -39,6 +39,7 @@ support mask the transform then reads (the device's top-k mask is read back the 
 from std.memory import bitcast
 from checks.numerics import identical_mul64, identical_pow64
 from core.host_sort64 import host_sort_ids64
+from core.d64_words import dsqrt64  # lane w550-a2a: norm_order 2's square root
 from x_prep.common import FP
 from x_prep.order_quantile import order_quantile, ORDER_LINEAR
 from x_prep.prims import order_median
@@ -191,6 +192,13 @@ def select_importance_norm(words: List[Float32], rows: Int, m: Int, norm_order: 
         elif norm_order == 1.0:
             for r in range(rows):  # small-loop(the block's rows)
                 acc += abs(Float64(words[r * m + c]))
+        elif norm_order == 2.0:
+            # numpy's ord=2 along an axis: sqrt(add.reduce(x * x)) (lane w550-a2a): pinned squares summed over the
+            # rows in order, then the owned float64 square root (core/d64_words.mojo `dsqrt64`)
+            for r in range(rows):  # small-loop(the block's rows)
+                var v = Float64(words[r * m + c])
+                acc += identical_mul64(v, v)
+            acc = dsqrt64(acc)
         else:
             for r in range(rows):  # small-loop(the block's rows)
                 acc += identical_pow64(abs(Float64(words[r * m + c])), norm_order)

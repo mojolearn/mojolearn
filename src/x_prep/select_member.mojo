@@ -695,15 +695,8 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
     var k = _k_of(slot[].words)
     var keep_all = slot[].words[5] != 0.0
     var mode = _mode(slot[].words)
-    if slot[].kind() == SELECT_KIND_GENERIC:
-        # lane w550-a2: GenericUnivariateSelect hands its param to the selector of its mode (scikit-learn's
-        # `_make_selector`): 'all' is read by mode 'k_best' only, and k_best's k slices an index array, so it is an
-        # integer (scikit-learn's argsort slice refuses another number in these words)
-        if keep_all and mode != SELECT_MODE_K_BEST:
-            raise Error("TypeError: GenericUnivariateSelect param='all' is read by mode='k_best' only; give the mode's "
-                        + "number (a percentile or an alpha)")
-        if mode == SELECT_MODE_K_BEST and not keep_all and slot[].words[_W_PARAM] != Float64(k):
-            raise Error("TypeError: slice indices must be integers or None or have an __index__ method")
+    # (lane w550-a2a: GenericUnivariateSelect's param='all' under a mode other than 'k_best', and a non-integer k_best
+    # param, fit as scikit-learn's do and raise where the mask is read: `_late_refusal`)
     # The door's order (`prep_encode_native_door` SelectKBest fit): the scores
     # run first, then chi2's non-negative check, then the k range refusal.
     # (lane w550-a2: only the top-k rule has a k range; the other modes' parameters are their schema rows' ranges)
@@ -778,11 +771,29 @@ def _late_refusal(slot: _Slot) -> String:
     if not select_kind_univariate(slot[].kind()) or Int(slot[].words[0]) == SELECT_KIND_KBEST:
         return String("")
     var mode = _mode(slot[].words)
+    # GenericUnivariateSelect's param handed to its mode's selector (`_make_selector`): 'all' (word 5) is a number only
+    # to SelectKBest, and k_best slices an index array by it; scikit-learn's fit takes both, its mask's read raises
+    var generic_all = Int(slot[].words[0]) == SELECT_KIND_GENERIC and slot[].words[5] != 0.0
+    if Int(slot[].words[0]) == SELECT_KIND_GENERIC and mode == SELECT_MODE_K_BEST:
+        if not generic_all and slot[].words[_W_PARAM] != Float64(Int(slot[].words[_W_PARAM])):
+            return String("TypeError: slice indices must be integers or None or have an __index__ method")
+        return String("")
+    if generic_all and mode == SELECT_MODE_PERCENTILE:
+        return String("TypeError: unsupported operand type(s) for -: 'int' and 'str'")  # np.percentile(s, 100 - 'all')
     if mode != SELECT_MODE_FPR and mode != SELECT_MODE_FDR and mode != SELECT_MODE_FWE:
         return String("")
     if len(slot[].pvalues) > 0 and len(slot[].pvalues) == len(slot[].variances):  # the d scores' p-values kept
-        return String("")
+        if not generic_all:
+            return String("")
+        if mode == SELECT_MODE_FPR:  # pvalues_ < 'all'
+            return String("TypeError: ufunc 'less' did not contain a loop with signature matching types (<class "
+                          + "'numpy.dtypes.Float64DType'>, <class 'numpy.dtypes.StrDType'>) -> None")
+        if mode == SELECT_MODE_FDR:  # float(self.alpha)
+            return String("ValueError: could not convert string to float: 'all'")
+        return String("TypeError: unsupported operand type(s) for /: 'str' and 'int'")  # self.alpha / len(pvalues_)
     if mode == SELECT_MODE_FPR:
+        if generic_all:
+            return String("TypeError: '<' not supported between instances of 'NoneType' and 'str'")
         return String("TypeError: '<' not supported between instances of 'NoneType' and 'float'")
     return String("TypeError: object of type 'NoneType' has no len()")
 
