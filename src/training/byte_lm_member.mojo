@@ -914,13 +914,28 @@ def _ids_into(x: MemberMatrix, rows: Int, cols: Int, mut dst: List[Int32]) -> Bo
                             _I32P(unsafe_from_address=Int(dst.unsafe_ptr())))
 
 
-def _train_ids(x: MemberMatrix, steps_call: Bool, shape: ByteShape, mut scratch: List[Int32]) raises -> Tuple[Int, Int]:
-    """The door's `_ids` / `_ids_steps`: int32 ids of exactly (batch, length + 1), or (n_steps, batch, length + 1)
+def _devices_rows_words(shards: Int, batch: Int) -> String:
+    """The devices' part of an ids refusal (built only when refusing): a step's rows and each shard's."""
+    if shards <= 0:
+        return String("")
+    return (String(": with devices a step holds logical_shards (") + String(shards) + ") * batch (" + String(batch)
+            + ") rows, shard k the rows k * batch to (k + 1) * batch")
+
+
+def _train_ids(x: MemberMatrix, steps_call: Bool, shape: ByteShape, mut scratch: List[Int32],
+               shards: Int) raises -> Tuple[Int, Int]:
+    """The door's `_ids` / `_ids_steps`: int32 ids of exactly (rows, length + 1), or (n_steps, rows, length + 1)
     for train_steps; refused in its words. Dense int32 ids are read IN PLACE (the door copies them; the core reads
-    them during the call only); any other layout is copied once into the cell's scratch. Returns (address, n_steps)."""
+    them during the call only); any other layout is copied once into the cell's scratch. Returns (address, n_steps).
+    `rows` is the model's batch, or logical_shards * batch for a trainer made with devices (`shards` > 0; 0 without),
+    whose refusal says so (audit w540-p4a: the ONE ids admission of both; the lane's `_parallel_ids` was a second copy
+    of this body; one multiply more per call). A
+    strided, Fortran-order or stride-0 caller array reaches here already admitted at the C boundary
+    (capi/mojolearn_core_capi.mojo `_strided_in`, core/admission_array.mojo: by pointer when C-dense, else ONE C-order
+    copy; a column-major view keeps MEMBER_LAYOUT_COLUMN_MAJOR, which `_ids_into` reads), so no layout is misread."""
     if (x.dtype & MEMBER_DTYPE_MASK) != MEMBER_I32 or x.home != MEMBER_HOME_HOST or not x.given():
         raise Error("TypeError: Byte-LM ids must be a int32 array (a NumPy array, an array.array or a mojolearn Array)")
-    var rows = shape.batch()
+    var rows = shape.batch() * max(shards, 1)
     var cols = shape.length() + 1
     var n_steps = 1
     if steps_call:
@@ -928,10 +943,11 @@ def _train_ids(x: MemberMatrix, steps_call: Bool, shape: ByteShape, mut scratch:
         # `x.steps` (which a caller of rank-2 form leaves 0) is not read
         if x.cols != rows * cols or x.rows < 1 or x.rows > BYTE_CORE_MAX_STEP:
             raise Error("ValueError: Byte-LM train_steps ids requires shape (n_steps, " + String(rows) + ", "
-                        + String(cols) + ") with n_steps >= 1")
+                        + String(cols) + ") with n_steps >= 1" + _devices_rows_words(shards, shape.batch()))
         n_steps = x.rows
     elif x.rows != rows or x.cols != cols or x.steps > 1:
-        raise Error("ValueError: Byte-LM ids requires finite shape (" + String(rows) + ", " + String(cols) + ")")
+        raise Error("ValueError: Byte-LM ids requires finite shape (" + String(rows) + ", " + String(cols) + ")"
+                    + _devices_rows_words(shards, shape.batch()))
     var width = rows * cols if steps_call else cols
     if (x.dtype & 256) == 0 and x.stride == width and x.offset == 0:
         return (x.data, n_steps)
@@ -1115,28 +1131,8 @@ def _row_weighted_mean(losses: List[Float64], rows_each: Int) -> Float64:
 def _parallel_ids(c: _TrainerPtr, x: MemberMatrix, steps_call: Bool) raises -> Tuple[Int, Int]:
     """train_step's ids with devices: int32 of exactly (logical_shards * batch, length + 1) (train_steps: (n_steps,
     logical_shards * batch, length + 1)), refused in words; dense int32 read in place, else copied once into the
-    cell's scratch. Returns (address, n_steps)."""
-    if (x.dtype & MEMBER_DTYPE_MASK) != MEMBER_I32 or x.home != MEMBER_HOME_HOST or not x.given():
-        raise Error("TypeError: Byte-LM ids must be a int32 array (a NumPy array, an array.array or a mojolearn Array)")
-    var batch = c[].shape.batch()
-    var rows = c[].logical_shards * batch
-    var cols = c[].shape.length() + 1
-    var n_steps = 1
-    if steps_call:
-        if x.cols != rows * cols or x.rows < 1 or x.rows > BYTE_CORE_MAX_STEP:
-            raise Error("ValueError: Byte-LM train_steps ids requires shape (n_steps, " + String(rows) + ", "
-                        + String(cols) + ") with n_steps >= 1: with devices a step holds logical_shards ("
-                        + String(c[].logical_shards) + ") * batch (" + String(batch) + ") rows")
-        n_steps = x.rows
-    elif x.rows != rows or x.cols != cols or x.steps > 1:
-        raise Error("ValueError: Byte-LM ids requires finite shape (" + String(rows) + ", " + String(cols)
-                    + "): with devices a step holds logical_shards (" + String(c[].logical_shards) + ") * batch ("
-                    + String(batch) + ") rows")
-    var width = rows * cols if steps_call else cols
-    if (x.dtype & 256) == 0 and x.stride == width and x.offset == 0:
-        return (x.data, n_steps)
-    _ = _ids_into(x, n_steps if steps_call else rows, width, c[].ids)
-    return (Int(c[].ids.unsafe_ptr()), n_steps)
+    cell's scratch. Returns (address, n_steps). The one ids admission (`_train_ids`) with the devices' row count."""
+    return _train_ids(x, steps_call, c[].shape, c[].ids, c[].logical_shards)
 
 
 def _parallel_steps(c: _TrainerPtr, base: Int, n_steps: Int, steps_call: Bool) raises -> Tuple[Float64, Int]:
@@ -1283,7 +1279,7 @@ def _train(state: Int, call: _CallPtr, train: Bool, steps_call: Bool) raises -> 
     """train_step / train_steps / evaluate: one native call (the door's `byte_lm_train_step`, `_run_resident`,
     `_run_stateless`, `_run_steps`)."""
     var c = _trainer(state)
-    var admitted = _train_ids(call[].x, steps_call, c[].shape, c[].ids)
+    var admitted = _train_ids(call[].x, steps_call, c[].shape, c[].ids, 0)
     var tokens = admitted[0]
     var n_steps = admitted[1]
     var vocab = c[].shape.vocab()
