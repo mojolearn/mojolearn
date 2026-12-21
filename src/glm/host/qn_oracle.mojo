@@ -145,6 +145,7 @@ from core.classical_host_predict import (
 from x_decomp.pca_oracle import STATS_TPB, host_halving_sum
 from glm.host.glm_oracle import host_xty, host_fma_row_into
 from core.host_predict_threads import host_list_ptr
+from core.member_history import history_at
 from glm.impl.qn.qn_tiled_rule import qn_tiled_multi_shape
 from core.strided_walk import strided_ftz_sum
 
@@ -941,10 +942,12 @@ struct HostQNResult(Copyable, Movable):
     var retcode: Int
 
 
-def host_min_lbfgs(
-    param: HostLBFGSParam, mut f: HostGLM, mut x: List[Float32], n: Int
+def host_min_lbfgs[HIST: Bool = False](
+    param: HostLBFGSParam, mut f: HostGLM, mut x: List[Float32], n: Int, history: Int = 0
 ) raises -> HostQNResult:
-    """`min_lbfgs`, `qn_solvers.mojo:124`, in its order."""
+    """`min_lbfgs`, `qn_solvers.mojo:124`, in its order. `HIST` / `history`
+    (lane w530-t11, store_history): the device loop's row after each
+    verdict, [objective, gradient max-norm, step, line-search evaluations]."""
     if param.check_param() != 0:
         raise Error(
             "L-BFGS: invalid parameter (check_param code "
@@ -990,6 +993,8 @@ def host_min_lbfgs(
         var stop = host_update_and_check(
             param, k, lsret, fx, fxp, gnorm, x, xp, grad, gradp, fx_hist, retcode, n
         )
+        comptime if HIST:
+            history_at(history)[].add(Float64(fx), Float64(gnorm), Float64(step), Float64(ls_iters))
         if stop:
             return HostQNResult(fx, k, retcode)
         host_axpy(S[end], Float32(-1.0), xp, x, n)
@@ -1121,11 +1126,12 @@ def host_ls_backtrack_projected(
     return LS_MAX_ITERS_REACHED
 
 
-def host_min_owlqn(
+def host_min_owlqn[HIST: Bool = False](
     param: HostLBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int,
-    mut x: List[Float32], n: Int,
+    mut x: List[Float32], n: Int, history: Int = 0,
 ) raises -> HostQNResult:
-    """`min_owlqn`, `qn_solvers.mojo`, in its order."""
+    """`min_owlqn`, `qn_solvers.mojo`, in its order. `HIST` / `history`: as
+    `host_min_lbfgs` (the pseudo-gradient's max-norm)."""
     if param.check_param() != 0:
         raise Error(
             "OWL-QN: invalid parameter (check_param code "
@@ -1184,6 +1190,8 @@ def host_min_owlqn(
         var stop = host_update_and_check(
             param, k, lsret, fx, fxp, gnorm, x, xp, grad, gradp, fx_hist, retcode, n
         )
+        comptime if HIST:
+            history_at(history)[].add(Float64(fx), Float64(gnorm), Float64(step), Float64(ls_iters))
         if stop:
             return HostQNResult(fx, k, retcode)
         host_axpy(S[end], Float32(-1.0), xp, x, n)
@@ -1231,11 +1239,15 @@ def host_qn_fit(
     mut coef: List[Float32],
     svr_eps: Float64 = 0.0,
     warm: Bool = False,
+    history: Int = 0,
 ) raises -> HostQNFit:
     """`qn_fit_host` then `qn_fit_x` and `qn_fit` (module docstring).
     `coef` is resized to `n_param` and zero-initialized here as
     `solvers/qn.pyx:552-554` does; `warm` (lane w520-s1, LogisticRegression's
-    warm_start) keeps the `n_param` words `coef` holds as the start."""
+    warm_start) keeps the `n_param` words `coef` holds as the start.
+    `history` (lane w530-t11, store_history): the core FitHistory the HIST
+    variant of the loop appends to (the device loop's row, the same values);
+    0 runs the variant without it (one choice per fit, here)."""
     # `glm/qn_resident.mojo::qn_check_loss_args`, the same refusals.
     var is_svr = loss == QN_LOSS_SVR_L1 or loss == QN_LOSS_SVR_L2
     var is_regression = is_svr or loss == QN_LOSS_SQUARED or loss == QN_LOSS_ABS
@@ -1298,6 +1310,12 @@ def host_qn_fit(
         f.sw = sw.copy()
     # `qn_minimize`: L-BFGS when `l1 == 0` (exact), OWL-QN otherwise, with
     # `pg_limit = D * C` (C == 1 on the binary logistic loss).
+    if history != 0:
+        if l1 != Float32(0.0):
+            var ho = host_min_owlqn[True](param, f, l1, n_features * n_targets, coef, n_param, history)
+            return HostQNFit(ho.fx, ho.retcode, ho.n_iter)
+        var hr = host_min_lbfgs[True](param, f, coef, n_param, history)
+        return HostQNFit(hr.fx, hr.retcode, hr.n_iter)
     if l1 != Float32(0.0):
         var ro = host_min_owlqn(param, f, l1, n_features * n_targets, coef, n_param)
         return HostQNFit(ro.fx, ro.retcode, ro.n_iter)

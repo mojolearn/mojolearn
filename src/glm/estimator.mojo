@@ -498,9 +498,12 @@ def qn_fit_host(
     svr_eps: Float64 = 0.0,
     status: Int = 0,
     warm: Bool = False,
+    history: Int = 0,
 ) raises -> Int:
     """`warm` (lane w520-s1, LogisticRegression's warm_start): the solver
     starts from the `coef_ptr` words (its own layout) instead of zeros.
+    `history` (lane w530-t11, store_history): the state's core FitHistory
+    address for the solver loop; 0 keeps none.
     `qnFit` (`qn.cuh:176-193`) for a dense row-major `X`, through
     `qn_fit_x`'s loss switch. `loss` is QN_LOSS_LOGISTIC (the default) with
     `n_classes == 2`, QN_LOSS_SOFTMAX with `n_classes > 2`, the two SVC
@@ -538,7 +541,7 @@ def qn_fit_host(
     var iters = qn_fit_resident(
         ctx, x^, y_ptr, coef_ptr, info_ptr, n_rows, n_features, n_classes, penalty_l1, penalty_l2,
         grad_tol, change_tol, max_iter, linesearch_max_iter, lbfgs_memory, fit_intercept,
-        penalty_normalized, has_sample_weight, sw_ptr, loss, svr_eps, status, 1, warm,
+        penalty_normalized, has_sample_weight, sw_ptr, loss, svr_eps, status, 1, warm, history,
     )
     _ = dstat^
     return iters
