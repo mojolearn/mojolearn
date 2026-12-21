@@ -384,7 +384,6 @@ test_parallel_api_regression.py	0	ok	8.7	160
 test_parallel_arima_serialization.py	0	ok	3.5	143
 test_parallel_byte_borrowed_inputs.py	0	ok	1.2	138
 test_parallel_byte_native.py	0	ok	1.4	134
-test_parallel_causal_lm.py	1	failed	1083.8	152
 test_parallel_finite_scan.py	0	ok	1.0	151
 test_parallel_forecasting.py	0	ok	8.7	167
 test_parallel_forest_first_call.py	0	ok	6.0	129

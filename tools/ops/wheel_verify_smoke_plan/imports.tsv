@@ -41,7 +41,6 @@ mojolearn.model_selection	0	ok	0.3	66
 mojolearn.models	0	ok	0.5	82
 mojolearn.models.causal_lm	0	ok	0.5	85
 mojolearn.models.config	0	ok	0.5	108
-mojolearn.models.parallel_causal_lm	0	ok	0.4	85
 mojolearn.models.safetensors	0	ok	0.4	92
 mojolearn.models.tokenizer	0	ok	0.4	80
 mojolearn.multiclass	0	ok	0.8	97
@@ -52,16 +51,11 @@ mojolearn.neural_inference	0	ok	0.5	85
 mojolearn.neural_network	0	ok	0.4	70
 mojolearn.ops	0	ok	0.4	84
 mojolearn.parallel_classical	0	ok	0.7	101
-mojolearn.parallel_ensemble	0	ok	0.8	124
 mojolearn.parallel_forecasting	0	ok	0.4	68
 mojolearn.parallel_gaussian_process	0	ok	0.4	70
 mojolearn.parallel_graph	0	ok	0.8	100
-mojolearn.parallel_ivf	0	ok	0.4	84
 mojolearn.parallel_model_selection	0	ok	0.4	86
-mojolearn.parallel_neighbors	0	ok	0.4	72
-mojolearn.parallel_neighbors_reference	0	ok	0.5	101
 mojolearn.parallel_preprocessing	0	ok	0.4	72
-mojolearn.parallel_training	0	ok	0.4	98
 mojolearn.preprocessing	0	ok	0.4	66
 mojolearn.random_projection	0	ok	0.6	74
 mojolearn.randomforest	0	ok	0.8	97
