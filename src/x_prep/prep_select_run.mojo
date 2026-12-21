@@ -80,6 +80,9 @@ from core.member_set_run import member_fit_extras_options_clear
 # (only the names this module itself reads: every other importer names core/rfe_source.mojo directly)
 from core.rfe_source import RFE_COMPUTED_BAYES_SIGMA, RFE_COMPUTED_ONES, rfe_block_of, rfe_row_of, rfe_final_plan
 from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
+# lane w550-a2: SelectFromModel on RFE's body (RFE_MODE_FROM_MODEL) and its one selection rule
+from x_prep.rfe_fit_words import RFE_MODE_FROM_MODEL
+from x_prep.select_rule import select_importance_norm, select_threshold, select_model_support
 
 comptime SEL_F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime SEL_I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -662,20 +665,110 @@ def _rfe_run_settled(plan: RfeFitPlan, program: ClsProgram, sources: List[ClsBor
 
 
 def _rfe_round_fit(plan: RfeFitPlan, member: MemberPlan, block: Int, nsup: Int, mut notices: List[Float64],
-                   mut rows: Int, columns: Int) raises -> List[Float32]:
+                   mut rows: Int, columns: Int, feat: List[Int32], mut result: RfeFitResult) raises -> List[Float32]:
     """One elimination round's fit of a new member state of `member` (the plan, or the round's own seeded copy,
-    `RfeFitPlan.seeded`) on the (n, nsup) block: its importances; the state freed."""
+    `RfeFitPlan.seeded`) on the (n, nsup) block: its importances; the state freed. With `keep_rounds` (RFECV, lane
+    w550-a2) the state is kept instead: made to own its rows (the round's block goes with the next round, THE
+    LIFETIME RULE) and handed to the result with its plan and the round's column ids `feat` (nsup words); the caller
+    scores and frees it. One compare per round otherwise."""
     var call = member_new(member)
     var words = List[Float32]()
     try:
         words = rfe_member_importances(member, call, block, plan.n, nsup, plan.y, plan.y_dtype, plan.block,
                                        plan.squared, notices, rows, plan.extras, columns, plan.hops)
-    finally:
+        if plan.keep_rounds:
+            member_own(member, call.state)
+    except error:
+        member_free(member, call)
+        raise error^
+    if plan.keep_rounds:
+        result.round_states.append(call.state)
+        result.round_plans.append(member.copy())
+        result.round_columns.append(feat.copy())
+    else:
         member_free(member, call)
     return words^
 
 
+def _free_rounds(mut result: RfeFitResult):
+    """The kept round states of a fit that raises (RFECV's `keep_rounds`), freed with their plans."""
+    for r in range(len(result.round_states)):  # driver-loop: over the kept rounds (model structure)
+        var call = MemberCall(result.round_plans[r].route, result.round_states[r])
+        member_free(result.round_plans[r], call)
+    result.round_states = List[Int]()
+    result.round_plans = List[MemberPlan]()
+    result.round_columns = List[List[Int32]]()
+
+
+def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
+    """SelectFromModel.fit on RFE's body (RFE_MODE_FROM_MODEL, lane w550-a2; scikit-learn's `fit` and
+    `_get_support_mask`): no elimination round; ONE fit of a new member state of the estimator (its seeded copy when it
+    draws from a stream) on every column, its importances read by the round's own export (`rfe_member_importances`:
+    the same source, block and getter as RFE's rounds), then x_prep/select_rule.mojo: the importances' norm over the
+    rows of a coefficient block (`norm_order`), the threshold (`threshold_*`) and the max_features cut. The fitted state
+    is the final estimator (estimator_, fitted on every column, as scikit-learn's), made to own its rows. Once per fit;
+    the rule's work is over the d features."""
+    var n = plan.n
+    var d = plan.d
+    if plan.x_index != 0:
+        raise Error("member ABI: SelectFromModel reads X as one host block (no row index)")
+    if plan.refusal.byte_length() > 0:
+        raise Error(plan.refusal.copy())  # a kind with no importance block: refused before the fit
+    var member = plan.seeded[0].copy() if len(plan.seeded) > 0 else plan.member.copy()
+    var ids = List[Int32]()
+    if plan.extras.eval_rows > 0:
+        # a held-out X's columns are every column (`member_fit_extras_apply` reads the ids when it is given)
+        ids = List[Int32](length=d, fill=Int32(0))
+        for j in range(d):  # driver-loop: over the columns (their ids, once per fit given a held-out set)
+            ids[j] = Int32(j)
+    var result = RfeFitResult()
+    var call = member_new(member)
+    try:
+        var notices = List[Float64]()
+        var rows = 1
+        var words = rfe_member_importances(member, call, plan.x, n, d, plan.y, plan.y_dtype, plan.block, plan.squared,
+                                           notices, rows, plan.extras, Int(ids.unsafe_ptr()) if len(ids) > 0 else 0,
+                                           plan.hops)
+        _ = len(ids)  # read by the fit through its address
+        if len(notices) > 0:
+            result.notices.append(notices^)
+        var importances = select_importance_norm(words, rows, d, plan.norm_order)
+        result.threshold = select_threshold(plan.threshold_kind, plan.threshold_scale, plan.threshold_number,
+                                            importances, d)
+        result.support = select_model_support(importances, d, result.threshold, plan.max_features)
+        member_own(member, call.state)
+    except error:
+        member_free(member, call)
+        raise error^
+    result.ranking = List[Float32](length=d, fill=1.0)
+    result.columns = List[Int32](capacity=d)
+    for j in range(d):  # driver-loop: over the fitted support (feature metadata, once per fit)
+        if result.support[j] != 0.0:
+            result.columns.append(Int32(j))
+        else:
+            result.ranking[j] = 2.0
+    result.selected = len(result.columns)
+    result.final_state = call.state
+    result.final_plan = member^
+    return result^
+
+
 def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
+    """RFE.fit over a native member (`_rfe_fit_body`), or SelectFromModel's one fit on RFE's body (`_from_model_run`,
+    RFE_MODE_FROM_MODEL; lane w550-a2). With `keep_rounds` (RFECV) a raise frees every round state kept so far. One
+    compare per fit."""
+    if plan.mode == RFE_MODE_FROM_MODEL:
+        return _from_model_run(plan)
+    var result = RfeFitResult()
+    try:
+        _rfe_fit_body(plan, result)
+    except error:
+        _free_rounds(result)
+        raise error^
+    return result^
+
+
+def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
     """RFE.fit over a native member (module note, THE ONE BODY): program 0 stages the first block from the
     all-ones support; each round fits a new member state on the block (`rfe_member_importances`, its
     notices kept), frees it and runs the round's program (`rfe_round_stage`: keys, c2_rfe_step, c2_rfe_rank,
@@ -702,7 +795,6 @@ def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
     var feat = _rfe_take_i32(first_done, first.ids, d)
     var block = _rfe_take_f32(first_done, first.block, n * d)
     _ = first_done^
-    var result = RfeFitResult()
     var nsup = d
     var fit_round = 0
     while nsup > plan.nsel:  # driver-loop: over elimination rounds (serial by nature: module note)
@@ -718,9 +810,11 @@ def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
         # THE SEED OF EVERY NESTED FIT: this round's own plan when the estimator draws from a RandomStream (one length
         # test otherwise, no copy)
         if fit_round < len(plan.seeded):
-            words = _rfe_round_fit(plan, plan.seeded[fit_round], Int(block.unsafe_ptr()), nsup, notices, rows, columns)
+            words = _rfe_round_fit(plan, plan.seeded[fit_round], Int(block.unsafe_ptr()), nsup, notices, rows, columns,
+                                   feat, result)
         else:
-            words = _rfe_round_fit(plan, plan.member, Int(block.unsafe_ptr()), nsup, notices, rows, columns)
+            words = _rfe_round_fit(plan, plan.member, Int(block.unsafe_ptr()), nsup, notices, rows, columns, feat,
+                                   result)
         fit_round += 1
         _ = len(block)  # read through the member's fit above
         if len(notices) > 0:
@@ -769,4 +863,3 @@ def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
     result.ranking = ranking^
     result.selected = nsup
     result.columns = feat^
-    return result^
