@@ -27,7 +27,7 @@ stepped by two calls at once. SECOND BINARY: the store is by name and never move
 the session store is its module's.
 """
 from std.atomic import Atomic, Ordering
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memset_zero
 from max.gpu.host import DeviceBuffer, HostBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot
@@ -253,11 +253,11 @@ def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
     """Block i's addresses (the stepped parameters are set by the caller)."""
     var b = LiveBufs()
     b.G = _addr(store, i, _B_G)
-    var form = store[].forms[i]
-    var keeps = store[].sizes[i * _BUFFERS + _B_S1] > 1 or form != LIVE_FORM_OPT
-    b.S1 = _addr(store, i, _B_S1) if keeps else 0
-    b.S2 = _addr(store, i, _B_S2) if (store[].sizes[i * _BUFFERS + _B_S2] > 1 or form != LIVE_FORM_OPT) else 0
-    b.S3 = _addr(store, i, _B_S3) if store[].sizes[i * _BUFFERS + _B_S3] > 1 else 0
+    # every slot the form's kinds read is sized by the request's LS_SLOTS mask (N words); the others are one-word
+    # buffers op_opt never reads for those kinds (a model of one parameter has one-word slots that ARE read)
+    b.S1 = _addr(store, i, _B_S1)
+    b.S2 = _addr(store, i, _B_S2)
+    b.S3 = _addr(store, i, _B_S3)
     b.parts = _addr(store, i, _B_PARTS)
     b.nparts = store[].nparts[i]
     b.block = store[].folds[i]
@@ -353,8 +353,8 @@ def _state_io(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, put:
         var k = _B_S1 + slot
         var words = store[].sizes[i * _BUFFERS + k]
         if put:
-            for w in range(words):  # the staging words cleared before the entries (an entry names every word)
-                _F32W(unsafe_from_address=stage)[w] = Float32(0.0)
+            # the staging words cleared before the entries (one memset; the entries name every word of the state)
+            unsafe_memset_zero(_F32W(unsafe_from_address=stage), words)
             for e in range(req.states()):  # driver-loop: over the state entries
                 if req.state(e, 0) != slot:
                     continue

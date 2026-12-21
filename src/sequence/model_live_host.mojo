@@ -212,10 +212,10 @@ def _free_locked(store: _StoreP, i: Int):
 def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
     var b = LiveBufs()
     b.G = _addr(store, i, _B_G)
-    var form = store[].forms[i]
-    b.S1 = _addr(store, i, _B_S1) if (_words(store, i, _B_S1) > 1 or form != LIVE_FORM_OPT) else 0
-    b.S2 = _addr(store, i, _B_S2) if (_words(store, i, _B_S2) > 1 or form != LIVE_FORM_OPT) else 0
-    b.S3 = _addr(store, i, _B_S3) if _words(store, i, _B_S3) > 1 else 0
+    # (sequence/model_live_device.mojo `_bufs_of`: every slot the kinds read is sized by LS_SLOTS)
+    b.S1 = _addr(store, i, _B_S1)
+    b.S2 = _addr(store, i, _B_S2)
+    b.S3 = _addr(store, i, _B_S3)
     b.parts = _addr(store, i, _B_PARTS)
     b.nparts = store[].nparts[i]
     b.block = store[].folds[i]
