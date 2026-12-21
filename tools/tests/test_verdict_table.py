@@ -144,10 +144,46 @@ def test_a_stack_units_edit_moves_the_verify_rows_of_the_units_reaching_it(tmp_p
     assert verify(units, {"cluster": ["nosuch"]})["cpu/cluster"] == k3["cpu/cluster"]
 
 
+def test_a_reached_units_verify_edit_moves_no_other_row(tmp_path):
+    """lane w591 (AGENTS.md part 5 "Compilation and verification are untangled"): with the library build keys known, a
+    row's seam reach is keyed by the reached units' BUILD keys. A verify-only edit of the reached unit (a test added to
+    linalg: its verify key moves, its build key does not) re-runs linalg's row only; a code edit of it (its build key
+    moves) re-runs cluster's row too."""
+    root = tmp_path / "r"
+    sha = _tree(root)
+    units = dict(UNITS, linalg="u-linalg")
+    build = {"front": "b-front", "cluster": "b-cluster", "linear": "b-linear", "linalg": "b-linalg"}
+    reach = {"cluster": ["linalg"], "linear": [], "linalg": []}
+
+    def verify(units_now, build_now):
+        rows = VT.compute_keys(root.resolve(), sha, ["ta"], FLAGS, "900", ("c",), dict(units_now), ENV,
+                               build=dict(build_now), reach=reach)
+        return {n: key for k, n, key, _ in rows if k == "verify"}
+    k1 = verify(units, build)
+    k2 = verify(dict(units, linalg="u-linalg-test-added"), build)
+    assert sorted(n for n in k1 if k1[n] != k2[n]) == ["cpu/linalg"]
+    k3 = verify(dict(units, linalg="u-linalg-code"), dict(build, linalg="b-linalg-code"))
+    assert sorted(n for n in k1 if k1[n] != k3[n]) == ["cpu/cluster", "cpu/linalg"]
+
+
 def _tables(counts: dict) -> dict:
-    """The generated verify tables' lane counts (src/core/verify_table_<unit>.mojo) as tree files."""
-    return {f"src/core/verify_table_{u}.mojo": f"# generated\ncomptime VERIFY_{u.upper()}_LANE_COUNT = {n}\n"
-            for u, n in counts.items()}
+    """The verify index with COUNTS lanes in each unit's table (lane w591: the data file beside the packaged models,
+    tools/ops/verify_data.py; was src/core/verify_table_<unit>.mojo) as a tree file. Give every unit at once: the index
+    is one file."""
+    VD = _load("verify_data", "tools/ops/verify_data.py")
+    units = list(counts)
+    names, places = [], ""
+    for t, u in enumerate(units):
+        for k in range(counts[u]):
+            names.append(f"{u}.lane{k}")
+            places += "%02d%05d" % (t, k)
+    n = len(names)
+    data = VD.encode("index", "index", [
+        ("schema", "1"), ("layout", "1"), ("lanes", str(n)), ("estimators", str(n)), ("names", "\n".join(names)),
+        ("tables", "\n".join(units)), ("library", "\n".join(units)), ("places", places), ("references", "-" * 64 * n),
+        ("families", "---" * n), ("owners", "-----" * n), ("quick", "0" * n),
+        ("table_sha", "\n".join(f"{u} {'0' * 64}" for u in units)), ("fixture_count", "0")])
+    return {"python_capi/mojolearn_capi/models/verify_index.rows": data.decode()}
 
 
 def test_main_and_affected_keys_hold_the_verify_smoke_and_no_unit_row_the_release_every_unit(tmp_path):
@@ -178,7 +214,7 @@ def test_main_and_affected_keys_hold_the_verify_smoke_and_no_unit_row_the_releas
     s2 = _tree(root, edits)
     assert verify_rows("main", at=s2)[VT.SMOKE][0] != k1                                     # the C runner's files
     # another unit becomes the smallest: the smoke moves to it, and so does its key
-    edits.update(_tables({"linear": 9}))
+    edits.update(_tables({"cluster": 7, "linear": 9, "evidence": 0}))
     s3 = _tree(root, edits)
     got = verify_rows("main", at=s3)
     assert got[VT.SMOKE][1] == "smoke unit cluster (7 lanes)"
