@@ -128,6 +128,290 @@ def neighbors_graph(X, n_neighbors=_FD_F_neighbors_graph[0], *, method=_FD_F_nei
     """
     return _function_call(_F_neighbors_graph, (('X', X),), (('n_neighbors', n_neighbors, _FD_F_neighbors_graph[0]), ('method', method, _FD_F_neighbors_graph[1]), ('n_lists', n_lists, _FD_F_neighbors_graph[2]), ('n_probes', n_probes, _FD_F_neighbors_graph[3]), ('random_state', random_state, _FD_F_neighbors_graph[4]), ('set_op_mix_ratio', set_op_mix_ratio, _FD_F_neighbors_graph[5]), ('local_connectivity', local_connectivity, _FD_F_neighbors_graph[6]), ('numeric_mode', numeric_mode, _FD_F_neighbors_graph[7]), ('device', device, _FD_F_neighbors_graph[8])))
 
+_F_quantile = _Function('quantile', {'out': 'array|None', 'weights': 'array|None'})
+_FD_F_quantile = (None, None, False, 'linear', False, None)
+
+
+def quantile(a, q, axis=_FD_F_quantile[0], out=_FD_F_quantile[1], overwrite_input=_FD_F_quantile[2], method=_FD_F_quantile[3], keepdims=_FD_F_quantile[4], *, weights=_FD_F_quantile[5]):
+    """Compute the q-th quantile of the data along the specified axis (numpy.quantile). For each line along the reduced
+    axes the values are sorted and the quantile is taken by the chosen method: the default 'linear' interpolates
+    between the two order statistics around (n - 1) q; 'inverted_cdf', 'averaged_inverted_cdf',
+    'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased' and 'normal_unbiased'
+    are the sample quantiles of Hyndman and Fan, and 'lower', 'higher', 'nearest' and 'midpoint' pick or average the
+    neighbours. A line holding a NaN gives NaN. The values are compared and interpolated in float32 (numpy computes
+    in the input's floating dtype) with subnormal values flushed to zero, by numpy's own formula for each method in
+    numpy's order of operations (the arithmetic numpy does for a float32 array and a scalar q: its float64 weight
+    rounded once to float32; for an array q numpy instead interpolates with the float64 weight and returns float64,
+    so there the last bits can differ), so the same bits come out on the CPU and on every GPU. An empty reduction is
+    refused. Example: quantile([[10, 7, 4], [3, 2, 1]], 0.5) is 3.5; with axis=0 it is [6.5, 4.5, 2.5], with axis=1
+    [7.0, 2.0].
+
+    Parameters
+    ----------
+    a : array (F32)
+    q : array (F64)
+    axis : int or tuple or list or None, default=None
+        Axis or axes along which the quantiles are computed. None (the default) computes them over the flattened
+        array; negative axes count from the end.
+    out : array or None, default=None
+        Not supported: any value other than None is refused (the result is returned as a new array).
+    overwrite_input : bool, default=False
+        Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
+        here, which that permission allows.
+    method : str, default='linear'
+        The method used to estimate the quantile, one of numpy's thirteen: 'inverted_cdf', 'averaged_inverted_cdf',
+        'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'linear' (the default),
+        'median_unbiased', 'normal_unbiased', 'lower', 'higher', 'midpoint' or 'nearest'.
+    keepdims : bool, default=False
+        If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
+    weights : array or None, default=None
+        Not supported: any value other than None is refused.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_quantile, (('a', a), ('q', q)), (('axis', axis, _FD_F_quantile[0]), ('out', out, _FD_F_quantile[1]), ('overwrite_input', overwrite_input, _FD_F_quantile[2]), ('method', method, _FD_F_quantile[3]), ('keepdims', keepdims, _FD_F_quantile[4]), ('weights', weights, _FD_F_quantile[5])))
+
+_F_percentile = _Function('percentile', {'out': 'array|None', 'weights': 'array|None'})
+_FD_F_percentile = (None, None, False, 'linear', False, None)
+
+
+def percentile(a, q, axis=_FD_F_percentile[0], out=_FD_F_percentile[1], overwrite_input=_FD_F_percentile[2], method=_FD_F_percentile[3], keepdims=_FD_F_percentile[4], *, weights=_FD_F_percentile[5]):
+    """Compute the q-th percentile of the data along the specified axis (numpy.percentile): numpy.quantile at q / 100,
+    the division done in float64 as numpy does it, then the same method, NaN rule and arithmetic. The values are
+    compared and interpolated in float32 (numpy computes in the input's floating dtype) with subnormal values
+    flushed to zero, so the same bits come out on the CPU and on every GPU. Example: percentile([[10, 7, 4], [3, 2,
+    1]], 50) is 3.5; with axis=0 it is [6.5, 4.5, 2.5].
+
+    Parameters
+    ----------
+    a : array (F32)
+    q : array (F64)
+    axis : int or tuple or list or None, default=None
+        Axis or axes along which the percentiles are computed. None (the default) computes them over the flattened
+        array; negative axes count from the end.
+    out : array or None, default=None
+        Not supported: any value other than None is refused (the result is returned as a new array).
+    overwrite_input : bool, default=False
+        Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
+        here, which that permission allows.
+    method : str, default='linear'
+        The method used to estimate the percentile: numpy.quantile's thirteen ('linear' the default).
+    keepdims : bool, default=False
+        If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
+    weights : array or None, default=None
+        Not supported: any value other than None is refused.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_percentile, (('a', a), ('q', q)), (('axis', axis, _FD_F_percentile[0]), ('out', out, _FD_F_percentile[1]), ('overwrite_input', overwrite_input, _FD_F_percentile[2]), ('method', method, _FD_F_percentile[3]), ('keepdims', keepdims, _FD_F_percentile[4]), ('weights', weights, _FD_F_percentile[5])))
+
+_F_median = _Function('median', {'out': 'array|None'})
+_FD_F_median = (None, None, False, False)
+
+
+def median(a, axis=_FD_F_median[0], out=_FD_F_median[1], overwrite_input=_FD_F_median[2], keepdims=_FD_F_median[3]):
+    """Compute the median along the specified axis (numpy.median): the middle value of each sorted line, or the mean of
+    the two middle values when the line has an even length. A line holding a NaN gives NaN, and an empty line gives
+    NaN. The values are compared and averaged in float32 (numpy computes in the input's floating dtype) with
+    subnormal values flushed to zero, so the same bits come out on the CPU and on every GPU. Example: median([[10,
+    7, 4], [3, 2, 1]]) is 3.5; with axis=0 it is [6.5, 4.5, 2.5], with axis=1 [7.0, 2.0].
+
+    Parameters
+    ----------
+    a : array (F32)
+    axis : int or tuple or list or None, default=None
+        Axis or axes along which the medians are computed. None (the default) computes the median of the flattened
+        array; negative axes count from the end.
+    out : array or None, default=None
+        Not supported: any value other than None is refused (the result is returned as a new array).
+    overwrite_input : bool, default=False
+        Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
+        here, which that permission allows.
+    keepdims : bool, default=False
+        If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_median, (('a', a),), (('axis', axis, _FD_F_median[0]), ('out', out, _FD_F_median[1]), ('overwrite_input', overwrite_input, _FD_F_median[2]), ('keepdims', keepdims, _FD_F_median[3])))
+
+_F_nanquantile = _Function('nanquantile', {'out': 'array|None', 'weights': 'array|None'})
+_FD_F_nanquantile = (None, None, False, 'linear', False, None)
+
+
+def nanquantile(a, q, axis=_FD_F_nanquantile[0], out=_FD_F_nanquantile[1], overwrite_input=_FD_F_nanquantile[2], method=_FD_F_nanquantile[3], keepdims=_FD_F_nanquantile[4], *, weights=_FD_F_nanquantile[5]):
+    """Compute the q-th quantile of the data along the specified axis, while ignoring NaN values (numpy.nanquantile):
+    numpy.quantile of each line's values that are not NaN, NaN for a line with none. The methods and arithmetic are
+    numpy.quantile's: float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero,
+    the same bits on the CPU and on every GPU. As numpy's, the quantiles of an empty array are its nanmean: NaN,
+    without q's axes. Example: nanquantile([[10, nan, 4], [3, 2, 1]], 0.5) is 3.0; with axis=0 it is [6.5, 2.0,
+    2.5], with axis=1 [7.0, 2.0].
+
+    Parameters
+    ----------
+    a : array (F32)
+    q : array (F64)
+    axis : int or tuple or list or None, default=None
+        Axis or axes along which the quantiles are computed. None (the default) computes them over the flattened
+        array; negative axes count from the end.
+    out : array or None, default=None
+        Not supported: any value other than None is refused (the result is returned as a new array).
+    overwrite_input : bool, default=False
+        Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
+        here, which that permission allows.
+    method : str, default='linear'
+        The method used to estimate the quantile: numpy.quantile's thirteen ('linear' the default).
+    keepdims : bool, default=False
+        If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
+    weights : array or None, default=None
+        Not supported: any value other than None is refused.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_nanquantile, (('a', a), ('q', q)), (('axis', axis, _FD_F_nanquantile[0]), ('out', out, _FD_F_nanquantile[1]), ('overwrite_input', overwrite_input, _FD_F_nanquantile[2]), ('method', method, _FD_F_nanquantile[3]), ('keepdims', keepdims, _FD_F_nanquantile[4]), ('weights', weights, _FD_F_nanquantile[5])))
+
+_F_nanpercentile = _Function('nanpercentile', {'out': 'array|None', 'weights': 'array|None'})
+_FD_F_nanpercentile = (None, None, False, 'linear', False, None)
+
+
+def nanpercentile(a, q, axis=_FD_F_nanpercentile[0], out=_FD_F_nanpercentile[1], overwrite_input=_FD_F_nanpercentile[2], method=_FD_F_nanpercentile[3], keepdims=_FD_F_nanpercentile[4], *, weights=_FD_F_nanpercentile[5]):
+    """Compute the q-th percentile of the data along the specified axis, while ignoring NaN values
+    (numpy.nanpercentile): numpy.nanquantile at q / 100, the division done in float64 as numpy does it. float32
+    arithmetic (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits
+    on the CPU and on every GPU. Example: nanpercentile([[10, nan, 4], [3, 2, 1]], 50) is 3.0; with axis=0 it is
+    [6.5, 2.0, 2.5].
+
+    Parameters
+    ----------
+    a : array (F32)
+    q : array (F64)
+    axis : int or tuple or list or None, default=None
+        Axis or axes along which the percentiles are computed. None (the default) computes them over the flattened
+        array; negative axes count from the end.
+    out : array or None, default=None
+        Not supported: any value other than None is refused (the result is returned as a new array).
+    overwrite_input : bool, default=False
+        Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
+        here, which that permission allows.
+    method : str, default='linear'
+        The method used to estimate the percentile: numpy.quantile's thirteen ('linear' the default).
+    keepdims : bool, default=False
+        If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
+    weights : array or None, default=None
+        Not supported: any value other than None is refused.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_nanpercentile, (('a', a), ('q', q)), (('axis', axis, _FD_F_nanpercentile[0]), ('out', out, _FD_F_nanpercentile[1]), ('overwrite_input', overwrite_input, _FD_F_nanpercentile[2]), ('method', method, _FD_F_nanpercentile[3]), ('keepdims', keepdims, _FD_F_nanpercentile[4]), ('weights', weights, _FD_F_nanpercentile[5])))
+
+_F_nanmedian = _Function('nanmedian', {'out': 'array|None'})
+_FD_F_nanmedian = (None, None, False, False)
+
+
+def nanmedian(a, axis=_FD_F_nanmedian[0], out=_FD_F_nanmedian[1], overwrite_input=_FD_F_nanmedian[2], keepdims=_FD_F_nanmedian[3]):
+    """Compute the median along the specified axis, while ignoring NaN values (numpy.nanmedian): numpy.median of each
+    line's values that are not NaN, NaN for a line with none. float32 arithmetic (numpy computes in the input's
+    floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. Example:
+    nanmedian([[10, nan, 4], [3, 2, 1]]) is 3.0; with axis=0 it is [6.5, 2.0, 2.5], with axis=1 [7.0, 2.0].
+
+    Parameters
+    ----------
+    a : array (F32)
+    axis : int or tuple or list or None, default=None
+        Axis or axes along which the medians are computed. None (the default) computes the median of the flattened
+        array; negative axes count from the end.
+    out : array or None, default=None
+        Not supported: any value other than None is refused (the result is returned as a new array).
+    overwrite_input : bool, default=False
+        Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified
+        here, which that permission allows.
+    keepdims : bool, default=False
+        If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_nanmedian, (('a', a),), (('axis', axis, _FD_F_nanmedian[0]), ('out', out, _FD_F_nanmedian[1]), ('overwrite_input', overwrite_input, _FD_F_nanmedian[2]), ('keepdims', keepdims, _FD_F_nanmedian[3])))
+
+_F_cumsum = _Function('cumsum', {'out': 'array|None'})
+_FD_F_cumsum = (None, None, None)
+
+
+def cumsum(a, axis=_FD_F_cumsum[0], dtype=_FD_F_cumsum[1], out=_FD_F_cumsum[2]):
+    """Return the cumulative sum of the elements along a given axis (numpy.cumsum). axis None sums the flattened array.
+    The input is a float32 array (float16 is widened exactly); an integer or float64 array is refused, because numpy
+    sums those exactly in an integer type or in float64 and only the float32 sum is built. The sums are float32 with
+    subnormal values flushed to zero, taken in one fixed order: along the axis the values are cut into blocks of 64,
+    each running sum adds its block's values left to right and then the running total of the earlier blocks (itself
+    summed the same way). Up to 64 values along the axis that is numpy's left-to-right order, so the results equal
+    numpy's float32 cumsum; beyond 64 values the order differs from numpy's, so the results can differ from numpy's
+    in the last bits. The order is the same on every machine, so the same bits come out on the CPU and on every GPU,
+    where other libraries' parallel sums differ by vendor. Example: cumsum([[1., 2., 3.], [4., 5., 6.]]) is [1, 3,
+    6, 10, 15, 21]; with axis=0 it is [[1, 2, 3], [5, 7, 9]]. Past 64 values: for [16777216, 0 (63 times), 1, 1] the
+    last sum is 16777218 here (the last two values are added together first) and 16777216 in numpy (each 1 added
+    alone is lost to rounding).
+
+    Parameters
+    ----------
+    a : array (F32)
+    axis : int or None, default=None
+        Axis along which the cumulative sum is computed. None (the default) computes it over the flattened array; a
+        negative axis counts from the end.
+    dtype : str or None, default=None
+        The type of the returned array and of the accumulator: None or 'float32' (the only one computed); any other
+        dtype is refused.
+    out : array or None, default=None
+        Not supported: any value other than None is refused (the result is returned as a new array).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_cumsum, (('a', a),), (('axis', axis, _FD_F_cumsum[0]), ('dtype', dtype, _FD_F_cumsum[1]), ('out', out, _FD_F_cumsum[2])))
+
+_F_cumprod = _Function('cumprod', {'out': 'array|None'})
+_FD_F_cumprod = (None, None, None)
+
+
+def cumprod(a, axis=_FD_F_cumprod[0], dtype=_FD_F_cumprod[1], out=_FD_F_cumprod[2]):
+    """Return the cumulative product of elements along a given axis (numpy.cumprod). axis None multiplies along the
+    flattened array. The input is a float32 array (float16 is widened exactly); an integer or float64 array is
+    refused, because numpy multiplies those exactly in an integer type or in float64 and only the float32 product is
+    built. The products are float32 with subnormal values flushed to zero, taken in one fixed order: in steps 1, 2,
+    4, ... each position is multiplied by the running product the step before it, so a product of n terms is formed
+    as that doubling tree rather than left to right. From three values along the axis the order differs from
+    numpy's, so the results can differ from numpy's float32 cumprod in the last bits; the order is the same on every
+    machine, so the same bits come out on the CPU and on every GPU. Example: cumprod([[1., 2., 3.], [4., 5., 6.]])
+    is [1, 2, 6, 24, 120, 720]; with axis=1 it is [[1, 2, 6], [4, 20, 120]].
+
+    Parameters
+    ----------
+    a : array (F32)
+    axis : int or None, default=None
+        Axis along which the cumulative product is computed. None (the default) computes it over the flattened
+        array; a negative axis counts from the end.
+    dtype : str or None, default=None
+        The type of the returned array and of the accumulator: None or 'float32' (the only one computed); any other
+        dtype is refused.
+    out : array or None, default=None
+        Not supported: any value other than None is refused (the result is returned as a new array).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_cumprod, (('a', a),), (('axis', axis, _FD_F_cumprod[0]), ('dtype', dtype, _FD_F_cumprod[1]), ('out', out, _FD_F_cumprod[2])))
+
 _F_astro_quaternion_multiply = _Function('astro.quaternion_multiply', {})
 _FD_F_astro_quaternion_multiply = (False, None, None)
 
@@ -4886,6 +5170,94 @@ def resample_to_spacing(data, current_spacing, new_spacing, *, is_seg=_FD_F_imag
     """
     return _function_call(_F_image_resample_to_spacing, (('data', data),), (('current_spacing', current_spacing, _REQUIRED), ('new_spacing', new_spacing, _REQUIRED), ('is_seg', is_seg, _FD_F_image_resample_to_spacing[0]), ('order', order, _FD_F_image_resample_to_spacing[1]), ('order_z', order_z, _FD_F_image_resample_to_spacing[2]), ('force_separate_z', force_separate_z, _FD_F_image_resample_to_spacing[3]), ('separate_z_anisotropy_threshold', separate_z_anisotropy_threshold, _FD_F_image_resample_to_spacing[4]), ('channel_axis', channel_axis, _FD_F_image_resample_to_spacing[5]), ('numeric_mode', numeric_mode, _FD_F_image_resample_to_spacing[6]), ('device', device, _FD_F_image_resample_to_spacing[7])))
 
+_F_integrate_trapezoid = _Function('integrate.trapezoid', {})
+_FD_F_integrate_trapezoid = (1.0, -1, None)
+
+
+def trapezoid(y, x=None, dx=_FD_F_integrate_trapezoid[0], axis=_FD_F_integrate_trapezoid[1], *, device=_FD_F_integrate_trapezoid[2]):
+    """Integrate along an axis by the trapezoidal rule, as SciPy's scipy.integrate.trapezoid: the sum of d_i (y_i +
+    y_(i-1)) / 2, with d_i = x_i - x_(i-1) when x is given (1-D along the axis, or an array that broadcasts to y),
+    else dx. Returns float64: a scalar for 1-D y, else y's shape without the axis. The terms are summed in one fixed
+    order on every device (a compensated sum in index order), so the CPU and every GPU give the same bits. Example:
+    trapezoid([1, 2, 3]) gives 4.0; trapezoid([1, 2, 3], x=[8, 6, 4]) gives -8.0.
+
+    Parameters
+    ----------
+    y : array (F64)
+    x : array (F64), optional
+    dx : int or float, default=1.0
+        The spacing of the samples when x is None.
+    axis : int, default=-1
+        The axis to integrate along.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_integrate_trapezoid, (('y', y), ('x', x)), (('dx', dx, _FD_F_integrate_trapezoid[0]), ('axis', axis, _FD_F_integrate_trapezoid[1]), ('device', device, _FD_F_integrate_trapezoid[2])))
+
+_F_integrate_cumulative_trapezoid = _Function('integrate.cumulative_trapezoid', {})
+_FD_F_integrate_cumulative_trapezoid = (1.0, -1, None, None)
+
+
+def cumulative_trapezoid(y, x=None, dx=_FD_F_integrate_cumulative_trapezoid[0], axis=_FD_F_integrate_cumulative_trapezoid[1], initial=_FD_F_integrate_cumulative_trapezoid[2], *, device=_FD_F_integrate_cumulative_trapezoid[3]):
+    """Cumulative integral along an axis by the trapezoidal rule, as SciPy's scipy.integrate.cumulative_trapezoid:
+    element j is the integral from the first sample to sample j + 1 (the axis is one shorter), or, with initial=0, a
+    0 first and then those (the axis keeps its length). x 1-D along the axis or of y's shape; else dx. Returns
+    float64. Each running sum is a compensated sum in index order that starts from the sum of the 1024-term runs
+    before it, the same on every device, so the CPU and every GPU give the same bits. Example:
+    cumulative_trapezoid([1, 2, 3], initial=0) gives [0, 1.5, 4].
+
+    Parameters
+    ----------
+    y : array (F64)
+    x : array (F64), optional
+    dx : int or float, default=1.0
+        The spacing of the samples when x is None.
+    axis : int, default=-1
+        The axis to integrate along.
+    initial : int or float or None, default=None
+        None, or 0: a 0 is put first and the axis keeps its length.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_integrate_cumulative_trapezoid, (('y', y), ('x', x)), (('dx', dx, _FD_F_integrate_cumulative_trapezoid[0]), ('axis', axis, _FD_F_integrate_cumulative_trapezoid[1]), ('initial', initial, _FD_F_integrate_cumulative_trapezoid[2]), ('device', device, _FD_F_integrate_cumulative_trapezoid[3])))
+
+_F_integrate_simpson = _Function('integrate.simpson', {})
+_FD_F_integrate_simpson = (1.0, -1, None)
+
+
+def simpson(y, x=None, *, dx=_FD_F_integrate_simpson[0], axis=_FD_F_integrate_simpson[1], device=_FD_F_integrate_simpson[2]):
+    """Integrate along an axis by the composite Simpson's rule, as SciPy's scipy.integrate.simpson: a parabola through
+    each pair of intervals (for unequal spacings, SciPy's weights); for an even number of samples the last interval
+    gets Cartwright's correction, as SciPy does since version 1.11, and two samples are one trapezoid. x 1-D along
+    the axis or of y's shape; else dx (keyword only). Returns float64: a scalar for 1-D y, else y's shape without
+    the axis. The panels are summed in one fixed order on every device (a compensated sum in index order), so the
+    CPU and every GPU give the same bits. Example: simpson(arange(10), x=arange(10)) gives 40.5.
+
+    Parameters
+    ----------
+    y : array (F64)
+    x : array (F64), optional
+    dx : int or float, default=1.0
+        The spacing of the samples when x is None.
+    axis : int, default=-1
+        The axis to integrate along.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_integrate_simpson, (('y', y), ('x', x)), (('dx', dx, _FD_F_integrate_simpson[0]), ('axis', axis, _FD_F_integrate_simpson[1]), ('device', device, _FD_F_integrate_simpson[2])))
+
 _F_linalg_matmul = _Function('linalg.matmul', {'out': 'array|None'})
 _FD_F_linalg_matmul = (False, False, None, True, None)
 
@@ -5149,17 +5521,22 @@ def matmul_int15(a, b, *, out=_FD_F_linalg_matmul_int15[0], device=_FD_F_linalg_
     return _function_call(_F_linalg_matmul_int15, (('a', _whole_of(a)), ('b', _whole_of(b))), (('device', device, _FD_F_linalg_matmul_int15[1]),), (('product', out),))
 
 _F_linalg_qr = _Function('linalg.qr', {}, fn_forms={'python_bunch': {'name': 'QRResult', 'tuple': ['Q', 'R']}})
-_FD_F_linalg_qr = ('r', None)
+_FD_F_linalg_qr = ('reduced', None)
 
 
 def qr(a, mode=_FD_F_linalg_qr[0], *, device=_FD_F_linalg_qr[1]):
-    """QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R,
-    'raw' h and tau).
+    """QR decomposition a = Q R as numpy.linalg.qr: mode 'reduced' (the default) gives Q (M, K) and R (K, N), K =
+    min(M, N); 'complete' Q (M, M) and R (M, N); 'r' R only; 'raw' the Householder factor h (N, M, LAPACK geqrf's
+    array as numpy returns it) and its scales tau. The sign rule, the same on every route and every column: R's
+    diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the
+    Householder step chooses it; 'raw' keeps geqrf's own). Differences from numpy: the results are float32 (float64
+    input is converted once), and the signs follow the rule above. Example: qr([[1, 2], [3, 4]], mode='complete') is
+    Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
 
     Parameters
     ----------
     a : array (F32/I32/I64/BF16/I8)
-    mode : str, default='r'
+    mode : str, default='reduced'
         'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau).
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
@@ -5170,19 +5547,51 @@ def qr(a, mode=_FD_F_linalg_qr[0], *, device=_FD_F_linalg_qr[1]):
     """
     return _function_call(_F_linalg_qr, (('a', a),), (('mode', mode, _FD_F_linalg_qr[0]), ('device', device, _FD_F_linalg_qr[1])))
 
-_F_linalg_eigh = _Function('linalg.eigh', {})
-_FD_F_linalg_eigh = ('L', None)
+_F_linalg_eigh = _Function('linalg.eigh', {'subset_by_index': 'tuple|list|array|None', 'subset_by_value': 'tuple|list|array|None'}, ints_exact=('subset_by_index',))
+_FD_F_linalg_eigh = (True, False, False, False, 1, True, None, None, None, None)
 
 
-def eigh(a, UPLO=_FD_F_linalg_eigh[0], *, device=_FD_F_linalg_eigh[1]):
-    """Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh
-    (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
+def eigh(a, b=None, *, lower=_FD_F_linalg_eigh[0], eigvals_only=_FD_F_linalg_eigh[1], overwrite_a=_FD_F_linalg_eigh[2], overwrite_b=_FD_F_linalg_eigh[3], type=_FD_F_linalg_eigh[4], check_finite=_FD_F_linalg_eigh[5], subset_by_index=_FD_F_linalg_eigh[6], subset_by_value=_FD_F_linalg_eigh[7], driver=_FD_F_linalg_eigh[8], device=_FD_F_linalg_eigh[9]):
+    """Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending
+    order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower
+    (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices
+    (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (...,
+    N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed
+    order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32
+    (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest
+    magnitude is positive, the first such entry on a tie); driver=None runs this library's Jacobi and the LAPACK
+    drivers 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx' are refused, after SciPy's own checks of them; the
+    generalized problem (b given) is refused, after SciPy's checks of b, with the steps that solve it from
+    linalg.cholesky, linalg.solve_triangular and eigh; subset_by_value's bounds are compared in float32, as LAPACK's
+    single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example:
+    w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034]
+    and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
 
     Parameters
     ----------
     a : array (F32/I32/I64/BF16/I8)
-    UPLO : str, default='L'
-        Which triangle to read: 'L' or 'U'.
+    b : array (F32/I32/I64/BF16/I8), optional
+    lower : bool, default=True
+        Read the lower triangle of a (True) or the upper one (False).
+    eigvals_only : bool, default=False
+        Compute only the eigenvalues (w alone is returned); by default the eigenvectors too.
+    overwrite_a : bool, default=False
+        Accepted for SciPy's signature; a is never overwritten.
+    overwrite_b : bool, default=False
+        Accepted for SciPy's signature; b is never overwritten.
+    type : int, default=1
+        The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it.
+    check_finite : bool, default=True
+        Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in
+        this library's words: the Jacobi has no answer for it.
+    subset_by_index : tuple or list or array or None, default=None
+        (start, end): keep the eigenvalues (and vectors) of indices start to end inclusive, 0-based, ascending; each
+        is read as Python's int() of it.
+    subset_by_value : tuple or list or array or None, default=None
+        (low, high): keep the eigenvalues in the half-open interval (low, high]; -inf and inf are allowed bounds.
+    driver : str or None, default=None
+        None (the default) runs this library's Jacobi. SciPy's LAPACK driver names are accepted and checked as SciPy
+        checks them, then refused: this library does not have those methods.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -5190,14 +5599,64 @@ def eigh(a, UPLO=_FD_F_linalg_eigh[0], *, device=_FD_F_linalg_eigh[1]):
     -------
     a tuple of its outputs (w, v); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_linalg_eigh, (('a', a),), (('UPLO', UPLO, _FD_F_linalg_eigh[0]), ('device', device, _FD_F_linalg_eigh[1])))
+    return _function_call(_F_linalg_eigh, (('a', a), ('b', b)), (('lower', lower, _FD_F_linalg_eigh[0]), ('eigvals_only', eigvals_only, _FD_F_linalg_eigh[1]), ('overwrite_a', overwrite_a, _FD_F_linalg_eigh[2]), ('overwrite_b', overwrite_b, _FD_F_linalg_eigh[3]), ('type', type, _FD_F_linalg_eigh[4]), ('check_finite', check_finite, _FD_F_linalg_eigh[5]), ('subset_by_index', subset_by_index, _FD_F_linalg_eigh[6]), ('subset_by_value', subset_by_value, _FD_F_linalg_eigh[7]), ('driver', driver, _FD_F_linalg_eigh[8]), ('device', device, _FD_F_linalg_eigh[9])))
+
+_F_linalg_eigvalsh = _Function('linalg.eigvalsh', {'subset_by_index': 'tuple|list|array|None', 'subset_by_value': 'tuple|list|array|None'}, ints_exact=('subset_by_index',))
+_FD_F_linalg_eigvalsh = (True, False, False, 1, True, None, None, None, None)
+
+
+def eigvalsh(a, b=None, *, lower=_FD_F_linalg_eigvalsh[0], overwrite_a=_FD_F_linalg_eigvalsh[1], overwrite_b=_FD_F_linalg_eigvalsh[2], type=_FD_F_linalg_eigvalsh[3], check_finite=_FD_F_linalg_eigvalsh[4], subset_by_index=_FD_F_linalg_eigvalsh[5], subset_by_value=_FD_F_linalg_eigvalsh[6], driver=_FD_F_linalg_eigvalsh[7], device=_FD_F_linalg_eigvalsh[8]):
+    """The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh): eigh with eigvals_only=True, the same
+    computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based),
+    subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of
+    matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences
+    from SciPy: the computation is float32 (a float64 a is cast once); driver=None runs this library's Jacobi and
+    the LAPACK drivers are refused, after SciPy's own checks of them; the generalized problem (b given) is refused
+    after SciPy's checks of b; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused
+    even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives
+    about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
+
+    Parameters
+    ----------
+    a : array (F32/I32/I64/BF16/I8)
+    b : array (F32/I32/I64/BF16/I8), optional
+    lower : bool, default=True
+        Read the lower triangle of a (True) or the upper one (False).
+    overwrite_a : bool, default=False
+        Accepted for SciPy's signature; a is never overwritten.
+    overwrite_b : bool, default=False
+        Accepted for SciPy's signature; b is never overwritten.
+    type : int, default=1
+        The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it.
+    check_finite : bool, default=True
+        Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in
+        this library's words.
+    subset_by_index : tuple or list or array or None, default=None
+        (start, end): keep the eigenvalues of indices start to end inclusive, 0-based, ascending; each is read as
+        Python's int() of it.
+    subset_by_value : tuple or list or array or None, default=None
+        (low, high): keep the eigenvalues in the half-open interval (low, high]; -inf and inf are allowed bounds.
+    driver : str or None, default=None
+        None (the default) runs this library's Jacobi. SciPy's LAPACK driver names are accepted and checked as SciPy
+        checks them, then refused: this library does not have those methods.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_eigvalsh, (('a', a), ('b', b)), (('lower', lower, _FD_F_linalg_eigvalsh[0]), ('overwrite_a', overwrite_a, _FD_F_linalg_eigvalsh[1]), ('overwrite_b', overwrite_b, _FD_F_linalg_eigvalsh[2]), ('type', type, _FD_F_linalg_eigvalsh[3]), ('check_finite', check_finite, _FD_F_linalg_eigvalsh[4]), ('subset_by_index', subset_by_index, _FD_F_linalg_eigvalsh[5]), ('subset_by_value', subset_by_value, _FD_F_linalg_eigvalsh[6]), ('driver', driver, _FD_F_linalg_eigvalsh[7]), ('device', device, _FD_F_linalg_eigvalsh[8])))
 
 _F_linalg_svdvals = _Function('linalg.svdvals', {})
 _FD_F_linalg_svdvals = (None,)
 
 
 def svdvals(a, *, device=_FD_F_linalg_svdvals[0]):
-    """Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
+    """Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose): the
+    Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the
+    CPU and on every GPU. Differences from numpy: the values are float32 (float64 input is converted once). Example:
+    svdvals([[3, 0], [0, 4]]) is [4, 3].
 
     Parameters
     ----------
@@ -5216,8 +5675,15 @@ _FD_F_linalg_svd = (True, True, False, None)
 
 
 def svd(a, full_matrices=_FD_F_linalg_svd[0], compute_uv=_FD_F_linalg_svd[1], hermitian=_FD_F_linalg_svd[2], *, device=_FD_F_linalg_svd[3]):
-    """Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs;
-    compute_uv=False gives S only; hermitian=True goes through eigh.
+    """Singular value decomposition a = U diag(S) Vh as numpy.linalg.svd: S descending (ties keep the factorization's
+    order); full_matrices=True gives U (M, M) and Vh (N, N), False U (M, K) and Vh (K, N), K = min(M, N);
+    compute_uv=False gives S only (linalg.svdvals' values); hermitian=True factors a symmetric matrix through its
+    eigen-decomposition. The sign rule, the same on every route and every column: each column of U has its
+    largest-magnitude entry positive (the first such entry on a tie; scikit-learn's svd_flip), the first K rows of
+    Vh signed with it, and the rows of a full Vh beyond K (and the columns of a full U beyond K) signed by their own
+    largest entry. Differences from numpy: the results are float32 (float64 input is converted once), and the signs
+    follow the rule above. Example: svd([[-3, 0], [0, 4]]) is U = [[0, 1], [1, 0]], S = [4, 3], Vh = [[0, 1], [-1,
+    0]].
 
     Parameters
     ----------
@@ -5294,6 +5760,105 @@ def expm_multiply(A, B, start=_FD_F_linalg_expm_multiply[0], stop=_FD_F_linalg_e
     its output
     """
     return _function_call(_F_linalg_expm_multiply, (('A', A), ('B', B), ('u', u)), (('start', start, _FD_F_linalg_expm_multiply[0]), ('stop', stop, _FD_F_linalg_expm_multiply[1]), ('num', num, _FD_F_linalg_expm_multiply[2]), ('endpoint', endpoint, _FD_F_linalg_expm_multiply[3]), ('traceA', traceA, _FD_F_linalg_expm_multiply[4]), ('t', t, _FD_F_linalg_expm_multiply[5]), ('numeric_mode', numeric_mode, _FD_F_linalg_expm_multiply[6]), ('device', device, _FD_F_linalg_expm_multiply[7])))
+
+_F_linalg_eigh_tridiagonal = _Function('linalg.eigh_tridiagonal', {'select_range': 'tuple|list|array|None'}, omits=('v',), ints_exact=('select_range',))
+_FD_F_linalg_eigh_tridiagonal = (False, 'a', None, True, 0.0, 'auto', None)
+
+
+def eigh_tridiagonal(d, e, eigvals_only=_FD_F_linalg_eigh_tridiagonal[0], select=_FD_F_linalg_eigh_tridiagonal[1], select_range=_FD_F_linalg_eigh_tridiagonal[2], check_finite=_FD_F_linalg_eigh_tridiagonal[3], tol=_FD_F_linalg_eigh_tridiagonal[4], lapack_driver=_FD_F_linalg_eigh_tridiagonal[5], *, device=_FD_F_linalg_eigh_tridiagonal[6]):
+    """Solve the eigenvalue problem of a real symmetric tridiagonal matrix (scipy.linalg.eigh_tridiagonal): the
+    eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of
+    the matrix whose diagonal is d and whose off-diagonal is e. select chooses which: 'a' every eigenvalue, 'v'
+    those in the half-open interval (min, max] that select_range gives, 'i' those of indices min to max inclusive. d
+    of shape (..., n) and e of shape (..., n - 1) may carry leading batch extents, which broadcast as in SciPy; w
+    then has the batch's extents followed by (M,) and v by (n, M). The eigenvalues are found by Sturm-count
+    bisection and the eigenvectors by twisted factorization (float32 input) or inverse iteration (float64 input),
+    every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Float32 input gives
+    float32 results; float64 and integer input give float64 results. Differences from SciPy: each eigenvector's sign
+    is fixed (its entry of largest magnitude is positive, the first such entry on a tie); tol never coarsens the
+    answer (every eigenvalue is computed to the default width, which lies within any tol); lapack_driver 'auto' and
+    'stebz' run this library's solver and 'stemr', 'sterf', 'stev' and 'stevd' are refused for n > 1 (for n = 1
+    SciPy answers d[0] before calling any driver, and so does this library); an infinity or NaN in d or e is refused
+    even with check_finite=False. Example: w, v = eigh_tridiagonal([2.0, 1.0], [1.0]) gives w = [(3 - sqrt(5)) / 2,
+    (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
+
+    Parameters
+    ----------
+    d : array (F32/F64)
+    e : array (F32/F64)
+    eigvals_only : bool, default=False
+        Compute only the eigenvalues (w alone is returned); by default the eigenvectors too.
+    select : str or int, default='a'
+        Which eigenvalues to calculate: 'a' (or 'all', 0) all of them; 'v' ('value', 1) those in the interval (min,
+        max]; 'i' ('index', 2) those with indices min <= i <= max.
+    select_range : tuple or list or array or None, default=None
+        (min, max): the range of the selected eigenvalues (select='v', two numbers) or indices (select='i', two
+        integers, 0-based). Not read for select='a'.
+    check_finite : bool, default=True
+        Refuse an infinity or NaN in d or e, in SciPy's words. With False an infinity or NaN is still refused (in
+        this library's words): the bisection has no answer for it.
+    tol : float, default=0.0
+        The absolute width to which each eigenvalue is required (SciPy reads it for lapack_driver='stebz'). Every
+        eigenvalue is computed to the default width (2 eps max(|lo|, |hi|) of the scaled matrix in float64; its
+        float32 equivalent for float32 input), which lies within any tol, so tol never coarsens the answer.
+    lapack_driver : str, default='auto'
+        'auto' (the default) and 'stebz' run this library's solver: Sturm bisection for the eigenvalues, then
+        twisted factorization (float32) or inverse iteration (float64) for the eigenvectors, the method of LAPACK's
+        stebz and stein. 'stemr', 'sterf', 'stev' and 'stevd' (LAPACK methods this library does not have) are
+        refused for n > 1, after SciPy's own checks of them (for n = 1 every driver answers d[0], as in SciPy).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (w, v); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_linalg_eigh_tridiagonal, (('d', d), ('e', e)), (('eigvals_only', eigvals_only, _FD_F_linalg_eigh_tridiagonal[0]), ('select', select, _FD_F_linalg_eigh_tridiagonal[1]), ('select_range', select_range, _FD_F_linalg_eigh_tridiagonal[2]), ('check_finite', check_finite, _FD_F_linalg_eigh_tridiagonal[3]), ('tol', tol, _FD_F_linalg_eigh_tridiagonal[4]), ('lapack_driver', lapack_driver, _FD_F_linalg_eigh_tridiagonal[5]), ('device', device, _FD_F_linalg_eigh_tridiagonal[6])))
+
+_F_linalg_eigvalsh_tridiagonal = _Function('linalg.eigvalsh_tridiagonal', {'select_range': 'tuple|list|array|None'}, ints_exact=('select_range',))
+_FD_F_linalg_eigvalsh_tridiagonal = ('a', None, True, 0.0, 'auto', None)
+
+
+def eigvalsh_tridiagonal(d, e, select=_FD_F_linalg_eigvalsh_tridiagonal[0], select_range=_FD_F_linalg_eigvalsh_tridiagonal[1], check_finite=_FD_F_linalg_eigvalsh_tridiagonal[2], tol=_FD_F_linalg_eigvalsh_tridiagonal[3], lapack_driver=_FD_F_linalg_eigvalsh_tridiagonal[4], *, device=_FD_F_linalg_eigvalsh_tridiagonal[5]):
+    """The eigenvalues of a real symmetric tridiagonal matrix (scipy.linalg.eigvalsh_tridiagonal): eigh_tridiagonal
+    with eigvals_only=True, the same computation. select 'a' every eigenvalue, 'v' those in the half-open interval
+    (min, max] that select_range gives, 'i' those of indices min to max inclusive; d (..., n) and e (..., n - 1) may
+    carry leading batch extents, which broadcast as in SciPy. Sturm-count bisection in one fixed order of operations
+    gives the same bits on the CPU and on every GPU. Float32 input gives float32 results; float64 and integer input
+    give float64 results. Differences from SciPy: tol never coarsens the answer; lapack_driver 'auto' and 'stebz'
+    run this library's bisection and 'stemr', 'sterf', 'stev' and 'stevd' are refused for n > 1 (for n = 1 SciPy
+    answers d[0] before calling any driver, and so does this library); an infinity or NaN is refused even with
+    check_finite=False. Example: eigvalsh_tridiagonal(3 * np.ones(4), -np.ones(3)) gives 3 - 2 cos(k pi / 5) for k =
+    1 to 4: [1.381966, 2.381966, 3.618034, 4.618034].
+
+    Parameters
+    ----------
+    d : array (F32/F64)
+    e : array (F32/F64)
+    select : str or int, default='a'
+        Which eigenvalues to calculate: 'a' (or 'all', 0) all of them; 'v' ('value', 1) those in the interval (min,
+        max]; 'i' ('index', 2) those with indices min <= i <= max.
+    select_range : tuple or list or array or None, default=None
+        (min, max): the range of the selected eigenvalues (select='v', two numbers) or indices (select='i', two
+        integers, 0-based). Not read for select='a'.
+    check_finite : bool, default=True
+        Refuse an infinity or NaN in d or e, in SciPy's words. With False an infinity or NaN is still refused (in
+        this library's words): the bisection has no answer for it.
+    tol : float, default=0.0
+        The absolute width to which each eigenvalue is required (SciPy reads it for lapack_driver='stebz'). Every
+        eigenvalue is computed to the default width, which lies within any tol, so tol never coarsens the answer.
+    lapack_driver : str, default='auto'
+        'auto' (the default) and 'stebz' run this library's Sturm bisection, LAPACK stebz's method; 'stemr',
+        'sterf', 'stev' and 'stevd' (LAPACK methods this library does not have) are refused for n > 1, after SciPy's
+        own checks of them (for n = 1 every driver answers d[0], as in SciPy).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_eigvalsh_tridiagonal, (('d', d), ('e', e)), (('select', select, _FD_F_linalg_eigvalsh_tridiagonal[0]), ('select_range', select_range, _FD_F_linalg_eigvalsh_tridiagonal[1]), ('check_finite', check_finite, _FD_F_linalg_eigvalsh_tridiagonal[2]), ('tol', tol, _FD_F_linalg_eigvalsh_tridiagonal[3]), ('lapack_driver', lapack_driver, _FD_F_linalg_eigvalsh_tridiagonal[4]), ('device', device, _FD_F_linalg_eigvalsh_tridiagonal[5])))
 
 _F_linalg_lu_factor = _Function('linalg.lu_factor', {}, omits=('a',), fn_forms={'python_kept': {'name': 'LUPair', 'tuple': ['lu', 'piv']}})
 _FD_F_linalg_lu_factor = (None, None)
@@ -5550,6 +6115,272 @@ def cho_solve(c_and_lower, b, overwrite_b=_FD_F_linalg_cho_solve[1], check_finit
     its output
     """
     return _function_call(_F_linalg_cho_solve, (('c', _item(c_and_lower, 0)), ('b', b)), (('lower', _item(c_and_lower, 1, _FD_F_linalg_cho_solve[0]), _FD_F_linalg_cho_solve[0]), ('overwrite_b', overwrite_b, _FD_F_linalg_cho_solve[1]), ('check_finite', check_finite, _FD_F_linalg_cho_solve[2]), ('device', device, _FD_F_linalg_cho_solve[3])))
+
+_F_linalg_pinv = _Function('linalg.pinv', {})
+_FD_F_linalg_pinv = (None, None, False, True, None)
+
+
+def pinv(a, *, atol=_FD_F_linalg_pinv[0], rtol=_FD_F_linalg_pinv[1], return_rank=_FD_F_linalg_pinv[2], check_finite=_FD_F_linalg_pinv[3], device=_FD_F_linalg_pinv[4]):
+    """Compute the (Moore-Penrose) pseudo-inverse of a matrix (scipy.linalg.pinv): B = V diag(w) U^T from the singular
+    value decomposition a = U diag(s) V^T, w = 1/s for every singular value s above atol + rtol * max(s) and 0 for
+    the rest. a is (M, N), or a stack (..., M, N) taken matrix by matrix; B is (N, M) (or (..., N, M)). The
+    factorization is linalg.svd's and every sum is taken in one fixed order, so the same bits come out on the CPU
+    and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and atol and
+    rtol are rounded to float32 as SciPy rounds them against a float32 array. Raises ValueError for a negative atol
+    or rtol, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example:
+    pinv([[1, 2], [2, 4]], return_rank=True) is ([[0.04, 0.08], [0.08, 0.16]], 1).
+
+    Parameters
+    ----------
+    a : array (F32)
+    atol : float or None, default=None
+        Absolute threshold for the small singular values; None is 0.
+    rtol : float or None, default=None
+        Relative threshold, a multiple of the largest singular value; None is max(M, N) times float32's machine
+        epsilon.
+    return_rank : bool, default=False
+        Also return the effective rank (the count of singular values above the threshold).
+    check_finite : bool, default=True
+        Refuse an infinity or NaN in a before factoring; False skips the check, as SciPy's does.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (B, rank); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_linalg_pinv, (('a', a),), (('atol', atol, _FD_F_linalg_pinv[0]), ('rtol', rtol, _FD_F_linalg_pinv[1]), ('return_rank', return_rank, _FD_F_linalg_pinv[2]), ('check_finite', check_finite, _FD_F_linalg_pinv[3]), ('device', device, _FD_F_linalg_pinv[4])))
+
+_F_linalg_inv = _Function('linalg.inv', {})
+_FD_F_linalg_inv = (False, True, None, False, None, None)
+
+
+def inv(a, overwrite_a=_FD_F_linalg_inv[0], check_finite=_FD_F_linalg_inv[1], *, assume_a=_FD_F_linalg_inv[2], lower=_FD_F_linalg_inv[3], numeric_mode=_FD_F_linalg_inv[4], device=_FD_F_linalg_inv[5]):
+    """Compute the inverse of a square matrix (scipy.linalg.inv): the solution of a x = I by LU factorization with
+    partial pivoting, the factor and solve linalg.solve runs, so the same bits come out on the CPU and on every GPU.
+    a is (M, M), or a stack (..., M, M) inverted matrix by matrix. assume_a reads only part of a, as SciPy's does:
+    'diagonal' its diagonal, 'upper triangular' or 'lower triangular' that triangle, 'sym' or 'her' the symmetric
+    matrix of the triangle `lower` names; None and 'general' (or 'gen') the whole matrix. assume_a='pos' factors the
+    symmetric matrix of the `lower` triangle by Cholesky and solves the identity on the factor (linalg.cho_factor's
+    and linalg.cho_solve's computation). Differences from SciPy: the result is float32 (float64 input is converted
+    once); overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN everywhere;
+    'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization. Raises LinAlgError
+    naming every singular matrix of the stack, or (assume_a='pos') for a matrix that is not positive definite,
+    ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity
+    or NaN, KeyError for an unknown assume_a. Example: inv([[1, 2], [3, 4]]) is [[-2, 1], [1.5, -0.5]].
+
+    Parameters
+    ----------
+    a : array (F32)
+    overwrite_a : bool, default=False
+        Accepted for SciPy's signature; a is never written.
+    check_finite : bool, default=True
+        Refuse an infinity or NaN in a before factoring; with False such an a gives NaN.
+    assume_a : str or None, default=None
+        The structure of a SciPy reads: None, 'general' or 'gen', 'diagonal', 'upper triangular', 'lower
+        triangular', 'pos' (symmetric positive definite), 'sym' or 'her'.
+    lower : bool, default=False
+        With assume_a 'sym', 'her' or 'pos': read a's lower triangle; the default reads the upper one.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_inv, (('a', a),), (('overwrite_a', overwrite_a, _FD_F_linalg_inv[0]), ('check_finite', check_finite, _FD_F_linalg_inv[1]), ('assume_a', assume_a, _FD_F_linalg_inv[2]), ('lower', lower, _FD_F_linalg_inv[3]), ('numeric_mode', numeric_mode, _FD_F_linalg_inv[4]), ('device', device, _FD_F_linalg_inv[5])))
+
+_F_linalg_det = _Function('linalg.det', {})
+_FD_F_linalg_det = (False, True, None, None)
+
+
+def det(a, overwrite_a=_FD_F_linalg_det[0], check_finite=_FD_F_linalg_det[1], *, numeric_mode=_FD_F_linalg_det[2], device=_FD_F_linalg_det[3]):
+    """Compute the determinant of a square matrix (scipy.linalg.det): the product of the diagonal of U from the LU
+    factorization with partial pivoting (linalg.lu_factor's), its sign changed once per row interchange. a is (M,
+    M), or a stack (..., M, M) giving one determinant per matrix. The product is taken in float64 with every
+    multiplication rounded on its own, so the same bits come out on the CPU and on every GPU. Differences from
+    SciPy: the factorization is float32 (float64 input is converted once) while the product of its diagonal is
+    float64, so it cannot overflow where SciPy's float32 product would; overwrite_a never writes a; with
+    check_finite=False an a holding an infinity or NaN gives NaN. The determinant of an empty matrix is 1. Raises
+    ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity
+    or NaN. Example: det([[0, 2, 3], [4, 5, 6], [7, 8, 9]]) is 3.0.
+
+    Parameters
+    ----------
+    a : array (F32)
+    overwrite_a : bool, default=False
+        Accepted for SciPy's signature; a is never written.
+    check_finite : bool, default=True
+        Refuse an infinity or NaN in a before factoring; with False such an a gives NaN.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_det, (('a', a),), (('overwrite_a', overwrite_a, _FD_F_linalg_det[0]), ('check_finite', check_finite, _FD_F_linalg_det[1]), ('numeric_mode', numeric_mode, _FD_F_linalg_det[2]), ('device', device, _FD_F_linalg_det[3])))
+
+_F_linalg_slogdet = _Function('linalg.slogdet', {}, fn_forms={'python_bunch': {'name': 'SlogdetResult', 'tuple': ['sign', 'logabsdet']}})
+_FD_F_linalg_slogdet = (None, None)
+
+
+def slogdet(a, *, numeric_mode=_FD_F_linalg_slogdet[0], device=_FD_F_linalg_slogdet[1]):
+    """Compute the sign and the natural logarithm of the absolute value of the determinant of a square matrix
+    (numpy.linalg.slogdet; SciPy has no such function): det(a) = sign * exp(logabsdet), which stays finite where the
+    determinant itself would overflow or underflow. sign is 1, -1 or 0 (0 with logabsdet -inf for a singular
+    matrix). From the LU factorization with partial pivoting (linalg.lu_factor's): sign from the signs of U's
+    diagonal and the row interchanges, logabsdet the sum of log |u_ii| taken in one fixed order, so the same bits
+    come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M). The result is float32 (numpy's for
+    float32 input; float64 input is converted once). An empty matrix gives (1, 0); an a holding an infinity or NaN
+    gives (NaN, NaN). Raises LinAlgError for an a that is not square or of fewer than two dimensions. Example:
+    slogdet([[1, 2], [3, 4]]) is (-1.0, 0.6931472), log 2.
+
+    Parameters
+    ----------
+    a : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (sign, logabsdet); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_linalg_slogdet, (('a', a),), (('numeric_mode', numeric_mode, _FD_F_linalg_slogdet[0]), ('device', device, _FD_F_linalg_slogdet[1])))
+
+_F_linalg_norm = _Function('linalg.norm', {})
+_FD_F_linalg_norm = (None, None, False, True, None)
+
+
+def norm(a, ord=_FD_F_linalg_norm[0], axis=_FD_F_linalg_norm[1], keepdims=_FD_F_linalg_norm[2], check_finite=_FD_F_linalg_norm[3], *, device=_FD_F_linalg_norm[4]):
+    """Matrix or vector norm (scipy.linalg.norm, numpy.linalg.norm's orders). With axis None: ord None is the 2-norm of
+    the flattened array; ord with a 1-D a a vector norm, with a 2-D a a matrix norm. An int axis takes vector norms
+    along it; a pair of axes takes matrix norms over them. Vector orders: None or 2 sqrt(sum |x|^2), inf max |x|,
+    -inf min |x|, 0 the count of nonzero entries, 1 sum |x|, any other p (sum |x|^p)^(1/p). Matrix orders: None or
+    'fro' the Frobenius norm, 'nuc' the sum of the singular values, 2 and -2 the largest and smallest singular
+    value, 1 and -1 the largest and smallest column sum of |x|, inf and -inf the largest and smallest row sum.
+    keepdims leaves the reduced axes with length one. Every sum is taken in one fixed order (the identical matrix
+    product's partition of the terms) and the sum of squares scaled by an exact power of two (as LAPACK's nrm2
+    scales), so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32
+    (float64 input is converted once). Raises ValueError for an order the vectors or matrices do not take, for
+    duplicate or out-of-range axes, for more than two axes, for the minimum of an empty reduction, or (with
+    check_finite) for an infinity or NaN. Example: norm([0.1, 0.2, 0.3, 0.7]) is 0.7937254 (sqrt(0.63)); norm([[-4,
+    -3, -2], [-1, 0, 1], [2, 3, 4]], 1) is 7.
+
+    Parameters
+    ----------
+    a : array (F32)
+    ord : int or float or str or None, default=None
+        The order of the norm (the table above).
+    axis : int or tuple or list or None, default=None
+        An axis (vector norms) or a pair of axes (matrix norms); None as described above; negative axes count from
+        the end.
+    keepdims : bool, default=False
+        Leave the reduced axes in the result with length one.
+    check_finite : bool, default=True
+        Refuse an infinity or NaN in a; False skips the check, as SciPy's does (a NaN then gives NaN).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_norm, (('a', a),), (('ord', ord, _FD_F_linalg_norm[0]), ('axis', axis, _FD_F_linalg_norm[1]), ('keepdims', keepdims, _FD_F_linalg_norm[2]), ('check_finite', check_finite, _FD_F_linalg_norm[3]), ('device', device, _FD_F_linalg_norm[4])))
+
+_F_linalg_cond = _Function('linalg.cond', {})
+_FD_F_linalg_cond = (None, None)
+
+
+def cond(x, p=_FD_F_linalg_cond[0], *, device=_FD_F_linalg_cond[1]):
+    """Compute the condition number of a matrix (numpy.linalg.cond; SciPy has none): for p None, 2 or -2 the ratio of
+    the largest to the smallest singular value (smallest to largest for -2), from linalg.svdvals' values; for p
+    'fro', 'nuc', 1, -1, inf or -inf, norm(x, p) * norm(inv(x), p) with linalg.norm's matrix norms and linalg.inv's
+    inverse (the LU factorization with partial pivoting). x is (M, N) (square for the second kind), or a stack
+    giving one number per matrix. A singular matrix's condition number is inf (numpy's: a NaN that the matrix's own
+    entries do not explain becomes inf). The same bits come out on the CPU and on every GPU. Differences from numpy:
+    the result is float32 (float64 input is converted once). Raises LinAlgError for an empty matrix, for an x of
+    fewer than two dimensions, or (p of the second kind) for a matrix that is not square, ValueError for any other
+    p. Example: cond([[1, 0, -1], [0, 1, 0], [1, 0, 1]], 'fro') is 3.1622777 (sqrt(10)); with p None it is 1.4142135
+    (sqrt(2)).
+
+    Parameters
+    ----------
+    x : array (F32)
+    p : int or float or str or None, default=None
+        The order of the norm: None, 2, -2, 'fro', 'nuc', 1, -1, inf or -inf.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_cond, (('x', x),), (('p', p, _FD_F_linalg_cond[0]), ('device', device, _FD_F_linalg_cond[1])))
+
+_F_linalg_polar = _Function('linalg.polar', {}, fn_forms={'python_bunch': {'name': 'PolarResult', 'tuple': ['u', 'p']}})
+_FD_F_linalg_polar = ('right', None)
+
+
+def polar(a, side=_FD_F_linalg_polar[0], *, device=_FD_F_linalg_polar[1]):
+    """Compute the polar decomposition a = u p (scipy.linalg.polar): from the singular value decomposition a = w
+    diag(s) vh (linalg.svd's, full_matrices=False), u = w vh and p = vh^T diag(s) vh for side='right' (a = u p), or
+    p = w diag(s) w^T for side='left' (a = p u). a is (M, N), or a stack (..., M, N) decomposed matrix by matrix; u
+    is (M, N) with orthonormal columns (M >= N) or rows (M < N); p is (N, N) for 'right', (M, M) for 'left',
+    symmetric positive semi-definite (each with the stack's leading extents). The same bits come out on the CPU and
+    on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once). Raises
+    ValueError for an a of fewer than two dimensions, for a stack with no matrix, for a side other than 'right' or
+    'left', and for an infinity or NaN (SciPy's svd checks). Example: polar([[1, -1], [2, 4]]) is ([[0.85749293,
+    -0.51449576], [0.51449576, 0.85749293]], [[1.88648444, 1.2004901], [1.2004901, 3.94446746]]).
+
+    Parameters
+    ----------
+    a : array (F32)
+    side : str, default='right'
+        'right' (a = u p) or 'left' (a = p u).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (u, p); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_linalg_polar, (('a', a),), (('side', side, _FD_F_linalg_polar[0]), ('device', device, _FD_F_linalg_polar[1])))
+
+_F_linalg_orthogonal_procrustes = _Function('linalg.orthogonal_procrustes', {}, fn_forms={'python_bunch': {'name': 'ProcrustesResult', 'tuple': ['R', 'scale']}})
+_FD_F_linalg_orthogonal_procrustes = (True, None)
+
+
+def orthogonal_procrustes(A, B, check_finite=_FD_F_linalg_orthogonal_procrustes[0], *, device=_FD_F_linalg_orthogonal_procrustes[1]):
+    """Compute the orthogonal matrix R that most closely maps A to B, the minimizer of the Frobenius norm of A R - B
+    subject to R^T R = I (scipy.linalg.orthogonal_procrustes): R = u vt from the singular value decomposition A^T B
+    = u diag(w) vt (linalg.svd's), and scale = sum(w). A and B are (M, N) of the same shape, or stacks (..., M, N)
+    whose leading extents broadcast; R is (N, N) (or (..., N, N)). Every sum is taken in one fixed order, so the
+    same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input
+    is converted once). Raises ValueError for arrays of fewer than two dimensions, for A and B of different shapes,
+    or (with check_finite) for an infinity or NaN. Example: A = [[1, 2], [3, 4], [5, 6]] and B = A @ [[0, -1], [1,
+    0]] give R = [[0, -1], [1, 0]] and scale = 91 (the trace of A^T A).
+
+    Parameters
+    ----------
+    A : array (F32)
+    B : array (F32)
+    check_finite : bool, default=True
+        Refuse an infinity or NaN in A or B; False skips the check, as SciPy's does.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (R, scale); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_linalg_orthogonal_procrustes, (('A', A), ('B', B)), (('check_finite', check_finite, _FD_F_linalg_orthogonal_procrustes[0]), ('device', device, _FD_F_linalg_orthogonal_procrustes[1])))
 
 _F_linalg_fast_has_bf16 = _Function('linalg_fast.has_bf16', {})
 
@@ -9676,6 +10507,48 @@ def pairwise_distances_chunked(X, Y=None, *, reduce_func=_FD_F_metrics_pairwise_
     """
     return _function_call(_F_metrics_pairwise_distances_chunked, (('X', X), ('Y', Y), ('w', w), ('V', V), ('VI', VI)), (('reduce_func', reduce_func, _FD_F_metrics_pairwise_distances_chunked[0]), ('metric', metric, _FD_F_metrics_pairwise_distances_chunked[1]), ('n_jobs', n_jobs, _FD_F_metrics_pairwise_distances_chunked[2]), ('working_memory', working_memory, _FD_F_metrics_pairwise_distances_chunked[3]), ('p', p, _FD_F_metrics_pairwise_distances_chunked[4]), ('device', device, _FD_F_metrics_pairwise_distances_chunked[5])))
 
+_F_metrics_pairwise_kernels = _Function('metrics.pairwise_kernels', {})
+_FD_F_metrics_pairwise_kernels = ('linear', False, None, None, None, None, None)
+
+
+def pairwise_kernels(X, Y=None, metric=_FD_F_metrics_pairwise_kernels[0], *, filter_params=_FD_F_metrics_pairwise_kernels[1], n_jobs=_FD_F_metrics_pairwise_kernels[2], gamma=_FD_F_metrics_pairwise_kernels[3], degree=_FD_F_metrics_pairwise_kernels[4], coef0=_FD_F_metrics_pairwise_kernels[5], device=_FD_F_metrics_pairwise_kernels[6]):
+    """Compute the kernel between arrays X and optional array Y (scikit-learn's pairwise_kernels): the (n_samples_X,
+    n_samples_Y) float32 kernel matrix of every row of X with every row of Y, or of X with itself when Y is None
+    (then symmetric). metric: 'linear', 'polynomial' (or 'poly'), 'sigmoid', 'rbf', 'laplacian', 'cosine', 'chi2',
+    'additive_chi2' (the kernels of linear_kernel, polynomial_kernel, sigmoid_kernel, rbf_kernel, laplacian_kernel,
+    cosine_similarity, chi2_kernel and additive_chi2_kernel, the same values), or 'precomputed' (X is a kernel
+    matrix, returned as it is after checking that its columns are the rows of Y, or that it is square when Y is
+    None). Keyword arguments are the kernel's: gamma (None: 1 / n_features; 1 for chi2), degree (3), coef0 (1); one
+    the kernel does not take is refused unless filter_params=True drops it. Example: pairwise_kernels([[0, 0, 0],
+    [1, 1, 1]], [[1, 0, 0], [1, 1, 0]], metric='linear') is [[0, 0], [1, 2]].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32), optional
+    metric : str, default='linear'
+        The kernel, by scikit-learn's name, or 'precomputed'.
+    filter_params : bool, default=False
+        Whether to drop the keyword arguments the kernel does not take (False: such a keyword is refused).
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility; the work is always split across every core of the host or the
+        threads of the device.
+    gamma : float or None, default=None
+        The kernel's gamma (polynomial, sigmoid, rbf: >= 0; laplacian, chi2: > 0); None: 1 / n_features (1 for
+        chi2).
+    degree : float or None, default=None
+        The polynomial kernel's degree (a real >= 1); None: 3.
+    coef0 : float or None, default=None
+        The polynomial and sigmoid kernels' constant offset; None: 1.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_kernels, (('X', X), ('Y', Y)), (('metric', metric, _FD_F_metrics_pairwise_kernels[0]), ('filter_params', filter_params, _FD_F_metrics_pairwise_kernels[1]), ('n_jobs', n_jobs, _FD_F_metrics_pairwise_kernels[2]), ('gamma', gamma, _FD_F_metrics_pairwise_kernels[3]), ('degree', degree, _FD_F_metrics_pairwise_kernels[4]), ('coef0', coef0, _FD_F_metrics_pairwise_kernels[5]), ('device', device, _FD_F_metrics_pairwise_kernels[6])))
+
 _F_metrics_pairwise_manhattan_distances = _Function('metrics.pairwise.manhattan_distances', {})
 _FD_F_metrics_pairwise_manhattan_distances = (None,)
 
@@ -9743,6 +10616,310 @@ def haversine_distances(X, Y=None, *, device=_FD_F_metrics_pairwise_haversine_di
     its output
     """
     return _function_call(_F_metrics_pairwise_haversine_distances, (('X', X), ('Y', Y)), (('device', device, _FD_F_metrics_pairwise_haversine_distances[0]),))
+
+_F_metrics_pairwise_linear_kernel = _Function('metrics.pairwise.linear_kernel', {})
+_FD_F_metrics_pairwise_linear_kernel = (True, None)
+
+
+def linear_kernel(X, Y=None, dense_output=_FD_F_metrics_pairwise_linear_kernel[0], *, device=_FD_F_metrics_pairwise_linear_kernel[1]):
+    """Compute the linear kernel between X and Y (scikit-learn's linear_kernel): the Gram matrix X @ Y.T, each inner
+    product one chain over the features in ascending order (X with itself when Y is None). dense_output is accepted
+    (it matters only for sparse input). Example: linear_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is
+    [[0, 0], [1, 2]].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32), optional
+    dense_output : bool, default=True
+        Accepted for scikit-learn compatibility (it matters only for sparse input, which is not taken): the result
+        is a dense array.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_linear_kernel, (('X', X), ('Y', Y)), (('dense_output', dense_output, _FD_F_metrics_pairwise_linear_kernel[0]), ('device', device, _FD_F_metrics_pairwise_linear_kernel[1])))
+
+_F_metrics_pairwise_polynomial_kernel = _Function('metrics.pairwise.polynomial_kernel', {})
+_FD_F_metrics_pairwise_polynomial_kernel = (3, None, 1, None)
+
+
+def polynomial_kernel(X, Y=None, degree=_FD_F_metrics_pairwise_polynomial_kernel[0], gamma=_FD_F_metrics_pairwise_polynomial_kernel[1], coef0=_FD_F_metrics_pairwise_polynomial_kernel[2], *, device=_FD_F_metrics_pairwise_polynomial_kernel[3]):
+    """Compute the polynomial kernel between X and Y (scikit-learn's polynomial_kernel): K(x, y) = (gamma <x, y> +
+    coef0) ^ degree for every row of X and every row of Y (X with itself when Y is None). gamma None is 1 /
+    n_features. degree is any real >= 1: a whole degree up to 32 is a repeated product, any other the power function
+    (a negative base then gives NaN unless the degree is whole, as NumPy's power). Example: polynomial_kernel([[0,
+    0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]], degree=2) is [[1, 1], [1.7777778, 2.7777777]].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32), optional
+    degree : int or float, default=3
+        Kernel degree (a real >= 1).
+    gamma : float or None, default=None
+        Coefficient of the vector inner product (>= 0); None: 1 / n_features.
+    coef0 : int or float, default=1
+        Constant offset added to the scaled inner product.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_polynomial_kernel, (('X', X), ('Y', Y)), (('degree', degree, _FD_F_metrics_pairwise_polynomial_kernel[0]), ('gamma', gamma, _FD_F_metrics_pairwise_polynomial_kernel[1]), ('coef0', coef0, _FD_F_metrics_pairwise_polynomial_kernel[2]), ('device', device, _FD_F_metrics_pairwise_polynomial_kernel[3])))
+
+_F_metrics_pairwise_sigmoid_kernel = _Function('metrics.pairwise.sigmoid_kernel', {})
+_FD_F_metrics_pairwise_sigmoid_kernel = (None, 1, None)
+
+
+def sigmoid_kernel(X, Y=None, gamma=_FD_F_metrics_pairwise_sigmoid_kernel[0], coef0=_FD_F_metrics_pairwise_sigmoid_kernel[1], *, device=_FD_F_metrics_pairwise_sigmoid_kernel[2]):
+    """Compute the sigmoid kernel between X and Y (scikit-learn's sigmoid_kernel): K(x, y) = tanh(gamma <x, y> + coef0)
+    for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features. Example:
+    sigmoid_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7615942, 0.7615942], [0.8700617,
+    0.9311096]].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32), optional
+    gamma : float or None, default=None
+        Coefficient of the vector inner product (>= 0); None: 1 / n_features.
+    coef0 : int or float, default=1
+        Constant offset added to the scaled inner product.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_sigmoid_kernel, (('X', X), ('Y', Y)), (('gamma', gamma, _FD_F_metrics_pairwise_sigmoid_kernel[0]), ('coef0', coef0, _FD_F_metrics_pairwise_sigmoid_kernel[1]), ('device', device, _FD_F_metrics_pairwise_sigmoid_kernel[2])))
+
+_F_metrics_pairwise_rbf_kernel = _Function('metrics.pairwise.rbf_kernel', {})
+_FD_F_metrics_pairwise_rbf_kernel = (None, None)
+
+
+def rbf_kernel(X, Y=None, gamma=_FD_F_metrics_pairwise_rbf_kernel[0], *, device=_FD_F_metrics_pairwise_rbf_kernel[1]):
+    """Compute the rbf (gaussian) kernel between X and Y (scikit-learn's rbf_kernel): K(x, y) = exp(-gamma ||x - y||^2)
+    for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features. The squared
+    distance is computed by difference (no cancellation), so K(x, x) is exactly 1. Example: rbf_kernel([[0, 0, 0],
+    [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7165313, 0.5134171], [0.5134171, 0.7165313]].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32), optional
+    gamma : float or None, default=None
+        The kernel's gamma (>= 0); None: 1 / n_features.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_rbf_kernel, (('X', X), ('Y', Y)), (('gamma', gamma, _FD_F_metrics_pairwise_rbf_kernel[0]), ('device', device, _FD_F_metrics_pairwise_rbf_kernel[1])))
+
+_F_metrics_pairwise_laplacian_kernel = _Function('metrics.pairwise.laplacian_kernel', {})
+_FD_F_metrics_pairwise_laplacian_kernel = (None, None)
+
+
+def laplacian_kernel(X, Y=None, gamma=_FD_F_metrics_pairwise_laplacian_kernel[0], *, device=_FD_F_metrics_pairwise_laplacian_kernel[1]):
+    """Compute the laplacian kernel between X and Y (scikit-learn's laplacian_kernel): K(x, y) = exp(-gamma ||x -
+    y||_1) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features,
+    otherwise strictly positive. Example: laplacian_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is
+    [[0.7165313, 0.5134171], [0.5134171, 0.7165313]].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32), optional
+    gamma : float or None, default=None
+        The kernel's gamma (> 0); None: 1 / n_features.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_laplacian_kernel, (('X', X), ('Y', Y)), (('gamma', gamma, _FD_F_metrics_pairwise_laplacian_kernel[0]), ('device', device, _FD_F_metrics_pairwise_laplacian_kernel[1])))
+
+_F_metrics_pairwise_cosine_similarity = _Function('metrics.pairwise.cosine_similarity', {})
+_FD_F_metrics_pairwise_cosine_similarity = (True, None)
+
+
+def cosine_similarity(X, Y=None, dense_output=_FD_F_metrics_pairwise_cosine_similarity[0], *, device=_FD_F_metrics_pairwise_cosine_similarity[1]):
+    """Compute cosine similarity between samples in X and Y (scikit-learn's cosine_similarity): <x, y> / (||x|| ||y||)
+    for every row of X and every row of Y (X with itself when Y is None); a zero row has similarity 0
+    (scikit-learn's normalize leaves it zero). The inner product and both squared norms are folded over the features
+    in ascending order and divided once, the same arithmetic as cosine_distances. dense_output is accepted (it
+    matters only for sparse input). Example: cosine_similarity([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is
+    [[0, 0], [0.57735026, 0.81649655]].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32), optional
+    dense_output : bool, default=True
+        Accepted for scikit-learn compatibility (it matters only for sparse input, which is not taken): the result
+        is a dense array.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_cosine_similarity, (('X', X), ('Y', Y)), (('dense_output', dense_output, _FD_F_metrics_pairwise_cosine_similarity[0]), ('device', device, _FD_F_metrics_pairwise_cosine_similarity[1])))
+
+_F_metrics_pairwise_additive_chi2_kernel = _Function('metrics.pairwise.additive_chi2_kernel', {})
+_FD_F_metrics_pairwise_additive_chi2_kernel = (None,)
+
+
+def additive_chi2_kernel(X, Y=None, *, device=_FD_F_metrics_pairwise_additive_chi2_kernel[0]):
+    """Compute the additive chi-squared kernel between observations in X and Y (scikit-learn's additive_chi2_kernel):
+    k(x, y) = -sum (x - y)^2 / (x + y) over the features where x + y is not zero, for every row of X and every row
+    of Y (X with itself when Y is None). X and Y must be non-negative (histograms, most often). Example:
+    additive_chi2_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[-1, -2], [-2, -1]].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_additive_chi2_kernel, (('X', X), ('Y', Y)), (('device', device, _FD_F_metrics_pairwise_additive_chi2_kernel[0]),))
+
+_F_metrics_pairwise_chi2_kernel = _Function('metrics.pairwise.chi2_kernel', {})
+_FD_F_metrics_pairwise_chi2_kernel = (1.0, None)
+
+
+def chi2_kernel(X, Y=None, gamma=_FD_F_metrics_pairwise_chi2_kernel[0], *, device=_FD_F_metrics_pairwise_chi2_kernel[1]):
+    """Compute the exponential chi-squared kernel between X and Y (scikit-learn's chi2_kernel): k(x, y) = exp(-gamma
+    sum (x - y)^2 / (x + y)) over the features where x + y is not zero, for every row of X and every row of Y (X
+    with itself when Y is None). X and Y must be non-negative; gamma is strictly positive (1 by default). Example:
+    chi2_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.36787945, 0.13533528], [0.13533528,
+    0.36787945]].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32), optional
+    gamma : int or float, default=1.0
+        Scaling parameter of the chi2 kernel (> 0).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_chi2_kernel, (('X', X), ('Y', Y)), (('gamma', gamma, _FD_F_metrics_pairwise_chi2_kernel[0]), ('device', device, _FD_F_metrics_pairwise_chi2_kernel[1])))
+
+_F_metrics_pairwise_paired_distances = _Function('metrics.pairwise.paired_distances', {})
+_FD_F_metrics_pairwise_paired_distances = ('euclidean', None)
+
+
+def paired_distances(X, Y, *, metric=_FD_F_metrics_pairwise_paired_distances[0], device=_FD_F_metrics_pairwise_paired_distances[1]):
+    """Compute the paired distances between X and Y (scikit-learn's paired_distances): the distance between X[i] and
+    Y[i] for every row i (X and Y have the same shape). metric: 'euclidean' (or 'l2'), 'manhattan' (or 'l1',
+    'cityblock'), 'cosine' (0.5 ||x / ||x|| - y / ||y|| ||^2, a zero row left as it is). A Python callable metric is
+    not taken: it would run inside the computation. scikit-learn's **kwds reach only a callable metric (a named
+    metric never reads them), so no other keyword is taken: one is refused with Python's own TypeError. Example:
+    paired_distances([[0, 1], [1, 1]], [[0, 1], [2, 1]]) is [0, 1].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32)
+    metric : str, default='euclidean'
+        The metric, by scikit-learn's name.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_paired_distances, (('X', X), ('Y', Y)), (('metric', metric, _FD_F_metrics_pairwise_paired_distances[0]), ('device', device, _FD_F_metrics_pairwise_paired_distances[1])))
+
+_F_metrics_pairwise_paired_euclidean_distances = _Function('metrics.pairwise.paired_euclidean_distances', {})
+_FD_F_metrics_pairwise_paired_euclidean_distances = (None,)
+
+
+def paired_euclidean_distances(X, Y, *, device=_FD_F_metrics_pairwise_paired_euclidean_distances[0]):
+    """Compute the paired euclidean distances between X and Y (scikit-learn's paired_euclidean_distances): ||X[i] -
+    Y[i]|| for every row i, by difference over the features in ascending order. Example:
+    paired_euclidean_distances([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [1, 1].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_paired_euclidean_distances, (('X', X), ('Y', Y)), (('device', device, _FD_F_metrics_pairwise_paired_euclidean_distances[0]),))
+
+_F_metrics_pairwise_paired_manhattan_distances = _Function('metrics.pairwise.paired_manhattan_distances', {})
+_FD_F_metrics_pairwise_paired_manhattan_distances = (None,)
+
+
+def paired_manhattan_distances(X, Y, *, device=_FD_F_metrics_pairwise_paired_manhattan_distances[0]):
+    """Compute the paired L1 distances between X and Y (scikit-learn's paired_manhattan_distances): sum |X[i] - Y[i]|
+    for every row i, over the features in ascending order. Example: paired_manhattan_distances([[1, 1, 0], [0, 1,
+    0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1], [0, 0, 0]]) is [1, 2, 1].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_paired_manhattan_distances, (('X', X), ('Y', Y)), (('device', device, _FD_F_metrics_pairwise_paired_manhattan_distances[0]),))
+
+_F_metrics_pairwise_paired_cosine_distances = _Function('metrics.pairwise.paired_cosine_distances', {})
+_FD_F_metrics_pairwise_paired_cosine_distances = (None,)
+
+
+def paired_cosine_distances(X, Y, *, device=_FD_F_metrics_pairwise_paired_cosine_distances[0]):
+    """Compute the paired cosine distances between X and Y (scikit-learn's paired_cosine_distances): 0.5 ||X[i] /
+    ||X[i]|| - Y[i] / ||Y[i]|| ||^2 for every row i (equal to 1 minus their cosine similarity when neither row is
+    zero; a zero row is left as it is, as scikit-learn's normalize leaves it). Example: paired_cosine_distances([[0,
+    0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [0.5, 0.18350342].
+
+    Parameters
+    ----------
+    X : array (F32)
+    Y : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pairwise_paired_cosine_distances, (('X', X), ('Y', Y)), (('device', device, _FD_F_metrics_pairwise_paired_cosine_distances[0]),))
 
 _F_model_selection_split_descriptor = _Function('model_selection.split_descriptor', {}, result_object=True, nested_outputs=('fold_sizes',), python_result='dict')
 _FD_F_model_selection_split_descriptor = (None, None, None)
@@ -14341,6 +15518,185 @@ def online_changepoint_detection(data, lam=_FD_F_signal_online_changepoint_detec
     """
     return _function_call(_F_signal_online_changepoint_detection, (('data', data),), (('lam', lam, _FD_F_signal_online_changepoint_detection[0]), ('alpha', alpha, _FD_F_signal_online_changepoint_detection[1]), ('beta', beta, _FD_F_signal_online_changepoint_detection[2]), ('kappa', kappa, _FD_F_signal_online_changepoint_detection[3]), ('mu', mu, _FD_F_signal_online_changepoint_detection[4]), ('device', device, _FD_F_signal_online_changepoint_detection[5])))
 
+_F_signal_detrend = _Function('signal.detrend', {'bp': 'int|list|tuple|array'})
+_FD_F_signal_detrend = (-1, 'linear', 0, False, None)
+
+
+def detrend(data, axis=_FD_F_signal_detrend[0], type=_FD_F_signal_detrend[1], bp=_FD_F_signal_detrend[2], overwrite_data=_FD_F_signal_detrend[3], *, device=_FD_F_signal_detrend[4]):
+    """Remove a linear or constant trend along an axis, as SciPy's scipy.signal.detrend. type='linear' (the default)
+    subtracts the least-squares line of each part of the data between two breakpoints (bp: indices into the data
+    along the axis; 0 and the length are always breakpoints); type='constant' subtracts the mean and reads no
+    breakpoint. Returns float32 of the data's shape (SciPy answers float64 for float64 input). The sums of each part
+    are taken in one fixed order on every device (runs of 1024 samples, each summed in index order, then the runs in
+    order), so the CPU and every GPU give the same bits; a part of one sample is its own line. overwrite_data is
+    accepted and has no effect (the input is never written). Example: detrend([0, 1, 0, 1]) gives [-0.2, 0.6, -0.6,
+    0.2].
+
+    Parameters
+    ----------
+    data : array (F32)
+    axis : int, default=-1
+        The axis to detrend along.
+    type : str, default='linear'
+        'linear' (or 'l'): subtract the least-squares line of each part; 'constant' (or 'c'): subtract the mean.
+    bp : int or list or tuple or array, default=0
+        The breakpoints: indices along the axis where a new linear part starts (type='linear' only).
+    overwrite_data : bool, default=False
+        Accepted; the input is never written.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_detrend, (('data', data),), (('axis', axis, _FD_F_signal_detrend[0]), ('type', type, _FD_F_signal_detrend[1]), ('bp', bp, _FD_F_signal_detrend[2]), ('overwrite_data', overwrite_data, _FD_F_signal_detrend[3]), ('device', device, _FD_F_signal_detrend[4])))
+
+_F_signal_convolve = _Function('signal.convolve', {})
+_FD_F_signal_convolve = ('full', 'auto', None)
+
+
+def convolve(in1, in2, mode=_FD_F_signal_convolve[0], method=_FD_F_signal_convolve[1], *, device=_FD_F_signal_convolve[2]):
+    """Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap,
+    extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one
+    array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies
+    the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its
+    operation-count rule) and for two bool inputs ('direct'); an integer input always goes 'direct' (SciPy does so
+    only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far
+    smaller). Inputs of float32, float64, integer or bool dtype are computed and returned as float32 (SciPy answers
+    in the inputs' type: for two bool inputs a bool array, True exactly where this result is nonzero; with method
+    'fft' and integer inputs the result is rounded to integers, as SciPy rounds). Complex inputs are refused. Each
+    output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is
+    the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1,
+    0.5]) gives [0, 1, 2.5, 4, 1.5].
+
+    Parameters
+    ----------
+    in1 : array (F32/F64/I32/I64/BOOL)
+    in2 : array (F32/F64/I32/I64/BOOL)
+    mode : str, default='full'
+        'full', 'same' or 'valid'.
+    method : str, default='auto'
+        'auto', 'direct' or 'fft'.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_convolve, (('in1', in1), ('in2', in2)), (('mode', mode, _FD_F_signal_convolve[0]), ('method', method, _FD_F_signal_convolve[1]), ('device', device, _FD_F_signal_convolve[2])))
+
+_F_signal_correlate = _Function('signal.correlate', {})
+_FD_F_signal_correlate = ('full', 'auto', None)
+
+
+def correlate(in1, in2, mode=_FD_F_signal_correlate[0], method=_FD_F_signal_correlate[1], *, device=_FD_F_signal_correlate[2]):
+    """Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l
+    - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default),
+    'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or
+    bool dtype, computed and returned as float32 (complex inputs are refused); one fixed summation order on every
+    device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2,
+    3.5, 3, 0].
+
+    Parameters
+    ----------
+    in1 : array (F32/F64/I32/I64/BOOL)
+    in2 : array (F32/F64/I32/I64/BOOL)
+    mode : str, default='full'
+        'full', 'same' or 'valid'.
+    method : str, default='auto'
+        'auto', 'direct' or 'fft'.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_correlate, (('in1', in1), ('in2', in2)), (('mode', mode, _FD_F_signal_correlate[0]), ('method', method, _FD_F_signal_correlate[1]), ('device', device, _FD_F_signal_correlate[2])))
+
+_F_signal_zpk2tf = _Function('signal.zpk2tf', {'k': 'int|float|list|tuple|array'})
+_FD_F_signal_zpk2tf = (None,)
+
+
+def zpk2tf(z, p, k, *, device=_FD_F_signal_zpk2tf[0]):
+    """Transfer function (b, a) from zeros, poles and gain, as SciPy's scipy.signal.zpk2tf: b = k poly(z), a = poly(p).
+    Each is float64, or complex128 when its roots do not come in complex-conjugate pairs (NumPy's poly rule). z may
+    be 2-D, one set of zeros per row, with k one gain or one per row; b is then 2-D, and its dtype is decided by the
+    first row, as SciPy decides it (a later row's imaginary parts are dropped when the first row is real). Computed
+    in float64 with the same operations on every device. Example: zpk2tf([2, 3], [1, 4], 5) gives b = [5, -25, 30],
+    a = [1, -5, 4].
+
+    Parameters
+    ----------
+    z : array (F64/C128)
+    p : array (F64/C128)
+    k : int or float or list or tuple or array
+        The gain (one number, or one per row of a 2-D z).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (b, a); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_zpk2tf, (('z', z), ('p', p)), (('k', k, _REQUIRED), ('device', device, _FD_F_signal_zpk2tf[0])))
+
+_F_signal_zpk2sos = _Function('signal.zpk2sos', {'k': 'int|float|list|tuple|array'})
+_FD_F_signal_zpk2sos = (None, False, None)
+
+
+def zpk2sos(z, p, k, pairing=_FD_F_signal_zpk2sos[0], *, analog=_FD_F_signal_zpk2sos[1], device=_FD_F_signal_zpk2sos[2]):
+    """Second-order sections from zeros, poles and gain, as SciPy's scipy.signal.zpk2sos. pairing 'nearest' (the
+    default for a digital filter: an odd order gets a zero and a pole at the origin), 'keep_odd' (an odd order keeps
+    one first-order section) or 'minimal' (no added roots; the default and the only choice with analog=True). The
+    poles closest to the unit circle (analog: to the imaginary axis) go in the last sections, each paired with its
+    nearest zeros; a tie goes to the root listed first. Returns float64 (n_sections, 6). Computed in float64 with
+    the same operations on every device. Example: zpk2sos([-1, -1], [0.5, 0.25], 1) gives [[1, 2, 1, 1, -0.75,
+    0.125]].
+
+    Parameters
+    ----------
+    z : array (F64/C128)
+    p : array (F64/C128)
+    k : int or float or list or tuple or array
+        The gain (a real number).
+    pairing : str or None, default=None
+        'nearest', 'keep_odd', 'minimal' or None ('nearest' for a digital filter, 'minimal' for an analog one).
+    analog : bool, default=False
+        True for an analog filter (pairing 'minimal').
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_zpk2sos, (('z', z), ('p', p)), (('k', k, _REQUIRED), ('pairing', pairing, _FD_F_signal_zpk2sos[0]), ('analog', analog, _FD_F_signal_zpk2sos[1]), ('device', device, _FD_F_signal_zpk2sos[2])))
+
+_F_signal_sos2tf = _Function('signal.sos2tf', {})
+_FD_F_signal_sos2tf = (None,)
+
+
+def sos2tf(sos, *, device=_FD_F_signal_sos2tf[0]):
+    """Transfer function (b, a) from second-order sections, as SciPy's scipy.signal.sos2tf: the sections' numerators
+    multiplied in order, and their denominators (each factor first stripped of its leading zeros, as NumPy's polymul
+    strips them). float64, the same operations on every device. Example: sos2tf([[1, 2, 1, 1, -0.75, 0.125]]) gives
+    b = [1, 2, 1], a = [1, -0.75, 0.125].
+
+    Parameters
+    ----------
+    sos : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (b, a); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_sos2tf, (('sos', sos),), (('device', device, _FD_F_signal_sos2tf[0]),))
+
 _F_signal_csd_array_multitaper = _Function('signal.csd_array_multitaper', {})
 _FD_F_signal_csd_array_multitaper = (0.0, 0.0, _INF, None, None, None, None, None, False, True, None, None, 250, None, None)
 
@@ -15500,6 +16856,65 @@ def i0(x, out=None, *, where=_FD_F_special_i0[0], casting=_FD_F_special_i0[1], d
     its output
     """
     return _function_call(_F_special_i0, (('x', x), ('out', out)), (('where', where, _FD_F_special_i0[0]), ('casting', casting, _FD_F_special_i0[1]), ('device', device, _FD_F_special_i0[2])))
+
+_F_special_zeta = _Function('special.zeta', {})
+_FD_F_special_zeta = (None,)
+
+
+def zeta(x, q=None, out=None, *, device=_FD_F_special_zeta[0]):
+    """The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) =
+    sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q:
+    +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x
+    must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value
+    for a whole-number x (NaN for another x). NaN gives NaN. Real arguments only: a complex x is refused by its
+    dtype. Computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few
+    units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma
+    function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units
+    in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6)
+    and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
+
+    Parameters
+    ----------
+    x : array (F32/F64)
+    q : array (F32/F64), optional
+    out : array (F32/F64), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_zeta, (('x', x), ('q', q), ('out', out)), (('device', device, _FD_F_special_zeta[0]),))
+
+_F_special_polygamma = _Function('special.polygamma', {})
+_FD_F_special_polygamma = (None,)
+
+
+def polygamma(n, x, *, device=_FD_F_special_polygamma[0]):
+    """The polygamma function psi^(n)(x), the n-th derivative of the digamma function, element by element over the
+    broadcast arguments (scipy.special.polygamma). n = 0 is digamma(x); a whole number n >= 1 gives (-1)^(n+1) n!
+    zeta(n + 1, x). n must be a whole number >= 0: a negative or fractional n gives NaN, as in SciPy. +inf at x = 0
+    and the negative integers, values between them, 0 at +inf for n >= 1; n! overflows above n = 170 (34 for
+    float32), giving +-inf as in SciPy. NaN gives NaN. Accuracy is zeta's (a few units in the last place for x > 0);
+    a float32 array gives float32 results from the float32 zeta and digamma. Example: polygamma(1, [2.0, 3.0]) is
+    [0.6449340668482264, 0.39493406684822646] (pi^2 / 6 - 1 and pi^2 / 6 - 5/4), and polygamma(0, x) equals
+    digamma(x).
+
+    Parameters
+    ----------
+    n : array (F32/F64)
+    x : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_polygamma, (('n', n), ('x', x)), (('device', device, _FD_F_special_polygamma[0]),))
 
 _F_special_logsumexp = _Function('special.logsumexp', {}, omits=('sgn',))
 _FD_F_special_logsumexp = (None, False, False, None)
@@ -18220,7 +19635,7 @@ def verify_coverage():
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'device_plan_log': device_plan_log, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'quantile': quantile, 'percentile': percentile, 'median': median, 'nanquantile': nanquantile, 'nanpercentile': nanpercentile, 'nanmedian': nanmedian, 'cumsum': cumsum, 'cumprod': cumprod, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'device_plan_log': device_plan_log, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
@@ -18241,7 +19656,8 @@ FUNCTIONS = {
     'adapters.h5ad': {'read_h5ad': read_h5ad},
     'cluster.hierarchy': {'linkage': linkage, 'fcluster': fcluster, 'cophenet': cophenet, 'leaves_list': leaves_list, 'inconsistent': inconsistent},
     'image': {'resize': resize, 'rescale': rescale, 'zoom': zoom, 'map_coordinates': map_coordinates, 'spline_filter': spline_filter, 'spline_filter1d': spline_filter1d, 'resample_to_spacing': resample_to_spacing},
-    'linalg': {'matmul': matmul, 'profile': profile, 'require_identical': require_identical, 'to_bf16': linalg__to_bf16, 'from_bf16': linalg__from_bf16, 'quantize_int8': quantize_int8, 'dequantize_int8': dequantize_int8, 'matmul_bf16': linalg__matmul_bf16, 'matmul_int8': matmul_int8, 'quantize_int15': quantize_int15, 'dequantize_int15': dequantize_int15, 'matmul_int15': matmul_int15, 'qr': qr, 'eigh': eigh, 'svdvals': svdvals, 'svd': svd, 'expm': expm, 'expm_multiply': expm_multiply, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'solve_triangular': solve_triangular, 'cholesky': cholesky, 'cho_factor': cho_factor, 'cho_solve': cho_solve},
+    'integrate': {'trapezoid': trapezoid, 'cumulative_trapezoid': cumulative_trapezoid, 'simpson': simpson},
+    'linalg': {'matmul': matmul, 'profile': profile, 'require_identical': require_identical, 'to_bf16': linalg__to_bf16, 'from_bf16': linalg__from_bf16, 'quantize_int8': quantize_int8, 'dequantize_int8': dequantize_int8, 'matmul_bf16': linalg__matmul_bf16, 'matmul_int8': matmul_int8, 'quantize_int15': quantize_int15, 'dequantize_int15': dequantize_int15, 'matmul_int15': matmul_int15, 'qr': qr, 'eigh': eigh, 'eigvalsh': eigvalsh, 'svdvals': svdvals, 'svd': svd, 'expm': expm, 'expm_multiply': expm_multiply, 'eigh_tridiagonal': eigh_tridiagonal, 'eigvalsh_tridiagonal': eigvalsh_tridiagonal, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'solve_triangular': solve_triangular, 'cholesky': cholesky, 'cho_factor': cho_factor, 'cho_solve': cho_solve, 'pinv': pinv, 'inv': inv, 'det': det, 'slogdet': slogdet, 'norm': norm, 'cond': cond, 'polar': polar, 'orthogonal_procrustes': orthogonal_procrustes},
     'linalg_fast': {'has_bf16': has_bf16, 'to_bf16': linalg_fast__to_bf16, 'from_bf16': linalg_fast__from_bf16, 'matmul_bf16': linalg_fast__matmul_bf16},
     'lm_corpus': {'prepare': prepare, 'require_vocabulary': require_vocabulary, 'tokenizer_for': tokenizer_for},
     'models': {'plan_for': plan_for, 'catalog': catalog, 'verify_catalog_entry': verify_catalog_entry},
@@ -18251,8 +19667,8 @@ FUNCTIONS = {
     'mcrisk': {'black_scholes': black_scholes, 'black_scholes_merton': black_scholes_merton, 'delta': delta, 'gamma': gamma, 'vega': vega, 'theta': theta, 'rho': rho, 'implied_volatility': implied_volatility, 'simulate_gbm': simulate_gbm, 'simulate_ou': simulate_ou, 'simulate_heston': simulate_heston, 'mc_european': mc_european, 'mc_asian': mc_asian, 'mc_barrier': mc_barrier, 'mc_american': mc_american, 'var_es': var_es, 'value_at_risk': value_at_risk, 'expected_shortfall': expected_shortfall, 'monte_carlo_var': monte_carlo_var, 'stress_test': stress_test},
     'adapters.medimage': {'read_image': read_image, 'read_mask': read_mask, 'one_hot': one_hot, 'read_pairs': read_pairs, 'write_nifti': write_nifti, 'write_dicom': write_dicom, 'write_mask': write_mask, 'MedicalImage': _record_class('MedicalImage')},
     'medimg': {'compute_dice': compute_dice, 'compute_iou': compute_iou, 'get_confusion_matrix': get_confusion_matrix, 'compute_confusion_matrix_metric': compute_confusion_matrix_metric, 'compute_volume_similarity': compute_volume_similarity, 'compute_hausdorff_distance': compute_hausdorff_distance, 'compute_average_surface_distance': compute_average_surface_distance, 'label': label, 'region_sizes': region_sizes, 'get_largest_connected_component_mask': get_largest_connected_component_mask, 'binary_fill_holes': binary_fill_holes, 'binary_erosion': binary_erosion, 'binary_dilation': binary_dilation, 'binary_opening': binary_opening, 'binary_closing': binary_closing, 'register_rigid': register_rigid, 'register_affine': register_affine, 'demons_registration': demons_registration, 'affine_transform': affine_transform, 'warp': warp, 'compose_displacement_fields': compose_displacement_fields},
-    'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'regression_report': regression_report, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'ranking_report': ranking_report, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer, 'pairwise_distances': pairwise_distances, 'euclidean_distances': euclidean_distances, 'nan_euclidean_distances': nan_euclidean_distances, 'pairwise_distances_argmin': pairwise_distances_argmin, 'pairwise_distances_argmin_min': pairwise_distances_argmin_min, 'pairwise_distances_chunked': pairwise_distances_chunked},
-    'metrics.pairwise': {'manhattan_distances': manhattan_distances, 'cosine_distances': cosine_distances, 'haversine_distances': haversine_distances},
+    'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'regression_report': regression_report, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'ranking_report': ranking_report, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer, 'pairwise_distances': pairwise_distances, 'euclidean_distances': euclidean_distances, 'nan_euclidean_distances': nan_euclidean_distances, 'pairwise_distances_argmin': pairwise_distances_argmin, 'pairwise_distances_argmin_min': pairwise_distances_argmin_min, 'pairwise_distances_chunked': pairwise_distances_chunked, 'pairwise_kernels': pairwise_kernels},
+    'metrics.pairwise': {'manhattan_distances': manhattan_distances, 'cosine_distances': cosine_distances, 'haversine_distances': haversine_distances, 'linear_kernel': linear_kernel, 'polynomial_kernel': polynomial_kernel, 'sigmoid_kernel': sigmoid_kernel, 'rbf_kernel': rbf_kernel, 'laplacian_kernel': laplacian_kernel, 'cosine_similarity': cosine_similarity, 'additive_chi2_kernel': additive_chi2_kernel, 'chi2_kernel': chi2_kernel, 'paired_distances': paired_distances, 'paired_euclidean_distances': paired_euclidean_distances, 'paired_manhattan_distances': paired_manhattan_distances, 'paired_cosine_distances': paired_cosine_distances},
     'model_selection': {'split_descriptor': split_descriptor, 'default_folds': default_folds, 'check_cv': check_cv, 'train_test_split': train_test_split, 'scorer_call': scorer_call, 'cross_val_score': cross_val_score, 'cross_validate': cross_validate, 'cross_val_predict': cross_val_predict, 'validation_curve': validation_curve, 'learning_curve': learning_curve, 'permutation_test_score': permutation_test_score},
     'neighbors': {'kneighbors_graph': kneighbors_graph, 'radius_neighbors_graph': radius_neighbors_graph},
     'neuralops': {'gcn_conv': gcn_conv, 'gcn_conv_backward': gcn_conv_backward, 'sage_conv': sage_conv, 'sage_conv_backward': sage_conv_backward, 'gat_conv': gat_conv, 'gat_conv_backward': gat_conv_backward, 'gin_conv': gin_conv, 'gin_conv_backward': gin_conv_backward, 'mpnn': mpnn, 'mpnn_backward': mpnn_backward, 'spectral_conv1d': spectral_conv1d, 'spectral_conv1d_backward': spectral_conv1d_backward, 'spectral_conv2d': spectral_conv2d, 'spectral_conv2d_backward': spectral_conv2d_backward, 'deeponet': deeponet, 'deeponet_backward': deeponet_backward},
@@ -18271,10 +19687,10 @@ FUNCTIONS = {
     'random_projection': {'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim},
     'resample': {'bootstrap': bootstrap, 'permutation_test': permutation_test, 'monte_carlo_integrate': monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult'), 'MonteCarloResult': _record_class('MonteCarloResult')},
     'models.safetensors': {'widen_f16': widen_f16},
-    'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'dpss': dpss, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest},
+    'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'detrend': detrend, 'convolve': convolve, 'correlate': correlate, 'zpk2tf': zpk2tf, 'zpk2sos': zpk2sos, 'sos2tf': sos2tf, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'dpss': dpss, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest},
     'adapters.single_cell': {'single_cell_plan': single_cell_plan, 'name_positions': name_positions, 'category_codes': category_codes, 'intersect_names': intersect_names, 'long_frame': long_frame},
     'spatial.distance': {'cdist': cdist, 'pdist': pdist, 'squareform': squareform},
-    'special': {'erf': erf, 'erfc': erfc, 'ndtr': ndtr, 'ndtri': ndtri, 'gammaln': gammaln, 'digamma': digamma, 'psi': psi, 'expit': expit, 'logit': logit, 'log_expit': log_expit, 'log1p': log1p, 'expm1': expm1, 'xlogy': xlogy, 'xlog1py': xlog1py, 'entr': entr, 'rel_entr': rel_entr, 'softplus': softplus, 'i0': i0, 'logsumexp': logsumexp, 'softmax': softmax, 'log_softmax': log_softmax, 'betainc': betainc, 'betaincc': betaincc, 'betaincinv': betaincinv, 'betainccinv': betainccinv, 'gammainc': gammainc, 'gammaincc': gammaincc, 'gammaincinv': gammaincinv, 'gammainccinv': gammainccinv, 'stdtr': stdtr, 'stdtrit': stdtrit, 'chdtr': chdtr, 'chdtrc': chdtrc, 'chdtri': chdtri, 'fdtr': fdtr, 'fdtrc': fdtrc, 'fdtri': fdtri, 'gdtr': gdtr, 'gdtrc': gdtrc, 'log_ndtr': log_ndtr},
+    'special': {'erf': erf, 'erfc': erfc, 'ndtr': ndtr, 'ndtri': ndtri, 'gammaln': gammaln, 'digamma': digamma, 'psi': psi, 'expit': expit, 'logit': logit, 'log_expit': log_expit, 'log1p': log1p, 'expm1': expm1, 'xlogy': xlogy, 'xlog1py': xlog1py, 'entr': entr, 'rel_entr': rel_entr, 'softplus': softplus, 'i0': i0, 'zeta': zeta, 'polygamma': polygamma, 'logsumexp': logsumexp, 'softmax': softmax, 'log_softmax': log_softmax, 'betainc': betainc, 'betaincc': betaincc, 'betaincinv': betaincinv, 'betainccinv': betainccinv, 'gammainc': gammainc, 'gammaincc': gammaincc, 'gammaincinv': gammaincinv, 'gammainccinv': gammainccinv, 'stdtr': stdtr, 'stdtrit': stdtrit, 'chdtr': chdtr, 'chdtrc': chdtrc, 'chdtri': chdtri, 'fdtr': fdtr, 'fdtrc': fdtrc, 'fdtri': fdtri, 'gdtr': gdtr, 'gdtrc': gdtrc, 'log_ndtr': log_ndtr},
     'stats.beta': {'cdf': stats_beta__cdf, 'sf': stats_beta__sf, 'ppf': stats_beta__ppf, 'isf': stats_beta__isf, 'pdf': stats_beta__pdf, 'logpdf': stats_beta__logpdf},
     'stats.chi2': {'cdf': stats_chi2__cdf, 'sf': stats_chi2__sf, 'ppf': stats_chi2__ppf, 'isf': stats_chi2__isf, 'pdf': stats_chi2__pdf, 'logpdf': stats_chi2__logpdf},
     'stats.f': {'cdf': stats_f__cdf, 'sf': stats_f__sf, 'ppf': stats_f__ppf, 'isf': stats_f__isf, 'pdf': stats_f__pdf, 'logpdf': stats_f__logpdf},
@@ -18288,4 +19704,4 @@ FUNCTIONS = {
 #: the class-level methods: (class, name, function)
 CLASS_METHODS = (('LanguageModelTrainer', 'parameter_registry', LanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_log_ndtr, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_utils_graph_single_source_shortest_path_length, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_simpson, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_log_ndtr, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_utils_graph_single_source_shortest_path_length, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)

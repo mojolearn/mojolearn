@@ -139,9 +139,13 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LedoitWolf.error_norm: a scalar query: no Member call for it
    OAS.error_norm: a scalar query: no Member call for it
    BaggingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   BaggingClassifier.estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    BaggingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   BaggingRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    AdaBoostClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   AdaBoostClassifier.estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    AdaBoostRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
+   AdaBoostRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    GridSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    GridSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    GridSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
@@ -257,8 +261,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RandomForestRegressor.apply: an output of dtype I64 has no Mojo form here
    GradientBoosting.predict_classes: an output of dtype I64 has no Mojo form here
    GradientBoosting: the aliases its Python **kwargs take: Mojo offers the named parameters only
-   GradientBoostingClassifier: the aliases its Python **kwargs take: Mojo offers the named parameters only
-   GradientBoostingRegressor: the aliases its Python **kwargs take: Mojo offers the named parameters only
    OrderedRMSE.predict_classes: an output of dtype I64 has no Mojo form here
    ExperimentalTwoLevelFeatureFreq.predict_classes: an output of dtype I64 has no Mojo form here
    GaussianProcessRegressor.sample_y: its keywords n_samples, random_state are not offered (the core's defaults hold)
@@ -581,6 +583,8 @@ One public call is one member operation (serial by nature; the member's RUN is p
    VAR: save / load: the model file does not serve this class
    STL: save / load: the model file does not serve this class
    AutoARIMA: save / load: the model file does not serve this class
+   HistGradientBoostingClassifier: save / load: the model file does not serve this class
+   HistGradientBoostingRegressor: save / load: the model file does not serve this class
    VariogramModel: save / load: the model file does not serve this class
    SimpleKriging: save / load: the model file does not serve this class
    OrdinaryKriging: save / load: the model file does not serve this class
@@ -873,7 +877,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 842344588809537486
+comptime MOJO_API_SCHEMA_HASH = 2352452353107771
 
 
 trait MojolearnModel:
@@ -6553,6 +6557,10 @@ struct BaggingClassifier(MojolearnModelFile, Movable):
         """`predict_proba`: X -> F64[n,c]."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_log_proba`: X -> F64[n,c]. The natural logarithm of predict_proba(X), float64 of shape (n_samples, n_classes); -inf where a probability is exactly 0. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 42, x, rows, cols)
+
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`decision_function`: X -> F64[n,t]. Average of the members' decision functions over their feature subsets; available when the base estimator has decision_function."""
         return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
@@ -6775,7 +6783,7 @@ struct AdaBoostClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, *, n_estimators: Int = 50, learning_rate: Float64 = 1.0, algorithm: String = "SAMME", random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, estimator: Optional[Value] = None, *, n_estimators: Int = 50, learning_rate: Float64 = 1.0, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """An AdaBoost classifier (SAMME) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -6783,7 +6791,6 @@ struct AdaBoostClassifier(MojolearnModelFile, Movable):
             put(keys, values, "estimator", estimator.value().named())
         put(keys, values, "n_estimators", named_int(n_estimators))
         put(keys, values, "learning_rate", named_float(learning_rate))
-        put(keys, values, "algorithm", named_text(algorithm))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
@@ -6832,6 +6839,46 @@ struct AdaBoostClassifier(MojolearnModelFile, Movable):
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict_proba`: X -> F64[n,c]."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_log_proba`: X -> F64[n,c]. The natural logarithm of predict_proba(X), float64 of shape (n_samples, n_classes); -inf where a probability is exactly 0. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 42, x, rows, cols)
+
+    def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`staged_predict`: X -> I32[n,t]. The predicted class of each row of X after each boosting round: column s is the class the first s + 1 kept rounds predict, of shape (n_samples, rounds kept). Raises NotFittedError before fit."""
+        return query_int32(self.member, MEMBER_OP_PREDICT, 43, x, rows, cols)
+
+    def staged_predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`staged_predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def staged_predict_text(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[String]:
+        """`staged_predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
+        return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
+
+    def staged_predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`staged_predict_proba`: X -> F64[n,t]. The class probabilities of each row of X after each boosting round, float64 of shape (n_samples, rounds kept x n_classes): round s's probabilities are columns s n_classes to (s + 1) n_classes - 1. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 44, x, rows, cols)
+
+    def staged_decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`staged_decision_function`: X -> F64[n,t]. The decision scores of each row of X after each boosting round, float64 of shape (n_samples, rounds kept x k), k 1 for two classes and n_classes for more: round s's scores are columns s k to (s + 1) k - 1. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 45, x, rows, cols)
+
+    def staged_score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`staged_score`: X, y -> F64[t]. The mean accuracy on X and y after each boosting round: entry s is the (sample_weight-weighted) accuracy of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 46, x, rows, cols)
+
+    def staged_score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`staged_score`: X, y, sample_weight -> F64[t]. The mean accuracy on X and y after each boosting round: entry s is the (sample_weight-weighted) accuracy of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 46, x, rows, cols)
+
+    def staged_score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`staged_score`: X, y -> F64[t]. The mean accuracy on X and y after each boosting round: entry s is the (sample_weight-weighted) accuracy of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 46, x, rows, cols)
+
+    def staged_score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`staged_score`: X, y, sample_weight -> F64[t]. The mean accuracy on X and y after each boosting round: entry s is the (sample_weight-weighted) accuracy of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 46, x, rows, cols)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -6899,6 +6946,10 @@ struct AdaBoostClassifier(MojolearnModelFile, Movable):
             out.append(r.f64_at(String(k)))
         return out^
 
+    def feature_importances_(self) raises -> List[Float64]:
+        """The impurity-based feature importances: the kept rounds' own feature_importances_ averaged with their estimator_weights_ as weights (shape [d], F64)."""
+        return self.member.attribute_f64(String("feature_importances_"))
+
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
         """The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (Python's tuple, its items in their types)."""
         var r = self.member.attribute_result(String("fit_loop_"))
@@ -6964,6 +7015,18 @@ struct AdaBoostRegressor(MojolearnModelFile, Movable):
         """`predict`: X -> F32[n]. The prediction of each row of X: the weighted median of the boosted regressors' predictions, weighted by estimator_weights_ (AdaBoost.R2). Returns a float32 vector of n_samples values. Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
+    def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`staged_predict`: X -> F32[n,t]. The prediction of each row of X after each boosting round: column s is the weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept). Raises NotFittedError before fit."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 43, x, rows, cols)
+
+    def staged_score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`staged_score`: X, y -> F64[t]. The R^2 on X and y after each boosting round: entry s is the (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 46, x, rows, cols)
+
+    def staged_score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`staged_score`: X, y, sample_weight -> F64[t]. The R^2 on X and y after each boosting round: entry s is the (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 46, x, rows, cols)
+
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
@@ -6993,6 +7056,10 @@ struct AdaBoostRegressor(MojolearnModelFile, Movable):
         for k in range(n):  # small-loop(the container's items)
             out.append(r.f64_at(String(k)))
         return out^
+
+    def feature_importances_(self) raises -> List[Float64]:
+        """The impurity-based feature importances: the kept rounds' own feature_importances_ averaged with their estimator_weights_ as weights (shape [d], F64)."""
+        return self.member.attribute_f64(String("feature_importances_"))
 
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
         """The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (Python's tuple, its items in their types)."""
@@ -9230,15 +9297,37 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows))
 
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_log_proba`: X -> F64[n,c]. The natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0. Raises before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 91, x, rows, cols)
+
+    def predict_log_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
+        """`predict_log_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`staged_predict`: X -> F32[n,t*o]. The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
+
+    def decision_path(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`decision_path` (the Python method decision_path) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 90, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def oob_score_(self) raises -> Float64:
+        """Out-of-bag accuracy; present when `oob_score=True` (shape scalar, F64)."""
+        return self.member.attribute_float(String("oob_score_"))
+
+    def oob_decision_function_(self) raises -> List[Float64]:
+        """Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True` (shape [n,c], F64)."""
+        return self.member.attribute_f64(String("oob_decision_function_"))
 
     def n_trees(self) raises -> Int:
         """Number of trees in the model (shape scalar, I64)."""
@@ -9271,6 +9360,18 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
     def _n_node_samples(self) raises -> List[Float64]:
         """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
+
+    def n_outputs_(self) raises -> Int:
+        """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_outputs_"))
+
+    def estimators_(self, item: Int) raises -> Member:
+        """The fitted trees, one fitted DecisionTreeClassifier with splitter='random' (an extremely randomized tree, scikit-learn's ExtraTreeClassifier) per tree, each predicting as that tree does inside the forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("estimators_"), item)
+
+    def feature_importances_(self) raises -> List[Float64]:
+        """The impurity-based feature importances of the fitted forest: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest (shape [d], F64)."""
+        return self.member.attribute_f64(String("feature_importances_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -9390,11 +9491,25 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
         """`staged_predict`: X -> F32[n,t*o]. The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
 
+    def decision_path(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`decision_path` (the Python method decision_path) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 90, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def oob_score_(self) raises -> Float64:
+        """Out-of-bag R^2; present when `oob_score=True` (shape scalar, F64)."""
+        return self.member.attribute_float(String("oob_score_"))
+
+    def oob_prediction_(self) raises -> List[Float64]:
+        """Out-of-bag predictions, float64; present when `oob_score=True` (shape [n,t], F64)."""
+        return self.member.attribute_f64(String("oob_prediction_"))
 
     def n_trees(self) raises -> Int:
         """Number of trees in the model (shape scalar, I64)."""
@@ -9427,6 +9542,18 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
     def _n_node_samples(self) raises -> List[Float64]:
         """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit with sample_weight or class_weight: each node's summed sample weight, in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
+
+    def n_outputs_(self) raises -> Int:
+        """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_outputs_"))
+
+    def estimators_(self, item: Int) raises -> Member:
+        """The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (an extremely randomized tree, scikit-learn's ExtraTreeRegressor) per tree, each predicting as that tree does inside the forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("estimators_"), item)
+
+    def feature_importances_(self) raises -> List[Float64]:
+        """The impurity-based feature importances of the fitted forest: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest (shape [d], F64)."""
+        return self.member.attribute_f64(String("feature_importances_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -11020,59 +11147,29 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         """Python's RandomForestClassifier.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes, inference_engine, n_node_samples, device; the core checks them)."""
         return RandomForestClassifier(wrapped=Member(String("RandomForestClassifier.from_arrays"), keys^, values^))
 
-    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, feature_importances: Optional[Bool] = None) raises:
-        """`fit`: X, y -> self. Keywords: `feature_importances` (default false): Also compute `feature_importances_` during this fit."""
-        var fit_keys = List[String]()
-        var fit_values = List[SchemaValue]()
-        if feature_importances:
-            fit_keys.append(String("feature_importances"))
-            fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
 
-    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32], *, feature_importances: Optional[Bool] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `feature_importances` (default false): Also compute `feature_importances_` during this fit."""
-        var fit_keys = List[String]()
-        var fit_values = List[SchemaValue]()
-        if feature_importances:
-            fit_keys.append(String("feature_importances"))
-            fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
 
-    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, *, feature_importances: Optional[Bool] = None) raises:
-        """`fit`: X, y -> self. Keywords: `feature_importances` (default false): Also compute `feature_importances_` during this fit."""
-        var fit_keys = List[String]()
-        var fit_values = List[SchemaValue]()
-        if feature_importances:
-            fit_keys.append(String("feature_importances"))
-            fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, feature_importances: Optional[Bool] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `feature_importances` (default false): Also compute `feature_importances_` during this fit."""
-        var fit_keys = List[String]()
-        var fit_values = List[SchemaValue]()
-        if feature_importances:
-            fit_keys.append(String("feature_importances"))
-            fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
-    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, *, feature_importances: Optional[Bool] = None) raises:
-        """`fit`: X, y -> self. Keywords: `feature_importances` (default false): Also compute `feature_importances_` during this fit."""
-        var fit_keys = List[String]()
-        var fit_values = List[SchemaValue]()
-        if feature_importances:
-            fit_keys.append(String("feature_importances"))
-            fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), fit_keys, fit_values)
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), List[SchemaValue]())
 
-    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], *, feature_importances: Optional[Bool] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `feature_importances` (default false): Also compute `feature_importances_` during this fit."""
-        var fit_keys = List[String]()
-        var fit_values = List[SchemaValue]()
-        if feature_importances:
-            fit_keys.append(String("feature_importances"))
-            fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), fit_keys, fit_values)
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue]())
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -11118,9 +11215,23 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows))
 
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_log_proba`: X -> F64[n,c]. The natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0. Raises before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 91, x, rows, cols)
+
+    def predict_log_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
+        """`predict_log_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`staged_predict`: X -> F32[n,t*o]. The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
+
+    def decision_path(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`decision_path` (the Python method decision_path) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 90, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
@@ -11160,6 +11271,14 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
+    def n_outputs_(self) raises -> Int:
+        """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_outputs_"))
+
+    def estimators_(self, item: Int) raises -> Member:
+        """The fitted trees, one fitted DecisionTreeClassifier per tree, each predicting as that tree does inside the forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("estimators_"), item)
+
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
         """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
         var r = self.member.attribute_result(String("fit_loop_"))
@@ -11174,7 +11293,7 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     def feature_importances_(self) raises -> List[Float32]:
-        """Impurity importances, float32; present when `fit` was called with `feature_importances=True` (shape [d], F32)."""
+        """The impurity-based feature importances of the fitted forest, float32: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest (shape [d], F32)."""
         return self.member.attribute_f32(String("feature_importances_"))
 
     def n_classes_(self) raises -> List[Float64]:
@@ -11269,23 +11388,13 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
         """Python's RandomForestRegressor.from_arrays(...): made by that constructor's name from named values (its params offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, inference_engine, n_node_samples, device; the core checks them)."""
         return RandomForestRegressor(wrapped=Member(String("RandomForestRegressor.from_arrays"), keys^, values^))
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1, *, feature_importances: Optional[Bool] = None) raises:
-        """`fit`: X, y -> self. Keywords: `feature_importances` (default false): Also compute `feature_importances_` during this fit."""
-        var fit_keys = List[String]()
-        var fit_values = List[SchemaValue]()
-        if feature_importances:
-            fit_keys.append(String("feature_importances"))
-            fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1, *, feature_importances: Optional[Bool] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `feature_importances` (default false): Also compute `feature_importances_` during this fit."""
-        var fit_keys = List[String]()
-        var fit_values = List[SchemaValue]()
-        if feature_importances:
-            fit_keys.append(String("feature_importances"))
-            fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]."""
@@ -11302,6 +11411,12 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`staged_predict`: X -> F32[n,t*o]. The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
+
+    def decision_path(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`decision_path` (the Python method decision_path) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 90, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
@@ -11341,6 +11456,14 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
         """Each node's number of training samples (int32), bootstrap draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample weights. After a fit whose sample_weight or class_weight enter the trees' sums (a fit without bootstrap): each node's summed sample weight, in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
+    def n_outputs_(self) raises -> Int:
+        """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_outputs_"))
+
+    def estimators_(self, item: Int) raises -> Member:
+        """The fitted trees, one fitted DecisionTreeRegressor per tree, each predicting as that tree does inside the forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("estimators_"), item)
+
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
         """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
         var r = self.member.attribute_result(String("fit_loop_"))
@@ -11355,7 +11478,7 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     def feature_importances_(self) raises -> List[Float32]:
-        """Impurity importances, float32; present when `fit` was called with `feature_importances=True` (shape [d], F32)."""
+        """The impurity-based feature importances of the fitted forest, float32: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest (shape [d], F32)."""
         return self.member.attribute_f32(String("feature_importances_"))
 
     def oob_score_(self) raises -> Float64:
@@ -11669,59 +11792,38 @@ struct GradientBoosting(MojolearnModelFile, Movable):
 
 
 struct GradientBoostingClassifier(MojolearnModelFile, Movable):
-    """Binary gradient-boosted tree classifier with a scikit-learn interface"""
+    """Gradient-boosted tree classifier for two or more classes, with scikit-learn's parameters"""
 
     var member: Member
 
-    def __init__(out self, *, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Seed = None, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, monotone_constraints: Optional[Value] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
-        """Binary gradient-boosted tree classifier with a scikit-learn interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, use_best_model=None, boost_from_average=None, class_weights=None, monotone_constraints=None, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, *, loss: String = "log_loss", learning_rate: Float64 = 0.1, n_estimators: Int = 100, subsample: Float64 = 1.0, criterion: String = "deprecated", min_samples_split: Optional[Value] = None, min_samples_leaf: Optional[Value] = None, min_weight_fraction_leaf: Float64 = 0.0, max_depth: Optional[Int] = 3, min_impurity_decrease: Float64 = 0.0, init: Optional[String] = None, random_state: Seed = None, max_features: Optional[Value] = None, verbose: Int = 0, max_leaf_nodes: Optional[Int] = None, warm_start: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Optional[Int] = None, tol: Float64 = 0.0001, ccp_alpha: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+        """Gradient-boosted tree classifier for two or more classes, with scikit-learn's parameters (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: min_samples_split=2, min_samples_leaf=1, random_state=None, max_features=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
-        put(keys, values, "n_estimators", named_opt_int(n_estimators))
+        put(keys, values, "loss", named_text(loss))
+        put(keys, values, "learning_rate", named_float(learning_rate))
+        put(keys, values, "n_estimators", named_int(n_estimators))
+        put(keys, values, "subsample", named_float(subsample))
+        put(keys, values, "criterion", named_text(criterion))
+        if min_samples_split:
+            put(keys, values, "min_samples_split", min_samples_split.value().named())
+        if min_samples_leaf:
+            put(keys, values, "min_samples_leaf", min_samples_leaf.value().named())
+        put(keys, values, "min_weight_fraction_leaf", named_float(min_weight_fraction_leaf))
         put(keys, values, "max_depth", named_opt_int(max_depth))
-        put(keys, values, "learning_rate", named_opt_float(learning_rate))
-        put(keys, values, "l2_leaf_reg", named_opt_float(l2_leaf_reg))
-        put(keys, values, "border_count", named_int(border_count))
+        put(keys, values, "min_impurity_decrease", named_float(min_impurity_decrease))
+        put(keys, values, "init", named_opt_text(init))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
-        put(keys, values, "leaf_estimation_method", named_opt_text(leaf_estimation_method))
-        put(keys, values, "leaf_estimation_iterations", named_opt_int(leaf_estimation_iterations))
-        put(keys, values, "bootstrap_type", named_opt_text(bootstrap_type))
-        put(keys, values, "bagging_temperature", named_float(bagging_temperature))
-        put(keys, values, "subsample", named_opt_float(subsample))
-        put(keys, values, "od_type", named_opt_text(od_type))
-        put(keys, values, "od_pvalue", named_opt_float(od_pvalue))
-        put(keys, values, "od_wait", named_opt_int(od_wait))
-        if use_best_model:
-            put(keys, values, "use_best_model", use_best_model.value().named())
-        put(keys, values, "best_model_min_trees", named_int(best_model_min_trees))
-        put(keys, values, "score_function", named_opt_text(score_function))
-        put(keys, values, "nan_mode", named_text(nan_mode))
-        put(keys, values, "random_strength", named_opt_float(random_strength))
-        put(keys, values, "use_pointwise_searcher", named_bool(use_pointwise_searcher))
-        if boost_from_average:
-            put(keys, values, "boost_from_average", boost_from_average.value().named())
-        put(keys, values, "border_build_max_samples", named_int(border_build_max_samples))
-        if class_weights:
-            put(keys, values, "class_weights", class_weights.value().named())
-        put(keys, values, "grow_policy", named_opt_text(grow_policy))
-        put(keys, values, "max_leaves", named_opt_int(max_leaves))
-        put(keys, values, "min_data_in_leaf", named_int(min_data_in_leaf))
-        put(keys, values, "min_split_gain", named_opt_float(min_split_gain))
-        put(keys, values, "min_child_hessian", named_opt_float(min_child_hessian))
-        put(keys, values, "feature_fraction", named_float(feature_fraction))
-        put(keys, values, "feature_border_type", named_text(feature_border_type))
-        put(keys, values, "boosting_type", named_opt_text(boosting_type))
-        put(keys, values, "fold_len_multiplier", named_float(fold_len_multiplier))
-        put(keys, values, "fold_permutation_block", named_opt_int(fold_permutation_block))
-        if monotone_constraints:
-            put(keys, values, "monotone_constraints", monotone_constraints.value().named())
-        put(keys, values, "interaction_constraints", named_opt_text(interaction_constraints))
-        put(keys, values, "reg_alpha", named_opt_float(reg_alpha))
-        put(keys, values, "max_delta_step", named_opt_float(max_delta_step))
-        put(keys, values, "scale_pos_weight", named_opt_float(scale_pos_weight))
-        put(keys, values, "monotone_constraints_method", named_opt_text(monotone_constraints_method))
-        put(keys, values, "monotone_penalty", named_float(monotone_penalty))
+        if max_features:
+            put(keys, values, "max_features", max_features.value().named())
+        put(keys, values, "verbose", named_int(verbose))
+        put(keys, values, "max_leaf_nodes", named_opt_int(max_leaf_nodes))
+        put(keys, values, "warm_start", named_bool(warm_start))
+        put(keys, values, "validation_fraction", named_float(validation_fraction))
+        put(keys, values, "n_iter_no_change", named_opt_int(n_iter_no_change))
+        put(keys, values, "tol", named_float(tol))
+        put(keys, values, "ccp_alpha", named_float(ccp_alpha))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         if devices:
@@ -11740,7 +11842,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         return String("GradientBoostingClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if eval_set:
@@ -11749,7 +11851,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Int32], classes: Int, eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -11759,7 +11861,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(x.matrix(), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if eval_set:
@@ -11768,7 +11870,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Int32], classes: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -11778,7 +11880,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(x.matrix(), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if eval_set:
@@ -11787,7 +11889,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Float64], eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -11797,7 +11899,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(x.matrix(), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if eval_set:
@@ -11806,7 +11908,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Float64], sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -11816,7 +11918,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(x.matrix(), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if eval_set:
@@ -11825,7 +11927,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[String], eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if eval_set:
@@ -11834,7 +11936,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit_text(x.matrix(), y, MemberMatrix(), fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if eval_set:
@@ -11843,7 +11945,7 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[String], sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -11877,20 +11979,60 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         return self.member.predict_text(MEMBER_OP_PREDICT, x.matrix())
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]."""
+        """`predict_proba`: X -> F32[n,c]. The class probabilities of each row of `X`, float32 of shape (n_samples, n_classes), columns in the order of classes_: the sigmoid of the raw score for two classes, the softmax of the raw scores for more. Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def predict_proba(mut self, mut x: Table) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]."""
+        """`predict_proba`: X -> F32[n,c]. The class probabilities of each row of `X`, float32 of shape (n_samples, n_classes), columns in the order of classes_: the sigmoid of the raw score for two classes, the softmax of the raw scores for more. Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x)
 
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,c]. The natural logarithm of predict_proba(X): float32 of shape (n_samples, n_classes); -inf where a probability is exactly 0. Raises NotFittedError before fit."""
+        return query_float32(self.member, MEMBER_OP_PREDICT_PROBA, 3, x, rows, cols)
+
+    def predict_log_proba(mut self, mut x: Table) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,c]. The natural logarithm of predict_proba(X): float32 of shape (n_samples, n_classes); -inf where a probability is exactly 0. Raises NotFittedError before fit."""
+        return query_float32(self.member, MEMBER_OP_PREDICT_PROBA, 3, x)
+
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`decision_function`: X -> F32[n]. The raw score of the model for each row of `X`, a float32 array of length n_samples: the log-odds of the second class of classes_, so a positive value predicts classes_[1]. Raises NotFittedError before fit."""
+        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1], so a positive value predicts classes_[1]; with more classes one column per class in the order of classes_ (the last class's score is fixed at zero), the largest for the predicted class. Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def decision_function(mut self, mut x: Table) raises -> List[Float32]:
-        """`decision_function`: X -> F32[n]. The raw score of the model for each row of `X`, a float32 array of length n_samples: the log-odds of the second class of classes_, so a positive value predicts classes_[1]. Raises NotFittedError before fit."""
+        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1], so a positive value predicts classes_[1]; with more classes one column per class in the order of classes_ (the last class's score is fixed at zero), the largest for the predicted class. Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_DECISION, x)
+
+    def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`staged_predict`: X -> I32[n,t*o]. The predicted class of each row of X after each boosting stage: for every k from 1 to n_estimators, the class the first k trees predict, of shape (n_samples, n_estimators, 1). A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. Outputs: `staged`: The predicted class after each stage, rows x stages."""
+        return query_int32(self.member, MEMBER_OP_PREDICT, 4, x, rows, cols)
+
+    def staged_predict(mut self, mut x: Table) raises -> List[Int32]:
+        """`staged_predict`: X -> I32[n,t*o]. The predicted class of each row of X after each boosting stage: for every k from 1 to n_estimators, the class the first k trees predict, of shape (n_samples, n_estimators, 1). A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. Outputs: `staged`: The predicted class after each stage, rows x stages."""
+        return query_int32(self.member, MEMBER_OP_PREDICT, 4, x)
+
+    def staged_predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`staged_predict_proba`: X -> F32[n,t*o]. The class probabilities of each row of X after each boosting stage, float32 of shape (n_samples, n_estimators, n_classes): stage k is predict_proba of the first k trees. A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. Outputs: `staged`: The probabilities after each stage, rows x (stages x classes)."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 5, x, rows, cols)
+
+    def staged_predict_proba(mut self, mut x: Table) raises -> List[Float32]:
+        """`staged_predict_proba`: X -> F32[n,t*o]. The class probabilities of each row of X after each boosting stage, float32 of shape (n_samples, n_estimators, n_classes): stage k is predict_proba of the first k trees. A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. Outputs: `staged`: The probabilities after each stage, rows x (stages x classes)."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 5, x)
+
+    def staged_decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`staged_decision_function`: X -> F32[n,t*o]. The raw scores of each row of X after each boosting stage, float32 of shape (n_samples, n_estimators, k), k 1 for two classes and n_classes for more: stage k is decision_function of the first k trees. A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. Outputs: `staged`: The raw scores after each stage, rows x (stages x k)."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 6, x, rows, cols)
+
+    def staged_decision_function(mut self, mut x: Table) raises -> List[Float32]:
+        """`staged_decision_function`: X -> F32[n,t*o]. The raw scores of each row of X after each boosting stage, float32 of shape (n_samples, n_estimators, k), k 1 for two classes and n_classes for more: stage k is decision_function of the first k trees. A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. Outputs: `staged`: The raw scores after each stage, rows x (stages x k)."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 6, x)
+
+    def apply(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`apply`: X -> F64[n,t*o]. The leaf each row of X reaches in every tree of estimators_: the node number in that tree, float64 of shape (n_samples, n_estimators, K), K 1 for two classes or a regressor and n_classes for more (the last class's one-leaf tree gives 0). A fit that stopped early has fewer trees (n_estimators_). Raises NotFittedError before fit. Outputs: `leaves`: The leaf node of each row in each tree, rows x (n_estimators x K)."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x, rows, cols)
+
+    def apply(mut self, mut x: Table) raises -> List[Float64]:
+        """`apply`: X -> F64[n,t*o]. The leaf each row of X reaches in every tree of estimators_: the node number in that tree, float64 of shape (n_samples, n_estimators, K), K 1 for two classes or a regressor and n_classes for more (the last class's one-leaf tree gives 0). A fit that stopped early has fewer trees (n_estimators_). Raises NotFittedError before fit. Outputs: `leaves`: The leaf node of each row in each tree, rows x (n_estimators x K)."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -11950,35 +12092,47 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     def n_classes_(self) raises -> Int:
-        """Always 2 (shape scalar, I64)."""
+        """Number of classes (shape scalar, I64)."""
         return self.member.attribute_int(String("n_classes_"))
 
     def classes_(self) raises -> List[Float64]:
-        """The two class labels, sorted (shape [c], the labels' dtype; as float64)."""
+        """The class labels, sorted (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
     def feature_importances_(self) raises -> List[Float64]:
         """The impurity-based feature importances of the fitted model (shape [d], F64)."""
         return self.member.attribute_f64(String("feature_importances_"))
 
-    def best_iteration_(self) raises -> Int:
-        """As on GradientBoosting (shape scalar, I64)."""
-        return self.member.attribute_int(String("best_iteration_"))
+    def n_estimators_(self) raises -> Int:
+        """The number of boosting stages fitted: n_estimators, or fewer when early stopping ended the fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_estimators_"))
 
-    def stopped_early_(self) raises -> Float64:
-        """As on GradientBoosting (a scalar, BOOL, as float64)."""
-        return self.member.attribute_as_f64(String("stopped_early_"))[0]
+    def n_trees_per_iteration_(self) raises -> Int:
+        """Always 1: each stage grows one tree, with one leaf value per class when there are more than two classes (scikit-learn grows one tree per class) (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_trees_per_iteration_"))
 
-    def learning_rate_(self) raises -> Float64:
-        """As on GradientBoosting (shape scalar, F64)."""
-        return self.member.attribute_float(String("learning_rate_"))
+    def oob_improvement_(self) raises -> List[Float64]:
+        """With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise (shape [t], F64)."""
+        return self.member.attribute_f64(String("oob_improvement_"))
 
-    def loss_curve_(self) raises -> List[Float64]:
-        """As on GradientBoosting (shape [t], F64)."""
-        return self.member.attribute_f64(String("loss_curve_"))
+    def oob_scores_(self) raises -> List[Float64]:
+        """With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise (shape [t], F64)."""
+        return self.member.attribute_f64(String("oob_scores_"))
+
+    def oob_score_(self) raises -> Float64:
+        """With subsample < 1: the last value of oob_scores_. Absent otherwise (shape scalar, F64)."""
+        return self.member.attribute_float(String("oob_score_"))
+
+    def train_score_(self) raises -> List[Float64]:
+        """The training loss after each stage in scikit-learn's units: the binomial deviance (twice the mean log loss) for two classes, the multinomial log loss for more, over every training row (scikit-learn uses the in-bag rows when subsample < 1) (shape [t], F64)."""
+        return self.member.attribute_f64(String("train_score_"))
+
+    def max_features_(self) raises -> Int:
+        """The number of features each tree could split on, max_features resolved against the fitted data (shape scalar, I64)."""
+        return self.member.attribute_int(String("max_features_"))
 
     def test_loss_curve_(self) raises -> List[Float64]:
-        """As on GradientBoosting (shape [t], F64)."""
+        """The loss on the fit's eval_set (or on the validation_fraction rows with n_iter_no_change) after each stage; None when there was none (shape [t], F64)."""
         return self.member.attribute_f64(String("test_loss_curve_"))
 
     def numeric_mode_(self) raises -> String:
@@ -11986,13 +12140,21 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_text(String("numeric_mode_"))
 
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
-        """As on GradientBoosting (Python's tuple, its items in their types)."""
+        """The fit loop's iterations and milliseconds (Python's tuple, its items in their types)."""
         var r = self.member.attribute_result(String("fit_loop_"))
         return (r.int_at("0"), r.f64_at("1"))
 
     def model_(self) raises -> String:
-        """As on GradientBoosting (UTF-8 text)."""
+        """The fitted model text (UTF-8 text)."""
         return self.member.attribute_text(String("model_"))
+
+    def estimators_(self, item: Int) raises -> Member:
+        """The fitted trees, one DecisionTreeRegressor per stage (for more than two classes, one per stage and class, stage after stage: each class's tree holds that class's values, and the last class's, whose score is fixed at zero, is a one-leaf tree of 0). Each predicts the raw score its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("estimators_"), item)
+
+    def init_(self, item: Int) raises -> Member:
+        """The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score (the log-odds of the class frequencies for two classes, 0 for more classes or init='zero'). scikit-learn holds a DummyClassifier here; this library has none: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("init_"), item)
 
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
@@ -12012,59 +12174,39 @@ struct GradientBoostingClassifier(MojolearnModelFile, Movable):
 
 
 struct GradientBoostingRegressor(MojolearnModelFile, Movable):
-    """Gradient-boosted tree regressor with a scikit-learn interface"""
+    """Gradient-boosted tree regressor with scikit-learn's parameters"""
 
     var member: Member
 
-    def __init__(out self, *, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = 6, learning_rate: Optional[Float64] = None, l2_leaf_reg: Optional[Float64] = None, border_count: Int = 128, random_state: Seed = None, leaf_estimation_method: Optional[String] = None, leaf_estimation_iterations: Optional[Int] = None, bootstrap_type: Optional[String] = None, bagging_temperature: Float64 = 1.0, subsample: Optional[Float64] = None, od_type: Optional[String] = None, od_pvalue: Optional[Float64] = None, od_wait: Optional[Int] = None, use_best_model: Optional[Value] = None, best_model_min_trees: Int = 1, score_function: Optional[String] = None, nan_mode: String = "Min", random_strength: Optional[Float64] = None, use_pointwise_searcher: Bool = False, boost_from_average: Optional[Value] = None, border_build_max_samples: Int = 200000, class_weights: Optional[Value] = None, grow_policy: Optional[String] = None, max_leaves: Optional[Int] = None, min_data_in_leaf: Int = 1, min_split_gain: Optional[Float64] = None, min_child_hessian: Optional[Float64] = None, feature_fraction: Float64 = 1.0, feature_border_type: String = "GreedyLogSum", boosting_type: Optional[String] = None, fold_len_multiplier: Float64 = 2.0, fold_permutation_block: Optional[Int] = None, monotone_constraints: Optional[Value] = None, interaction_constraints: Optional[String] = None, reg_alpha: Optional[Float64] = None, max_delta_step: Optional[Float64] = None, scale_pos_weight: Optional[Float64] = None, monotone_constraints_method: Optional[String] = "basic", monotone_penalty: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
-        """Gradient-boosted tree regressor with a scikit-learn interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, use_best_model=None, boost_from_average=None, class_weights=None, monotone_constraints=None, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, *, loss: String = "squared_error", learning_rate: Float64 = 0.1, n_estimators: Int = 100, subsample: Float64 = 1.0, criterion: String = "deprecated", min_samples_split: Optional[Value] = None, min_samples_leaf: Optional[Value] = None, min_weight_fraction_leaf: Float64 = 0.0, max_depth: Optional[Int] = 3, min_impurity_decrease: Float64 = 0.0, init: Optional[String] = None, random_state: Seed = None, max_features: Optional[Value] = None, alpha: Float64 = 0.9, verbose: Int = 0, max_leaf_nodes: Optional[Int] = None, warm_start: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Optional[Int] = None, tol: Float64 = 0.0001, ccp_alpha: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+        """Gradient-boosted tree regressor with scikit-learn's parameters (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: min_samples_split=2, min_samples_leaf=1, random_state=None, max_features=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
-        put(keys, values, "n_estimators", named_opt_int(n_estimators))
+        put(keys, values, "loss", named_text(loss))
+        put(keys, values, "learning_rate", named_float(learning_rate))
+        put(keys, values, "n_estimators", named_int(n_estimators))
+        put(keys, values, "subsample", named_float(subsample))
+        put(keys, values, "criterion", named_text(criterion))
+        if min_samples_split:
+            put(keys, values, "min_samples_split", min_samples_split.value().named())
+        if min_samples_leaf:
+            put(keys, values, "min_samples_leaf", min_samples_leaf.value().named())
+        put(keys, values, "min_weight_fraction_leaf", named_float(min_weight_fraction_leaf))
         put(keys, values, "max_depth", named_opt_int(max_depth))
-        put(keys, values, "learning_rate", named_opt_float(learning_rate))
-        put(keys, values, "l2_leaf_reg", named_opt_float(l2_leaf_reg))
-        put(keys, values, "border_count", named_int(border_count))
+        put(keys, values, "min_impurity_decrease", named_float(min_impurity_decrease))
+        put(keys, values, "init", named_opt_text(init))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
-        put(keys, values, "leaf_estimation_method", named_opt_text(leaf_estimation_method))
-        put(keys, values, "leaf_estimation_iterations", named_opt_int(leaf_estimation_iterations))
-        put(keys, values, "bootstrap_type", named_opt_text(bootstrap_type))
-        put(keys, values, "bagging_temperature", named_float(bagging_temperature))
-        put(keys, values, "subsample", named_opt_float(subsample))
-        put(keys, values, "od_type", named_opt_text(od_type))
-        put(keys, values, "od_pvalue", named_opt_float(od_pvalue))
-        put(keys, values, "od_wait", named_opt_int(od_wait))
-        if use_best_model:
-            put(keys, values, "use_best_model", use_best_model.value().named())
-        put(keys, values, "best_model_min_trees", named_int(best_model_min_trees))
-        put(keys, values, "score_function", named_opt_text(score_function))
-        put(keys, values, "nan_mode", named_text(nan_mode))
-        put(keys, values, "random_strength", named_opt_float(random_strength))
-        put(keys, values, "use_pointwise_searcher", named_bool(use_pointwise_searcher))
-        if boost_from_average:
-            put(keys, values, "boost_from_average", boost_from_average.value().named())
-        put(keys, values, "border_build_max_samples", named_int(border_build_max_samples))
-        if class_weights:
-            put(keys, values, "class_weights", class_weights.value().named())
-        put(keys, values, "grow_policy", named_opt_text(grow_policy))
-        put(keys, values, "max_leaves", named_opt_int(max_leaves))
-        put(keys, values, "min_data_in_leaf", named_int(min_data_in_leaf))
-        put(keys, values, "min_split_gain", named_opt_float(min_split_gain))
-        put(keys, values, "min_child_hessian", named_opt_float(min_child_hessian))
-        put(keys, values, "feature_fraction", named_float(feature_fraction))
-        put(keys, values, "feature_border_type", named_text(feature_border_type))
-        put(keys, values, "boosting_type", named_opt_text(boosting_type))
-        put(keys, values, "fold_len_multiplier", named_float(fold_len_multiplier))
-        put(keys, values, "fold_permutation_block", named_opt_int(fold_permutation_block))
-        if monotone_constraints:
-            put(keys, values, "monotone_constraints", monotone_constraints.value().named())
-        put(keys, values, "interaction_constraints", named_opt_text(interaction_constraints))
-        put(keys, values, "reg_alpha", named_opt_float(reg_alpha))
-        put(keys, values, "max_delta_step", named_opt_float(max_delta_step))
-        put(keys, values, "scale_pos_weight", named_opt_float(scale_pos_weight))
-        put(keys, values, "monotone_constraints_method", named_opt_text(monotone_constraints_method))
-        put(keys, values, "monotone_penalty", named_float(monotone_penalty))
+        if max_features:
+            put(keys, values, "max_features", max_features.value().named())
+        put(keys, values, "alpha", named_float(alpha))
+        put(keys, values, "verbose", named_int(verbose))
+        put(keys, values, "max_leaf_nodes", named_opt_int(max_leaf_nodes))
+        put(keys, values, "warm_start", named_bool(warm_start))
+        put(keys, values, "validation_fraction", named_float(validation_fraction))
+        put(keys, values, "n_iter_no_change", named_opt_int(n_iter_no_change))
+        put(keys, values, "tol", named_float(tol))
+        put(keys, values, "ccp_alpha", named_float(ccp_alpha))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         if devices:
@@ -12083,7 +12225,7 @@ struct GradientBoostingRegressor(MojolearnModelFile, Movable):
         return String("GradientBoostingRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model."""
+        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if eval_set:
@@ -12092,7 +12234,7 @@ struct GradientBoostingRegressor(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model."""
+        """`fit`: X, y -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -12102,7 +12244,7 @@ struct GradientBoostingRegressor(MojolearnModelFile, Movable):
         self.member.fit(x.matrix(), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if eval_set:
@@ -12111,7 +12253,7 @@ struct GradientBoostingRegressor(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Float32], sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `eval_set` (default null): Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -12127,6 +12269,22 @@ struct GradientBoostingRegressor(MojolearnModelFile, Movable):
     def predict(mut self, mut x: Table) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT, x)
+
+    def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`staged_predict`: X -> F32[n,t*o]. The prediction for each row of X after each boosting stage: for every k from 1 to n_estimators, the value the first k trees predict, float32 of shape (n_samples, n_estimators, 1). A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. Outputs: `staged`: The prediction after each stage, rows x stages."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 4, x, rows, cols)
+
+    def staged_predict(mut self, mut x: Table) raises -> List[Float32]:
+        """`staged_predict`: X -> F32[n,t*o]. The prediction for each row of X after each boosting stage: for every k from 1 to n_estimators, the value the first k trees predict, float32 of shape (n_samples, n_estimators, 1). A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit. Outputs: `staged`: The prediction after each stage, rows x stages."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 4, x)
+
+    def apply(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`apply`: X -> F64[n,t*o]. The leaf each row of X reaches in every tree of estimators_: the node number in that tree, float64 of shape (n_samples, n_estimators, K), K 1 for two classes or a regressor and n_classes for more (the last class's one-leaf tree gives 0). A fit that stopped early has fewer trees (n_estimators_). Raises NotFittedError before fit. Outputs: `leaves`: The leaf node of each row in each tree, rows x (n_estimators x K)."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x, rows, cols)
+
+    def apply(mut self, mut x: Table) raises -> List[Float64]:
+        """`apply`: X -> F64[n,t*o]. The leaf each row of X reaches in every tree of estimators_: the node number in that tree, float64 of shape (n_samples, n_estimators, K), K 1 for two classes or a regressor and n_classes for more (the last class's one-leaf tree gives 0). A fit that stopped early has fewer trees (n_estimators_). Raises NotFittedError before fit. Outputs: `leaves`: The leaf node of each row in each tree, rows x (n_estimators x K)."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x)
 
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -12154,24 +12312,36 @@ struct GradientBoostingRegressor(MojolearnModelFile, Movable):
         """The impurity-based feature importances of the fitted model (shape [d], F64)."""
         return self.member.attribute_f64(String("feature_importances_"))
 
-    def best_iteration_(self) raises -> Int:
-        """As on GradientBoosting (shape scalar, I64)."""
-        return self.member.attribute_int(String("best_iteration_"))
+    def n_estimators_(self) raises -> Int:
+        """The number of boosting stages fitted: n_estimators, or fewer when early stopping ended the fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_estimators_"))
 
-    def stopped_early_(self) raises -> Float64:
-        """As on GradientBoosting (a scalar, BOOL, as float64)."""
-        return self.member.attribute_as_f64(String("stopped_early_"))[0]
+    def n_trees_per_iteration_(self) raises -> Int:
+        """Always 1: each stage grows one tree (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_trees_per_iteration_"))
 
-    def learning_rate_(self) raises -> Float64:
-        """As on GradientBoosting (shape scalar, F64)."""
-        return self.member.attribute_float(String("learning_rate_"))
+    def oob_improvement_(self) raises -> List[Float64]:
+        """With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise (shape [t], F64)."""
+        return self.member.attribute_f64(String("oob_improvement_"))
 
-    def loss_curve_(self) raises -> List[Float64]:
-        """As on GradientBoosting (shape [t], F64)."""
-        return self.member.attribute_f64(String("loss_curve_"))
+    def oob_scores_(self) raises -> List[Float64]:
+        """With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise (shape [t], F64)."""
+        return self.member.attribute_f64(String("oob_scores_"))
+
+    def oob_score_(self) raises -> Float64:
+        """With subsample < 1: the last value of oob_scores_. Absent otherwise (shape scalar, F64)."""
+        return self.member.attribute_float(String("oob_score_"))
+
+    def train_score_(self) raises -> List[Float64]:
+        """The training loss after each stage in scikit-learn's units: the mean squared error for loss='squared_error', the mean absolute error, or the mean quantile loss, over every training row (scikit-learn uses the in-bag rows when subsample < 1) (shape [t], F64)."""
+        return self.member.attribute_f64(String("train_score_"))
+
+    def max_features_(self) raises -> Int:
+        """The number of features each tree could split on, max_features resolved against the fitted data (shape scalar, I64)."""
+        return self.member.attribute_int(String("max_features_"))
 
     def test_loss_curve_(self) raises -> List[Float64]:
-        """As on GradientBoosting (shape [t], F64)."""
+        """The loss on the fit's eval_set (or on the validation_fraction rows with n_iter_no_change) after each stage; None when there was none (shape [t], F64)."""
         return self.member.attribute_f64(String("test_loss_curve_"))
 
     def numeric_mode_(self) raises -> String:
@@ -12179,13 +12349,611 @@ struct GradientBoostingRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_text(String("numeric_mode_"))
 
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
-        """As on GradientBoosting (Python's tuple, its items in their types)."""
+        """The fit loop's iterations and milliseconds (Python's tuple, its items in their types)."""
         var r = self.member.attribute_result(String("fit_loop_"))
         return (r.int_at("0"), r.f64_at("1"))
 
     def model_(self) raises -> String:
-        """As on GradientBoosting (UTF-8 text)."""
+        """The fitted model text (UTF-8 text)."""
         return self.member.attribute_text(String("model_"))
+
+    def estimators_(self, item: Int) raises -> Member:
+        """The fitted trees, one DecisionTreeRegressor per stage, each predicting the value its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("estimators_"), item)
+
+    def init_(self, item: Int) raises -> Member:
+        """The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting value (the mean, the median or the alpha-quantile of y; 0 for init='zero'). scikit-learn holds a DummyRegressor here; this library has none: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("init_"), item)
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct HistGradientBoostingClassifier(MojolearnModel, Movable):
+    """Histogram gradient-boosted tree classifier with scikit-learn's parameters: best-first trees on binned features"""
+
+    var member: Member
+
+    def __init__(out self, loss: String = "log_loss", *, learning_rate: Float64 = 0.1, max_iter: Int = 100, max_leaf_nodes: Optional[Int] = 31, max_depth: Optional[Int] = None, min_samples_leaf: Int = 20, l2_regularization: Float64 = 0.0, max_features: Float64 = 1.0, max_bins: Int = 255, categorical_features: Optional[String] = "from_dtype", monotonic_cst: Optional[List[Float64]] = None, monotonic_cst_cols: Int = 0, interaction_cst: Optional[String] = None, warm_start: Bool = False, early_stopping: Optional[Value] = None, scoring: String = "loss", validation_fraction: Optional[Value] = None, n_iter_no_change: Int = 10, tol: Float64 = 1e-07, verbose: Int = 0, random_state: Seed = None, class_weight: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Histogram gradient-boosted tree classifier with scikit-learn's parameters: best-first trees on binned features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: monotonic_cst=None, early_stopping='auto', validation_fraction=0.1, random_state=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "loss", named_text(loss))
+        put(keys, values, "learning_rate", named_float(learning_rate))
+        put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "max_leaf_nodes", named_opt_int(max_leaf_nodes))
+        put(keys, values, "max_depth", named_opt_int(max_depth))
+        put(keys, values, "min_samples_leaf", named_int(min_samples_leaf))
+        put(keys, values, "l2_regularization", named_float(l2_regularization))
+        put(keys, values, "max_features", named_float(max_features))
+        put(keys, values, "max_bins", named_int(max_bins))
+        put(keys, values, "categorical_features", named_opt_text(categorical_features))
+        if monotonic_cst:
+            put(keys, values, "monotonic_cst", named_array(monotonic_cst.value(), monotonic_cst_cols))
+        put(keys, values, "interaction_cst", named_opt_text(interaction_cst))
+        put(keys, values, "warm_start", named_bool(warm_start))
+        if early_stopping:
+            put(keys, values, "early_stopping", early_stopping.value().named())
+        put(keys, values, "scoring", named_text(scoring))
+        if validation_fraction:
+            put(keys, values, "validation_fraction", validation_fraction.value().named())
+        put(keys, values, "n_iter_no_change", named_int(n_iter_no_change))
+        put(keys, values, "tol", named_float(tol))
+        put(keys, values, "verbose", named_int(verbose))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
+        put(keys, values, "class_weight", named_opt_text(class_weight))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("HistGradientBoostingClassifier"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named HistGradientBoostingClassifier (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
+
+    def fit(mut self, mut x: Table, y: List[Int32], classes: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var rows = x.rows()
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(x.matrix(), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
+
+    def fit(mut self, mut x: Table, y: List[Int32], classes: Int, sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var rows = x.rows()
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(x.matrix(), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def fit(mut self, mut x: Table, y: List[Float64], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var rows = x.rows()
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(x.matrix(), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def fit(mut self, mut x: Table, y: List[Float64], sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var rows = x.rows()
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(x.matrix(), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), fit_keys, fit_values)
+
+    def fit(mut self, mut x: Table, y: List[String], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit_text(x.matrix(), y, MemberMatrix(), fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), fit_keys, fit_values)
+
+    def fit(mut self, mut x: Table, y: List[String], sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var rows = x.rows()
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit_text(x.matrix(), y, weights_matrix(sample_weight, rows), fit_keys, fit_values)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict(mut self, mut x: Table) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, mut x: Table) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x)
+
+    def predict_text(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[String]:
+        """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
+        return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
+
+    def predict_text(mut self, mut x: Table) raises -> List[String]:
+        """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
+        return self.member.predict_text(MEMBER_OP_PREDICT, x.matrix())
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,c]. The class probabilities of each row of `X`, float32 of shape (n_samples, n_classes), columns in the order of classes_: the sigmoid of the raw score for two classes, the softmax of the raw scores for more. Raises NotFittedError before fit."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_proba(mut self, mut x: Table) raises -> List[Float32]:
+        """`predict_proba`: X -> F32[n,c]. The class probabilities of each row of `X`, float32 of shape (n_samples, n_classes), columns in the order of classes_: the sigmoid of the raw score for two classes, the softmax of the raw scores for more. Raises NotFittedError before fit."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x)
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_ (the last class's score is fixed at zero). Raises NotFittedError before fit."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def decision_function(mut self, mut x: Table) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_ (the last class's score is fixed at zero). Raises NotFittedError before fit."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x)
+
+    def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`staged_predict`: X -> I32[n,t*o]. The predicted class of each row of X after each iteration, of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: `staged`: The predicted class after each iteration, rows x iterations."""
+        return query_int32(self.member, MEMBER_OP_PREDICT, 4, x, rows, cols)
+
+    def staged_predict(mut self, mut x: Table) raises -> List[Int32]:
+        """`staged_predict`: X -> I32[n,t*o]. The predicted class of each row of X after each iteration, of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: `staged`: The predicted class after each iteration, rows x iterations."""
+        return query_int32(self.member, MEMBER_OP_PREDICT, 4, x)
+
+    def staged_predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`staged_predict_proba`: X -> F32[n,t*o]. The class probabilities of each row of X after each iteration, float32 of shape (n_samples, max_iter, n_classes). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: `staged`: The probabilities after each iteration."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 5, x, rows, cols)
+
+    def staged_predict_proba(mut self, mut x: Table) raises -> List[Float32]:
+        """`staged_predict_proba`: X -> F32[n,t*o]. The class probabilities of each row of X after each iteration, float32 of shape (n_samples, max_iter, n_classes). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: `staged`: The probabilities after each iteration."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 5, x)
+
+    def staged_decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`staged_decision_function`: X -> F32[n,t*o]. The raw scores of each row of X after each iteration, float32 of shape (n_samples, max_iter, k), k 1 for two classes and n_classes for more. A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: `staged`: The raw scores after each iteration."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 6, x, rows, cols)
+
+    def staged_decision_function(mut self, mut x: Table) raises -> List[Float32]:
+        """`staged_decision_function`: X -> F32[n,t*o]. The raw scores of each row of X after each iteration, float32 of shape (n_samples, max_iter, k), k 1 for two classes and n_classes for more. A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: `staged`: The raw scores after each iteration."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 6, x)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, mut x: Table, y: List[Int32], _classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        var rows = x.rows()
+        return self.member.score(MEMBER_OP_SCORE, x.matrix(), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def score(mut self, mut x: Table, y: List[Int32], _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        var rows = x.rows()
+        return self.member.score(MEMBER_OP_SCORE, x.matrix(), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, mut x: Table, y: List[Float64]) raises -> Float64:
+        """`score`: X, y -> F64."""
+        var rows = x.rows()
+        return self.member.score(MEMBER_OP_SCORE, x.matrix(), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def score(mut self, mut x: Table, y: List[Float64], sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        var rows = x.rows()
+        return self.member.score(MEMBER_OP_SCORE, x.matrix(), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
+
+    def score(mut self, mut x: Table, y: List[String]) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, x.matrix(), y, MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows))
+
+    def score(mut self, mut x: Table, y: List[String], sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        var rows = x.rows()
+        return self.member.score_text(MEMBER_OP_SCORE, x.matrix(), y, weights_matrix(sample_weight, rows))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_classes_(self) raises -> Int:
+        """Number of classes (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_classes_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """The class labels, sorted (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_iter_(self) raises -> Int:
+        """The number of iterations the fit ran: max_iter, or fewer when early stopping ended it (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def n_trees_per_iteration_(self) raises -> Int:
+        """Always 1: each iteration grows one tree, with one leaf value per class when there are more than two classes (scikit-learn grows one tree per class) (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_trees_per_iteration_"))
+
+    def do_early_stopping_(self) raises -> Float64:
+        """Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows) (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("do_early_stopping_"))[0]
+
+    def train_score_(self) raises -> List[Float64]:
+        """The score of the training rows after each iteration, the negative loss (the log loss), when the fit stopped early on validation rows; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here (shape [t], F64)."""
+        return self.member.attribute_f64(String("train_score_"))
+
+    def validation_score_(self) raises -> List[Float64]:
+        """The score of the validation rows after each iteration, the negative loss, when the fit stopped early; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here (shape [t], F64)."""
+        return self.member.attribute_f64(String("validation_score_"))
+
+    def is_categorical_(self) -> Optional[List[Float64]]:
+        """None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X): always Python's None."""
+        return None
+
+    def numeric_mode_(self) raises -> String:
+        """The numeric mode used by the fit (UTF-8 text)."""
+        return self.member.attribute_text(String("numeric_mode_"))
+
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct HistGradientBoostingRegressor(MojolearnModel, Movable):
+    """Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features"""
+
+    var member: Member
+
+    def __init__(out self, loss: String = "squared_error", *, quantile: Optional[Float64] = None, learning_rate: Float64 = 0.1, max_iter: Int = 100, max_leaf_nodes: Optional[Int] = 31, max_depth: Optional[Int] = None, min_samples_leaf: Int = 20, l2_regularization: Float64 = 0.0, max_features: Float64 = 1.0, max_bins: Int = 255, categorical_features: Optional[String] = "from_dtype", monotonic_cst: Optional[List[Float64]] = None, monotonic_cst_cols: Int = 0, interaction_cst: Optional[String] = None, warm_start: Bool = False, early_stopping: Optional[Value] = None, scoring: String = "loss", validation_fraction: Optional[Value] = None, n_iter_no_change: Int = 10, tol: Float64 = 1e-07, verbose: Int = 0, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: monotonic_cst=None, early_stopping='auto', validation_fraction=0.1, random_state=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "loss", named_text(loss))
+        put(keys, values, "quantile", named_opt_float(quantile))
+        put(keys, values, "learning_rate", named_float(learning_rate))
+        put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "max_leaf_nodes", named_opt_int(max_leaf_nodes))
+        put(keys, values, "max_depth", named_opt_int(max_depth))
+        put(keys, values, "min_samples_leaf", named_int(min_samples_leaf))
+        put(keys, values, "l2_regularization", named_float(l2_regularization))
+        put(keys, values, "max_features", named_float(max_features))
+        put(keys, values, "max_bins", named_int(max_bins))
+        put(keys, values, "categorical_features", named_opt_text(categorical_features))
+        if monotonic_cst:
+            put(keys, values, "monotonic_cst", named_array(monotonic_cst.value(), monotonic_cst_cols))
+        put(keys, values, "interaction_cst", named_opt_text(interaction_cst))
+        put(keys, values, "warm_start", named_bool(warm_start))
+        if early_stopping:
+            put(keys, values, "early_stopping", early_stopping.value().named())
+        put(keys, values, "scoring", named_text(scoring))
+        if validation_fraction:
+            put(keys, values, "validation_fraction", validation_fraction.value().named())
+        put(keys, values, "n_iter_no_change", named_int(n_iter_no_change))
+        put(keys, values, "tol", named_float(tol))
+        put(keys, values, "verbose", named_int(verbose))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("HistGradientBoostingRegressor"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named HistGradientBoostingRegressor (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def fit(mut self, mut x: Table, y: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var rows = x.rows()
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(x.matrix(), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def fit(mut self, mut x: Table, y: List[Float32], sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        var rows = x.rows()
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if X_val:
+            fit_keys.append(String("X_val"))
+            fit_values.append(named_array(X_val.value(), 0))
+        if y_val:
+            fit_keys.append(String("y_val"))
+            fit_values.append(named_array(y_val.value(), 0))
+        if sample_weight_val:
+            fit_keys.append(String("sample_weight_val"))
+            fit_values.append(named_array(sample_weight_val.value(), 0))
+        self.member.fit(x.matrix(), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict(mut self, mut x: Table) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x)
+
+    def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`staged_predict`: X -> F32[n,t*o]. The prediction for each row of X after each iteration, float32 of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: `staged`: The prediction after each iteration, rows x iterations."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 4, x, rows, cols)
+
+    def staged_predict(mut self, mut x: Table) raises -> List[Float32]:
+        """`staged_predict`: X -> F32[n,t*o]. The prediction for each row of X after each iteration, float32 of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: `staged`: The prediction after each iteration, rows x iterations."""
+        return query_float32(self.member, MEMBER_OP_PREDICT, 4, x)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, mut x: Table, y: List[Float32]) raises -> Float64:
+        """`score`: X, y -> F64."""
+        var rows = x.rows()
+        return self.member.score(MEMBER_OP_SCORE, x.matrix(), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
+    def score(mut self, mut x: Table, y: List[Float32], sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        var rows = x.rows()
+        return self.member.score(MEMBER_OP_SCORE, x.matrix(), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_iter_(self) raises -> Int:
+        """The number of iterations the fit ran: max_iter, or fewer when early stopping ended it (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def n_trees_per_iteration_(self) raises -> Int:
+        """Always 1: each iteration grows one tree (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_trees_per_iteration_"))
+
+    def do_early_stopping_(self) raises -> Float64:
+        """Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows) (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("do_early_stopping_"))[0]
+
+    def train_score_(self) raises -> List[Float64]:
+        """The score of the training rows after each iteration, the negative loss (half the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the half Poisson deviance), when the fit stopped early on validation rows; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here (shape [t], F64)."""
+        return self.member.attribute_f64(String("train_score_"))
+
+    def validation_score_(self) raises -> List[Float64]:
+        """The score of the validation rows after each iteration, the negative loss, when the fit stopped early; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here (shape [t], F64)."""
+        return self.member.attribute_f64(String("validation_score_"))
+
+    def is_categorical_(self) -> Optional[List[Float64]]:
+        """None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X): always Python's None."""
+        return None
+
+    def numeric_mode_(self) raises -> String:
+        """The numeric mode used by the fit (UTF-8 text)."""
+        return self.member.attribute_text(String("numeric_mode_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -14356,7 +15124,7 @@ struct IsolationForest(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_estimators: Int = 100, max_samples: Optional[Value] = None, max_depth: Optional[Int] = None, max_features: Optional[Value] = None, bootstrap: Bool = False, contamination: Optional[Value] = None, random_state: Seed = None, warm_start: Bool = False, verbose: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+    def __init__(out self, *, n_estimators: Int = 100, max_samples: Optional[Value] = None, max_depth: Optional[Int] = None, max_features: Optional[Value] = None, bootstrap: Bool = False, contamination: Optional[Value] = None, random_state: Seed = None, warm_start: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
         """Isolation Forest anomaly detector with scikit-learn's interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_samples='auto', max_features=1.0, contamination='auto', random_state=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -14372,7 +15140,7 @@ struct IsolationForest(MojolearnModelFile, Movable):
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "warm_start", named_bool(warm_start))
-        put(keys, values, "verbose", named_bool(verbose))
+        put(keys, values, "verbose", named_int(verbose))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         if devices:
@@ -14391,8 +15159,12 @@ struct IsolationForest(MojolearnModelFile, Movable):
         return String("IsolationForest")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self. Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y and no sample weights. Returns the estimator."""
+        """`fit`: X -> self. Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight is accepted by name, as scikit-learn's signature has it, and a given one raises: the trees are grown unweighted. Returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, sample_weight -> self. Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight is accepted by name, as scikit-learn's signature has it, and a given one raises: the trees are grown unweighted. Returns the estimator."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
 
     def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`score_samples`: X -> F64[n]. The anomaly score of each row of `X`, float64 of length n_samples: the opposite of the isolation forest's anomaly score, so a lower value is more abnormal (values lie between -1 and 0). Raises NotFittedError before fit."""
@@ -14409,6 +15181,26 @@ struct IsolationForest(MojolearnModelFile, Movable):
     def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`fit_predict`: X -> I32[n]. Fit the forest on `X` and return predict(X) for the same rows: 1 for an inlier and -1 for an outlier, int32 of length n_samples."""
         return self.member.fit_output_list[DType.int32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, MEMBER_I32)
+
+    def estimators_samples_(self, item: Int) raises -> List[Float64]:
+        """The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read; not available on a model loaded from a file: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("estimators_samples_"), item)
+
+    def estimators_samples__count(self) raises -> Int:
+        """The item count of estimators_samples_."""
+        return self.member.attribute_items(String("estimators_samples_"))
+
+    def estimators_(self, item: Int) raises -> Member:
+        """The isolation trees, one fitted DecisionTreeRegressor per tree, whose apply and decision_path follow the tree's splits on the original columns (scikit-learn's ExtraTreeRegressor reads X[:, estimators_features_[i]]); their node values are 0: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("estimators_"), item)
+
+    def estimators_features_(self, item: Int) raises -> List[Float64]:
+        """The features each tree splits on, in increasing order, one int array per tree. Regenerated from the seed with the fit's own draw at the read; not available on a model loaded from a file: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("estimators_features_"), item)
+
+    def estimators_features__count(self) raises -> Int:
+        """The item count of estimators_features_."""
+        return self.member.attribute_items(String("estimators_features_"))
 
     def _offsets(self) raises -> List[Float64]:
         """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
@@ -46250,29 +47042,59 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("DecisionTreeClassifier")
 
-    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
-        """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y -> self. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32], check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y -> self. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
-        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), List[SchemaValue]())
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y -> self. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
-        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue]())
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -46318,9 +47140,23 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows))
 
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_log_proba`: X -> F64[n,c]. The natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0. Raises before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 91, x, rows, cols)
+
+    def predict_log_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
+        """`predict_log_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`staged_predict`: X -> F32[n,t*o]. The tree's raw output for each row of X after each stage. A single tree has one stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a regressor), float32 of shape (n, 1, n_outputs). Raises before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
+
+    def decision_path(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`decision_path` (the Python method decision_path) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 90, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
@@ -46339,6 +47175,10 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return Float64(self.member.call_named(MEMBER_OP_PREDICT, 80, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).value)
+
+    def tree_(self) raises -> NamedOutputs:
+        """The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted class fractions, n_classes columns), impurity (gini, or entropy in bits, by criterion), n_node_samples and weighted_n_node_samples, then node_count and max_depth (Python's dict over the keys children_left, children_right, feature, threshold, value, impurity, n_node_samples, weighted_n_node_samples, node_count, max_depth: each key's values by `.f64(key)`)."""
+        return self.member.attribute_result(String("tree_"))
 
     def _offsets(self) raises -> List[Float64]:
         """The tree's first node and its end (2 values, int32) (shape [t], I32)."""
@@ -46363,6 +47203,14 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
     def _n_node_samples(self) raises -> List[Float64]:
         """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
+
+    def n_outputs_(self) raises -> Int:
+        """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_outputs_"))
+
+    def max_features_(self) raises -> Int:
+        """The number of features each split considers: max_features resolved against the fitted data. Absent for splitter='random' (shape scalar, I64)."""
+        return self.member.attribute_int(String("max_features_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -46390,16 +47238,8 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_text(String("inference_engine_"))
 
     def feature_importances_(self) raises -> List[Float32]:
-        """Impurity importances (a DecisionTree's fit does not compute them) (shape [d], F32)."""
+        """The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized (shape [d], F32)."""
         return self.member.attribute_f32(String("feature_importances_"))
-
-    def oob_score_(self) raises -> Float64:
-        """Out-of-bag score (a DecisionTree has none) (shape scalar, F64)."""
-        return self.member.attribute_float(String("oob_score_"))
-
-    def oob_decision_function_(self) raises -> List[Float64]:
-        """Out-of-bag class probabilities (a DecisionTree has none) (shape [n,c], F64)."""
-        return self.member.attribute_f64(String("oob_decision_function_"))
 
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
@@ -46457,13 +47297,23 @@ struct DecisionTreeRegressor(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("DecisionTreeRegressor")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
-        """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1, check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y -> self. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
-        """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1, check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]."""
@@ -46480,6 +47330,12 @@ struct DecisionTreeRegressor(MojolearnModelFile, Movable):
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`staged_predict`: X -> F32[n,t*o]. The tree's raw output for each row of X after each stage. A single tree has one stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a regressor), float32 of shape (n, 1, n_outputs). Raises before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 77, x, rows, cols)
+
+    def decision_path(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`decision_path` (the Python method decision_path) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 90, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def predict_with_leaves(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_with_leaves` (the Python method predict_with_leaves): its outputs (prediction, leaves) by name, kept in the core's RESULT."""
@@ -46498,6 +47354,10 @@ struct DecisionTreeRegressor(MojolearnModelFile, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return Float64(self.member.call_named(MEMBER_OP_PREDICT, 80, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).value)
+
+    def tree_(self) raises -> NamedOutputs:
+        """The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted mean of y), impurity (the squared error; for criterion poisson, gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth (Python's dict over the keys children_left, children_right, feature, threshold, value, impurity, n_node_samples, weighted_n_node_samples, node_count, max_depth: each key's values by `.f64(key)`)."""
+        return self.member.attribute_result(String("tree_"))
 
     def _offsets(self) raises -> List[Float64]:
         """The tree's first node and its end (2 values, int32) (shape [t], I32)."""
@@ -46523,6 +47383,14 @@ struct DecisionTreeRegressor(MojolearnModelFile, Movable):
         """Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
 
+    def n_outputs_(self) raises -> Int:
+        """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_outputs_"))
+
+    def max_features_(self) raises -> Int:
+        """The number of features each split considers: max_features resolved against the fitted data. Absent for splitter='random' (shape scalar, I64)."""
+        return self.member.attribute_int(String("max_features_"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -46537,16 +47405,8 @@ struct DecisionTreeRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_text(String("inference_engine_"))
 
     def feature_importances_(self) raises -> List[Float32]:
-        """Impurity importances (a DecisionTree's fit does not compute them) (shape [d], F32)."""
+        """The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized (shape [d], F32)."""
         return self.member.attribute_f32(String("feature_importances_"))
-
-    def oob_score_(self) raises -> Float64:
-        """Out-of-bag score (a DecisionTree has none) (shape scalar, F64)."""
-        return self.member.attribute_float(String("oob_score_"))
-
-    def oob_prediction_(self) raises -> List[Float64]:
-        """Out-of-bag predictions (a DecisionTree has none) (shape [n], F64)."""
-        return self.member.attribute_f64(String("oob_prediction_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -46598,8 +47458,14 @@ struct RandomTreesEmbedding(MojolearnModel, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-        """`transform`: X -> F64[n,w]."""
+        """`transform`: X -> F64[n,w]. The one-hot leaf embedding of X: one column per leaf of every tree, 1.0 where the row lands; dense float64 of shape (n_samples, n_output_features_), or with sparse_output=True a CSR matrix (data, indices, indptr, shape) with one stored 1.0 per tree in each row."""
         return apply_float64(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def decision_path(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`decision_path` (the Python method decision_path) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 90, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
         """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
@@ -46645,6 +47511,14 @@ struct RandomTreesEmbedding(MojolearnModel, Movable):
     def _n_node_samples(self) raises -> List[Float64]:
         """Each node's number of training samples (int32) (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_n_node_samples"))
+
+    def n_outputs_(self) raises -> Int:
+        """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_outputs_"))
+
+    def estimators_(self, item: Int) raises -> Member:
+        """The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (scikit-learn's ExtraTreeRegressor) per tree of the embedding's forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
+        return self.member.attribute_state(String("estimators_"), item)
 
     def _node_col(self) raises -> List[Float64]:
         """Each node's output column in the embedding (int32) (shape [m], I32)."""

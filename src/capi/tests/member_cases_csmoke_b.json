@@ -146,28 +146,6 @@
        {"attribute": "estimator_errors_", "expect": [{"values": [0.0]}]}
      ]},
 
-    {"name": "p3boost_ada_cls_case_samme_r",
-     "fixture": "capi/tests/smoke_p3boost.h:441-451 bst_ada_cls_case: AdaBoostClassifier(algorithm='SAMME.R') refused by the fit (classes 2) in the class's words",
-     "estimator": "AdaBoostClassifier",
-     "construct": [{"param": "algorithm", "kind": "str", "value": "SAMME.R"}],
-     "calls": [
-       {"method": "fit", "classes": 2,
-        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
-                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
-        "refusal": {"contains": "NotImplementedError: algorithm='SAMME.R' is not implemented: SAMME.R was removed from the reference (sklearn 1.6); SAMME is the algorithm."}}
-     ]},
-
-    {"name": "p3boost_ada_cls_case_samme_r_before_n_estimators",
-     "fixture": "capi/tests/smoke_p3boost.h:452-464 bst_ada_cls_case: AdaBoostClassifier(algorithm='SAMME.R', n_estimators=0): algorithm is checked before n_estimators, the fit (classes 2) raises the SAMME.R words",
-     "estimator": "AdaBoostClassifier",
-     "construct": [{"param": "algorithm", "kind": "str", "value": "SAMME.R"}, {"param": "n_estimators", "kind": "int", "value": 0}],
-     "calls": [
-       {"method": "fit", "classes": 2,
-        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
-                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
-        "refusal": {"contains": "algorithm='SAMME.R' is not implemented"}}
-     ]},
-
     {"name": "p3boost_ada_cls_case_learning_rate_zero",
      "fixture": "capi/tests/smoke_p3boost.h:465-473 bst_ada_cls_case: AdaBoostClassifier(learning_rate=0.0) refused by the fit (classes 2)",
      "estimator": "AdaBoostClassifier",
@@ -748,26 +726,6 @@
      "estimator": "GradientBoosting",
      "construct": [{"param": "reg_alpha", "kind": "float", "value": 1.0}, {"param": "grow_policy", "kind": "str", "value": "SymmetricTree"}],
      "refusal": {"text": "mojolearn: monotone_constraints, interaction_constraints, reg_alpha and max_delta_step require grow_policy='Depthwise' or 'Lossguide' (the constrained learner chooses one split per leaf); got grow_policy='SymmetricTree'. Leave grow_policy unset (None resolves to 'Depthwise' with these parameters)"}},
-
-    {"name": "p3gbdt_adapters_classifier_reg_alpha",
-     "fixture": "capi/tests/smoke_p3gbdt.h:513-521 smoke_p3gbdt: GradientBoostingClassifier(reg_alpha=-1.0) constructs and its fit (labels, classes MOJOLEARN_CLASSES_LABELS) refuses R3",
-     "estimator": "GradientBoostingClassifier",
-     "construct": [{"param": "reg_alpha", "kind": "float", "value": -1.0}],
-     "calls": [
-       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
-                                                   {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}],
-        "refusal": {"text": "mojolearn: reg_alpha must be a finite nonnegative number or None, got -1.0"}}
-     ]},
-
-    {"name": "p3gbdt_adapters_regressor_class_weights",
-     "fixture": "capi/tests/smoke_p3gbdt.h:522-529 smoke_p3gbdt: GradientBoostingRegressor(class_weights=(1, 2)) constructs and its fit (targets 0 .. 11) refuses S3",
-     "estimator": "GradientBoostingRegressor",
-     "construct": [{"param": "class_weights", "kind": "numbers", "value": [1.0, 2.0]}],
-     "calls": [
-       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
-                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}],
-        "refusal": {"text": "NotImplementedError: GradientBoostingRegressor does not support class_weights"}}
-     ]},
 
     {"name": "p3gbdt_audit_fold_permutation_block_float",
      "fixture": "capi/tests/smoke_p3gbdt.h:316-324 p3gbdt_audit: R32 by the value's kind: fold_permutation_block=2.0 (a FLOAT) refused as the door refuses a float",

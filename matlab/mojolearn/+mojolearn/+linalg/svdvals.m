@@ -1,5 +1,5 @@
 function varargout = svdvals(varargin)
-%SVDVALS  Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
+%SVDVALS  Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from numpy: the values are float32 (float64 input is converted once). Example: svdvals([[3, 0], [0, 4]]) is [4, 3].
 %   [values] = mojolearn.linalg.svdvals(a, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32/I32/I64/BF16/I8).

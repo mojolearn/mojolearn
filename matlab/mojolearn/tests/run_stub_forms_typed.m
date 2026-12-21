@@ -56,381 +56,381 @@ typed_check(last_record(), {{'function neighbors_graph', {}}, {'array X', {'rank
 end
 
 function t_typed_function_2()
+% quantile
+mojolearn.quantile(typed_array(1, 0), typed_array(1, 10), 'overwrite_input', true, 'method', 'inverted_cdf');
+typed_check(last_record(), {{'function quantile', {}}, {'array a', {'sum=6'}}, {'array q', {'sum=36'}}, {'value overwrite_input', {'kind=BOOL', 'number=1'}}, {'value method', {'kind=TEXT', 'text=inverted_cdf'}}});
+end
+
+function t_typed_function_3()
+% median
+mojolearn.median(typed_array(1, 0), 'overwrite_input', true);
+typed_check(last_record(), {{'function median', {}}, {'array a', {'sum=6'}}, {'value overwrite_input', {'kind=BOOL', 'number=1'}}});
+end
+
+function t_typed_function_4()
+% cumsum
+mojolearn.cumsum(typed_array(1, 0), int64(2), 'dtype', 'float32');
+typed_check(last_record(), {{'function cumsum', {}}, {'array a', {'sum=6'}}, {'value axis', {'kind=INT', 'integer=2'}}, {'value dtype', {'kind=TEXT', 'text=float32'}}});
+end
+
+function t_typed_function_5()
 % astro.quaternion_multiply
 mojolearn.astro.quaternion_multiply(typed_array(1, 0), typed_array(1, 10), 'scalar_first', true);
 typed_check(last_record(), {{'function astro.quaternion_multiply', {}}, {'array p', {'sum=6'}}, {'array q', {'sum=36'}}, {'value scalar_first', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_3()
+function t_typed_function_6()
 % astro.quaternion_slerp
 mojolearn.astro.quaternion_slerp(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), 'scalar_first', true);
 typed_check(last_record(), {{'function astro.quaternion_slerp', {}}, {'array q0', {'sum=6'}}, {'array q1', {'sum=36'}}, {'array t', {'sum=66'}}, {'value scalar_first', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_4()
-% astro.quaternion_to_matrix
-mojolearn.astro.quaternion_to_matrix(typed_array(1, 0), 'scalar_first', true);
-typed_check(last_record(), {{'function astro.quaternion_to_matrix', {}}, {'array q', {'sum=6'}}, {'value scalar_first', {'kind=BOOL', 'number=1'}}});
-end
-
-function t_typed_function_5()
+function t_typed_function_7()
 % astro.quaternion_to_euler
 mojolearn.astro.quaternion_to_euler(typed_array(1, 0), 'seq', 'a', 'degrees', true);
 typed_check(last_record(), {{'function astro.quaternion_to_euler', {}}, {'array q', {'sum=6'}}, {'value seq', {'kind=TEXT', 'text=a'}}, {'value degrees', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_6()
+function t_typed_function_8()
 % astro.geodetic2ecef
 mojolearn.astro.geodetic2ecef(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), 'deg', false);
 typed_check(last_record(), {{'function astro.geodetic2ecef', {}}, {'array lat', {'sum=6'}}, {'array lon', {'sum=36'}}, {'array alt', {'sum=66'}}, {'value deg', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_7()
+function t_typed_function_9()
 % astro.eci_to_ecef
 mojolearn.astro.eci_to_ecef(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30));
 typed_check(last_record(), {{'function astro.eci_to_ecef', {}}, {'array x', {'sum=6'}}, {'array y', {'sum=36'}}, {'array z', {'sum=66'}}, {'array era', {'sum=96'}}});
 end
 
-function t_typed_function_8()
+function t_typed_function_10()
 % astro.earth_rotation_angle
 mojolearn.astro.earth_rotation_angle(typed_array(1, 0), typed_array(1, 10));
 typed_check(last_record(), {{'function astro.earth_rotation_angle', {}}, {'array jd_day', {'sum=6'}}, {'array jd_fraction', {'sum=36'}}});
 end
 
-function t_typed_function_9()
+function t_typed_function_11()
 % astro.haversine_distance
 mojolearn.astro.haversine_distance(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), 0.5, false);
 typed_check(last_record(), {{'function astro.haversine_distance', {}}, {'array lat1', {'sum=6'}}, {'array lon1', {'sum=36'}}, {'array lat2', {'sum=66'}}, {'array lon2', {'sum=96'}}, {'value radius', {'kind=FLOAT', 'number=0.5'}}, {'value deg', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_10()
+function t_typed_function_12()
 % astro.vincenty_inverse
 mojolearn.astro.vincenty_inverse(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), false, 0.5, int64(2));
 typed_check(last_record(), {{'function astro.vincenty_inverse', {}}, {'array lat1', {'sum=6'}}, {'array lon1', {'sum=36'}}, {'array lat2', {'sum=66'}}, {'array lon2', {'sum=96'}}, {'value deg', {'kind=BOOL', 'number=0'}}, {'value tol', {'kind=FLOAT', 'number=0.5'}}, {'value max_iter', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_11()
+function t_typed_function_13()
 % astro.kepler_to_state
 mojolearn.astro.kepler_to_state(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(1, 50), 0.5, true);
 typed_check(last_record(), {{'function astro.kepler_to_state', {}}, {'array a', {'sum=6'}}, {'array ecc', {'sum=36'}}, {'array inc', {'sum=66'}}, {'array raan', {'sum=96'}}, {'array argp', {'sum=126'}}, {'array nu', {'sum=156'}}, {'value mu', {'kind=FLOAT', 'number=0.5'}}, {'value deg', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_12()
+function t_typed_function_14()
 % astro.state_to_kepler
 mojolearn.astro.state_to_kepler(typed_array(1, 0), typed_array(1, 10), 0.5, true);
 typed_check(last_record(), {{'function astro.state_to_kepler', {}}, {'array r', {'sum=6'}}, {'array v', {'sum=36'}}, {'value mu', {'kind=FLOAT', 'number=0.5'}}, {'value deg', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_13()
+function t_typed_function_15()
 % astro.kepler_propagate
 mojolearn.astro.kepler_propagate(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), 0.5, 'newton_iterations', int64(2));
 typed_check(last_record(), {{'function astro.kepler_propagate', {}}, {'array r0', {'sum=6'}}, {'array v0', {'sum=36'}}, {'array t', {'sum=66'}}, {'value mu', {'kind=FLOAT', 'number=0.5'}}, {'value newton_iterations', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_14()
+function t_typed_function_16()
 % astro.propagate_orbits
 mojolearn.astro.propagate_orbits(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), 'method', 'a', 't0', 0.5, 'max_steps', int64(2));
 typed_check(last_record(), {{'function astro.propagate_orbits', {}}, {'array r0', {'sum=6'}}, {'array v0', {'sum=36'}}, {'array t_eval', {'sum=66'}}, {'value method', {'kind=TEXT', 'text=a'}}, {'value t0', {'kind=FLOAT', 'number=0.5'}}, {'value max_steps', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_15()
+function t_typed_function_17()
 % bayes.rhat
 mojolearn.bayes.rhat(typed_array(1, 0), 'method', 'split');
 typed_check(last_record(), {{'function bayes.rhat', {}}, {'array data', {'sum=6'}}, {'value method', {'kind=TEXT', 'text=split'}}});
 end
 
-function t_typed_function_16()
+function t_typed_function_18()
 % bayes.summary
 mojolearn.bayes.summary(typed_array(1, 0));
 typed_check(last_record(), {{'function bayes.summary', {}}, {'array data', {'sum=6'}}});
 end
 
-function t_typed_function_17()
+function t_typed_function_19()
 % ecg.calc_rr
 mojolearn.ecg.calc_rr(typed_array(2, 0), 0.5, 'qrs_units', 'seconds');
 typed_check(last_record(), {{'function ecg.calc_rr', {}}, {'array qrs_locs', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value fs', {'kind=FLOAT', 'number=0.5'}}, {'value qrs_units', {'kind=TEXT', 'text=seconds'}}});
 end
 
-function t_typed_function_18()
+function t_typed_function_20()
 % ecg.calc_mean_hr
 mojolearn.ecg.calc_mean_hr(typed_array(2, 0), 0.5, 'rr_units', 'seconds');
 typed_check(last_record(), {{'function ecg.calc_mean_hr', {}}, {'array rr', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value fs', {'kind=FLOAT', 'number=0.5'}}, {'value rr_units', {'kind=TEXT', 'text=seconds'}}});
 end
 
-function t_typed_function_19()
+function t_typed_function_21()
 % ecg.hrv_time_domain
 mojolearn.ecg.hrv_time_domain(typed_array(2, 0), 0.5);
 typed_check(last_record(), {{'function ecg.hrv_time_domain', {}}, {'array qrs_locs', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value fs', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_20()
+function t_typed_function_22()
 % survival.proportional_hazard_test
 mojolearn.survival.proportional_hazard_test(typed_array(2, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(2, 50), typed_array(1, 60), typed_array(1, 70), typed_array(1, 80), 'weights', typed_array(1, 90), 'ties', 'breslow');
 typed_check(last_record(), {{'function survival.proportional_hazard_test', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array start', {'sum=36'}}, {'array stop', {'sum=66'}}, {'array event', {'sum=96'}}, {'array params', {'sum=126'}}, {'array variance_matrix', {'rank=2', 'shape=2x2', 'sum=210'}}, {'array norm_mean', {'sum=186'}}, {'array norm_std', {'sum=216'}}, {'array standard_errors', {'sum=246'}}, {'array weights', {'sum=276'}}, {'value ties', {'kind=TEXT', 'text=breslow'}}});
 end
 
-function t_typed_function_21()
+function t_typed_function_23()
 % survival.survival_along_path
 mojolearn.survival.survival_along_path(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(2, 30), typed_array(1, 40), typed_array(1, 50), typed_array(1, 60), typed_array(2, 70), typed_array(1, 80), 'strata', typed_array(1, 90));
 typed_check(last_record(), {{'function survival.survival_along_path', {}}, {'array path_id', {'sum=6'}}, {'array start', {'sum=36'}}, {'array stop', {'sum=66'}}, {'array X', {'rank=2', 'shape=2x2', 'sum=130'}}, {'array norm_mean', {'sum=126'}}, {'array params', {'sum=156'}}, {'array baseline_timeline', {'sum=186'}}, {'array baseline_cumulative_hazard', {'rank=2', 'shape=2x2', 'sum=290'}}, {'array times', {'sum=246'}}, {'array strata', {'sum=276'}}});
 end
 
-function t_typed_function_22()
+function t_typed_function_24()
 % survival.concordance_index_time_varying
 mojolearn.survival.concordance_index_time_varying(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), 'strata', typed_array(1, 40));
 typed_check(last_record(), {{'function survival.concordance_index_time_varying', {}}, {'array start', {'sum=6'}}, {'array stop', {'sum=36'}}, {'array event', {'sum=66'}}, {'array predicted_scores', {'sum=96'}}, {'array strata', {'sum=126'}}});
 end
 
-function t_typed_function_23()
+function t_typed_function_25()
 % survival.cox_elastic_net_path
 mojolearn.survival.cox_elastic_net_path(typed_array(2, 0), typed_array(1, 10), typed_array(1, 20), 'n_alphas', int64(2), 'alpha_min_ratio', 0.5, 'normalize', true, 'ties', 'efron');
 typed_check(last_record(), {{'function survival.cox_elastic_net_path', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array durations', {'sum=36'}}, {'array event_observed', {'sum=66'}}, {'value n_alphas', {'kind=INT', 'integer=2'}}, {'value alpha_min_ratio', {'kind=FLOAT', 'number=0.5'}}, {'value normalize', {'kind=BOOL', 'number=1'}}, {'value ties', {'kind=TEXT', 'text=efron'}}});
 end
 
-function t_typed_function_24()
+function t_typed_function_26()
 % causal.trim_propensity
 mojolearn.causal.trim_propensity(typed_array(1, 0), 'method', 'bounds');
 typed_check(last_record(), {{'function causal.trim_propensity', {}}, {'array propensity', {'sum=6'}}, {'value method', {'kind=TEXT', 'text=bounds'}}});
 end
 
-function t_typed_function_25()
+function t_typed_function_27()
 % causal.perfect_uplift_curve
 mojolearn.causal.perfect_uplift_curve(typed_array(1, 0), typed_array(1, 10));
 typed_check(last_record(), {{'function causal.perfect_uplift_curve', {}}, {'array y_true', {'sum=6'}}, {'array treatment', {'sum=36'}}});
 end
 
-function t_typed_function_26()
+function t_typed_function_28()
 % causal.perfect_qini_curve
 mojolearn.causal.perfect_qini_curve(typed_array(1, 0), typed_array(1, 10), false);
 typed_check(last_record(), {{'function causal.perfect_qini_curve', {}}, {'array y_true', {'sum=6'}}, {'array treatment', {'sum=36'}}, {'value negative_effect', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_27()
+function t_typed_function_29()
 % causal.uplift_auc_score
 mojolearn.causal.uplift_auc_score(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20));
 typed_check(last_record(), {{'function causal.uplift_auc_score', {}}, {'array y_true', {'sum=6'}}, {'array uplift', {'sum=36'}}, {'array treatment', {'sum=66'}}});
 end
 
-function t_typed_function_28()
+function t_typed_function_30()
 % causal.qini_auc_score
 mojolearn.causal.qini_auc_score(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), false);
 typed_check(last_record(), {{'function causal.qini_auc_score', {}}, {'array y_true', {'sum=6'}}, {'array uplift', {'sum=36'}}, {'array treatment', {'sum=66'}}, {'value negative_effect', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_29()
+function t_typed_function_31()
 % chem.read_smiles
 mojolearn.chem.read_smiles(typed_array(2, 0));
 typed_check(last_record(), {{'function chem.read_smiles', {}}, {'array smiles', {'rank=2', 'shape=2x2', 'sum=10'}}});
 end
 
-function t_typed_function_30()
+function t_typed_function_32()
 % cluster.k_means
 mojolearn.cluster.k_means(typed_array(2, 0), int64(2), 'sample_weight', typed_array(1, 10), 'max_iter', int64(2), 'tol', 0.5, 'copy_x', false, 'algorithm', 'elkan');
 typed_check(last_record(), {{'function cluster.k_means', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array sample_weight', {'sum=36'}}, {'value n_clusters', {'kind=INT', 'integer=2'}}, {'value max_iter', {'kind=INT', 'integer=2'}}, {'value tol', {'kind=FLOAT', 'number=0.5'}}, {'value copy_x', {'kind=BOOL', 'number=0'}}, {'value algorithm', {'kind=TEXT', 'text=elkan'}}});
 end
 
-function t_typed_function_31()
+function t_typed_function_33()
 % cluster.dbscan
 mojolearn.cluster.dbscan(typed_array(2, 0), 0.25, 'sample_weight', typed_array(1, 10), 'min_samples', int64(2), 'metric', 'euclidean');
 typed_check(last_record(), {{'function cluster.dbscan', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array sample_weight', {'sum=36'}}, {'value eps', {'kind=FLOAT', 'number=0.25'}}, {'value min_samples', {'kind=INT', 'integer=2'}}, {'value metric', {'kind=TEXT', 'text=euclidean'}}});
 end
 
-function t_typed_function_32()
+function t_typed_function_34()
 % cluster.affinity_propagation
 mojolearn.cluster.affinity_propagation(typed_array(2, 0), 'convergence_iter', int64(2), 'damping', 0.25, 'copy', false);
 typed_check(last_record(), {{'function cluster.affinity_propagation', {}}, {'array S', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value convergence_iter', {'kind=INT', 'integer=2'}}, {'value damping', {'kind=FLOAT', 'number=0.25'}}, {'value copy', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_33()
+function t_typed_function_35()
 % cluster.mean_shift
 mojolearn.cluster.mean_shift(typed_array(2, 0), 'seeds', typed_array(2, 10), 'bandwidth', 0.5, 'bin_seeding', true, 'min_bin_freq', int64(2));
 typed_check(last_record(), {{'function cluster.mean_shift', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array seeds', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value bandwidth', {'kind=FLOAT', 'number=0.5'}}, {'value bin_seeding', {'kind=BOOL', 'number=1'}}, {'value min_bin_freq', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_34()
+function t_typed_function_36()
 % cluster.spectral_clustering
 mojolearn.cluster.spectral_clustering(typed_array(2, 0), 'n_clusters', int64(2), 'eigen_solver', 'a', 'verbose', true);
 typed_check(last_record(), {{'function cluster.spectral_clustering', {}}, {'array affinity', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value n_clusters', {'kind=INT', 'integer=2'}}, {'value eigen_solver', {'kind=TEXT', 'text=a'}}, {'value verbose', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_35()
+function t_typed_function_37()
 % cluster.compute_optics_graph
 mojolearn.cluster.compute_optics_graph(typed_array(2, 0), 'min_samples', 0.5, 'max_eps', 0.5, 'metric', 'minkowski', 'p', 0.5, 'algorithm', 'auto', 'leaf_size', int64(2), 'n_jobs', int64(2));
 typed_check(last_record(), {{'function cluster.compute_optics_graph', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value min_samples', {'kind=FLOAT', 'number=0.5'}}, {'value max_eps', {'kind=FLOAT', 'number=0.5'}}, {'value metric', {'kind=TEXT', 'text=minkowski'}}, {'value p', {'kind=FLOAT', 'number=0.5'}}, {'value algorithm', {'kind=TEXT', 'text=auto'}}, {'value leaf_size', {'kind=INT', 'integer=2'}}, {'value n_jobs', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_36()
+function t_typed_function_38()
 % cluster.ward_tree
 mojolearn.cluster.ward_tree(typed_array(2, 0), 'n_clusters', int64(2), 'return_distance', true);
 typed_check(last_record(), {{'function cluster.ward_tree', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value n_clusters', {'kind=INT', 'integer=2'}}, {'value return_distance', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_37()
+function t_typed_function_39()
 % cluster.linkage_tree
 mojolearn.cluster.linkage_tree(typed_array(2, 0), 'n_clusters', int64(2), 'linkage', 'average', 'return_distance', true);
 typed_check(last_record(), {{'function cluster.linkage_tree', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value n_clusters', {'kind=INT', 'integer=2'}}, {'value linkage', {'kind=TEXT', 'text=average'}}, {'value return_distance', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_38()
+function t_typed_function_40()
 % cluster.kmeans_plusplus
 mojolearn.cluster.kmeans_plusplus(typed_array(2, 0), int64(2), 'sample_weight', typed_array(1, 10), 'n_local_trials', int64(2));
 typed_check(last_record(), {{'function cluster.kmeans_plusplus', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array sample_weight', {'sum=36'}}, {'value n_clusters', {'kind=INT', 'integer=2'}}, {'value n_local_trials', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_39()
+function t_typed_function_41()
 % cluster.estimate_bandwidth
 mojolearn.cluster.estimate_bandwidth(typed_array(2, 0), 'quantile', 0.5, 'n_samples', int64(2));
 typed_check(last_record(), {{'function cluster.estimate_bandwidth', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value quantile', {'kind=FLOAT', 'number=0.5'}}, {'value n_samples', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_40()
+function t_typed_function_42()
 % cluster.get_bin_seeds
 mojolearn.cluster.get_bin_seeds(typed_array(2, 0), 0.5, int64(2));
 typed_check(last_record(), {{'function cluster.get_bin_seeds', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value bin_size', {'kind=FLOAT', 'number=0.5'}}, {'value min_bin_freq', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_41()
+function t_typed_function_43()
 % cluster.cluster_optics_dbscan
 mojolearn.cluster.cluster_optics_dbscan('reachability', typed_array(1, 0), 'core_distances', typed_array(1, 10), 'ordering', typed_array(1, 20), 'eps', 0.5);
 typed_check(last_record(), {{'function cluster.cluster_optics_dbscan', {}}, {'array reachability', {'sum=6'}}, {'array core_distances', {'sum=36'}}, {'array ordering', {'sum=66'}}, {'value eps', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_42()
+function t_typed_function_44()
 % cluster.cluster_optics_xi
 mojolearn.cluster.cluster_optics_xi('reachability', typed_array(1, 0), 'predecessor', typed_array(1, 10), 'ordering', typed_array(1, 20), 'min_samples', 0.5, 'min_cluster_size', 0.5, 'predecessor_correction', false);
 typed_check(last_record(), {{'function cluster.cluster_optics_xi', {}}, {'array reachability', {'sum=6'}}, {'array predecessor', {'sum=36'}}, {'array ordering', {'sum=66'}}, {'value min_samples', {'kind=FLOAT', 'number=0.5'}}, {'value min_cluster_size', {'kind=FLOAT', 'number=0.5'}}, {'value predecessor_correction', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_43()
+function t_typed_function_45()
 % conformal.split_conformal_interval
 mojolearn.conformal.split_conformal_interval(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), 'sigma', typed_array(1, 30), 'conformity_score', 'residual_normalized', 'allow_infinite_bounds', true);
 typed_check(last_record(), {{'function conformal.split_conformal_interval', {}}, {'array y_pred', {'sum=6'}}, {'array y_conformalize', {'sum=36'}}, {'array y_pred_conformalize', {'sum=66'}}, {'array sigma', {'sum=96'}}, {'value conformity_score', {'kind=TEXT', 'text=residual_normalized'}}, {'value allow_infinite_bounds', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_44()
+function t_typed_function_46()
 % conformal.split_conformal_set
 mojolearn.conformal.split_conformal_set(typed_array(2, 0), typed_array(1, 10), typed_array(2, 20), 'conformity_score', 'aps', 'k_reg', int64(2), 'lambda_reg', 0.5);
 typed_check(last_record(), {{'function conformal.split_conformal_set', {}}, {'array y_pred_proba', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array y_conformalize', {'sum=36'}}, {'array y_pred_proba_conformalize', {'rank=2', 'shape=2x2', 'sum=90'}}, {'value conformity_score', {'kind=TEXT', 'text=aps'}}, {'value k_reg', {'kind=INT', 'integer=2'}}, {'value lambda_reg', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_45()
+function t_typed_function_47()
 % conformal.regression_mean_width_score
 mojolearn.conformal.regression_mean_width_score(typed_array(2, 0));
 typed_check(last_record(), {{'function conformal.regression_mean_width_score', {}}, {'array y_intervals', {'rank=2', 'shape=2x2', 'sum=10'}}});
 end
 
-function t_typed_function_46()
+function t_typed_function_48()
 % conformal.conformal_folds
 mojolearn.conformal.conformal_folds(int64(2), int64(2));
 typed_check(last_record(), {{'function conformal.conformal_folds', {}}, {'value n_samples', {'kind=INT', 'integer=2'}}, {'value n_splits', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_47()
+function t_typed_function_49()
 % conformal.adaptive_conformal_interval
 mojolearn.conformal.adaptive_conformal_interval(typed_array(1, 0), typed_array(1, 10), 'gamma', 0.5, 'window', int64(2));
 typed_check(last_record(), {{'function conformal.adaptive_conformal_interval', {}}, {'array y_true', {'sum=6'}}, {'array y_pred', {'sum=36'}}, {'value gamma', {'kind=FLOAT', 'number=0.5'}}, {'value window', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_48()
+function t_typed_function_50()
 % covariance.shrunk_covariance
 mojolearn.covariance.shrunk_covariance(typed_array(2, 0), 0.5);
 typed_check(last_record(), {{'function covariance.shrunk_covariance', {}}, {'array emp_cov', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value shrinkage', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_49()
+function t_typed_function_51()
 % covariance.ledoit_wolf
 mojolearn.covariance.ledoit_wolf(typed_array(2, 0), 'assume_centered', true, 'block_size', int64(2));
 typed_check(last_record(), {{'function covariance.ledoit_wolf', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value assume_centered', {'kind=BOOL', 'number=1'}}, {'value block_size', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_50()
+function t_typed_function_52()
 % covariance.ledoit_wolf_shrinkage
 mojolearn.covariance.ledoit_wolf_shrinkage(typed_array(2, 0), true, int64(2));
 typed_check(last_record(), {{'function covariance.ledoit_wolf_shrinkage', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value assume_centered', {'kind=BOOL', 'number=1'}}, {'value block_size', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_51()
+function t_typed_function_53()
 % covariance.oas
 mojolearn.covariance.oas(typed_array(2, 0), 'assume_centered', true);
 typed_check(last_record(), {{'function covariance.oas', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value assume_centered', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_52()
+function t_typed_function_54()
 % covariance.log_likelihood
 mojolearn.covariance.log_likelihood(typed_array(2, 0), typed_array(2, 10));
 typed_check(last_record(), {{'function covariance.log_likelihood', {}}, {'array emp_cov', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array precision', {'rank=2', 'shape=2x2', 'sum=50'}}});
 end
 
-function t_typed_function_53()
+function t_typed_function_55()
 % covariance.fast_mcd
 mojolearn.covariance.fast_mcd(typed_array(2, 0), 0.5);
 typed_check(last_record(), {{'function covariance.fast_mcd', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value support_fraction', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_54()
+function t_typed_function_56()
 % cross_vendor.ordered_fold
 mojolearn.cross_vendor.ordered_fold('prefix', typed_array(1, 0));
 typed_check(last_record(), {{'function cross_vendor.ordered_fold', {}}, {'array prefix', {'sum=6'}}});
 end
 
-function t_typed_function_55()
+function t_typed_function_57()
 % cross_vendor.state_hash
 mojolearn.cross_vendor.state_hash();
 typed_check(last_record(), {{'function cross_vendor.state_hash', {}}});
 end
 
-function t_typed_function_56()
+function t_typed_function_58()
 % sparse.csgraph.connected_components
 mojolearn.sparse.csgraph.connected_components(typed_array(2, 0), 'connection', 'strong');
 typed_check(last_record(), {{'function sparse.csgraph.connected_components', {}}, {'array csgraph', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value connection', {'kind=TEXT', 'text=strong'}}});
 end
 
-function t_typed_function_57()
+function t_typed_function_59()
 % decomposition.randomized_svd
 mojolearn.decomposition.randomized_svd(typed_array(2, 0), int64(2), 'n_oversamples', int64(2), 'power_iteration_normalizer', 'QR', 'flip_sign', false);
 typed_check(last_record(), {{'function decomposition.randomized_svd', {}}, {'array M', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value n_components', {'kind=INT', 'integer=2'}}, {'value n_oversamples', {'kind=INT', 'integer=2'}}, {'value power_iteration_normalizer', {'kind=TEXT', 'text=QR'}}, {'value flip_sign', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_58()
+function t_typed_function_60()
 % decomposition.sparse_encode
 mojolearn.decomposition.sparse_encode(typed_array(2, 0), typed_array(2, 10), 'init', typed_array(2, 20), 'algorithm', 'lasso_cd', 'n_nonzero_coefs', int64(2), 'alpha', 0.5, 'copy_cov', false);
 typed_check(last_record(), {{'function decomposition.sparse_encode', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array dictionary', {'rank=2', 'shape=2x2', 'sum=50'}}, {'array init', {'rank=2', 'shape=2x2', 'sum=90'}}, {'value algorithm', {'kind=TEXT', 'text=lasso_cd'}}, {'value n_nonzero_coefs', {'kind=INT', 'integer=2'}}, {'value alpha', {'kind=FLOAT', 'number=0.5'}}, {'value copy_cov', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_59()
+function t_typed_function_61()
 % decomposition.dict_learning
 mojolearn.decomposition.dict_learning(typed_array(2, 0), int64(2), 'dict_init', typed_array(2, 10), 'alpha', 0.5, 'max_iter', int64(2), 'tol', 0.5, 'method', 'cd', 'verbose', true);
 typed_check(last_record(), {{'function decomposition.dict_learning', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array dict_init', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value n_components', {'kind=INT', 'integer=2'}}, {'value alpha', {'kind=FLOAT', 'number=0.5'}}, {'value max_iter', {'kind=INT', 'integer=2'}}, {'value tol', {'kind=FLOAT', 'number=0.5'}}, {'value method', {'kind=TEXT', 'text=cd'}}, {'value verbose', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_60()
+function t_typed_function_62()
 % decomposition.dict_learning_online
 mojolearn.decomposition.dict_learning_online(typed_array(2, 0), int64(3), 'dict_init', typed_array(2, 10), 'alpha', 0.5, 'return_code', false, 'method', 'cd');
 typed_check(last_record(), {{'function decomposition.dict_learning_online', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array dict_init', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value n_components', {'kind=INT', 'integer=3'}}, {'value alpha', {'kind=FLOAT', 'number=0.5'}}, {'value return_code', {'kind=BOOL', 'number=0'}}, {'value method', {'kind=TEXT', 'text=cd'}}});
 end
 
-function t_typed_function_61()
+function t_typed_function_63()
 % ensemble.catboost_auto_learning_rate
 mojolearn.ensemble.catboost_auto_learning_rate('loss', 'a', 'n_rows', 0.5, 'iterations', 0.5, 'use_best_model', true, 'boost_from_average', true);
 typed_check(last_record(), {{'function ensemble.catboost_auto_learning_rate', {}}, {'value loss', {'kind=TEXT', 'text=a'}}, {'value n_rows', {'kind=FLOAT', 'number=0.5'}}, {'value iterations', {'kind=FLOAT', 'number=0.5'}}, {'value use_best_model', {'kind=BOOL', 'number=1'}}, {'value boost_from_average', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_62()
+function t_typed_function_64()
 % feature_selection.mutual_info_classif
 mojolearn.feature_selection.mutual_info_classif(typed_array(2, 0), typed_array(1, 10), 'copy', false, 'n_jobs', int64(2));
 typed_check(last_record(), {{'function feature_selection.mutual_info_classif', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array y', {'sum=36'}}, {'value copy', {'kind=BOOL', 'number=0'}}, {'value n_jobs', {'kind=INT', 'integer=2'}}});
-end
-
-function t_typed_function_63()
-% fft.fft
-mojolearn.fft.fft(typed_array(1, 0), int64(2), 'out', typed_array(1, 10), 'norm', 'backward', 'pairs', true);
-typed_check(last_record(), {{'function fft.fft', {}}, {'array a', {'sum=6'}}, {'array out', {'sum=36'}}, {'value n', {'kind=INT', 'integer=2'}}, {'value norm', {'kind=TEXT', 'text=backward'}}, {'value pairs', {'kind=BOOL', 'number=1'}}});
-end
-
-function t_typed_function_64()
-% fft.fftn
-mojolearn.fft.fftn(typed_array(1, 0), 'out', typed_array(1, 10), 'norm', 'backward', 'pairs', true);
-typed_check(last_record(), {{'function fft.fftn', {}}, {'array a', {'sum=6'}}, {'array out', {'sum=36'}}, {'value norm', {'kind=TEXT', 'text=backward'}}, {'value pairs', {'kind=BOOL', 'number=1'}}});
 end
 
 function t_typed_construction_1()
