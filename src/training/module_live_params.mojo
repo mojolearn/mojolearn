@@ -117,7 +117,7 @@ def _call(mut live: ModuleLive, op: Int, owner: String) raises:
     holds it) is refused in words."""
     var entry = member_state_find(live.handle)
     if entry[].family != MEMBER_FAMILY_NN_SEQUENTIAL:
-        raise Error("TypeError: " + owner + ": module must be a mojolearn Sequential")
+        raise Error("TypeError: mojolearn." + owner + ": module must be a mojolearn Sequential")
     live.words[LIVE_W_OP] = Float64(op)
     live.words[LIVE_W_ANSWER] = Float64(Int(live.answer.unsafe_ptr()))
     live.words[LIVE_W_SHAPES] = Float64(Int(live.shapes.unsafe_ptr()))
@@ -158,7 +158,7 @@ def module_live_ready(mut live: ModuleLive, owner: String) raises -> Bool:
     if live.count > 0:
         return True
     if not _live_model(live.handle):
-        raise Error("ValueError: " + owner + ": the model this optimizer steps has been freed")
+        raise Error("ValueError: mojolearn." + owner + ": the model this optimizer steps has been freed")
     live.shapes = List[Int](length=_FIRST_SHAPE_WORDS, fill=0)
     _call(live, LIVE_OP_LAYOUT, owner)
     var count = Int(live.answer[LIVE_A_TENSORS])
@@ -167,7 +167,7 @@ def module_live_ready(mut live: ModuleLive, owner: String) raises -> Bool:
         _call(live, LIVE_OP_LAYOUT, owner)
         count = Int(live.answer[LIVE_A_TENSORS])
         if count < 0:
-            raise Error("RuntimeError: " + owner + ": the model's shape words are still too few")
+            raise Error("RuntimeError: mojolearn." + owner + ": the model's shape words are still too few")
     if count == 0:
         return False
     live.n_params = Int(live.answer[LIVE_A_COUNT])
@@ -210,10 +210,10 @@ def module_live_view(mut live: ModuleLive, owner: String) raises -> Int:
     """The model's storage address for this call (module note, VIEW), checked against the layout read at bind: the
     same float count and the same layout key, else refused in words (the model's layers or input width changed)."""
     if not _live_model(live.handle):
-        raise Error("ValueError: " + owner + ": the model this optimizer steps has been freed")
+        raise Error("ValueError: mojolearn." + owner + ": the model this optimizer steps has been freed")
     _call(live, LIVE_OP_VIEW, owner)
     if Int(live.answer[LIVE_A_COUNT]) != live.n_params or live.answer[LIVE_A_KEY] != live.key:
-        raise Error("RuntimeError: " + owner + ": the model's parameters are no longer the tensors this optimizer "
+        raise Error("RuntimeError: mojolearn." + owner + ": the model's parameters are no longer the tensors this optimizer "
             + "was given (" + String(Int(live.answer[LIVE_A_COUNT])) + " values now, " + String(live.n_params)
             + " then: its layers or its input width changed); make a new optimizer over model.parameters()")
     live.params = Int(live.answer[LIVE_A_PARAMS])

@@ -3025,7 +3025,7 @@ def _live_bind(slot: _SlotPtr, call: _CallPtr) raises -> Bool:
     nothing built, when the model has no parameters yet (the next call that needs them binds). Once per optimizer
     (and again only after set_params rebuilds it); the optimizer's state is then allocated once, by `_bind`, and kept
     across every step, as for arrays."""
-    var name = "mojolearn." + optim_kind_name(slot[].kind)
+    var name = optim_kind_name(slot[].kind)  # (the refusals add "mojolearn."; no text is built per step)
     if not module_live_ready(slot[].live, name):
         return False
     var params = module_live_view(slot[].live, name)
@@ -3054,7 +3054,7 @@ def _live_step(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if not slot[].bound:
         if not _live_bind(slot, call):
             raise Error(_live_unbound_text(slot))
-    var name = "mojolearn." + optim_kind_name(slot[].kind)
+    var name = optim_kind_name(slot[].kind)  # a literal's String: no text built per step
     var head = not _live_grads_only(query)
     var params = module_live_view(slot[].live, name) if head else 0
     _live_prefix(slot, call, params, head, query != Q_PARAMS_TO_DEVICE and query != Q_PARAMS_TO_HOST
@@ -3078,7 +3078,7 @@ def _scaler_live_step(slot: _SlotPtr, opt: _SlotPtr, handle: Int, call: _CallPtr
     if not opt[].bound:
         if not _live_bind(opt, call):
             raise Error(_live_unbound_text(opt))
-    var name = "mojolearn." + optim_kind_name(opt[].kind)
+    var name = optim_kind_name(opt[].kind)  # a literal's String: no text built per step
     var J = opt[].live.count
     var params = module_live_view(opt[].live, name)
     _live_prefix(opt, call, params, True, True, "GradScaler.step")
