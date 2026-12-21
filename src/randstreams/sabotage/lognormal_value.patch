@@ -1,0 +1,12 @@
+diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
+--- a/randstreams/stream.mojo
++++ b/randstreams/stream.mojo
+@@ -653,7 +653,7 @@
+ @always_inline
+ def rs_lognormal_value(z: Float32, mean: Float32, sigma: Float32) -> Float32:
+     """exp(fma(sigma, z, mean)): the log-normal of the standard normal z (the normal draw's own `rs_normal_value`)."""
+-    return ftz(identical_exp(rs_normal_value(z, mean, sigma)))
++    return ftz(identical_exp(ftz(identical_mul(sigma, z)) + mean))  # SABOTAGE randstreams-lognormal: a rounded product, not the fma
+ 
+ 
+ # ---------------------------------------------------------------- Dirichlet, multivariate normal, choice

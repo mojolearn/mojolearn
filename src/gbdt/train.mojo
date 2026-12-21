@@ -4238,7 +4238,7 @@ def predict_capture_linked_into(
         )
     elif link_mode == LINK_APPLY:
         ctx.enqueue_function[apply_link_kernel](
-            stage.unsafe_ptr(), d_out.unsafe_ptr().bitcast[Float64](), Int32(virtual_rows), Int32(approx_dim),
+            stage.unsafe_ptr(), d_out.unsafe_ptr().bitcast[UInt64](), Int32(virtual_rows), Int32(approx_dim),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_LOG_PAIR:

@@ -2783,9 +2783,12 @@ def test_program_fit_if_takes_its_targets_array():
     assert ("targets", _KO, None) in got and ("optimizer", _KO, _E) in got
 
 
-def test_parallel_causal_lm_takes_the_causal_lm_keywords():
-    got = [(n, k) for n, k, _d in _params(ml.models.ParallelCausalLM.__init__)]
-    assert {("layer_devices", _KO), ("weight_format", _KO), ("max_positions", _KO), ("numeric_profile", _KO)} <= set(got)
+def test_causal_lm_takes_devices_one_per_layer():
+    # lane w540-p4 (NO_DUPLICATES P4): ParallelCausalLM(..., layer_devices=...) is CausalLM(..., devices=...); no alias
+    for ctor in (ml.models.CausalLM.__init__, ml.models.CausalLM.load):
+        got = {(n, k): d for n, k, d in _params(ctor)}
+        assert got.get(("devices", _KO), _E) is None, ctor
+    assert not hasattr(ml.models, "ParallelCausalLM") and not hasattr(ml, "ParallelCausalLM")
 
 
 def test_causal_lm_check_names_its_ids():
@@ -2840,11 +2843,14 @@ def test_a_property_setter_is_not_shadowed_by_its_attribute(cls, name):
 
 #: (old test_parallel_docstrings.py) text that belongs in an engineering comment, never in a user docstring
 _NOT_USER_VOICE = re.compile(r"lane/|\b20\d\d-\d\d-\d\d\b|\.mojo\b|\.py:\d|\bTODO\b|NOT YET|\bIDENTICAL\b")
-_PARALLEL_MODULES = ("parallel_ensemble", "parallel_neighbors", "parallel_neighbors_reference", "parallel_ivf")
 #: lane w520-d2 (docs/plans/NO_DUPLICATES_2026-12-20.md P1 to P3): the function modules whose functions became the
-#: estimators' `devices` (and resample's and cross_val_score's); no alias of them is kept
+#: estimators' `devices` (and resample's and cross_val_score's); no alias of them is kept. Lane w540-p4 (P4): the
+#: modules of the four holder classes, whose classes became the estimators' own devices, are gone the same way
 _GONE_MODULES = ("parallel_classical", "parallel_graph", "parallel_preprocessing", "parallel_forecasting",
-                 "parallel_gaussian_process", "parallel_model_selection")
+                 "parallel_gaussian_process", "parallel_model_selection", "parallel_ensemble", "parallel_neighbors",
+                 "parallel_neighbors_reference", "parallel_ivf")
+#: lane w540-p4: the classes merged into the estimators' devices; no alias of them is kept
+_GONE_CLASSES = ("ParallelForestPredictor", "ParallelQueries", "ReferenceShardedNeighbors", "DistributedIVFIndex")
 
 
 @pytest.mark.parametrize("name", _GONE_MODULES)
@@ -2870,17 +2876,21 @@ def test_the_user_voice_pattern_catches_what_it_exists_for():
     assert not _NOT_USER_VOICE.search("Fit on every GPU of `devices`; the answer is the one-device estimator's.")
 
 
-@pytest.mark.parametrize("name", _PARALLEL_MODULES)
-def test_a_parallel_module_is_public_and_its_drivers_are_documented(name):
-    module = getattr(ml, name)
-    assert name in ml.__all__ and module.__all__, name
-    assert module.__doc__ and not _NOT_USER_VOICE.search(module.__doc__), name
-    for member in module.__all__:
-        obj = getattr(module, member)
-        assert callable(obj), (name, member)
-        doc = obj.__doc__ or ""
-        assert doc.strip(), (name, member)
-        assert not _NOT_USER_VOICE.search(doc), (name, member, _NOT_USER_VOICE.search(doc).group(0))
+@pytest.mark.parametrize("name", _GONE_CLASSES)
+def test_a_merged_parallel_class_is_gone(name):
+    assert not hasattr(ml, name) and name not in ml.__all__, name
+
+
+@pytest.mark.parametrize("cls, widths", [("NearestNeighbors", ("rows_per_shard", "reference_rows_per_shard")),
+                                         ("KNeighborsClassifier", ("rows_per_shard", "reference_rows_per_shard")),
+                                         ("KNeighborsRegressor", ("rows_per_shard", "reference_rows_per_shard")),
+                                         ("KernelDensity", ("rows_per_shard",)), ("IVFIndex", ())])
+def test_the_holders_devices_are_parameters_of_the_estimator(cls, widths):
+    # lane w540-p4 (P4): ParallelQueries, ReferenceShardedNeighbors and DistributedIVFIndex became these
+    params = inspect.signature(getattr(ml, cls)).parameters
+    assert "devices" in params and params["devices"].default is None, cls
+    for width in widths:
+        assert width in params and params[width].default is None, (cls, width)
 
 
 def test_importing_the_package_imports_no_framework():
@@ -3149,7 +3159,7 @@ def test_a_test_result_unpacks_and_reads_by_name(name):
     # that a one-dimensional sample's statistic is one Python float is the core's form of the answer)
     x = np.array([0.1, 0.5, 0.9, 1.3, 2.0, 2.2], dtype=np.float32)
     y = np.array([0.3, 1.1, 1.9, 2.5, 3.0, 3.4], dtype=np.float32)
-    res = getattr(ml, name)(x, y)
+    res = getattr(ml.stats, name)(x, y)  # (lane w530-t14: the tests live in mojolearn.stats only)
     statistic, pvalue = res
     assert np.array_equal(np.asarray(statistic), np.asarray(res.statistic))
     assert np.array_equal(np.asarray(pvalue), np.asarray(res.pvalue))

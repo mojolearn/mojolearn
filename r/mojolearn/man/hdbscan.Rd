@@ -8,7 +8,8 @@ hdbscan(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.
     max_cluster_size = NULL, metric = "euclidean", metric_params = NULL, alpha = 1.0,
     algorithm = "auto", leaf_size = 40, n_jobs = NULL, cluster_selection_method = "eom",
     allow_single_cluster = FALSE, store_centers = NULL, copy = "warn", ...,
-    prediction_data = FALSE, numeric_mode = NULL, device = NULL, devices = NULL)
+    prediction_data = FALSE, gen_min_span_tree = FALSE, numeric_mode = NULL,
+    device = NULL, devices = NULL)
 }
 \arguments{
 \item{min_cluster_size}{Smallest group of points that counts as a cluster (default 5).}
@@ -26,6 +27,7 @@ hdbscan(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.
 \item{store_centers}{Which cluster centers the fit keeps: 'centroid' (centroids_: each cluster's mean weighted by probabilities_), 'medoid' (medoids_: the point of each cluster with the smallest probability-weighted sum of distances to its points), 'both', or None (neither) (default NULL).}
 \item{copy}{Accepted for scikit-learn compatibility: the fit never writes into X, so copying it changes nothing (default "warn").}
 \item{prediction_data}{Keep the condensed tree and build prediction data during `fit` (default FALSE).}
+\item{gen_min_span_tree}{Keep the minimum spanning tree of the mutual reachability graph that the fit builds, as minimum_spanning_tree_ (the hdbscan package's parameter). The tree is the one the clustering is computed from; keeping it costs n - 1 edges and no extra computation (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}

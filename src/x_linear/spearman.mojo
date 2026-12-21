@@ -44,6 +44,29 @@ def sp_key(v: Float32) -> Int32:
 
 
 @always_inline
+def sp_term(rx2: Int64, ry2: Int64, m: Int64) -> Int64:
+    """One row's exact Spearman product (Rx - m) * (Ry - m): R the doubled average ranks (first + last sorted
+    position of the row's tie group), m their mean, n - 1. THE ONE BODY of the doubled-rank products (lane w530-t14,
+    2026-12-22): this file's sign and scipy.stats.spearmanr's sums (x_prep/stats_measures.mojo) call it."""
+    return (rx2 - m) * (ry2 - m)
+
+
+@always_inline
+def sp_split_add(mut hi: Int64, mut lo: Int64, p: Int64):
+    """Add the Int64 p to the exact two-word sum hi * 2^32 + lo: its high word (arithmetic shift) to hi, its low 32
+    bits to lo (lane w530-t14: shared with scipy.stats.spearmanr's exact fold)."""
+    hi += p >> 32
+    lo += p & Int64(0xFFFFFFFF)
+
+
+@always_inline
+def sp_carry(mut hi: Int64, mut lo: Int64):
+    """Normalize the two-word sum: lo's carry into hi, lo kept in [0, 2^32)."""
+    hi += lo >> 32
+    lo = lo & Int64(0xFFFFFFFF)
+
+
+@always_inline
 def sp_block_sum(rx: IP, ry: IP, n: Int, b: Int) -> Int64:
     """Block b's sum of (Rx_i - (n - 1)) * (Ry_i - (n - 1))."""
     var lo = b * FOLD_BLOCK
@@ -51,7 +74,7 @@ def sp_block_sum(rx: IP, ry: IP, n: Int, b: Int) -> Int64:
     var m = Int64(n - 1)
     var acc = Int64(0)
     for i in range(lo, hi):
-        acc += (Int64(ldi(rx, i)) - m) * (Int64(ldi(ry, i)) - m)
+        acc += sp_term(Int64(ldi(rx, i)), Int64(ldi(ry, i)), m)
     return acc
 
 
@@ -62,11 +85,8 @@ def sp_fold_sign(parts: I64P, nb: Int) -> Int:
     var hi = Int64(0)
     var lo = Int64(0)
     for b in range(nb):
-        var p = parts.unsafe_load(b)
-        hi += p >> 32
-        lo += p & Int64(0xFFFFFFFF)
-    hi += lo >> 32
-    lo = lo & Int64(0xFFFFFFFF)
+        sp_split_add(hi, lo, parts.unsafe_load(b))
+    sp_carry(hi, lo)
     if hi > 0:
         return 1
     if hi < 0:

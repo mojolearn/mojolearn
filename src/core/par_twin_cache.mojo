@@ -20,8 +20,13 @@ struct _CachedTwin(Copyable, Movable):
     var twin: Int      # a heap MemberNamed (`par_twin_heap`)
     var busy: Bool
     var stamp: Int
+    # lane w540-p4: the whole device list an entry spans (PAR_TWIN_POOLED, PAR_TWIN_IVF: the state was built for that
+    # list, its order included), compared element by element, so two different lists never share an entry; empty for
+    # an entry of one device (`device` is its key)
+    var devices: List[Int]
 
-    def __init__(out self, handle: Int, epoch: Int, device: Int, tag: Int, lo: Int, hi: Int, twin: Int, stamp: Int):
+    def __init__(out self, handle: Int, epoch: Int, device: Int, tag: Int, lo: Int, hi: Int, twin: Int, stamp: Int,
+                 var devices: List[Int]):
         self.handle = handle
         self.epoch = epoch
         self.device = device
@@ -31,6 +36,16 @@ struct _CachedTwin(Copyable, Movable):
         self.twin = twin
         self.busy = True
         self.stamp = stamp
+        self.devices = devices^
+
+    def spans(self, devices: List[Int]) -> Bool:
+        """Whether this entry was built for exactly `devices` (one compare and k words)."""
+        if len(self.devices) != len(devices):
+            return False
+        for i in range(len(devices)):  # small-loop(the device indices: a few)
+            if self.devices[i] != devices[i]:
+                return False
+        return True
 
 
 struct ParTwinCache(Defaultable, Movable):
@@ -45,7 +60,8 @@ struct ParTwinCache(Defaultable, Movable):
         self.clock = 0
 
 
-comptime _TWIN_CACHE = SharedSlot[ParTwinCache, "MojolearnParallelTwinCacheV1", 1]
+# V2 (lane w540-p4): each entry carries its exact device list (`_CachedTwin.devices`)
+comptime _TWIN_CACHE = SharedSlot[ParTwinCache, "MojolearnParallelTwinCacheV2", 2]
 
 
 def _cache_lock(cache: MutPointer[ParTwinCache, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:

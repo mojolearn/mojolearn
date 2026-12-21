@@ -2,10 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LATE-BOUND MEMBER ENTRIES (lane wire-core2, 2026-12-07): a member whose body calls the core's host door cannot be
 imported by its route row, because the door imports the resolver and the resolver imports every route row. Two such
-module cycles existed (found by reading the imports; the edges are in wire-core2-RESULT.md):
+module cycles existed (found by reading the imports; the edges are in wire-core2-RESULT.md): the PARALLEL family's (76,
+core/member_route_rows_parallel -> core/parallel_member -> core/member_host_door; gone with its four holder classes,
+lane w540-p4, NO_DUPLICATES P4) and
 
-  core/member_route_resolve -> core/member_route_rows_parallel -> core/parallel_member -> core/member_host_door
-      -> core/member_route_resolve                     (PARALLEL 76: the holders fit and query their wrapped states)
   core/member_route_resolve -> core/member_route_rows_nnscvi -> autograd/scvi_member -> autograd/scvi_archive
       -> core/archive_member_common -> core/member_host_door -> core/member_route_resolve        (NN_SCVI 69)
 

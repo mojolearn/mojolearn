@@ -1,32 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE STATE OPERATIONS' CALLS INTO THE PARALLEL AND CONFORMAL MEMBERS (lane split-seams-a, round 3, 2026-12-08; the form
-of core/seam_meta.mojo, kept apart from it because core/conformal_member.mojo imports core/member_host_params.mojo,
-which imports core/seam_meta.mojo): what core/member_state_ops.mojo calls of them: a Parallel holder's attach after
-NEW, its device twins' release at a state's free, and the late-bound Parallel and Conformal member entries. In the
-single library they are these direct calls, inlined (@always_inline: the same code as before, no call added). A split
-build stages capi/split/front/core/seam_meta_state.mojo over this file: the same names through the meta unit's entry
+"""THE STATE OPERATIONS' CALLS INTO THE PARALLEL DRIVERS AND THE CONFORMAL MEMBER (lane split-seams-a, round 3,
+2026-12-08; the form of core/seam_meta.mojo, kept apart from it because core/conformal_member.mojo imports
+core/member_host_params.mojo, which imports core/seam_meta.mojo): what core/member_state_ops.mojo calls of them: the
+parallel drivers' device twins' release at a state's free, and the late-bound Conformal member entry. In the single
+library they are these direct calls, inlined (@always_inline: the same code as before, no call added). A split build
+stages capi/split/front/core/seam_meta_state.mojo over this file: the same names through the meta unit's entry
 (core/split_unit.mojo SPLIT_OP_SEAM; ids in core/seam_ids_a.mojo).
 
-Once per Parallel construction, per free (the twins' scan, as before) or per late-bound family's first construction;
-none is on a fit's, a predict's or a step's path.
+(Lane w540-p4, NO_DUPLICATES P4: the PARALLEL member family is gone with its four holder classes, and with it the
+holder's attach after NEW and its late-bound member entry; their state now lives with the estimators' own `devices`,
+parallel/parallel_devices_kept.mojo.)
+
+Once per free (the twins' scan, as before) or per late-bound family's first construction; none is on a fit's, a
+predict's or a step's path.
 """
-from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_types import SchemaValue
-from core.member_families import MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL
+from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_LM_BYTE
 from core.member_late_entry import member_late_publish
-from parallel.parallel_member import parallel_member_attach, parallel_member_v1
+from core.byte_parallel_words import BYTE_PARALLEL_LATE_KEY  # lane w540-p4
+from training.byte_parallel_entry import byte_parallel_v1  # lane w540-p4
 from parallel.parallel_drive import par_twin_release_handle
 from conformal.conformal_member import conformal_member_v1
 from core.meta_iterimp_words import II_RENEW_LATE_KEY  # lane w42-compile-fix
 from model_selection.meta_admit_search import meta_iterimp_renew_v1  # lane w42-compile-fix
-
-
-@always_inline
-def seam_parallel_member_attach(state: Int, mut record: MemberSchemaRecord, keys: List[String],
-                                values: List[SchemaValue]) raises:
-    """core/parallel_member.mojo `parallel_member_attach` (once per Parallel holder's construction by name)."""
-    parallel_member_attach(state, record, keys, values)
 
 
 @always_inline
@@ -38,13 +34,17 @@ def seam_par_twin_release_handle(handle: Int):
 
 @always_inline
 def seam_meta_publish_late(family: Int) raises:
-    """The late-bound Parallel and Conformal member entries (core/member_late_entry.mojo), as
-    core/member_state_ops.mojo `member_state_publish_late` publishes them before a construction. A split build
-    publishes them at the meta unit's HELLO instead (capi/split/unit_meta.mojo), before any route of the unit."""
-    if family == MEMBER_FAMILY_PARALLEL:
-        member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)
-    elif family == MEMBER_FAMILY_CONFORMAL:
+    """The late-bound Conformal member entry (core/member_late_entry.mojo), as core/member_state_ops.mojo
+    `member_state_publish_late` publishes it before a construction. A split build publishes it at the meta unit's
+    HELLO instead (capi/split/unit_meta.mojo), before any route of the unit.
+    (Lane w540-p4, NO_DUPLICATES P4) Before an LmByte construction: the training cell's entry of
+    LanguageModelTrainer(devices=) (training/byte_parallel_entry.mojo `byte_parallel_v1`, under
+    core/byte_parallel_words.mojo BYTE_PARALLEL_LATE_KEY), which training/seam_byte_parallel.mojo calls; a split build
+    needs none (that seam's split form asks the meta unit directly)."""
+    if family == MEMBER_FAMILY_CONFORMAL:
         member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
+    elif family == MEMBER_FAMILY_LM_BYTE:
+        member_late_publish(BYTE_PARALLEL_LATE_KEY, byte_parallel_v1)
 
 
 @always_inline

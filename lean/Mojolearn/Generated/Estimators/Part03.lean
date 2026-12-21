@@ -7,39 +7,6 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
-/-- Radial basis function (squared exponential) kernel.
-
-Make it with `RBF.new`. Fitted attributes: `nDims`, `theta`, `bounds`. -/
-mojolearn_model RBF
-
-namespace RBF
-
-/-- The parameters of `RBF` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature. Default: `1.0`. -/
-  lengthScale : Arg := .unset
-  /-- One pair for every length scale, one pair per length scale (rows x 2), or "fixed". Default: `[1e-05, 100000.0]`. -/
-  lengthScaleBounds : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("length_scale", p.lengthScale), ("length_scale_bounds", p.lengthScaleBounds)]
-
-mojolearn_new RBF "RBF"
-
-/-- Number of free hyperparameters (the length of theta). (Python's `n_dims`, shape scalar.) -/
-def nDims (m : RBF) : IO Value := Runtime.attr m.model "n_dims"
-
-/-- Natural log of the free hyperparameters. (Python's `theta`, shape [t].) -/
-def theta (m : RBF) : IO Value := Runtime.attrDense m.model "theta" 1
-
-/-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
-def bounds (m : RBF) : IO Value := Runtime.attrDense m.model "bounds" 1
-
-mojolearn_common RBF "RBF"
-
-end RBF
-
 /-- Matern kernel with nu in {0.5, 1.5, 2.5}.
 
 Make it with `Matern.new`. Fitted attributes: `nDims`, `theta`, `bounds`. -/
@@ -243,7 +210,7 @@ mojolearn_new PageRank "PageRank"
 
 /-- Compute the PageRank score of every node of the directed graph `A`, a square matrix with one row and one column per node: dense, where A[i, j] is the weight of the edge from i to j (0 for none), or sparse, whose stored values are the weights. The scores go to pagerank_ and the number of power iterations to n_iter_. `y` is ignored. Returns the estimator. -/
 def fit (m : PageRank) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 486 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 470 "fit" (Option.some X) y Option.none kwargs
 
 /-- PageRank score of each node. (Python's `pagerank_`, shape [n].) -/
 def pagerank_ (m : PageRank) : IO Value := Runtime.attrDense m.model "pagerank_" 0
@@ -287,11 +254,11 @@ mojolearn_new Louvain "Louvain"
 
 /-- Find the communities of the undirected graph `A` by Louvain modularity optimisation: `A` is the symmetric weighted adjacency, one row and one column per node, dense (A[i, j] the weight of the edge between i and j, 0 for none) or sparse (its stored values the weights). The community of each node goes to labels_, with n_communities_, modularity_ and n_levels_. A matrix that is not symmetric or a graph without edges raises an error. `y` is ignored. Returns the estimator. -/
 def fit (m : Louvain) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 487 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 471 "fit" (Option.some X) y Option.none kwargs
 
 /-- Run fit on the graph `A` and return labels_: the community of each node, an int32 array with one entry per node, numbered as label_order says. `y` is ignored. -/
 def fitPredict (m : Louvain) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 488 "fit_predict" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 472 "fit_predict" (Option.some X) y Option.none kwargs
 
 /-- Community of each node, numbered as label_order says. (Python's `labels_`, shape [n].) -/
 def labels_ (m : Louvain) : IO Value := Runtime.attrDense m.model "labels_" 2
@@ -345,11 +312,11 @@ mojolearn_new Leiden "Leiden"
 
 /-- Find the communities of the undirected graph `A` by the Leiden algorithm: `A` is the symmetric weighted adjacency, one row and one column per node, dense (A[i, j] the weight of the edge between i and j, 0 for none) or sparse (its stored values the weights). The community of each node goes to labels_, with n_communities_, quality_ and n_iterations_. A matrix that is not symmetric or a graph without edges raises an error. `y` is ignored. Returns the estimator. -/
 def fit (m : Leiden) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 489 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 473 "fit" (Option.some X) y Option.none kwargs
 
 /-- Run fit on the graph `A` and return labels_: the community of each node, an int32 array with one entry per node, numbered as label_order says. `y` is ignored. -/
 def fitPredict (m : Leiden) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 490 "fit_predict" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 474 "fit_predict" (Option.some X) y Option.none kwargs
 
 /-- Community of each node, numbered as label_order says. (Python's `labels_`, shape [n].) -/
 def labels_ (m : Leiden) : IO Value := Runtime.attrDense m.model "labels_" 2
@@ -391,7 +358,7 @@ mojolearn_new PAGA "PAGA"
 
 /-- Abstract the neighbor graph `A` over the groups `y`: `A` has one row and one column per node, dense (a nonzero cell is an edge) or sparse (every stored entry is an edge; the values are not read), and `y` gives the group of each node as a non-negative integer (integer or float values; a float is truncated toward zero), used as given. The connectivity of every two groups goes to connectivities_, its spanning tree to connectivities_tree_, and the group sizes to group_sizes_ (n_groups_ is the largest group plus one). Raises ValueError for a group label that is not finite, does not fit in int32, or for a y whose length is not the number of nodes. Returns the estimator. -/
 def fit (m : PAGA) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 491 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 475 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty. (Python's `connectivities_`, shape [k].) -/
 def connectivities_ (m : PAGA) : IO Value := Runtime.attr m.model "connectivities_"
@@ -463,11 +430,11 @@ mojolearn_new PhenoGraph "PhenoGraph"
 
 /-- Cluster the samples of `X` by PhenoGraph: `X` is either the data (dense, one row per sample and one column per feature), whose k nearest neighbors by euclidean distance are found exactly, or a precomputed nearest-neighbor graph (sparse, row i listing the neighbors of sample i; its values are not read). The neighbor graph is weighted by Jaccard indices, made symmetric as prune says, and clustered by Louvain or Leiden (clustering_algo). Communities are numbered by size from 0, and samples of a community of min_cluster_size samples or fewer get -1; the result goes to labels_, with n_communities_, Q_, n_iterations_ and graph_. `y` is ignored. Returns the estimator. -/
 def fit (m : PhenoGraph) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 492 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 476 "fit" (Option.some X) y Option.none kwargs
 
 /-- Run fit on `X` and return labels_: the community of each sample, an int32 array with one entry per sample, numbered by size from 0, with -1 for a sample of a community of min_cluster_size samples or fewer. `y` is ignored. -/
 def fitPredict (m : PhenoGraph) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 493 "fit_predict" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 477 "fit_predict" (Option.some X) y Option.none kwargs
 
 /-- Community of each sample, numbered by size; -1 for a sample of a community of min_cluster_size samples or fewer. (Python's `labels_`, shape [n].) -/
 def labels_ (m : PhenoGraph) : IO Value := Runtime.attrDense m.model "labels_" 2
@@ -490,7 +457,7 @@ end PhenoGraph
 
 /-- Hierarchical density-based clustering (HDBSCAN).
 
-Make it with `HDBSCAN.new`. Methods: `fit`, `fitPredict`, `approximatePredict`, `membershipVector`, `allPointsMembershipVectors`. Fitted attributes: `labels_`, `coreDistances_`, `probabilities_`, `centroids_`, `medoids_`, `nClusters_`, `nOutliers_`, `nBoruvkaRounds_`, `nCondensedClusters_`, `nFeaturesIn_`, `_rawData`, `condensedParents_`, `condensedLambdas_`, `exemplars_`, `deaths_`, `selectedClusters_`, `exemplarLabelOffsets_`, `indexIntoChildren_`. -/
+Make it with `HDBSCAN.new`. Methods: `fit`, `fitPredict`, `approximatePredict`, `membershipVector`, `allPointsMembershipVectors`. Fitted attributes: `labels_`, `coreDistances_`, `probabilities_`, `centroids_`, `medoids_`, `minimumSpanningTree_`, `nClusters_`, `nOutliers_`, `nBoruvkaRounds_`, `nCondensedClusters_`, `nFeaturesIn_`, `_rawData`, `condensedParents_`, `condensedLambdas_`, `exemplars_`, `deaths_`, `selectedClusters_`, `exemplarLabelOffsets_`, `indexIntoChildren_`. -/
 mojolearn_model HDBSCAN
 
 namespace HDBSCAN
@@ -527,6 +494,8 @@ structure Params where
   copy : Arg := .unset
   /-- Keep the condensed tree and build prediction data during `fit`. Default: `false`. -/
   predictionData : Arg := .unset
+  /-- Keep the minimum spanning tree of the mutual reachability graph that the fit builds, as minimum_spanning_tree_ (the hdbscan package's parameter). The tree is the one the clustering is computed from; keeping it costs n - 1 edges and no extra computation. Default: `false`. -/
+  genMinSpanTree : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
   /-- Where the model is fitted: None uses this installation's device. One of: "gpu", "cpu". Default: `none`. -/
@@ -536,29 +505,29 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("min_cluster_size", p.minClusterSize), ("min_samples", p.minSamples), ("cluster_selection_epsilon", p.clusterSelectionEpsilon), ("max_cluster_size", p.maxClusterSize), ("metric", p.metric), ("metric_params", p.metricParams), ("alpha", p.alpha), ("algorithm", p.algorithm), ("leaf_size", p.leafSize), ("n_jobs", p.nJobs), ("cluster_selection_method", p.clusterSelectionMethod), ("allow_single_cluster", p.allowSingleCluster), ("store_centers", p.storeCenters), ("copy", p.copy), ("prediction_data", p.predictionData), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
+  #[("min_cluster_size", p.minClusterSize), ("min_samples", p.minSamples), ("cluster_selection_epsilon", p.clusterSelectionEpsilon), ("max_cluster_size", p.maxClusterSize), ("metric", p.metric), ("metric_params", p.metricParams), ("alpha", p.alpha), ("algorithm", p.algorithm), ("leaf_size", p.leafSize), ("n_jobs", p.nJobs), ("cluster_selection_method", p.clusterSelectionMethod), ("allow_single_cluster", p.allowSingleCluster), ("store_centers", p.storeCenters), ("copy", p.copy), ("prediction_data", p.predictionData), ("gen_min_span_tree", p.genMinSpanTree), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new HDBSCAN "HDBSCAN"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : HDBSCAN) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 494 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 478 "fit" (Option.some X) y Option.none kwargs
 
 /-- Run fit on `X` and return labels_: the cluster of each row, an int32 array with one entry per row, -1 for noise. `y` is ignored. -/
 def fitPredict (m : HDBSCAN) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 495 "fit_predict" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 479 "fit_predict" (Option.some X) y Option.none kwargs
 
 /-- Assign new points to the clusters of the fitted clusterer without refitting: each point of `points_to_predict` (one row per point, the features the fit saw) takes the cluster of its nearest training point in mutual reachability distance, or -1 (noise) when that neighbor is noise or the point falls outside its cluster's lambda range. Returns (labels, probabilities): int32 labels and float32 membership strengths, one each per point. Needs a clusterer fitted with prediction_data=True; raises ValueError for an empty input, a non-finite value or another number of features. Keywords: `device` (default null): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side. Outputs: `labels`: Cluster of each point, -1 where its nearest mutual-reachability neighbor is noise or it falls outside its cluster's lambda range; `probabilities`: Strength of each point's membership in its predicted cluster. -/
 def approximatePredict (m : HDBSCAN) (X : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 496 "approximate_predict" (Option.some X) Option.none Option.none (Runtime.given #[("device", device)] kwargs)
+  Runtime.call m.model 480 "approximate_predict" (Option.some X) Option.none Option.none (Runtime.given #[("device", device)] kwargs)
 
 /-- The soft cluster membership of new points: a float32 array with one row per point of `points_to_predict` and one column per cluster (n_clusters_ columns, none when the fit found no cluster). Each row combines the point's distance to every cluster's exemplars with its outlier membership along the condensed tree, scaled so the row sums to the point's probability of being in some cluster. Each row is computed alone, so batch_size does not change the result. Needs a clusterer fitted with prediction_data=True; raises ValueError for an empty input, a non-finite value, another number of features or a batch_size below 1. Keywords: `batch_size` (default 4096): Maximum number of points computed per call; rows are independent, so it does not change the result. Must be positive; `device` (default null): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side. -/
 def membershipVector (m : HDBSCAN) (X : NDArray) (batchSize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 497 "membership_vector" (Option.some X) Option.none Option.none (Runtime.given #[("batch_size", batchSize), ("device", device)] kwargs)
+  Runtime.call m.model 481 "membership_vector" (Option.some X) Option.none Option.none (Runtime.given #[("batch_size", batchSize), ("device", device)] kwargs)
 
 /-- The soft cluster membership of every training point: a float32 array with one row per row the fit saw and one column per cluster (n_clusters_ columns, none when the fit found no cluster), computed as membership_vector computes it for new points, with the training points' own outlier memberships. Takes no points. Needs a clusterer fitted with prediction_data=True; raises ValueError for a batch_size below 1. Keywords: `batch_size` (default 4096): Maximum number of training rows computed per call; rows are independent, so it does not change the result. Must be positive; `device` (default null): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side. -/
 def allPointsMembershipVectors (m : HDBSCAN) (batchSize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 498 "all_points_membership_vectors" Option.none Option.none Option.none (Runtime.given #[("batch_size", batchSize), ("device", device)] kwargs)
+  Runtime.call m.model 482 "all_points_membership_vectors" Option.none Option.none Option.none (Runtime.given #[("batch_size", batchSize), ("device", device)] kwargs)
 
 /-- Cluster of each training point, or -1 for noise. (Python's `labels_`, shape [n].) -/
 def labels_ (m : HDBSCAN) : IO Value := Runtime.attrDense m.model "labels_" 2
@@ -574,6 +543,9 @@ def centroids_ (m : HDBSCAN) : IO Value := Runtime.attrDense m.model "centroids_
 
 /-- Each cluster's medoid: its point with the smallest probability-weighted sum of euclidean distances to the cluster's points, (n_clusters, n_features) (with store_centers='medoid' or 'both'). (Python's `medoids_`, shape [k,d].) -/
 def medoids_ (m : HDBSCAN) : IO Value := Runtime.attrDense m.model "medoids_" 0
+
+/-- The minimum spanning tree of the mutual reachability graph the clusters were computed from (with gen_min_span_tree=True), as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values. (Python's `minimum_spanning_tree_`, shape [m,3].) -/
+def minimumSpanningTree_ (m : HDBSCAN) : IO Value := Runtime.attrDense m.model "minimum_spanning_tree_" 1
 
 /-- Number of clusters found. (Python's `n_clusters_`, shape scalar.) -/
 def nClusters_ (m : HDBSCAN) : IO Value := Runtime.attr m.model "n_clusters_"
@@ -658,15 +630,15 @@ mojolearn_new AgglomerativeClustering "AgglomerativeClustering"
 
 /-- Build the merge tree of the rows of `X` (one row per sample, one column per feature) with the constructor's linkage and metric, and cut it into n_clusters clusters or at distance_threshold. A connectivity matrix (n_samples x n_samples) given to the constructor limits the merges to connected rows. The result goes to labels_, children_, n_clusters_ and, with distance_threshold or compute_distances, distances_; with prediction_data=True the rows predict compares against are kept. Returns the estimator. Arrays: `connectivity`: The constructor's sparse connectivity matrix, shape (n_samples, n_samples): only connected clusters merge. -/
 def fit (m : AgglomerativeClustering) (X : NDArray) (connectivity : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 499 "fit" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "connectivity" connectivity) #[("fit", 6)]
+  Runtime.callRich m.model 483 "fit" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "connectivity" connectivity) #[("fit", 6)]
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. Arrays: `connectivity`: The constructor's sparse connectivity matrix, shape (n_samples, n_samples): only connected clusters merge. -/
 def fitPredict (m : AgglomerativeClustering) (X : NDArray) (connectivity : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 500 "fit_predict" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "connectivity" connectivity) #[("fit_predict", 0)]
+  Runtime.callRich m.model 484 "fit_predict" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "connectivity" connectivity) #[("fit_predict", 0)]
 
 /-- The cluster of each row of `X`: the cluster of its nearest training row by euclidean distance, an int32 array with one entry per row. It exists only on a clusterer made with prediction_data=True, and only linkage='single' with metric 'euclidean' or 'l2' has this rule: any other fitted linkage or metric raises NotImplementedError, and a model whose rows were not kept raises an error. -/
 def predict (m : AgglomerativeClustering) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 501 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 485 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Cluster of each training row. (Python's `labels_`, shape [n].) -/
 def labels_ (m : AgglomerativeClustering) : IO Value := Runtime.attrDense m.model "labels_" 2
@@ -750,23 +722,23 @@ mojolearn_new IsolationForest "IsolationForest"
 
 /-- Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight is accepted by name, as scikit-learn's signature has it, and a given one raises: the trees are grown unweighted. Returns the estimator. -/
 def fit (m : IsolationForest) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 502 "fit" (Option.some X) Option.none sampleWeight kwargs
+  let _ ← Runtime.call m.model 486 "fit" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The anomaly score of each row of `X`, float64 of length n_samples: the opposite of the isolation forest's anomaly score, so a lower value is more abnormal (values lie between -1 and 0). Raises NotFittedError before fit. -/
 def scoreSamples (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 503 "score_samples" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 487 "score_samples" (Option.some X) Option.none Option.none kwargs
 
 /-- score_samples(X) minus offset_, float64 of length n_samples: negative for a row the model calls an outlier, zero or positive for an inlier. Raises NotFittedError before fit. -/
 def decisionFunction (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 504 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 488 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- Whether each row of `X` is an inlier or an outlier: an int32 array of length n_samples holding 1 for an inlier and -1 for an outlier, the outliers being the rows whose decision_function is negative. Raises NotFittedError before fit. -/
 def predict (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 505 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 489 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the forest on `X` and return predict(X) for the same rows: 1 for an inlier and -1 for an outlier, int32 of length n_samples. -/
 def fitPredict (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 506 "fit_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 490 "fit_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read; not available on a model loaded from a file. (Python's `estimators_samples_`, shape [s].) -/
 def estimatorsSamples_ (m : IsolationForest) : IO Value := Runtime.attr m.model "estimators_samples_"
@@ -850,19 +822,19 @@ mojolearn_new Nystroem "Nystroem"
 
 /-- Choose n_components basis rows of `X` at random (seeded by random_state; all rows when n_components exceeds n_samples, with a warning) and compute normalization_, the inverse square root of the basis kernel matrix, from its eigendecomposition. `y` is ignored. Returns the estimator. -/
 def fit (m : Nystroem) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 507 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 491 "fit" (Option.some X) y Option.none kwargs
 
 /-- The approximate kernel feature map of the rows of `X`: the kernel between each row and the basis rows components_, times normalization_, so that the dot product of two mapped rows approximates their kernel value. Returns float32 of shape (n_samples, n_components), with as many columns as components_ has rows. Raises NotFittedError before fit, and an error when X has another number of features than the fit saw. -/
 def transform (m : Nystroem) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 508 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 492 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : Nystroem) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 509 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 493 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- The names of the output features: 'nystroem0', 'nystroem1', and so on, one per row of components_, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises NotFittedError before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
 def getFeatureNamesOut (m : Nystroem) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 510 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 494 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The basis rows. (Python's `components_`, shape [q,d].) -/
 def components_ (m : Nystroem) : IO Value := Runtime.attrDense m.model "components_" 0
@@ -923,19 +895,19 @@ mojolearn_new RBFSampler "RBFSampler"
 
 /-- Draw the random projection weights (normal, standard deviation sigma_ = sqrt(2 * gamma)) and the phase offsets (uniform on [0, 2 pi)) for the number of features of `X`, seeded by random_state. Only X's number of features is read, and its variance when gamma is 'scale'. `y` is ignored. Returns the estimator. -/
 def fit (m : RBFSampler) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 511 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 495 "fit" (Option.some X) y Option.none kwargs
 
 /-- The random Fourier features of the rows of `X`: scale_ * cos(X times random_weights_ plus random_offset_), so that the dot product of two mapped rows approximates their RBF kernel value. Returns float32 of shape (n_samples, n_components). Raises NotFittedError before fit, and an error when X has another number of features than the fit saw. -/
 def transform (m : RBFSampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 512 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 496 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : RBFSampler) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 513 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 497 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- The names of the output features: 'rbfsampler0', 'rbfsampler1', and so on, one per random feature, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises NotFittedError before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
 def getFeatureNamesOut (m : RBFSampler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 514 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 498 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The random projection weights. (Python's `random_weights_`, shape [d,q].) -/
 def randomWeights_ (m : RBFSampler) : IO Value := Runtime.attrDense m.model "random_weights_" 0
@@ -994,15 +966,15 @@ mojolearn_new KernelRidge "KernelRidge"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KernelRidge) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 515 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 499 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : KernelRidge) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 516 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 500 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : KernelRidge) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 517 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 501 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Dual coefficients, 1-D when y was 1-D. (Python's `dual_coef_`, shape [n,t].) -/
 def dualCoef_ (m : KernelRidge) : IO Value := Runtime.attrDense m.model "dual_coef_" 0
@@ -1081,27 +1053,27 @@ mojolearn_new SVC "SVC"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SVC) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 518 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 502 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The signed distance of each row of `X` to the separating surfaces. With two classes: float32 of length n_samples, positive for classes_[1]. With more classes and decision_function_shape='ovr': float64 of shape (n_samples, n_classes), one column per class in the order of classes_, built from the one-vs-one decisions (each class's votes plus a bounded confidence term), the largest for the predicted class. With decision_function_shape='ovo': float32 of shape (n_samples, n_classes * (n_classes - 1) / 2), one column per pair of classes. Raises NotFittedError before fit. -/
 def decisionFunction (m : SVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 519 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 503 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : SVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 520 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 504 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class for each row of `X`, float64 of shape (n_samples, n_classes), columns in the order of classes_, from the Platt scaling fitted with the model. The method exists only when probability=True; the probabilities need not pick the same class as predict. Raises NotFittedError before fit. -/
 def predictProba (m : SVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 521 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 505 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The natural log of predict_proba(X): float64 of shape (n_samples, n_classes), columns in the order of classes_. The method exists only when probability=True. Raises NotFittedError before fit. -/
 def predictLogProba (m : SVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 522 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 506 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : SVC) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 523 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 507 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The distinct labels, sorted ascending. (Python's `classes_`, shape [k].) -/
 def classes_ (m : SVC) : IO Value := Runtime.attr m.model "classes_"
@@ -1202,15 +1174,15 @@ mojolearn_new SVR "SVR"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SVR) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 524 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 508 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : SVR) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 525 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 509 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : SVR) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 526 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 510 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Indices of the support vectors in the training data. (Python's `support_`, shape [s].) -/
 def support_ (m : SVR) : IO Value := Runtime.attrDense m.model "support_" 2
@@ -1297,31 +1269,31 @@ mojolearn_new KMeans "KMeans"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 527 "fit" (Option.some X) Option.none sampleWeight kwargs
+  let _ ← Runtime.call m.model 511 "fit" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The cluster of each row of `X`: the index of its nearest centre in cluster_centers_, an int32 array of length n_samples. Raises an error before fit. -/
 def predict (m : KMeans) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 528 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 512 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : KMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 529 "fit_predict" (Option.some X) Option.none sampleWeight kwargs
+  Runtime.call m.model 513 "fit_predict" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The distance from each row of `X` to every cluster centre: float32 of shape (n_samples, n_clusters), columns in the order of cluster_centers_. The distance is the model's metric: squared Euclidean for 'euclidean' and 'l2_expanded', Euclidean for 'l2_sqrt_expanded'. Raises an error before fit. -/
 def transform (m : KMeans) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 530 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 514 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : KMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 531 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
+  Runtime.call m.model 515 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
 
 /-- Minus the inertia of `X` on the fitted centres: the sum over the rows of the distance to the nearest centre (in the model's metric), each row weighted by sample_weight when given, negated so that a higher score is better. Returns a float. Raises an error before fit. -/
 def score (m : KMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 532 "score" (Option.some X) Option.none sampleWeight kwargs
+  Runtime.call m.model 516 "score" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The names of the columns transform returns: 'kmeans0', 'kmeans1', and so on, one per cluster centre, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises an error before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
 def getFeatureNamesOut (m : KMeans) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 533 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 517 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The fitted centers. (Python's `cluster_centers_`, shape [k,d].) -/
 def clusterCenters_ (m : KMeans) : IO Value := Runtime.attrDense m.model "cluster_centers_" 0
@@ -1387,15 +1359,15 @@ mojolearn_new LinearRegression "LinearRegression"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LinearRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 534 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 518 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LinearRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 535 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 519 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LinearRegression) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 536 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 520 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : LinearRegression) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1455,15 +1427,15 @@ mojolearn_new Ridge "Ridge"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Ridge) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 537 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 521 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : Ridge) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 538 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 522 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : Ridge) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 539 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 523 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients, one row per target for a 2-D `y`. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : Ridge) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1539,19 +1511,19 @@ mojolearn_new LinearSVC "LinearSVC"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LinearSVC) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 540 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 524 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The confidence score of each row of `X`: X times coef_ transposed plus intercept_, float32. With two classes it is one value per row, positive for classes_[1]; with more classes it has one column per class in the order of classes_, the largest for the predicted class. Raises NotFittedError before fit. -/
 def decisionFunction (m : LinearSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 541 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 525 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LinearSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 542 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 526 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LinearSVC) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 543 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 527 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Coefficients: one row for two classes, one row per class for more. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : LinearSVC) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1629,15 +1601,15 @@ mojolearn_new LinearSVR "LinearSVR"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LinearSVR) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 544 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 528 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LinearSVR) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 545 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 529 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LinearSVR) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 546 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 530 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : LinearSVR) : IO Value := Runtime.attrDense m.model "coef_" 0
@@ -1702,11 +1674,11 @@ mojolearn_new LanguageModelConfig "LanguageModelConfig"
 
 /-- The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that LanguageModelConfig(**d) builds the same configuration. Takes no input. Outputs: `batch`: Sequences per training step; `length`: Tokens per sequence; `d_model`: Model width; `n_heads`: Attention heads; `n_kv`: Key/value heads; `head_dim`: Width of each head; `intermediate`: MLP hidden width; `n_layers`: Decoder layers; `vocab_size`: Vocabulary size; `chunked_lm_head_v2`: 1 with the chunked head, else 0 (Python's bool). -/
 def toDict (m : LanguageModelConfig) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 547 "to_dict" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 531 "to_dict" Option.none Option.none Option.none kwargs
 
 /-- The layout of the flat parameter vector of a model of this configuration: one record per parameter tensor (2 + 9 * n_layers of them), in packing order, with its name, its start offset and element count in the vector, and its shape (all shapes end to end in shapes, cut by shape_ends). Takes no input. Outputs: `names`: Every tensor's name, in packing order (NUL-ended values); `offsets`: Each tensor's start in the flat parameter vector; `sizes`: Each tensor's element count; `shapes`: Every tensor's dimensions, end to end; `shape_ends`: Where each tensor's dimensions end in shapes. -/
 def parameterRegistry (m : LanguageModelConfig) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 548 "parameter_registry" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 532 "parameter_registry" Option.none Option.none Option.none kwargs
 
 /-- Number of parameter tensors: 2 + 9 * n_layers. (Python's `n_tensors`, shape scalar.) -/
 def nTensors (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "n_tensors"
@@ -1738,7 +1710,7 @@ end LanguageModelConfig
 
 /-- FP32 decoder language model trainer (AdamW, mean cross-entropy).
 
-Make it with `LanguageModelTrainer.new`. Methods: `lossBits`, `parametersSha256`, `trainStep`, `trainSteps`, `evaluate`, `logits`, `nextBytes`, `exportGradients`, `exportState`, `stateDict`, `attentionStageReport`, `runMetadata`, `loadParameters`, `saveCheckpoint`, `exportCheckpoint`, `exportCheckpointBinary`. Fitted attributes: `profile`, `weightFormat`, `shape`, `step_`, `parameters_`, `dataSchedule`. -/
+Make it with `LanguageModelTrainer.new`. Methods: `lossBits`, `parametersSha256`, `trainStep`, `trainSteps`, `evaluate`, `logits`, `nextBytes`, `exportGradients`, `exportState`, `stateDict`, `attentionStageReport`, `runMetadata`, `loadParameters`, `saveCheckpoint`, `exportCheckpoint`, `exportCheckpointBinary`, `trainStepFrom`, `setLr`, `shardGradient`, `applyGradient`, `foldReset`, `shardGradientFold`, `foldAdd`, `foldExport`, `optimizerOwnership`, `modelOwnership`. Fitted attributes: `shardLosses_`, `profile`, `weightFormat`, `shape`, `step_`, `parameters_`, `dataSchedule`. -/
 mojolearn_model LanguageModelTrainer
 
 namespace LanguageModelTrainer
@@ -1765,10 +1737,18 @@ structure Params where
   stepResult : Arg := .unset
   /-- Where the trainer runs: None this library's column; another column is refused naming the library that serves it. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Train on several GPUs: the device indices, distinct and nonnegative. Each step splits its ids across logical_shards shards in row order, runs the same model kernels on whichever device holds each shard, and sums the shards' gradients in a fixed order, so the shard count and order, not the number of devices, decide the result. The training state is placed on the devices once, at the first step, and kept. One device, [d], is a placement too (unlike the estimators' devices, where [0] is the ordinary path): the training session of one replica on that device, which logical_shards above 1, schedule 'offload' and the split methods (shard_gradient, apply_gradient, the folds: a cross_vendor.Worker's trainer) need; its steps go through that session and the first read after each step copies the model back once. None trains on this library's one device. Default: `none`. -/
+  devices : Arg := .unset
+  /-- With devices: the shards of one step (1 .. 1024). train_step's ids then hold logical_shards * batch rows; shard k is rows k * batch to (k + 1) * batch. Without devices it must stay 1. Default: `1`. -/
+  logicalShards : Arg := .unset
+  /-- With devices: own the AdamW moments in disjoint device ranges (schedule 'replica' only); None: True for 'replica', False otherwise. Without devices it must stay None. Default: `none`. -/
+  poolOptimizer : Arg := .unset
+  /-- With devices: how the model is placed: 'replica' (a resident replica per device), 'model_pool' (the decoder layers spread over the devices) or 'offload' (the state on the host, one device replaying it); fixed at construction. Without devices it must stay 'replica'. One of: "replica", "model_pool", "offload". Default: `"replica"`. -/
+  schedule : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("data_schedule", p.dataSchedule), ("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("shape", p.shape), ("resident", p.resident), ("step_result", p.stepResult), ("device", p.device)]
+  #[("data_schedule", p.dataSchedule), ("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("shape", p.shape), ("resident", p.resident), ("step_result", p.stepResult), ("device", p.device), ("devices", p.devices), ("logical_shards", p.logicalShards), ("pool_optimizer", p.poolOptimizer), ("schedule", p.schedule)]
 
 /-- A new `LanguageModelTrainer` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
@@ -1777,67 +1757,110 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer :=
 
 /-- The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. When every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated. Outputs: `bits`: The float32 loss's IEEE-754 bits. -/
 def lossBits (m : LanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 549 "loss_bits" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 533 "loss_bits" (Option.some X) Option.none Option.none kwargs
 
 /-- The SHA-256 of the model's parameters as a hex string: the digest of the flat float32 parameter vector's little-endian bytes (after any packed low-bit tensors were expanded). Takes no input. Outputs: `sha256`: SHA-256 of the parameters' little-endian float32 bytes. -/
 def parametersSha256 (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 550 "parameters_sha256" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 534 "parameters_sha256" Option.none Option.none Option.none kwargs
 
-/-- Run one training step on `ids`, an int32 array of shape (batch, length + 1) of token ids below vocab_size: each row's first length tokens predict its next ones, the mean cross-entropy is backpropagated and AdamW updates the parameters. Returns the step's loss, the completed step count (step, completed_steps and next_batch_index hold the same count), and, as step_result says, the per-tensor flags ('lean') or the pre-update gradient as one flat float32 vector ('full'). Raises TypeError for ids that are not int32 and ValueError for another shape or a token id outside the vocabulary. Outputs: `loss`: The step's mean cross-entropy (float32, as a float); `step`: Completed steps after this one; `completed_steps`: The same count; `next_batch_index`: The index of the next batch (= completed_steps); `flags`: Per-tensor flags (lean); empty with step_result='full'; `flat_gradients`: The pre-update gradient, flat (full); empty with 'lean'. -/
+/-- Run one training step on `ids`, an int32 array of shape (batch, length + 1) of token ids below vocab_size: each row's first length tokens predict its next ones, the mean cross-entropy is backpropagated and AdamW updates the parameters. Returns the step's loss, the completed step count (step, completed_steps and next_batch_index hold the same count), and, as step_result says, the per-tensor flags ('lean') or the pre-update gradient as one flat float32 vector ('full'). With devices, ids holds logical_shards * batch rows, shape (logical_shards * batch, length + 1): shard k is the rows k * batch to (k + 1) * batch, in row order; the step sums the shards' gradients in shard order and returns one loss, the row-weighted mean of the shard losses (each shard's loss is in shard_losses_), with step_result 'lean' and no flags. Raises TypeError for ids that are not int32 and ValueError for another shape (with devices, any row count but logical_shards * batch) or a token id outside the vocabulary. Outputs: `loss`: The step's mean cross-entropy (float32, as a float). With devices: the row-weighted mean of the shards' losses, sum(rows_k * loss_k) / sum(rows_k) in shard order; each shard's loss is in shard_losses_; `step`: Completed steps after this one; `completed_steps`: The same count; `next_batch_index`: The index of the next batch (= completed_steps); `flags`: Per-tensor flags (lean); empty with step_result='full' and with devices (state_dict holds them); `flat_gradients`: The pre-update gradient, flat (full); empty with 'lean' and with devices (export_gradients returns the reduced gradient). -/
 def trainStep (m : LanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 551 "train_step" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 535 "train_step" (Option.some X) Option.none Option.none kwargs
 
-/-- Run n_steps training steps in one call on `ids`, an int32 array of shape (n_steps, batch, length + 1), step after step as train_step would. Returns every step's loss (float32, in order), the last step's loss and the completed step count, with the last step's flags or gradient as step_result says. Raises TypeError for ids that are not int32 and ValueError for another shape, no step, or a token id outside the vocabulary. Outputs: `losses`: One loss per step; `loss`: The last step's loss; `step`: Completed steps; `completed_steps`: The same count; `next_batch_index`: The next batch's index; `flags`: The last step's flags (lean); `flat_gradients`: The last step's gradient (full). -/
+/-- Run n_steps training steps in one call on `ids`, an int32 array of shape (n_steps, batch, length + 1), step after step as train_step would (with devices each step holds logical_shards * batch rows: shape (n_steps, logical_shards * batch, length + 1)). Returns every step's loss (float32, in order), the last step's loss and the completed step count, with the last step's flags or gradient as step_result says. Raises TypeError for ids that are not int32 and ValueError for another shape, no step, or a token id outside the vocabulary. Outputs: `losses`: One loss per step; `loss`: The last step's loss; `step`: Completed steps; `completed_steps`: The same count; `next_batch_index`: The next batch's index; `flags`: The last step's flags (lean); `flat_gradients`: The last step's gradient (full). -/
 def trainSteps (m : LanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 552 "train_steps" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 536 "train_steps" (Option.some X) Option.none Option.none kwargs
 
 /-- The mean cross-entropy of the model on `ids`, an int32 array of shape (batch, length + 1) as train_step takes, returned as a float. Nothing is updated: parameters, moments and the step count stay as they were. -/
 def evaluate (m : LanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 553 "evaluate" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 537 "evaluate" (Option.some X) Option.none Option.none kwargs
 
 /-- The model's next-token logits at every position of `ids`, an integer array of shape (batch, length) with batch from 1 to 1024 and length from 1 to the configured length: float32 of shape (batch, length, vocab_size). With lengths, row i is real at positions [0, lengths[i]) and its padding positions get +0.0. No state changes. Raises ValueError for another shape or a length outside [1, length]. Keywords: `lengths` (default null): Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions get +0.0. Outputs: `logits`: Float32 logits (batch, length, vocab_size). -/
 def logits (m : LanguageModelTrainer) (X : NDArray) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 554 "logits" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
+  Runtime.call m.model 538 "logits" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
 
 /-- The greedy next token of each row of `ids` (an integer array of shape (batch, length), as logits takes): the id with the largest logit at the row's last real position (lengths[i] - 1 with lengths, else the last), ties going to the lowest id. Returns one int64 id per row. No state changes. Keywords: `lengths` (default null): Ragged row lengths, as for logits. Outputs: `next`: One token id per row (the greedy pick, ties to the lowest id). -/
 def nextBytes (m : LanguageModelTrainer) (X : NDArray) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 555 "next_bytes" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
+  Runtime.call m.model 539 "next_bytes" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
 
-/-- The pre-update gradient of the last completed step as one flat float32 vector in parameter_registry order; with named=True it is also split into one tensor per parameter name. Takes no input. Keywords: `named` (default true): Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets). Outputs: `flat_gradients`: The pre-update gradient of the last completed step. -/
+/-- The pre-update gradient of the last completed step as one flat float32 vector in parameter_registry order; with named=True it is also split into one tensor per parameter name. Takes no input. Keywords: `named` (default true): Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets). Outputs: `flat_gradients`: The pre-update gradient of the last completed step. With devices: the reduced gradient that step applied, the ordered sum of the shards' gradients (one vector; lane w540-p4: the old class's per-device export_gradients(rank=) is gone). -/
 def exportGradients (m : LanguageModelTrainer) (named : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 556 "export_gradients" Option.none Option.none Option.none (Runtime.given #[("named", named)] kwargs)
+  Runtime.call m.model 540 "export_gradients" Option.none Option.none Option.none (Runtime.given #[("named", named)] kwargs)
 
 /-- The whole training state, enough to resume exactly: its metadata as canonical JSON (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config, data_schedule, model_shape) and four arrays, the flat float32 parameters, AdamW's first and second moments, and the int32 per-tensor flags. load_state_dict takes the same. Takes no input. Outputs: `state`: The state's metadata as canonical JSON (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config, data_schedule, model_shape); `parameters`: The flat parameters; `m`: AdamW's first moments; `v`: AdamW's second moments; `flags`: Per-tensor flags. -/
 def exportState (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 557 "export_state" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 541 "export_state" Option.none Option.none Option.none kwargs
 
 /-- The same as export_state: the training state's metadata as canonical JSON and its parameters, AdamW moments and per-tensor flags, which load_state_dict takes back. Outputs: `state`: The state's metadata as canonical JSON; `parameters`: The flat parameters; `m`: AdamW's first moments; `v`: AdamW's second moments; `flags`: Per-tensor flags. -/
 def stateDict (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 558 "state_dict" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 542 "state_dict" Option.none Option.none Option.none kwargs
 
 /-- The memory the open session's attention stages hold, as canonical JSON; empty (None) when no session is open. Takes no input and changes nothing. Outputs: `report`: The open session's attention stage memory as canonical JSON; empty when no session is open (Python's None). -/
 def attentionStageReport (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 559 "attention_stage_report" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 543 "attention_stage_report" Option.none Option.none Option.none kwargs
 
 /-- A record of the run as canonical JSON: the training profile, the configuration, the data schedule, the library's build options, and binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256. Raises RuntimeError when the library's own file cannot be located. Outputs: `metadata`: Profile, configuration, schedule and the library's build arms as canonical JSON, with binding_file, binding_sha256, source_sha256 and source_scope naming the loaded library file and its SHA-256. -/
 def runMetadata (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 560 "run_metadata" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 544 "run_metadata" Option.none Option.none Option.none kwargs
 
 /-- Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. A model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer. Outputs: `self`: The object itself, changed in place (Python's return self). -/
 def loadParameters (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 561 "load_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
+  Runtime.callRich m.model 545 "load_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- Write the training state to `path` as a JSON checkpoint, the same file export_checkpoint writes (at most 2 MiB; use export_checkpoint_binary for a larger model). The file is replaced atomically. Returns None. Keywords: `path` (required): Destination file. Outputs: `result`: Nothing (Python's None). -/
 def saveCheckpoint (m : LanguageModelTrainer) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 562 "save_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
+  Runtime.callRich m.model 546 "save_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
 
 /-- Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; LanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None. Keywords: `path` (required): Destination file. Outputs: `result`: Nothing (Python's None). -/
 def exportCheckpoint (m : LanguageModelTrainer) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 563 "export_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
+  Runtime.callRich m.model 547 "export_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
 
 /-- Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; LanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string. Keywords: `path` (required): Destination file. Outputs: `sha256`: The file's SHA-256. -/
 def exportCheckpointBinary (m : LanguageModelTrainer) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 564 "export_checkpoint_binary" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("sha256", 0)]
+  Runtime.callRich m.model 548 "export_checkpoint_binary" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("sha256", 0)]
+
+/-- With devices: run one training step on batches drawn from a TokenBatches: steps gives one batch index per logical shard, in shard order; the batches are gathered once and the step runs as train_step does. Returns the step's loss (the row-weighted mean of the shard losses, which shard_losses_ then holds) and completed_steps. Raises ValueError without devices, TypeError when batches is not a TokenBatches and ValueError for a step count other than logical_shards or batches of another shape. Keywords: `batches` (required): Batches whose batch and length match this trainer's; `steps` (required): One step index per logical shard, each at least 0. Outputs: `loss`: The row-weighted mean of the shard losses; `completed_steps`: The step now committed. -/
+def trainStepFrom (m : LanguageModelTrainer) (batches : Arg := .unset) (steps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 549 "train_step_from" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batches", batches), ("steps", steps)] kwargs) (#[]) #[("loss", 0), ("completed_steps", 0)]
+
+/-- With devices: set the learning rate every device uses from its next update. lr is rounded to float32 and must be finite. Returns the stored float32 rate as a float. Raises ValueError without devices or for a rate that is not a finite float32. Keywords: `lr` (required): The rate every device uses at its next update (admitted as float32). Outputs: `lr`: The float32 rate stored. -/
+def setLr (m : LanguageModelTrainer) (lr : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 550 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("lr", lr)] kwargs) (#[]) #[("lr", 0)]
+
+/-- With devices: one logical shard's loss and gradient from the current state, with no update: the building block of a cross-vendor worker, which computes its own shards and sends the gradients to the coordinator's fold. ids is the shard's int32 microbatch of shape (batch, length + 1). Returns loss (a float) and gradient (n_total float32 values, written into a given target in place). Needs devices of one device, pool_optimizer=False and schedule 'replica'; raises otherwise. Arrays: `ids`: int32[batch, length + 1]. Outputs: `loss`: The shard's loss; `gradient`: The shard's gradient, n_total float32 values. -/
+def shardGradient (m : LanguageModelTrainer) (ids : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 551 "shard_gradient" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "ids" ids) #[("loss", 0), ("gradient", 0)]
+
+/-- With devices: update the model with a folded gradient and commit the step: total is the float32 ordered fold of every logical shard's gradient, n_total values. Returns completed_steps, the step now committed. Needs the one-device 'replica' trainer of shard_gradient; raises otherwise, and ValueError for a total of another size. Arrays: `total`: float32[n_total]: the ordered fold of every shard's gradient (cross_vendor.ordered_fold). Outputs: `completed_steps`: The step now committed. -/
+def applyGradient (m : LanguageModelTrainer) (total : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 552 "apply_gradient" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "total" total) #[("completed_steps", 0)]
+
+/-- With devices: start a gradient fold on the device for the chained protocol: the fold begins from prefix (the float32 fold of the shards before this worker's block, n_total values) or empty without it. Returns None. Needs the one-device 'replica' trainer of shard_gradient. Arrays: `prefix`: An already folded run of the shards before this worker's block; none: empty. Outputs: `result`: Nothing (Python's None). -/
+def foldReset (m : LanguageModelTrainer) («prefix» : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 553 "fold_reset" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "prefix" «prefix») #[("result", 7)]
+
+/-- With devices: compute one logical shard's gradient from the current state, as shard_gradient does, and add it to the device fold in order instead of returning it. ids is the shard's int32 microbatch of shape (batch, length + 1). Returns the shard's loss as a float. Needs the one-device 'replica' trainer of shard_gradient. Arrays: `ids`: int32[batch, length + 1]. Outputs: `loss`: The shard's loss. -/
+def shardGradientFold (m : LanguageModelTrainer) (ids : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 554 "shard_gradient_fold" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "ids" ids) #[("loss", 0)]
+
+/-- With devices: add a given gradient (float32, n_total values) to the device fold, after what it holds. Returns None. Raises ValueError without a gradient or for one of another size; needs the one-device 'replica' trainer of shard_gradient. Arrays: `gradient`: float32[n_total]: the gradient to add. Outputs: `result`: Nothing (Python's None). -/
+def foldAdd (m : LanguageModelTrainer) (gradient : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 555 "fold_add" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "gradient" gradient) #[("result", 7)]
+
+/-- With devices: the device fold's total: n_total float32 values, written into a given target in place or returned. Needs the one-device 'replica' trainer of shard_gradient. Keywords: `into` (default null): A float32 buffer of n_total values the total is written into. Outputs: `total`: The device fold's total. -/
+def foldExport (m : LanguageModelTrainer) (into : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 556 "fold_export" Option.none Option.none Option.none 0 #[] (Runtime.given #[("into", into)] kwargs) (#[]) #[("total", 0)]
+
+/-- With devices: which device holds which part of the optimizer state: ownership has one row per owner (the device index, then the owner's record words) and fields names the columns (in Python, a list of dicts). Raises NotImplementedError with schedule 'offload', whose optimizer state lives on the host. Outputs: `ownership`: One row per owner: the device index, then the record's words; `fields`: The columns' names (Python's dict keys). -/
+def optimizerOwnership (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 557 "optimizer_ownership" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("ownership", 0), ("fields", 0)]
+
+/-- With devices: which device owns which decoder layers with schedule 'model_pool': ownership has one row per owner (the device index, then the owner's record words) and fields names the columns (in Python, a list of dicts). Raises ValueError with any other schedule. Outputs: `ownership`: One row per owner: the device index, then the record's words; `fields`: The columns' names (Python's dict keys). -/
+def modelOwnership (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 558 "model_ownership" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("ownership", 0), ("fields", 0)]
+
+/-- With devices: each logical shard's loss of the last training step, in shard order (train_step's loss is their row-weighted mean). Absent without devices and before the first step. (Python's `shard_losses_`, shape [k].) -/
+def shardLosses_ (m : LanguageModelTrainer) : IO Value := Runtime.attrDense m.model "shard_losses_" 1
 
 /-- The name of the arithmetic profile this library's binding computes. (Python's `profile`, shape scalar.) -/
 def profile (m : LanguageModelTrainer) : IO Value := Runtime.attr m.model "profile"
@@ -1882,10 +1905,12 @@ structure Params where
   device : Arg := .unset
   /-- The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form. Default: `none`. -/
   numericProfile : Arg := .unset
+  /-- Place the model's LAYERS on GPUs (model parallelism, not data shards): one device index per layer of the checkpoint, in layer order, repeats allowed (on Apple every index is 0). Each layer's weights and caches live on its device and the hidden activations pass from one device to the next through host memory; the embedding runs with the first layer's device and the norm and head with the last. The outputs, states and digest are the one-device model's. A list always places the layers, every index 0 included: generate(resident=True) is then refused and decoding runs layer by layer, which is slower than the resident decode of a model on one device (a layer list is a placement, not the estimators' devices, where [0] is the ordinary path; verify judges this one-GPU placement against the plain model). None: every layer on this library's device. A CPU library takes the list as a partition of the layers and runs them on the host. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("plan", p.plan), ("weight_format", p.weightFormat), ("max_positions", p.maxPositions), ("device", p.device), ("numeric_profile", p.numericProfile)]
+  #[("plan", p.plan), ("weight_format", p.weightFormat), ("max_positions", p.maxPositions), ("device", p.device), ("numeric_profile", p.numericProfile), ("devices", p.devices)]
 
 /-- A new `CausalLM` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CausalLM := do
@@ -1893,63 +1918,63 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CausalLM := do
 
 /-- Run the model over `ids`, an integer array of shape (B, L) of token ids, and return the float32 logits of shape (B, L, vocab_size): row b, position t holds the scores of the token after ids[b, t]. Without state the sequences start from fresh caches; with a CausalLMState the ids continue the sequences it holds and the state is updated in place (its capacity must hold the new positions). Raises an error for ids of another rank or outside the vocabulary. Arrays: `ids`: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream); each id below the vocabulary size. Keywords: `state` (default null): A state updated in place; None: the sequence starts from fresh caches. Outputs: `logits`: (B, L, vocabulary) logits. -/
 def forward (m : CausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 565 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
+  Runtime.callRich m.model 559 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
 
 /-- Feed one token per sequence and return the next-token logits: `ids` holds one id per row, of shape (B,) or (B, 1), the state (required) is advanced by one position in place, and the result is float32 of shape (B, vocab_size). Raises an error when the sequence would exceed the state's capacity or the model's max_positions. Arrays: `ids`: The next token ids, read after the ids the state holds: a vector with one id per row, or a (batch, length) matrix. Keywords: `state` (required): The state, updated in place. Outputs: `logits`: (B, vocabulary) logits of one token per row. -/
 def step (m : CausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 566 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
+  Runtime.callRich m.model 560 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
 
 /-- A new, empty decode state for this model: caches for batch_size sequences of up to max_tokens positions each (attention keys and values for a transformer, the recurrent states for a Mamba model). forward and step read and update it. Raises TypeError when batch_size or max_tokens is not an integer, and an error when either is not positive or max_tokens exceeds max_positions. Keywords: `batch_size` (required): Number of sequences the state holds; `max_tokens` (required): Number of positions (tokens) each sequence can hold. Outputs: `state`: Fresh caches (a new state the caller frees; it holds its model: a model freed first is freed with its last state or stream, C_LIBRARY_NN_SURFACE.md 3.3). -/
 def allocateState (m : CausalLM) (batchSize : Arg := .unset) (maxTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 567 "allocate_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("max_tokens", maxTokens)] kwargs) (#[]) #[("state", 3)]
+  Runtime.callRich m.model 561 "allocate_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("max_tokens", maxTokens)] kwargs) (#[]) #[("state", 3)]
 
 /-- Empty a decode state in place so its sequences start again from position 0, keeping its batch size and capacity. Returns the same state. Keywords: `state` (required): The state, reset in place (same batch size and capacity). Outputs: `none`: Python returns the same state object; the C caller keeps its handle. -/
 def resetState (m : CausalLM) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 568 "reset_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 562 "reset_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
 
 /-- Continue each row of the prompt `ids` (shape (B, L)) by up to max_new_tokens tokens and return int32 ids of shape (B, L + n): the prompt followed by the continuation. With greedy=True each token is the most likely one (ties to the lowest id); with greedy=False it is sampled with seed (required), after temperature, then top_k, then top_p. A row that produces an id of eos_token_id stops and is padded with pad_token_id; generation ends when every row has stopped. The same seed gives the same ids. Arrays: `ids`: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream); each id below the vocabulary size. Keywords: `max_new_tokens` (required): At most this many new ids per row; `greedy` (default true): True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed; `seed` (default null): An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `temperature` (default 1.0): Applied before top-k, then top-p; `top_k` (default 0): 0: no top-k cut; `top_p` (default 1.0): Nucleus mass in (0, 1]; `eos_token_id` (default null): One id or a sequence of ids; finished rows are padded; `pad_token_id` (default null): None: the first EOS id, or zero; `resident` (default false): True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default. Outputs: `ids`: (B, L + n): the prompt then up to max_new_tokens continuation ids. -/
 def generate (m : CausalLM) (ids : NDArray) (maxNewTokens : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (resident : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 569 "generate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId), ("resident", resident)] kwargs) (Runtime.blockOne "ids" ids) #[("ids", 0)]
+  Runtime.callRich m.model 563 "generate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId), ("resident", resident)] kwargs) (Runtime.blockOne "ids" ids) #[("ids", 0)]
 
 /-- Start the continuation generate would make for the prompt `ids`, with the same options, as a GenerationStream: each read(n) returns up to n more ids per row, and the ids do not depend on how the reads are sized. The stream holds the model; the model cannot load new weights while it generates. Arrays: `ids`: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream); each id below the vocabulary size. Keywords: `max_new_tokens` (required): At most this many new ids per row; `greedy` (default true): True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed; `seed` (default null): An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `temperature` (default 1.0): Applied before top-k, then top-p; `top_k` (default 0): 0: no top-k cut; `top_p` (default 1.0): Nucleus mass in (0, 1]; `eos_token_id` (default null): One id or a sequence of ids; finished rows are padded; `pad_token_id` (default null): None: the first EOS id, or zero. Outputs: `stream`: A continuation read by read(n); read size does not change sampled ids (a new state the caller frees; it holds its model). -/
 def stream (m : CausalLM) (ids : NDArray) (maxNewTokens : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 570 "stream" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (Runtime.blockOne "ids" ids) #[("stream", 3)]
+  Runtime.callRich m.model 564 "stream" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (Runtime.blockOne "ids" ids) #[("stream", 3)]
 
 /-- Continue a text prompt: `text` is encoded with `tokenizer` (with its template), continued as generate does with the same options, and the new ids are decoded back to text, end-of-sequence ids left out. Returns the continuation as a str (without the prompt). Keywords: `text` (required): The prompt text (encoded with the tokenizer's template); `max_new_tokens` (required): At most this many new ids; `tokenizer` (required): A models.Tokenizer loaded for this checkpoint; `greedy` (default true): True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed; `seed` (default null): An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `temperature` (default 1.0): Applied before top-k, then top-p; `top_k` (default 0): 0: no top-k cut; `top_p` (default 1.0): Nucleus mass in (0, 1]; `eos_token_id` (default null): One id or a sequence of ids; finished rows are padded; `pad_token_id` (default null): None: the first EOS id, or zero. Outputs: `text`: The decoded continuation, EOS ids excluded. -/
 def generateText (m : CausalLM) (text : Arg := .unset) (maxNewTokens : Arg := .unset) (tokenizer : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 571 "generate_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("text", 0)]
+  Runtime.callRich m.model 565 "generate_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("text", 0)]
 
 /-- Start the continuation generate_text would make for `text`, as a GenerationStream: each read(n) consumes up to n more tokens and returns the whole decoded continuation so far as a str, holding back the bytes of a character not yet complete. The stream holds the model and the tokenizer. Keywords: `text` (required): The prompt text (encoded with the tokenizer's template); `max_new_tokens` (required): At most this many new ids; `tokenizer` (required): A models.Tokenizer loaded for this checkpoint; held by the stream; `greedy` (default true): True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed; `seed` (default null): An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `temperature` (default 1.0): Applied before top-k, then top-p; `top_k` (default 0): 0: no top-k cut; `top_p` (default 1.0): Nucleus mass in (0, 1]; `eos_token_id` (default null): One id or a sequence of ids; finished rows are padded; `pad_token_id` (default null): None: the first EOS id, or zero. Outputs: `stream`: A text continuation: read(n) consumes at most n tokens and answers the complete UTF-8 text so far (a new state the caller frees; it holds its model, and its tokenizer through the param's "keep"). -/
 def streamText (m : CausalLM) (text : Arg := .unset) (maxNewTokens : Arg := .unset) (tokenizer : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 572 "stream_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("stream", 3)]
+  Runtime.callRich m.model 566 "stream_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("stream", 3)]
 
 /-- Resume a generation from `checkpoint`, the dict GenerationStream.state_dict() returned: a new GenerationStream that continues with exactly the ids the original stream would have produced. A text stream's checkpoint also needs its tokenizer. The checkpoint's checksum and its model are checked first; a checkpoint of another model or a damaged one raises an error. Arrays: `checkpoint`: The checkpoint's arrays by name, as a generation stream's state_dict gives them (prompt, current, lengths, finished, layers.<i>.<attribute>, ...). Keywords: `tokenizer` (default null): The tokenizer of a text checkpoint. Outputs: `stream`: The resumed continuation (a new state the caller frees; it holds its model, and a text checkpoint's tokenizer). -/
 def resumeGeneration (m : CausalLM) (checkpoint : Array (String × NDArray) := #[]) (tokenizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 573 "resume_generation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokenizer", tokenizer)] kwargs) (Runtime.blockNamed checkpoint) #[("stream", 3)]
+  Runtime.callRich m.model 567 "resume_generation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokenizer", tokenizer)] kwargs) (Runtime.blockNamed checkpoint) #[("stream", 3)]
 
 /-- The model's weights as a dict from checkpoint name to a float32 array (a copy), in the plan's checkpoint order; load_state_dict takes the same dict back. Outputs: `names`: The checkpoint names in order; then one F32 field per tensor, named by its checkpoint name (copies). -/
 def stateDict (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 574 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 568 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- The model's weight tensors as float32 arrays (copies), in the plan's checkpoint order, without their names. Outputs: `names`: As state_dict: the arrays in checkpoint order (the C library hands copies). -/
 def parameters (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 575 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 569 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- The model's weights as (checkpoint name, float32 array) pairs (copies), in the plan's checkpoint order. Outputs: `names`: As state_dict: (checkpoint name, array) pairs in order. -/
 def namedParameters (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 576 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 570 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- Replace the model's weights with `state_dict`, a dict from checkpoint name to float32 array holding exactly the names of checkpoint_names, each in its shape. All or nothing: a missing or unexpected name, a tensor that is not float32 or of another shape raises an error and leaves the model unchanged. Refused while a stream of the model is generating. Returns None. Outputs: `none`: All or nothing: a refused load leaves the model unchanged. -/
 def loadStateDict (m : CausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 577 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 571 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
 /-- Run the library's check of this model on `ids` (an int32 or int64 array of shape (B, L)) for the method named by `method` (None for the default) and return its report as JSON text, as mojolearn.check(model, ids, method=method) does. Arrays: `ids`: The token ids the checked method would take, shape (batch, length). Keywords: `method` (default null): The method to check. Outputs: `value`: The check's report (mojolearn.check(model, ids, method=method)): the core check of this model, as JSON text. -/
 def check (m : CausalLM) (ids : NDArray) (method : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 578 "check" Option.none Option.none Option.none 0 #[] (Runtime.given #[("method", method)] kwargs) (Runtime.blockOne "ids" ids) #[("value", 0)]
+  Runtime.callRich m.model 572 "check" Option.none Option.none Option.none 0 #[] (Runtime.given #[("method", method)] kwargs) (Runtime.blockOne "ids" ids) #[("value", 0)]
 
 /-- Layer `index` of the model (a negative index counts from the end) as its own block (TransformerBlock, Mamba1Block or Mamba2Block) with forward, step, allocate_state and state_dict. The block is a copy: loading weights into it does not change the model. Raises IndexError for an index outside the n_layers layers. Keywords: `index` (required): The layer (a negative index counts from the end); n_layers gives the count. Outputs: `block`: The layer's block (an NN_BLOCK state of its kind: forward, step, allocate_state, state_dict, digest_ as the Python block's); made from the layer as the model holds it: a load_state_dict on it does not change the model (CausalLM.load_state_dict does). -/
 def blocks (m : CausalLM) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 579 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
+  Runtime.callRich m.model 573 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
 
 /-- 'transformer', 'mamba1' or 'mamba2'. (Python's `kind`, shape scalar.) -/
 def kind (m : CausalLM) : IO Value := Runtime.attr m.model "kind"
@@ -1997,142 +2022,6 @@ mojolearn_common CausalLM "CausalLM"
 
 end CausalLM
 
-/-- Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim).
-
-Make it with `ParallelCausalLM.new`. Methods: `forward`, `step`, `allocateState`, `resetState`, `generate`, `stream`, `generateText`, `streamText`, `resumeGeneration`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `check`, `blocks`. Fitted attributes: `kind`, `modelType`, `numericProfile`, `device`, `weightFormat`, `digest_`, `plan`, `dModel`, `vocabSize`, `nLayers`, `maxPositions`, `normEps`, `unusedNames`, `config`. -/
-mojolearn_model ParallelCausalLM
-
-namespace ParallelCausalLM
-
-/-- The parameters of `ParallelCausalLM` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- What the model assembles from. Required. -/
-  plan : Arg := .unset
-  /-- The weights by checkpoint name, as CausalLM's. Required. -/
-  weights : Array (String × NDArray) := #[]
-  /-- One device index per checkpoint layer. Required. -/
-  layerDevices : Arg := .unset
-  /-- 'float32', 'bfloat16' or 'int8'. Default: `"float32"`. -/
-  weightFormat : Arg := .unset
-  /-- As CausalLM's. Default: `none`. -/
-  maxPositions : Arg := .unset
-  /-- As CausalLM's (a preset name or a per-part dict). Default: `none`. -/
-  numericProfile : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("plan", p.plan), ("layer_devices", p.layerDevices), ("weight_format", p.weightFormat), ("max_positions", p.maxPositions), ("numeric_profile", p.numericProfile)]
-
-/-- A new `ParallelCausalLM` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParallelCausalLM := do
-  return ⟨← Runtime.constructWith "ParallelCausalLM" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
-
-/-- Run the model over `ids`, an integer array of shape (B, L) of token ids, and return the float32 logits of shape (B, L, vocab_size): row b, position t holds the scores of the token after ids[b, t]. Without state the sequences start from fresh caches; with a CausalLMState the ids continue the sequences it holds and the state is updated in place (its capacity must hold the new positions). Raises an error for ids of another rank or outside the vocabulary. Arrays: `ids`: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream); each id below the vocabulary size. Keywords: `state` (default null): A state updated in place; None: the sequence starts from fresh caches. Outputs: `logits`: (B, L, vocabulary) logits. -/
-def forward (m : ParallelCausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 580 "forward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
-
-/-- Feed one token per sequence and return the next-token logits: `ids` holds one id per row, of shape (B,) or (B, 1), the state (required) is advanced by one position in place, and the result is float32 of shape (B, vocab_size). Raises an error when the sequence would exceed the state's capacity or the model's max_positions. Arrays: `ids`: The next token ids, read after the ids the state holds: a vector with one id per row, or a (batch, length) matrix. Keywords: `state` (required): The state, updated in place. Outputs: `logits`: (B, vocabulary) logits of one token per row. -/
-def step (m : ParallelCausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 581 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (Runtime.blockOne "ids" ids) #[("logits", 0)]
-
-/-- A new, empty decode state for this model: caches for batch_size sequences of up to max_tokens positions each (attention keys and values for a transformer, the recurrent states for a Mamba model). forward and step read and update it. Raises TypeError when batch_size or max_tokens is not an integer, and an error when either is not positive or max_tokens exceeds max_positions. Keywords: `batch_size` (required): Number of sequences the state holds; `max_tokens` (required): Number of positions (tokens) each sequence can hold. Outputs: `state`: Fresh caches (a new state the caller frees; it holds its model: a model freed first is freed with its last state or stream, C_LIBRARY_NN_SURFACE.md 3.3). -/
-def allocateState (m : ParallelCausalLM) (batchSize : Arg := .unset) (maxTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 582 "allocate_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("max_tokens", maxTokens)] kwargs) (#[]) #[("state", 3)]
-
-/-- Empty a decode state in place so its sequences start again from position 0, keeping its batch size and capacity. Returns the same state. Keywords: `state` (required): The state, reset in place (same batch size and capacity). Outputs: `none`: Python returns the same state object; the C caller keeps its handle. -/
-def resetState (m : ParallelCausalLM) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 583 "reset_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
-
-/-- Continue each row of the prompt `ids` (shape (B, L)) by up to max_new_tokens tokens and return int32 ids of shape (B, L + n): the prompt followed by the continuation. With greedy=True each token is the most likely one (ties to the lowest id); with greedy=False it is sampled with seed (required), after temperature, then top_k, then top_p. A row that produces an id of eos_token_id stops and is padded with pad_token_id; generation ends when every row has stopped. The same seed gives the same ids. Arrays: `ids`: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream); each id below the vocabulary size. Keywords: `max_new_tokens` (required): At most this many new ids per row; `greedy` (default true): True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed; `seed` (default null): An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `temperature` (default 1.0): Applied before top-k, then top-p; `top_k` (default 0): 0: no top-k cut; `top_p` (default 1.0): Nucleus mass in (0, 1]; `eos_token_id` (default null): One id or a sequence of ids; finished rows are padded; `pad_token_id` (default null): None: the first EOS id, or zero; `resident` (default false): True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default. Outputs: `ids`: (B, L + n): the prompt then up to max_new_tokens continuation ids. -/
-def generate (m : ParallelCausalLM) (ids : NDArray) (maxNewTokens : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (resident : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 584 "generate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId), ("resident", resident)] kwargs) (Runtime.blockOne "ids" ids) #[("ids", 0)]
-
-/-- Start the continuation generate would make for the prompt `ids`, with the same options, as a GenerationStream: each read(n) returns up to n more ids per row, and the ids do not depend on how the reads are sized. The stream holds the model; the model cannot load new weights while it generates. Arrays: `ids`: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream); each id below the vocabulary size. Keywords: `max_new_tokens` (required): At most this many new ids per row; `greedy` (default true): True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed; `seed` (default null): An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `temperature` (default 1.0): Applied before top-k, then top-p; `top_k` (default 0): 0: no top-k cut; `top_p` (default 1.0): Nucleus mass in (0, 1]; `eos_token_id` (default null): One id or a sequence of ids; finished rows are padded; `pad_token_id` (default null): None: the first EOS id, or zero. Outputs: `stream`: A continuation read by read(n); read size does not change sampled ids (a new state the caller frees; it holds its model). -/
-def stream (m : ParallelCausalLM) (ids : NDArray) (maxNewTokens : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 585 "stream" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_new_tokens", maxNewTokens), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (Runtime.blockOne "ids" ids) #[("stream", 3)]
-
-/-- Continue a text prompt: `text` is encoded with `tokenizer` (with its template), continued as generate does with the same options, and the new ids are decoded back to text, end-of-sequence ids left out. Returns the continuation as a str (without the prompt). Keywords: `text` (required): The prompt text (encoded with the tokenizer's template); `max_new_tokens` (required): At most this many new ids; `tokenizer` (required): A models.Tokenizer loaded for this checkpoint; `greedy` (default true): True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed; `seed` (default null): An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `temperature` (default 1.0): Applied before top-k, then top-p; `top_k` (default 0): 0: no top-k cut; `top_p` (default 1.0): Nucleus mass in (0, 1]; `eos_token_id` (default null): One id or a sequence of ids; finished rows are padded; `pad_token_id` (default null): None: the first EOS id, or zero. Outputs: `text`: The decoded continuation, EOS ids excluded. -/
-def generateText (m : ParallelCausalLM) (text : Arg := .unset) (maxNewTokens : Arg := .unset) (tokenizer : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 586 "generate_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("text", 0)]
-
-/-- Start the continuation generate_text would make for `text`, as a GenerationStream: each read(n) consumes up to n more tokens and returns the whole decoded continuation so far as a str, holding back the bytes of a character not yet complete. The stream holds the model and the tokenizer. Keywords: `text` (required): The prompt text (encoded with the tokenizer's template); `max_new_tokens` (required): At most this many new ids; `tokenizer` (required): A models.Tokenizer loaded for this checkpoint; held by the stream; `greedy` (default true): True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed; `seed` (default null): An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `temperature` (default 1.0): Applied before top-k, then top-p; `top_k` (default 0): 0: no top-k cut; `top_p` (default 1.0): Nucleus mass in (0, 1]; `eos_token_id` (default null): One id or a sequence of ids; finished rows are padded; `pad_token_id` (default null): None: the first EOS id, or zero. Outputs: `stream`: A text continuation: read(n) consumes at most n tokens and answers the complete UTF-8 text so far (a new state the caller frees; it holds its model, and its tokenizer through the param's "keep"). -/
-def streamText (m : ParallelCausalLM) (text : Arg := .unset) (maxNewTokens : Arg := .unset) (tokenizer : Arg := .unset) (greedy : Arg := .unset) (seed : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (eosTokenId : Arg := .unset) (padTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 587 "stream_text" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("max_new_tokens", maxNewTokens), ("tokenizer", tokenizer), ("greedy", greedy), ("seed", seed), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("eos_token_id", eosTokenId), ("pad_token_id", padTokenId)] kwargs) (#[]) #[("stream", 3)]
-
-/-- Resume a generation from `checkpoint`, the dict GenerationStream.state_dict() returned: a new GenerationStream that continues with exactly the ids the original stream would have produced. A text stream's checkpoint also needs its tokenizer. The checkpoint's checksum and its model are checked first; a checkpoint of another model or a damaged one raises an error. Arrays: `checkpoint`: The checkpoint's arrays by name, as a generation stream's state_dict gives them (prompt, current, lengths, finished, layers.<i>.<attribute>, ...). Keywords: `tokenizer` (default null): The tokenizer of a text checkpoint. Outputs: `stream`: The resumed continuation (a new state the caller frees; it holds its model, and a text checkpoint's tokenizer). -/
-def resumeGeneration (m : ParallelCausalLM) (checkpoint : Array (String × NDArray) := #[]) (tokenizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 588 "resume_generation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tokenizer", tokenizer)] kwargs) (Runtime.blockNamed checkpoint) #[("stream", 3)]
-
-/-- The model's weights as a dict from checkpoint name to a float32 array (a copy), in the plan's checkpoint order; load_state_dict takes the same dict back. Outputs: `names`: The checkpoint names in order; then one F32 field per tensor, named by its checkpoint name (copies). -/
-def stateDict (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 589 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
-
-/-- The model's weight tensors as float32 arrays (copies), in the plan's checkpoint order, without their names. Outputs: `names`: As state_dict: the arrays in checkpoint order (the C library hands copies). -/
-def parameters (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 590 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
-
-/-- The model's weights as (checkpoint name, float32 array) pairs (copies), in the plan's checkpoint order. Outputs: `names`: As state_dict: (checkpoint name, array) pairs in order. -/
-def namedParameters (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 591 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
-
-/-- Replace the model's weights with `state_dict`, a dict from checkpoint name to float32 array holding exactly the names of checkpoint_names, each in its shape. All or nothing: a missing or unexpected name, a tensor that is not float32 or of another shape raises an error and leaves the model unchanged. Refused while a stream of the model is generating. Returns None. Outputs: `none`: All or nothing: a refused load leaves the model unchanged. -/
-def loadStateDict (m : ParallelCausalLM) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 592 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
-
-/-- Run the library's check of this model on `ids` (an int32 or int64 array of shape (B, L)) for the method named by `method` (None for the default) and return its report as JSON text, as mojolearn.check(model, ids, method=method) does. Arrays: `ids`: The token ids the checked method would take, shape (batch, length). Keywords: `method` (default null): The method to check. Outputs: `value`: The check's report (mojolearn.check(model, ids, method=method)): the core check of this model, as JSON text. -/
-def check (m : ParallelCausalLM) (ids : NDArray) (method : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 593 "check" Option.none Option.none Option.none 0 #[] (Runtime.given #[("method", method)] kwargs) (Runtime.blockOne "ids" ids) #[("value", 0)]
-
-/-- Layer `index` of the model (a negative index counts from the end) as its own block (TransformerBlock, Mamba1Block or Mamba2Block) with forward, step, allocate_state and state_dict. The block is a copy: loading weights into it does not change the model. Raises IndexError for an index outside the n_layers layers. Keywords: `index` (required): The layer (a negative index counts from the end); n_layers gives the count. Outputs: `block`: The layer's block (an NN_BLOCK state of its kind: forward, step, allocate_state, state_dict, digest_ as the Python block's); made from the layer as the model holds it: a load_state_dict on it does not change the model (CausalLM.load_state_dict does). -/
-def blocks (m : ParallelCausalLM) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 594 "blocks" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("block", 3)]
-
-/-- 'transformer', 'mamba1' or 'mamba2'. (Python's `kind`, shape scalar.) -/
-def kind (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "kind"
-
-/-- The config's model_type. (Python's `model_type`, shape scalar.) -/
-def modelType (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "model_type"
-
-/-- The canonical profile: the preset name, or (a per-part dict) Python's repr of the dict holding only the overrides that differ from the preset. (Python's `numeric_profile`, shape scalar.) -/
-def numericProfile (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "numeric_profile"
-
-/-- 'cpu' or 'gpu'. (Python's `device`, shape scalar.) -/
-def device (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "device"
-
-/-- 'float32', 'bfloat16' or 'int8'. (Python's `weight_format`, shape scalar.) -/
-def weightFormat (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "weight_format"
-
-/-- The hash of the model's weights and settings, 64 lower-case hex digits (identical mode only; computed at each read). (Python's `digest_`, shape scalar.) -/
-def digest_ (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "digest_"
-
-/-- The ModelPlan as JSON. (Python's `plan`, shape scalar.) -/
-def plan (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "plan"
-
-/-- Hidden size. (Python's `d_model`, shape scalar.) -/
-def dModel (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "d_model"
-
-/-- Vocabulary size. (Python's `vocab_size`, shape scalar.) -/
-def vocabSize (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "vocab_size"
-
-/-- Layer count. (Python's `n_layers`, shape scalar.) -/
-def nLayers (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "n_layers"
-
-/-- The position limit, or None. (Python's `max_positions`, shape scalar.) -/
-def maxPositions (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "max_positions"
-
-/-- The final norm's epsilon. (Python's `norm_eps`, shape scalar.) -/
-def normEps (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "norm_eps"
-
-/-- Checkpoint tensors the plan did not use (a JSON list). (Python's `unused_names`, shape scalar.) -/
-def unusedNames (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "unused_names"
-
-/-- The configuration (JSON). (Python's `config`, shape scalar.) -/
-def config (m : ParallelCausalLM) : IO Value := Runtime.attr m.model "config"
-
-mojolearn_common ParallelCausalLM "ParallelCausalLM"
-
-end ParallelCausalLM
-
 /-- The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
 
 Make it with `CausalLMState.new`. Methods: `loadLayers`, `layerState`, `setLayerState`. Fitted attributes: `batchSize`, `maxTokens`, `positions`, `nLayers`. -/
@@ -2161,15 +2050,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CausalLMState := do
 
 /-- Give a state made from layer arrays its layers, once, at construction: the named arrays '<layer>.<attribute>' of every layer, each float32 in its layer's shape (a counter left out takes the fresh state's value). Raises an error when an array is missing or of another shape, or when the layers were already given. Returns None. Arrays: `layers`: The state's cached layers by name (layers.<i>.<attribute>), as a state's export gives them. Outputs: `none`: The constructor's layers (construct_with); once, at construction. -/
 def loadLayers (m : CausalLMState) (layers : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 595 "load_layers" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed layers) #[("none", 7)]
+  Runtime.callRich m.model 574 "load_layers" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed layers) #[("none", 7)]
 
 /-- The counters and profile of layer `index` (0 to n_layers - 1) as a dict: a transformer layer's cached_tokens and arithmetic_profile (None until a forward sets it), a Mamba-1 layer's absolute_position and profile_id, a Mamba-2 layer's buffered_tokens. Changes nothing. Keywords: `index` (required): The layer, 0 .. n_layers - 1. Outputs: `value`: The layer state's counters and profile as a dict: a transformer layer's cached_tokens and arithmetic_profile (None until a forward publishes the model's); a Mamba-1 layer's absolute_position and profile_id; a Mamba-2 layer's buffered_tokens. -/
 def layerState (m : CausalLMState) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 596 "layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 575 "layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index)] kwargs) (#[]) #[("value", 0)]
 
 /-- Set the counters of transformer layer `index` in place: cached_tokens (0 to max_tokens) and arithmetic_profile ('' clears it); a value left as None is unchanged. A later forward refuses a layer whose profile is not the model's. Returns None. Keywords: `index` (required): The layer, 0 .. n_layers - 1; `cached_tokens` (default null): The transformer layer's cached token count, 0 .. max_tokens; None leaves it; `arithmetic_profile` (default null): The transformer layer's arithmetic profile; '' sets it back to None; None leaves it. A forward refuses a layer whose profile is not the model's ('state arithmetic profile differs'). Outputs: `none`: The layer state changed in place. -/
 def setLayerState (m : CausalLMState) (index : Arg := .unset) (cachedTokens : Arg := .unset) (arithmeticProfile : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 597 "set_layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index), ("cached_tokens", cachedTokens), ("arithmetic_profile", arithmeticProfile)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 576 "set_layer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("index", index), ("cached_tokens", cachedTokens), ("arithmetic_profile", arithmeticProfile)] kwargs) (#[]) #[("none", 7)]
 
 /-- Number of sequences the state holds. (Python's `batch_size`, shape scalar.) -/
 def batchSize (m : CausalLMState) : IO Value := Runtime.attr m.model "batch_size"
@@ -2205,15 +2094,15 @@ mojolearn_new GenerationStream "GenerationStream"
 
 /-- Produce up to max_tokens more tokens per row (default 1) and return them: for an id stream, an int32 array of shape (B, n) of the new ids; for a text stream, the whole decoded continuation so far as a str, end-of-sequence ids left out and the bytes of an unfinished character held for the next read. The ids are the same however the reads are sized; info tells when the stream is done. Keywords: `max_tokens` (default 1): At most this many new ids per row. Outputs: `value`: An id stream: the field `ids`, (B, n) int32; a text stream: the field `text`, the complete UTF-8 text of the ids read (EOS excluded; an incomplete character waits for the next read). -/
 def read (m : GenerationStream) (maxTokens : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 598 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_tokens", maxTokens)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 577 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_tokens", maxTokens)] kwargs) (#[]) #[("value", 0)]
 
 /-- The stream's progress as a dict (JSON text through the C interface): done (whether every row has finished), generated_tokens (tokens produced so far), lengths (each row's current length) and usable (false after a read failed part-way, when the stream can no longer continue). Changes nothing. Outputs: `value`: {done, generated_tokens, lengths, usable}. -/
 def info (m : GenerationStream) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 599 "info" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 578 "info" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- A checkpoint of the generation as a dict: the prompt, the ids so far, each row's length and finished flag, the sampling options, the decode state of every layer, the bytes of a text stream's unfinished character, and a checksum over all of it. CausalLM.resume_generation takes it back and continues with exactly the ids this stream would have produced. Changes nothing. Outputs: `checkpoint`: The generation checkpoint, one result field per key: 'schema', 'sampling_policy', 'model', 'tokenizer' (a text stream only), 'options' (the list as JSON text) and 'checksum' UTF-8 text; 'maximum', 'produced', 'positions' int64 scalars; 'prompt' and 'current' int32 (B, L); 'lengths' int64 (B,); 'finished' (B,) and 'text' bytes holding 0 / 1; 'pending_bytes' bytes; and per layer 'layers.<i>.<attribute>' (float32 arrays, int64 scalar counters). Independent copies; CausalLM.resume_generation takes them back in any language. -/
 def stateDict (m : GenerationStream) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 600 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("checkpoint", 0)]
+  Runtime.callRich m.model 579 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("checkpoint", 0)]
 
 mojolearn_common GenerationStream "GenerationStream"
 
@@ -2243,23 +2132,23 @@ mojolearn_new Checkpoint "Checkpoint"
 
 /-- The names of the tensors held, as a list of str in the header's order; a sharded checkpoint lists each shard's names in shard order. Outputs: `names`: The tensor names, the shards' records merged in shard order. -/
 def names (m : Checkpoint) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 601 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 580 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- The header record of the tensor `name` as a TensorInfo: its dtype, shape and byte range, without reading its data. Raises KeyError for a name that is not held. Keywords: `name` (required): The tensor's name. Outputs: `info`: The tensor's header record (a new TensorInfo state); KeyError 'checkpoint holds no tensor <name>' for an unknown name. -/
 def info (m : Checkpoint) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 602 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
+  Runtime.callRich m.model 581 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
 
 /-- Whether a tensor called `name` is held: true or false (`name in checkpoint` in Python). Reads no tensor data. Keywords: `name` (required): The tensor's name. Outputs: `found`: 1 when the checkpoint holds the tensor, else 0 (Python's `name in checkpoint`). -/
 def contains (m : Checkpoint) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 603 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
+  Runtime.callRich m.model 582 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
 
 /-- Read the tensor `name` into a new array of its header's shape: F32, F16 and BF16 data come back as float32 (widened exactly), I32 and I64 as stored; with bf16='bits' a BF16 tensor comes back as its raw 16-bit patterns instead. Raises KeyError for a name that is not held and an error for any other bf16 value or a damaged file. Keywords: `name` (required): The tensor's name; `bf16` (default "widen"): 'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16); refused otherwise in the reader's words ('safetensors: bf16 must be widen or bits'). Outputs: `tensor`: The tensor: float32 for F32, F16 and BF16 (widened exactly), int32 / int64 as stored, or BF16 bits with bf16='bits'; its shape the header's. -/
 def read (m : Checkpoint) (name : Arg := .unset) (bf16 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 604 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
+  Runtime.callRich m.model 583 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
 
 /-- Release the open files. The object stays usable: a later read opens what it needs again. Returns None. Outputs: `none`: The opened shards are dropped (a later read opens them again). -/
 def close (m : Checkpoint) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 605 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 584 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
 /-- The directory the checkpoint's files are in. (Python's `root`, shape scalar.) -/
 def root (m : Checkpoint) : IO Value := Runtime.attr m.model "root"
@@ -2291,23 +2180,23 @@ mojolearn_new SafetensorsFile "SafetensorsFile"
 
 /-- The names of the tensors held, as a list of str in the header's order; a sharded checkpoint lists each shard's names in shard order. Outputs: `names`: The tensor names, in the header's order. -/
 def names (m : SafetensorsFile) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 606 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 585 "names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- The header record of the tensor `name` as a TensorInfo: its dtype, shape and byte range, without reading its data. Raises KeyError for a name that is not held. Keywords: `name` (required): The tensor's name. Outputs: `info`: The tensor's header record (a new TensorInfo state); KeyError 'safetensors holds no tensor <name>' for an unknown name. -/
 def info (m : SafetensorsFile) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 607 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
+  Runtime.callRich m.model 586 "info" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("info", 3)]
 
 /-- Whether a tensor called `name` is held: true or false (`name in checkpoint` in Python). Reads no tensor data. Keywords: `name` (required): The tensor's name. Outputs: `found`: 1 when the file holds the tensor, else 0 (Python's `name in file`). -/
 def contains (m : SafetensorsFile) (name : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 608 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
+  Runtime.callRich m.model 587 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name)] kwargs) (#[]) #[("found", 4)]
 
 /-- Read the tensor `name` into a new array of its header's shape: F32, F16 and BF16 data come back as float32 (widened exactly), I32 and I64 as stored; with bf16='bits' a BF16 tensor comes back as its raw 16-bit patterns instead. Raises KeyError for a name that is not held and an error for any other bf16 value or a damaged file. Keywords: `name` (required): The tensor's name; `bf16` (default "widen"): 'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16). Outputs: `tensor`: The tensor, as Checkpoint.read answers it. -/
 def read (m : SafetensorsFile) (name : Arg := .unset) (bf16 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 609 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
+  Runtime.callRich m.model 588 "read" Option.none Option.none Option.none 0 #[] (Runtime.given #[("name", name), ("bf16", bf16)] kwargs) (#[]) #[("tensor", 0)]
 
 /-- Release the open files. The object stays usable: a later read opens what it needs again. Returns None. Outputs: `none`: Releases the file (the C reader keeps no handle open between reads). -/
 def close (m : SafetensorsFile) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 610 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
+  Runtime.callRich m.model 589 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("none", 7)]
 
 /-- The file's path. (Python's `path`, shape scalar.) -/
 def path (m : SafetensorsFile) : IO Value := Runtime.attr m.model "path"
@@ -2357,31 +2246,31 @@ mojolearn_new Tokenizer "Tokenizer"
 
 /-- The token ids of `text`, as a list of int: the text is normalized when the tokenizer file says so, split at the added tokens (the special ones only with allow_special=True), pre-tokenized and merged by the BPE ranks, and, with add_special_tokens=True, wrapped in the template's BOS and EOS ids. Bytes given instead of a str are encoded without normalization. Arrays: `data`: The text as UTF-8 bytes, given instead of text. Keywords: `text` (default null): The text (NFC-normalized when the file says so, then UTF-8); a bytes-like text is the `data` array instead (no normalization); `add_special_tokens` (default true): The template's BOS / EOS ids around the text; `allow_special` (default true): Match the special added tokens in the text (default True, as Hugging Face's encode does: '<|im_start|>' in the text is its id); False reads their characters as ordinary text, for untrusted text. Added tokens the file marks not special are matched always. Outputs: `ids`: The token ids of the text, in order. -/
 def encode (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (addSpecialTokens : Arg := .unset) (allowSpecial : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 611 "encode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("add_special_tokens", addSpecialTokens), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
+  Runtime.callRich m.model 590 "encode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("add_special_tokens", addSpecialTokens), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
 
 /-- The token ids of raw bytes, as a list of int: the bytes are split at the added tokens (the special ones only with allow_special=True), pre-tokenized and merged by the BPE ranks, with no normalization and no BOS or EOS template. Arrays: `data`: The bytes, given instead of text (a str text is read as its UTF-8 bytes). Keywords: `text` (default null): A text given as str is taken as its UTF-8 bytes (Python's encode_bytes takes bytes); the `data` array is the bytes; `allow_special` (default true): Match the special added tokens in the bytes (default True, as Hugging Face does); False reads them as ordinary bytes. Added tokens the file marks not special are matched always. Outputs: `ids`: The ids of the bytes. -/
 def encodeBytes (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (allowSpecial : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 612 "encode_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
+  Runtime.callRich m.model 591 "encode_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text), ("allow_special", allowSpecial)] kwargs) (Runtime.blockOpt "data" data) #[("ids", 0)]
 
 /-- The text of `ids` (a one-dimensional integer array or list): the bytes decode_bytes gives, read as UTF-8 with the `errors` policy ('replace' by default; 'strict' raises on invalid UTF-8). Returns a str. Arrays: `ids`: The token ids to decode, one sequence. Keywords: `errors` (default "replace"): The UTF-8 error policy (CPython's: strict, replace, ignore, backslashreplace). Outputs: `text`: The text. -/
 def decode (m : Tokenizer) (ids : NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 613 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (Runtime.blockOne "ids" ids) #[("text", 0)]
+  Runtime.callRich m.model 592 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (Runtime.blockOne "ids" ids) #[("text", 0)]
 
 /-- The bytes of `ids` (a one-dimensional integer array or list), joined in order: each token's bytes, an added token's content; an id with no token or past the vocabulary gives nothing, so generated ids always decode. Raises ValueError for a negative id, naming its value and position. Returns bytes. Arrays: `ids`: The token ids to decode, one sequence. Outputs: `data`: The bytes; an added token renders its content; an id with no token or past the vocabulary renders nothing (as Hugging Face's decode skips it, so generated ids always decode); a negative id is refused by value and position. -/
 def decodeBytes (m : Tokenizer) (ids : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 614 "decode_bytes" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "ids" ids) #[("data", 0)]
+  Runtime.callRich m.model 593 "decode_bytes" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "ids" ids) #[("data", 0)]
 
 /-- Split `text` (its UTF-8 bytes, or the bytes given) into the pieces the tokenizer's pre-tokenization pattern makes before any merge, returned as a list of bytes in order; joined they give the input back. Arrays: `data`: The bytes, given instead of text (a str text is read as its UTF-8 bytes). Keywords: `text` (default null): The data as str (its UTF-8 bytes), or the `data` array. Outputs: `bytes`: The data's bytes; the field `offsets` (I64, m + 1) cuts them into the m pre-tokens Python returns as a list of bytes. -/
 def pretokenize (m : Tokenizer) (data : Option NDArray := Option.none) (text : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 615 "pretokenize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text)] kwargs) (Runtime.blockOpt "data" data) #[("bytes", 0)]
+  Runtime.callRich m.model 594 "pretokenize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("text", text)] kwargs) (Runtime.blockOpt "data" data) #[("bytes", 0)]
 
 /-- The token ids of each text of `texts`, as a list of id lists in the same order: encode_batch(texts)[k] equals encode(texts[k]) with the same options, the texts shared among the processor's cores. A text that cannot be encoded raises naming its index. Keywords: `texts` (required): The texts: a list of str (each normalized as encode normalizes a str) or a list of bytes (each read as encode_bytes reads it); `add_special_tokens` (default true): The template's BOS / EOS ids around each text; `allow_special` (default true): Match the special added tokens in each text (default True, as encode does). Outputs: `ids`: Every text's ids, back to back in the texts' order: encode_batch(texts)[k] == encode(texts[k]); `counts`: Each text's id count. -/
 def encodeBatch (m : Tokenizer) (texts : Arg := .unset) (addSpecialTokens : Arg := .unset) (allowSpecial : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 616 "encode_batch" Option.none Option.none Option.none 0 #[] (Runtime.given #[("texts", texts), ("add_special_tokens", addSpecialTokens), ("allow_special", allowSpecial)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
+  Runtime.callRich m.model 595 "encode_batch" Option.none Option.none Option.none 0 #[] (Runtime.given #[("texts", texts), ("add_special_tokens", addSpecialTokens), ("allow_special", allowSpecial)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
 
 /-- The text of each id sequence of `batch`, as a list of str in the same order: decode_batch(batch)[k] equals decode(batch[k]) with the same `errors`. A bad id raises naming the sequence's index, the id and its position. Keywords: `batch` (required): The id sequences: a list of lists of ints, or a 2-D integer array (each row one sequence); `errors` (default "replace"): The UTF-8 error policy (CPython's: strict, replace, ignore, backslashreplace), for every sequence. Outputs: `data`: Every sequence's text as UTF-8, back to back in order: decode_batch(batch)[k] == decode(batch[k]); `lengths`: Each text's byte count. -/
 def decodeBatch (m : Tokenizer) (batch : Arg := .unset) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 617 "decode_batch" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch", batch), ("errors", errors)] kwargs) (#[]) #[("data", 0), ("lengths", 0)]
+  Runtime.callRich m.model 596 "decode_batch" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch", batch), ("errors", errors)] kwargs) (#[]) #[("data", 0), ("lengths", 0)]
 
 /-- The pre-tokenization pattern's name. (Python's `pattern`, shape scalar.) -/
 def pattern (m : Tokenizer) : IO Value := Runtime.attr m.model "pattern"
@@ -2448,19 +2337,19 @@ mojolearn_new HFConfig "HFConfig"
 
 /-- The value of the configuration field `key`, or `default` (None unless given) when the field is missing, as a dict's get does. Returned as the value itself (JSON text through the C interface). A default that is not a number, a bool, a str, None or a list of numbers raises TypeError. Keywords: `key` (required): The field's name; `default` (default null): What a missing field answers (a number, a bool, a text, None or a list of numbers). Outputs: `value`: The field's value (or the default) as JSON text. -/
 def get (m : HFConfig) (key : Arg := .unset) (default : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 618 "get" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key), ("default", default)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 597 "get" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key), ("default", default)] kwargs) (#[]) #[("value", 0)]
 
 /-- Whether the configuration has a field called `key`: true or false (`key in config` in Python). Keywords: `key` (required): The field's name. Outputs: `found`: 1 when the config has the field, else 0 (Python's `key in config`). -/
 def contains (m : HFConfig) (key : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 619 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key)] kwargs) (#[]) #[("found", 4)]
+  Runtime.callRich m.model 598 "contains" Option.none Option.none Option.none 0 #[] (Runtime.given #[("key", key)] kwargs) (#[]) #[("found", 4)]
 
 /-- The names of the configuration's top-level fields, as a list of str in the file's order. Outputs: `keys`: The field names, in the file's order. -/
 def keys (m : HFConfig) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 620 "keys" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("keys", 0)]
+  Runtime.callRich m.model 599 "keys" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("keys", 0)]
 
 /-- The whole configuration as a dict of its fields (JSON text through the C interface), in the file's order. Outputs: `value`: The whole config as JSON text. -/
 def toDict (m : HFConfig) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 621 "to_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
+  Runtime.callRich m.model 600 "to_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("value", 0)]
 
 /-- The config's model_type; UnsupportedModel 'model config has no string model_type' when it is not a str. (Python's `model_type`, shape scalar.) -/
 def modelType (m : HFConfig) : IO Value := Runtime.attr m.model "model_type"
@@ -2530,11 +2419,11 @@ mojolearn_new ModelPlan "ModelPlan"
 
 /-- Where the weights of layer `i` come from: a list of (block key, checkpoint name, row slice or None) records, one per weight of the layer's block, the row slice naming the rows taken from a fused checkpoint tensor (JSON text through the C interface). Keywords: `i` (required): The layer. Outputs: `value`: [(block_key, checkpoint_name, row_slice or None)] of layer i, as JSON. -/
 def layerWeights (m : ModelPlan) (i : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 622 "layer_weights" Option.none Option.none Option.none 0 #[] (Runtime.given #[("i", i)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 601 "layer_weights" Option.none Option.none Option.none 0 #[] (Runtime.given #[("i", i)] kwargs) (#[]) #[("value", 0)]
 
 /-- Every checkpoint tensor name the plan reads, as a list of str: the names outside the layers first, then each layer's in order, a name read twice listed once. A CausalLM's state_dict holds exactly these names. Outputs: `names`: Every checkpoint name of the plan: the outer names, then each layer's, first occurrence kept. -/
 def checkpointNames (m : ModelPlan) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 623 "checkpoint_names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
+  Runtime.callRich m.model 602 "checkpoint_names" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("names", 0)]
 
 /-- The layer kind. (Python's `kind`, shape scalar.) -/
 def kind (m : ModelPlan) : IO Value := Runtime.attr m.model "kind"
@@ -2678,31 +2567,31 @@ mojolearn_new BpeTokenizer "BpeTokenizer"
 
 /-- The token ids of raw bytes, as a list of int: the bytes are split by the byte-level pre-tokenization pattern and each piece is merged by the BPE ranks. With allow_endoftext=True the text <|endoftext|> in the bytes becomes its one id (eot_token); otherwise it is encoded as ordinary bytes. A str is refused: use encode. Keywords: `allow_endoftext` (default false): Recognize <|endoftext|> as the special token. Outputs: `ids`: The token ids. -/
 def encodeBytes (m : BpeTokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 624 "encode_bytes" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 603 "encode_bytes" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- The token ids of `text`, as a list of int: the text's UTF-8 bytes encoded as encode_bytes does. With allow_endoftext=True the text <|endoftext|> becomes its one id (eot_token); otherwise it is encoded as ordinary text. Keywords: `allow_endoftext` (default false): Recognize <|endoftext|> as the special token. Outputs: `ids`: The token ids. -/
 def encode (m : BpeTokenizer) (X : NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 625 "encode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
+  Runtime.callRich m.model 604 "encode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0)]
 
 /-- Encode a list of documents (str or bytes), each on its own, in one call: returns one list of ids per document, in order, the same as encode on each document. allow_endoftext applies to every document. Keywords: `allow_endoftext` (default false): Recognize <|endoftext|> as the special token. Outputs: `ids`: Every document's ids, back to back; `counts`: Each document's id count. -/
 def encodeBatch (m : BpeTokenizer) (X : Array NDArray) (allowEndoftext : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 626 "encode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
+  Runtime.callRich m.model 605 "encode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("allow_endoftext", allowEndoftext)] kwargs) (#[]) #[("ids", 0), ("counts", 0)]
 
 /-- The bytes of `ids` (a sequence of int), each id's bytes joined in order; eot_token gives the bytes of <|endoftext|>. Raises ValueError, naming the value and its position, for an id outside [0, n_vocab), before anything is decoded. Returns bytes. Outputs: `bytes`: The decoded bytes. -/
 def decodeBytes (m : BpeTokenizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 627 "decode_bytes" (Option.some X) Option.none Option.none 0 #[] kwargs (#[]) #[("bytes", 0)]
+  Runtime.callRich m.model 606 "decode_bytes" (Option.some X) Option.none Option.none 0 #[] kwargs (#[]) #[("bytes", 0)]
 
 /-- The text of `ids`: decode_bytes(ids) read as UTF-8 with the `errors` handler ('replace' by default; 'strict' raises on invalid UTF-8; 'surrogateescape' and 'surrogatepass' are refused where they would produce lone surrogates). Returns a str. Keywords: `errors` (default "replace"): The UTF-8 error handler, as bytes.decode takes it. Outputs: `text`: The decoded text, as UTF-8. -/
 def decode (m : BpeTokenizer) (X : NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 628 "decode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
+  Runtime.callRich m.model 607 "decode" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0)]
 
 /-- decode_bytes for each sequence of ids in a list, in one call: returns one bytes object per sequence, in order. Any id outside [0, n_vocab) raises ValueError before anything is decoded. Outputs: `bytes`: Every sequence's bytes, back to back; `lengths`: Each sequence's byte count. -/
 def decodeBytesBatch (m : BpeTokenizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 629 "decode_bytes_batch" Option.none Option.none Option.none 3 X kwargs (#[]) #[("bytes", 0), ("lengths", 0)]
+  Runtime.callRich m.model 608 "decode_bytes_batch" Option.none Option.none Option.none 3 X kwargs (#[]) #[("bytes", 0), ("lengths", 0)]
 
 /-- decode for each sequence of ids in a list, in one call, with one `errors` handler for all: returns one str per sequence, in order. Keywords: `errors` (default "replace"): The UTF-8 error handler, as bytes.decode takes it. Outputs: `text`: Every sequence's text, as UTF-8, back to back; `lengths`: Each sequence's byte count. -/
 def decodeBatch (m : BpeTokenizer) (X : Array NDArray) (errors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 630 "decode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0), ("lengths", 0)]
+  Runtime.callRich m.model 609 "decode_batch" Option.none Option.none Option.none 3 X (Runtime.given #[("errors", errors)] kwargs) (#[]) #[("text", 0), ("lengths", 0)]
 
 /-- Number of ids: the ranks plus <|endoftext|>. (Python's `n_vocab`, shape scalar.) -/
 def nVocab (m : BpeTokenizer) : IO Value := Runtime.attr m.model "n_vocab"
@@ -2749,7 +2638,7 @@ mojolearn_new BpeVocabularyTrainer "BpeVocabularyTrainer"
 
 /-- Train a byte-level BPE vocabulary on `documents` (a list of str or bytes, at least one): starting from the 256 single bytes, the most frequent adjacent pair is merged, ties settled by a fixed rule, until vocab_size ranks exist or no pair occurs min_frequency times. Each document is pre-tokenized on its own, so their order does not change the result, and the same documents and settings give the same vocabulary on every machine. Returns a new TrainedBpeVocabulary. Outputs: `vocabulary`: The trained vocabulary (a new state the caller frees). -/
 def train (m : BpeVocabularyTrainer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 631 "train" Option.none Option.none Option.none 3 X kwargs (#[]) #[("vocabulary", 3)]
+  Runtime.callRich m.model 610 "train" Option.none Option.none Option.none 3 X kwargs (#[]) #[("vocabulary", 3)]
 
 /-- Number of ranks to train. (Python's `vocab_size`, shape scalar.) -/
 def vocabSize (m : BpeVocabularyTrainer) : IO Value := Runtime.attr m.model "vocab_size"
@@ -2785,23 +2674,23 @@ mojolearn_new TrainedBpeVocabulary "TrainedBpeVocabulary"
 
 /-- The vocabulary as rank-file text, one line per token in rank order: the rank, a tab, and the token's bytes in hex. BpeTokenizer(ranks_file) reads this format. Returns a str. Outputs: `text`: The vocabulary as rank-file text: rank<TAB>hex_of_token_bytes per line. -/
 def renderRanks (m : TrainedBpeVocabulary) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 632 "render_ranks" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 611 "render_ranks" Option.none Option.none Option.none kwargs
 
 /-- The vocabulary as the text of a Hugging Face tokenizer.json file (a byte-level BPE model with its vocabulary and merges, and <|endoftext|> as an added token). Returns a str. Outputs: `text`: The vocabulary as Hugging Face tokenizer.json text. -/
 def renderTokenizerJson (m : TrainedBpeVocabulary) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 633 "render_tokenizer_json" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 612 "render_tokenizer_json" Option.none Option.none Option.none kwargs
 
 /-- Write render_ranks() to the file `path` and return path as given. Keywords: `path` (required): Where to write. Outputs: `path`: path, as given. -/
 def writeRanks (m : TrainedBpeVocabulary) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 634 "write_ranks" Option.none Option.none Option.none (Runtime.given #[("path", path)] kwargs)
+  Runtime.call m.model 613 "write_ranks" Option.none Option.none Option.none (Runtime.given #[("path", path)] kwargs)
 
 /-- Write render_tokenizer_json() to the file `path` and return path as given. Keywords: `path` (required): Where to write. Outputs: `path`: path, as given. -/
 def writeTokenizerJson (m : TrainedBpeVocabulary) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 635 "write_tokenizer_json" Option.none Option.none Option.none (Runtime.given #[("path", path)] kwargs)
+  Runtime.call m.model 614 "write_tokenizer_json" Option.none Option.none Option.none (Runtime.given #[("path", path)] kwargs)
 
 /-- A BpeTokenizer over this vocabulary, made in memory without writing a file; `device` is as for the BpeTokenizer constructor. Returns a new BpeTokenizer. Keywords: `device` (default null): As for the BpeTokenizer constructor. Outputs: `tokenizer`: A BpeTokenizer over this vocabulary, without writing a file (a new state the caller frees). -/
 def tokenizer (m : TrainedBpeVocabulary) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 636 "tokenizer" Option.none Option.none Option.none 0 #[] (Runtime.given #[("device", device)] kwargs) (#[]) #[("tokenizer", 3)]
+  Runtime.callRich m.model 615 "tokenizer" Option.none Option.none Option.none 0 #[] (Runtime.given #[("device", device)] kwargs) (#[]) #[("tokenizer", 3)]
 
 /-- Number of ranks; <|endoftext|> takes the id after the last one. (Python's `n_tokens`, shape scalar.) -/
 def nTokens (m : TrainedBpeVocabulary) : IO Value := Runtime.attr m.model "n_tokens"
@@ -2850,11 +2739,11 @@ mojolearn_new TokenizedCorpus "TokenizedCorpus"
 
 /-- A BpeTokenizer over the vocabulary this corpus was tokenized with (its vocabulary_path). Returns a new BpeTokenizer. Outputs: `tokenizer`: A BpeTokenizer for this corpus's vocabulary (a new state the caller frees). -/
 def tokenizer (m : TokenizedCorpus) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 637 "tokenizer" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("tokenizer", 3)]
+  Runtime.callRich m.model 616 "tokenizer" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("tokenizer", 3)]
 
 /-- Training batches over this corpus's token file: a TokenBatches of `batch` rows of length + 1 ids per step, read from the training range at the offsets its schedule fixes. Raises an error when the token file's bytes differ from the SHA-256 its manifest pins. Returns a new TokenBatches. Keywords: `batch` (required): Rows per batch; `length` (required): Tokens per row (each row holds length + 1 ids). Outputs: `batches`: Training batches over this corpus (a new state the caller frees). -/
 def batches (m : TokenizedCorpus) (batch : Arg := .unset) (length : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 638 "batches" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch", batch), ("length", length)] kwargs) (#[]) #[("batches", 3)]
+  Runtime.callRich m.model 617 "batches" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch", batch), ("length", length)] kwargs) (#[]) #[("batches", 3)]
 
 /-- Number of token ids in the vocabulary, <|endoftext|> included. (Python's `n_vocab`, shape scalar.) -/
 def nVocab (m : TokenizedCorpus) : IO Value := Runtime.attr m.model "n_vocab"
@@ -2877,5 +2766,186 @@ def _contentSha256 (m : TokenizedCorpus) : IO Value := Runtime.attr m.model "_co
 mojolearn_common TokenizedCorpus "TokenizedCorpus"
 
 end TokenizedCorpus
+
+/-- Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi).
+
+Make it with `TokenBatches.new`. Methods: `ids`, `prefetch`, `describe`, `dataSchedule`. Fitted attributes: `vocabulary`, `batch`, `length`, `lo`, `hi`, `modulus`, `dir`, `manifestSha256`, `sha256`, `manifest`, `idsAll`. -/
+mojolearn_model TokenBatches
+
+namespace TokenBatches
+
+/-- The parameters of `TokenBatches` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- A TokenizedCorpus tokens_dir. Required. -/
+  tokensDir : Arg := .unset
+  /-- Rows per batch. Required. -/
+  batch : Arg := .unset
+  /-- Tokens per row (each row holds length + 1 ids). Required. -/
+  length : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("tokens_dir", p.tokensDir), ("batch", p.batch), ("length", p.length)]
+
+mojolearn_new TokenBatches "TokenBatches"
+
+/-- The batch of training step `step_index`: an int32 array of `batch` rows of length + 1 ids, row b starting at token lo + (step_index * batch * length + b * length) % modulus of the token file. The same step always gives the same batch. Keywords: `step_index` (required): The training step; its row base is int(step_index * batch * length). Outputs: `batch`: The batch for that step: batch rows of length + 1 ids. -/
+def ids (m : TokenBatches) (stepIndex : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 618 "ids" Option.none Option.none Option.none (Runtime.given #[("step_index", stepIndex)] kwargs)
+
+/-- The batches of `steps` consecutive steps from start_step, as ids would give them, in order: an iterator of (step, batch) pairs in Python, each batch made as the iterator reaches it with at most `depth` batches alive at once; through the C interface the steps and their batches in one answer. An error is raised at the step it belongs to. Keywords: `start_step` (required): First step, at least 0; `steps` (required): Number of steps, at least 0; `depth` (default 2): Maximum number of batches alive at once in Python's iterator; at least 1. Outputs: `steps`: The steps, in order; `batches`: Each step's batch, in order: steps * batch rows of length + 1 ids. -/
+def prefetch (m : TokenBatches) (startStep : Arg := .unset) (steps : Arg := .unset) (depth : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 619 "prefetch" Option.none Option.none Option.none (Runtime.given #[("start_step", startStep), ("steps", steps), ("depth", depth)] kwargs)
+
+/-- A record of these batches as a dict (JSON text through the C interface): the token file and its hashes, the training range and the schedule. Changes nothing. Outputs: `description`: The token file, its hashes, the training range and the schedule. -/
+def describe (m : TokenBatches) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 620 "describe" Option.none Option.none Option.none kwargs
+
+/-- The data_schedule record a trainer stores to say which ids it trains on, in which order, from which vocabulary, as a dict (JSON text through the C interface); the entries of `extra` replace a key of the record with the same name or are added after it. Keywords: `extra` (default null): Entries added to the record (Python's keyword arguments, here one dict of numbers). Outputs: `schedule`: The trainer's data_schedule: which ids, in which order, from which vocabulary. -/
+def dataSchedule (m : TokenBatches) (extra : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 621 "data_schedule" Option.none Option.none Option.none (Runtime.given #[("extra", extra)] kwargs)
+
+/-- The vocabulary identity record (schema, sha256, n_vocab). (Python's `vocabulary`, shape scalar.) -/
+def vocabulary (m : TokenBatches) : IO Value := Runtime.attr m.model "vocabulary"
+
+/-- Rows per batch. (Python's `batch`, shape scalar.) -/
+def batch (m : TokenBatches) : IO Value := Runtime.attr m.model "batch"
+
+/-- Tokens per row. (Python's `length`, shape scalar.) -/
+def length (m : TokenBatches) : IO Value := Runtime.attr m.model "length"
+
+/-- The training range's first token. (Python's `lo`, shape scalar.) -/
+def lo (m : TokenBatches) : IO Value := Runtime.attr m.model "lo"
+
+/-- The training range's end in tokens. (Python's `hi`, shape scalar.) -/
+def hi (m : TokenBatches) : IO Value := Runtime.attr m.model "hi"
+
+/-- hi - lo - length - 1. (Python's `modulus`, shape scalar.) -/
+def modulus (m : TokenBatches) : IO Value := Runtime.attr m.model "modulus"
+
+/-- The token directory. (Python's `dir`, shape scalar.) -/
+def dir (m : TokenBatches) : IO Value := Runtime.attr m.model "dir"
+
+/-- SHA-256 of manifest.json. (Python's `manifest_sha256`, shape scalar.) -/
+def manifestSha256 (m : TokenBatches) : IO Value := Runtime.attr m.model "manifest_sha256"
+
+/-- SHA-256 of tokens.i32. (Python's `sha256`, shape scalar.) -/
+def sha256 (m : TokenBatches) : IO Value := Runtime.attr m.model "sha256"
+
+/-- The parsed token manifest. (Python's `manifest`, shape scalar.) -/
+def manifest (m : TokenBatches) : IO Value := Runtime.attr m.model "manifest"
+
+/-- Every token id of the corpus (the mapped tokens.i32). (Python's `ids_all`, shape [n].) -/
+def idsAll (m : TokenBatches) : IO Value := Runtime.attrDense m.model "ids_all" 2
+
+mojolearn_common TokenBatches "TokenBatches"
+
+end TokenBatches
+
+/-- Logistic regression classifier, solved by a quasi-Newton method.
+
+Make it with `LogisticRegression.new`. Methods: `fit`, `decisionFunction`, `predict`, `predictProba`, `predictLogProba`, `score`. Fitted attributes: `coef_`, `intercept_`, `nIter_`, `objective_`, `retcode_`, `classes_`, `nFeaturesIn_`, `inputCopied_`. -/
+mojolearn_model LogisticRegression
+
+namespace LogisticRegression
+
+/-- The parameters of `LogisticRegression` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. An l1 or elastic-net penalty is fitted by OWL-QN and is available for two classes only. One of: "l1", "l2", "elasticnet", "deprecated". Default: `"deprecated"`. -/
+  penalty : Arg := .unset
+  /-- Inverse regularization strength, > 0; otherwise `ValueError`. Default: `1.0`. -/
+  C : Arg := .unset
+  /-- The elastic-net mixing, in [0, 1]: 0 a pure l2 penalty, 1 a pure l1 penalty, between them both. With the default penalty it chooses the penalty; with penalty='elasticnet' it is required; with penalty 'l1', 'l2' or None it is not read. Default: `0.0`. -/
+  l1Ratio : Arg := .unset
+  /-- Only False (the primal problem) is supported; True raises NotImplementedError. Default: `false`. -/
+  dual : Arg := .unset
+  /-- Convergence tolerance. Default: `0.0001`. -/
+  tol : Arg := .unset
+  /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
+  fitIntercept : Arg := .unset
+  /-- Read by scikit-learn's 'liblinear' solver only; with solver='lbfgs' it has no effect, as in scikit-learn. Default: `1`. -/
+  interceptScaling : Arg := .unset
+  /-- Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). One of: "balanced". Default: `none`. -/
+  classWeight : Arg := .unset
+  /-- Read by scikit-learn's 'sag', 'saga' and 'liblinear' solvers only; the 'lbfgs' fit draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- 'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError. One of: "lbfgs". Default: `"lbfgs"`. -/
+  solver : Arg := .unset
+  /-- Maximum number of solver iterations. Default: `100`. -/
+  maxIter : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; nothing is printed. Default: `0`. -/
+  verbose : Arg := .unset
+  /-- When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros. Default: `false`. -/
+  warmStart : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Default: `none`. -/
+  nJobs : Arg := .unset
+  /-- A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration. Default: `50`. -/
+  linesearchMaxIter : Arg := .unset
+  /-- The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("penalty", p.penalty), ("C", p.C), ("l1_ratio", p.l1Ratio), ("dual", p.dual), ("tol", p.tol), ("fit_intercept", p.fitIntercept), ("intercept_scaling", p.interceptScaling), ("class_weight", p.classWeight), ("random_state", p.randomState), ("solver", p.solver), ("max_iter", p.maxIter), ("verbose", p.verbose), ("warm_start", p.warmStart), ("n_jobs", p.nJobs), ("linesearch_max_iter", p.linesearchMaxIter), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
+
+mojolearn_new LogisticRegression "LogisticRegression"
+
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+def fit (m : LogisticRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 622 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+
+/-- The linear score of each row of `X`: X times coef_ transposed plus intercept_, float32. With two classes it is one value per row, the log-odds of classes_[1]; with more classes it has one column per class in the order of classes_, the largest for the predicted class. Raises NotFittedError before fit. -/
+def decisionFunction (m : LogisticRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 623 "decision_function" (Option.some X) Option.none Option.none kwargs
+
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+def predict (m : LogisticRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 624 "predict" (Option.some X) Option.none Option.none kwargs
+
+/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
+def predictProba (m : LogisticRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 625 "predict_proba" (Option.some X) Option.none Option.none kwargs
+
+/-- The logarithm of predict_proba; -inf where a probability is exactly 0. -/
+def predictLogProba (m : LogisticRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 626 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+
+/-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
+def score (m : LogisticRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 627 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+
+/-- Coefficients: one row for two classes, one row per class (in `classes_` order) for more. (Python's `coef_`, shape [t,d].) -/
+def coef_ (m : LogisticRegression) : IO Value := Runtime.attrDense m.model "coef_" 0
+
+/-- Intercepts; zeros when `fit_intercept` is False. (Python's `intercept_`, shape [t].) -/
+def intercept_ (m : LogisticRegression) : IO Value := Runtime.attrDense m.model "intercept_" 0
+
+/-- The number of solver iterations run. (Python's `n_iter_`, shape [1].) -/
+def nIter_ (m : LogisticRegression) : IO Value := Runtime.attrDense m.model "n_iter_" 3
+
+/-- The final value of the minimized objective. (Python's `objective_`, shape scalar.) -/
+def objective_ (m : LogisticRegression) : IO Value := Runtime.attr m.model "objective_"
+
+/-- The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments. (Python's `retcode_`, shape scalar.) -/
+def retcode_ (m : LogisticRegression) : IO Value := Runtime.attr m.model "retcode_"
+
+/-- The sorted class labels. (Python's `classes_`, shape [c].) -/
+def classes_ (m : LogisticRegression) : IO Value := Runtime.attr m.model "classes_"
+
+/-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : LogisticRegression) : IO Value := Runtime.attr m.model "n_features_in_"
+
+/-- Whether `fit` had to copy `X` to float32 C order. (Python's `input_copied_`, shape scalar.) -/
+def inputCopied_ (m : LogisticRegression) : IO Value := Runtime.attr m.model "input_copied_"
+
+mojolearn_common LogisticRegression "LogisticRegression"
+
+mojolearn_model_file LogisticRegression "LogisticRegression"
+
+end LogisticRegression
 
 end Mojolearn

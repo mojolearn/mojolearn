@@ -27400,6 +27400,142 @@ each marker now live. Nothing here was deleted or rewritten.
   new paths and lane names, so their references are re-recorded at the release (RECORD OWED).
 - Recoverable at: `df549841bd` (the branch base of lane/w530-t6). No patch: not an experiment.
 
+## PARALLEL HOLDER CLASSES deleted: `ParallelForestPredictor`, `ParallelQueries`, `ReferenceShardedNeighbors`, `DistributedIVFIndex`, `ParallelCausalLM` become `devices` (2026-12-20, lane w540-p4)
+
+- What they were: five public classes that were an existing estimator spread over several GPUs (their own docs: "the
+  answers are the estimator's own"), docs/plans/NO_DUPLICATES_2026-12-20.md row P4 and section 6 ("P4: merged into
+  devices=, keeping reusable state"):
+  - `ParallelForestPredictor(estimator, devices)` (module `parallel_ensemble`): a copy of a fitted RandomForest /
+    ExtraTrees whose `predict` / `predict_proba` ran its groves pool over the devices. Now the forest's own `devices`
+    (`RandomForestClassifier(..., inference_engine='parallel_groves', devices=(0, 1))`): its predict over several
+    devices runs a fitted copy made once per fit and device list and reused (parallel/parallel_devices_kept.mojo
+    `devices_forest_predict`; the twin cache's PAR_TWIN_POOLED).
+  - `ParallelQueries(estimator, devices, rows_per_shard).query(method)` (module `parallel_neighbors`): the query rows of
+    a fitted NearestNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity in blocks over the devices.
+    Now those estimators' `devices` and `rows_per_shard`; their own kneighbors, radius_neighbors, predict,
+    predict_proba and score_samples (`devices_neighbors_call`; each device's copy of the fit placed once per fit).
+  - `ReferenceShardedNeighbors(estimator, devices, reference_rows_per_shard, query_rows_per_shard)` (module
+    `parallel_neighbors_reference`): the fitted rows of a brute-force k-NN estimator split over the devices. Now the
+    three k-NN estimators' `reference_rows_per_shard` (and `rows_per_shard`) beside `devices` (THE REFERENCE BLOCKS of
+    parallel/parallel_devices_kept.mojo; each block placed once per fit). Its default even split
+    (`reference_rows_per_shard=None`) is `reference_rows_per_shard=ceil(n_samples / len(devices))` now: None means no
+    split.
+  - `DistributedIVFIndex.from_index(index, devices)` (module `parallel_ivf`): a fitted IVFIndex's stored rows cut into
+    parts on the devices. Now `IVFIndex(devices=...)`: its search prepares the parts at the first search after a fit and
+    reuses them (THE IVF PARTS: parallel/parallel_ivf_parts.mojo `ParIvfShards`, the twin cache's PAR_TWIN_IVF).
+  - `ParallelCausalLM(plan, weights, layer_devices=...)` and `ParallelCausalLM.load(path, layer_devices=...)` (module
+    `models.parallel_causal_lm`; NEW kind 9 of transformer/causal_member.mojo): one device index per layer. Now
+    `CausalLM(..., devices=...)` and `CausalLM.load(..., devices=...)` (kind 0; `_devices_of`, `_parallel_place`).
+  The PARALLEL member family (76) went with the four holders: core/schema/parallel.json, parallel/parallel_member.mojo,
+  parallel/member_route_rows_parallel.mojo, the attach seam (id 31), the late-bound entry and the digest's held-state
+  form; the number 76 is retired. No alias of any class or module is kept.
+- What a user loses, in words: the holders' diagnostic attributes (`last_shards_`, DistributedIVFIndex's
+  `_index_sha256` and its copies of the index's words `n_features_in_`, `n_neighbors`, `metric_code_`, `devices`, which
+  the IVFIndex answers itself); the placement of every multi-device call is the library's `device_plan_log`.
+  DistributedIVFIndex's `n_candidates_` is kept: IVFIndex's own `n_candidates_` answers its last search, over devices
+  too (the parts' counts merged per query; audit w540-p4a: `ann_member_set_candidates`). `kneighbors()` / `radius_neighbors()` with `X=None` over several devices is refused in
+  words (each fitted row leaving itself out is the member's X=None body over the whole fitted set; a row block would
+  need a second copy of that rule; ParallelQueries answered the fitted rows WITH themselves, another answer than the
+  estimator's own).
+- Saved files: none of the five classes could be saved (a holder was no model; ParallelCausalLM saved as the CausalLM it
+  was). A saved forest, neighbors estimator, KernelDensity or IVFIndex loads as itself with the settings it was saved
+  with, `devices` among them (resolved once when the loaded state is minted: core/member_devices.mojo).
+- Callers moved in the same change: the verify tests (G3: identity.forest-devices.predict,
+  identity.neighbors-devices.kneighbors, .radius, .reference-predict with its rider identity.psd-reference-proba,
+  identity.psd-queries-kde, identity.ivf-devices.search, identity.ivf-distributed; G10: the three psd-causal-lm tests
+  on CausalLM.load), the C cases (member_cases_conv_a, _conv_c, _method_outputs, _old_python; default_cases_listed),
+  the C smoke parts (smoke_p1c2.h, smoke_p3lm3c.h), the native checks (tests/native/ivf_devices_check.mojo, was
+  distributed_ivf_close_check.mojo; parity_a_tail4 case 22; cross_vendor_trainer_c_check case 4), the fault arms
+  (coverage-c-parallel-radius-self-short re-aimed at the radius rows' join, GPU column; p1c2-layer-device-shift at
+  `_devices_of`), the forms test, docs, the MATLAB and R generated files of the five classes.
+- Bits: the answers are the estimators' own (the same bodies, partitions and merges); the moved verify tests' digests
+  are keyed by their new lanes and forms, so their references are recorded again at the release (RECORD OWED).
+- Recoverable at: `d0395fab68` (the branch base of lane/w540-p4); the deletion is lane/w540-p4@2e19b39666. Restore patch
+  (audit w540-p4a; the code files only, the reverse of the lane's change, `git apply --check` clean onto
+  lane/w540-p4@2e19b39666; the orchestrator moves it to the patch store):
+  ~/mojolearn-evidence/w540-p4/PARALLEL_HOLDERS_AND_BYTE_TRAINER.patch. Inline markers: parallel/parallel_devices_kept.mojo,
+  training/cross_vendor_trainer_member.mojo, transformer/causal_member.mojo.
+
+## `ParallelByteLanguageModelTrainer` deleted: it is `LanguageModelTrainer(devices=...)` (2026-12-20, lane w540-p4)
+
+- What it was: the sixth class of NO_DUPLICATES row P4, `ParallelByteLanguageModelTrainer(state, devices=(0,),
+  logical_shards=1, pool_optimizer=None, schedule='replica')` and `.from_checkpoint(checkpoint, devices,
+  pool_optimizer, schedule)` (module `parallel_training`; CROSS_VENDOR kind 4 of training/cross_vendor_member.mojo,
+  core/schema/cross_vendor.json): a LanguageModelTrainer's state trained over several GPUs by the cooperative
+  replica / model-pool / offload sessions, the logical shards' gradients summed in a fixed order.
+- What replaced it: `LanguageModelTrainer(..., devices=[...], logical_shards=1, pool_optimizer=None,
+  schedule='replica')` and the same four keywords on `from_checkpoint`, `from_checkpoint_binary` and
+  `from_checkpoint_bytes` (core/schema/lm_byte.json; training/byte_lm_member.mojo module note THE DEVICES). The
+  training cell (training/cross_vendor_trainer_member.mojo `CrossTrainerCell`, unchanged: the same sessions, kernels,
+  schedules and ordered sum) is built ONCE from the trainer's own state at its construction (after load_parameters for
+  a parameters=None trainer; rebuilt by load_state_dict) and freed with the trainer. It is the meta unit's code, reached
+  through training/seam_byte_parallel.mojo (single library: the late entry BYTE_PARALLEL_LATE_KEY of
+  training/byte_parallel_entry.mojo, published by core/member_state_ops.mojo; split build: the meta unit's seam
+  SEAM_BYTE_PARALLEL); a Worker's `trainer` and `cross_vendor.state_hash(trainer=)` reach it through
+  training/seam_byte_lm_state.mojo `byte_lm_parallel_cell` (the lmbyte unit's seam SEAM_BYTE_LM_PARALLEL_CELL). No
+  module imports another unit's member. A trainer without devices pays one compare of its device count per call.
+- The mapping, method by method:
+  - `train_step(shards)` (rank-3 (logical_shards, batch, length + 1), answering per-shard `losses`,
+    `completed_steps`, `logical_shards`, `reduction`) is the base's `train_step(ids)`: ids (logical_shards * batch,
+    length + 1), shard k the rows [k * batch, (k + 1) * batch) (contiguous, in row order, equal sizes: the model's batch
+    fixes each shard, so the class had no shard-size control and no unequal shards to keep). It answers ONE loss, the
+    row-weighted mean of the shard losses in shard order with each product formed before the sum
+    (`_row_weighted_mean`); the per-shard losses are the attribute `shard_losses_` (an AttributeError in
+    scikit-learn's words without devices or before the first step). `reduction` ('ordered_sum') and
+    `logical_shards` leave the step's outputs (the ordered sum is the only reduction; `logical_shards` is a param).
+    `train_steps` steps the same way per slice.
+  - `train_step_from(batches, steps)`: kept, a devices-only method of LanguageModelTrainer; it answers `loss` (the
+    row-weighted mean) and `completed_steps` instead of `losses`, `logical_shards`, `reduction`.
+  - `state_dict(rank=0)` is the base's `state_dict()`: the one model's state (every replica holds it after a committed
+    step). The per-replica form `rank=` is DROPPED: no verify test, case or doc read a replica other than 0.
+  - `export_raw(rank=0, into=None)` is DROPPED: the per-replica arrays without the metadata or the finite checks; no
+    verify test, case or doc read it; `state_dict()` answers the same four arrays of the one model.
+  - `export_gradients(rank=0, into=None)` is the base's `export_gradients()`: the reduced gradient the last step
+    applied. The per-device form (`rank=`, `into=`) is DROPPED: no verify test or doc read it (so no `per_device=`).
+  - `checkpoint(path=None)` (the envelope {schema 'mojolearn.parallel-byte-lm.v1', logical_shards, reduction, state})
+    and `.from_checkpoint(checkpoint, ...)` are DROPPED: one checkpoint format, the base trainer's
+    (`export_checkpoint` / `save_checkpoint` / `export_checkpoint_binary` write the one model;
+    `LanguageModelTrainer.from_checkpoint(path, devices=..., logical_shards=...)` restores it onto devices; the shard
+    count is the restore's `logical_shards`, no longer read from the file).
+  - `set_lr`, `shard_gradient`, `apply_gradient`, `fold_reset`, `shard_gradient_fold`, `fold_add`, `fold_export`,
+    `optimizer_ownership`, `model_ownership`: kept, devices-only methods of LanguageModelTrainer (refused in words
+    without devices); `close()` is the base's and also closes the devices' session.
+  - Attributes: `step_` is the base's (the cell's committed step with devices); `devices`, `logical_shards`,
+    `pool_optimizer` are the constructor's params (the attribute `pool_optimizer` answered the value RESOLVED at
+    construction, True for 'replica' when None was given; the param answers what was given: the resolved value is
+    DROPPED, no test or doc read it); `has_device_fold` is DROPPED (True exactly for schedule 'replica', which the
+    param says; no test or doc read it); the digest's private blocks `_parameters`, `_m`, `_v`, `_flags`, `_lr` are
+    DROPPED for the trainer (LanguageModelTrainer's own `digest_` / `training_digest_` read the model the devices
+    trained); a Worker's digest keeps them, through its trainer's cell.
+  - Every other method of the base (evaluate, logits, next_bytes, loss_bits, parameters_sha256, parameters_,
+    run_metadata, attention_stage_report, the digests, the checkpoints) runs on the trainer's own state after it takes
+    the cell's committed state (`_parallel_sync`, once per committed step or rate change).
+  - New refusals in words: logical_shards / pool_optimizer / schedule other than their defaults without devices;
+    resident=False or step_result='full' with devices.
+- Mixed vendors: unchanged (the cell's code is used as it is; the Worker's protocol and folds are untouched).
+- Removed with it: CROSS_VENDOR kind 4 (`_trainer_new`, the PT_W_* words, the kind's exports, mint, free and query
+  dispatch), the cell's `_export_into`, `_put_state_arrays`, `_step_result`, `cross_trainer_checkpoint_text`,
+  `cross_trainer_from_checkpoint`, `cross_trainer_scalars`, the queries 40, 42, 43, 45 and 54, the schema rows of
+  both names in cross_vendor.json, the `parallel_training` layout entry, the MATLAB class file and the two R pages.
+  The number 4 of the CrossVendor kinds is retired. No alias.
+- Callers moved in the same change: the verify tests (G9: identity.api.LanguageModelTrainer.devices.pool_optimizer.
+  refused and .split_step.refused, were identity.api.ParallelByteLanguageModelTrainer.*; G10: the five
+  identity.psd-byte-lm* tests, and the class's own conformance test as identity.lm-trainer-devices.state-dict; new
+  identity.lm-trainer-devices.two-shard-loss judging the row-weighted mean; G18 cross_vendor.state_hash.trainer-replica;
+  G21 property.psd-byte-lm-corpus.from / .ids; cover2 identity.cover2.psd-byte-lm.from-checkpoint), the Worker's
+  loopback conformance test, the C cases (conv_b p1c2_trainer_part_cpu / _gpu / p1c2_worker_part; old_python
+  py_parallel_byte_*), tools/par_lm_xvendor.py, tools/ops/fast_smoke.py, tools/tests/test_multi_driver_table.py,
+  core/verify_devices.mojo, docs (SUPPORT_MATRIX, docs/multi_gpu/README.md, docs-site/api_exclude.txt).
+- Bits: the steps, exports and shard losses are the cell's own (the same sessions and kernels); the verify tests' ids
+  are now rank-2 X and their outputs the base's (train_step's one loss; state_dict as before), so their references are
+  recorded again at the release (RECORD OWED). Digests judged: 12 before (11 tests and the class's conformance test),
+  13 after (the same 12 moved, plus the two-shard loss test).
+- Recoverable at: `d0395fab68` (the branch base of lane/w540-p4); the deletion is lane/w540-p4@2e19b39666. Restore patch
+  (audit w540-p4a; the code files only, the reverse of the lane's change, `git apply --check` clean onto
+  lane/w540-p4@2e19b39666; the orchestrator moves it to the patch store):
+  ~/mojolearn-evidence/w540-p4/PARALLEL_HOLDERS_AND_BYTE_TRAINER.patch. Inline markers: parallel/parallel_devices_kept.mojo,
+  training/cross_vendor_trainer_member.mojo, transformer/causal_member.mojo.
+
 ## PUBLIC PATH moved to SciPy's module: connected_components (2026-12-20, lane w530-t7)
 
 - What it was: the top-level `mojolearn.connected_components(A, directed, connection, return_labels)`. It now lives
@@ -27414,3 +27550,37 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move. The verify lane is renamed with the path (function:sparse.csgraph.connected_components): RECORD
   OWED for that name at the next record.
 - Recoverable at: `7c3ddd6e0a` (the branch base of lane/w530-t7). No patch: not an experiment.
+
+## PUBLIC PATHS moved to SciPy's module: the statistics tests, rankdata and ks_2samp (2026-12-22, lane w530-t14)
+
+- What they were: the top-level `mojolearn.mannwhitneyu`, `ranksums`, `wilcoxon`, `ttest_ind`, `ttest_rel`,
+  `ttest_1samp`, `ttest_confidence_interval`, `false_discovery_control`, `multipletests` (core/schema/functions/
+  stats.json, module ""), `rankdata` (functions/prep.json) and `ks_2samp` (functions/scorecard.json). They now live only
+  in `mojolearn.stats` (`stats.mannwhitneyu`, ..., `stats.rankdata`, `stats.ks_2samp`), where a SciPy user imports
+  them; functions/stats.json's module is `stats` and the two rows moved into it. Every language package follows (the C
+  path strings become `stats.<name>`); every caller in the repository moved (the conformance and member cases, the
+  verify tests, renamed `identity.fn-stats-rankdata`, `identity.fn-stats-ks-2samp` and `identity.cover2.stats-*`, the
+  native checks, the stub forms test, the oracle generators, the bench lanes, measurement coverage, the docs). No
+  alias.
+- Why: decision D.0 item 2 of the expose audit (~/mojolearn-evidence/briefs-20261220b/_decisions_expose_sklearn.md,
+  AGENTS.md "No duplicates" and "Parameters are what people expect"): one public name per operation, in its
+  reference's module.
+- Same entries and operations (mojolearn.stats.functions.v1 0-7, mojolearn.stats.t_ci.v1 0,
+  mojolearn.preprocessing.functions.v1 6, mojolearn.preprocessing.scorecard.functions.v1 7).
+- Bits: none move in these functions (the same entries and kernels); their verify tests are keyed by the new paths
+  and lane names: RECORD OWED for those names at the next record.
+- Recoverable at: `c3005f0e24` (the branch base of lane/w530-t14). No patch: not an experiment.
+
+## PUBLIC PATHS moved to SciPy's module: Sobol and Halton to stats.qmc (2026-12-22, lane w530-t14 audit)
+
+- What they were: `mojolearn.randstreams.Sobol` and `mojolearn.randstreams.Halton` (core/schema/layout/
+  public_modules.json listed both under the submodule `randstreams`). They are now exported from `mojolearn.stats.qmc`
+  (core/schema/randstream.json "modules": ["stats.qmc"]), where a SciPy user imports `scipy.stats.qmc.Sobol`; the
+  layout rows went, so `randstreams` exports `RandomStream` only. The classes, their entries and their verify tests are
+  unchanged (the classes stay at the top level like every class: the top-level listing of classes is question 1 of
+  docs/plans/NO_DUPLICATES_2026-12-20.md, Andrew's).
+- Why: decision D.0 item 2 of the expose audit (~/mojolearn-evidence/briefs-20261220b/_decisions_expose_sklearn.md:
+  "`Sobol` / `Halton` into `stats.qmc`"), left by task T18 and done here; AGENTS.md "No duplicates" (one home per
+  name, the reference's module).
+- Bits: none move (the same kernels). Recoverable at: `c3005f0e24` (the branch base of lane/w530-t14). No patch: not an
+  experiment.

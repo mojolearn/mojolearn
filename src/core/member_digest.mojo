@@ -109,7 +109,6 @@ from core.member_schema_types import (
 # rt4r2-rest (2026-12-08): held states, the supplied imputation steps, the batched Bagging forest, the grid and the
 # named "ignored" values (`_held_states`, `_iterimp_steps`, `_meta_nested`, `_settings`)
 from core.member_abi import MEMBER_BLOCK_SCALARS
-from core.member_families import MEMBER_FAMILY_PARALLEL
 from core.member_state_table import member_state_find_held
 from core.member_schema_types import SCHEMA_IGNORED, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_CALLABLE
 from core.member_lent import lent_len, lent_f64_ptr
@@ -968,12 +967,9 @@ def _held_states(plan: MemberPlan, e: SchemaEstimator, record: MemberSchemaRecor
        own fitted copy of its model, core/member_host_params.mojo `_nested_clones`; a conformal class's copy; three
        for ConformalizedQuantileRegressor), read from `record.words` (the NEW words: the clone's, never the caller's
        handle the record's value names). Before, an explainer's digest hashed no word of the model it explains.
-    2. the PARALLEL holders that query a HELD estimator live (ParallelQueries, kind 2; ReferenceShardedNeighbors, kind
-       3: core/parallel_member.mojo module note): the `estimator` value's handle, the state their answers read.
-       ParallelForestPredictor (1) hashes its own copy's trees and DistributedIVFIndex (4) its shards' SHA-256
-       (attributes). Before, their digests hashed no fitted row of the estimator.
+    (Lane w540-p4: the second form, the PARALLEL holders that queried a HELD estimator by its `estimator` value, is gone
+    with those classes, NO_DUPLICATES P4: an estimator with `devices` is digested as itself, its fit's own blocks.)
     One pass over the params (tens); one digest per held state; never on a fit or a call."""
-    var by_value = plan.family == MEMBER_FAMILY_PARALLEL and (e.kind == 2 or e.kind == 3)
     for i in range(len(e.params)):  # small-loop(the estimator's params, once per digest)
         ref p = e.params[i]
         if p.reads != SCHEMA_ESTIMATOR:
@@ -987,11 +983,6 @@ def _held_states(plan: MemberPlan, e: SchemaEstimator, record: MemberSchemaRecor
             for j in range(span):  # small-loop(at most three words)
                 if p.index + j < len(record.words):
                     handles.append(Int(bitcast[DType.int64](record.words[p.index + j])))
-        elif by_value:
-            for k in range(len(record.keys)):  # small-loop(the state's named values)
-                if record.keys[k] == p.name and record.values[k].kind == SCHEMA_VALUE_ESTIMATOR:
-                    for j in range(len(record.values[k].handles)):  # small-loop(one value's handle)
-                        handles.append(Int(record.values[k].handles[j]))
         for j in range(len(handles)):  # driver-loop: over one param's held states (one, or three)
             if handles[j] <= 0:
                 continue

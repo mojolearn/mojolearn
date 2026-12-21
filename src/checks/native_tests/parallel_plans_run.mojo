@@ -15,7 +15,7 @@ C library's smokes (capi/tests/function_smoke.c replaying
 capi/tests/function_estimator_cases_p1a.json / _p1b.json: each driver against the
 plain one-device estimator; capi/tests/smoke_p1b.h, smoke_p1c2.h) and the
 member cases py_distributed_ivf_* of capi/tests/member_cases_old_python.json
-(DistributedIVFIndex against the plain IVF index, GPU columns; the old
+(the retired distributed IVF holder against the plain IVF index, GPU columns; the old
 installed-wheel tests, bindings/mojolearn/tests/test_parallel_public_drivers.py
 and siblings, went with the old package; last held at 838ad63a2e).
 

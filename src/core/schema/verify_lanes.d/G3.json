@@ -162,12 +162,36 @@
      "estimator": "SVR", "construct": {"C": 1.0, "kernel": "rbf", "gamma": "scale", "max_iter": 64}, "fixture": "shared",
      "call": {"method": "predict", "input": "x"}},
 
-    {"lane": "identity.ivf-distributed", "old_case": "tools/identity_lanes/coverage.py:ivf-distributed", "profile": "identity",
-     "note": "DistributedIVFIndex.from_index over a fitted euclidean IVFIndex (the existing lane's index is sqeuclidean): the shard plan, the merge back to global ids and the root once after the merge (ivf_finalize). GPU columns only (IVFIndex.fit).",
-     "estimator": "DistributedIVFIndex.from_index",
-     "make": [{"estimator": "IVFIndex", "construct": {"n_lists": 2, "n_probes": 2, "n_neighbors": 3, "metric": "euclidean"}, "fit": true}],
-     "refs": {"index": 0}, "construct": {"devices": [0]}, "fit": false, "gpu_only": true,
+    {"lane": "identity.ivf-devices.search", "old_case": "core/schema/parallel.json the retired distributed IVF holder.from_index conformance_verify (lane p1b2), the lane named the retired distributed IVF holder.from_index", "profile": "identity",
+     "note": "lane w540-p4 (NO_DUPLICATES P4): IVFIndex(n_lists 2, n_probes 2, n_neighbors 3, devices [0]) fitted on the shared fixture, then search of its rows. Was the retired distributed IVF holder.from_index(index, devices=(0,)).search, which split the fitted index over its devices; now the index's own devices. One device is the ordinary search (core/member_devices.mojo: one device binds no plan); the core verify's multi-driver check runs it again with two ranks on the lane's one GPU, where the index's parts are cut, prepared once and searched together (parallel/parallel_devices_kept.mojo THE IVF PARTS), and requires this digest. GPU columns only (IVFIndex.fit builds on a GPU).",
+     "estimator": "IVFIndex", "construct": {"n_lists": 2, "n_probes": 2, "n_neighbors": 3, "devices": [0]}, "fixture": "shared", "gpu_only": true,
      "call": {"method": "search", "input": "x"}},
+
+    {"lane": "identity.ivf-distributed", "old_case": "tools/identity_lanes/coverage.py:ivf-distributed", "profile": "identity",
+     "note": "lane w540-p4 (NO_DUPLICATES P4): IVFIndex(metric euclidean, devices [0]) (the lane above's index is sqeuclidean): its search over the devices is the parts' plan, the merge back to global ids and the root once after the merge (ivf_finalize), run with two ranks by the multi-driver check. Was the retired distributed IVF holder.from_index over a fitted euclidean IVFIndex. GPU columns only (IVFIndex.fit).",
+     "estimator": "IVFIndex", "construct": {"n_lists": 2, "n_probes": 2, "n_neighbors": 3, "metric": "euclidean", "devices": [0]}, "fixture": "shared", "gpu_only": true,
+     "call": {"method": "search", "input": "x"}},
+
+    {"lane": "identity.forest-devices.predict", "old_case": "core/schema/parallel.json the retired forest predictor holder conformance_verify (lane p1b2), the lane named the retired forest predictor holder", "profile": "identity",
+     "note": "lane w540-p4 (NO_DUPLICATES P4): RandomForestClassifier(n_estimators 4, random_state 0, inference_engine 'parallel_groves', devices [0]) fitted on the shared fixture, then predict of its rows. Was the retired forest predictor holder(fitted forest, devices=(0,)).predict; now the forest's own devices. One device is the ordinary fit and predict; the multi-driver check runs it again with two ranks, where the fit grows tree ranges per rank and predict deals the groves of the forest's copy for that device list to both ranks (parallel/parallel_devices_kept.mojo `devices_forest_predict`), and requires this digest. Every column (the CPU library's groves engine answers it; the old lane was GPU only because the holder's driver had no CPU form).",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "random_state": 0, "inference_engine": "parallel_groves", "devices": [0]}, "fixture": "shared",
+     "call": {"method": "predict", "input": "x"}},
+
+    {"lane": "identity.neighbors-devices.kneighbors", "old_case": "core/schema/parallel.json the retired parallel query holder conformance_verify (lane p1b2), the lane named the retired parallel query holder", "profile": "identity",
+     "note": "lane w540-p4 (NO_DUPLICATES P4): NearestNeighbors(n_neighbors 2, devices [0], rows_per_shard 5) fitted on the shared fixture, then kneighbors of its rows. Was the retired parallel query holder(fitted NearestNeighbors, devices=(0,), rows_per_shard=5).query(method='kneighbors'); now the estimator's own devices. The multi-driver check runs it with two ranks: three row blocks of five query rows, each answered by its rank's copy of the fit (placed once per fit), and requires this digest.",
+     "estimator": "NearestNeighbors", "construct": {"n_neighbors": 2, "devices": [0], "rows_per_shard": 5}, "fixture": "shared",
+     "call": {"method": "kneighbors", "input": "x"}},
+
+    {"lane": "identity.neighbors-devices.radius", "old_case": "core/schema/verify_lanes.json the retired parallel query holder.radius_self (lane coverage, parity-large-a G02)", "profile": "identity",
+     "note": "lane w540-p4 (NO_DUPLICATES P4): NearestNeighbors(radius 1.0, devices [0], rows_per_shard 5) fitted on the shared fixture, then radius_neighbors of its rows as an explicit X (no row leaves itself out). Was the retired parallel query holder.query(X=None, method='radius_neighbors', radius=1.0), which queried the fitted rows as an explicit X; the estimator's own radius_neighbors() with X=None leaves each row out, which row blocks cannot do, so with devices it is refused and the lane gives X. The multi-driver check runs it with two ranks: each block's CSR rows joined in input order (parallel/parallel_devices_kept.mojo `_radius`).",
+     "estimator": "NearestNeighbors", "construct": {"radius": 1.0, "devices": [0], "rows_per_shard": 5}, "fixture": "shared",
+     "call": {"method": "radius_neighbors", "input": "x"}},
+
+    {"lane": "identity.neighbors-devices.reference-predict", "old_case": "core/schema/parallel.json the retired reference-sharded k-NN holder conformance_verify (lane p1b2), the lane named the retired reference-sharded k-NN holder", "profile": "identity",
+     "note": "lane w540-p4 (NO_DUPLICATES P4): KNeighborsClassifier(n_neighbors 3, algorithm 'brute', devices [0], reference_rows_per_shard 5, rows_per_shard 4) fitted on the shared fixture, then predict of its rows. Was the retired reference-sharded k-NN holder(fitted classifier, devices=(0,), reference_rows_per_shard=5, query_rows_per_shard=4).predict; now the classifier's own devices. The multi-driver check runs it with two ranks: three reference blocks of the 12 fixture rows, each held only by its rank (placed once per fit), the blocks' candidates merged per query row and voted, and requires this digest. ONE FIT, TWO DIGESTS: its rider identity.psd-reference-proba is predict_proba of the same fit.",
+     "estimator": "KNeighborsClassifier", "construct": {"n_neighbors": 3, "algorithm": "brute", "devices": [0], "reference_rows_per_shard": 5, "rows_per_shard": 4}, "fixture": "shared",
+     "call": {"method": "predict", "input": "x"},
+     "digests": [{"lane": "identity.psd-reference-proba", "old_case": "tools/identity_lanes/parallel_single.py:psd-reference-proba", "note": "predict_proba of the owner's fit (the reference blocks of five rows, query blocks of four, the blocks' candidates merged); was the retired reference-sharded k-NN holder.predict_proba, its own lane.", "call": {"method": "predict_proba", "input": "x"}}]},
 
     {"lane": "identity.x-ols-square.square", "old_case": "tools/identity_lanes/coverage.py:x-ols-square", "profile": "identity",
      "note": "LinearRegression on the square fixture (3 rows, 3 features): TSQR needs one row more than columns, so the fit takes the eigen least squares (lstsq_eig).",
@@ -216,16 +240,9 @@
      "estimator": "Lasso", "construct": {"alpha": 0.01, "max_iter": 64}, "fixture": "fields"},
 
     {"lane": "identity.psd-queries-kde", "old_case": "tools/identity_lanes/parallel_single.py:psd-queries-kde", "profile": "identity",
-     "note": "ParallelQueries over a fitted KernelDensity(bandwidth 0.7), rows_per_shard 5 on device 0: query(method='score_samples') over three row blocks (the existing ParallelQueries lane is a NearestNeighbors kneighbors).",
-     "estimator": "ParallelQueries", "make": [{"estimator": "KernelDensity", "construct": {"bandwidth": 0.7}, "fit": true}], "refs": {"estimator": 0},
-     "construct": {"devices": [0], "rows_per_shard": 5}, "fit": false,
-     "call": {"method": "query", "input": "x", "keywords": {"method": "score_samples"}}},
-
-    {"lane": "identity.psd-reference-proba", "old_case": "tools/identity_lanes/parallel_single.py:psd-reference-proba", "profile": "identity",
-     "note": "ReferenceShardedNeighbors.predict_proba (the existing lane calls predict): the reference in blocks of 5, queries in blocks of 4, the blocks' candidates merged.",
-     "estimator": "ReferenceShardedNeighbors", "make": [{"estimator": "KNeighborsClassifier", "construct": {"n_neighbors": 3, "algorithm": "brute"}, "fit": true}], "refs": {"estimator": 0},
-     "construct": {"devices": [0], "reference_rows_per_shard": 5, "query_rows_per_shard": 4}, "fit": false,
-     "call": {"method": "predict_proba", "input": "x"}},
+     "note": "lane w540-p4 (NO_DUPLICATES P4): KernelDensity(bandwidth 0.7, devices [0], rows_per_shard 5) fitted on the shared fixture, then score_samples of its rows. Was the retired parallel query holder over a fitted KernelDensity with query(method='score_samples'); now the estimator's own devices. The multi-driver check runs it with two ranks: three row blocks, each answered by its rank's copy of the fit.",
+     "estimator": "KernelDensity", "construct": {"bandwidth": 0.7, "devices": [0], "rows_per_shard": 5}, "fixture": "shared",
+     "call": {"method": "score_samples", "input": "x"}},
 
     {"lane": "identity.numeric-profile-parts", "old_case": "tools/identity_lanes/numeric_profile_parts.py:numeric-profile-parts", "profile": "identity",
      "note": "TransformerBlock under numeric_profile 'fixed15_v1' (the existing lane runs the float32 default): the 15-bit fixed-point projections of the block, forward on the sequence_d8 fixture. The CausalLM cases of the old lane need a checkpoint directory (PROPERTY in the map).",

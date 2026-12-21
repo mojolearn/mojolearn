@@ -2,15 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE HUGGING FACE MODEL FAMILY (72, LM_CAUSAL) AS A MEMBER (lane LM3, 2026-12-07; completed by lane lm3b the same
-day; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7, 3, 8, 10, 14 row LM3): every class of `mojolearn.models` but
-ParallelCausalLM (lane p1c's) as states of the C library made by name (core/schema/lm_causal.json), with no Python
-object and no table a Python image publishes.
+day; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7, 3, 8, 10, 14 row LM3): every class of `mojolearn.models` as states of
+the C library made by name (core/schema/lm_causal.json), with no Python object and no table a Python image publishes.
 
 THE KINDS (NEW word 0, the schema's "fixed"; NEW word 1 tells a named constructor from the class):
-  0 CausalLM            `CausalLM(plan, weights, *, weight_format, max_positions, device, numeric_profile)` (word 1 =
-                        0: the plan a ModelPlan state; the weights arrive by `load_state_dict`, which the C construction
-                        runs right after NEW ("construct_with"), as NN3's blocks take theirs) and `CausalLM.load(path,
-                        ...)` (word 1 = 1: config.json planned, the checkpoint read): transformer/causal_lm_core.mojo
+  0 CausalLM            `CausalLM(plan, weights, *, weight_format, max_positions, device, numeric_profile, devices)`
+                        (word 1 = 0: the plan a ModelPlan state; the weights arrive by `load_state_dict`, which the C
+                        construction runs right after NEW ("construct_with"), as NN3's blocks take theirs) and
+                        `CausalLM.load(path, ...)` (word 1 = 1: config.json planned, the checkpoint read):
+                        transformer/causal_lm_core.mojo. `devices` (one device index per layer, lane w540-p4,
+                        NO_DUPLICATES P4) places the model's layers on those devices (`_parallel_place`); it replaced
+                        the class the retired layer-placed causal LM class (kind 9, lane P1c2, whose `layer_devices` it is)
   1 CausalLMState       made by CausalLM.allocate_state; its direct constructor holds Python block state objects and is
                         refused in words naming allocate_state
   2 GenerationStream    made by CausalLM.stream / stream_text / resume_generation
@@ -81,7 +83,7 @@ from core.member_state_entry import member_state_at
 from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu-audit: CausalLM(device='cpu') forwarded
-from parallel.parallel_causal_native_run import causal_route_plan, causal_layer_map_admit, causal_weight_format_admit
+from parallel.parallel_causal_native_run import causal_route_plan, causal_layer_map_admit
 from mamba.nn_block_member import NNB_TRANSFORMER
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.native_descriptor_abi import NativeDescriptorError
@@ -140,7 +142,9 @@ comptime LM_CAUSAL_KIND_TOKENIZER = 5
 comptime LM_CAUSAL_KIND_HFCONFIG = 6
 comptime LM_CAUSAL_KIND_PLAN = 7
 comptime LM_CAUSAL_KIND_TENSOR_INFO = 8
-comptime LM_CAUSAL_KIND_PARALLEL = 9
+# 9 is retired (lane w540-p4, NO_DUPLICATES P4): it was the retired layer-placed causal LM class, now CausalLM's `devices` (kind 0)
+# TOMBSTONE: ParallelCausalLM (NO_DUPLICATES P4: merged into CausalLM(devices=)) deleted 2026-12-20 by lane/w540-p4@2e19b39666; code recoverable at d0395fab68.
+# Restore: git apply ~/mojolearn-evidence/w540-p4/PARALLEL_HOLDERS_AND_BYTE_TRAINER.patch onto lane/w540-p4@2e19b39666 (the orchestrator moves it to the patch store); record in docs/TOMBSTONES.md.
 
 #: the reader methods (Checkpoint and SafetensorsFile: the same queries)
 comptime LM_Q_NAMES = 0
@@ -244,7 +248,7 @@ def lm_causal_kind_name(kind: Int) -> String:
         return String("ModelPlan")
     if kind == LM_CAUSAL_KIND_TENSOR_INFO:
         return String("TensorInfo")
-    return String("ParallelCausalLM")
+    return String("models kind ") + String(kind)
 
 
 # ---------------------------------------------------------------- the state store
@@ -281,7 +285,7 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     var view_bytes: List[UInt8]
     var view_ints: List[Int64]
     var view_floats: List[Float64]
-    # lane P1c2: a ParallelCausalLM (NEW kind 9, served as kind 0): one owner device per layer
+    # a CausalLM with `devices` (lane w540-p4; was lane P1c2's the retired layer-placed causal LM class, NEW kind 9): one owner device per layer
     var layer_devices: List[Int]
     var parallel: Bool
     # lane old-python-core r2 F9: the speed warnings this model's construction raised (core/numeric_profile_table.mojo
@@ -765,20 +769,32 @@ def _load_profile_admit(mut slot: LmCausalSlot) raises:
         slot.pending_profile = np_canonical(slot.pending_profile, String("numeric_profile"))
 
 
-def _layer_devices(v: SchemaValue) raises -> List[Int]:
-    """`layer_devices`: one exact device index per layer (the door's tuple copy; the count is admitted against the
-    model's layers once it is built)."""
+def _devices_of(v: SchemaValue, mut slot: LmCausalSlot) raises:
+    """CausalLM's `devices` (lane w540-p4, NO_DUPLICATES P4; was the retired layer-placed causal LM class's `layer_devices`): None places
+    nothing (one device, the ordinary model: nothing kept, `slot.parallel` False); a list is one exact device index per
+    layer (the count is admitted against the model's layers once it is built, `_parallel_place`), checked against this
+    library's vendor (`causal_route_plan`: Apple every index 0) and kept for the placement. Once per construction.
+    ONE DEVICE (audit w540-p4a, item 5): a list of every index 0 still places (the placed route: layer by layer, no
+    resident decode), unlike the estimators' `devices`, where [0] is the ordinary path (core/member_devices.mojo
+    `_one_device`): a layer list is the placement itself, which verify judges on one GPU against the plain model
+    because the multi-driver check cannot give it ranks (core/verify_devices.mojo row 5); None is the ordinary model."""
+    if v.kind == SCHEMA_VALUE_NONE:
+        return
     var out = List[Int]()
     if v.kind != SCHEMA_VALUE_NUMBERS:
-        raise Error("layer_devices requires one nonnegative device index per layer")
+        # (audit w540-p4a: a value of another kind is the schema's kind_texts TypeError, core/schema/lm_causal.json;
+        # the lane raised ValueError here while the schema rows said TypeError)
+        raise Error("TypeError: devices requires one nonnegative device index per layer")
     var n = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
     for i in range(n):  # small-loop(one index per layer, once per construction)
         var value = Float64(v.exact[i]) if len(v.exact) > 0 else v.numbers[i]
         if Float64(Int(value)) != value or value < 0:
-            raise Error("layer_devices requires one nonnegative device index per layer")
+            raise Error("ValueError: devices requires one nonnegative device index per layer")
         out.append(Int(value))
     causal_layer_map_admit(out, -1)
-    return out^
+    _ = causal_route_plan(_vendor_text(), out)
+    slot.layer_devices = out^
+    slot.parallel = True
 
 
 def _vendor_text() -> String:
@@ -795,7 +811,8 @@ def _vendor_text() -> String:
 
 
 def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
-    """ParallelCausalLM's layer owners (lane P1c2): the map admitted against the built model, then each layer's block
+    """CausalLM's `devices`, the layer owners (lane P1c2's the retired layer-placed causal LM class; its `devices` since lane w540-p4): the map
+    admitted against the built model, then each layer's block
     session opens on its owner device (a GPU library: mamba/nn_block_member.mojo `NNBlockSlot.device`, read once at
     the session's open; every session keeps its device's context for its life). The embedding runs on the first
     owner's process context and the norm and head with it, as the door's primitives on the first / last owner; the
@@ -819,7 +836,7 @@ def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
         else:
             for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
                 m.layers[i].device = devices[i]
-    # lane causal-routes: a ParallelCausalLM is placed; its route resolved again (the door's parallel route comes first:
+    # lane causal-routes: a model with devices is placed; its route resolved again (the door's parallel route comes first:
     # never the resident program, which opens every layer on the process device)
     causal_core_place(m)
 
@@ -1012,6 +1029,8 @@ def _new(call: _CallPtr) raises:
             # and the device refused before any path is read; config.json planned; the checkpoint read; the model built
             var path = v.text(0, "path")
             _model_options(v, 1, slot)
+            if v.count > 5:
+                _devices_of(v.at(5), slot)  # lane w540-p4: CausalLM.load(path, ..., devices) (was the retired layer-placed causal LM class.load)
             _load_profile_admit(slot)
             if path.byte_length() == 0 or not isdir(path):
                 raise Error("FileNotFoundError: CausalLM.load requires a checkpoint directory")
@@ -1022,65 +1041,21 @@ def _new(call: _CallPtr) raises:
             var m = causal_core_load(path, slot.pending_format, slot.pending_positions_given, slot.pending_positions,
                                      slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text,
                                      slot.pending_mask)
+            if slot.parallel:
+                # the layers placed on their devices once, before the model is kept (one process, one context per
+                # device: lane P1c2's form of the retired layer-placed causal LM class.load, spec Q5's recommendation)
+                _parallel_place(m, slot.layer_devices)
             slot.config_text = plan_text
             _speed_notices(slot, m.profile)
             slot.heap = _heap_model(m^)
         else:
-            # CausalLM(plan, weights, ...): the plan's JSON kept; the model is built by load_state_dict (construct_with)
+            # CausalLM(plan, weights, ...): the plan's JSON kept; the model is built by load_state_dict (construct_with),
+            # which places its layers on `devices` when they are given (`load_state_dict`'s `_parallel_place`)
             var plan_slot = v.state_of(0, LM_CAUSAL_KIND_PLAN, String("plan"))
             slot.config_text = plan_slot[].config_text
             _model_options(v, 1, slot)
-    elif kind == LM_CAUSAL_KIND_PARALLEL:
-        # lane P1c2: ParallelCausalLM.load(path, *, layer_devices, weight_format, max_positions, numeric_profile) and
-        # ParallelCausalLM(plan, weights, *, layer_devices, **kwargs): a CausalLM (the same core model and every
-        # method of kind 0: canonical arithmetic) whose layers are owned by devices (`_parallel_place`); the Python
-        # worker processes become one process with one context per device (spec Q5, the recommendation taken)
-        slot.layer_devices = _layer_devices(v.at(1))
-        var format = v.at(2)
-        if format.kind != SCHEMA_VALUE_TEXT:
-            raise Error("TypeError: CausalLM weight format and device require ordinary strings")
-        causal_weight_format_admit(format.text)
-        slot.pending_format = format.text
-        slot.pending_positions_given = v.given(3)
-        if slot.pending_positions_given:
-            slot.pending_positions = v.int(3, "CausalLM maximum positions require a native scalar")
-        var prof = v.at(4)
-        slot.pending_profile_given = prof.kind != SCHEMA_VALUE_NONE
-        slot.pending_mask = -1
-        if slot.pending_profile_given:
-            if prof.kind == SCHEMA_VALUE_DICT:
-                # parity-main G13: origin/main's ParallelCausalLM.load took CausalLM's per-part dict
-                # (python/mojolearn/models/parallel_causal_lm.py:106-116); the one reader, as `_model_options`
-                var spec = np_spec_from_value(prof, String("numeric_profile"), NP_FAMILY_TRANSFORMER)
-                slot.pending_profile = spec.canonical.copy()
-                if spec.is_dict:
-                    slot.pending_mask = spec.mask
-            elif prof.kind != SCHEMA_VALUE_TEXT:
-                raise Error("TypeError: numeric_profile must be a profile name")
-            else:
-                slot.pending_profile = prof.text
-        _ = causal_route_plan(_vendor_text(), slot.layer_devices)
-        slot.kind = LM_CAUSAL_KIND_CAUSAL_LM  # every CausalLM method serves it (module note of lane P1c2's kind 9)
-        slot.parallel = True
-        if named == 1:
-            var path = v.text(0, "path")
-            _load_profile_admit(slot)
-            if path.byte_length() == 0 or not isdir(path):
-                raise Error("FileNotFoundError: CausalLM.load requires a checkpoint directory")
-            var config_path = _strip(path) + "/config.json"
-            if not isfile(config_path):
-                raise Error("FileNotFoundError: config.json does not exist")
-            var plan_text = _plan_text_of_config(_read_text(config_path))
-            var m = causal_core_load(path, slot.pending_format, slot.pending_positions_given, slot.pending_positions,
-                                     slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text,
-                                     slot.pending_mask)
-            _parallel_place(m, slot.layer_devices)
-            slot.config_text = plan_text
-            _speed_notices(slot, m.profile)
-            slot.heap = _heap_model(m^)
-        else:
-            var plan_slot = v.state_of(0, LM_CAUSAL_KIND_PLAN, String("plan"))
-            slot.config_text = plan_slot[].config_text
+            if v.count > 5:
+                _devices_of(v.at(5), slot)  # lane w540-p4: CausalLM(plan, weights, ..., devices)
     elif kind == LM_CAUSAL_KIND_TOKENIZER:
         if named == 1:
             # Tokenizer.from_pretrained(path, *, device)
@@ -1122,7 +1097,7 @@ def _new(call: _CallPtr) raises:
         raise Error("NotImplementedError: mojolearn core C API: models." + lm_causal_kind_name(kind)
                     + " is not available through the C functions yet")
     call[].state = _mint(slot^)
-    if kind == LM_CAUSAL_KIND_CAUSAL_LM or kind == LM_CAUSAL_KIND_PARALLEL:
+    if kind == LM_CAUSAL_KIND_CAUSAL_LM:
         var made = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
         if made[].heap != 0:
             _ModelPtr(unsafe_from_address=made[].heap)[].model_id = call[].state
@@ -1637,7 +1612,7 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
         old.unsafe_write(m^)
     else:
         if slot[].parallel:
-            _parallel_place(m, slot[].layer_devices)  # lane P1c2: ParallelCausalLM(plan, weights, layer_devices=...)
+            _parallel_place(m, slot[].layer_devices)  # CausalLM(plan, weights, devices=...) (lane w540-p4)
         _speed_notices(slot[], m.profile)  # lane old-python-core r2 F9: CausalLM(plan, weights)'s construction
         slot[].heap = _heap_model(m^)
 
@@ -1734,11 +1709,13 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         # default decode returns (its docstring's promise)
         if v.given(8) and v.boolean(8, "TypeError: resident must be a bool"):
             # lane old-python-core r2 F15: the door's order (bindings/causal_lm_public_door.mojo:2857-2864), decided
-            # from the model's route word (resolved once at its build/placement): a ParallelCausalLM (placed) first;
+            # from the model's route word (resolved once at its build/placement): a model placed by `devices` first;
             # then greedy / eos; then any route that is not the resident session program (the host column's every
             # model, a GPU model without the resident sessions). Once per generate call.
             if m[].route == CAUSAL_CORE_ROUTE_PLACED:
-                raise Error("generation: resident=True runs in one process; ParallelCausalLM layers decode in their workers")
+                raise Error("generation: resident=True decodes on one device; a CausalLM whose layers are placed on "
+                            + "several devices (devices=...) decodes layer by layer on their devices: pass "
+                            + "resident=False")
             if not o.greedy or len(o.eos) > 0:
                 raise Error("generation: resident=True decodes greedily to max_new_tokens; it takes greedy=True and no eos_token_id")
             if m[].route != CAUSAL_CORE_ROUTE_RESIDENT:
@@ -2445,10 +2422,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # rt4r2-rest (2026-12-08): the content digest (`_content_sha256`), a 64-hex text block
         var digest = _content_sha256(slot)
         _text_view(slot, call, digest, True)
-    elif kind == LM_CAUSAL_KIND_CAUSAL_LM or kind == LM_CAUSAL_KIND_PARALLEL:
-        # rt4r2-walk (2026-12-08): ParallelCausalLM holds its model as CausalLM does (`_model_of`, the same heap; NEW
-        # treats the two kinds alike); its schema attributes are CausalLM's, whose reads were refused here, so its
-        # whole digest_ was refused
+    elif kind == LM_CAUSAL_KIND_CAUSAL_LM:
+        # rt4r2-walk (2026-12-08): the model's attributes (a model with devices holds its model the same way)
         _export_model(slot, call, k)
     elif kind == LM_CAUSAL_KIND_STATE:
         # CausalLMState: 0 batch_size, 1 max_tokens, 2 positions, 3 the layer count

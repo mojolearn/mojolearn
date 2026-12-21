@@ -23,6 +23,7 @@ from metrics.host.metrics_host_entries_impl import require_finite_f32
 from umap.host.umap_oracle import host_umap_fit_transform, host_umap_transform, host_umap_neighbors_graph, host_umap_fit_graph
 from umap.host.supplied_graph_host import host_umap_fit_from_knn_csr, host_umap_fit_from_connectivities
 from umap.graph_out import UmapFitOut
+from umap.graph_out import UmapKnnOut  # lane w530-t16
 from umap.ops_entry_words import (
     UmapWordPtr, UmapFloatPtr, umap_fit_config, umap_fit_ex_config, umap_transform_config, umap_graph_config, umap_fit_graph_config,
     umap_fit_supplied_config,
@@ -78,8 +79,10 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
         var fgtarget = List[Float32]()
         if fgkind != 0:
             fgtarget = read_f32(a[1], fgn * fgdims)
+        # lane w530-t16: the nine-address form asks the graph's k-NN, sigmas and rhos too (one compare otherwise)
+        var fgknn = UmapKnnOut(a[5], a[6], a[7], a[8]) if na == 9 else UmapKnnOut.none()
         return host_umap_fit_graph(fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[10], Float32(f[9]),
-                                   UmapFitOut(a[2], a[3], a[4], 0))
+                                   UmapFitOut(a[2], a[3], a[4], 0), fgknn)
     if a[0] < 0 or (operation == UMAP_OP_TRANSFORM and a[2] < 0):
         raise Error("umap ops: the CPU column reads host rows only (a store slot word was sent)")
     if operation == UMAP_OP_FIT:

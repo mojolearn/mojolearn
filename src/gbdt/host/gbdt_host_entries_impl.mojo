@@ -1030,9 +1030,10 @@ def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _
         for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
             if applied:
                 # apply (9): each (row, tree) virtual row's node widened, K float64 words (`apply_link_kernel`)
-                var node = Float64(mp[r * dim])
+                # (lane w520-s4b) the same binary64 words as the kernel's `sf64_from_f32`, the one widening form
+                var node = sf64_from_f32(mp[r * dim])
                 for k in range(k_cols):
-                    op.bitcast[Float64]()[r * k_cols + k] = Float64(0.0) if (k_cols > 1 and k == k_cols - 1) else node
+                    op.bitcast[UInt64]()[r * k_cols + k] = SF64_ZERO if (k_cols > 1 and k == k_cols - 1) else node
             elif pinned:
                 for k in range(dim):
                     op[r * (dim + 1) + k] = mp[r * dim + k]

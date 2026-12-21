@@ -48,12 +48,12 @@ def _zstatistic() raises:
     var x: List[Float32] = [1.0, 2.0, 4.0, 7.0, 9.0, 12.0]
     var y: List[Float32] = [3.0, 5.0, 6.0, 8.0, 10.0, 11.0, 13.0]
     var xy = _keys(String("x"), String("y"))
-    var exact = call(String("mannwhitneyu"), one_key("method"), one_value(named_text("exact")), xy, _two(x, 6, y, 7, 0))
+    var exact = call(String("stats.mannwhitneyu"), one_key("method"), one_value(named_text("exact")), xy, _two(x, 6, y, 7, 0))
     require(not _present(exact, String("zstatistic")), "mannwhitneyu method='exact' answers a zstatistic")
-    var normal = call(String("mannwhitneyu"), one_key("method"), one_value(named_text("asymptotic")), xy,
+    var normal = call(String("stats.mannwhitneyu"), one_key("method"), one_value(named_text("asymptotic")), xy,
                       _two(x, 6, y, 7, 0))
     require(_present(normal, String("zstatistic")), "mannwhitneyu method='asymptotic' answers no zstatistic")
-    var rs = call(String("ranksums"), List[String](), List[SchemaValue](), xy, _two(x, 6, y, 7, 0))
+    var rs = call(String("stats.ranksums"), List[String](), List[SchemaValue](), xy, _two(x, 6, y, 7, 0))
     require(not _present(rs, String("zstatistic")), "ranksums answers a zstatistic")
 
 
@@ -74,16 +74,16 @@ def _batched() raises:
     var ab = _keys(String("a"), String("b"))
     var none_k = List[String]()
     var none_v = List[SchemaValue]()
-    var batch = call(String("ttest_ind"), none_k, none_v, ab, _two(a, 5, b, 6, 3)).get("statistic")
+    var batch = call(String("stats.ttest_ind"), none_k, none_v, ab, _two(a, 5, b, 6, 3)).get("statistic")
     require(len(batch) == 3, "ttest_ind over (5, 3) and (6, 3) answers " + String(len(batch)) + " statistics")
     for c in range(3):  # small-loop(the three columns)
-        var one = call(String("ttest_ind"), none_k, none_v, ab,
+        var one = call(String("stats.ttest_ind"), none_k, none_v, ab,
                        _two(_column(a, 5, 3, c), 5, _column(b, 6, 3, c), 6, 0)).get("statistic")
         require(len(one) == 1 and one[0] == batch[c], "column " + String(c) + " of the batch is not the 1-D call")
-    var kept = call(String("ttest_ind"), one_key("keepdims"), one_value(named_bool(True)), ab, _two(a, 5, b, 6, 3))
+    var kept = call(String("stats.ttest_ind"), one_key("keepdims"), one_value(named_bool(True)), ab, _two(a, 5, b, 6, 3))
     var k = kept.index("statistic")
     require(k >= 0 and kept.rows[k] == 1 and kept.cols[k] == 3, "keepdims=True does not answer shape (1, 3)")
-    var flat = call(String("ttest_ind"), one_key("axis"), one_value(named_none()), ab, _two(a, 5, b, 6, 3))
+    var flat = call(String("stats.ttest_ind"), one_key("axis"), one_value(named_none()), ab, _two(a, 5, b, 6, 3))
     require(len(flat.get("statistic")) == 1, "axis=None does not answer one statistic")
 
 
@@ -93,19 +93,19 @@ def _nan_policy() raises:
     a[2] = nan[DType.float32]()
     var clean: List[Float32] = [1.0, 2.0, 4.0, 5.0]
     var ab = _keys(String("a"), String("b"))
-    var spread = call(String("ttest_ind"), one_key("nan_policy"), one_value(named_text("propagate")), ab,
+    var spread = call(String("stats.ttest_ind"), one_key("nan_policy"), one_value(named_text("propagate")), ab,
                       _two(a, 5, b, 5, 0)).get("statistic")
     require(len(spread) == 1 and isnan(spread[0]), "nan_policy='propagate' does not answer NaN")
-    var omit = call(String("ttest_ind"), one_key("nan_policy"), one_value(named_text("omit")), ab,
+    var omit = call(String("stats.ttest_ind"), one_key("nan_policy"), one_value(named_text("omit")), ab,
                     _two(a, 5, b, 5, 0)).get("statistic")
-    var without = call(String("ttest_ind"), List[String](), List[SchemaValue](), ab,
+    var without = call(String("stats.ttest_ind"), List[String](), List[SchemaValue](), ab,
                        _two(clean, 4, b, 5, 0)).get("statistic")
     require(len(omit) == 1 and omit[0] == without[0], "nan_policy='omit' is not the call without the NaN")
-    var raised = call_refusal(String("ttest_ind"), one_key("nan_policy"), one_value(named_text("raise")), ab,
+    var raised = call_refusal(String("stats.ttest_ind"), one_key("nan_policy"), one_value(named_text("raise")), ab,
                               _two(a, 5, b, 5, 0))
     require(raised.byte_length() > 0 and (raised.find("nan") >= 0 or raised.find("NaN") >= 0),
             "nan_policy='raise' does not refuse naming NaN: " + raised)
-    expect_words(call_refusal(String("ttest_ind"), one_key("nan_policy"), one_value(named_text("bogus")), ab,
+    expect_words(call_refusal(String("stats.ttest_ind"), one_key("nan_policy"), one_value(named_text("bogus")), ab,
                               _two(a, 5, b, 5, 0)),
                  "`nan_policy` must be one of {'propagate', 'omit', 'raise'}", "nan_policy='bogus'")
 
@@ -120,12 +120,12 @@ def _corrections_cpu() raises:
     if linked_cpu():
         var p: List[Float64] = [0.01, 0.04, 0.03, 0.2]
         var key: List[String] = ["pvals"]
-        var plain = call(String("multipletests"), one_key("method"), one_value(named_text("holm")), key, _pvals(p))
+        var plain = call(String("stats.multipletests"), one_key("method"), one_value(named_text("holm")), key, _pvals(p))
         var keys: List[String] = ["method", "device"]
         var values = List[SchemaValue]()
         values.append(named_text("holm"))
         values.append(named_text("cpu"))
-        var placed = call(String("multipletests"), keys, values, key, _pvals(p))
+        var placed = call(String("stats.multipletests"), keys, values, key, _pvals(p))
         var names: List[String] = ["reject", "pvals_corrected", "alphac_sidak", "alphac_bonf"]
         for k in range(len(names)):  # small-loop(the four outputs)
             var x = plain.get(names[k])
@@ -138,7 +138,7 @@ def _corrections_cpu() raises:
 def _tiny_pvalues() raises:
     var p: List[Float64] = [1e-60, 0.2, 0.5]
     var key: List[String] = ["pvals"]
-    var res = call(String("multipletests"), one_key("method"), one_value(named_text("bonferroni")), key, _pvals(p))
+    var res = call(String("stats.multipletests"), one_key("method"), one_value(named_text("bonferroni")), key, _pvals(p))
     var corrected = res.get("pvals_corrected")
     # the float64 product statsmodels forms (pvals * m), at run time: `3.0 * 1e-60` is a literal product, folded
     # exactly and rounded once, which is not the rounded word of 1e-60 times 3

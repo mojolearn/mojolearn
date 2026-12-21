@@ -11,7 +11,7 @@ classdef Worker < mojolearn.Model
 %     address: The coordinator's (host, port) pair: its JSON text ["host", port] (an adapter json-encodes a pair once, "json_text") or the text 'host:port' (tuple|str, required).
 %     name: The worker's name; None or '': the host name (str|None, default null).
 %     device: The device of the trainer built from state (int, default 0). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
-%     trainer: A ParallelByteLanguageModelTrainer(state, devices=(d,), pool_optimizer=False) (estimator|None, default null).
+%     trainer: A LanguageModelTrainer made with devices=[d] and pool_optimizer=False, whose devices the worker computes its shards on (estimator|None, default null).
 %     connect_timeout: Seconds to keep retrying the connection (int|float, default 600.0).
 %     timeout: Seconds each coordinator frame may take (int|float, default 3600.0).
 %     chained: The chained protocol (must match the coordinator's) (bool, default false).

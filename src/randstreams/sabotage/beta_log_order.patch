@@ -1,0 +1,12 @@
+diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
+--- a/randstreams/stream.mojo
++++ b/randstreams/stream.mojo
+@@ -624,7 +624,7 @@
+     float32 (a, b far below one) never gives 0 / 0."""
+     var la = rs_gamma_log_at(s, i << 1, a, da, ca)
+     var lb = rs_gamma_log_at(s, (i << 1) | 1, b, db, cb)
+-    var l = _rs(lb, la)
++    var l = _rs(la, lb)  # SABOTAGE randstreams-beta: the two gammas' roles swapped (1 - X)
+     if l <= Float32(0.0):
+         return _rd(Float32(1.0), _ra(Float32(1.0), ftz(identical_exp(l))))
+     var e = ftz(identical_exp(Float32(0.0) - l))

@@ -24,7 +24,7 @@ The parts are the products the profiles define for a Llama-shaped model
     4    gate_proj     X W_gate^T (gated MLP only)
     5    up_proj       X W_up^T
     6    down_proj     H W_down^T, contracted over the intermediate width
-    7    lm_head       h W_head^T (CausalLM / ParallelCausalLM only)
+    7    lm_head       h W_head^T (CausalLM / the retired layer-placed causal LM class only)
     8    attn_scores   Q K^T (S11), contracted over head_dim
     9    attn_context  P V (S19): fp32_v1 ONLY. Under the per-row rule its
                        scales would depend on the key span, so decode would

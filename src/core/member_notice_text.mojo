@@ -45,6 +45,7 @@ from core.member_abi import (
 )
 from core.member_notices import MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose
 from core.member_notices import MEMBER_NOTICE_FUNC_INVERSE  # lane w550-a1
+from core.member_notices import MEMBER_NOTICE_MVN_NOT_PSD  # lane w530-t18
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
@@ -300,6 +301,9 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             var shown = outlier_reprs[j].copy() if j < len(outlier_reprs) else ("of output " + String(j))
             found.add(MEMBER_NOTICE_CATEGORY_USER, "Outlier label " + shown + " is not in training classes. All "
                 + "class probabilities of outliers will be assigned with 0.")
+        elif code == MEMBER_NOTICE_MVN_NOT_PSD:
+            # lane w530-t18: RandomStream.multivariate_normal(check_valid='warn'), NumPy's RuntimeWarning
+            found.add(MEMBER_NOTICE_CATEGORY_RUNTIME, String("covariance is not symmetric positive-semidefinite."))
         elif code == MEMBER_NOTICE_TTR_INVERSE:
             # lane w28-compose: TransformedTargetRegressor's check_inverse (sklearn/compose/_target.py)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The provided functions or transformer are not strictly "

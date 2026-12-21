@@ -3040,7 +3040,7 @@ func CrossVendorOrderedFoldDeviceNone() Option { return With("device", None()) }
 
 var fnCrossVendorStateHash = &function{path: "cross_vendor.state_hash"}
 
-// CrossVendorStateHash is cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
+// CrossVendorStateHash is cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way.
 // Its arrays: state (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8).
 // Its options: CrossVendorStateHashTrainer.
 // It returns the function's outputs by name: sha256 (data).
@@ -11536,6 +11536,38 @@ func NeighborsRadiusNeighborsGraphDevice(v string) Option { return With("device"
 // NeighborsRadiusNeighborsGraphDeviceNone sets device to None.
 func NeighborsRadiusNeighborsGraphDeviceNone() Option { return With("device", None()) }
 
+var fnNeighborsSortGraphByRowValues = &function{path: "neighbors.sort_graph_by_row_values"}
+
+// NeighborsSortGraphByRowValues is neighbors.sort_graph_by_row_values: Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+// Its arrays: graph (F32, or a *CSR).
+// Its options: NeighborsSortGraphByRowValuesCopy, NeighborsSortGraphByRowValuesWarnWhenNotSorted, NeighborsSortGraphByRowValuesNumericMode, NeighborsSortGraphByRowValuesDevice.
+// It returns the function's outputs by name: sorted_graph (data).
+func NeighborsSortGraphByRowValues(graph Array, opts ...Option) (Outputs, error) {
+	return fnNeighborsSortGraphByRowValues.call([]fnArray{{"graph", graph, 2}}, opts)
+}
+
+// NeighborsSortGraphByRowValuesCopy sets copy: Whether a CSC or COO graph may be converted to CSR (False refuses one, as scikit-learn does). The answer is always a new matrix and the input is never changed, whatever copy is (scikit-learn sorts a CSR graph in place when copy is False). Default: False.
+func NeighborsSortGraphByRowValuesCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// NeighborsSortGraphByRowValuesWarnWhenNotSorted sets warn_when_not_sorted: Accepted for scikit-learn's signature and has no effect: no EfficiencyWarning is issued for an unsorted graph. Default: True.
+func NeighborsSortGraphByRowValuesWarnWhenNotSorted(v bool) Option {
+	return With("warn_when_not_sorted", Bool(v))
+}
+
+// NeighborsSortGraphByRowValuesNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func NeighborsSortGraphByRowValuesNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// NeighborsSortGraphByRowValuesNumericModeNone sets numeric_mode to None.
+func NeighborsSortGraphByRowValuesNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// NeighborsSortGraphByRowValuesDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NeighborsSortGraphByRowValuesDevice(v string) Option { return With("device", Str(v)) }
+
+// NeighborsSortGraphByRowValuesDeviceNone sets device to None.
+func NeighborsSortGraphByRowValuesDeviceNone() Option { return With("device", None()) }
+
 var fnNeuralopsGcnConv = &function{path: "neuralops.gcn_conv"}
 
 // NeuralopsGcnConv is neuralops.gcn_conv: Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
@@ -13518,34 +13550,6 @@ func PortfolioCvarEfficientFrontierEpsRel(v float64) Option { return With("eps_r
 // PortfolioCvarEfficientFrontierMaxIter sets max_iter: The most solver iterations, per portfolio. Default: 20000.
 func PortfolioCvarEfficientFrontierMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
-var fnRankdata = &function{path: "rankdata"}
-
-// Rankdata is rankdata: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
-// Its arrays: a (F32).
-// Its options: RankdataMethod, RankdataAxis, RankdataNanPolicy, RankdataDevice.
-// It returns the function's outputs by name: ranks (data).
-func Rankdata(a Array, opts ...Option) (Outputs, error) {
-	return fnRankdata.call([]fnArray{{"a", a, rank1or2}}, opts)
-}
-
-// RankdataMethod sets method: How tied values are ranked: 'average', 'min', 'max', 'dense' or 'ordinal'. One of 'average', 'min', 'max', 'dense', 'ordinal'. Default: 'average'.
-func RankdataMethod(v string) Option { return With("method", Str(v)) }
-
-// RankdataAxis sets axis: The axis along which to rank; None ranks the flattened array. Default: None.
-func RankdataAxis(v int64) Option { return With("axis", Int(v)) }
-
-// RankdataAxisNone sets axis to None.
-func RankdataAxisNone() Option { return With("axis", None()) }
-
-// RankdataNanPolicy sets nan_policy: 'propagate' NaN ranks for a slice holding NaN, 'omit' ranks the others, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func RankdataNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
-
-// RankdataDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func RankdataDevice(v string) Option { return With("device", Str(v)) }
-
-// RankdataDeviceNone sets device to None.
-func RankdataDeviceNone() Option { return With("device", None()) }
-
 var fnRankGenesGroups = &function{path: "rank_genes_groups"}
 
 // RankGenesGroups is rank_genes_groups: Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
@@ -14678,37 +14682,6 @@ func CharacteristicStabilityIndexDevice(v string) Option { return With("device",
 
 // CharacteristicStabilityIndexDeviceNone sets device to None.
 func CharacteristicStabilityIndexDeviceNone() Option { return With("device", None()) }
-
-var fnKs2samp = &function{path: "ks_2samp"}
-
-// Ks2samp is ks_2samp: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
-// Its arrays: data1 (F32); data2 (F32).
-// Its options: Ks2sampAlternative, Ks2sampMethod, Ks2sampAxis, Ks2sampNanPolicy, Ks2sampKeepdims, Ks2sampDevice.
-// It returns the function's outputs by name: statistic (data), pvalue (data), statistic_location (data), statistic_sign (data).
-func Ks2samp(data1 Array, data2 Array, opts ...Option) (Outputs, error) {
-	return fnKs2samp.call([]fnArray{{"data1", data1, rank1or2}, {"data2", data2, rank1or2}}, opts)
-}
-
-// Ks2sampAlternative sets alternative: 'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case). Default: 'two-sided'.
-func Ks2sampAlternative(v string) Option { return With("alternative", Str(v)) }
-
-// Ks2sampMethod sets method: How the p-value is computed: exact, asymptotic, or exact up to 10000 values. One of 'auto', 'exact', 'asymp'. Default: 'auto'.
-func Ks2sampMethod(v string) Option { return With("method", Str(v)) }
-
-// Ks2sampAxis sets axis: Only 0 (the samples along the rows) is supported. Default: 0.
-func Ks2sampAxis(v int64) Option { return With("axis", Int(v)) }
-
-// Ks2sampNanPolicy sets nan_policy: A NaN gives NaN results, or raises ValueError. One of 'propagate', 'raise'. Default: 'propagate'.
-func Ks2sampNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
-
-// Ks2sampKeepdims sets keepdims: Only False is supported. Default: False.
-func Ks2sampKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
-
-// Ks2sampDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func Ks2sampDevice(v string) Option { return With("device", Str(v)) }
-
-// Ks2sampDeviceNone sets device to None.
-func Ks2sampDeviceNone() Option { return With("device", None()) }
 
 var fnScorecardKs = &function{path: "scorecard_ks"}
 
@@ -17328,269 +17301,616 @@ func SpecialLogNdtrDevice(v string) Option { return With("device", Str(v)) }
 // SpecialLogNdtrDeviceNone sets device to None.
 func SpecialLogNdtrDeviceNone() Option { return With("device", None()) }
 
-var fnMannwhitneyu = &function{path: "mannwhitneyu"}
+var fnStatsMannwhitneyu = &function{path: "stats.mannwhitneyu"}
 
-// Mannwhitneyu is mannwhitneyu: Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
+// StatsMannwhitneyu is stats.mannwhitneyu: Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
 // Its arrays: x (F32); y (F32).
-// Its options: MannwhitneyuUseContinuity, MannwhitneyuAlternative, MannwhitneyuAxis, MannwhitneyuMethod, MannwhitneyuNanPolicy, MannwhitneyuKeepdims, MannwhitneyuDevice.
+// Its options: StatsMannwhitneyuUseContinuity, StatsMannwhitneyuAlternative, StatsMannwhitneyuAxis, StatsMannwhitneyuMethod, StatsMannwhitneyuNanPolicy, StatsMannwhitneyuKeepdims, StatsMannwhitneyuDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), zstatistic (data).
-func Mannwhitneyu(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnMannwhitneyu.call([]fnArray{{"x", x, rank1or2}, {"y", y, rank1or2}}, opts)
+func StatsMannwhitneyu(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsMannwhitneyu.call([]fnArray{{"x", x, rank1or2}, {"y", y, rank1or2}}, opts)
 }
 
-// MannwhitneyuUseContinuity sets use_continuity (bool|int: give a Value, such as Int, Float, Str, Dict or None): Apply the continuity correction (1/2) to the asymptotic statistic (True / False, or 1 / 0). Default: True.
-func MannwhitneyuUseContinuity(v Value) Option { return With("use_continuity", v) }
+// StatsMannwhitneyuUseContinuity sets use_continuity (bool|int: give a Value, such as Int, Float, Str, Dict or None): Apply the continuity correction (1/2) to the asymptotic statistic (True / False, or 1 / 0). Default: True.
+func StatsMannwhitneyuUseContinuity(v Value) Option { return With("use_continuity", v) }
 
-// MannwhitneyuAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func MannwhitneyuAlternative(v string) Option { return With("alternative", Str(v)) }
+// StatsMannwhitneyuAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsMannwhitneyuAlternative(v string) Option { return With("alternative", Str(v)) }
 
-// MannwhitneyuAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values of each input as one sample. Default: 0.
-func MannwhitneyuAxis(v Value) Option { return With("axis", v) }
+// StatsMannwhitneyuAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values of each input as one sample. Default: 0.
+func StatsMannwhitneyuAxis(v Value) Option { return With("axis", v) }
 
-// MannwhitneyuMethod sets method (str|estimator: give a Value, such as Int, Float, Str, Dict or None): 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (made by name: the SPLIT family's PermutationMethod). Default: 'auto'.
-func MannwhitneyuMethod(v Value) Option { return With("method", v) }
+// StatsMannwhitneyuMethod sets method (str|estimator: give a Value, such as Int, Float, Str, Dict or None): 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (made by name: the SPLIT family's PermutationMethod). Default: 'auto'.
+func StatsMannwhitneyuMethod(v Value) Option { return With("method", v) }
 
-// MannwhitneyuNanPolicy sets nan_policy: 'propagate' returns NaN for a feature holding NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func MannwhitneyuNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+// StatsMannwhitneyuNanPolicy sets nan_policy: 'propagate' returns NaN for a feature holding NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsMannwhitneyuNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
-// MannwhitneyuKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one (the result fields' shapes). Default: False.
-func MannwhitneyuKeepdims(v Value) Option { return With("keepdims", v) }
+// StatsMannwhitneyuKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one (the result fields' shapes). Default: False.
+func StatsMannwhitneyuKeepdims(v Value) Option { return With("keepdims", v) }
 
-// MannwhitneyuDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MannwhitneyuDevice(v string) Option { return With("device", Str(v)) }
+// StatsMannwhitneyuDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsMannwhitneyuDevice(v string) Option { return With("device", Str(v)) }
 
-// MannwhitneyuDeviceNone sets device to None.
-func MannwhitneyuDeviceNone() Option { return With("device", None()) }
+// StatsMannwhitneyuDeviceNone sets device to None.
+func StatsMannwhitneyuDeviceNone() Option { return With("device", None()) }
 
-var fnRanksums = &function{path: "ranksums"}
+var fnStatsRanksums = &function{path: "stats.ranksums"}
 
-// Ranksums is ranksums: Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
+// StatsRanksums is stats.ranksums: Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
 // Its arrays: x (F32); y (F32).
-// Its options: RanksumsAlternative, RanksumsAxis, RanksumsNanPolicy, RanksumsKeepdims, RanksumsDevice.
+// Its options: StatsRanksumsAlternative, StatsRanksumsAxis, StatsRanksumsNanPolicy, StatsRanksumsKeepdims, StatsRanksumsDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data).
-func Ranksums(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnRanksums.call([]fnArray{{"x", x, rank1or2}, {"y", y, rank1or2}}, opts)
+func StatsRanksums(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsRanksums.call([]fnArray{{"x", x, rank1or2}, {"y", y, rank1or2}}, opts)
 }
 
-// RanksumsAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func RanksumsAlternative(v string) Option { return With("alternative", Str(v)) }
+// StatsRanksumsAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsRanksumsAlternative(v string) Option { return With("alternative", Str(v)) }
 
-// RanksumsAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
-func RanksumsAxis(v Value) Option { return With("axis", v) }
+// StatsRanksumsAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
+func StatsRanksumsAxis(v Value) Option { return With("axis", v) }
 
-// RanksumsNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func RanksumsNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+// StatsRanksumsNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsRanksumsNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
-// RanksumsKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
-func RanksumsKeepdims(v Value) Option { return With("keepdims", v) }
+// StatsRanksumsKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
+func StatsRanksumsKeepdims(v Value) Option { return With("keepdims", v) }
 
-// RanksumsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func RanksumsDevice(v string) Option { return With("device", Str(v)) }
+// StatsRanksumsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsRanksumsDevice(v string) Option { return With("device", Str(v)) }
 
-// RanksumsDeviceNone sets device to None.
-func RanksumsDeviceNone() Option { return With("device", None()) }
+// StatsRanksumsDeviceNone sets device to None.
+func StatsRanksumsDeviceNone() Option { return With("device", None()) }
 
-var fnWilcoxon = &function{path: "wilcoxon"}
+var fnStatsWilcoxon = &function{path: "stats.wilcoxon"}
 
-// Wilcoxon is wilcoxon: Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
+// StatsWilcoxon is stats.wilcoxon: Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
 // Its arrays: x (F32); y (F32, nil: not given).
-// Its options: WilcoxonZeroMethod, WilcoxonCorrection, WilcoxonAlternative, WilcoxonMethod, WilcoxonAxis, WilcoxonNanPolicy, WilcoxonKeepdims, WilcoxonDevice.
+// Its options: StatsWilcoxonZeroMethod, StatsWilcoxonCorrection, StatsWilcoxonAlternative, StatsWilcoxonMethod, StatsWilcoxonAxis, StatsWilcoxonNanPolicy, StatsWilcoxonKeepdims, StatsWilcoxonDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), zstatistic (data).
-func Wilcoxon(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnWilcoxon.call([]fnArray{{"x", x, rank1or2}, {"y", y, rank1or2}}, opts)
+func StatsWilcoxon(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsWilcoxon.call([]fnArray{{"x", x, rank1or2}, {"y", y, rank1or2}}, opts)
 }
 
-// WilcoxonZeroMethod sets zero_method: 'wilcox' drops zero differences, 'pratt' ranks them and drops their ranks, 'zsplit' splits their ranks. One of 'wilcox', 'pratt', 'zsplit'. Default: 'wilcox'.
-func WilcoxonZeroMethod(v string) Option { return With("zero_method", Str(v)) }
+// StatsWilcoxonZeroMethod sets zero_method: 'wilcox' drops zero differences, 'pratt' ranks them and drops their ranks, 'zsplit' splits their ranks. One of 'wilcox', 'pratt', 'zsplit'. Default: 'wilcox'.
+func StatsWilcoxonZeroMethod(v string) Option { return With("zero_method", Str(v)) }
 
-// WilcoxonCorrection sets correction (bool|int: give a Value, such as Int, Float, Str, Dict or None): Apply the continuity correction to the asymptotic statistic. Default: False.
-func WilcoxonCorrection(v Value) Option { return With("correction", v) }
+// StatsWilcoxonCorrection sets correction (bool|int: give a Value, such as Int, Float, Str, Dict or None): Apply the continuity correction to the asymptotic statistic. Default: False.
+func StatsWilcoxonCorrection(v Value) Option { return With("correction", v) }
 
-// WilcoxonAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func WilcoxonAlternative(v string) Option { return With("alternative", Str(v)) }
+// StatsWilcoxonAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsWilcoxonAlternative(v string) Option { return With("alternative", Str(v)) }
 
-// WilcoxonMethod sets method (str|estimator: give a Value, such as Int, Float, Str, Dict or None): 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (sign flips of the differences). Default: 'auto'.
-func WilcoxonMethod(v Value) Option { return With("method", v) }
+// StatsWilcoxonMethod sets method (str|estimator: give a Value, such as Int, Float, Str, Dict or None): 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (sign flips of the differences). Default: 'auto'.
+func StatsWilcoxonMethod(v Value) Option { return With("method", v) }
 
-// WilcoxonAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
-func WilcoxonAxis(v Value) Option { return With("axis", v) }
+// StatsWilcoxonAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
+func StatsWilcoxonAxis(v Value) Option { return With("axis", v) }
 
-// WilcoxonNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func WilcoxonNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+// StatsWilcoxonNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsWilcoxonNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
-// WilcoxonKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
-func WilcoxonKeepdims(v Value) Option { return With("keepdims", v) }
+// StatsWilcoxonKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
+func StatsWilcoxonKeepdims(v Value) Option { return With("keepdims", v) }
 
-// WilcoxonDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func WilcoxonDevice(v string) Option { return With("device", Str(v)) }
+// StatsWilcoxonDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsWilcoxonDevice(v string) Option { return With("device", Str(v)) }
 
-// WilcoxonDeviceNone sets device to None.
-func WilcoxonDeviceNone() Option { return With("device", None()) }
+// StatsWilcoxonDeviceNone sets device to None.
+func StatsWilcoxonDeviceNone() Option { return With("device", None()) }
 
-var fnTtestInd = &function{path: "ttest_ind"}
+var fnStatsTtestInd = &function{path: "stats.ttest_ind"}
 
-// TtestInd is ttest_ind: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+// StatsTtestInd is stats.ttest_ind: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
 // Its arrays: a (F32); b (F32).
-// Its options: TtestIndAxis, TtestIndEqualVar, TtestIndNanPolicy, TtestIndAlternative, TtestIndTrim, TtestIndMethod, TtestIndKeepdims, TtestIndDevice.
+// Its options: StatsTtestIndAxis, StatsTtestIndEqualVar, StatsTtestIndNanPolicy, StatsTtestIndAlternative, StatsTtestIndTrim, StatsTtestIndMethod, StatsTtestIndKeepdims, StatsTtestIndDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
-func TtestInd(a Array, b Array, opts ...Option) (Outputs, error) {
-	return fnTtestInd.call([]fnArray{{"a", a, rank1or2}, {"b", b, rank1or2}}, opts)
+func StatsTtestInd(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnStatsTtestInd.call([]fnArray{{"a", a, rank1or2}, {"b", b, rank1or2}}, opts)
 }
 
-// TtestIndAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
-func TtestIndAxis(v Value) Option { return With("axis", v) }
+// StatsTtestIndAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
+func StatsTtestIndAxis(v Value) Option { return With("axis", v) }
 
-// TtestIndEqualVar sets equal_var (bool|int: give a Value, such as Int, Float, Str, Dict or None): Assume equal population variances (Student); False is Welch's test. Default: True.
-func TtestIndEqualVar(v Value) Option { return With("equal_var", v) }
+// StatsTtestIndEqualVar sets equal_var (bool|int: give a Value, such as Int, Float, Str, Dict or None): Assume equal population variances (Student); False is Welch's test. Default: True.
+func StatsTtestIndEqualVar(v Value) Option { return With("equal_var", v) }
 
-// TtestIndNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func TtestIndNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+// StatsTtestIndNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsTtestIndNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
-// TtestIndAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func TtestIndAlternative(v string) Option { return With("alternative", Str(v)) }
+// StatsTtestIndAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsTtestIndAlternative(v string) Option { return With("alternative", Str(v)) }
 
-// TtestIndTrim sets trim (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Fraction trimmed from each end of each sample (int(trim * n) values), in [0, 0.5). Default: 0.
-func TtestIndTrim(v Value) Option { return With("trim", v) }
+// StatsTtestIndTrim sets trim (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Fraction trimmed from each end of each sample (int(trim * n) values), in [0, 0.5). Default: 0.
+func StatsTtestIndTrim(v Value) Option { return With("trim", v) }
 
-// TtestIndMethod sets method: None (the t distribution), or a PermutationMethod / MonteCarloMethod state handle (SPLIT family): the p-value from its null. Default: None.
-func TtestIndMethod(v Estimator) Option { return With("method", Nested(v)) }
+// StatsTtestIndMethod sets method: None (the t distribution), or a PermutationMethod / MonteCarloMethod state handle (SPLIT family): the p-value from its null. Default: None.
+func StatsTtestIndMethod(v Estimator) Option { return With("method", Nested(v)) }
 
-// TtestIndMethodNone sets method to None.
-func TtestIndMethodNone() Option { return With("method", None()) }
+// StatsTtestIndMethodNone sets method to None.
+func StatsTtestIndMethodNone() Option { return With("method", None()) }
 
-// TtestIndKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
-func TtestIndKeepdims(v Value) Option { return With("keepdims", v) }
+// StatsTtestIndKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
+func StatsTtestIndKeepdims(v Value) Option { return With("keepdims", v) }
 
-// TtestIndDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TtestIndDevice(v string) Option { return With("device", Str(v)) }
+// StatsTtestIndDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsTtestIndDevice(v string) Option { return With("device", Str(v)) }
 
-// TtestIndDeviceNone sets device to None.
-func TtestIndDeviceNone() Option { return With("device", None()) }
+// StatsTtestIndDeviceNone sets device to None.
+func StatsTtestIndDeviceNone() Option { return With("device", None()) }
 
-var fnTtestRel = &function{path: "ttest_rel"}
+var fnStatsTtestRel = &function{path: "stats.ttest_rel"}
 
-// TtestRel is ttest_rel: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+// StatsTtestRel is stats.ttest_rel: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
 // Its arrays: a (F32); b (F32).
-// Its options: TtestRelAxis, TtestRelNanPolicy, TtestRelAlternative, TtestRelKeepdims, TtestRelDevice.
+// Its options: StatsTtestRelAxis, StatsTtestRelNanPolicy, StatsTtestRelAlternative, StatsTtestRelKeepdims, StatsTtestRelDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
-func TtestRel(a Array, b Array, opts ...Option) (Outputs, error) {
-	return fnTtestRel.call([]fnArray{{"a", a, rank1or2}, {"b", b, rank1or2}}, opts)
+func StatsTtestRel(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnStatsTtestRel.call([]fnArray{{"a", a, rank1or2}, {"b", b, rank1or2}}, opts)
 }
 
-// TtestRelAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
-func TtestRelAxis(v Value) Option { return With("axis", v) }
+// StatsTtestRelAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
+func StatsTtestRelAxis(v Value) Option { return With("axis", v) }
 
-// TtestRelNanPolicy sets nan_policy: How NaN values are handled (a pair with a NaN is left out under 'omit'). One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func TtestRelNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+// StatsTtestRelNanPolicy sets nan_policy: How NaN values are handled (a pair with a NaN is left out under 'omit'). One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsTtestRelNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
-// TtestRelAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func TtestRelAlternative(v string) Option { return With("alternative", Str(v)) }
+// StatsTtestRelAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsTtestRelAlternative(v string) Option { return With("alternative", Str(v)) }
 
-// TtestRelKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
-func TtestRelKeepdims(v Value) Option { return With("keepdims", v) }
+// StatsTtestRelKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
+func StatsTtestRelKeepdims(v Value) Option { return With("keepdims", v) }
 
-// TtestRelDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TtestRelDevice(v string) Option { return With("device", Str(v)) }
+// StatsTtestRelDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsTtestRelDevice(v string) Option { return With("device", Str(v)) }
 
-// TtestRelDeviceNone sets device to None.
-func TtestRelDeviceNone() Option { return With("device", None()) }
+// StatsTtestRelDeviceNone sets device to None.
+func StatsTtestRelDeviceNone() Option { return With("device", None()) }
 
-var fnTtest1samp = &function{path: "ttest_1samp"}
+var fnStatsTtest1samp = &function{path: "stats.ttest_1samp"}
 
-// Ttest1samp is ttest_1samp: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+// StatsTtest1samp is stats.ttest_1samp: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
 // Its arrays: a (F32); popmean (F32).
-// Its options: Ttest1sampAxis, Ttest1sampNanPolicy, Ttest1sampAlternative, Ttest1sampKeepdims, Ttest1sampDevice.
+// Its options: StatsTtest1sampAxis, StatsTtest1sampNanPolicy, StatsTtest1sampAlternative, StatsTtest1sampKeepdims, StatsTtest1sampDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
-func Ttest1samp(a Array, popmean Array, opts ...Option) (Outputs, error) {
-	return fnTtest1samp.call([]fnArray{{"a", a, rank1or2}, {"popmean", popmean, rank1or2}}, opts)
+func StatsTtest1samp(a Array, popmean Array, opts ...Option) (Outputs, error) {
+	return fnStatsTtest1samp.call([]fnArray{{"a", a, rank1or2}, {"popmean", popmean, rank1or2}}, opts)
 }
 
-// Ttest1sampAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
-func Ttest1sampAxis(v Value) Option { return With("axis", v) }
+// StatsTtest1sampAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
+func StatsTtest1sampAxis(v Value) Option { return With("axis", v) }
 
-// Ttest1sampNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func Ttest1sampNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+// StatsTtest1sampNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsTtest1sampNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
-// Ttest1sampAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func Ttest1sampAlternative(v string) Option { return With("alternative", Str(v)) }
+// StatsTtest1sampAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsTtest1sampAlternative(v string) Option { return With("alternative", Str(v)) }
 
-// Ttest1sampKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
-func Ttest1sampKeepdims(v Value) Option { return With("keepdims", v) }
+// StatsTtest1sampKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
+func StatsTtest1sampKeepdims(v Value) Option { return With("keepdims", v) }
 
-// Ttest1sampDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func Ttest1sampDevice(v string) Option { return With("device", Str(v)) }
+// StatsTtest1sampDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsTtest1sampDevice(v string) Option { return With("device", Str(v)) }
 
-// Ttest1sampDeviceNone sets device to None.
-func Ttest1sampDeviceNone() Option { return With("device", None()) }
+// StatsTtest1sampDeviceNone sets device to None.
+func StatsTtest1sampDeviceNone() Option { return With("device", None()) }
 
-var fnFalseDiscoveryControl = &function{path: "false_discovery_control"}
+var fnStatsFalseDiscoveryControl = &function{path: "stats.false_discovery_control"}
 
-// FalseDiscoveryControl is false_discovery_control: Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
+// StatsFalseDiscoveryControl is stats.false_discovery_control: Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
 // Its arrays: ps (F64).
-// Its options: FalseDiscoveryControlAxis, FalseDiscoveryControlMethod, FalseDiscoveryControlDevice.
+// Its options: StatsFalseDiscoveryControlAxis, StatsFalseDiscoveryControlMethod, StatsFalseDiscoveryControlDevice.
 // It returns the function's outputs by name: ps_adjusted (data).
-func FalseDiscoveryControl(ps Array, opts ...Option) (Outputs, error) {
-	return fnFalseDiscoveryControl.call([]fnArray{{"ps", ps, rank1or2}}, opts)
+func StatsFalseDiscoveryControl(ps Array, opts ...Option) (Outputs, error) {
+	return fnStatsFalseDiscoveryControl.call([]fnArray{{"ps", ps, rank1or2}}, opts)
 }
 
-// FalseDiscoveryControlAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which each set of p-values runs; None adjusts all values together. Default: 0.
-func FalseDiscoveryControlAxis(v Value) Option { return With("axis", v) }
+// StatsFalseDiscoveryControlAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which each set of p-values runs; None adjusts all values together. Default: 0.
+func StatsFalseDiscoveryControlAxis(v Value) Option { return With("axis", v) }
 
-// FalseDiscoveryControlMethod sets method: 'bh' (Benjamini-Hochberg) or 'by' (Benjamini-Yekutieli). One of 'bh', 'by'. Default: 'bh'.
-func FalseDiscoveryControlMethod(v string) Option { return With("method", Str(v)) }
+// StatsFalseDiscoveryControlMethod sets method: 'bh' (Benjamini-Hochberg) or 'by' (Benjamini-Yekutieli). One of 'bh', 'by'. Default: 'bh'.
+func StatsFalseDiscoveryControlMethod(v string) Option { return With("method", Str(v)) }
 
-// FalseDiscoveryControlDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FalseDiscoveryControlDevice(v string) Option { return With("device", Str(v)) }
+// StatsFalseDiscoveryControlDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsFalseDiscoveryControlDevice(v string) Option { return With("device", Str(v)) }
 
-// FalseDiscoveryControlDeviceNone sets device to None.
-func FalseDiscoveryControlDeviceNone() Option { return With("device", None()) }
+// StatsFalseDiscoveryControlDeviceNone sets device to None.
+func StatsFalseDiscoveryControlDeviceNone() Option { return With("device", None()) }
 
-var fnMultipletests = &function{path: "multipletests"}
+var fnStatsMultipletests = &function{path: "stats.multipletests"}
 
-// Multipletests is multipletests: Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
+// StatsMultipletests is stats.multipletests: Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
 // Its arrays: pvals (F64).
-// Its options: MultipletestsAlpha, MultipletestsMethod, MultipletestsMaxiter, MultipletestsIsSorted, MultipletestsReturnsorted, MultipletestsDevice.
+// Its options: StatsMultipletestsAlpha, StatsMultipletestsMethod, StatsMultipletestsMaxiter, StatsMultipletestsIsSorted, StatsMultipletestsReturnsorted, StatsMultipletestsDevice.
 // It returns the function's outputs by name: reject (array), pvals_corrected (array), alphac_sidak (scalar), alphac_bonf (scalar).
-func Multipletests(pvals Array, opts ...Option) (Outputs, error) {
-	return fnMultipletests.call([]fnArray{{"pvals", pvals, 1}}, opts)
+func StatsMultipletests(pvals Array, opts ...Option) (Outputs, error) {
+	return fnStatsMultipletests.call([]fnArray{{"pvals", pvals, 1}}, opts)
 }
 
-// MultipletestsAlpha sets alpha (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Family-wise error rate (or false discovery rate for the 'fdr' methods). Default: 0.05.
-func MultipletestsAlpha(v Value) Option { return With("alpha", v) }
+// StatsMultipletestsAlpha sets alpha (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Family-wise error rate (or false discovery rate for the 'fdr' methods). Default: 0.05.
+func StatsMultipletestsAlpha(v Value) Option { return With("alpha", v) }
 
-// MultipletestsMethod sets method: The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs. One of 'b', 'bonf', 'bonferroni', 's', 'sidak', 'h', 'holm', 'hs', 'holm-sidak', 'fdr_bh', 'fdr_i', 'fdr_p', 'fdri', 'fdrp', 'fdr_by', 'fdr_n', 'fdr_c', 'fdrn', 'fdrcorr', 'sh', 'simes-hochberg', 'ho', 'hommel', 'fdr_tsbh', 'fdr_2sbh', 'fdr_tsbky', 'fdr_2sbky', 'fdr_twostage', 'fdr_gbs'. Default: 'hs'.
-func MultipletestsMethod(v string) Option { return With("method", Str(v)) }
+// StatsMultipletestsMethod sets method: The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs. One of 'b', 'bonf', 'bonferroni', 's', 'sidak', 'h', 'holm', 'hs', 'holm-sidak', 'fdr_bh', 'fdr_i', 'fdr_p', 'fdri', 'fdrp', 'fdr_by', 'fdr_n', 'fdr_c', 'fdrn', 'fdrcorr', 'sh', 'simes-hochberg', 'ho', 'hommel', 'fdr_tsbh', 'fdr_2sbh', 'fdr_tsbky', 'fdr_2sbky', 'fdr_twostage', 'fdr_gbs'. Default: 'hs'.
+func StatsMultipletestsMethod(v string) Option { return With("method", Str(v)) }
 
-// MultipletestsMaxiter sets maxiter (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage. Default: 1.
-func MultipletestsMaxiter(v Value) Option { return With("maxiter", v) }
+// StatsMultipletestsMaxiter sets maxiter (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage. Default: 1.
+func StatsMultipletestsMaxiter(v Value) Option { return With("maxiter", v) }
 
-// MultipletestsIsSorted sets is_sorted (bool|int: give a Value, such as Int, Float, Str, Dict or None): The p-values are already sorted ascending. Default: False.
-func MultipletestsIsSorted(v Value) Option { return With("is_sorted", v) }
+// StatsMultipletestsIsSorted sets is_sorted (bool|int: give a Value, such as Int, Float, Str, Dict or None): The p-values are already sorted ascending. Default: False.
+func StatsMultipletestsIsSorted(v Value) Option { return With("is_sorted", v) }
 
-// MultipletestsReturnsorted sets returnsorted (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the results in sorted order instead of the input's. Default: False.
-func MultipletestsReturnsorted(v Value) Option { return With("returnsorted", v) }
+// StatsMultipletestsReturnsorted sets returnsorted (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the results in sorted order instead of the input's. Default: False.
+func StatsMultipletestsReturnsorted(v Value) Option { return With("returnsorted", v) }
 
-// MultipletestsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MultipletestsDevice(v string) Option { return With("device", Str(v)) }
+// StatsMultipletestsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsMultipletestsDevice(v string) Option { return With("device", Str(v)) }
 
-// MultipletestsDeviceNone sets device to None.
-func MultipletestsDeviceNone() Option { return With("device", None()) }
+// StatsMultipletestsDeviceNone sets device to None.
+func StatsMultipletestsDeviceNone() Option { return With("device", None()) }
 
-var fnTtestConfidenceInterval = &function{path: "ttest_confidence_interval"}
+var fnStatsTtestConfidenceInterval = &function{path: "stats.ttest_confidence_interval"}
 
-// TtestConfidenceInterval is ttest_confidence_interval: Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
+// StatsTtestConfidenceInterval is stats.ttest_confidence_interval: Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
 // Its arrays: df (F64); standardError (F64); estimate (F64).
-// Its options: TtestConfidenceIntervalConfidenceLevel, TtestConfidenceIntervalAlternative.
+// Its options: StatsTtestConfidenceIntervalConfidenceLevel, StatsTtestConfidenceIntervalAlternative.
 // It returns the function's outputs by name: low (data), high (data).
-func TtestConfidenceInterval(df Array, standardError Array, estimate Array, opts ...Option) (Outputs, error) {
-	return fnTtestConfidenceInterval.call([]fnArray{{"df", df, rankAsGiven}, {"standard_error", standardError, rankAsGiven}, {"estimate", estimate, rankAsGiven}}, opts)
+func StatsTtestConfidenceInterval(df Array, standardError Array, estimate Array, opts ...Option) (Outputs, error) {
+	return fnStatsTtestConfidenceInterval.call([]fnArray{{"df", df, rankAsGiven}, {"standard_error", standardError, rankAsGiven}, {"estimate", estimate, rankAsGiven}}, opts)
 }
 
-// TtestConfidenceIntervalConfidenceLevel sets confidence_level (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The confidence level, in [0, 1]. Default: 0.95.
-func TtestConfidenceIntervalConfidenceLevel(v Value) Option { return With("confidence_level", v) }
+// StatsTtestConfidenceIntervalConfidenceLevel sets confidence_level (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The confidence level, in [0, 1]. Default: 0.95.
+func StatsTtestConfidenceIntervalConfidenceLevel(v Value) Option {
+	return With("confidence_level", v)
+}
 
-// TtestConfidenceIntervalAlternative sets alternative: The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func TtestConfidenceIntervalAlternative(v string) Option { return With("alternative", Str(v)) }
+// StatsTtestConfidenceIntervalAlternative sets alternative: The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsTtestConfidenceIntervalAlternative(v string) Option { return With("alternative", Str(v)) }
+
+var fnStatsRankdata = &function{path: "stats.rankdata"}
+
+// StatsRankdata is stats.rankdata: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+// Its arrays: a (F32).
+// Its options: StatsRankdataMethod, StatsRankdataAxis, StatsRankdataNanPolicy, StatsRankdataDevice.
+// It returns the function's outputs by name: ranks (data).
+func StatsRankdata(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsRankdata.call([]fnArray{{"a", a, rank1or2}}, opts)
+}
+
+// StatsRankdataMethod sets method: How tied values are ranked: 'average', 'min', 'max', 'dense' or 'ordinal'. One of 'average', 'min', 'max', 'dense', 'ordinal'. Default: 'average'.
+func StatsRankdataMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsRankdataAxis sets axis: The axis along which to rank; None ranks the flattened array. Default: None.
+func StatsRankdataAxis(v int64) Option { return With("axis", Int(v)) }
+
+// StatsRankdataAxisNone sets axis to None.
+func StatsRankdataAxisNone() Option { return With("axis", None()) }
+
+// StatsRankdataNanPolicy sets nan_policy: 'propagate' NaN ranks for a slice holding NaN, 'omit' ranks the others, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsRankdataNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsRankdataDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsRankdataDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsRankdataDeviceNone sets device to None.
+func StatsRankdataDeviceNone() Option { return With("device", None()) }
+
+var fnStatsKs2samp = &function{path: "stats.ks_2samp"}
+
+// StatsKs2samp is stats.ks_2samp: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+// Its arrays: data1 (F32); data2 (F32).
+// Its options: StatsKs2sampAlternative, StatsKs2sampMethod, StatsKs2sampAxis, StatsKs2sampNanPolicy, StatsKs2sampKeepdims, StatsKs2sampDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), statistic_location (data), statistic_sign (data).
+func StatsKs2samp(data1 Array, data2 Array, opts ...Option) (Outputs, error) {
+	return fnStatsKs2samp.call([]fnArray{{"data1", data1, rank1or2}, {"data2", data2, rank1or2}}, opts)
+}
+
+// StatsKs2sampAlternative sets alternative: 'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case). Default: 'two-sided'.
+func StatsKs2sampAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsKs2sampMethod sets method: How the p-value is computed: exact, asymptotic, or exact up to 10000 values. One of 'auto', 'exact', 'asymp'. Default: 'auto'.
+func StatsKs2sampMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsKs2sampAxis sets axis: Only 0 (the samples along the rows) is supported. Default: 0.
+func StatsKs2sampAxis(v int64) Option { return With("axis", Int(v)) }
+
+// StatsKs2sampNanPolicy sets nan_policy: A NaN gives NaN results, or raises ValueError. One of 'propagate', 'raise'. Default: 'propagate'.
+func StatsKs2sampNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsKs2sampKeepdims sets keepdims: Only False is supported. Default: False.
+func StatsKs2sampKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsKs2sampDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsKs2sampDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsKs2sampDeviceNone sets device to None.
+func StatsKs2sampDeviceNone() Option { return With("device", None()) }
+
+var fnStatsPearsonr = &function{path: "stats.pearsonr"}
+
+// StatsPearsonr is stats.pearsonr: Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
+// Its arrays: x (F32); y (F32).
+// Its options: StatsPearsonrAlternative, StatsPearsonrMethod, StatsPearsonrAxis, StatsPearsonrDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), n (data).
+func StatsPearsonr(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsPearsonr.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsPearsonrAlternative sets alternative: The alternative hypothesis: 'two-sided' (the correlation is nonzero), 'less' (negative) or 'greater' (positive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsPearsonrAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsPearsonrMethod sets method: Only None: the p-value of r's exact beta distribution under the null hypothesis. Default: None.
+func StatsPearsonrMethod(v Estimator) Option { return With("method", Nested(v)) }
+
+// StatsPearsonrMethodNone sets method to None.
+func StatsPearsonrMethodNone() Option { return With("method", None()) }
+
+// StatsPearsonrAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): The axis along which the observations run; None takes each array flattened as one sample. Default: 0.
+func StatsPearsonrAxis(v Value) Option { return With("axis", v) }
+
+// StatsPearsonrDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsPearsonrDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsPearsonrDeviceNone sets device to None.
+func StatsPearsonrDeviceNone() Option { return With("device", None()) }
+
+var fnStatsPearsonrConfidenceInterval = &function{path: "stats.pearsonr_confidence_interval"}
+
+// StatsPearsonrConfidenceInterval is stats.pearsonr_confidence_interval: Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64.
+// Its arrays: statistic (F64); n (F64).
+// Its options: StatsPearsonrConfidenceIntervalConfidenceLevel, StatsPearsonrConfidenceIntervalMethod, StatsPearsonrConfidenceIntervalAlternative.
+// It returns the function's outputs by name: low (data), high (data).
+func StatsPearsonrConfidenceInterval(statistic Array, n Array, opts ...Option) (Outputs, error) {
+	return fnStatsPearsonrConfidenceInterval.call([]fnArray{{"statistic", statistic, rankAsGiven}, {"n", n, rankAsGiven}}, opts)
+}
+
+// StatsPearsonrConfidenceIntervalConfidenceLevel sets confidence_level (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The confidence level of the interval. Default: 0.95.
+func StatsPearsonrConfidenceIntervalConfidenceLevel(v Value) Option {
+	return With("confidence_level", v)
+}
+
+// StatsPearsonrConfidenceIntervalMethod sets method: Only None: the Fisher-transformation interval. Default: None.
+func StatsPearsonrConfidenceIntervalMethod(v Estimator) Option { return With("method", Nested(v)) }
+
+// StatsPearsonrConfidenceIntervalMethodNone sets method to None.
+func StatsPearsonrConfidenceIntervalMethodNone() Option { return With("method", None()) }
+
+// StatsPearsonrConfidenceIntervalAlternative sets alternative: The test's alternative (the result keeps it): 'two-sided', 'less' or 'greater'. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsPearsonrConfidenceIntervalAlternative(v string) Option {
+	return With("alternative", Str(v))
+}
+
+var fnStatsSpearmanr = &function{path: "stats.spearmanr"}
+
+// StatsSpearmanr is stats.spearmanr: Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+// Its arrays: a (F32); b (F32, nil: not given).
+// Its options: StatsSpearmanrAxis, StatsSpearmanrNanPolicy, StatsSpearmanrAlternative, StatsSpearmanrDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), correlation (data).
+func StatsSpearmanr(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnStatsSpearmanr.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// StatsSpearmanrAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): 0: the columns are the variables; 1: the rows are; None: a and b flattened, one variable each. Default: 0.
+func StatsSpearmanrAxis(v Value) Option { return With("axis", v) }
+
+// StatsSpearmanrNanPolicy sets nan_policy: 'propagate' gives NaN for a variable holding a NaN, 'omit' leaves the NaN rows of each pair out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsSpearmanrNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsSpearmanrAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater'. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsSpearmanrAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsSpearmanrDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsSpearmanrDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsSpearmanrDeviceNone sets device to None.
+func StatsSpearmanrDeviceNone() Option { return With("device", None()) }
+
+var fnStatsKendalltau = &function{path: "stats.kendalltau"}
+
+// StatsKendalltau is stats.kendalltau: Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+// Its arrays: x (F32); y (F32).
+// Its options: StatsKendalltauNanPolicy, StatsKendalltauMethod, StatsKendalltauVariant, StatsKendalltauAlternative, StatsKendalltauAxis, StatsKendalltauKeepdims, StatsKendalltauDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), correlation (data).
+func StatsKendalltau(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnStatsKendalltau.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// StatsKendalltauNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves out the observations where x or y is NaN, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsKendalltauNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsKendalltauMethod sets method: How the p-value is computed: 'auto', 'asymptotic' or 'exact' (refused when there are ties). One of 'auto', 'asymptotic', 'exact'. Default: 'auto'.
+func StatsKendalltauMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsKendalltauVariant sets variant: Which tau is returned: 'b' or 'c'. One of 'b', 'c'. Default: 'b'.
+func StatsKendalltauVariant(v string) Option { return With("variant", Str(v)) }
+
+// StatsKendalltauAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater'. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsKendalltauAlternative(v string) Option { return With("alternative", Str(v)) }
+
+// StatsKendalltauAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the observations run (an int, a tuple of ints, or None, the default, which flattens x and y). Default: None.
+func StatsKendalltauAxis(v Value) Option { return With("axis", v) }
+
+// StatsKendalltauKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsKendalltauKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsKendalltauDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsKendalltauDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsKendalltauDeviceNone sets device to None.
+func StatsKendalltauDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFOneway = &function{path: "stats.f_oneway"}
+
+// StatsFOneway is stats.f_oneway: One-way ANOVA (scipy.stats.f_oneway): whether two or more groups have the same population mean. F is the between-group mean square over the within-group mean square (equal_var=True), or Welch's F with adjusted denominator degrees of freedom (equal_var=False); the p-value is the F distribution's tail. Groups constant within but not across give F = inf, all values equal give NaN, as SciPy does. Each group is reduced along axis (an int or a tuple of ints); groups of more than one dimension are tested slice by slice and broadcast against each other apart from the reduced axes. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is float64. Example: f_oneway([1, 2, 3], [4, 5, 6]) has statistic 13.5 and pvalue 0.02131.
+// Its arrays: samples (a list of arrays, F32).
+// Its options: StatsFOnewayAxis, StatsFOnewayEqualVar, StatsFOnewayNanPolicy, StatsFOnewayKeepdims, StatsFOnewayDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data).
+func StatsFOneway(samples []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "samples", samples, rankAsGiven)
+	return fnStatsFOneway.call(arrays_, opts)
+}
+
+// StatsFOnewayAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the groups' observations run (an int, a tuple of ints, or None, which flattens each group). Default: 0.
+func StatsFOnewayAxis(v Value) Option { return With("axis", v) }
+
+// StatsFOnewayEqualVar sets equal_var: True: the classic F test (equal population variances); False: Welch's ANOVA. Default: True.
+func StatsFOnewayEqualVar(v bool) Option { return With("equal_var", Bool(v)) }
+
+// StatsFOnewayNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsFOnewayNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsFOnewayKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsFOnewayKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsFOnewayDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsFOnewayDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFOnewayDeviceNone sets device to None.
+func StatsFOnewayDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Contingency = &function{path: "stats.chi2_contingency"}
+
+// StatsChi2Contingency is stats.chi2_contingency: Chi-square test of independence of variables in a contingency table (scipy.stats.chi2_contingency). The expected frequencies are the product of the table's marginal sums over the total to the power ndim - 1; with one degree of freedom and correction=True Yates' correction moves each observed count up to 0.5 towards its expected count; the statistic is the power divergence of lambda_ (Pearson's chi-square by default, or 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read' or any power) and the p-value its chi-square tail with dof = size - sum(shape) + ndim - 1 degrees of freedom. The table may have any number of dimensions. The counts are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: chi2_contingency([[10, 10, 20], [20, 20, 20]]) has statistic 2.7778, pvalue 0.2494, dof 2 and expected_freq [[12, 12, 16], [18, 18, 24]].
+// Its arrays: observed (F32).
+// Its options: StatsChi2ContingencyCorrection, StatsChi2ContingencyLambda, StatsChi2ContingencyMethod, StatsChi2ContingencyDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), dof (data), expected_freq (data).
+func StatsChi2Contingency(observed Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Contingency.call([]fnArray{{"observed", observed, rankAsGiven}}, opts)
+}
+
+// StatsChi2ContingencyCorrection sets correction: Apply Yates' correction for continuity when there is one degree of freedom. Default: True.
+func StatsChi2ContingencyCorrection(v bool) Option { return With("correction", Bool(v)) }
+
+// StatsChi2ContingencyLambda sets lambda_ (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The power of the Cressie-Read power divergence, or the name of a member of the family; None is Pearson's chi-square (1). One of 'pearson', 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read'. Default: None.
+func StatsChi2ContingencyLambda(v Value) Option { return With("lambda_", v) }
+
+// StatsChi2ContingencyMethod sets method: Only None: the asymptotic chi-square p-value. Default: None.
+func StatsChi2ContingencyMethod(v Estimator) Option { return With("method", Nested(v)) }
+
+// StatsChi2ContingencyMethodNone sets method to None.
+func StatsChi2ContingencyMethodNone() Option { return With("method", None()) }
+
+// StatsChi2ContingencyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2ContingencyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2ContingencyDeviceNone sets device to None.
+func StatsChi2ContingencyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsDescribe = &function{path: "stats.describe"}
+
+// StatsDescribe is stats.describe: Compute several descriptive statistics of the passed array (scipy.stats.describe): the number of observations, the minimum and maximum, the mean, the variance with ddof, the skewness and the (Fisher) kurtosis, bias-corrected when bias=False, along axis. minmax is one array whose first row is the minimum and second the maximum, so mn, mx = result.minmax unpacks as SciPy's tuple does. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the variance, skewness and kurtosis are finished in float64. Example: describe(numpy.arange(10)) has nobs 10, minmax (0, 9), mean 4.5, variance 9.1667, skewness 0 and kurtosis -1.2242.
+// Its arrays: a (F32).
+// Its options: StatsDescribeAxis, StatsDescribeDdof, StatsDescribeBias, StatsDescribeNanPolicy, StatsDescribeDevice.
+// It returns the function's outputs by name: nobs (data), minmax (data), mean (data), variance (data), skewness (data), kurtosis (data).
+func StatsDescribe(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsDescribe.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsDescribeAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): The axis along which the statistics are computed; None flattens the array. Default: 0.
+func StatsDescribeAxis(v Value) Option { return With("axis", v) }
+
+// StatsDescribeDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Delta degrees of freedom of the variance. Default: 1.
+func StatsDescribeDdof(v Value) Option { return With("ddof", v) }
+
+// StatsDescribeBias sets bias: False corrects the skewness and kurtosis for statistical bias. Default: True.
+func StatsDescribeBias(v bool) Option { return With("bias", Bool(v)) }
+
+// StatsDescribeNanPolicy sets nan_policy: 'propagate' gives NaN statistics for a slice holding a NaN, 'omit' leaves NaNs out (nobs counts the rest), 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsDescribeNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsDescribeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsDescribeDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsDescribeDeviceNone sets device to None.
+func StatsDescribeDeviceNone() Option { return With("device", None()) }
+
+var fnStatsSem = &function{path: "stats.sem"}
+
+// StatsSem is stats.sem: Compute the standard error of the mean (scipy.stats.sem): the standard deviation with ddof over the square root of the number of observations, along axis; NaN for a slice of at most one value. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: sem(numpy.arange(20).reshape(5, 4)) is [2.8284, 2.8284, 2.8284, 2.8284].
+// Its arrays: a (F32).
+// Its options: StatsSemAxis, StatsSemDdof, StatsSemNanPolicy, StatsSemKeepdims, StatsSemDevice.
+// It returns the function's outputs by name: result (data).
+func StatsSem(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsSem.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsSemAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the standard error is computed (an int, a tuple of ints, or None, which flattens the array). Default: 0.
+func StatsSemAxis(v Value) Option { return With("axis", v) }
+
+// StatsSemDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Delta degrees of freedom of the standard deviation. Default: 1.
+func StatsSemDdof(v Value) Option { return With("ddof", v) }
+
+// StatsSemNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsSemNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsSemKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsSemKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsSemDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsSemDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsSemDeviceNone sets device to None.
+func StatsSemDeviceNone() Option { return With("device", None()) }
+
+var fnStatsIqr = &function{path: "stats.iqr"}
+
+// StatsIqr is stats.iqr: Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's quantile methods), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
+// Its arrays: x (F32).
+// Its options: StatsIqrAxis, StatsIqrRng, StatsIqrScale, StatsIqrNanPolicy, StatsIqrInterpolation, StatsIqrKeepdims, StatsIqrDevice.
+// It returns the function's outputs by name: result (data).
+func StatsIqr(x Array, opts ...Option) (Outputs, error) {
+	return fnStatsIqr.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// StatsIqrAxis sets axis (int|bool|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axis or axes along which the range is computed (an int, a tuple of ints, or None, the default, which flattens the array). Default: None.
+func StatsIqrAxis(v Value) Option { return With("axis", v) }
+
+// StatsIqrRng sets rng (tuple|list|array|estimator: give a Value, such as Int, Float, Str, Dict or None): The two percentiles, in [0, 100], in either order. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: (25.0, 75.0).
+func StatsIqrRng(v Value) Option { return With("rng", v) }
+
+// StatsIqrScale sets scale (int|float|bool|str: give a Value, such as Int, Float, Str, Dict or None): The divisor of the range: a number, or 'normal' (any case) for 2 sqrt(2) erfinv(1/2) = 1.349, which makes the range a consistent estimate of a normal standard deviation. One of 'normal'. Default: 1.0.
+func StatsIqrScale(v Value) Option { return With("scale", v) }
+
+// StatsIqrNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsIqrNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsIqrInterpolation sets interpolation: How each percentile is taken between order statistics: 'linear' (the default), 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's methods ('inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased'). One of 'inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'linear', 'median_unbiased', 'normal_unbiased', 'lower', 'higher', 'midpoint', 'nearest'. Default: 'linear'.
+func StatsIqrInterpolation(v string) Option { return With("interpolation", Str(v)) }
+
+// StatsIqrKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
+func StatsIqrKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
+
+// StatsIqrDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsIqrDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsIqrDeviceNone sets device to None.
+func StatsIqrDeviceNone() Option { return With("device", None()) }
+
+var fnStatsZscore = &function{path: "stats.zscore"}
+
+// StatsZscore is stats.zscore: Compute the z score (scipy.stats.zscore): each value minus the mean of its slice along axis, over the slice's standard deviation with ddof, in a's shape. A slice holding a NaN gives NaN everywhere ('propagate'); with 'omit' the mean and deviation leave NaNs out and a NaN stays NaN; a constant slice (deviation at most |eps mean|) gives NaN. The sums are float32 folds in one fixed order (SciPy uses float64) and the result is float32, so the same bits come out on the CPU and on every GPU. Example: zscore([0.7972, 0.0767, 0.4383, 0.7866, 0.8091, 0.1954, 0.6307, 0.6599, 0.1065, 0.0508]) starts [1.1273, -1.247, -0.0552, ...].
+// Its arrays: a (F32).
+// Its options: StatsZscoreAxis, StatsZscoreDdof, StatsZscoreNanPolicy, StatsZscoreDevice.
+// It returns the function's outputs by name: result (data).
+func StatsZscore(a Array, opts ...Option) (Outputs, error) {
+	return fnStatsZscore.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// StatsZscoreAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): The axis along which the mean and deviation are taken; None uses the whole array. Default: 0.
+func StatsZscoreAxis(v Value) Option { return With("axis", v) }
+
+// StatsZscoreDdof sets ddof (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Delta degrees of freedom of the standard deviation. Default: 0.
+func StatsZscoreDdof(v Value) Option { return With("ddof", v) }
+
+// StatsZscoreNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out of the mean and deviation, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
+func StatsZscoreNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
+
+// StatsZscoreDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsZscoreDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsZscoreDeviceNone sets device to None.
+func StatsZscoreDeviceNone() Option { return With("device", None()) }
 
 var fnStatsBetaCdf = &function{path: "stats.beta.cdf"}
 
