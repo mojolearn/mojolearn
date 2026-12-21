@@ -66,7 +66,7 @@
         {"name": "positive", "type": "truthy", "default": false, "pack": {"int": 12}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Restrict the coefficients to be >= 0."}
       ],
       "outputs": [
-        {"name": "alphas", "kind": "data", "entry": true, "dtype": "F32", "doc": "The maximum correlation (over the samples) at each step, (steps,); with return_path=False the last one, a float."},
+        {"name": "alphas", "kind": "data", "entry": true, "dtype": "F32", "doc": "The maximum correlation (over the samples) at each step, (steps,); with return_path=False the last one, (1,) (scikit-learn's one-element array)."},
         {"name": "active", "kind": "data", "entry": true, "dtype": "I64", "doc": "The active features at the end of the path, in the order the path took them."},
         {"name": "coefs", "kind": "data", "entry": true, "dtype": "F32", "doc": "The coefficients at each step, (n_features, steps); with return_path=False the last ones, (n_features,)."},
         {"name": "n_iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "doc": "With return_n_iter only: the number of iterations run."}
@@ -101,7 +101,7 @@
         {"name": "positive", "type": "truthy", "default": false, "pack": {"int": 12}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Restrict the coefficients to be >= 0."}
       ],
       "outputs": [
-        {"name": "alphas", "kind": "data", "entry": true, "dtype": "F32", "doc": "The maximum correlation divided by n_samples at each step, (steps,); with return_path=False the last one."},
+        {"name": "alphas", "kind": "data", "entry": true, "dtype": "F32", "doc": "The maximum correlation divided by n_samples at each step, (steps,); with return_path=False the last one, (1,)."},
         {"name": "active", "kind": "data", "entry": true, "dtype": "I64", "doc": "The active features at the end of the path, in the order the path took them."},
         {"name": "coefs", "kind": "data", "entry": true, "dtype": "F32", "doc": "The coefficients at each step, (n_features, steps); with return_path=False the last ones."},
         {"name": "n_iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "doc": "With return_n_iter only: the number of iterations run."}

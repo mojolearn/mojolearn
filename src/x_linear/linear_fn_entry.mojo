@@ -112,12 +112,6 @@ def _f32_field(var name: String, src: _F32P, rank: Int, rows: Int, cols: Int) ->
     return ResultArray(name^, MEMBER_F32, rank, rows, cols, bytes^)
 
 
-def _f32_scalar(var name: String, value: Float32) -> ResultArray:
-    var bytes = List[UInt8](length=4, fill=UInt8(0))
-    _F32P(unsafe_from_address=Int(bytes.unsafe_ptr()))[] = value
-    return ResultArray(name^, MEMBER_F32, 0, 1, 0, bytes^)
-
-
 def _f64_scalar(var name: String, value: Float64) -> ResultArray:
     var bytes = List[UInt8](length=8, fill=UInt8(0))
     _F64P(unsafe_from_address=Int(bytes.unsafe_ptr()))[] = value
@@ -295,7 +289,9 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
         fields.append(_f32_field(String("coefs"), _F32P(unsafe_from_address=Int(coefs.unsafe_ptr())), 2, d, steps))
         _ = len(coefs)
     else:
-        fields.append(_f32_scalar(String("alphas"), res[d + 2]))
+        # scikit-learn returns the last alpha as a one-element array (its `alpha = np.array([0.0])`)
+        fields.append(_f32_field(String("alphas"), _F32P(unsafe_from_address=Int(res.unsafe_ptr()) + 4 * (d + 2)), 1, 1,
+                                 0))
         fields.append(_i64_vector(String("active"), active))
         fields.append(_f32_field(String("coefs"), _F32P(unsafe_from_address=Int(res.unsafe_ptr())), 1, d, 0))
     if q[_I + 3] != 0:
