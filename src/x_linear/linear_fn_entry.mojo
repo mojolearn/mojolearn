@@ -1,0 +1,583 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE LINEAR-MODEL FUNCTIONS' TYPED ENTRY (lane w550-a3, 2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md
+task A3): scikit-learn 1.9.1's function forms, paths and helpers of sklearn.linear_model, sklearn.isotonic and sklearn.svm.
+Table mojolearn.linear_model.functions.v1, routed by x_linear/function_rows_linear_model.mojo with ONE companion, the
+x_linear operations entry of this library's column (address LMF_XL: the host entry on the CPU column, the device entry
+on a GPU column), so every fit below runs on the column the function runs on.
+
+ONE BODY EACH (AGENTS.md "One body per operation", "No duplicates": scikit-learn itself has the class and the function):
+
+  op  public name                    the body it runs
+  0   linear_model.ridge_regression  Ridge (core/schema/linear.json) made by name and fitted once (core/estimator_form.mojo):
+                                     its closed-form solve; coef_, n_iter_ (None: no iterations) and intercept_ read back
+  1   linear_model.lars_path         the LARS path of Lars / LassoLars (x_linear/lars.mojo `lars_fit`, ALGO_LARS on the
+                                     companion), uncentred (fit_intercept 0), every step recorded
+  2   linear_model.lars_path_gram    the same path from the caller's Gram and X'y (LARS_GRAM: no moments formed)
+  3   linear_model.lasso_path        the warm-started coordinate-descent path LassoCV runs on each fold
+                                     (x_linear/cd.mojo `enetcv_fit`, ALGO_ENETCV with ECV_IP_PATH), on all rows, l1_ratio 1
+  4   linear_model.enet_path         the same with the caller's l1_ratio (ElasticNetCV's path)
+  5   isotonic.isotonic_regression   IsotonicRegression made by name and fitted with fit_transform on x = the row order
+                                     (its PAV body, x_linear/isotonic.mojo)
+  6   isotonic.check_increasing      the exact sign of Spearman's rho IsotonicRegression(increasing='auto') takes
+                                     (XL_OP_SPEARMAN on the companion, x_linear/spearman.mojo)
+  7   svm.l1_min_c                   max_j |(Y'X)_j| over scikit-learn's {-1, 1} class coding: each coded column's largest
+                                     correlation is the first step of the LARS body (ALGO_LARS with max_iter 0: its
+                                     max |X'y_c| / n), the intercept column's |sum Y_c| exactly from the class counts
+
+THE REQUEST (LMF_ADDRESSES 8, LMF_INTS 40, LMF_FLOATS 8; every word borrowed until return):
+  addresses 0 the first array (X float32 n x d; lars_path_gram's Xy, d; isotonic_regression's y, n; check_increasing's
+            x, n), 1 the second (y float32 n, or n x t for ridge_regression; lars_path_gram's Gram, d x d; l1_min_c's
+            labels, float64 n), 2 sample_weight (float32 n; 0 none), 3 the alphas array (lent float64 elements, their
+            count in ints 2), 4 coef_init (float32 d; 0 none), 5 the x_linear operations entry (the companion), 6 7
+            reserved
+  result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
+  ints      0 n, 1 d, 2 the alphas array's element count, 3 y's second extent (ridge_regression), 4 y's rank, 5 6 7
+            reserved, 8 .. the operation's parameters (each `_op_*` names its words), every enum the code of the
+            function row's spellings, every int-or-None with its given flag
+  floats    0 .. the operation's float parameters
+
+CARE: once per public call: one construction or one fit request per fit (the class's own program, or the x_linear
+entry's, parallel inside), the result's words copied once into the RESULT. Host loops here run over model structure (a
+path's steps, its alphas, the classes) or are the admission's one pass over the labels (l1_min_c's class coding, as
+every classifier's admission codes its labels) and the row-order column isotonic_regression's x is (one parallel fill).
+State: none kept between calls.
+"""
+from std.memory import unsafe_memcpy
+from std.builtin.sort import sort
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
+from core.member_abi import MemberMatrix, MEMBER_OP_TRANSFORM
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_BOOL
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.fn_words import fn_given, fn_word_int
+from core.estimator_form import EstimatorForm
+from core.result_store import ResultArray, result_mint
+from core.result_array import result_notices_append
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from x_linear.door_run import XlFitRequest, xl_fit_run
+from x_linear.dispatch import ALGO_LARS, ALGO_ENETCV
+from x_linear.linear_entry_table_ext import XL_OP_SPEARMAN
+from x_linear.lars import LARS_GRAM, lars_path_words
+# the path request's words: ip[8] ECV_IP_PATH = 1 and ip[9] ECV_IP_COEF_INIT, written in place in `_op_cd_path`'s list
+from x_linear.cd import ecv_path_base, ecv_path_words
+
+comptime LMF_ABI = "mojolearn.linear_model.functions.v1"
+comptime LMF_RIDGE_REGRESSION = 0
+comptime LMF_LARS_PATH = 1
+comptime LMF_LARS_PATH_GRAM = 2
+comptime LMF_LASSO_PATH = 3
+comptime LMF_ENET_PATH = 4
+comptime LMF_ISOTONIC_REGRESSION = 5
+comptime LMF_CHECK_INCREASING = 6
+comptime LMF_L1_MIN_C = 7
+comptime LMF_OPERATION_COUNT = 8
+comptime LMF_ADDRESSES = 8
+comptime LMF_INTS = 40
+comptime LMF_FLOATS = 8
+#: the companion's address slot: the x_linear operations entry of this column (the route row's companion)
+comptime LMF_XL = 5
+#: The operation list a later tool reads (code, public name, the body it runs).
+comptime LMF_OPERATIONS = "0 ridge_regression Ridge;1 lars_path lars_fit;2 lars_path_gram lars_fit;3 lasso_path enetcv_fit;4 enet_path enetcv_fit;5 isotonic_regression IsotonicRegression;6 check_increasing spearman;7 l1_min_c lars_fit"
+
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _CallPtr = MutPointer[NativeDescriptorCall, MutUntrackedOrigin]
+
+# the shape words (ints 0 .. 4) and the first parameter word
+comptime _N = 0
+comptime _D = 1
+comptime _ALPHAS = 2
+comptime _T = 3
+comptime _RANK = 4
+comptime _I = 8
+#: the largest row count whose row order a float32 column holds exactly (isotonic_regression's x)
+comptime _EXACT_ROWS = 16777216
+#: the RESULT notice category of a FutureWarning's text (core/member_notice_text.mojo: UserWarning 1 is the nearest the
+#: notice table has; the text names the deprecation)
+comptime _NOTICE_USER = 1
+
+
+# ---------------------------------------------------------------- the RESULT's fields
+
+
+def _f32_field(var name: String, src: _F32P, rank: Int, rows: Int, cols: Int) -> ResultArray:
+    """`rows` x max(cols, 1) float32 words from `src` as a field (rank 1: a vector, cols 0; rank 2: a matrix). One copy."""
+    var count = rows * max(cols, 1)
+    var bytes = List[UInt8](length=max(count * 4, 4), fill=UInt8(0))
+    if count > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(bytes.unsafe_ptr())), src=src, count=count)
+    return ResultArray(name^, MEMBER_F32, rank, rows, cols, bytes^)
+
+
+def _f32_scalar(var name: String, value: Float32) -> ResultArray:
+    var bytes = List[UInt8](length=4, fill=UInt8(0))
+    _F32P(unsafe_from_address=Int(bytes.unsafe_ptr()))[] = value
+    return ResultArray(name^, MEMBER_F32, 0, 1, 0, bytes^)
+
+
+def _f64_scalar(var name: String, value: Float64) -> ResultArray:
+    var bytes = List[UInt8](length=8, fill=UInt8(0))
+    _F64P(unsafe_from_address=Int(bytes.unsafe_ptr()))[] = value
+    return ResultArray(name^, MEMBER_F64, 0, 1, 0, bytes^)
+
+
+def _i64_scalar(var name: String, value: Int) -> ResultArray:
+    var bytes = List[UInt8](length=8, fill=UInt8(0))
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = Int64(value)
+    return ResultArray(name^, MEMBER_I64, 0, 1, 0, bytes^)
+
+
+def _i64_vector(var name: String, values: List[Int]) -> ResultArray:
+    var count = len(values)
+    var bytes = List[UInt8](length=max(count * 8, 8), fill=UInt8(0))
+    var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
+    for k in range(count):  # small-loop(a path's active features or iteration counts: model structure)
+        dst[k] = Int64(values[k])
+    return ResultArray(name^, MEMBER_I64, 1, count, 0, bytes^)
+
+
+def _bool_scalar(var name: String, value: Bool) -> ResultArray:
+    var bytes = List[UInt8](length=1, fill=UInt8(1) if value else UInt8(0))
+    return ResultArray(name^, MEMBER_BOOL, 0, 1, 0, bytes^)
+
+
+# ---------------------------------------------------------------- the values a class's constructor reads
+
+
+struct _Settings(Movable):
+    """The keys and values one class is made with (core/estimator_form.mojo `EstimatorForm`)."""
+    var keys: List[String]
+    var values: List[SchemaValue]
+
+    def __init__(out self):
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+
+    def put_int(mut self, var key: String, value: Int):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(value), String("")))
+
+    def put_float(mut self, var key: String, value: Float64):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, value, String("")))
+
+    def put_flag(mut self, var key: String, word: Int):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if word != 0 else 0.0, String("")))
+
+    def put_text(mut self, var key: String, var value: String):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, value^))
+
+    def put_none(mut self, var key: String):
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+
+
+def _companion(a: _IntP) raises -> NativeDescriptorCall:
+    """The x_linear operations entry the route row lent (address LMF_XL)."""
+    if a[LMF_XL] == 0:
+        raise Error("RuntimeError: linear-model function entry: the request names no x_linear entry")
+    return _CallPtr(unsafe_from_address=a[LMF_XL])[0]
+
+
+# ---------------------------------------------------------------- 0 ridge_regression
+
+
+def _ridge_solver(code: Int) raises -> String:
+    var names: List[String] = [String("auto"), String("svd"), String("cholesky"), String("lsqr"), String("sparse_cg"),
+                               String("sag"), String("saga"), String("lbfgs")]
+    if code < 0 or code >= len(names):
+        raise Error("RuntimeError: mojolearn ridge_regression: solver code " + String(code) + " is not one of 8")
+    return names[code].copy()
+
+
+def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """ridge_regression(X, y, alpha, *, sample_weight, solver, max_iter, tol, verbose, positive, random_state,
+    return_n_iter, return_intercept, check_input). ints 8 solver (auto 0, svd 1, cholesky 2, lsqr 3, sparse_cg 4, sag 5,
+    saga 6, lbfgs 7), 9 positive, 10 return_n_iter, 11 return_intercept, 12 max_iter, 13 its given flag, 14 random_state,
+    15 its given flag; floats 0 alpha, 1 tol. scikit-learn fits no intercept unless return_intercept, which its solvers
+    allow with 'sag' only (refused in its words for another named solver); Ridge's closed-form solve with fit_intercept
+    gives the solution 'sag' converges to. Ridge refuses the solvers and positive=True it does not have, in its words."""
+    var solver = _ridge_solver(fn_word_int(q, _I))
+    var with_intercept = q[_I + 3] != 0
+    if with_intercept and solver != "auto" and solver != "sag":
+        raise Error("ValueError: In Ridge, only 'sag' solver can directly fit the intercept. Please change solver to "
+                    + "'sag' or set return_intercept=False.")
+    if with_intercept:
+        solver = String("auto")  # 'sag' (its 'auto' with return_intercept): the closed-form solve of the same problem
+    var s = _Settings()
+    s.put_float(String("alpha"), f[0])
+    s.put_flag(String("fit_intercept"), 1 if with_intercept else 0)
+    s.put_text(String("solver"), solver^)
+    s.put_float(String("tol"), f[1])
+    if fn_given(q, _I + 5):
+        s.put_int(String("max_iter"), fn_word_int(q, _I + 4))
+    else:
+        s.put_none(String("max_iter"))
+    s.put_flag(String("positive"), q[_I + 1])
+    if fn_given(q, _I + 7):
+        s.put_int(String("random_state"), fn_word_int(q, _I + 6))
+    else:
+        s.put_none(String("random_state"))
+    var form = EstimatorForm(String("Ridge"), String("ridge_regression"), s.keys, s.values)
+    var n = q[_N]
+    var t = max(q[_T], 1) if q[_RANK] == 2 else 1
+    var weights = MemberMatrix(a[2], n, 1, MEMBER_F32) if a[2] != 0 else MemberMatrix()
+    form.fit(MemberMatrix(a[0], n, q[_D], MEMBER_F32), MemberMatrix(a[1], n, t, MEMBER_F32), weights, 0,
+             MemberMatrix(), List[String](), List[SchemaValue]())
+    form.attribute(String("coef_"), String("coef"), fields)
+    if q[_I + 2] != 0:
+        form.attribute(String("n_iter_"), String("n_iter"), fields)
+    if with_intercept:
+        form.attribute(String("intercept_"), String("intercept"), fields)
+
+
+# ---------------------------------------------------------------- 1, 2 lars_path, lars_path_gram
+
+
+def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """lars_path(X, y, Xy, *, Gram, max_iter, alpha_min, method, copy_X, eps, copy_Gram, verbose, return_path,
+    return_n_iter, positive) and lars_path_gram(Xy, Gram, *, n_samples, ...): ONE fit request of the LARS body
+    (ALGO_LARS: ip [max_iter, fit_intercept 0, lasso, positive, the path's capacity, flags, n_samples]), uncentred as
+    scikit-learn's lars_path is. ints 8 max_iter, 9 method (lar 0, lasso 1), 10 return_path, 11 return_n_iter, 12
+    positive, 13 lars_path_gram's n_samples; floats 0 alpha_min. lars_path: X at address 0 (n x d), y at 1 (n);
+    lars_path_gram: Xy at 0 (d), the Gram at 1 (d x d). Returns alphas (steps), active (the active features in the
+    order the path took them), coefs (d x steps), or with return_path=False the last alpha, active and the last
+    coefficients, then n_iter with return_n_iter (scikit-learn's order)."""
+    var max_iter = fn_word_int(q, _I)
+    var lasso = fn_word_int(q, _I + 1) == 1
+    var return_path = q[_I + 2] != 0
+    var positive = q[_I + 4] != 0
+    var d = q[_D]
+    var n = fn_word_int(q, _I + 5) if gram else q[_N]
+    if max_iter < 0:
+        raise Error("ValueError: The 'max_iter' parameter of lars_path must be an int in the range [0, inf). Got "
+                    + String(max_iter) + " instead.")
+    if gram and n < 0:
+        raise Error("ValueError: The 'n_samples' parameter of lars_path_gram must be an int in the range [0, inf). Got "
+                    + String(n) + " instead.")
+    # the path's capacity: one step per iteration plus the start; LAR adds a feature each step (at most d)
+    var cap = (max_iter if lasso else min(max_iter, d)) + 1
+    # the alpha scale: lars_path's rows; lars_path_gram's n_samples (0 read as 1: the host and the device divide alike)
+    var n_scale = max(n, 1) if gram else n
+    var ip: List[Int] = [max_iter, 0, 1 if lasso else 0, 1 if positive else 0, cap, LARS_GRAM if gram else 0,
+                         n_scale if gram else 0]
+    var fp: List[Float64] = [f[0]]
+    var n_out = lars_path_words(d, cap, False)
+    var res = List[Float32](length=n_out, fill=Float32(0))
+    var x_words = d * d if gram else n * d
+    var y_words = d if gram else n
+    # lars_path_gram: X is the Gram (address 1), y is X'y (address 0)
+    var x_at = a[1] if gram else a[0]
+    var y_at = a[0] if gram else a[1]
+    var request = XlFitRequest(_companion(a), ALGO_LARS, x_at, x_words, n_scale, d, y_at, y_words,
+                               ip^, fp^, n_out, 2 * d * d + 8 * d, 2 * d, Int(res.unsafe_ptr()), False, 0, 0, 0)
+    _ = xl_fit_run(request)
+    var k = max(Int(res[d + 3]), 0)
+    var active = List[Int](capacity=k)
+    for i in range(k):  # driver-loop: over the active features (model structure)
+        active.append(Int(res[d + 4 + i]))
+    var base = 2 * d + 4
+    var steps = min(max(Int(res[base]), 0), cap)
+    if return_path:
+        fields.append(_f32_field(String("alphas"), _F32P(unsafe_from_address=Int(res.unsafe_ptr()) + 4 * (base + 1)), 1,
+                                 steps, 0))
+        fields.append(_i64_vector(String("active"), active))
+        # coefs (d x steps, scikit-learn's orientation) from the step-major record
+        var coefs = List[Float32](length=max(d * steps, 1), fill=Float32(0))
+        for s in range(steps):  # driver-loop: over the path's steps (model structure)
+            for j in range(d):  # small-loop(one step's features, transposed)
+                coefs[j * steps + s] = res[base + 1 + cap + s * d + j]
+        fields.append(_f32_field(String("coefs"), _F32P(unsafe_from_address=Int(coefs.unsafe_ptr())), 2, d, steps))
+        _ = len(coefs)
+    else:
+        fields.append(_f32_scalar(String("alphas"), res[d + 2]))
+        fields.append(_i64_vector(String("active"), active))
+        fields.append(_f32_field(String("coefs"), _F32P(unsafe_from_address=Int(res.unsafe_ptr())), 1, d, 0))
+    if q[_I + 3] != 0:
+        fields.append(_i64_scalar(String("n_iter"), Int(res[d + 1])))
+    _ = len(res)
+
+
+# ---------------------------------------------------------------- 3, 4 lasso_path, enet_path
+
+
+def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """enet_path(X, y, *, l1_ratio, eps, n_alphas, alphas, precompute, Xy, copy_X, coef_init, verbose, return_n_iter,
+    positive, check_input, **params) and lasso_path (l1_ratio 1, scikit-learn's own call): ONE path request of the
+    coordinate-descent body LassoCV / ElasticNetCV run (ALGO_ENETCV with ECV_IP_PATH, no folds), uncentred. ints 8
+    alphas' form (0 'warn', the default 100-point grid; 1 a count, at 9; 2 the array at address 3, its count in ints 2;
+    3 None, deprecated: the 100-point grid with scikit-learn's FutureWarning), 9 the count, 10 n_alphas given (its
+    value at 11; deprecated), 11 n_alphas, 12 return_n_iter, 13 positive, 14 max_iter; floats 0 l1_ratio (enet_path),
+    1 eps, 2 tol. coef_init at address 4. Returns alphas (descending),
+    coefs (d x alphas), dual_gaps (each the gap / n_samples, scikit-learn's scale) and n_iters with return_n_iter.
+    The FutureWarnings scikit-learn raises for n_alphas and alphas=None are the RESULT's notices."""
+    var n = q[_N]
+    var d = q[_D]
+
+    def descending(x: Float64, y: Float64) {imm d} -> Bool:
+        _ = d
+        return x > y
+
+    var notices = List[String]()
+    var categories = List[Int]()
+    var count = 100
+    var explicit = List[Float64]()
+    var form = fn_word_int(q, _I)
+    if q[_I + 2] != 0:
+        notices.append(String("'n_alphas' was deprecated in 1.9 and will be removed in 1.11. 'alphas' now accepts an "
+                              + "integer value which removes the need to pass 'n_alphas'. The default value of 'alphas' "
+                              + "will change from None to 100 in 1.11. Pass an explicit value to 'alphas' and leave "
+                              + "'n_alphas' to its default value to silence this warning."))
+        categories.append(_NOTICE_USER)
+        count = fn_word_int(q, _I + 3)
+    if form == 1:
+        count = fn_word_int(q, _I + 1)
+    elif form == 2:
+        var given = q[_ALPHAS]
+        var src = _F64P(unsafe_from_address=a[3])
+        for k in range(given):  # small-loop(the caller's alphas: model structure)
+            explicit.append(src[k])
+        var m = len(explicit)
+        if m > 1:
+            # scikit-learn: np.sort(alphas)[::-1] (a list of one is kept as given)
+            sort(Span(unsafe_ptr=explicit.unsafe_ptr(), length=m), descending)
+        count = len(explicit)
+    elif form == 3:
+        # alphas=None (deprecated): the 100-point grid, with scikit-learn's FutureWarning
+        notices.append(String("'alphas=None' is deprecated and will be removed in 1.11, at which point the default "
+                              + "value will be set to 100. Set 'alphas=100' to silence this warning."))
+        categories.append(_NOTICE_USER)
+    if count < 1:
+        raise Error("ValueError: The 'alphas' parameter of " + (String("lasso_path") if lasso else String("enet_path"))
+                    + " must be an int in the range [1, inf), an array-like or None. Got " + String(count)
+                    + " instead.")
+    var l1_ratio = 1.0 if lasso else f[0]
+    var has_init = a[4] != 0
+    var ip: List[Int] = [fn_word_int(q, _I + 6), 0, count, 0, 1, 1 if len(explicit) > 0 else 0,
+                         1 if q[_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0]
+    var fp: List[Float64] = [f[1], f[2], l1_ratio]
+    for k in range(len(explicit)):  # small-loop(the caller's alphas, descending)
+        fp.append(explicit[k])
+    if has_init:
+        var init = _F32P(unsafe_from_address=a[4])
+        for j in range(d):  # small-loop(coef_init: one value per feature)
+            fp.append(Float64(init[j]))
+    # y | n zero fold ids (the path request's targets: the fold-id words its statistics read, none excluded)
+    var parts = List[Float32](length=max(2 * n, 1), fill=Float32(0))
+    if n > 0:
+        unsafe_memcpy(dest=parts.unsafe_ptr(), src=_F32P(unsafe_from_address=a[1]), count=n)
+    var n_out = ecv_path_words(d, count)
+    var res = List[Float32](length=n_out, fill=Float32(0))
+    var request = XlFitRequest(_companion(a), ALGO_ENETCV, a[0], n * d, n, d, Int(parts.unsafe_ptr()), 2 * n, ip^, fp^,
+                               n_out, d * d + 4 * d + 3 + count * (d + 2), 1, Int(res.unsafe_ptr()), False, 0, 0, 0)
+    _ = xl_fit_run(request)
+    _ = len(parts)
+    var base = ecv_path_base(d, count)
+    fields.append(_f32_field(String("alphas"), _F32P(unsafe_from_address=Int(res.unsafe_ptr()) + 4 * (d + 4)), 1, count,
+                             0))
+    var coefs = List[Float32](length=max(d * count, 1), fill=Float32(0))
+    for k in range(count):  # driver-loop: over the path's alphas (model structure)
+        for j in range(d):  # small-loop(one point's features, transposed into d x alphas)
+            coefs[j * count + k] = res[base + k * d + j]
+    fields.append(_f32_field(String("coefs"), _F32P(unsafe_from_address=Int(coefs.unsafe_ptr())), 2, d, count))
+    _ = len(coefs)
+    # dual_gaps: scikit-learn's gap / n_samples (the objective's scale); float64 words
+    var gaps = List[UInt8](length=max(count * 8, 8), fill=UInt8(0))
+    var gp = _F64P(unsafe_from_address=Int(gaps.unsafe_ptr()))
+    var iters = List[Int](capacity=count)
+    for k in range(count):  # driver-loop: over the path's alphas (model structure)
+        gp[k] = Float64(res[base + count * d + k]) / Float64(max(n, 1))
+        iters.append(Int(res[base + count * d + count + k]))
+    fields.append(ResultArray(String("dual_gaps"), MEMBER_F64, 1, count, 0, gaps^))
+    if q[_I + 4] != 0:
+        fields.append(_i64_vector(String("n_iters"), iters))
+    _ = len(res)
+    result_notices_append(fields, notices, categories)
+
+
+# ---------------------------------------------------------------- 5 isotonic_regression
+
+
+def _row_order(n: Int) raises -> List[Float32]:
+    """x = 0, 1, ..., n - 1 as float32 (scikit-learn's isotonic_regression fits y in its given order), written by
+    fixed row blocks across the host's cores. Exact up to 2**24 rows; more are refused (two rows would share one x)."""
+    if n > _EXACT_ROWS:
+        raise Error("ValueError: mojolearn isotonic_regression: at most " + String(_EXACT_ROWS) + " values (the row "
+                    + "order is held as float32); fit IsotonicRegression on your own increasing x instead")
+    var x = List[Float32](length=max(n, 1), fill=Float32(0))
+    var at = Int(x.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def fill(task: Int) {imm at, imm chunk, imm n}:
+        var dst = _F32P(unsafe_from_address=at)
+        for i in range(task * chunk, min(n, (task + 1) * chunk)):  # this task's row block
+            dst[i] = Float32(i)
+
+    if n > 0:
+        host_parallelize(fill, tasks)
+    _ = len(x)  # written through its address by the tasks
+    return x^
+
+
+def _op_isotonic_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """isotonic_regression(y, *, sample_weight, y_min, y_max, increasing): IsotonicRegression(y_min, y_max, increasing)
+    made by name and fitted with fit_transform on (x = the row order, y, sample_weight): its PAV body, its clip, its
+    fitted values in the given order (scikit-learn's y_). ints 8 increasing, 9 y_min given, 10 y_max given; floats 0
+    y_min, 1 y_max."""
+    var n = q[_N]
+    var s = _Settings()
+    s.put_flag(String("increasing"), q[_I])
+    if fn_given(q, _I + 1):
+        s.put_float(String("y_min"), f[0])
+    else:
+        s.put_none(String("y_min"))
+    if fn_given(q, _I + 2):
+        s.put_float(String("y_max"), f[1])
+    else:
+        s.put_none(String("y_max"))
+    var form = EstimatorForm(String("IsotonicRegression"), String("isotonic_regression"), s.keys, s.values)
+    var x = _row_order(n)
+    var fitted = List[Float32](length=max(n, 1), fill=Float32(0))
+    var weights = MemberMatrix(a[2], n, 1, MEMBER_F32) if a[2] != 0 else MemberMatrix()
+    form.fit(MemberMatrix(Int(x.unsafe_ptr()), n, 1, MEMBER_F32), MemberMatrix(a[0], n, 1, MEMBER_F32), weights,
+             MEMBER_OP_TRANSFORM, MemberMatrix(Int(fitted.unsafe_ptr()), n, 1, MEMBER_F32), List[String](),
+             List[SchemaValue]())
+    _ = len(x)  # read through its address by the fit
+    fields.append(_f32_field(String("y_"), _F32P(unsafe_from_address=Int(fitted.unsafe_ptr())), 1, n, 0))
+    _ = len(fitted)
+
+
+# ---------------------------------------------------------------- 6 check_increasing
+
+
+def _spearman_sign(entry: NativeDescriptorCall, x: Int, y: Int, n: Int) raises -> Int:
+    """The exact sign of sum (Rx - mean)(Ry - mean) (x_linear/spearman.mojo; XL_OP_SPEARMAN on this column)."""
+    var columns: List[Int] = [x, y]
+    var count: List[Int] = [n]
+    return native_descriptor_call(entry, XL_OP_SPEARMAN, columns, count, List[Float64]())
+
+
+def _op_check_increasing(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """check_increasing(x, y): scikit-learn's `rho >= 0` with rho Spearman's correlation of (x, y), taken from the exact
+    sign IsotonicRegression(increasing='auto') uses (x_linear/spearman.mojo: the centred rank products summed in
+    integers, so no rounding can move it). A constant x or y has no rho (scipy's spearmanr answers NaN, and NaN >= 0 is
+    False): detected by the same body, the sign of x's (or y's) ranks against themselves, which is 0 only for one
+    value. Three calls of the one sign body, each one radix sort and one block fold on this column."""
+    var n = q[_N]
+    var entry = _companion(a)
+    var increasing = False
+    if (n > 0 and _spearman_sign(entry, a[0], a[0], n) != 0 and _spearman_sign(entry, a[1], a[1], n) != 0):
+        increasing = _spearman_sign(entry, a[0], a[1], n) >= 0
+    fields.append(_bool_scalar(String("increasing_bool"), increasing))
+
+
+# ---------------------------------------------------------------- 7 l1_min_c
+
+
+def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """l1_min_c(X, y, *, loss, fit_intercept, intercept_scaling): scikit-learn's den = max |Y'X| over its LabelBinarizer
+    (neg_label=-1) coding Y of the labels (one column for two classes, the second class +1; one column of -1 for one
+    class; one column per class otherwise), with the intercept column of intercept_scaling: den = max(den, |sum Y_c| *
+    intercept_scaling); 0.5 / den for 'squared_hinge', 2 / den for 'log'; den 0 refused in its words. Each coded
+    column's max_j |X'y_c| is the LARS body's first correlation (ALGO_LARS, max_iter 0, no intercept: its alpha is
+    max_j |X'y_c| / n), on this column; |sum Y_c| = |2 count_c - n| from the exact class counts. ints 8 loss
+    (squared_hinge 0, log 1), 9 fit_intercept; floats 0 intercept_scaling. The labels (address 1, float64 n) are coded
+    once on the host: the admission's pass every classifier makes over its labels."""
+    var n = q[_N]
+    var d = q[_D]
+    var labels = _F64P(unsafe_from_address=a[1])
+    # the classes: the sorted distinct labels (one sort of a copy; the admission's pass over the labels)
+    var sorted_labels = List[Float64](capacity=max(n, 1))
+    for i in range(n):  # the admission's one pass over the labels
+        sorted_labels.append(labels[i])
+
+    def ascending(x: Float64, y: Float64) {imm n} -> Bool:
+        _ = n
+        return x < y
+
+    sort(Span(unsafe_ptr=sorted_labels.unsafe_ptr(), length=len(sorted_labels)), ascending)
+    var classes = List[Float64]()
+    for i in range(n):  # the distinct values of the sorted copy
+        if i == 0 or sorted_labels[i] != sorted_labels[i - 1]:
+            classes.append(sorted_labels[i])
+    var c = len(classes)
+    # the coded columns: class 1 for two classes, the one class (all -1) for one, every class otherwise
+    var columns = List[Int]()
+    if c == 2:
+        columns.append(1)
+    elif c == 1:
+        columns.append(-1)
+    else:
+        for k in range(c):  # driver-loop: over the classes (model structure)
+            columns.append(k)
+    var entry = _companion(a)
+    var den = 0.0
+    var coded = List[Float32](length=max(n, 1), fill=Float32(0))
+    for col in range(len(columns)):  # driver-loop: over the coded columns (model structure)
+        var which = columns[col]
+        var count = 0
+        for i in range(n):  # the column's coding (the admission's pass over the labels)
+            var hit = which >= 0 and labels[i] == classes[which]
+            coded[i] = Float32(1) if hit else Float32(-1)
+            if hit:
+                count += 1
+        # max_j |X'y_c| / n: the LARS body's first step (no intercept, no path, max_iter 0; alpha_min -1 so its stop
+        # test never replaces the correlation)
+        var ip: List[Int] = [0, 0, 0, 0, 0, 0, 0]
+        var fp: List[Float64] = [-1.0]
+        var n_out = lars_path_words(d, 0, False)
+        var res = List[Float32](length=n_out, fill=Float32(0))
+        var request = XlFitRequest(entry, ALGO_LARS, a[0], n * d, n, d, Int(coded.unsafe_ptr()), n, ip^, fp^, n_out,
+                                   2 * d * d + 8 * d, 2 * d, Int(res.unsafe_ptr()), False, 0, 0, 0)
+        _ = xl_fit_run(request)
+        den = max(den, Float64(res[d + 2]) * Float64(n))
+        _ = len(res)
+        if q[_I + 1] != 0:
+            var total = Float64(abs(2 * count - n)) if which >= 0 else Float64(n)
+            den = max(den, total * abs(f[0]))
+    _ = len(coded)
+    if den == 0.0:
+        raise Error("ValueError: Ill-posed l1_min_c calculation: l1 will always select zero coefficients for this data")
+    var value = 0.5 / den if fn_word_int(q, _I) == 0 else 2.0 / den
+    fields.append(_f64_scalar(String("l1_min_c"), value))
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def linear_model_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if (na != LMF_ADDRESSES or np != LMF_INTS or nf != LMF_FLOATS or not aa or not pp or not ff or not result):
+            raise Error("RuntimeError: linear-model function entry: the request layout differs")
+        if operation < 0 or operation >= LMF_OPERATION_COUNT:
+            raise Error("RuntimeError: unknown linear-model function " + String(operation))
+        var a = _IntP(unsafe_from_address=aa)
+        var q = _IntP(unsafe_from_address=pp)
+        var f = _F64P(unsafe_from_address=ff)
+        if not a[0]:
+            raise Error("RuntimeError: linear-model function entry: the request layout differs (no data)")
+        var fields = List[ResultArray]()
+        if operation == LMF_RIDGE_REGRESSION:
+            _op_ridge_regression(a, q, f, fields)
+        elif operation == LMF_LARS_PATH or operation == LMF_LARS_PATH_GRAM:
+            _op_lars(operation == LMF_LARS_PATH_GRAM, a, q, f, fields)
+        elif operation == LMF_LASSO_PATH or operation == LMF_ENET_PATH:
+            _op_cd_path(operation == LMF_LASSO_PATH, a, q, f, fields)
+        elif operation == LMF_ISOTONIC_REGRESSION:
+            _op_isotonic_regression(a, q, f, fields)
+        elif operation == LMF_CHECK_INCREASING:
+            _op_check_increasing(a, q, f, fields)
+        else:
+            _op_l1_min_c(a, q, f, fields)
+        _IntP(unsafe_from_address=result)[] = result_mint(-1, fields^)
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
