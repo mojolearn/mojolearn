@@ -27,12 +27,6 @@ pub type OptimizeResult = crate::Outputs;
 /// Python's `PortfolioResult`: the outputs of `portfolio.min_variance` by name.
 pub type PortfolioResult = crate::Outputs;
 
-/// Python's `BootstrapResult`: the outputs of `resample.bootstrap` by name.
-pub type BootstrapResult = crate::Outputs;
-
-/// Python's `PermutationTestResult`: the outputs of `resample.permutation_test` by name.
-pub type PermutationTestResult = crate::Outputs;
-
 /// Python's `MonteCarloResult`: the outputs of `resample.monte_carlo_integrate` by name.
 pub type MonteCarloResult = crate::Outputs;
 
@@ -53,6 +47,12 @@ pub type ScorecardKSResult = crate::Outputs;
 
 /// Python's `LogitInferenceResults`: the outputs of `logistic_inference` by name.
 pub type LogitInferenceResults = crate::Outputs;
+
+/// Python's `BootstrapResult`: the outputs of `stats.bootstrap` by name.
+pub type BootstrapResult = crate::Outputs;
+
+/// Python's `PermutationTestResult`: the outputs of `stats.permutation_test` by name.
+pub type PermutationTestResult = crate::Outputs;
 
 #[allow(unused_imports)]
 use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
@@ -2410,10 +2410,10 @@ static F_CLIP_GRAD_NORM_: FunctionCell = FunctionCell::new(c"clip_grad_norm_");
 /// Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
 ///
 /// Its outputs: `loss` (data), `dlogits` (data). Optional arguments through [`CrossEntropy`].
-pub fn cross_entropy<'a>(logits: impl Into<ArrayRef<'a>>, targets: impl Into<ArrayRef<'a>>) -> CrossEntropy<'a> {
+pub fn cross_entropy<'a>(input: impl Into<ArrayRef<'a>>, target: impl Into<ArrayRef<'a>>) -> CrossEntropy<'a> {
     let mut call = FunctionCall::new();
-    call.array(c"logits", logits.into());
-    call.array(c"targets", targets.into());
+    call.array(c"input", input.into());
+    call.array(c"target", target.into());
     CrossEntropy { call }
 }
 
@@ -2424,10 +2424,31 @@ pub struct CrossEntropy<'a> {
 }
 
 impl<'a> CrossEntropy<'a> {
-    /// Targets equal to this are ignored (default `-100`).
+    /// the array `weight` (F32).
+    pub fn weight(mut self, weight: impl Into<ArrayRef<'a>>) -> Self {
+        let call = &mut self.call;
+        call.array(c"weight", weight.into());
+        self
+    }
+
+    /// Must be None: torch's deprecated alias for reduction; give reduction (default `None`).
+    pub fn size_average(mut self, size_average: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"size_average", size_average.into());
+        self
+    }
+
+    /// Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch (default `-100`).
     pub fn ignore_index(mut self, ignore_index: i64) -> Self {
         let call = &mut self.call;
         call.value(c"ignore_index", Value::Int(ignore_index));
+        self
+    }
+
+    /// Must be None: torch's deprecated alias for reduction; give reduction (default `None`).
+    pub fn reduce(mut self, reduce: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"reduce", reduce.into());
         self
     }
 
@@ -2445,7 +2466,7 @@ impl<'a> CrossEntropy<'a> {
         self
     }
 
-    /// Divisor of the mean (Hugging Face's num_items_in_batch); None: the non-ignored targets (default `None`).
+    /// Divisor of the summed loss under 'mean' and 'sum' (Hugging Face's num_items_in_batch); None: 'mean' divides by the kept targets' weights (their count with no weight) (default `None`).
     pub fn num_items(mut self, num_items: Option<i64>) -> Self {
         let call = &mut self.call;
         call.value(c"num_items", match num_items { Some(v) => Value::Int(v), None => Value::None });
@@ -2470,27 +2491,6 @@ impl<'a> CrossEntropy<'a> {
     pub fn device(mut self, device: Option<&str>) -> Self {
         let call = &mut self.call;
         call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// the array `weight` (F32).
-    pub fn weight(mut self, weight: impl Into<ArrayRef<'a>>) -> Self {
-        let call = &mut self.call;
-        call.array(c"weight", weight.into());
-        self
-    }
-
-    /// Must be None: torch's deprecated alias for reduction; give reduction (default `None`).
-    pub fn size_average(mut self, size_average: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"size_average", size_average.into());
-        self
-    }
-
-    /// Must be None: torch's deprecated alias for reduction; give reduction (default `None`).
-    pub fn reduce(mut self, reduce: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"reduce", reduce.into());
         self
     }
 
@@ -14896,7 +14896,7 @@ pub mod adapters {
                 self
             }
 
-            /// the array `mask` (U8).
+            /// the array `mask` (U8/BOOL).
             pub fn mask(mut self, mask: impl Into<ArrayRef<'a>>) -> Self {
                 let call = &mut self.call;
                 call.array(c"mask", mask.into());
@@ -35376,220 +35376,6 @@ pub mod resample {
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
-    /// Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
-    ///
-    /// Its outputs: `point_estimate` (scalar), `distribution` (array), `sorted_distribution` (array), `standard_error` (scalar), `confidence_interval` (array), `order_low` (scalar), `order_high` (scalar). Optional arguments through [`Bootstrap`].
-    pub fn bootstrap<'a>(data: impl IntoIterator<Item = ArrayRef<'a>>) -> Bootstrap<'a> {
-        let mut call = FunctionCall::new();
-        for array in data { call.array(c"data", array); }
-        Bootstrap { call }
-    }
-
-    /// The call of [`bootstrap`]: its optional arguments, then [`Bootstrap::call`].
-    #[must_use]
-    pub struct Bootstrap<'a> {
-        call: FunctionCall<'a>,
-    }
-
-    impl<'a> Bootstrap<'a> {
-        /// A name of STATISTICS or its code (an unknown code is the table's refusal) (default `'mean'`).
-        pub fn statistic(mut self, statistic: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"statistic", statistic.into());
-            self
-        }
-
-        /// Number of bootstrap replicates (its range is the table's refusal) (default `9999`).
-        pub fn n_resamples(mut self, n_resamples: i64) -> Self {
-            let call = &mut self.call;
-            call.value(c"n_resamples", Value::Int(n_resamples));
-            self
-        }
-
-        /// Confidence level of the interval, in (0, 1) (the table's refusal) (default `0.95`).
-        pub fn confidence_level(mut self, confidence_level: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"confidence_level", confidence_level.into());
-            self
-        }
-
-        /// 'percentile', 'basic' or 'BCa' (case-insensitive), or its code in METHODS (default `'percentile'`).
-        pub fn method(mut self, method: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"method", method.into());
-            self
-        }
-
-        /// 'two-sided', 'less' or 'greater', or its code in ALTERNATIVES (default `'two-sided'`).
-        pub fn alternative(mut self, alternative: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"alternative", alternative.into());
-            self
-        }
-
-        /// Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
-        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"random_state", random_state.into());
-            self
-        }
-
-        /// q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise (default `0.5`).
-        pub fn q_or_prop(mut self, q_or_prop: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"q_or_prop", q_or_prop.into());
-            self
-        }
-
-        /// Index of the first replicate (a slice equals the same slice of one whole run) (default `0`).
-        pub fn r_first(mut self, r_first: i64) -> Self {
-            let call = &mut self.call;
-            call.value(c"r_first", Value::Int(r_first));
-            self
-        }
-
-        /// Numeric mode of this call: None or this library's own (default `None`).
-        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
-            let call = &mut self.call;
-            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-            self
-        }
-
-        /// False with two arrays in data (x, y) runs the unpaired bootstrap (its statistic must be the name 'diff_means'); one array ignores it, as in Python (default `True`).
-        pub fn paired(mut self, paired: bool) -> Self {
-            let call = &mut self.call;
-            call.value(c"paired", Value::Bool(paired));
-            self
-        }
-
-        /// Where the computation runs: None uses this library's column (default `None`).
-        pub fn device(mut self, device: Option<&str>) -> Self {
-            let call = &mut self.call;
-            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-            self
-        }
-
-        /// Distinct GPU indices to spread the replicates over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it (default `None`).
-        pub fn devices(mut self, devices: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"devices", devices.into());
-            self
-        }
-
-        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-            self.call.keyword(name, value.into());
-            self
-        }
-
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_BOOTSTRAP)
-        }
-    }
-
-    static F_BOOTSTRAP: FunctionCell = FunctionCell::new(c"resample.bootstrap");
-
-    /// Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
-    ///
-    /// Its outputs: `statistic` (scalar), `null_distribution` (array), `pvalue` (scalar), `count_less` (scalar), `count_greater` (scalar). Optional arguments through [`PermutationTest`].
-    pub fn permutation_test<'a>(x: impl Into<ArrayRef<'a>>) -> PermutationTest<'a> {
-        let mut call = FunctionCall::new();
-        call.array(c"x", x.into());
-        PermutationTest { call }
-    }
-
-    /// The call of [`permutation_test`]: its optional arguments, then [`PermutationTest::call`].
-    #[must_use]
-    pub struct PermutationTest<'a> {
-        call: FunctionCall<'a>,
-    }
-
-    impl<'a> PermutationTest<'a> {
-        /// the array `y` (F32).
-        pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
-            let call = &mut self.call;
-            call.array(c"y", y.into());
-            self
-        }
-
-        /// A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one) (default `'diff_means'`).
-        pub fn statistic(mut self, statistic: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"statistic", statistic.into());
-            self
-        }
-
-        /// Number of permutations (default `9999`).
-        pub fn n_resamples(mut self, n_resamples: i64) -> Self {
-            let call = &mut self.call;
-            call.value(c"n_resamples", Value::Int(n_resamples));
-            self
-        }
-
-        /// The alternative hypothesis (default `'two-sided'`).
-        pub fn alternative(mut self, alternative: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"alternative", alternative.into());
-            self
-        }
-
-        /// Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
-        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"random_state", random_state.into());
-            self
-        }
-
-        /// Index of the first permutation (default `0`).
-        pub fn r_first(mut self, r_first: i64) -> Self {
-            let call = &mut self.call;
-            call.value(c"r_first", Value::Int(r_first));
-            self
-        }
-
-        /// Numeric mode of this call: None or this library's own (default `None`).
-        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
-            let call = &mut self.call;
-            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-            self
-        }
-
-        /// 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first (default `'independent'`).
-        pub fn permutation_type(mut self, permutation_type: &str) -> Self {
-            let call = &mut self.call;
-            call.value(c"permutation_type", Value::Text(permutation_type.to_owned()));
-            self
-        }
-
-        /// Where the computation runs: None uses this library's column (default `None`).
-        pub fn device(mut self, device: Option<&str>) -> Self {
-            let call = &mut self.call;
-            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-            self
-        }
-
-        /// Distinct GPU indices to spread the permutations over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it (default `None`).
-        pub fn devices(mut self, devices: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"devices", devices.into());
-            self
-        }
-
-        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-            self.call.keyword(name, value.into());
-            self
-        }
-
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_PERMUTATION_TEST)
-        }
-    }
-
-    static F_PERMUTATION_TEST: FunctionCell = FunctionCell::new(c"resample.permutation_test");
-
     /// Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
     ///
     /// Its outputs: `integral` (scalar), `mean` (scalar), `volume` (scalar), `closed_form` (scalar). Optional arguments through [`MonteCarloIntegrate`].
@@ -42991,6 +42777,264 @@ pub mod stats {
     }
 
     static F_ZSCORE: FunctionCell = FunctionCell::new(c"stats.zscore");
+
+    /// Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with no warning (the C interface has none). Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+    ///
+    /// Its outputs: `confidence_interval` (array), `bootstrap_distribution` (data), `standard_error` (scalar), `point_estimate` (scalar), `sorted_distribution` (data), `order_low` (scalar), `order_high` (scalar). Optional arguments through [`Bootstrap`].
+    pub fn bootstrap<'a>(data: impl IntoIterator<Item = ArrayRef<'a>>, statistic: impl Into<Value>) -> Bootstrap<'a> {
+        let mut call = FunctionCall::new();
+        for array in data { call.array(c"data", array); }
+        call.value(c"statistic", statistic.into());
+        Bootstrap { call }
+    }
+
+    /// The call of [`bootstrap`]: its optional arguments, then [`Bootstrap::call`].
+    #[must_use]
+    pub struct Bootstrap<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Bootstrap<'a> {
+        /// The number of resamples performed to form the bootstrap distribution (0 only with bootstrap_result) (default `9999`).
+        pub fn n_resamples(mut self, n_resamples: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_resamples", Value::Int(n_resamples));
+            self
+        }
+
+        /// The number of resamples held in memory at once (SciPy's memory bound): None holds them all; a positive int processes them in groups of at most `batch` (on the device the sorted resamples of 'quantile' and 'trimmed_mean', on the CPU one resample per thread in at most `batch` threads). The answer, its bits included, does not depend on it (default `None`).
+        pub fn batch(mut self, batch: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"batch", match batch { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// SciPy's description of how a callable statistic is called. True, False and None are accepted and change nothing: every named statistic is computed natively over all the resamples at once (it is always vectorized) (default `None`).
+        pub fn vectorized(mut self, vectorized: Option<bool>) -> Self {
+            let call = &mut self.call;
+            call.value(c"vectorized", match vectorized { Some(v) => Value::Bool(v), None => Value::None });
+            self
+        }
+
+        /// Whether the statistic treats corresponding elements of the two samples as paired: True resamples the indices of the observations and uses the same indices for both samples (they must have the same length); False resamples each sample independently. One sample ignores it (default `False`).
+        pub fn paired(mut self, paired: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"paired", Value::Bool(paired));
+            self
+        }
+
+        /// The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused) (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// The confidence level of the confidence interval, in (0, 1) (default `0.95`).
+        pub fn confidence_level(mut self, confidence_level: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"confidence_level", confidence_level.into());
+            self
+        }
+
+        /// 'two-sided', or 'less' (the lower bound -inf) or 'greater' (the upper bound +inf) for a one-sided interval whose other bound is the two-sided interval's at twice the tail (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", alternative.into());
+            self
+        }
+
+        /// 'BCa' (bias-corrected and accelerated: the bias correction from the share of resamples below the estimate, the acceleration from the jackknife), 'percentile' or 'basic' (the reverse percentile interval), case-insensitive, or its code in METHODS. 'percentile' and 'basic' compute no jackknife (default `'BCa'`).
+        pub fn method(mut self, method: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", method.into());
+            self
+        }
+
+        /// the array `bootstrap_result` (F32).
+        pub fn bootstrap_result(mut self, bootstrap_result: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"bootstrap_result", bootstrap_result.into());
+            self
+        }
+
+        /// The seed of the resamples: None draws a new seed from the operating system at every call, as SciPy's; an int gives the same resamples (and the same bits on every vendor) at every call. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rng", rng.into());
+            self
+        }
+
+        /// SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"random_state", random_state.into());
+            self
+        }
+
+        /// This library's parameter of the named statistic: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise (default `0.5`).
+        pub fn q_or_prop(mut self, q_or_prop: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"q_or_prop", q_or_prop.into());
+            self
+        }
+
+        /// This library's index of the first resample: with a seeded rng, resamples r_first .. r_first + n_resamples - 1 of one stream, so a slice equals the same slice of one whole run (default `0`).
+        pub fn r_first(mut self, r_first: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"r_first", Value::Int(r_first));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Distinct GPU indices to spread the resamples over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it (default `None`).
+        pub fn devices(mut self, devices: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"devices", devices.into());
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BOOTSTRAP)
+        }
+    }
+
+    static F_BOOTSTRAP: FunctionCell = FunctionCell::new(c"stats.bootstrap");
+
+    /// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means', 'mean' and 'std' of the first sample), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); permutation_type='pairings' is refused by name. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+    ///
+    /// Its outputs: `statistic` (scalar), `pvalue` (scalar), `null_distribution` (data), `count_less` (scalar), `count_greater` (scalar). Optional arguments through [`PermutationTest`].
+    pub fn permutation_test<'a>(data: impl IntoIterator<Item = ArrayRef<'a>>, statistic: impl Into<Value>) -> PermutationTest<'a> {
+        let mut call = FunctionCall::new();
+        for array in data { call.array(c"data", array); }
+        call.value(c"statistic", statistic.into());
+        PermutationTest { call }
+    }
+
+    /// The call of [`permutation_test`]: its optional arguments, then [`PermutationTest::call`].
+    #[must_use]
+    pub struct PermutationTest<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PermutationTest<'a> {
+        /// 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions) or 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements), case-insensitive; 'pairings' is refused by name (default `'independent'`).
+        pub fn permutation_type(mut self, permutation_type: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"permutation_type", Value::Text(permutation_type.to_owned()));
+            self
+        }
+
+        /// SciPy's description of how a callable statistic is called. True, False and None are accepted and change nothing: every named statistic is computed natively over all the rearrangements at once (it is always vectorized) (default `None`).
+        pub fn vectorized(mut self, vectorized: Option<bool>) -> Self {
+            let call = &mut self.call;
+            call.value(c"vectorized", match vectorized { Some(v) => Value::Bool(v), None => Value::None });
+            self
+        }
+
+        /// The number of random rearrangements; when the distinct rearrangements are at most this many, all of them are enumerated instead (the exact test) and the null distribution holds each once (default `9999`).
+        pub fn n_resamples(mut self, n_resamples: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_resamples", Value::Int(n_resamples));
+            self
+        }
+
+        /// The number of rearrangements held in memory at once (SciPy's memory bound): None holds them all; a positive int holds at most `batch` (on the CPU one rearrangement per thread in at most `batch` threads; on the device no rearrangement is ever materialised: each is computed in place from the samples). The answer, its bits included, does not depend on it (default `None`).
+        pub fn batch(mut self, batch: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"batch", match batch { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// The alternative hypothesis: 'less' (the share of the null at or below the observed statistic), 'greater' (at or above) or 'two-sided' (twice the smaller, at most 1); a null value within 100 float32 epsilons of the observed statistic counts as equal, as SciPy's tolerance (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", alternative.into());
+            self
+        }
+
+        /// The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused) (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// The seed of the random rearrangements: None draws a new seed from the operating system at every call, as SciPy's; an int gives the same rearrangements (and the same bits on every vendor) at every call; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rng", rng.into());
+            self
+        }
+
+        /// SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"random_state", random_state.into());
+            self
+        }
+
+        /// This library's index of the first random rearrangement of a seeded stream (a slice equals the same slice of one whole run); a nonzero r_first always draws at random, never enumerates (default `0`).
+        pub fn r_first(mut self, r_first: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"r_first", Value::Int(r_first));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Distinct GPU indices to spread the random rearrangements over (the first the root); None runs on one device. The answer is the one-device answer. The exact test runs on one device. A CPU library runs on its cores and does not read it (default `None`).
+        pub fn devices(mut self, devices: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"devices", devices.into());
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PERMUTATION_TEST)
+        }
+    }
+
+    static F_PERMUTATION_TEST: FunctionCell = FunctionCell::new(c"stats.permutation_test");
 
     /// The public module `beta`.
     pub mod beta {

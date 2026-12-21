@@ -47,6 +47,7 @@ from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_OP_FREE
 from core.member_schema_state import MemberSchemaRecord
 from core.member_devices import member_devices_resolve  # lane w520-d2a: `devices` resolved once per mint
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_families import MEMBER_FAMILY_NN_OPTIM  # lane w600a: `member_state_held_into`
 from core.process_lock import process_lock_at
 from core.process_lock import state_lock_init, STATE_LOCK_WORDS  # lane core10 (item 5): each slot's own lock
 from core.process_lock import ProcessLockHold, PROCESS_LOCK_STATE_LOCKED  # lane core-audit2: member_state_locks_add
@@ -158,6 +159,40 @@ def member_state_locks_add(var named: List[Int], mut lock: ProcessLockHold):
             var other = member_state_find(named[i])
             if (other[].record.mask & PROCESS_LOCK_STATE_LOCKED) != 0:
                 lock.add_state(other[].state_lock)
+        except:
+            pass  # (a stale or made-up handle: the values' decode refuses it in its words)
+
+
+def _held_of_optimizer(entry: MemberStatePtr, mut named: List[Int]):
+    """The states an NN_OPTIM state holds (an optimizer's `module`, C53 "keep": its model), appended to `named` under
+    the table's lock (its `held` list is written there). One family compare for every other state. Never raises."""
+    if entry[].family != MEMBER_FAMILY_NN_OPTIM:
+        return
+    try:
+        var table = _TABLE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        shared_slot_lock(lock)
+        for k in range(len(entry[].held)):  # small-loop(the models one optimizer holds: one)
+            named.append(entry[].held[k])
+        shared_slot_unlock(lock)
+    except:
+        pass
+
+
+def member_state_held_into(entry: MemberStatePtr, mut named: List[Int]):
+    """THE STATES A CALL READS THROUGH A HELD HANDLE (lane w600a, 2026-12-22; core/process_lock.mojo "TWO-STATE CALLS"):
+    an optimizer bound to a Sequential's own parameters (training/module_live_params.mojo) reads and writes that
+    model's storage in every step, so its calls lock the model as a call NAMING it would: the C root appends the held
+    models of the receiver and of every named optimizer (GradScaler.step(optimizer, ...)) to `named` before it takes
+    the locks (capi `_call_locks`: the process lock, then the state locks in ascending handle order, then the
+    member's device-work lock). Two optimizers over one model, or one optimizer and the model's own fit, are therefore
+    serialised on the model's lock in one order, and nothing waits for a state lock under the device-work lock. One
+    family compare per state for every other call (the receiver and the few named states); never raises."""
+    var first = len(named)
+    _held_of_optimizer(entry, named)
+    for i in range(first):  # small-loop(the call's named states: one or two)
+        try:
+            _held_of_optimizer(member_state_find(named[i]), named)
         except:
             pass  # (a stale or made-up handle: the values' decode refuses it in its words)
 

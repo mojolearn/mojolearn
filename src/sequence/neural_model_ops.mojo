@@ -72,4 +72,8 @@ comptime SEQ_MOE_WEIGHTS_FREE = 43
 # lane api-torch round 2 (2026-11-21): Sequential.state_dict's weight export
 # (autograd/weight_import.mojo model_export_params), on either executor.
 comptime MODEL_EXPORT_PARAMS = 44
-comptime MODEL_OPERATION_COUNT = 45
+# lane w601a: the top-level mojolearn.cross_entropy on the Session's one class-code body, answered by this table's
+# unit (it holds the tape) for the training functions' entry (training/fn_entry_nn2b.mojo _cross_entropy, its
+# sequence-table companion): sequence/sequence_ops_dispatch.mojo, autograd/ce_classes_call.mojo
+comptime SEQ_CROSS_ENTROPY = 45
+comptime MODEL_OPERATION_COUNT = 46

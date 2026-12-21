@@ -15,6 +15,26 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`fit_status_`** of `SVC`, `SVR` and `OneClassSVM` is 1 when the solver stopped at `max_iter`, as scikit-learn's.
 - **`optimize.minimize`** answers SciPy's `njev` for L-BFGS-B and SLSQP.
 
+### Neural networks
+
+- **An optimizer given `model.parameters()` trains the model.** `optim.Adam(model.parameters())` (or
+  `named_parameters()`, any of the ten optimizers) steps the `Sequential`'s own parameters in place, as in PyTorch:
+  each `step`, `step_accumulated`, `step_device`, `params_to_host`, `GradScaler.step` or `step_all_reduce` writes the
+  model's own storage (nothing is copied), the next `predict`, `state_dict` or `fit` sees the new weights, and a `fit`
+  or `train_step` in between is seen by the next step. Several optimizers may step one model. Before, the optimizer
+  stepped copies and the model never changed. In every language the same form is the optimizer's construction
+  keyword `module=model`. A bound step takes the gradient as one flat vector in the model's parameter order, as
+  `loss_and_grads` returns it (`loss, g = model.loss_and_grads(X, y); opt.step(g)`); per-tensor gradients are
+  refused. Iterating `parameters()` yields read-only copies taken at the call; a copy given to an optimizer as an
+  array raises instead of being stepped.
+- **`parameters(recurse=True)` and `named_parameters(prefix='', recurse=True, remove_duplicate=True)`** take
+  PyTorch's arguments.
+- **`Sequential.compile(ignore_index=-100)`** shows PyTorch's default (it was `None`, which already meant -100).
+- **`Sequential.compile(weight=...)`** weights the classes of `cross_entropy` and `nll` as PyTorch's `weight`: each
+  sample's loss is scaled by its class's weight and the mean divides by the sum of the weights of the targets that
+  are not ignored. The weights are saved and restored with the model (checkpoints and recipes). Float32 models; a
+  fit with `devices=` refuses them. Bits change only for models compiled with `weight=`.
+
 ### Single-cell front-ends
 
 - **`adapters.single_cell.name_positions`** takes a boolean `mask` (NumPy bool, R logical, Julia `Bool`) as well as
@@ -410,6 +430,37 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   as many as the batch's singular values. Results that read it change where a batch has fewer rows than features or
   exactly `n_components` rows.
 
+### PyTorch's conventions in the Session
+
+- **`Session.linear` takes PyTorch's `(out_features, in_features)` weight**, as `torch.nn.functional.linear`:
+  `x @ weight.T + bias`. A weight given in the old `(inputs, outputs)` layout is refused when it is not square and
+  gives another answer when it is: transpose it once (`W.T`). The weight is read through the matrix product's
+  strides, so nothing is copied per call. `Session.load_weights` loads a PyTorch linear weight as it is.
+- **`Session.multihead_attention` takes a `torch.nn.MultiheadAttention`'s weights as they are**: `in_proj_weight`
+  `(3 * embed_dim, embed_dim)` with the query, key and value rows, `out_proj_weight` `(embed_dim, embed_dim)`, and
+  for cross-attention the pair `(embed_dim, embed_dim)`, `(2 * embed_dim, kdim)`.
+- **`Session.cross_entropy` has `torch.nn.functional.cross_entropy`'s signature**: `(input, target, weight=None,
+  size_average=None, ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0)`, then the keyword-only
+  `probabilities` and `position_weight`. `weight` is one value per CLASS (it was one per position, which is now
+  `position_weight`; `class_weight` is gone), and targets equal to -100 are ignored by default (they were refused).
+  `ignore_index=None` refuses every target outside the classes, as before.
+- **`mojolearn.cross_entropy` takes torch's names and order**: `(input, target, weight=None, size_average=None,
+  ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0, *, num_items=None, return_grad=False,
+  numeric_mode=None, device=None)`; the arrays were `logits` and `targets`.
+- **`Session.backward` adds to the stored gradients**, as PyTorch's `backward` accumulates into `.grad`:
+  `backward(loss, *, create_graph=False)`, PyTorch's signature (the `accumulate` keyword is gone: `zero_grad()` then
+  `backward` replaces). Call `zero_grad()` (or `reset()`) before each step's backward. A tensor with no stored
+  gradient takes the new one as it is, so code with one backward per step gives the same values.
+  `zero_grad(set_to_none=True)` as PyTorch's; `set_to_none=False` sets the gradients to zeros.
+- **One cross-entropy body.** `Session.cross_entropy` over class codes (the default call, with `ignore_index=-100`,
+  and with a per-class `weight`) and `mojolearn.cross_entropy` run one fused class loss: one row launch, one sum
+  and one one-word step forward, one row launch backward; an ignored target contributes no loss and no gradient
+  and is left out of the mean, a weighted mean divides by the kept targets' weights. Label smoothing, class
+  probabilities and `position_weight` take the general class loss. `mojolearn.cross_entropy` accepts `weight=` in
+  every build and on every device (an identical library refused it), gives PyTorch's NaN for a mean over no kept
+  target (it was refused) and passes non-finite logits through as PyTorch does (they were refused). Bits change
+  for both functions on every device together.
+
 ## 0.9.1
 
 ### Every language, one library
@@ -449,38 +500,6 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   data; `verify_recipe` fits it from scratch in any language and compares it with another machine's record.
 - **Language models and tokenizers** (`CausalLM`, generation streams and checkpoints, `Tokenizer`, `BpeTokenizer`,
   BPE vocabulary training, tokenized corpora) in every language.
-
-### PyTorch's conventions in the Session
-
-- **`Session.linear` takes PyTorch's `(out_features, in_features)` weight**, as `torch.nn.functional.linear`:
-  `x @ weight.T + bias`. A weight given in the old `(inputs, outputs)` layout is refused when it is not square and
-  gives another answer when it is: transpose it once (`W.T`). The weight is read through the matrix product's
-  strides, so nothing is copied per call. `Session.load_weights` loads a PyTorch linear weight as it is.
-- **`Session.multihead_attention` takes a `torch.nn.MultiheadAttention`'s weights as they are**: `in_proj_weight`
-  `(3 * embed_dim, embed_dim)` with the query, key and value rows, `out_proj_weight` `(embed_dim, embed_dim)`, and
-  for cross-attention the pair `(embed_dim, embed_dim)`, `(2 * embed_dim, kdim)`.
-- **`Session.cross_entropy` has `torch.nn.functional.cross_entropy`'s signature**: `(input, target, weight=None,
-  size_average=None, ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0)`, then the keyword-only
-  `probabilities` and `position_weight`. `weight` is one value per CLASS (it was one per position, which is now
-  `position_weight`; `class_weight` is gone), and targets equal to -100 are ignored by default (they were refused).
-  `ignore_index=None` refuses every target outside the classes, as before.
-- **`mojolearn.cross_entropy` takes torch's names and order**: `(input, target, weight=None, size_average=None,
-  ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0, *, num_items=None, return_grad=False,
-  numeric_mode=None, device=None)`; the arrays were `logits` and `targets`.
-- **`Session.backward` adds to the stored gradients**, as PyTorch's `backward` accumulates into `.grad`:
-  `backward(loss, *, create_graph=False)`, PyTorch's signature (the `accumulate` keyword is gone: `zero_grad()` then
-  `backward` replaces). Call `zero_grad()` (or `reset()`) before each step's backward. A tensor with no stored
-  gradient takes the new one as
-  it is, so code with one backward per step gives the same values. `zero_grad(set_to_none=True)` as PyTorch's;
-  `set_to_none=False` sets the gradients to zeros.
-- **One cross-entropy body.** `Session.cross_entropy` over class codes (the default call, with `ignore_index=-100`,
-  and with a per-class `weight`) and `mojolearn.cross_entropy` run one fused class loss: one row launch, one sum
-  and one one-word step forward, one row launch backward; an ignored target contributes no loss and no gradient
-  and is left out of the mean, a weighted mean divides by the kept targets' weights. Label smoothing, class
-  probabilities and `position_weight` take the general class loss. `mojolearn.cross_entropy` accepts `weight=` in
-  every build and on every device (an identical library refused it), gives PyTorch's NaN for a mean over no kept
-  target (it was refused) and passes non-finite logits through as PyTorch does (they were refused). Bits change
-  for both functions on every device together.
 
 ### Text features
 

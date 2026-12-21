@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(450320761679305123LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(714838624908506596LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -32,10 +32,6 @@ using QPResult = Outputs;
 using OptimizeResult = Outputs;
 /// Python's PortfolioResult: the outputs of portfolio.min_variance by name.
 using PortfolioResult = Outputs;
-/// Python's BootstrapResult: the outputs of resample.bootstrap by name.
-using BootstrapResult = Outputs;
-/// Python's PermutationTestResult: the outputs of resample.permutation_test by name.
-using PermutationTestResult = Outputs;
 /// Python's MonteCarloResult: the outputs of resample.monte_carlo_integrate by name.
 using MonteCarloResult = Outputs;
 /// Python's WoeBinningResult: the outputs of woe_binning by name.
@@ -50,6 +46,10 @@ using CSIResult = Outputs;
 using ScorecardKSResult = Outputs;
 /// Python's LogitInferenceResults: the outputs of logistic_inference by name.
 using LogitInferenceResults = Outputs;
+/// Python's BootstrapResult: the outputs of stats.bootstrap by name.
+using BootstrapResult = Outputs;
+/// Python's PermutationTestResult: the outputs of stats.permutation_test by name.
+using PermutationTestResult = Outputs;
 
 
 /// The parameters of refine (Python's names); a field left unset is not sent: the core's default applies.
@@ -11517,24 +11517,24 @@ inline Outputs residual_dropout_backward(const Input &gradient, const residual_d
 
 /// The parameters of cross_entropy (Python's names); a field left unset is not sent: the core's default applies.
 struct cross_entropy_params {
-    std::optional<Value> ignore_index;  ///< int, default -100: Targets equal to this are ignored.
+    std::optional<Value> size_average;  ///< None or bool or int or float or str, default None: Must be None: torch's deprecated alias for reduction; give reduction.
+    std::optional<Value> ignore_index;  ///< int, default -100: Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch.
+    std::optional<Value> reduce;  ///< None or bool or int or float or str, default None: Must be None: torch's deprecated alias for reduction; give reduction.
     std::optional<Value> reduction;  ///< str, default 'mean': 'mean', 'sum' or 'none' ('none' has no gradient).
     std::optional<Value> label_smoothing;  ///< float, default 0.0: Label smoothing in [0, 1).
-    std::optional<Value> num_items;  ///< int or None, default None: Divisor of the mean (Hugging Face's num_items_in_batch); None: the non-ignored targets.
+    std::optional<Value> num_items;  ///< int or None, default None: Divisor of the summed loss under 'mean' and 'sum' (Hugging Face's num_items_in_batch); None: 'mean' divides by the kept targets' weights (their count with no weight).
     std::optional<Value> return_grad;  ///< bool, default False: Also return the gradient with respect to logits.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    std::optional<Value> size_average;  ///< None or bool or int or float or str, default None: Must be None: torch's deprecated alias for reduction; give reduction.
-    std::optional<Value> reduce;  ///< None or bool or int or float or str, default None: Must be None: torch's deprecated alias for reduction; give reduction.
-    detail::Pack pack() const { return detail::pack_fields<cross_entropy_params>(*this, false, {{"ignore_index", &cross_entropy_params::ignore_index}, {"reduction", &cross_entropy_params::reduction}, {"label_smoothing", &cross_entropy_params::label_smoothing}, {"num_items", &cross_entropy_params::num_items}, {"return_grad", &cross_entropy_params::return_grad}, {"numeric_mode", &cross_entropy_params::numeric_mode}, {"device", &cross_entropy_params::device}, {"size_average", &cross_entropy_params::size_average}, {"reduce", &cross_entropy_params::reduce}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<cross_entropy_params>(*this, false, {{"size_average", &cross_entropy_params::size_average}, {"ignore_index", &cross_entropy_params::ignore_index}, {"reduce", &cross_entropy_params::reduce}, {"reduction", &cross_entropy_params::reduction}, {"label_smoothing", &cross_entropy_params::label_smoothing}, {"num_items", &cross_entropy_params::num_items}, {"return_grad", &cross_entropy_params::return_grad}, {"numeric_mode", &cross_entropy_params::numeric_mode}, {"device", &cross_entropy_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
-/// Python: cross_entropy(logits, targets, ignore_index=-100, reduction='mean', label_smoothing=0.0, num_items=None, return_grad=False, numeric_mode=None, *, device=None, weight=None, size_average=None, reduce=None). Returns the outputs by name: loss (data), dlogits (data, when given).
-inline Outputs cross_entropy(const Input &logits, const Input &targets, const Input &weight = Input(), const cross_entropy_params &params = cross_entropy_params(), const Keywords &keywords = Keywords()) {
+/// Python: cross_entropy(input, target, weight=None, size_average=None, ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0, *, num_items=None, return_grad=False, numeric_mode=None, device=None). Returns the outputs by name: loss (data), dlogits (data, when given).
+inline Outputs cross_entropy(const Input &input, const Input &target, const Input &weight = Input(), const cross_entropy_params &params = cross_entropy_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cross_entropy");  // found once per process
-    static const char *const names[] = {"logits", "targets", "weight"};
-    const Input arrays[] = {logits, targets, weight};
+    static const char *const names[] = {"input", "target", "weight"};
+    const Input arrays[] = {input, target, weight};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 3, values);
@@ -12716,78 +12716,6 @@ inline std::string recipe(const recipe_params &params = recipe_params(), const K
 
 namespace resample {
 
-/// The parameters of bootstrap (Python's names); a field left unset is not sent: the core's default applies.
-struct bootstrap_params {
-    std::optional<Value> statistic;  ///< str or int, default 'mean': A name of STATISTICS or its code (an unknown code is the table's refusal).
-    std::optional<Value> n_resamples;  ///< int, default 9999: Number of bootstrap replicates (its range is the table's refusal).
-    std::optional<Value> confidence_level;  ///< float or int, default 0.95: Confidence level of the interval, in (0, 1) (the table's refusal).
-    std::optional<Value> method;  ///< str or int, default 'percentile': 'percentile', 'basic' or 'BCa' (case-insensitive), or its code in METHODS.
-    std::optional<Value> alternative;  ///< str or int, default 'two-sided': 'two-sided', 'less' or 'greater', or its code in ALTERNATIVES.
-    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> q_or_prop;  ///< float or int, default 0.5: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
-    std::optional<Value> r_first;  ///< int, default 0: Index of the first replicate (a slice equals the same slice of one whole run).
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> paired;  ///< bool, default True: False with two arrays in data (x, y) runs the unpaired bootstrap (its statistic must be the name 'diff_means'); one array ignores it, as in Python.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread the replicates over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it.
-    detail::Pack pack() const { return detail::pack_fields<bootstrap_params>(*this, false, {{"statistic", &bootstrap_params::statistic}, {"n_resamples", &bootstrap_params::n_resamples}, {"confidence_level", &bootstrap_params::confidence_level}, {"method", &bootstrap_params::method}, {"alternative", &bootstrap_params::alternative}, {"random_state", &bootstrap_params::random_state}, {"q_or_prop", &bootstrap_params::q_or_prop}, {"r_first", &bootstrap_params::r_first}, {"numeric_mode", &bootstrap_params::numeric_mode}, {"paired", &bootstrap_params::paired}, {"device", &bootstrap_params::device}, {"devices", &bootstrap_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
-/// Python: bootstrap(data, statistic='mean', n_resamples=9999, confidence_level=0.95, method='percentile', alternative='two-sided', random_state=0, q_or_prop=0.5, r_first=0, numeric_mode=None, paired=True, *, device=None, devices=None). Returns the outputs by name: point_estimate (scalar), distribution (array), sorted_distribution (array), standard_error (scalar), confidence_interval (array), order_low (scalar), order_high (scalar).
-inline Outputs bootstrap(const std::vector<Input> &data, const bootstrap_params &params = bootstrap_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("resample.bootstrap");  // found once per process
-    std::vector<const char *> names;
-    std::vector<Input> arrays;
-    std::vector<std::string> keys;
-    const std::size_t count = data.size();
-    names.reserve(count);
-    arrays.reserve(count);
-    keys.reserve(count);  // no reallocation: each key's c_str stays put
-    for (const Input &item : data) {
-        names.push_back("data");
-        arrays.push_back(item.present() ? item : Input::none_item());
-    }
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer;
-}
-
-} // namespace resample
-
-namespace resample {
-
-/// The parameters of permutation_test (Python's names); a field left unset is not sent: the core's default applies.
-struct permutation_test_params {
-    std::optional<Value> statistic;  ///< str or int, default 'diff_means': A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one).
-    std::optional<Value> n_resamples;  ///< int, default 9999: Number of permutations.
-    std::optional<Value> alternative;  ///< str or int, default 'two-sided': The alternative hypothesis.
-    std::optional<Value> random_state;  ///< int or estimator, default 0: Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> r_first;  ///< int, default 0: Index of the first permutation.
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> permutation_type;  ///< str, default 'independent': 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread the permutations over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it.
-    detail::Pack pack() const { return detail::pack_fields<permutation_test_params>(*this, false, {{"statistic", &permutation_test_params::statistic}, {"n_resamples", &permutation_test_params::n_resamples}, {"alternative", &permutation_test_params::alternative}, {"random_state", &permutation_test_params::random_state}, {"r_first", &permutation_test_params::r_first}, {"numeric_mode", &permutation_test_params::numeric_mode}, {"permutation_type", &permutation_test_params::permutation_type}, {"device", &permutation_test_params::device}, {"devices", &permutation_test_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
-/// Python: permutation_test(x, y=None, statistic='diff_means', n_resamples=9999, alternative='two-sided', random_state=0, r_first=0, numeric_mode=None, permutation_type='independent', *, device=None, devices=None). Returns the outputs by name: statistic (scalar), null_distribution (array), pvalue (scalar), count_less (scalar), count_greater (scalar).
-inline Outputs permutation_test(const Input &x, const Input &y = Input(), const permutation_test_params &params = permutation_test_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("resample.permutation_test");  // found once per process
-    static const char *const names[] = {"x", "y"};
-    const Input arrays[] = {x, y};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-} // namespace resample
-
-namespace resample {
-
 /// The parameters of monte_carlo_integrate (Python's names); a field left unset is not sent: the core's default applies.
 struct monte_carlo_integrate_params {
     std::optional<Value> integrand;  ///< str or int, required: 'const', 'sum' or 'product', or its code in INTEGRANDS.
@@ -12803,7 +12731,7 @@ struct monte_carlo_integrate_params {
 };
 
 /// Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
-/// Python: monte_carlo_integrate(integrand, lower, upper, n_samples, random_state=0, i_first=0, numeric_mode=None, *, device=None, devices=None). Returns the outputs by name: integral (scalar), mean (scalar), volume (scalar), closed_form (scalar).
+/// Python: monte_carlo_integrate(integrand, lower, upper, n_samples, random_state=0, *, i_first=0, numeric_mode=None, device=None, devices=None). Returns the outputs by name: integral (scalar), mean (scalar), volume (scalar), closed_form (scalar).
 inline Outputs monte_carlo_integrate(const monte_carlo_integrate_params &params = monte_carlo_integrate_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("resample.monte_carlo_integrate");  // found once per process
     detail::Pack values = params.pack();
@@ -12828,7 +12756,7 @@ struct resample_indices_params {
 };
 
 /// Row indices of a scikit-learn style resample (with or without replacement; integer draws, the same on every device).
-/// Python: resample_indices(n, n_samples=None, replace=True, random_state=0, numeric_mode=None, *, device=None). Returns the array indices (I32 [m]).
+/// Python: resample_indices(n, n_samples=None, replace=True, random_state=0, *, numeric_mode=None, device=None). Returns the array indices (I32 [m]).
 inline AnyArray resample_indices(const resample_indices_params &params = resample_indices_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("resample.resample_indices");  // found once per process
     detail::Pack values = params.pack();
@@ -17127,6 +17055,97 @@ inline AnyArray logpdf(const Input &x, const Input &loc = Input(), const Input &
 }
 
 } // namespace norm
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of bootstrap (Python's names); a field left unset is not sent: the core's default applies.
+struct bootstrap_params {
+    std::optional<Value> statistic;  ///< str or int, required: The statistic, by name: 'mean', 'std' (ddof=1), 'quantile' (q_or_prop the q, the 'linear' rule), 'trimmed_mean' (q_or_prop the proportion cut from each end, as scipy.stats.trim_mean) of one sample; 'pearson' (the correlation of two paired samples) and 'diff_means' (mean of the first sample minus mean of the second) of two. SciPy takes a callable; this library computes the named statistic natively and does not call Python.
+    std::optional<Value> n_resamples;  ///< int, default 9999: The number of resamples performed to form the bootstrap distribution (0 only with bootstrap_result).
+    std::optional<Value> batch;  ///< int or None, default None: The number of resamples held in memory at once (SciPy's memory bound): None holds them all; a positive int processes them in groups of at most `batch` (on the device the sorted resamples of 'quantile' and 'trimmed_mean', on the CPU one resample per thread in at most `batch` threads). The answer, its bits included, does not depend on it.
+    std::optional<Value> vectorized;  ///< bool or None, default None: SciPy's description of how a callable statistic is called. True, False and None are accepted and change nothing: every named statistic is computed natively over all the resamples at once (it is always vectorized).
+    std::optional<Value> paired;  ///< bool, default False: Whether the statistic treats corresponding elements of the two samples as paired: True resamples the indices of the observations and uses the same indices for both samples (they must have the same length); False resamples each sample independently. One sample ignores it.
+    std::optional<Value> axis;  ///< int, default 0: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused).
+    std::optional<Value> confidence_level;  ///< float or int, default 0.95: The confidence level of the confidence interval, in (0, 1).
+    std::optional<Value> alternative;  ///< str or int, default 'two-sided': 'two-sided', or 'less' (the lower bound -inf) or 'greater' (the upper bound +inf) for a one-sided interval whose other bound is the two-sided interval's at twice the tail.
+    std::optional<Value> method;  ///< str or int, default 'BCa': 'BCa' (bias-corrected and accelerated: the bias correction from the share of resamples below the estimate, the acceleration from the jackknife), 'percentile' or 'basic' (the reverse percentile interval), case-insensitive, or its code in METHODS. 'percentile' and 'basic' compute no jackknife.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the resamples: None draws a new seed from the operating system at every call, as SciPy's; an int gives the same resamples (and the same bits on every vendor) at every call. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> q_or_prop;  ///< float or int, default 0.5: This library's parameter of the named statistic: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
+    std::optional<Value> r_first;  ///< int, default 0: This library's index of the first resample: with a seeded rng, resamples r_first .. r_first + n_resamples - 1 of one stream, so a slice equals the same slice of one whole run.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread the resamples over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it.
+    detail::Pack pack() const { return detail::pack_fields<bootstrap_params>(*this, false, {{"statistic", &bootstrap_params::statistic}, {"n_resamples", &bootstrap_params::n_resamples}, {"batch", &bootstrap_params::batch}, {"vectorized", &bootstrap_params::vectorized}, {"paired", &bootstrap_params::paired}, {"axis", &bootstrap_params::axis}, {"confidence_level", &bootstrap_params::confidence_level}, {"alternative", &bootstrap_params::alternative}, {"method", &bootstrap_params::method}, {"rng", &bootstrap_params::rng}, {"random_state", &bootstrap_params::random_state}, {"q_or_prop", &bootstrap_params::q_or_prop}, {"r_first", &bootstrap_params::r_first}, {"numeric_mode", &bootstrap_params::numeric_mode}, {"device", &bootstrap_params::device}, {"devices", &bootstrap_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with no warning (the C interface has none). Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+/// Python: bootstrap(data, statistic, *, n_resamples=9999, batch=None, vectorized=None, paired=False, axis=0, confidence_level=0.95, alternative='two-sided', method='BCa', bootstrap_result=None, rng=None, random_state=None, q_or_prop=0.5, r_first=0, numeric_mode=None, device=None, devices=None). Returns the outputs by name: confidence_interval (array), bootstrap_distribution (data), standard_error (scalar), point_estimate (scalar), sorted_distribution (data), order_low (scalar), order_high (scalar).
+inline Outputs bootstrap(const std::vector<Input> &data, const Input &bootstrap_result = Input(), const bootstrap_params &params = bootstrap_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.bootstrap");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = data.size() + 1;
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : data) {
+        names.push_back("data");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    names.push_back("bootstrap_result");
+    arrays.push_back(bootstrap_result);
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of permutation_test (Python's names); a field left unset is not sent: the core's default applies.
+struct permutation_test_params {
+    std::optional<Value> statistic;  ///< str or int, required: The statistic, by name: 'diff_means' (mean of the first sample minus mean of the second), 'mean' or 'std' (ddof=1) of the first sample; with permutation_type='samples', 'diff_means' (two samples) or 'mean' (one). SciPy takes a callable; this library computes the named statistic natively and does not call Python.
+    std::optional<Value> permutation_type;  ///< str, default 'independent': 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions) or 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements), case-insensitive; 'pairings' is refused by name.
+    std::optional<Value> vectorized;  ///< bool or None, default None: SciPy's description of how a callable statistic is called. True, False and None are accepted and change nothing: every named statistic is computed natively over all the rearrangements at once (it is always vectorized).
+    std::optional<Value> n_resamples;  ///< int, default 9999: The number of random rearrangements; when the distinct rearrangements are at most this many, all of them are enumerated instead (the exact test) and the null distribution holds each once.
+    std::optional<Value> batch;  ///< int or None, default None: The number of rearrangements held in memory at once (SciPy's memory bound): None holds them all; a positive int holds at most `batch` (on the CPU one rearrangement per thread in at most `batch` threads; on the device no rearrangement is ever materialised: each is computed in place from the samples). The answer, its bits included, does not depend on it.
+    std::optional<Value> alternative;  ///< str or int, default 'two-sided': The alternative hypothesis: 'less' (the share of the null at or below the observed statistic), 'greater' (at or above) or 'two-sided' (twice the smaller, at most 1); a null value within 100 float32 epsilons of the observed statistic counts as equal, as SciPy's tolerance.
+    std::optional<Value> axis;  ///< int, default 0: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused).
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the random rearrangements: None draws a new seed from the operating system at every call, as SciPy's; an int gives the same rearrangements (and the same bits on every vendor) at every call; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> r_first;  ///< int, default 0: This library's index of the first random rearrangement of a seeded stream (a slice equals the same slice of one whole run); a nonzero r_first always draws at random, never enumerates.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread the random rearrangements over (the first the root); None runs on one device. The answer is the one-device answer. The exact test runs on one device. A CPU library runs on its cores and does not read it.
+    detail::Pack pack() const { return detail::pack_fields<permutation_test_params>(*this, false, {{"statistic", &permutation_test_params::statistic}, {"permutation_type", &permutation_test_params::permutation_type}, {"vectorized", &permutation_test_params::vectorized}, {"n_resamples", &permutation_test_params::n_resamples}, {"batch", &permutation_test_params::batch}, {"alternative", &permutation_test_params::alternative}, {"axis", &permutation_test_params::axis}, {"rng", &permutation_test_params::rng}, {"random_state", &permutation_test_params::random_state}, {"r_first", &permutation_test_params::r_first}, {"numeric_mode", &permutation_test_params::numeric_mode}, {"device", &permutation_test_params::device}, {"devices", &permutation_test_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means', 'mean' and 'std' of the first sample), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); permutation_type='pairings' is refused by name. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+/// Python: permutation_test(data, statistic, *, permutation_type='independent', vectorized=None, n_resamples=9999, batch=None, alternative='two-sided', axis=0, rng=None, random_state=None, r_first=0, numeric_mode=None, device=None, devices=None). Returns the outputs by name: statistic (scalar), pvalue (scalar), null_distribution (data), count_less (scalar), count_greater (scalar).
+inline Outputs permutation_test(const std::vector<Input> &data, const permutation_test_params &params = permutation_test_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.permutation_test");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = data.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : data) {
+        names.push_back("data");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
 } // namespace stats
 
 namespace stats {

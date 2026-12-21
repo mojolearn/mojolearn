@@ -367,6 +367,7 @@ from core.member_late_entry import member_late_publish as _devices_late_publish
 from core.member_result import member_result_text_value as _thin7_text_value
 from core.member_state_table import member_state_find_held  # lane core8 (mojo-audit FOR capi-root2 3)
 from core.member_state_table import member_state_locks_add  # lane core-audit2: a multi-state call's state locks
+from core.member_state_table import member_state_held_into  # lane w600a: an optimizer's held model locked
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
 from core.admission_table import table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in
 # lane caps2-core (caps-behind-c item 1): a y / sample_weight given as a table of Arrow number columns
@@ -2280,6 +2281,10 @@ def _call_locks(entry: MemberStatePtr, handle: Int, n: Int, kinds: Int, integers
     var mask = entry[].record.mask
     var named = List[Int]()
     var cross = _named_states(n, kinds, integers, handles, named)
+    # lane w600a: an optimizer's held model (its `module`) is locked as a named state would be (core/member_state_table
+    # .mojo `member_state_held_into`), before the member call takes the device-work lock; one family compare per
+    # state for every other call
+    member_state_held_into(entry, named)
     if (mask & MEMBER_STATE_LOCKED) != 0 and cross:
         named.append(handle)  # the receiver among the named states: one ascending order
     elif not _names_state_locked(named):

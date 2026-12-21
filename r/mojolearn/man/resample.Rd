@@ -7,14 +7,9 @@
 \usage{resample}
 \format{An environment holding:
 \itemize{
-\item bootstrap(data, statistic = "mean", n_resamples = 9999, confidence_level = 0.95, method = "percentile", alternative = "two-sided", random_state = 0, q_or_prop = 0.5, r_first = 0, numeric_mode = NULL, paired = TRUE, ..., device = NULL, devices = NULL): Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
-\item permutation_test(x, y = NULL, statistic = "diff_means", n_resamples = 9999, alternative = "two-sided", random_state = 0, r_first = 0, numeric_mode = NULL, permutation_type = "independent", ..., device = NULL, devices = NULL): Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
-\item monte_carlo_integrate(integrand, lower, upper, n_samples, random_state = 0, i_first = 0, numeric_mode = NULL, ..., device = NULL, devices = NULL): Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
-\item resample_indices(n, n_samples = NULL, replace = TRUE, random_state = 0, numeric_mode = NULL, ..., device = NULL): Row indices of a scikit-learn style resample (with or without replacement; integer draws, the same on every device). Positions count from 1 as R counts (answered: indices); 0 and negative positions are refused.
+\item monte_carlo_integrate(integrand, lower, upper, n_samples, random_state = 0, ..., i_first = 0, numeric_mode = NULL, device = NULL, devices = NULL): Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
+\item resample_indices(n, n_samples = NULL, replace = TRUE, random_state = 0, ..., numeric_mode = NULL, device = NULL): Row indices of a scikit-learn style resample (with or without replacement; integer draws, the same on every device). Positions count from 1 as R counts (answered: indices); 0 and negative positions are refused.
 \item resample(arrays = NULL, ..., replace = TRUE, n_samples = NULL, random_state = 0, stratify = NULL, sample_weight = NULL, numeric_mode = NULL, device = NULL): Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
-\item STATISTICS: Statistic names accepted by bootstrap and permutation_test, with their integer codes.
-\item METHODS: Confidence-interval methods accepted by bootstrap (method is case-insensitive), with their codes.
-\item ALTERNATIVES: Alternative hypotheses accepted by bootstrap and permutation_test, with their codes.
 \item INTEGRANDS: Integrands accepted by monte_carlo_integrate, with their codes.
 }}
 \value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}

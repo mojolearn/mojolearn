@@ -2306,6 +2306,10 @@ def _class_body(e):
         # nn3's "construct_with": the constructor's named arrays (a dict of name: array)
         block_parts.append("list((%s or {}).items())" % delivered[0])
     for n, m in held:
+        if any(p["name"] == "module" for p in params):
+            # lane w600a (S1): `Adam(model.parameters())` is the construction's `module=` (the core's form in every
+            # language): the model named by the params value, refused when both name it
+            out.append("        %s, module = _module_of(%s, module)" % (n, n))
         # lane adapt2 (nn2b2 W2): torch's list of group dicts is ONE TREE value whose arrays are the block's
         lift = next((q.get("python_dict_lift") for q in m.get("params", []) if q.get("python_dict_lift")), None)
         out.append("        _held, _held_arrays, _trees = _held_block(%s, %r, %r)" % (n, n, lift))
@@ -2713,6 +2717,9 @@ def _estimators_lines(plans):
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
             # (lane thin6-core: `_contain` deleted, the core's; lane core-asks item 3: `_Contained` too)
             "                       _held_of, _KeyedAttribute,",
+            # lane w600 (S1), w600a: an optimizer over a model's own parameters (Sequential.parameters()) names the
+            # model as its construction's `module`
+            "                       _module_of,",
             # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`
             # are the core's)
             "                       _answer_form, _kw_given,",

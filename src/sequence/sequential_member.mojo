@@ -197,6 +197,17 @@ from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_w
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from sequence.neural_model_ops import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS  # the leaf (split-stack-nn)
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
+# lane w600 (S1), w600a: the protocol by which a standalone optimizer steps this model's own parameters in place
+# (`_params_live`); the words are a leaf both units import (the optimizer's code is never compiled here)
+from sequence.module_params_words import (
+    LIVE_QUERY, LIVE_OP_LAYOUT, LIVE_OP_VIEW, LIVE_OP_DONE, LIVE_W_OP, LIVE_W_ANSWER, LIVE_W_SHAPES, LIVE_W_CAPACITY,
+    LIVE_WORDS, LIVE_A_PARAMS, LIVE_A_COUNT, LIVE_A_KEY, LIVE_A_TENSORS, LIVE_SHAPE_HEAD,
+)
+# lane w600a: the native layout of each parameter tensor (the shapes and offsets the compiled fit's Adafactor reads,
+# autograd/model_execution.mojo model_fit_setup, which imports the same three: no module added to this closure)
+from autograd.weight_import import WI_LAYOUT_NATIVE, _expected, _slot_offset, _slots
+# lane w600a: the copies parameters() hands out, recognised by an optimizer's bind in every language (a leaf)
+from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_note, param_copy_forget
 from core.sequential_checkpoint_run import _quote
 from autograd.model import FS_AMP  # lane mixed-precision: the scaler's training-state words
 from autograd.amp_words import AMP_PART_SCALER  # amp-fix: the scaler part's flag in the state's flags word
@@ -223,6 +234,8 @@ from autograd.sequential_compile_words import (  # lane untangle3: the words lea
     SEQ_LM_DIMS, SEQ_LM_WORDS, seq_compile_groups_decode,
 )
 from autograd.sequential_compile_words import seq_compile_amp_at  # lane mixed-precision (lane untangle3: the leaf)
+# lane w600a (S2): compile's per-class weights, one block carried into the fit's, the checkpoint's and the recipe's words
+from autograd.sequential_compile_words import seq_compile_tail_end, seq_compile_cw_words, SEQ_CW_MARK
 from autograd.amp_words import NN_AMP_MARK, NN_AMP_WORDS
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT  # lane split-build: the block word in a model-free module
 
@@ -688,6 +701,10 @@ def _fit_scalars_into(slot: _SlotP) raises:
     if amp_at >= 0:
         for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
             slot[].fit_scal.append(c[amp_at + k])
+    # lane w600a (S2): compile's per-class weights, the block as compile stored it (model_fit_setup reads it there)
+    var cw_start = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if amp_at >= 0 else 0)
+    for k in range(seq_compile_cw_words(c, cw_start)):  # small-loop(the per-class weights' block, once per program)
+        slot[].fit_scal.append(c[cw_start + k])
     for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words (model structure)
         slot[].fit_scal.append(slot[].groups[k])
 
@@ -857,6 +874,11 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         _admit(slot, call)
         return
     var query = call[].block
+    if query == LIVE_QUERY:
+        # lane w600 (S1): a standalone optimizer's export / import of this model's parameters (one compare for every
+        # other layer method, compile, add or layers call)
+        _params_live(slot, call)
+        return
     var o = _options(call)
     var words = List[Float64](capacity=o[1])
     if o[1] > 0:
@@ -891,7 +913,8 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         # before the groups' (autograd/sequential_compile_admit.mojo `seq_compile_amp_at`, `seq_compile_groups_decode`
         # base); the resize to SEQ_COMPILE_WORDS dropped them, so `_fit_scalars_into` gave the fit no AMP words (the
         # fit ran unscaled) and the attribute and the checkpoint saw no scaler
-        var kept_words = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(words) >= 0 else 0)
+        # (lane w600a, S2: and the per-class weights after them, `seq_compile_tail_end`)
+        var kept_words = seq_compile_tail_end(words)
         words.resize(kept_words, 0.0)
         slot[].compiled = words^
         slot[].groups = List[Float64]()
@@ -2249,7 +2272,11 @@ def _layer_tensor_names(layer: SeqLayer) -> List[String]:
 def _state_dict(slot: _SlotP, call: _CallP) raises:
     """state_dict / parameters / named_parameters (the door's `sequential_export_weights`): one MODEL_EXPORT_PARAMS
     transfer of params_ into PyTorch's layouts, then one RESULT field a tensor, named "<layer index>.weight" /
-    ".bias" (a block layer's own names) as `nn.Sequential` names it, shaped as torch shapes it, in layer order."""
+    ".bias" (a block layer's own names) as `nn.Sequential` names it, shaped as torch shapes it, in layer order.
+    parameters(recurse) / named_parameters(prefix, recurse, remove_duplicate): torch's arguments (`_params_form`)."""
+    var form = _params_form(call)
+    if form[0]:
+        return  # recurse=False: a Sequential holds no parameter of its own (torch yields none)
     if not slot[].has_params:
         raise Error("ValueError: state_dict: the model has no parameters yet; fit it or load_state_dict first")
     _fitted_program(slot)
@@ -2263,6 +2290,11 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
         if count < 0:
             raise Error("RuntimeError: Sequential state_dict shape result is still too small")
     var base = 0
+    # lane w600a (S1, every language): parameters() / named_parameters() note their copies' key (the tensors' bytes in
+    # order), so an optimizer handed those copies as arrays is refused in words (sequence/param_copy_registry.mojo);
+    # state_dict() notes nothing. One pass over the exported words per such call
+    var noting = call[].block == _Q_PARAMETERS or call[].block == _Q_NAMED_PARAMETERS
+    var key = param_copy_key_start()
     for t in range(count):  # driver-loop: over the model's parameter tensors
         var layer_at = shapes[base]
         var which = shapes[base + 1]
@@ -2274,16 +2306,39 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
             size *= shapes[base + 4 + k]
             dims.append(shapes[base + 4 + k])
         base += 4 + rank
+        if noting:
+            key = param_copy_key_add(key, Int(exported.unsafe_ptr()) + 4 * off, 4 * size)
         ref layer = slot[].desc.layers[layer_at]
         var name = String(layer_at) + (".bias" if which == 1 else ".weight")
         if is_block(layer.code):
             name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
+        if form[1].byte_length() > 0:
+            name = form[1] + "." + name
         var bytes = List[UInt8](length=4 * size, fill=0)
         if size > 0:
             unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
                           src=_U8P(unsafe_from_address=Int(exported.unsafe_ptr()) + 4 * off), count=4 * size)
         seq_result_append(call, seq_result_shaped(name^, MEMBER_F32, dims, bytes^))
+    if noting:
+        param_copy_note(key, count, Int(slot))  # forgotten when this model is freed (`_sequential_member` FREE)
     _ = exported.unsafe_ptr()
+
+
+def _params_form(call: _CallP) raises -> Tuple[Bool, String]:
+    """torch's arguments of parameters(recurse=True) and named_parameters(prefix='', recurse=True,
+    remove_duplicate=True) (lane w600, S1; torch/nn/modules/module.py:2670, :2699): (True: recurse=False, which for a
+    Sequential yields nothing, every parameter being a layer's; the prefix put with a '.' before every name).
+    remove_duplicate is accepted: a Sequential shares no tensor between layers. state_dict (no values) answers
+    (False, ""). Once per call."""
+    var query = call[].block
+    if query != _Q_PARAMETERS and query != _Q_NAMED_PARAMETERS:
+        return (False, String(""))
+    var recurse_at = 0 if query == _Q_PARAMETERS else 1
+    var no_recurse = not seq_value_none(call, recurse_at) and not seq_value_truthy(call, recurse_at)
+    var prefix = String("")
+    if query == _Q_NAMED_PARAMETERS and not seq_value_none(call, 0):
+        prefix = seq_value_text(call, 0, "prefix")
+    return (no_recurse, prefix^)
 
 
 def _export_once(slot: _SlotP, call: _CallP, dst: Int, mut shapes: List[Int]) raises -> Int:
@@ -2295,6 +2350,76 @@ def _export_once(slot: _SlotP, call: _CallP, dst: Int, mut shapes: List[Int]) ra
     _ = len(shapes)
     _ = slot[].params.unsafe_ptr()
     return count
+
+
+def _params_live(slot: _SlotP, call: _CallP) raises:
+    """A standalone optimizer's view of THIS model's own parameter storage (lane w600 S1, rewritten by w600a: the
+    module note of sequence/module_params_words.mojo; `opt = Adam(model.parameters()); opt.step(grads)` updates this
+    model). Reached only by training/module_live_params.mojo's TRANSFORM call (query LIVE_QUERY, no schema row), after
+    the member's settle (`_sequential_member`: a training session's parameters are in params_ first, as for every
+    method that is not a step). The optimizer's own call holds this state's lock for the whole step (the C root's
+    `_call_locks`: an optimizer's calls lock the states it holds), so params_ does not move between the VIEW, the step
+    that writes it in place and the DONE.
+      LAYOUT (once, at bind): params_' address and length, the layout key, and per tensor its offset, rank and dims in
+             the model's own layout (`_expected(..., WI_LAYOUT_NATIVE)` and `_slot_offset`, what the compiled fit's
+             Adafactor and LAMB read: the same storage, the same tensor boundaries), in state_dict order.
+      VIEW   (per step): params_' address and length and the layout key. NOTHING IS COPIED: the step writes params_
+             in place, exactly the storage `fit`, `train_step` and `apply_gradients` update.
+      DONE   (per step, after the write): the resident weight token renewed, so the next predict uploads the new
+             weights (as load_state_dict and apply_gradients do). Nothing else of the model changes.
+    Per step: two member calls, one compare of a few description words for the key (a driver loop over the
+    description, never over parameters), no allocation, no transfer. A float64 or float16 model is refused in words:
+    the standalone optimizers step float32 storage only, as for arrays (the compiled fit trains those dtypes)."""
+    var o = _options(call)
+    if o[1] < LIVE_WORDS:
+        raise Error("RuntimeError: mojolearn core: the live parameter call packed " + String(o[1]) + " words, not "
+            + String(LIVE_WORDS))
+    var w = _F64P(unsafe_from_address=o[0])
+    var op = Int(w[LIVE_W_OP])
+    var answer = _I64P(unsafe_from_address=Int(w[LIVE_W_ANSWER]))
+    if op == LIVE_OP_DONE:
+        slot[].token = seq_resident_token()
+        return
+    if slot[].wide != MEMBER_F32:
+        raise Error("TypeError: an optimizer given model.parameters() steps a float32 Sequential's parameters in "
+            + "place; this model is " + wide_dtype_name(slot[].wide) + ": train it with compile and fit or "
+            + "train_step, which run in " + wide_dtype_name(slot[].wide) + ", or call .to(dtype='float32') first")
+    if not slot[].has_params:
+        # no parameters yet (a model not fitted, stepped or loaded): the optimizer binds at its first step and refuses
+        # that step in its own words if the model still has none (training/module_live_params.mojo)
+        answer[LIVE_A_PARAMS] = Int64(0)
+        answer[LIVE_A_COUNT] = Int64(0)
+        answer[LIVE_A_KEY] = Int64(0)
+        answer[LIVE_A_TENSORS] = Int64(0)
+        return
+    _fitted_program(slot)
+    # the layout key: the description words the parameter layout is built from (layers, widths, the input width)
+    var h = UInt64(1469598103934665603)
+    for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
+        h = (h ^ UInt64(slot[].prog[k] & 0x7FFFFFFFFFFFFFFF)) * UInt64(1099511628211)
+    answer[LIVE_A_PARAMS] = Int64(Int(slot[].params.unsafe_ptr()))
+    answer[LIVE_A_COUNT] = Int64(len(slot[].params))
+    answer[LIVE_A_KEY] = (h >> 1).cast[DType.int64]()
+    if op == LIVE_OP_VIEW:
+        return
+    if op != LIVE_OP_LAYOUT:
+        raise Error("RuntimeError: mojolearn core: unknown live parameter operation " + String(op))
+    var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
+    var capacity = Int(w[LIVE_W_CAPACITY])
+    var sh = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(w[LIVE_W_SHAPES]))
+    var needed = 0
+    var tensors = 0
+    for i in range(spec.n_layers()):  # driver-loop: over layers (model structure, once per bind)
+        for s in range(_slots(spec, i)):  # small-loop(at most WI_MAX_SLOTS tensors of a layer)
+            var dims = _expected(spec, i, s, WI_LAYOUT_NATIVE)
+            if needed + LIVE_SHAPE_HEAD + len(dims) <= capacity:
+                sh[needed] = _slot_offset(spec, i, s)
+                sh[needed + 1] = len(dims)
+                for k in range(len(dims)):  # small-loop(the tensor's rank)
+                    sh[needed + LIVE_SHAPE_HEAD + k] = dims[k]
+            needed += LIVE_SHAPE_HEAD + len(dims)
+            tensors += 1
+    answer[LIVE_A_TENSORS] = Int64(tensors) if needed <= capacity else Int64(-needed)
 
 
 def _npy_of(dtype: Int) raises -> Tuple[Int, Int]:
@@ -2830,6 +2955,10 @@ def _save_words(slot: _SlotP, export: Bool, target: Int, batch: Int, shuffle: Bo
     if amp_at >= 0:
         for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
             fp.append(c[amp_at + k])
+    # lane w600a (S2): compile's per-class weights, saved where the fit reads them (the restore reads them back)
+    var cw_start = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if amp_at >= 0 else 0)
+    for k in range(seq_compile_cw_words(c, cw_start)):  # small-loop(the per-class weights' block, once per save)
+        fp.append(c[cw_start + k])
     for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words
         fp.append(slot[].groups[k])
 
@@ -3093,6 +3222,11 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
         for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
             c.append(fp[at + k])
         at += NN_AMP_WORDS
+    # lane w600a (S2): the per-class weights follow, as compile stores them (an older checkpoint has none)
+    var cw = seq_compile_cw_words(fp, at)
+    for k in range(cw):  # small-loop(the per-class weights' block, once per load)
+        c.append(fp[at + k])
+    at += cw
     var groups = List[Float64]()
     for k in range(at, len(fp)):  # driver-loop: over the saved group words (once per load)
         groups.append(fp[k])
@@ -4230,6 +4364,9 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
         raise Error("ValueError: unknown learning-rate schedule code " + String(sched))
     if c[SEQ_C_LOSS_WORDS] != 0.0:
         raise _wide_refuse(slot, "ignore_index and p")
+    if seq_compile_tail_end(c) > SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(c) >= 0 else 0):
+        # lane w600a (S2): compile(weight=) trains float32 models, as ignore_index does (one compare a fit)
+        raise _wide_refuse(slot, "weight (the per-class weights)")
     var cfg = WideConfig()
     cfg.loss = loss
     cfg.reduction_sum = red == 1
@@ -4686,7 +4823,11 @@ def _wide_export_index(slot: _SlotP, call: _CallP, mut exported: List[Float32], 
 
 def _wide_state_dict(slot: _SlotP, call: _CallP) raises:
     """state_dict / parameters / named_parameters of a float64 / float16 model: `_state_dict`'s names, shapes and
-    PyTorch layouts (the float32 export's layout map, `_wide_export_index`), the tensors in the model's dtype."""
+    PyTorch layouts (the float32 export's layout map, `_wide_export_index`), the tensors in the model's dtype;
+    parameters / named_parameters take torch's arguments as `_state_dict` does (`_params_form`)."""
+    var form = _params_form(call)
+    if form[0]:
+        return  # recurse=False: a Sequential holds no parameter of its own (torch yields none)
     if not slot[].has_params:
         raise Error("ValueError: state_dict: the model has no parameters yet; fit it or load_state_dict first")
     _fitted_program(slot)
@@ -4711,6 +4852,8 @@ def _wide_state_dict(slot: _SlotP, call: _CallP) raises:
         var name = String(layer_at) + (".bias" if which == 1 else ".weight")
         if is_block(layer.code):
             name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
+        if form[1].byte_length() > 0:
+            name = form[1] + "." + name
         var bytes = List[UInt8](length=item * size, fill=0)
         # PACK: the tensor's words gathered by the layout map (one copy, as the float32 export's), across the host's
         # workers (lane audit-wide: a serial per-word copy before)
@@ -4978,6 +5121,7 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
                 pass
         if slot[].w_session != 0:
             seq_wide_session_drop(Int(slot))  # lane audit-wide: the wide session's arena goes with the state
+        param_copy_forget(Int(slot))  # lane w600a: its parameters()' copies are nobody's once it is freed
         _release_state(call[].state, Int(slot))
         call[].state = 0
         return 0
@@ -5061,6 +5205,14 @@ def sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
         json_push(doc, row, args)
         json_push(doc, description, row)
     var o = json_add_object(doc)
+    # lane w600a (S2): compile's per-class weights (only when given; keys sorted, so first)
+    var cw_start = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(c) >= 0 else 0)
+    var cw = seq_compile_cw_words(c, cw_start)
+    if cw > 0:
+        var cwa = json_add_array(doc)
+        for k in range(2, cw):  # small-loop(the classes' weights, once per recipe)
+            json_push(doc, cwa, json_add_float(doc, c[cw_start + k]))
+        json_put(doc, o, "class_weight", cwa)
     json_put(doc, o, "eps", json_add_float(doc, c[SEQ_C_EPS]))
     json_put(doc, o, "f1", json_add_float(doc, c[SEQ_C_F1]))
     json_put(doc, o, "f2", json_add_float(doc, c[SEQ_C_F2]))
@@ -5204,6 +5356,13 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
         c[SEQ_C_LOSS_WORDS] = 1.0
         for k in range(min(json_count(doc, lw), NN_LOSS_WORDS - 1)):  # small-loop(3: the loss words)
             c[SEQ_C_LOSS_WORDS + 1 + k] = _recipe_number(doc, json_item(doc, lw, k), "loss_words")
+    # lane w600a (S2): compile's per-class weights, the block compile stores (a recipe carries no mixed precision)
+    var cwj = json_member(doc, o, "class_weight")
+    if cwj >= 0 and json_count(doc, cwj) > 0:
+        c.append(Float64(SEQ_CW_MARK))
+        c.append(Float64(json_count(doc, cwj)))
+        for k in range(json_count(doc, cwj)):  # small-loop(the classes' weights, once per recipe load)
+            c.append(_recipe_number(doc, json_item(doc, cwj, k), "class_weight"))
     slot[].desc.layers = layers^
     slot[].compiled = c^
     slot[].groups = List[Float64]()
