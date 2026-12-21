@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Seam DEVIATION 5100/5101: the squared distance, features folded ascending with the pinned product (no fused multiply-add).
+"""Seam DEVIATION 5100/5101: the squared distance, features folded ascending with one fused multiply-add per term (the one body, neighbors/impl/distance/detail/distance_cells.mojo, since lane w530-t3; the product rounded before the add is the alternative the fixture must separate).
 
     tools/with_identical_mode.sh pixi run mojo run -I . x_cluster/checks/dist_check.mojo
 

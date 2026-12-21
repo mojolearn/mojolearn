@@ -38,6 +38,7 @@ from max.gpu.sync import barrier
 
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # lane w530-t3: the one distance body
 from x_cluster.bodies import FPtr, IPtr, IDN_MEANSHIFT_GRID, MSI_T
 
 comptime MSI_TPB = 256
@@ -81,8 +82,7 @@ def _msi_part_kernel(
         var p = t0 + r
         var acc = Float32(0)
         for f in range(D):
-            var t = ftz(ftz(cen[f]) - ftz(x[p * D + f]))
-            acc = ftz(acc + ftz(identical_mul(t, t)))
+            acc = l2_unexp_core(acc, ftz(cen[f]), ftz(x[p * D + f]))  # distance_cells.mojo's step (lane w530-t3)
         var w = identical_sqrt(acc) <= bw
         flag[r] = Int32(1) if w else Int32(0)
         if w:
@@ -141,8 +141,7 @@ def _msi_finish_kernel(
             var cntf = Float32(within)
             for f in range(D):
                 var m = ftz(identical_div(sums[f], cntf))
-                var t = ftz(m - centers[s * D + f])
-                shift2 = ftz(shift2 + ftz(identical_mul(t, t)))
+                shift2 = l2_unexp_core(shift2, m, ftz(centers[s * D + f]))  # the one body's step
                 centers[s * D + f] = m
             if identical_sqrt(shift2) <= stop or iters[s] == max_iter:
                 done[s] = Int32(1)

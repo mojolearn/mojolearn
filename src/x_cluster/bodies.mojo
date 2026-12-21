@@ -15,8 +15,9 @@ index order and every argmin/argmax with the lowest index on a tie.
 Nothing here imports `std.gpu` or `max.gpu`: this file is host-safe.
 
 `REV` is the host sabotage arm (`-D MOJOLEARN_HOST_SABOTAGE=1`, read by
-`x_cluster/host/host_ops.mojo`): it walks the feature fold of a distance
-descending, which moves the low bits of every distance.
+`x_cluster/host/host_ops.mojo`): it walks a fold of the lane's own bodies (the
+Gaussian quadratic form, the Affinity Propagation column, MeanShift's rows) descending;
+the distances are distance_cells.mojo's, whose arms are neighbors/sabotage/ (lane w530-t3).
 """
 from std.memory import bitcast
 
@@ -25,46 +26,47 @@ from std.bit import count_leading_zeros
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_log, identical_mul, identical_pow, identical_sqrt
 from mixture.nk_order import gmm_nk_fold_levels
+from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
+    l2_unexp_core, sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows,
+)
 
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
 comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 
 
-# DEVIATION 5100 (fold order: features ascending) and 5101 (contraction:
-# the product pinned, never fused into the chain). IDENTITY_PATHS row 110;
-# check x_cluster/checks/dist_check.mojo.
+# DEVIATION 5100 (fold order: features ascending). IDENTITY_PATHS row 110; check x_cluster/checks/dist_check.mojo.
+# Lane w530-t3 (2026-12-20): the lane's distances are THE ONE pairwise distance body,
+# neighbors/impl/distance/detail/distance_cells.mojo (`sqeuclidean_rows` and the metric rows); the copy that lived here
+# (DEVIATION 5101: the product rounded before the add) is deleted, so OPTICS, MeanShift, Affinity Propagation, FlowSOM,
+# the bisecting tree and every x_cluster kernel take the fused multiply-add of the by-difference chain, as every other
+# family does. BITS CHANGE on every column together. The host sabotage define no longer reverses the distance fold
+# (the body is shared; its arms are distance_cells.mojo's, neighbors/sabotage/).
 @always_inline
-def sq_dist_rows[REV: Bool = False](a: FPtr, i: Int, b: FPtr, j: Int, d: Int) -> Float32:
-    """Squared euclidean distance of row `i` of `a` to row `j` of `b`, by
-    DIFFERENCE (never the expanded norm form), one ascending chain over the
-    features: `acc = ftz(acc + ftz(t * t))`, `t = ftz(ftz(a) - ftz(b))`."""
-    var acc = Float32(0)
-    for q in range(d):
-        var f = d - 1 - q if REV else q
-        var t = ftz(ftz(a[i * d + f]) - ftz(b[j * d + f]))
-        acc = ftz(acc + ftz(identical_mul(t, t)))
-    return acc
+def sq_dist_rows(a: FPtr, i: Int, b: FPtr, j: Int, d: Int) -> Float32:
+    """Squared euclidean distance of row `i` of `a` to row `j` of `b` (rows of `d` features): distance_cells.mojo
+    `sqeuclidean_rows`, by difference, features ascending."""
+    return sqeuclidean_rows(a, i * d, b, j * d, d)
 
 
 @always_inline
-def sqdist_cell[REV: Bool = False](a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int):
+def sqdist_cell(a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int):
     """out[i * nb + j] = sq_dist_rows(a, i, b, j)."""
     var i = cell // nb
     var j = cell - i * nb
-    dst[cell] = sq_dist_rows[REV](a, i, b, j, d)
+    dst[cell] = sq_dist_rows(a, i, b, j, d)
 
 
 # DEVIATION 5102 (argmin tie: the lowest index). Row 111; nearest_check.
 @always_inline
-def nearest_row[REV: Bool = False](
+def nearest_row(
     a: FPtr, b: FPtr, nb: Int, d: Int, labels: IPtr, dist: FPtr, i: Int
 ):
     """Nearest row of `b` to row `i` of `a`: the lowest squared distance under
     a strict `<`, so a tie keeps the LOWEST index."""
-    var best = sq_dist_rows[REV](a, i, b, 0, d)
+    var best = sq_dist_rows(a, i, b, 0, d)
     var bi = 0
     for j in range(1, nb):
-        var v = sq_dist_rows[REV](a, i, b, j, d)
+        var v = sq_dist_rows(a, i, b, j, d)
         if v < best:
             best = v
             bi = j
@@ -153,8 +155,7 @@ def meanshift_seed_blocked[REV: Bool = False](
         var cnt = Float32(within)
         for f in range(d):
             var m = ftz(identical_div(scratch[sb + f], cnt))
-            var t = ftz(m - centers[s * d + f])
-            shift2 = ftz(shift2 + ftz(identical_mul(t, t)))
+            shift2 = l2_unexp_core(shift2, m, ftz(centers[s * d + f]))  # distance_cells.mojo's step (lane w530-t3)
             centers[s * d + f] = m
         if identical_sqrt(shift2) <= stop or completed == max_iter:
             break
@@ -187,7 +188,7 @@ def meanshift_seed[REV: Bool = False](
             scratch[s * d + f] = Float32(0)
         for pp in range(n):
             var p = n - 1 - pp if REV else pp
-            var dd = identical_sqrt(sq_dist_rows[REV](centers, s, x, p, d))
+            var dd = identical_sqrt(sq_dist_rows(centers, s, x, p, d))
             if dd <= bw:
                 within += 1
                 for f in range(d):
@@ -198,8 +199,7 @@ def meanshift_seed[REV: Bool = False](
         var cnt = Float32(within)
         for f in range(d):
             var m = ftz(identical_div(scratch[s * d + f], cnt))
-            var t = ftz(m - centers[s * d + f])
-            shift2 = ftz(shift2 + ftz(identical_mul(t, t)))
+            shift2 = l2_unexp_core(shift2, m, ftz(centers[s * d + f]))  # distance_cells.mojo's step (lane w530-t3)
             centers[s * d + f] = m
         if identical_sqrt(shift2) <= stop or completed == max_iter:
             break
@@ -348,45 +348,27 @@ comptime METRIC_MINKOWSKI = 3
 comptime METRIC_COSINE = 4
 
 
-# DEVIATION 5111 (the non-euclidean metrics: every fold over the features
-# ascending, the portable pow and sqrt, cosine's zero-norm row at distance 1,
-# every distance clamped at +0). OPTICS's metric option; pdist_check.
+# DEVIATION 5111 (the non-euclidean metrics, OPTICS's metric option; pdist_check). Lane w530-t3 (2026-12-20): every
+# metric is distance_cells.mojo's row body (the copy that lived here, the second of three, is deleted): features
+# ascending, the portable pow and sqrt, cosine's zero-norm row at distance 1 (`undef_nan` False, scikit-learn's
+# cosine_distances) and the [0, 2] clip of SciPy and scikit-learn (this cell clamped only at +0). METRIC is a
+# compile-time code (one kernel per metric, AGENTS.md part 6), chosen once per launch by the caller.
 @always_inline
-def pdist_cell[REV: Bool = False](a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, metric: Int, p: Float32, dst: FPtr, cell: Int):
+def pdist_cell[METRIC: Int](a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, p: Float32, dst: FPtr, cell: Int):
     var i = cell // nb
     var j = cell - i * nb
-    var v = Float32(0)
-    if metric == METRIC_EUCLIDEAN:
-        v = identical_sqrt(sq_dist_rows[REV](a, i, b, j, d))
-    elif metric == METRIC_MANHATTAN:
-        for ff in range(d):
-            var f = d - 1 - ff if REV else ff
-            v = ftz(v + abs(ftz(ftz(a[i * d + f]) - ftz(b[j * d + f]))))
-    elif metric == METRIC_CHEBYSHEV:
-        for f in range(d):
-            var t = abs(ftz(ftz(a[i * d + f]) - ftz(b[j * d + f])))
-            if t > v:
-                v = t
-    elif metric == METRIC_MINKOWSKI:
-        for f in range(d):
-            v = ftz(v + ftz(identical_pow(abs(ftz(ftz(a[i * d + f]) - ftz(b[j * d + f]))), p)))
-        v = ftz(identical_pow(v, ftz(identical_div(Float32(1), p))))
+    var ao = i * d
+    var bo = j * d
+    comptime if METRIC == METRIC_EUCLIDEAN:
+        dst[cell] = ftz(identical_sqrt(sqeuclidean_rows(a, ao, b, bo, d)))
+    elif METRIC == METRIC_MANHATTAN:
+        dst[cell] = cityblock_rows[False](a, ao, b, bo, d, a)
+    elif METRIC == METRIC_CHEBYSHEV:
+        dst[cell] = chebyshev_rows[False](a, ao, b, bo, d, a)
+    elif METRIC == METRIC_MINKOWSKI:
+        dst[cell] = minkowski_rows[False](a, ao, b, bo, d, p, a)
     else:
-        var dot = Float32(0)
-        var na2 = Float32(0)
-        var nb2 = Float32(0)
-        for f in range(d):
-            var x = ftz(a[i * d + f])
-            var y = ftz(b[j * d + f])
-            dot = ftz(dot + ftz(identical_mul(x, y)))
-            na2 = ftz(na2 + ftz(identical_mul(x, x)))
-            nb2 = ftz(nb2 + ftz(identical_mul(y, y)))
-        if na2 == Float32(0) or nb2 == Float32(0):
-            v = Float32(1)
-        else:
-            var den = ftz(identical_mul(identical_sqrt(na2), identical_sqrt(nb2)))
-            v = ftz(Float32(1) - ftz(identical_div(dot, den)))
-    dst[cell] = v if v > Float32(0) else Float32(0)
+        dst[cell] = cosine_rows[False, False](a, ao, b, bo, d, a, False)
 
 
 # ------------------------------------------------ Gaussian mixture bodies
@@ -613,8 +595,8 @@ def tree_descend[REV: Bool = False](
     while nodes[node * 3] >= 0:
         var l = Int(nodes[node * 3])
         var r = Int(nodes[node * 3 + 1])
-        var dl = sq_dist_rows[REV](x, i, centers, l, d)
-        var dr = sq_dist_rows[REV](x, i, centers, r, d)
+        var dl = sq_dist_rows(x, i, centers, l, d)
+        var dr = sq_dist_rows(x, i, centers, r, d)
         node = r if dr < dl else l
     labels[i] = nodes[node * 3 + 2]
 

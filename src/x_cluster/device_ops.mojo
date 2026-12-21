@@ -24,6 +24,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, lib_smem_page_fits_for
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_sqrt
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # lane w530-t3: the one distance body
 
 from x_cluster.bodies import (
     FPtr,
@@ -43,6 +44,7 @@ from x_cluster.bodies import (
     IDN_BGMM_NK_LEVELS,
     splitmix_at,
     pdist_cell,
+    METRIC_EUCLIDEAN, METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI, METRIC_COSINE,
     resp_row,
     xk_cell,
     ap_availability_col,
@@ -268,8 +270,8 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst: 
                 bv[q] = sb[(tj + q * SQT_TD) * SQT_K + k]
             comptime for qi in range(SQT_R):
                 comptime for qj in range(SQT_R):
-                    var t = ftz(av[qi] - bv[qj])
-                    acc[qi * SQT_R + qj] = ftz(acc[qi * SQT_R + qj] + ftz(identical_mul(t, t)))
+                    # distance_cells.mojo's step (lane w530-t3: the one body)
+                    acc[qi * SQT_R + qj] = l2_unexp_core(acc[qi * SQT_R + qj], av[qi], bv[qj])
         f0 += kc
     comptime for qi in range(SQT_R):
         comptime for qj in range(SQT_R):
@@ -424,8 +426,7 @@ def _meanshift_team_kernel(
                 var p = t0 + r
                 var acc = Float32(0)
                 for f in range(D):
-                    var t = ftz(ftz(cen[f]) - ftz(x[p * D + f]))
-                    acc = ftz(acc + ftz(identical_mul(t, t)))
+                    acc = l2_unexp_core(acc, ftz(cen[f]), ftz(x[p * D + f]))  # the one body's step
                 var w = identical_sqrt(acc) <= bw
                 flag[r] = Int32(1) if w else Int32(0)
                 if w:
@@ -464,8 +465,7 @@ def _meanshift_team_kernel(
                 var c = Float32(within)
                 for f in range(D):
                     var m = ftz(identical_div(sums[f], c))
-                    var t = ftz(m - cen[f])
-                    shift2 = ftz(shift2 + ftz(identical_mul(t, t)))
+                    shift2 = l2_unexp_core(shift2, m, ftz(cen[f]))  # the one body's step
                     cen[f] = m
                 if identical_sqrt(shift2) <= stop or Int(state[1]) == Int(max_iter):
                     state[0] = Int32(1)
@@ -990,10 +990,10 @@ def _dot_groups_kernel(a: FPtr, b: FPtr, n: Int32, g: Int32, parts: FPtr):
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_MOMENTS_ROWS: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
-def _pdist_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, metric: Int32, p: Float32, dst: FPtr):
+def _pdist_kernel[METRIC: Int](a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, p: Float32, dst: FPtr):
     var t = _tid()
     if t < Int(na) * Int(nb):
-        pdist_cell(a, Int(na), b, Int(nb), Int(d), Int(metric), p, dst, t)
+        pdist_cell[METRIC](a, Int(na), b, Int(nb), Int(d), p, dst, t)
 
 
 def _descend_kernel(x: FPtr, n: Int32, d: Int32, centers: FPtr, nodes: IPtr, labels: IPtr):
@@ -2588,10 +2588,33 @@ struct DeviceOps(ClusterOps):
         mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, metric: Int, p: Float32, dst: Int
     ) raises:
         self._ph0()
-        self.ctx.enqueue_function[_pdist_kernel](
-            self._fp(a), Int32(na), self._fp(b), Int32(nb), Int32(d), Int32(metric), p, self._fp(dst),
-            grid_dim=_grid(na * nb), block_dim=TPB,
-        )
+        # lane w530-t3: the metric picks its compile-time instance once per launch
+        var pa = self._fp(a)
+        var pb = self._fp(b)
+        var po = self._fp(dst)
+        var grid = _grid(na * nb)
+        if metric == METRIC_EUCLIDEAN:
+            self.ctx.enqueue_function[_pdist_kernel[METRIC_EUCLIDEAN]](
+                pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
+            )
+        elif metric == METRIC_MANHATTAN:
+            self.ctx.enqueue_function[_pdist_kernel[METRIC_MANHATTAN]](
+                pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
+            )
+        elif metric == METRIC_CHEBYSHEV:
+            self.ctx.enqueue_function[_pdist_kernel[METRIC_CHEBYSHEV]](
+                pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
+            )
+        elif metric == METRIC_MINKOWSKI:
+            self.ctx.enqueue_function[_pdist_kernel[METRIC_MINKOWSKI]](
+                pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
+            )
+        elif metric == METRIC_COSINE:
+            self.ctx.enqueue_function[_pdist_kernel[METRIC_COSINE]](
+                pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
+            )
+        else:
+            raise Error("RuntimeError: x_cluster pdist: unknown metric " + String(metric))
         self._ph1("pdist")
 
     def spectral_discretize(

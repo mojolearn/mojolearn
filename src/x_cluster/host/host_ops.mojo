@@ -7,9 +7,9 @@ CPU. HOST ONLY: no `std.gpu`, no `max.gpu`, no DeviceContext. Each primitive
 walks the SAME `x_cluster/bodies.mojo` body as the device kernel, over the
 same indices, so the arithmetic of the two columns is one source.
 
-THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` walks every distance's
-feature fold descending (`bodies.sq_dist_rows[REV=True]`), which moves the low
-bits of distances and so the fitted centers.
+THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` walks the lane's own folds
+descending (`bodies.mojo` REV: MeanShift's rows, the AP column, the Gaussian form), which moves the low
+bits of the fitted centers; the distances are distance_cells.mojo's (lane w530-t3), faulted by its own arms.
 
 THE THREAD SPLIT (lane cluster-cpu, 2026-09-28). Every primitive walks
 independent indices: each index writes only its own output cells and reads
@@ -26,6 +26,7 @@ from x_cluster.minibatch_cells import mb_center_update, mb_wdraw_cell
 from x_cluster.optics_xi_cells import optics_xi_host
 from x_cluster.host.spectral_df64_host import cluster_qr_df64_host, discretize_df64_host
 from x_decomp.host_cells import ftz_v, host_cells, mul_v
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_v  # lane w530-t3: the one distance body
 from x_cluster.host.moments_gemm import gemm_fold_cov, gemm_fold_means
 
 from x_cluster.bodies import (
@@ -40,6 +41,7 @@ from x_cluster.bodies import (
     nk_levels_cell,
     IDN_BGMM_NK_LEVELS,
     pdist_cell,
+    METRIC_EUCLIDEAN, METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI, METRIC_COSINE,
     resp_row,
     ap_availability_col,
     ap_exemplar_cell,
@@ -127,14 +129,13 @@ def _feature_major(pb: FPtr, nb: Int, d: Int) -> List[Float32]:
 
 @always_inline
 def _sq_dists8(pa: FPtr, i: Int, d: Int, btp: FPtr, mp: Int, j0: Int) -> SIMD[DType.float32, DIST_W]:
-    """`bodies.sq_dist_rows(a, i, b, j, d)` for j = j0 .. j0+7, one per lane:
-    `t = ftz(ftz(a) - ftz(b))`, `acc = ftz(acc + ftz(t * t))` (the pinned
-    product), features ascending."""
+    """`bodies.sq_dist_rows(a, i, b, j, d)` for j = j0 .. j0+7, one per lane: distance_cells.mojo's step lane by lane
+    (`l2_unexp_core_v`: `t = ftz(a - b)`, `acc = ftz(fma(t, t, acc))`, lane w530-t3), features ascending; `bt` holds
+    the flushed operands."""
     var acc = SIMD[DType.float32, DIST_W](0)
     for f in range(d):
         var av = SIMD[DType.float32, DIST_W](ftz(pa[i * d + f]))
-        var t = ftz_v[DIST_W](av - (btp + f * mp + j0).load[width=DIST_W]())
-        acc = ftz_v[DIST_W](acc + ftz_v[DIST_W](mul_v[DIST_W](t, t)))
+        acc = l2_unexp_core_v[DIST_W](acc, av, (btp + f * mp + j0).load[width=DIST_W]())
     return acc
 
 
@@ -242,7 +243,7 @@ struct HostOps(ClusterOps):
 
         comptime if X_CLUSTER_HOST_SABOTAGE:
             def body(t: Int) {imm pa, imm pb, imm po, imm na, imm nb, imm d}:
-                sqdist_cell[X_CLUSTER_HOST_SABOTAGE](pa, na, pb, nb, d, po, t)
+                sqdist_cell(pa, na, pb, nb, d, po, t)
 
             host_cells(body, na * nb, 3 * d)
             return
@@ -273,7 +274,7 @@ struct HostOps(ClusterOps):
 
         comptime if X_CLUSTER_HOST_SABOTAGE:
             def body(t: Int) {imm pa, imm pb, imm pl, imm pd, imm nb, imm d}:
-                nearest_row[X_CLUSTER_HOST_SABOTAGE](pa, pb, nb, d, pl, pd, t)
+                nearest_row(pa, pb, nb, d, pl, pd, t)
 
             host_cells(body, na, 3 * d * nb)
             return
@@ -1106,12 +1107,27 @@ struct HostOps(ClusterOps):
     def pdist(
         mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, metric: Int, p: Float32, dst: Int
     ) raises:
+        # lane w530-t3: distance_cells.mojo's row bodies, the metric's compile-time instance chosen once per call
+        if metric == METRIC_EUCLIDEAN:
+            self._pdist[METRIC_EUCLIDEAN](a, na, b, nb, d, p, dst)
+        elif metric == METRIC_MANHATTAN:
+            self._pdist[METRIC_MANHATTAN](a, na, b, nb, d, p, dst)
+        elif metric == METRIC_CHEBYSHEV:
+            self._pdist[METRIC_CHEBYSHEV](a, na, b, nb, d, p, dst)
+        elif metric == METRIC_MINKOWSKI:
+            self._pdist[METRIC_MINKOWSKI](a, na, b, nb, d, p, dst)
+        elif metric == METRIC_COSINE:
+            self._pdist[METRIC_COSINE](a, na, b, nb, d, p, dst)
+        else:
+            raise Error("RuntimeError: x_cluster pdist: unknown metric " + String(metric))
+
+    def _pdist[METRIC: Int](mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, p: Float32, dst: Int) raises:
         var pa = self._fp(a)
         var pb = self._fp(b)
         var pd = self._fp(dst)
 
-        def body(t: Int) {imm pa, imm pb, imm pd, imm na, imm nb, imm d, imm metric, imm p}:
-            pdist_cell[X_CLUSTER_HOST_SABOTAGE](pa, na, pb, nb, d, metric, p, pd, t)
+        def body(t: Int) {imm pa, imm pb, imm pd, imm na, imm nb, imm d, imm p}:
+            pdist_cell[METRIC](pa, na, pb, nb, d, p, pd, t)
 
         host_cells(body, na * nb, 4 * d)
 
@@ -1309,7 +1325,7 @@ struct HostOps(ClusterOps):
         for t in range(n):
             var l = Int(pl[t])
             if j < 0 or l == j:
-                pd[t] = sq_dist_rows[X_CLUSTER_HOST_SABOTAGE](pa, t, pc, l, d)
+                pd[t] = sq_dist_rows(pa, t, pc, l, d)
             else:
                 pd[t] = Float32(0)
 
