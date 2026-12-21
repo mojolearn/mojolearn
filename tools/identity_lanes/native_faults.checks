@@ -1834,3 +1834,30 @@ checks/native_tests/statespace_kalman.mojo	statespace/sabotage/uc_disturbance.pa
 # faults-statespace-gain-gpu: statespace/device.mojo downloads one gain word fewer (device only). Caught by
 # test_statespace_device_equals_host (the device's kalman_gain against the host column's, word for word)
 checks/native_tests/statespace_device.mojo	statespace/sabotage/gain_download_gpu.patch
+# ---- lane w530-t16 (2026-12-20): task T16's intermediates (UMAP's graph k-NN, sigmas and rhos; HDBSCAN's
+# minimum_spanning_tree_; IncrementalPCA's get_covariance / get_precision). The verify-lane arms run
+# capi/tests/verify_lane_faults.mojo `test_neighbors_manifold_intermediates` (the lanes' references are RECORD OWED
+# until the release's record: the arms are proven there); the member cases of capi/tests/member_cases_w530_t16.json
+# judge the same values by hand in the C replay.
+# coverage-c-umap-graph-knn-sigmas-are-rhos: umap/graph_out.mojo umap_publish_knn copies the rhos as the sigmas (every
+# column: the one publisher); UMAP._sigmas (lane identity.x-decomp-umap-options: its state digest reads _sigmas)
+capi/tests/verify_lane_faults.mojo	umap/sabotage/c_graph_knn_sigmas_are_rhos.patch	# column: cpu
+# faults-umap-graph-knn-host-dists-as-indices: umap/host/umap_oracle.mojo host_umap_fit_graph publishes the distances'
+# words as _knn_indices (CPU column); caught by test_neighbors_graph_host (graph_knn.line.knn_by_hand)
+checks/native_tests/umap_neighbors_graph_host_check.mojo	umap/sabotage/c_graph_knn_host_dists_as_indices.patch
+# faults-umap-graph-knn-device-dists-as-indices: umap/sparse_estimator.mojo umap_fit_graph publishes the downloaded
+# distances' words as _knn_indices (device only); caught by test_neighbors_graph_device (fit_graph.*.knn_device_is_host)
+checks/native_tests/umap_neighbors_graph_check.mojo	umap/sabotage/c_graph_knn_device_dists_as_indices.patch
+# coverage-c-hdbscan-mst-from-is-to: hdbscan/hdbscan_member.mojo `_mst_table` writes each edge's `to` row in its `from`
+# column (every column); HDBSCAN.minimum_spanning_tree_ (lane identity.x-cluster-hdbscan-epsilon, gen_min_span_tree)
+capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_mst_from_is_to.patch	# column: cpu
+# coverage-c-hdbscan-mst-host-from-is-to: hdbscan/host/hdbscan_host_oracle.mojo hdbh_fit copies the `hi` rows as the
+# `from` rows (CPU column); the same lane
+capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_mst_host_from_is_to.patch	# column: cpu
+# coverage-c-hdbscan-mst-device-from-is-to: hdbscan/impl/runner.mojo fit_hdbscan downloads mst_cols as the `from` rows
+# (GPU column); the same lane on a GPU library
+capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_mst_device_from_is_to.patch	# column: gpu
+# coverage-c-pca-factor-rows-doubled: x_decomp/fa_owner.mojo pca_factor_query_run doubles every factor row (every
+# column: one body for PCA and IncrementalPCA); IncrementalPCA.get_covariance / get_precision (lanes
+# identity.x-decomp-ipca.covariance / .precision: their hand-derived answers move by 4x) and PCA's (identity.pca-whiten)
+capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_pca_factor_rows_doubled.patch	# column: cpu

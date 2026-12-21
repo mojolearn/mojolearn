@@ -209,3 +209,15 @@ def test_cluster_decomposition_step_functions() raises:
     _matched(String("covariance.fast_mcd"))
     # HDBSCAN store_centers (hdbscan/impl/centers.mojo): its existing lane keeps both kinds of center
     _matched(String("identity.x-cluster-hdbscan-epsilon"))
+
+
+def test_neighbors_manifold_intermediates() raises:
+    # lane w530-t16: task T16's intermediates (their arms: umap/sabotage/c_graph_knn_sigmas_are_rhos.patch,
+    # hdbscan/sabotage/c_mst_*.patch, x_decomp/sabotage/c_pca_factor_rows_doubled.patch): UMAP's _knn_indices,
+    # _knn_dists, _sigmas, _rhos in the options lane's state digest; HDBSCAN's minimum_spanning_tree_ in the epsilon
+    # lane's; IncrementalPCA's get_covariance / get_precision (hand-derived answers) and PCA's in the whiten lane
+    _matched(String("identity.x-decomp-umap-options"))
+    _matched(String("identity.x-cluster-hdbscan-epsilon"))
+    _matched(String("identity.x-decomp-ipca.covariance"))
+    _matched(String("identity.x-decomp-ipca.precision"))
+    _matched(String("identity.pca-whiten"))
