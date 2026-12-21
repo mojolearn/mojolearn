@@ -324,6 +324,7 @@
  "families": [
   {"family": "prep", "units": ["prep", "prepsel", "metricsfn"], "dirs": ["x_prep", "metrics", "x_metrics", "metricsfn"],
    "leaves": [
+    {"module": "x_prep/order_quantile.mojo", "reason": "the order-statistic units (NumPy's quantile index and the pick between two order statistics) that the scaler / quantile code (x_prep/sc_prep.mojo) and the plain-array quantile functions share: one body; imports only the floor and the x_prep cells"},
     {"module": "metrics/mcls_common_run.mojo", "reason": "words: the classification metrics' item kinds of an array typestr and brier_run's label marks BRIER_MARK_* (model_selection/meta_admit_search.mojo names them; audit layer-ens moved them here unchanged from metrics_exp_rank_run.mojo); no imports, no state (lane layer-ens, 2026-12-10)"},
     {"module": "metrics/slot_ops.mojo", "reason": "words: the operation words of the device-input metric slots; no imports (lane layer-ens, 2026-12-10)"},
     {"module": "metrics/metrics_loads_run.mojo", "reason": "the typed address casts and loads of the metrics entries; imports only the floor, no state (lane layer-ens, 2026-12-10)"},

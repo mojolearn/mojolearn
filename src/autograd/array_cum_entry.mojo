@@ -51,7 +51,8 @@ from core.neural_context import process_ctx
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import FnResult, fn_array, fn_given, fn_word_int, FN_F32, FnIntPtr
+from core.fn_entry_kit import FnResult, fn_array, FN_F32, FnIntPtr
+from core.fn_words import fn_given, fn_word_int
 from core.f32_pointer import FP
 from sequence.ops import Args, ld, st, mul
 from autograd.import_ops import op_imp_scan_totals, op_imp_scan_final, IMP_SCAN_LEAF

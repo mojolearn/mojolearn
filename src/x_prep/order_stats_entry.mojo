@@ -49,7 +49,8 @@ ones. No state: a second binary compiling this file holds nothing.
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import FnResult, fn_array, fn_numbers, fn_word_int, FN_F32, FnIntPtr, FnF64Ptr
+from core.fn_entry_kit import FnResult, fn_array, fn_numbers, FN_F32, FnIntPtr, FnF64Ptr
+from core.fn_words import fn_word_int
 from core.env_switches import xprep_r3
 from core.soft_f64 import SF64_ONE, SF64_ZERO, sf64_div, sf64_is_nan, sf64_lt, sf64_gt
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
