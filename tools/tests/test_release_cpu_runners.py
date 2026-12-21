@@ -204,7 +204,7 @@ def test_a_run_that_is_not_this_column_of_this_package_is_refused(tmp_path, monk
     r, wheel = _release(tmp_path, monkeypatch)
     title = _owed(r, "b" * 16)
     listed = [[dict(databaseId=93, displayTitle=title, status="completed", conclusion="success")]]
-    _gh(monkeypatch, listed, [(_machine(r, wheel, "b" * 16, **wrong), _doc())])
+    _gh(monkeypatch, listed, [(_machine(r, wheel, **dict(dict(token="b" * 16), **wrong)), _doc())])
     with pytest.raises(RC.Failed, match=re.escape(words)):
         r.step_cpu_runners()
     assert not (r.rel / "reports" / ("%s.json" % ARM)).exists()
