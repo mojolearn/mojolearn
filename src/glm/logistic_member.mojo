@@ -60,7 +60,7 @@ objective, retcode, features, classes]; 3 `MEMBER_BLOCK_FAMILY` float32
 1 x ((features + intercept) * targets), the solver's weight block `_w`; then,
 only when the fit kept one (store_history=True, the FIT option word 1; lane
 w530-t11), 4 `MEMBER_BLOCK_HISTORY` float64 iterations x 4 [objective,
-gradient max-norm, step, line-search evaluations] (core/member_history.mojo).
+gradient norm, step, line-search evaluations] (core/member_history.mojo).
 An
 import needs the scalars and the weight block; coef and intercept are derived
 from the weight block (a parallel copy, at the first export of either).

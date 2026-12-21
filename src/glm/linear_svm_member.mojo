@@ -53,7 +53,7 @@ queries read (width = features + fit_intercept; word index fit + fits *
 column). fits = 1 for LinearSVR and two classes, else the class count. Then,
 only when the fit kept one (store_history=True, the FIT option word 0; lane
 w530-t11), 5 `MEMBER_BLOCK_HISTORY` float64 iterations x 4 [objective,
-gradient max-norm, step, line-search evaluations] (LinearSVR) or x 5, the
+gradient norm, step, line-search evaluations] (LinearSVR) or x 5, the
 class column last (LinearSVC: each machine's rows in turn, the classes_
 index it separates). An import needs W, SCALARS and INFO; COEF and INTERCEPT
 are derived from W.

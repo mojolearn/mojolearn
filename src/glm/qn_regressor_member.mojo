@@ -36,7 +36,7 @@ intercept); 2 `MEMBER_BLOCK_SCALARS` float64 [n_iter, objective, retcode];
 3 `MEMBER_BLOCK_FAMILY` float32 1 x (features + fit_intercept), the
 solver's `_w` words; then, only when the fit kept one (store_history=True,
 the FIT option word 0; lane w530-t11), 4 `MEMBER_BLOCK_HISTORY` float64
-iterations x 4 [objective, gradient max-norm, step, line-search
+iterations x 4 [objective, gradient norm, step, line-search
 evaluations]. An import needs W and SCALARS.
 
 States minted here carry QN_REGRESSOR_MEMBER_TAG in their handle, so the

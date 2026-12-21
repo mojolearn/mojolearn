@@ -184,7 +184,8 @@ def min_lbfgs[HIST: Bool = False](
     Returns the `OPT_RETCODE`.
 
     `HIST` (lane w530-t11, store_history): the variant that appends, after
-    each iteration's verdict, the row [objective, gradient max-norm, step,
+    each iteration's verdict, the row [objective, gradient norm (the loss's
+    `grad_norm`, the convergence test's), step,
     line-search evaluations] (the host values that verdict read) to the
     core FitHistory at `history`; the default variant compiles to the
     statements it had. The FAST Apple device loop (QN_FAST_DCONV) brings no
@@ -446,7 +447,7 @@ def min_owlqn[HIST: Bool = False](
     """`min_owlqn`, `qn_solvers.cuh:261-400`. `x` holds the initial point and
     the result; `fx` the final objective INCLUDING the l1 term; `k` the
     iteration count. Returns the `OPT_RETCODE`. `HIST` / `history`: as
-    `min_lbfgs` (the gradient column is the PSEUDO-gradient's max-norm, the
+    `min_lbfgs` (the gradient column is the PSEUDO-gradient's norm, the
     one its convergence test reads).
 
     The five lines that are not `min_lbfgs`'s are marked OWL-QN in the body.

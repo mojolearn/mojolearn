@@ -947,7 +947,7 @@ def host_min_lbfgs[HIST: Bool = False](
 ) raises -> HostQNResult:
     """`min_lbfgs`, `qn_solvers.mojo:124`, in its order. `HIST` / `history`
     (lane w530-t11, store_history): the device loop's row after each
-    verdict, [objective, gradient max-norm, step, line-search evaluations]."""
+    verdict, [objective, gradient norm (the loss's grad_norm), step, line-search evaluations]."""
     if param.check_param() != 0:
         raise Error(
             "L-BFGS: invalid parameter (check_param code "
@@ -1131,7 +1131,7 @@ def host_min_owlqn[HIST: Bool = False](
     mut x: List[Float32], n: Int, history: Int = 0,
 ) raises -> HostQNResult:
     """`min_owlqn`, `qn_solvers.mojo`, in its order. `HIST` / `history`: as
-    `host_min_lbfgs` (the pseudo-gradient's max-norm)."""
+    `host_min_lbfgs` (the pseudo-gradient's norm)."""
     if param.check_param() != 0:
         raise Error(
             "OWL-QN: invalid parameter (check_param code "
