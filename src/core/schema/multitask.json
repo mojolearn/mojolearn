@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "MultiTaskElasticNet", "sklearn_tags": {"target_tags.multi_output": true, "target_tags.single_output": false},
+      "conformance_fit": {"form": "y_pairs"},
       "kind": 2,
       "role": "regressor",
       "doc": "Multi-task elastic net: a linear model of several targets fitted together, with the penalty alpha * l1_ratio * (the sum over features of the l2 norm of their coefficients across targets) + 0.5 * alpha * (1 - l1_ratio) * ||W||^2, so a feature is used by every target or by none.",
@@ -59,7 +60,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self", "python_positional": ["X", "y", "sample_weight"],
-         "doc": "Fit the model by coordinate descent: X has shape (n_samples, n_features), y shape (n_samples, n_targets); sample_weight (optional) is rescaled to sum to n_samples. Works on the Gram matrix in float32 with every sum in a fixed order, so the same fit gives the same coefficients on every device. A one-dimensional y is fitted as one target (scikit-learn refuses it and names ElasticNet). Returns the estimator."},
+         "doc": "Fit the model by coordinate descent: X has shape (n_samples, n_features), y shape (n_samples, n_targets); sample_weight (optional) is rescaled to sum to n_samples. Works on the Gram matrix in float32 with every sum in a fixed order, so the same fit gives the same coefficients on every device. A one-dimensional y is refused, as in scikit-learn (use ElasticNet for one target). Returns the estimator."},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]",
          "doc": "Predict X @ coef_.T + intercept_, shape (n_samples, n_targets)."},
         {"name": "score", "op": "SCORE", "score": "r2_weighted", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64",
@@ -76,6 +77,7 @@
     },
     {
       "name": "MultiTaskLasso", "sklearn_tags": {"target_tags.multi_output": true, "target_tags.single_output": false},
+      "conformance_fit": {"form": "y_pairs"},
       "kind": 3,
       "role": "regressor",
       "doc": "Multi-task lasso: a linear model of several targets fitted together with the penalty alpha * (the sum over features of the l2 norm of their coefficients across targets), so a feature is used by every target or by none (MultiTaskElasticNet with l1_ratio 1).",
@@ -141,6 +143,7 @@
     },
     {
       "name": "MultiTaskElasticNetCV", "sklearn_tags": {"target_tags.multi_output": true, "target_tags.single_output": false},
+      "conformance_fit": {"form": "y_pairs"},
       "kind": 4,
       "role": "regressor",
       "conformance_construct": {"alphas": 4, "cv": 3},
@@ -232,6 +235,7 @@
     },
     {
       "name": "MultiTaskLassoCV", "sklearn_tags": {"target_tags.multi_output": true, "target_tags.single_output": false},
+      "conformance_fit": {"form": "y_pairs"},
       "kind": 5,
       "role": "regressor",
       "conformance_construct": {"alphas": 4, "cv": 3},
