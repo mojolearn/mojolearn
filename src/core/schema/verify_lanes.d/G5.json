@@ -795,6 +795,18 @@
      "estimator": "IncrementalPCA", "construct": {"n_components": 2, "whiten": true, "batch_size": 5}, "fixture": "shared",
      "call": {"method": "transform"}},
 
+    {"lane": "identity.x-decomp-ipca.covariance", "profile": "identity",
+     "note": "IncrementalPCA(n_components=2).get_covariance() on the two_features fixture (lane w530-t16; scikit-learn's _BasePCA.get_covariance, PCA's factor-model body). THE OUTSIDE VALUE, by hand: with every component kept noise_variance_ is 0 and explained_variance_ is S^2 / (n - 1), so the implied covariance is the sample covariance of X with ddof 1. The twelve rows are (-0.25, 0), (0, 0.25), (0.25, -0.25) and (9.75, 10), (10, 10.25), (10.25, 9.75), each twice; the means are (5, 5); the centred sums are sum x0^2 = sum x1^2 = 2 (75.125 + 75.125) = 300.5 and sum x0 x1 = 2 (74.9375 + 74.9375) = 299.75; over 11: [[27.318181818, 27.25], [27.25, 27.318181818]]. THE TOLERANCE: float32 components and variances of entries near 27 (an ulp is 1.9e-6; the two batches of the default batch_size merge exactly in real arithmetic): 1e-4.",
+     "expect": [{"values": [27.318181818181817, 27.25, 27.25, 27.318181818181817], "atol": 1e-4}],
+     "estimator": "IncrementalPCA", "construct": {"n_components": 2}, "fixture": "two_features",
+     "call": {"method": "get_covariance", "input": "none"}},
+
+    {"lane": "identity.x-decomp-ipca.precision", "profile": "identity",
+     "note": "IncrementalPCA(n_components=2).get_precision() on the two_features fixture (lane w530-t16): the inverse of identity.x-decomp-ipca.covariance's matrix. THE OUTSIDE VALUE, by hand: with a = 300.5 / 11 and b = 299.75 / 11 the determinant is (a - b)(a + b) = (0.75 / 11)(600.25 / 11) = 450.1875 / 121 = 7203 / 1936, so the inverse is (11 / 450.1875) [[300.5, -299.75], [-299.75, 300.5]] = [[52888 / 7203, -52756 / 7203], ...] = [[7.3424962, -7.3241705], [-7.3241705, 7.3424962]]. THE TOLERANCE: the matrix's condition number is 800 (eigenvalues 54.568 and 0.0682), so the float32 inverse carries about 800 ulps of 7.3: 5e-3.",
+     "expect": [{"values": [7.342496182146328, -7.324170484520339, -7.324170484520339, 7.342496182146328], "atol": 5e-3}],
+     "estimator": "IncrementalPCA", "construct": {"n_components": 2}, "fixture": "two_features",
+     "call": {"method": "get_precision", "input": "none"}},
+
     {"lane": "identity.x-decomp-grp", "old_case": "decomp.py:x-decomp-grp", "profile": "identity",
      "note": "GaussianRandomProjection(n_components=8, random_state=11, compute_inverse_components=True): components_ and their pseudo-inverse digested.",
      "estimator": "GaussianRandomProjection", "construct": {"n_components": 8, "random_state": 11, "compute_inverse_components": true}, "fixture": "shared"},
