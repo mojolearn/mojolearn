@@ -43,7 +43,7 @@ from xtrees.glue_abi import (
     XT_TREE_SHAP_CACHE_INTERACTIONS, XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_VALUES, XT_IMPORT_SHAP_INTERACTIONS,
     XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_LOAD, XT_IMPORT_RELEASE, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
     XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH, XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB,
-    XT_ONEHOT_LEAVES_CSR,
+    XT_ONEHOT_LEAVES_CSR, XT_OVO_VOTE, XT_ECOC_NEAREST, XT_THRESHOLD_CODES,
 )
 from ensemble.forest_auxiliary_device import (
     forest_auxiliary_device, forest_decision_path_device, forest_log_proba_device, forest_et_oob_device,
@@ -772,6 +772,54 @@ def uniform_run(c: XtCall) raises -> Int:
             elem_dev.uniform_device(f64_ptr(res), n, _i(c, 1), _i(c, 2))
         else:
             uniform(f64_ptr(res), n, _i(c, 1), _i(c, 2))
+    return n
+
+
+def ovo_vote_run(c: XtCall) raises -> Int:
+    """XT_OVO_VOTE (audit w550-a7a): codes int32 and confidences float32 (pairs x n, pair-major), res float64 n x k;
+    params = [n, k]. OneVsOneClassifier's vote, one body per row (xtrees/ops_device_elem.mojo `ovo_vote_row`)."""
+    _addrs(c, 3, "x_trees_ovo_vote")
+    _need(c, 2, "x_trees_ovo_vote")
+    var n = _count(_i(c, 0), "x_trees_ovo_vote")
+    var k = _count(_i(c, 1), "x_trees_ovo_vote")
+    if n > 0 and k > 0:
+        comptime if XTREES_DEVICE_OPS:
+            elem_dev.ovo_vote_device(i32_ptr(_a(c, 0)), f32_ptr(_a(c, 1)), n, k, f64_ptr(_a(c, 2)))
+        else:
+            elem_dev.ovo_vote_host(i32_ptr(_a(c, 0)), f32_ptr(_a(c, 1)), n, k, f64_ptr(_a(c, 2)))
+    return n
+
+
+def ecoc_nearest_run(c: XtCall) raises -> Int:
+    """XT_ECOC_NEAREST (audit w550-a7a): scores float64 n x m, book float64 k x m, res int32 n; params = [n, m, k].
+    OutputCodeClassifier's nearest code row, one body per row (xtrees/ops_device_elem.mojo `ecoc_nearest_row`)."""
+    _addrs(c, 3, "x_trees_ecoc_nearest")
+    _need(c, 3, "x_trees_ecoc_nearest")
+    var n = _count(_i(c, 0), "x_trees_ecoc_nearest")
+    var m = _count(_i(c, 1), "x_trees_ecoc_nearest")
+    var k = _count(_i(c, 2), "x_trees_ecoc_nearest")
+    if n > 0 and k > 0:
+        comptime if XTREES_DEVICE_OPS:
+            elem_dev.ecoc_nearest_device(f64_ptr(_a(c, 0)), f64_ptr(_a(c, 1)), n, m, k, i32_ptr(_a(c, 2)))
+        else:
+            elem_dev.ecoc_nearest_host(f64_ptr(_a(c, 0)), f64_ptr(_a(c, 1)), n, m, k, i32_ptr(_a(c, 2)))
+    return n
+
+
+def threshold_codes_run(c: XtCall) raises -> Int:
+    """XT_THRESHOLD_CODES (audit w550-a7a): scores float64 n, res int32 n; params = [n, neg, pos, threshold, strict]
+    (the threshold read from the float view; strict 1: score > threshold, else >=). A threshold classifier's labels
+    and OneVsOneClassifier's two-class predict, one body per row (xtrees/ops_device_elem.mojo `threshold_row`)."""
+    _addrs(c, 2, "x_trees_threshold_codes")
+    _need(c, 5, "x_trees_threshold_codes")
+    var n = _count(_i(c, 0), "x_trees_threshold_codes")
+    if n > 0:
+        comptime if XTREES_DEVICE_OPS:
+            elem_dev.threshold_codes_device(f64_ptr(_a(c, 0)), n, _f(c, 3), _i(c, 1), _i(c, 2), _i(c, 4),
+                                            i32_ptr(_a(c, 1)))
+        else:
+            elem_dev.threshold_codes_host(f64_ptr(_a(c, 0)), n, _f(c, 3), _i(c, 1), _i(c, 2), _i(c, 4),
+                                          i32_ptr(_a(c, 1)))
     return n
 
 
@@ -2270,6 +2318,12 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return onehot_leaves_csr_run(c)
     if op == XT_FOREST_ET_OOB:
         return forest_et_oob_run(c)
+    if op == XT_OVO_VOTE:
+        return ovo_vote_run(c)
+    if op == XT_ECOC_NEAREST:
+        return ecoc_nearest_run(c)
+    if op == XT_THRESHOLD_CODES:
+        return threshold_codes_run(c)
     raise Error("x_trees glue: unknown operation " + String(op))
 
 

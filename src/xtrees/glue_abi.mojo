@@ -149,7 +149,18 @@ comptime XT_FOREST_ET_OOB = 92
 # (int32 n x trees), indptr (int32 n + 1), data (float32 n x trees)], ints [n, n_trees, n_cols] (xtrees/glue_runs.mojo
 # `onehot_leaves_csr_run`)
 comptime XT_ONEHOT_LEAVES_CSR = 93
-comptime XT_OP_COUNT = 94
+# (audit w550-a7a) the meta-estimators' per-row stages on the glue's own device (or the host column), one body per row
+# (xtrees/ops_device_elem.mojo `ovo_vote_row`, `ecoc_nearest_row`, `threshold_row`; xtrees/glue_runs.mojo):
+#   XT_OVO_VOTE         OneVsOneClassifier's `_ovr_decision_function`: addresses [codes (int32, pairs x n, pair-major),
+#                       confidences (float32, pairs x n), res (float64 n x k)], ints [n, k]
+#   XT_ECOC_NEAREST     OutputCodeClassifier's nearest code row: addresses [scores (float64 n x m), book (float64 k x m),
+#                       res (int32 n)], ints [n, m, k]
+#   XT_THRESHOLD_CODES  a threshold classifier's labels (strict: OneVsOne's two-class predict): addresses [scores
+#                       (float64 n), res (int32 n)], params [n, neg, pos, threshold (the float view), strict]
+comptime XT_OVO_VOTE = 94
+comptime XT_ECOC_NEAREST = 95
+comptime XT_THRESHOLD_CODES = 96
+comptime XT_OP_COUNT = 97
 
 
 struct XtCall(Copyable, Movable):

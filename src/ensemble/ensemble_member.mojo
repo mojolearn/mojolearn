@@ -317,6 +317,7 @@ from xtrees.glue_calls import (
     xt_ref, xt_device_folds, xt_gather_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
     xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
     xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
+    xt_ovo_vote, xt_ecoc_nearest, xt_threshold_codes,  # audit w550-a7a: THE MORE KINDS' per-row stages
 )
 from xtrees.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
 from core.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
@@ -380,8 +381,8 @@ from core.meta_words import (
     META_TUNED_THRESHOLD, META_FROZEN, meta_more_kind,
 )
 from ensemble.meta_more_run import (
-    more_words_ok, ovo_pairs, ovo_vote, ovo_binary_codes, argmax_rows_f64, ecoc_code_book, ecoc_nearest,
-    chain_order_valid, chain_random_order, chain_columns_copy, chain_column_put, self_select, threshold_codes,
+    more_words_ok, ovo_pairs, ecoc_code_book,
+    chain_order_valid, chain_random_order, chain_columns_copy, chain_column_put, self_select,
     linspace, isclose, tuned_objective, chain_rows_place, chain_target_put, column_words,
     OVO_DECISION, ECOC_CODE_SIZE, ECOC_SEED, ECOC_DECISION, CHAIN_ORDER_KIND, CHAIN_SEED, CHAIN_CV, CHAIN_METHOD,
     CHAIN_ORDER_COUNT, CHAIN_HEAD, CHAIN_ORDER_RANDOM, CHAIN_ORDER_GIVEN, CHAIN_BY_PREDICT, CHAIN_BY_PROBA,
@@ -8074,7 +8075,8 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
 def _ovo_scores(slot: _SlotPtr, call: _CallPtr, mut decision_rows: List[Float64]) raises:
     """OneVsOneClassifier.decision_function before its two-class cut: every pair unit's predicted code and its
     confidence (its decision value, or its probability of code 1: `_predict_binary`), then the vote
-    (ensemble/meta_more_run.mojo `ovo_vote`) into float64 n x k `decision_rows`."""
+    (the x_trees glue's XT_OVO_VOTE, one body per row on the glue's device or the host column: audit w550-a7a, was a
+    host loop) into float64 n x k `decision_rows`. The units' codes and confidences are laid out pair-major."""
     var name = _name(slot[].kind)
     if len(slot[].more_words) == 1 and slot[].more_words[0] == 0.0:
         _nested_outputs(slot)  # a partial_fit state: each unit's outputs, asked now (an unfitted pair raises here)
@@ -8084,28 +8086,22 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, mut decision_rows: List[Float64]
     var k = slot[].classes
     var pairs = ovo_pairs(k)
     var decision = slot[].words[OVO_DECISION] != 0.0 and (slot[].base_masks[0] & MEMBER_CAN_DECISION) != 0
-    var codes = List[List[Int32]](capacity=pairs)
-    var confs = List[List[Float32]](capacity=pairs)
-    var codes_at = List[Int](capacity=pairs)
-    var confs_at = List[Int](capacity=pairs)
+    var codes = List[Int32](length=max(pairs * n, 1), fill=Int32(0))
+    var confs = List[Float32](length=max(pairs * n, 1), fill=0.0)
+    var codes_at = Int(codes.unsafe_ptr())
+    var confs_p = _F32P(unsafe_from_address=Int(confs.unsafe_ptr()))
     for p in range(pairs):  # driver-loop: over the pair units (their codes and confidences)
-        var c = List[Int32](length=max(n, 1), fill=Int32(0))
-        _codes_into(slot, p, slot[].states[p], rows, Int(c.unsafe_ptr()))
+        _codes_into(slot, p, slot[].states[p], rows, codes_at + 4 * p * n)
         var keep = List[List[Float32]]()
         var m = _member_of(slot, p, slot[].states[p], MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA, 1.0)
         var block = _F32P(unsafe_from_address=member_f32_block(m, rows, keep))
         var stride = max(m.cols, 1)
         var col = 0 if decision else (1 if stride > 1 else 0)
-        var conf = List[Float32](length=max(n, 1), fill=0.0)
         for r in range(n):  # small-loop(one column of one unit's block)
-            conf[r] = block[r * stride + col]
+            confs_p[p * n + r] = block[r * stride + col]
         _ = len(keep)
-        codes_at.append(Int(c.unsafe_ptr()))
-        confs_at.append(Int(conf.unsafe_ptr()))
-        codes.append(c^)
-        confs.append(conf^)
     decision_rows = List[Float64](length=max(n * k, 1), fill=0.0)
-    ovo_vote(codes_at, confs_at, n, k, Int(decision_rows.unsafe_ptr()))
+    _ = xt_ovo_vote(slot[].glue, codes_at, Int(confs.unsafe_ptr()), Int(decision_rows.unsafe_ptr()), n, k)
     _ = len(codes)  # read by the vote through their addresses
     _ = len(confs)
 
@@ -8124,10 +8120,19 @@ def _call_ovo(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     if operation == MEMBER_OP_PREDICT:
         _codes_dst(call, n, name)
         if k == 2:
+            # `classes_[(Y > _threshold_for_binary_predict(estimators_[0])).astype(int)]` over Y's class-1 column:
+            # the glue's compare (strict), one body per row (audit w550-a7a)
             var decides = slot[].words[OVO_DECISION] != 0.0 and (slot[].base_masks[0] & MEMBER_CAN_DECISION) != 0
-            ovo_binary_codes(Int(rows.unsafe_ptr()), n, 0.0 if decides else 0.5, call[].dst.data)
+            var second = List[Float64](length=max(n, 1), fill=0.0)
+            for r in range(n):  # native data loop (the class-1 column of the vote's rows)
+                second[r] = rows[r * 2 + 1]
+            _ = xt_threshold_codes(slot[].glue, Int(second.unsafe_ptr()), call[].dst.data, n,
+                                   0.0 if decides else 0.5, 0, 1, True)
+            _ = len(second)
         else:
-            argmax_rows_f64(Int(rows.unsafe_ptr()), n, k, call[].dst.data)
+            # numpy's argmax(axis=1), the first largest: the library's one row argmax (the glue's XT_ARGMAX_ROWS, as
+            # OneVsRest's; audit w550-a7a folded a second argmax of ensemble/meta_more_run.mojo)
+            _ = xt_argmax_rows(slot[].glue, Int(rows.unsafe_ptr()), call[].dst.data, n, k)
         return
     var width = 1 if k == 2 else k
     if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != width:
@@ -8244,8 +8249,11 @@ def _predict_ecoc(slot: _SlotPtr, call: _CallPtr) raises:
         for r in range(n):  # small-loop(one column of one unit's block, widened)
             scores[r * m + c] = Float64(block[r * stride + col])
         _ = len(keep)
-    ecoc_nearest(Int(scores.unsafe_ptr()), n, m, book, k, call[].dst.data)
+    # the nearest code row: the glue's XT_ECOC_NEAREST, one body per row on its device or the host column (audit
+    # w550-a7a: was a host loop)
+    _ = xt_ecoc_nearest(slot[].glue, Int(scores.unsafe_ptr()), Int(book.unsafe_ptr()), call[].dst.data, n, m, k)
     _ = len(scores)
+    _ = len(book)
 
 
 # ---- ClassifierChain / RegressorChain
@@ -8839,7 +8847,8 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
             var labels = List[Int32](length=max(m, 1), fill=Int32(0))
             var values = List[Float64](capacity=len(thresholds))
             for q in range(len(thresholds)):  # driver-loop: over the candidate thresholds (one score each)
-                threshold_codes(Int(scores.unsafe_ptr()), True, m, thresholds[q], 0, 1, Int(labels.unsafe_ptr()))
+                _ = xt_threshold_codes(slot[].glue, Int(scores.unsafe_ptr()), Int(labels.unsafe_ptr()), m,
+                                       thresholds[q], 0, 1, False)
                 values.append(seam_msel_scorer_value(entries.metric, entries.cluster, slot[].more_label_words, row,
                                                      Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()), m, 2, 1,
                                                      positive, notices))
@@ -8946,7 +8955,8 @@ def _predict_threshold(slot: _SlotPtr, call: _CallPtr) raises:
         pos = Int(slot[].more_words[1])
     else:
         threshold = slot[].more_words[0]
-    threshold_codes(Int(scores.unsafe_ptr()), True, n, threshold, neg, pos, call[].dst.data)
+    # the glue's XT_THRESHOLD_CODES, one body per row on its device or the host column (audit w550-a7a: was a host loop)
+    _ = xt_threshold_codes(slot[].glue, Int(scores.unsafe_ptr()), call[].dst.data, n, threshold, neg, pos, False)
     _ = len(scores)
 
 

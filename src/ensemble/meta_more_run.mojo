@@ -19,8 +19,10 @@ THE SETTINGS WORDS (the plan entry's `words`, written by ensemble/meta_admit_mor
 
 ONE BODY: every sum below runs in a fixed order (row by row, pair by pair, fold by fold), every float64 product is
 pinned (checks/numerics.mojo `identical_mul64`) and every division is IEEE's, so the host column and every GPU vendor's
-host stage give the same words. The per-row stages (the one-vs-one vote, the nearest code, the threshold compare) split
-their rows over the host's cores (`host_parallelize`); the candidate stages (thresholds, folds) are a few hundred words.
+host stage give the same words. The per-row stages (the one-vs-one vote, the nearest code, the threshold compare) are
+the x_trees glue's (audit w550-a7a: XT_OVO_VOTE, XT_ECOC_NEAREST, XT_THRESHOLD_CODES, one body per row on the glue's
+device or the host column, xtrees/ops_device_elem.mojo); the candidate stages (thresholds, folds) are a few hundred
+words.
 """
 from checks.numerics import identical_mul64
 from core.host_parallel import host_parallelize
@@ -120,90 +122,8 @@ def ovo_pairs(k: Int) -> Int:
     return k * (k - 1) // 2
 
 
-def ovo_vote(codes_at: List[Int], conf_at: List[Int], n: Int, k: Int, dst: Int):
-    """scikit-learn's `_ovr_decision_function(predictions, confidences, n_classes)` (multiclass.py) into float64
-    `dst` (n x k): for pair p = (i, j) in order, the unit's predicted code (0 for class i, 1 for class j; int32 words at
-    `codes_at[p]`) adds one vote, its confidence (float32 words at `conf_at[p]`: its decision value, or its probability
-    of code 1) is subtracted from class i and added to class j; then votes + conf / (3 (|conf| + 1)). Pair by pair in
-    a fixed order per row, the rows split over the host's cores."""
-    var pairs = ovo_pairs(k)
-    var codes_list = Int(codes_at.unsafe_ptr())
-    var conf_list = Int(conf_at.unsafe_ptr())
-    var tasks = host_predict_task_count_work(n, n * max(pairs, 1))
-    var chunk = host_predict_chunk(n, tasks)
-
-    def task(unit: Int) {imm codes_list, imm conf_list, imm n, imm k, imm pairs, imm dst, imm chunk}:
-        var codes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=codes_list)
-        var confs = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=conf_list)
-        var res = _F64P(unsafe_from_address=dst)
-        var votes = List[Float64](length=max(k, 1), fill=0.0)
-        var sums = List[Float64](length=max(k, 1), fill=0.0)
-        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            for c in range(k):  # small-loop(one row's classes)
-                votes[c] = 0.0
-                sums[c] = 0.0
-            var p = 0
-            for i in range(k):  # small-loop(the pairs' first class)
-                for j in range(i + 1, k):  # small-loop(the pairs' second class)
-                    var conf = Float64(_F32P(unsafe_from_address=confs[p])[r])
-                    sums[i] -= conf
-                    sums[j] += conf
-                    var code = Int(_I32P(unsafe_from_address=codes[p])[r])
-                    if code == 0:
-                        votes[i] += 1.0
-                    elif code == 1:
-                        votes[j] += 1.0
-                    p += 1
-            for c in range(k):  # small-loop(one row's classes)
-                var s = sums[c]
-                var a = s if s >= 0.0 else -s
-                res[r * k + c] = votes[c] + s / identical_mul64(3.0, a + 1.0)
-        _ = len(votes)
-        _ = len(sums)
-
-    host_parallelize(task, tasks)
-
-
-def ovo_binary_codes(dec: Int, n: Int, threshold: Float64, dst: Int):
-    """OneVsOne's predict for two classes: `classes_[(Y > thresh).astype(int)]` over the decision column Y (float64
-    words, n x 2: column 1 read) with scikit-learn's `_threshold_for_binary_predict` (0.0 for a base with
-    decision_function, 0.5 otherwise), int32 codes into `dst`."""
-    var tasks = host_predict_task_count_work(n, n)
-    var chunk = host_predict_chunk(n, tasks)
-
-    def task(unit: Int) {imm dec, imm n, imm threshold, imm dst, imm chunk}:
-        var y = _F64P(unsafe_from_address=dec)
-        var codes = _I32P(unsafe_from_address=dst)
-        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            codes[r] = Int32(1) if y[r * 2 + 1] > threshold else Int32(0)
-
-    host_parallelize(task, tasks)
-
-
-def argmax_rows_f64(src: Int, n: Int, k: Int, dst: Int):
-    """numpy's `argmax(axis=1)` (the first largest; a NaN is the largest, as numpy's) of float64 n x k rows into int32
-    codes at `dst`, the rows split over the host's cores."""
-    var tasks = host_predict_task_count_work(n, n * max(k, 1))
-    var chunk = host_predict_chunk(n, tasks)
-
-    def task(unit: Int) {imm src, imm n, imm k, imm dst, imm chunk}:
-        var y = _F64P(unsafe_from_address=src)
-        var codes = _I32P(unsafe_from_address=dst)
-        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            var best = 0
-            var top = y[r * k]
-            if not isnan(top):
-                for c in range(1, k):  # small-loop(one row's classes)
-                    var v = y[r * k + c]
-                    if isnan(v):
-                        best = c
-                        break
-                    if v > top:
-                        top = v
-                        best = c
-            codes[r] = Int32(best)
-
-    host_parallelize(task, tasks)
+# (audit w550-a7a: the vote, the two-class compare and the row argmax moved to the x_trees glue, one body per row on
+# the glue's device or the host column: xtrees/ops_device_elem.mojo `ovo_vote_row`, `threshold_row` and XT_ARGMAX_ROWS)
 
 
 # ------------------------------------------------------------ OutputCodeClassifier
@@ -256,34 +176,8 @@ def ecoc_code_book(seed: Int, k: Int, m: Int, decision: Bool) -> List[Float64]:
     return book^
 
 
-def ecoc_nearest(scores: Int, n: Int, m: Int, book: List[Float64], k: Int, dst: Int):
-    """`pairwise_distances_argmin(Y, code_book_, metric='euclidean')` (OutputCodeClassifier.predict): for each row of
-    the float64 scores (n x m), the class whose code row is nearest, the first on a tie; the squared distance summed
-    column by column in order with pinned products (the argmin of the squares is the argmin of the distances).
-    int32 codes into `dst`; rows split over the host's cores."""
-    var book_at = Int(book.unsafe_ptr())
-    var tasks = host_predict_task_count_work(n, n * max(k * m, 1))
-    var chunk = host_predict_chunk(n, tasks)
-
-    def task(unit: Int) {imm scores, imm n, imm m, imm book_at, imm k, imm dst, imm chunk}:
-        var y = _F64P(unsafe_from_address=scores)
-        var b = _F64P(unsafe_from_address=book_at)
-        var codes = _I32P(unsafe_from_address=dst)
-        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            var best = 0
-            var top = Float64(0.0)
-            for c in range(k):  # small-loop(the classes' code rows)
-                var d2 = Float64(0.0)
-                for j in range(m):  # small-loop(one code row's bits)
-                    var diff = y[r * m + j] - b[c * m + j]
-                    d2 += identical_mul64(diff, diff)
-                if c == 0 or d2 < top:
-                    top = d2
-                    best = c
-            codes[r] = Int32(best)
-
-    host_parallelize(task, tasks)
-    _ = len(book)
+# (audit w550-a7a: the nearest code row moved to the x_trees glue, one body per row on the glue's device or the host
+# column: xtrees/ops_device_elem.mojo `ecoc_nearest_row`)
 
 
 # ------------------------------------------------------------ the chains
@@ -444,20 +338,8 @@ def self_select(proba: Int, n_u: Int, k: Int, criterion: Int, threshold: Float64
 # ------------------------------------------------------------ the threshold classifiers
 
 
-def threshold_codes(scores: Int, wide: Bool, n: Int, threshold: Float64, neg: Int, pos: Int, dst: Int):
-    """scikit-learn's `_threshold_scores_to_class_labels(y_score, threshold, classes, pos_label)` as codes: `pos` where
-    the score is >= threshold, else `neg` (int32 into `dst`); the scores float64 (`wide`) or float32 words. Rows split
-    over the host's cores."""
-    var tasks = host_predict_task_count_work(n, n)
-    var chunk = host_predict_chunk(n, tasks)
-
-    def task(unit: Int) {imm scores, imm wide, imm n, imm threshold, imm neg, imm pos, imm dst, imm chunk}:
-        var codes = _I32P(unsafe_from_address=dst)
-        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            var s = _F64P(unsafe_from_address=scores)[r] if wide else Float64(_F32P(unsafe_from_address=scores)[r])
-            codes[r] = Int32(pos) if s >= threshold else Int32(neg)
-
-    host_parallelize(task, tasks)
+# (audit w550-a7a: `_threshold_scores_to_class_labels` moved to the x_trees glue, one body per row on the glue's
+# device or the host column: xtrees/ops_device_elem.mojo `threshold_row`)
 
 
 def linspace(start: Float64, stop: Float64, num: Int) -> List[Float64]:
