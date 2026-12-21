@@ -13,7 +13,9 @@ from x_cluster.agglo import agglo_tree
 from x_cluster.bgmm import BgmmPriors, BgmmState, bgmm_fit, bgmm_score
 from x_cluster.bisect import BisectTree, bisect_fit, bisect_predict
 from x_cluster.common import distances_to, nearest_all
+from x_cluster.common import greedy_kmeans_pp_indices, gather_rows  # lane w520-s3a: kmeans_plusplus
 from x_cluster.meanshift import meanshift_fit
+from x_cluster.meanshift import estimate_bandwidth_ops  # lane w520-s3a: estimate_bandwidth
 from x_cluster.bodies import SplitMix64
 from x_cluster.minibatch import MiniBatchParams, minibatch_fit, minibatch_partial
 from x_cluster.ops import ClusterOps
@@ -648,4 +650,109 @@ def run_entry[O: ClusterOps](
         return agglo_entry(ops, x, a, ip, fp)
     if which == ENTRY_SPECTRAL_ASSIGN:
         return spectral_assign_entry(ops, x, ip)
+    # lane w520-s3a: the fits' steps as scikit-learn's functions (one body each, below)
+    if which == ENTRY_KMEANS_PLUSPLUS:
+        return kmeans_plusplus_entry(ops, x, a, ip)
+    if which == ENTRY_ESTIMATE_BANDWIDTH:
+        return estimate_bandwidth_entry(ops, x, ip, fp)
+    if which == ENTRY_BIN_SEEDS:
+        return bin_seeds_entry(ops, x, ip, fp)
+    if which == ENTRY_OPTICS_DBSCAN:
+        return optics_dbscan_entry(ops, x, a, ip, fp)
+    if which == ENTRY_OPTICS_XI:
+        return optics_xi_entry(ops, x, ip, fp)
     raise Error("x_cluster: unknown entry " + String(which))
+comptime ENTRY_KMEANS_PLUSPLUS = 13      # lane w520-s3a: the function forms of the fits' own steps (below)
+comptime ENTRY_ESTIMATE_BANDWIDTH = 14
+comptime ENTRY_BIN_SEEDS = 15
+comptime ENTRY_OPTICS_DBSCAN = 16
+comptime ENTRY_OPTICS_XI = 17
+
+
+# ---------------------------------------------------------------- the fits' steps as functions (lane w520-s3a)
+# scikit-learn's kmeans_plusplus, estimate_bandwidth, get_bin_seeds, cluster_optics_dbscan and cluster_optics_xi:
+# each is ONE body the fits already run (greedy_kmeans_pp_indices for the k-means family's seeding,
+# estimate_bandwidth_ops and ops.bin_seeds inside meanshift_fit, optics_dbscan_ops / optics_xi_ops inside
+# optics_entry), called here on the column's ops with the arrays scikit-learn's function takes. Reached through
+# `run_entry` (the variants backends' `execute`), so the host and every device run the same cells as the fits.
+
+
+def kmeans_plusplus_entry[O: ClusterOps](
+    mut ops: O, x: List[Float32], w: List[Float32], ip: List[Int]
+) raises -> ClusterOut:
+    """ip = [n, d, n_clusters, seed]; `w` the n sample weights (empty: unit). f = [centers (n_clusters x d)],
+    i = [indices]: the seeding of MiniBatchKMeans and BisectingKMeans (`greedy_kmeans_pp_indices`, scikit-learn's
+    `_kmeans_plusplus` with 2 + int(log(n_clusters)) local trials)."""
+    var n = ip[0]
+    var d = ip[1]
+    var k = ip[2]
+    if k < 1 or k > n:
+        raise Error("ValueError: n_samples=" + String(n) + " should be >= n_clusters=" + String(k) + ".")
+    var rng = SplitMix64(UInt64(ip[3]))
+    var picks = greedy_kmeans_pp_indices(ops, x, n, d, k, rng, w)
+    var out = ClusterOut()
+    out.f.append(gather_rows(x, d, picks))
+    out.i.append(_i32(picks))
+    return out^
+
+
+def estimate_bandwidth_entry[O: ClusterOps](mut ops: O, x: List[Float32], ip: List[Int], fp: List[Float64]) raises -> ClusterOut:
+    """ip = [n, d]; fp = [quantile]. s = [bandwidth]: MeanShift's own estimate (`estimate_bandwidth_ops`)."""
+    var out = ClusterOut()
+    out.s.append(Float64(estimate_bandwidth_ops(ops, x, ip[0], ip[1], fp[0])))
+    return out^
+
+
+def bin_seeds_entry[O: ClusterOps](mut ops: O, x: List[Float32], ip: List[Int], fp: List[Float64]) raises -> ClusterOut:
+    """ip = [n, d, min_bin_freq]; fp = [bin_size]. f = [seeds], s = [their count]: MeanShift's bin seeding
+    (`ops.bin_seeds`, as meanshift_fit runs it); scikit-learn's get_bin_seeds returns X itself when bin_size is 0 or
+    when every row is its own bin."""
+    var n = ip[0]
+    var d = ip[1]
+    var bin_size = Float32(fp[0])
+    var out = ClusterOut()
+    if bin_size == Float32(0):
+        out.f.append(x.copy())
+        out.s.append(Float64(n))
+        return out^
+    var xs = ops.put(x)
+    var bs = ops.alloc(max(n * d, 1))
+    var ns = ops.bin_seeds(xs, n, d, bin_size, ip[2], bs)
+    if ns == n:
+        out.f.append(x.copy())
+    else:
+        out.f.append(ops.get(bs, ns * d))
+    out.s.append(Float64(ns))
+    return out^
+
+
+def optics_dbscan_entry[O: ClusterOps](
+    mut ops: O, reach: List[Float32], core: List[Float32], ip: List[Int], fp: List[Float64]
+) raises -> ClusterOut:
+    """ip = [n, ordering...]; fp = [eps]. i = [labels]: OPTICS' cluster_method='dbscan' (`optics_dbscan_ops`)."""
+    var n = ip[0]
+    var ordering = List[Int](capacity=n)
+    for q in range(n):  # small-loop(the ordering's n indices, once per call)
+        ordering.append(ip[1 + q])
+    var out = ClusterOut()
+    out.i.append(optics_dbscan_ops(ops, ordering, reach, core, Float32(fp[0])))
+    return out^
+
+
+def optics_xi_entry[O: ClusterOps](mut ops: O, reach: List[Float32], ip: List[Int], fp: List[Float64]) raises -> ClusterOut:
+    """ip = [n, min_samples, min_cluster_size, predecessor_correction, ordering (n), predecessor (n)]; fp = [xi].
+    i = [labels, clusters (start, end) flattened]: OPTICS' cluster_method='xi' (`optics_xi_ops`) on the slots of the
+    ordering, the reachability and the predecessors, as optics_graph leaves them."""
+    var n = ip[0]
+    var oi = List[Int32](capacity=n)
+    var pi = List[Int32](capacity=n)
+    for q in range(n):  # small-loop(the ordering's and predecessors' n indices, once per call)
+        oi.append(Int32(ip[4 + q]))
+        pi.append(Int32(ip[4 + n + q]))
+    var slots: List[Int] = [ops.put_i(oi), ops.put(reach), ops.put_i(pi)]
+    var labels = List[Int32]()
+    var clusters = optics_xi_ops(ops, slots, n, fp[0], ip[1], ip[2], ip[3] != 0, labels)
+    var out = ClusterOut()
+    out.i.append(labels^)
+    out.i.append(clusters^)
+    return out^

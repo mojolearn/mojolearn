@@ -44,8 +44,10 @@ column. The one-block team schedule is gone.
 """
 from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fsqrt, fabs, fmax, ld, st, ldi, i2f, fill, copy,
-    cholesky, axpy_acc, add_acc, row_dots, row_dot,
+    cholesky, axpy_acc, add_acc, row_dots, row_dot, fz,
 )
+# lane w530-t6: the one substitution cell (`chol_solve_cols`, `t_chol_solve_cols`)
+from cholesky.trsm_cell import trsm_step, trsm_div
 from std.sys.info import is_gpu
 from x_linear.team import Team, solo, team_work
 from x_linear.tops import fold_sq, fold_fa, fold_fa_blocked, FOLD_BLOCK
@@ -148,39 +150,45 @@ def chol_solve_cols(l: FP, loff: Int, m: Int, b: FP, boff: Int, w: FP, woff: Int
     Forward: y_k = b_k / L_kk, then b_i -= L_ik y_k for i > k (each b_i
     sees k ascending: the row form's words). Back: x_k = y_k / L_kk, then
     y_i -= L_ki x_k for i < k, k descending. `t_chol_solve_cols` runs the
-    same statements with the i of a column across a block."""
+    same statements with the i of a column across a block.
+
+    Each update and each pivot is the one substitution cell (cholesky/trsm_cell.mojo `trsm_step` / `trsm_div`;
+    lane w530-t6: was `fs(b_i, fm(L, y))`, a rounded product then a rounded subtraction: bits change, the same on
+    every column), the flushes in this family's `fz` spelling. The back sweep's order (k descending for each y_i)
+    is the column sweep a team splits, the one departure from the cell's row order (k ascending), kept because the
+    team updates every row of a column at once."""
     for k in range(m):
-        var yk = fd(ld(b, boff + k), ld(l, loff + k * m + k))
+        var yk = fz(trsm_div[False](fz(ld(b, boff + k)), fz(ld(l, loff + k * m + k))))
         st(w, woff + k, yk)
         for i in range(k + 1, m):
-            st(b, boff + i, fs(ld(b, boff + i), fm(ld(l, loff + i * m + k), yk)))
+            st(b, boff + i, fz(trsm_step[False](fz(ld(l, loff + i * m + k)), yk, fz(ld(b, boff + i)))))
     var k = m - 1
     while k >= 0:
-        var xk = fd(ld(w, woff + k), ld(l, loff + k * m + k))
+        var xk = fz(trsm_div[False](fz(ld(w, woff + k)), fz(ld(l, loff + k * m + k))))
         st(b, boff + k, xk)
         for i in range(k):
-            st(w, woff + i, fs(ld(w, woff + i), fm(ld(l, loff + k * m + i), xk)))
+            st(w, woff + i, fz(trsm_step[False](fz(ld(l, loff + k * m + i)), xk, fz(ld(w, woff + i)))))
         k -= 1
 
 
 def t_chol_solve_cols(t: Team, l: FP, loff: Int, m: Int, b: FP, boff: Int, w: FP, woff: Int):
     """`chol_solve_cols` on a team: column k's updates across the team, one
     barrier per column; every thread computes the pivot quotient from the
-    same words."""
+    same words (the cell's, as `chol_solve_cols`)."""
     for k in range(m):
-        var yk = fd(ld(b, boff + k), ld(l, loff + k * m + k))
+        var yk = fz(trsm_div[False](fz(ld(b, boff + k)), fz(ld(l, loff + k * m + k))))
         if t.lead():
             st(w, woff + k, yk)
         for i in range(k + 1 + t.tid, m, t.nt):
-            st(b, boff + i, fs(ld(b, boff + i), fm(ld(l, loff + i * m + k), yk)))
+            st(b, boff + i, fz(trsm_step[False](fz(ld(l, loff + i * m + k)), yk, fz(ld(b, boff + i)))))
         t.sync()
     var k = m - 1
     while k >= 0:
-        var xk = fd(ld(w, woff + k), ld(l, loff + k * m + k))
+        var xk = fz(trsm_div[False](fz(ld(w, woff + k)), fz(ld(l, loff + k * m + k))))
         if t.lead():
             st(b, boff + k, xk)
         for i in range(t.tid, k, t.nt):
-            st(w, woff + i, fs(ld(w, woff + i), fm(ld(l, loff + k * m + i), xk)))
+            st(w, woff + i, fz(trsm_step[False](fz(ld(l, loff + k * m + i)), xk, fz(ld(w, woff + i)))))
         t.sync()
         k -= 1
 

@@ -6,7 +6,7 @@ from core.native_descriptor_call import native_descriptor_report
 from cluster.kmeans_variants_api import VariantsSpan
 from hdbscan.hdbscan_fit_api import (
     HdbscanFitOptions, HdbscanFitRequest, HdbscanFitState, HdbscanPredictionState,
-    HDBSCAN_FIT_MODE, HDBSCAN_FIT_HOST, HDBSCAN_FIT_RUN, HDBSCAN_FIT_PREDICTION,
+    HDBSCAN_FIT_MODE, HDBSCAN_FIT_HOST, HDBSCAN_FIT_RUN, HDBSCAN_FIT_PREDICTION, HDBSCAN_FIT_CENTERS,
 )
 
 
@@ -24,6 +24,10 @@ trait HdbscanFitBackend:
     def prediction(mut state: HdbscanPredictionState, rows: Int, edges: Int,
         condensed: Int, clusters: Int, deaths: Int, selected: Int,
         offsets: Int, index_into: Int) raises -> Int: ...
+
+    @staticmethod
+    def centers(x: Int, labels: Int, probabilities: Int, rows: Int, features: Int, clusters: Int,
+        centroids: Int, medoids: Int) raises: ...
 
 
 def _word(address: Int, index: Int) -> Int:
@@ -75,6 +79,12 @@ def hdbscan_fit_dispatch[K: HdbscanFitBackend](operation: Int,
                 raise Error("HDBSCAN fit ABI: prediction snapshot is not prepared")
             answer = K.prediction(state[], rows, edges, condensed, clusters,
                 _word(aa, 1), _word(aa, 2), _word(aa, 3), _word(aa, 4))
+        elif operation == HDBSCAN_FIT_CENTERS:
+            # lane w520-s3a: store_centers (hdbscan/impl/centers.mojo), once per such fit
+            if na != 5 or np != 3 or nf != 0 or _word(aa, 0) == 0 or _word(aa, 1) == 0 or _word(aa, 2) == 0:
+                raise Error("HDBSCAN fit ABI: invalid centers request")
+            K.centers(_word(aa, 0), _word(aa, 1), _word(aa, 2), _word(pp, 0), _word(pp, 1), _word(pp, 2),
+                      _word(aa, 3), _word(aa, 4))
         else:
             raise Error("HDBSCAN fit ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer

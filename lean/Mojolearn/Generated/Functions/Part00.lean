@@ -305,70 +305,66 @@ def maxminPick (fingerprints : NDArray) (pickSize : Arg) (firstPicks : Arg := .u
 
 end Mojolearn.Chem
 
+namespace Mojolearn.Cluster
+
+/-- K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run. Arrays: `X` (F32), `sampleWeight` (F32, optional). Python's `cluster.k_means`; returns its output (several: `Value.fields` by name: centroid, label, inertia, best_n_iter). -/
+def kMeans (X : NDArray) (nClusters : Arg) (sampleWeight : Option NDArray := Option.none) (init : Arg := .unset) (nInit : Arg := .unset) (maxIter : Arg := .unset) (verbose : Arg := .unset) (tol : Arg := .unset) (randomState : Arg := .unset) (copyX : Arg := .unset) (algorithm : Arg := .unset) (returnNIter : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 66 "cluster.k_means" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "sample_weight" sampleWeight) (Runtime.given #[("n_clusters", nClusters), ("init", init), ("n_init", nInit), ("max_iter", maxIter), ("verbose", verbose), ("tol", tol), ("random_state", randomState), ("copy_x", copyX), ("algorithm", algorithm), ("return_n_iter", returnNIter), ("device", device)] kwargs)
+
+/-- DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors. Arrays: `X` (F32), `sampleWeight` (F32, optional). Python's `cluster.dbscan`; returns its output (several: `Value.fields` by name: core_sample_indices, labels). -/
+def dbscan (X : NDArray) (eps : Arg := .unset) (minSamples : Arg := .unset) (metric : Arg := .unset) (metricParams : Arg := .unset) (algorithm : Arg := .unset) (leafSize : Arg := .unset) (p : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 67 "cluster.dbscan" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "sample_weight" sampleWeight) (Runtime.given #[("eps", eps), ("min_samples", minSamples), ("metric", metric), ("metric_params", metricParams), ("algorithm", algorithm), ("leaf_size", leafSize), ("p", p), ("n_jobs", nJobs), ("device", device)] kwargs)
+
+/-- Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True. Arrays: `S` (F32). Python's `cluster.affinity_propagation`; returns its output (several: `Value.fields` by name: cluster_centers_indices, labels, n_iter). -/
+def affinityPropagation (S : NDArray) (preference : Arg := .unset) (convergenceIter : Arg := .unset) (maxIter : Arg := .unset) (damping : Arg := .unset) (copy : Arg := .unset) (verbose : Arg := .unset) (returnNIter : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 68 "cluster.affinity_propagation" (#[("S", (Option.some S))]) (Runtime.given #[("preference", preference), ("convergence_iter", convergenceIter), ("max_iter", maxIter), ("damping", damping), ("copy", copy), ("verbose", verbose), ("return_n_iter", returnNIter), ("random_state", randomState), ("device", device)] kwargs)
+
+/-- Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row. Arrays: `X` (F32), `seeds` (F32, optional). Python's `cluster.mean_shift`; returns its output (several: `Value.fields` by name: cluster_centers, labels). -/
+def meanShift (X : NDArray) (bandwidth : Arg := .unset) (seeds : Option NDArray := Option.none) (binSeeding : Arg := .unset) (minBinFreq : Arg := .unset) (clusterAll : Arg := .unset) (maxIter : Arg := .unset) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 69 "cluster.mean_shift" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "seeds" seeds) (Runtime.given #[("bandwidth", bandwidth), ("bin_seeding", binSeeding), ("min_bin_freq", minBinFreq), ("cluster_all", clusterAll), ("max_iter", maxIter), ("n_jobs", nJobs), ("device", device)] kwargs)
+
+/-- Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0. Arrays: `affinity` (F32). Python's `cluster.spectral_clustering`; returns its output. -/
+def spectralClustering (affinity : NDArray) (nClusters : Arg := .unset) (nComponents : Arg := .unset) (eigenSolver : Arg := .unset) (randomState : Arg := .unset) (nInit : Arg := .unset) (eigenTol : Arg := .unset) (assignLabels : Arg := .unset) (verbose : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 70 "cluster.spectral_clustering" (#[("affinity", (Option.some affinity))]) (Runtime.given #[("n_clusters", nClusters), ("n_components", nComponents), ("eigen_solver", eigenSolver), ("random_state", randomState), ("n_init", nInit), ("eigen_tol", eigenTol), ("assign_labels", assignLabels), ("verbose", verbose), ("device", device)] kwargs)
+
+/-- The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors. Arrays: `X` (F32). Python's `cluster.compute_optics_graph`; returns its output (several: `Value.fields` by name: ordering_, core_distances_, reachability_, predecessor_). -/
+def computeOpticsGraph (X : NDArray) (minSamples : Arg) (maxEps : Arg) (metric : Arg) (p : Arg) (metricParams : Arg := .unset) (algorithm : Arg) (leafSize : Arg) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 71 "cluster.compute_optics_graph" (#[("X", (Option.some X))]) (Runtime.given #[("min_samples", minSamples), ("max_eps", maxEps), ("metric", metric), ("p", p), ("metric_params", metricParams), ("algorithm", algorithm), ("leaf_size", leafSize), ("n_jobs", nJobs), ("device", device)] kwargs)
+
+/-- The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances. Arrays: `X` (F32). Python's `cluster.ward_tree`; returns its output (several: `Value.fields` by name: children, n_connected_components, n_leaves, parents, distances). -/
+def wardTree (X : NDArray) (connectivity : Arg := .unset) (nClusters : Arg := .unset) (returnDistance : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 72 "cluster.ward_tree" (#[("X", (Option.some X))]) (Runtime.given #[("connectivity", connectivity), ("n_clusters", nClusters), ("return_distance", returnDistance), ("device", device)] kwargs)
+
+/-- The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances. Arrays: `X` (F32). Python's `cluster.linkage_tree`; returns its output (several: `Value.fields` by name: children, n_connected_components, n_leaves, parents, distances). -/
+def linkageTree (X : NDArray) (connectivity : Arg := .unset) (nClusters : Arg := .unset) (linkage : Arg := .unset) (affinity : Arg := .unset) (returnDistance : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 73 "cluster.linkage_tree" (#[("X", (Option.some X))]) (Runtime.given #[("connectivity", connectivity), ("n_clusters", nClusters), ("linkage", linkage), ("affinity", affinity), ("return_distance", returnDistance), ("device", device)] kwargs)
+
+/-- The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0. Arrays: `X` (F32), `sampleWeight` (F32, optional). Python's `cluster.kmeans_plusplus`; returns its output (several: `Value.fields` by name: centers, indices). -/
+def kmeansPlusplus (X : NDArray) (nClusters : Arg) (sampleWeight : Option NDArray := Option.none) (xSquaredNorms : Arg := .unset) (randomState : Arg := .unset) (nLocalTrials : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 74 "cluster.kmeans_plusplus" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "sample_weight" sampleWeight) (Runtime.given #[("n_clusters", nClusters), ("x_squared_norms", xSquaredNorms), ("random_state", randomState), ("n_local_trials", nLocalTrials), ("device", device)] kwargs)
+
+/-- The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted). Arrays: `X` (F32). Python's `cluster.estimate_bandwidth`; returns its output. -/
+def estimateBandwidth (X : NDArray) (quantile : Arg := .unset) (nSamples : Arg := .unset) (randomState : Arg := .unset) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 75 "cluster.estimate_bandwidth" (#[("X", (Option.some X))]) (Runtime.given #[("quantile", quantile), ("n_samples", nSamples), ("random_state", randomState), ("n_jobs", nJobs), ("device", device)] kwargs)
+
+/-- MeanShift's bin seeding (scikit-learn's get_bin_seeds): the rows rounded to a grid of step bin_size, each grid point holding at least min_bin_freq rows kept once, in first-seen order. X itself when bin_size is 0 or every row is its own grid point. Arrays: `X` (F32). Python's `cluster.get_bin_seeds`; returns its output. -/
+def getBinSeeds (X : NDArray) (binSize : Arg) (minBinFreq : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 76 "cluster.get_bin_seeds" (#[("X", (Option.some X))]) (Runtime.given #[("bin_size", binSize), ("min_bin_freq", minBinFreq), ("device", device)] kwargs)
+
+/-- DBSCAN labels from an OPTICS reachability graph at radius eps (scikit-learn's cluster_optics_dbscan): along the ordering, a row reached farther than eps but itself a core point within eps starts a cluster; a row reached farther than eps that is no core point within eps is noise (-1). Arrays: `reachability` (F32), `coreDistances` (F32), `ordering` (I64). Python's `cluster.cluster_optics_dbscan`; returns its output. -/
+def clusterOpticsDbscan (reachability : NDArray) (coreDistances : NDArray) (ordering : NDArray) (eps : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 77 "cluster.cluster_optics_dbscan" (#[("reachability", (Option.some reachability)), ("core_distances", (Option.some coreDistances)), ("ordering", (Option.some ordering))]) (Runtime.given #[("eps", eps), ("device", device)] kwargs)
+
+/-- OPTICS' xi clusters from its reachability graph (scikit-learn's cluster_optics_xi): steep down and up areas of the reachability plot (by the factor 1 - xi) bound clusters of at least min_cluster_size rows. Returns the labels (the leaf cluster of each row, -1 noise) and every cluster's start and end in the ordering. Arrays: `reachability` (F32), `predecessor` (I64), `ordering` (I64). Python's `cluster.cluster_optics_xi`; returns its output (several: `Value.fields` by name: labels, clusters). -/
+def clusterOpticsXi (reachability : NDArray) (predecessor : NDArray) (ordering : NDArray) (minSamples : Arg) (minClusterSize : Arg := .unset) (xi : Arg := .unset) (predecessorCorrection : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 78 "cluster.cluster_optics_xi" (#[("reachability", (Option.some reachability)), ("predecessor", (Option.some predecessor)), ("ordering", (Option.some ordering))]) (Runtime.given #[("min_samples", minSamples), ("min_cluster_size", minClusterSize), ("xi", xi), ("predecessor_correction", predecessorCorrection), ("device", device)] kwargs)
+
+end Mojolearn.Cluster
+
 namespace Mojolearn.Conformal
 
 /-- Split conformal prediction intervals for regression (MAPIE's split method). Arrays: `yPred` (F64), `yConformalize` (F64), `yPredConformalize` (F64), `sigma` (F64, optional), `sigmaConformalize` (F64, optional). Python's `conformal.split_conformal_interval`; returns its output. -/
 def splitConformalInterval (yPred : NDArray) (yConformalize : NDArray) (yPredConformalize : NDArray) (confidenceLevel : Arg := .unset) (conformityScore : Arg := .unset) (sigma : Option NDArray := Option.none) (sigmaConformalize : Option NDArray := Option.none) (allowInfiniteBounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 66 "conformal.split_conformal_interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_pred", (Option.some yPred)), ("y_conformalize", (Option.some yConformalize)), ("y_pred_conformalize", (Option.some yPredConformalize))]) "sigma" sigma) "sigma_conformalize" sigmaConformalize) (Runtime.given #[("confidence_level", confidenceLevel), ("conformity_score", conformityScore), ("allow_infinite_bounds", allowInfiniteBounds), ("device", device)] kwargs)
-
-/-- Split conformal prediction sets for classification (LAC, APS, RAPS). Arrays: `yPredProba` (F64), `yConformalize` (F64), `yPredProbaConformalize` (F64). Python's `conformal.split_conformal_set`; returns its output. -/
-def splitConformalSet (yPredProba : NDArray) (yConformalize : NDArray) (yPredProbaConformalize : NDArray) (confidenceLevel : Arg := .unset) (conformityScore : Arg := .unset) (includeLastLabel : Arg := .unset) (kReg : Arg := .unset) (lambdaReg : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 67 "conformal.split_conformal_set" (#[("y_pred_proba", (Option.some yPredProba)), ("y_conformalize", (Option.some yConformalize)), ("y_pred_proba_conformalize", (Option.some yPredProbaConformalize))]) (Runtime.given #[("confidence_level", confidenceLevel), ("conformity_score", conformityScore), ("include_last_label", includeLastLabel), ("k_reg", kReg), ("lambda_reg", lambdaReg), ("random_state", randomState), ("device", device)] kwargs)
-
-/-- Share of rows whose target lies inside its interval, per confidence level (MAPIE's metric). Arrays: `yTrue` (F64), `yIntervals` (F64). Python's `conformal.regression_coverage_score`; returns its output. -/
-def regressionCoverageScore (yTrue : NDArray) (yIntervals : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 68 "conformal.regression_coverage_score" (#[("y_true", (Option.some yTrue)), ("y_intervals", (Option.some yIntervals))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Mean interval width (upper minus lower bound), per confidence level (MAPIE's metric). Arrays: `yIntervals` (F64). Python's `conformal.regression_mean_width_score`; returns its output. -/
-def regressionMeanWidthScore (yIntervals : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 69 "conformal.regression_mean_width_score" (#[("y_intervals", (Option.some yIntervals))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Share of rows whose true class is in its prediction set, per confidence level (MAPIE's metric). Arrays: `yTrue` (F64), `yPredSet` (U8). Python's `conformal.classification_coverage_score`; returns its output. -/
-def classificationCoverageScore (yTrue : NDArray) (yPredSet : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 70 "conformal.classification_coverage_score" (#[("y_true", (Option.some yTrue)), ("y_pred_set", (Option.some yPredSet))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Mean prediction-set size, per confidence level (MAPIE's metric). Arrays: `yPredSet` (U8). Python's `conformal.classification_mean_width_score`; returns its output. -/
-def classificationMeanWidthScore (yPredSet : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 71 "conformal.classification_mean_width_score" (#[("y_pred_set", (Option.some yPredSet))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes, a counter-based shuffle). Python's `conformal.conformal_folds`; returns its output. -/
-def conformalFolds (nSamples : Arg) (nSplits : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 72 "conformal.conformal_folds" (#[]) (Runtime.given #[("n_samples", nSamples), ("n_splits", nSplits), ("random_state", randomState), ("device", device)] kwargs)
-
-/-- Cross-conformal (CV+, jackknife+) prediction intervals from out-of-fold predictions. Arrays: `yTrue` (F64), `yPredOof` (F64), `folds` (F64), `yPredFolds` (F64), `yPred` (F64, optional). Python's `conformal.cross_conformal_interval`; returns its output. -/
-def crossConformalInterval (yTrue : NDArray) (yPredOof : NDArray) (folds : NDArray) (yPredFolds : NDArray) (yPred : Option NDArray := Option.none) (confidenceLevel : Arg := .unset) (method : Arg := .unset) (allowInfiniteBounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 73 "conformal.cross_conformal_interval" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred_oof", (Option.some yPredOof)), ("folds", (Option.some folds)), ("y_pred_folds", (Option.some yPredFolds))]) "y_pred" yPred) (Runtime.given #[("confidence_level", confidenceLevel), ("method", method), ("allow_infinite_bounds", allowInfiniteBounds), ("device", device)] kwargs)
-
-/-- Conformalized quantile regression (CQR) intervals from a lower and an upper quantile model's predictions. Arrays: `yPredLow` (F64), `yPredHigh` (F64), `yConformalize` (F64), `yPredLowConformalize` (F64), `yPredHighConformalize` (F64). Python's `conformal.conformalized_quantile_interval`; returns its output. -/
-def conformalizedQuantileInterval (yPredLow : NDArray) (yPredHigh : NDArray) (yConformalize : NDArray) (yPredLowConformalize : NDArray) (yPredHighConformalize : NDArray) (confidenceLevel : Arg := .unset) (symmetricCorrection : Arg := .unset) (allowInfiniteBounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 74 "conformal.conformalized_quantile_interval" (#[("y_pred_low", (Option.some yPredLow)), ("y_pred_high", (Option.some yPredHigh)), ("y_conformalize", (Option.some yConformalize)), ("y_pred_low_conformalize", (Option.some yPredLowConformalize)), ("y_pred_high_conformalize", (Option.some yPredHighConformalize))]) (Runtime.given #[("confidence_level", confidenceLevel), ("symmetric_correction", symmetricCorrection), ("allow_infinite_bounds", allowInfiniteBounds), ("device", device)] kwargs)
-
-/-- Adaptive conformal inference (ACI) for a time series of predictions. Arrays: `yTrue` (F64), `yPred` (F64). Python's `conformal.adaptive_conformal_interval`; returns its output (several: `Value.fields` by name: y_pred_intervals, alpha). -/
-def adaptiveConformalInterval (yTrue : NDArray) (yPred : NDArray) (confidenceLevel : Arg := .unset) (gamma : Arg := .unset) (window : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 75 "conformal.adaptive_conformal_interval" (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) (Runtime.given #[("confidence_level", confidenceLevel), ("gamma", gamma), ("window", window), ("device", device)] kwargs)
+  Runtime.function 79 "conformal.split_conformal_interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_pred", (Option.some yPred)), ("y_conformalize", (Option.some yConformalize)), ("y_pred_conformalize", (Option.some yPredConformalize))]) "sigma" sigma) "sigma_conformalize" sigmaConformalize) (Runtime.given #[("confidence_level", confidenceLevel), ("conformity_score", conformityScore), ("allow_infinite_bounds", allowInfiniteBounds), ("device", device)] kwargs)
 
 end Mojolearn.Conformal
-
-namespace Mojolearn
-
-/-- Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run). Python's `conformance_export`; returns its output. -/
-def conformanceExport (out : Arg) (fromCard : Arg := .unset) (force : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 76 "conformance_export" (#[]) (Runtime.given #[("out", out), ("from_card", fromCard), ("force", force)] kwargs)
-
-/-- Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared). Python's `conformance_validate`; returns its output. -/
-def conformanceValidate (bundle : Arg) (report : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 77 "conformance_validate" (#[]) (Runtime.given #[("bundle", bundle), ("report", report)] kwargs)
-
-/-- Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane. Python's `conformance_diff`; returns its output. -/
-def conformanceDiff (bundle : Arg) (report : Arg := .unset) (selfCheck : Arg := .unset) (allLanes : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 78 "conformance_diff" (#[]) (Runtime.given #[("bundle", bundle), ("report", report), ("self_check", selfCheck), ("all_lanes", allLanes)] kwargs)
-
-end Mojolearn
-
-namespace Mojolearn.Covariance
-
-/-- Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples. Arrays: `X` (F32). Python's `covariance.empirical_covariance`; returns its output. -/
-def empiricalCovariance (X : NDArray) (assumeCentered : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 79 "covariance.empirical_covariance" (#[("X", (Option.some X))]) (Runtime.given #[("assume_centered", assumeCentered)] kwargs)
-
-end Mojolearn.Covariance

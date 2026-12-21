@@ -38,7 +38,7 @@ it:
                         the identity, the transpose
     the E-step          estep.mojo::gmm_e_step: X . P and mu . P at OP_NN,
                         mahal_kernel, weighted_log_prob_kernel,
-                        logsumexp_kernel (the positional row max and
+                        logsumexp_kernel (core/lse_line.mojo: the positional row max and
                         DEVIATION 1727's all -inf row), log_resp_kernel,
                         meanll_kernel
     convergence         gmm_convergence_change (DEVIATION 1747) and
@@ -62,6 +62,7 @@ from std.memory import bitcast
 from mixture.meanll_order import gmm_meanll_host
 from mixture.nk_order import IDN_GMM_NK_LEVELS, gmm_nk_fold_levels
 from mixture.chol_order import gmm_idn_chol_applies, gmm_idn_chol_host
+from core.lse_line import lse_line
 
 from checks.numerics import (
     ftz,
@@ -583,20 +584,9 @@ def gmmh_e_step(
     var lse = List[Float32](length=n, fill=Float32(0.0))
     var lsep = host_list_ptr(lse)
 
-    def _lse(i: Int) {imm wlp, imm lsep, imm ncomp}:
-        var base = i * ncomp
-        var max_exp = wlp[base]
-        for k in range(1, ncomp):
-            var v = wlp[base + k]
-            if v > max_exp:
-                max_exp = v
-        if max_exp == _neg_inf():
-            lsep.unsafe_store(i, max_exp)
-            return
-        var s = Float32(0.0)
-        for k in range(ncomp):
-            s = ftz(s + ftz(identical_exp(ftz(wlp[base + k] - max_exp))))
-        lsep.unsafe_store(i, ftz(identical_log(s) + max_exp))
+    def _lse(i: Int) {imm wlpp, imm lsep, imm ncomp}:
+        # mixture/checks/estep.mojo logsumexp_kernel's row: core/lse_line.mojo, the one body (lane w530-t5)
+        lsep.unsafe_store(i, lse_line[False](wlpp, wlpp, i * ncomp, 1, ncomp)[0])
 
     host_cells(_lse, n, 50 * ncomp)
 

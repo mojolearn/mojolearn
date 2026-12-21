@@ -124,7 +124,7 @@
           "low_bits": 63,
           "stage": "fit_data",
           "value": "int|None",
-          "doc": "Non-negative seed for the batch draws and initialization; None is 0."
+          "doc": "Non-negative seed for the batch draws and initialization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {
           "name": "tol",
@@ -305,7 +305,7 @@
           "low_bits": 63,
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Non-negative seed; None is 0."
+          "doc": "Non-negative seed. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {
           "name": "tol",
@@ -749,7 +749,7 @@
           "low_bits": 63,
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Non-negative seed; None is 0."
+          "doc": "Non-negative seed. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."
         },
         {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
         {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},

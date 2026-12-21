@@ -8,6 +8,11 @@ from hdbscan.hdbscan_fit_api import HDBSCAN_FIT_ABI, HdbscanFitRequest, HdbscanF
 from hdbscan.native_fit_dispatch import HdbscanFitBackend, hdbscan_fit_dispatch
 from hdbscan.impl.hdbscan_door_impl import hdbscan_fit_door_run, prediction_data_door_run
 from checks.numerics import GLOBAL_NUMERIC_MODE
+# lane w520-s3a: store_centers' kernels on the binding's one context
+from hdbscan.impl.centers import hdbscan_centers_device
+from hdbscan.impl.hdbscan_door_impl import HDB_DEVCTX_SLOT
+from core.neural_context import process_ctx
+from core.hostptr import read_f32, read_i32
 
 
 struct HdbscanFitDeviceBackend(HdbscanFitBackend):
@@ -47,6 +52,14 @@ struct HdbscanFitDeviceBackend(HdbscanFitBackend):
             edges, rows, condensed, state.labels, state.inverse, clusters,
             f32_ptr(deaths), i32_ptr(selected), i32_ptr(Int(state.exemplars.unsafe_ptr())),
             i32_ptr(offsets), i32_ptr(index_into))
+
+    @staticmethod
+    def centers(x: Int, labels: Int, probabilities: Int, rows: Int, features: Int, clusters: Int,
+        centroids: Int, medoids: Int) raises:
+        # lane w520-s3a: store_centers on the device (hdbscan/impl/centers.mojo kernels), the binding's one context
+        var ctx = process_ctx[HDB_DEVCTX_SLOT]()
+        hdbscan_centers_device(ctx, read_f32(x, rows * features), read_i32(labels, rows), read_f32(probabilities, rows),
+            rows, features, clusters, centroids, medoids)
 
 
 from core.device_work_lock import DeviceWorkHold, device_work_entry

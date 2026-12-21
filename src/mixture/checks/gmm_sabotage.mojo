@@ -99,6 +99,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.math import max as hardware_max
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
+from core.lse_line import lse_line_expsum, lse_finish
 
 from checks.numerics import (
     ftz,
@@ -292,12 +293,12 @@ def sabotage_logsumexp_kernel(
                 + ftz(identical_exp(ftz(wlp.unsafe_load(base + k) - max_exp)))
             )
     else:
-        for k in range(ncomp):
-            s = ftz(
-                s
-                + ftz(identical_exp(ftz(wlp.unsafe_load(base + k) - max_exp)))
-            )
-    lse.unsafe_store(i, ftz(identical_log(s) + max_exp))
+        # the product's sum (estep.mojo logsumexp_kernel: core/lse_line.mojo's
+        # fold32 order since lane w530-t5), so the row-max arms move only what
+        # their maximum moves; the two arms above keep their serial orders, which
+        # differ from fold32 on every row of two or more components
+        s = lse_line_expsum(wlp, base, 1, ncomp, max_exp)
+    lse.unsafe_store(i, lse_finish(max_exp, s))
 
 
 def sabotage_meanll_kernel(

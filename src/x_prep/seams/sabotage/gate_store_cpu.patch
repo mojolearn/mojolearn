@@ -45,7 +45,7 @@ index 7335a81c64..b291a75969 100644
 +from std.sys.compile import is_defined
  from checks.numerics import ftz, identical_mul, identical_div, identical_sqrt, identical_exp, identical_log
  from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan, key, heap_sort, X_PREP_HOST_SABOTAGE, RUN, run_block
- 
+ from core.lse_line import lse_line_max, lse_line_expsum, lse_finish
 @@ -365,6 +366,10 @@ def i2f_unit(t: Int, f: FP, q: IP):
  
  def f2i_unit(t: Int, f: FP, q: IP):

@@ -19,6 +19,7 @@
     "function:distributed.driver_svm": "61d598d8689dc853c8b3625da14cd94b15fc12b06af9a28c2db1554fd264c52e",
     "function:distributed.driver_tsqr_ols": "0e554e9aa8b05097fe2277b9b3fb968d7891dd7adad49628e39913e7dd61f1ce",
     "function:identity.psd-gram-pca": "eec112588e26d7f1edd078fe7e0775b821504ed0d631c650f12825627139bcb2",
+    "function:johnson_lindenstrauss_min_dim": "de9f5fa289147f71c4b56dddbeda9dc373e50a2549e2a8baf0996795b17d9612",
     "function:parallel_classical.apply_kernel_method": "12d66255918985227d0c688ccffe420b3c7f6243554dce31e6b65ba574806bf5",
     "function:parallel_classical.bootstrap": "b367c6e02d6c13097a9152f90b62875376016c7c0d1ac3ef4eba61743a4c37f0",
     "function:parallel_classical.fit_arima": "651c8832c72d1d5520ab3ee6a3ae947e387aa8a9d9ec2f48525b925fc17b23bf",
@@ -57,6 +58,8 @@
     "function:parallel_graph.transform_umap": "7e003cd455b735ca34d97457ea64add60f823763f13d3e165e6554aa098cf335",
     "function:parallel_model_selection.cross_val_score": "6b7f307f7ddfc101e36af32a716e9be8ac72aa8811998f75176fa7ee6f3bca62",
     "function:parallel_preprocessing.fit_scaler": "24a735f7498bdeaeac88a93482db0301bb0c9ff44edf542dad1379f17a0e695e",
-    "function:parallel_preprocessing.transform_scaler": "1168244fe468cb7342a1ded4eb1051a9b1a725f20502cb10302e5856f877e2a5"
+    "function:parallel_preprocessing.transform_scaler": "1168244fe468cb7342a1ded4eb1051a9b1a725f20502cb10302e5856f877e2a5",
+    "function:randomized_svd": "2f42f49d48393b3930f1ab9744cfc6148d378d686eb747961bebe04dd928775b",
+    "function:sparse_encode": "99c49d15fcded6705ad2254f9a001981dc813738d4094d53a98ba81917323c4c"
   }
 }

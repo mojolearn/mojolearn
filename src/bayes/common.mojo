@@ -127,17 +127,9 @@ def sofp(x: Float32) -> Float32:
     return ftz(identical_softplus(x))
 
 
-@always_inline
-def lse(a: Float32, b: Float32) -> Float32:
-    """log(exp(a) + exp(b)) as max + log1p(exp(min - max)); -inf is the identity (a weight of zero). Pinned:
-    with a == b the result is a + log1p(1)."""
-    if a == ninf():
-        return b
-    if b == ninf():
-        return a
-    var hi = a if a >= b else b
-    var lo = b if a >= b else a
-    return add(hi, l1p(ex(sub(lo, hi))))
+# TOMBSTONE-NOTE (lane w530-t5, 2026-12-20): `lse(a, b)` (logaddexp) moved to core/lse_line.mojo `lse_pair`, the one
+# body the CTC recursion shares, statement for statement (no word moves); bayes/samplers.mojo calls it. Code
+# recoverable at 5027208c0e.
 
 
 @always_inline

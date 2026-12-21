@@ -1244,16 +1244,16 @@
      "estimator": "KernelPCA", "construct": [{"param": "kernel", "kind": "str", "value": "precomputed"}, {"param": "fit_inverse_transform", "kind": "bool", "value": true}],
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [0, 0, 0, 0, 0, 4, 0, 4, 0, 0, 4, 4, 0, 4, 4, 8]}],
                 "refusal": {"text": "ValueError: Cannot fit_inverse_transform with a precomputed kernel."}}]},
-    {"name": "fam2d_kmeans_explicit_centres", "fixture": "capi/tests/smoke_fam2d.h:503-524 smoke_fam2d_kmeans: KMeans(n_clusters 2, init 'array', init_centroids [[0,0,0],[10,10,10]]) keeps the centres' order: cluster_centers_ are the two group means, within 0.5 (the C's bound was strict)",
-     "estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "str", "value": "array"}, {"param": "init_centroids", "kind": "array", "cols": 3, "value": [[0, 0, 0], [10, 10, 10]]}],
+    {"name": "fam2d_kmeans_explicit_centres", "fixture": "capi/tests/smoke_fam2d.h:503-524 smoke_fam2d_kmeans: KMeans(n_clusters 2, init=[[0,0,0],[10,10,10]] (lane w520-s3: the starting centers as an array AS init, scikit-learn's form; init='array' with init_centroids removed)) keeps the centres' order: cluster_centers_ are the two group means, within 0.5 (the C's bound was strict)",
+     "estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "array", "cols": 3, "value": [[0, 0, 0], [10, 10, 10]]}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
        {"attribute": "cluster_centers_", "expect": [{"values": [0, 0, 0, 10, 10, 10], "tolerance": 0.5}]}
      ]},
-    {"name": "fam2d_kmeans_array_without_centroids", "fixture": "capi/tests/smoke_fam2d.h:525-527 smoke_fam2d_kmeans (fam2d_refusal): KMeans(init='array') without init_centroids refused at the fit (core/kmeans_member.mojo:435)",
+    {"name": "fam2d_kmeans_init_array_spelling_refused", "fixture": "capi/tests/smoke_fam2d.h:525-527 smoke_fam2d_kmeans (fam2d_refusal), lane w520-s3: KMeans(init='array') refused at the fit: the spelling 'array' is gone with init_centroids (scikit-learn takes the starting centers as an array AS init, kmeans.json)",
      "estimator": "KMeans", "construct": [{"param": "init", "kind": "str", "value": "array"}],
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-                "refusal": {"text": "mojolearn: init='array' needs init_centroids"}}]},
+                "refusal": {"text": "mojolearn: init must be 'k-means++', 'random' or an array of shape (n_clusters, n_features), got 'array'"}}]},
     {"name": "fam2d_clusters_minibatchkmeans", "fixture": "capi/tests/smoke_fam2d.h:533-541 smoke_fam2d_clusters: MiniBatchKMeans(n_clusters 2, random_state 0, batch_size 6); two equal fits one digest on identical (refused on fast). (The two groups split: stays in C, waiting on canonical labels)",
      "estimator": "MiniBatchKMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "batch_size", "kind": "int", "value": 6}],
      "calls": [

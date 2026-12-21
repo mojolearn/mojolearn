@@ -847,7 +847,7 @@
 
     {"lane": "identity.x-decomp-lstsq-rsvd", "old_case": "decomp.py:x-decomp-lstsq-rsvd", "profile": "identity",
      "note": "randomized_svd(M, n_components=2, n_iter=2, random_state=1) of a wide 3 x 6 matrix: the range finder with two power iterations on the transposed sketch (lstsq is an existing function lane).",
-     "function": "randomized_svd",
+     "function": "decomposition.randomized_svd",
      "values": [{"key": "n_components", "kind": "int", "integer": 2}, {"key": "n_iter", "kind": "int", "integer": 2}, {"key": "random_state", "kind": "int", "integer": 1}],
      "arrays": [{"key": "M", "dtype": "F32", "rows": 3, "cols": 6, "data": [1.0, 2.0, -0.5, 0.25, 3.0, 1.5, -1.5, 0.75, 2.5, 1.0, -0.25, 0.5, 0.5, -2.0, 1.25, 4.0, 0.5, -1.0]}]},
 
@@ -1051,8 +1051,8 @@
      "estimator": "DBSCAN", "construct": {"eps": 2.0, "min_samples": 2, "metric": "precomputed"}, "fixture": "square"},
 
     {"lane": "identity.x-cluster-hdbscan-epsilon", "old_case": "cluster.py:x-cluster-hdbscan-epsilon", "profile": "identity",
-     "note": "HDBSCAN(min_cluster_size=3, cluster_selection_epsilon=1.0, prediction_data=True): the epsilon search merging clusters below the threshold (eom); labels_ and probabilities_ digested.",
-     "estimator": "HDBSCAN", "construct": {"min_cluster_size": 3, "cluster_selection_epsilon": 1.0, "prediction_data": true}, "fixture": "shared"},
+     "note": "HDBSCAN(min_cluster_size=3, cluster_selection_epsilon=1.0, prediction_data=True): the epsilon search merging clusters below the threshold (eom); labels_ and probabilities_ digested; store_centers='both' (lane w520-s3a: scikit-learn's centroids_ and medoids_, in this existing lane's digest).",
+     "estimator": "HDBSCAN", "construct": {"min_cluster_size": 3, "cluster_selection_epsilon": 1.0, "prediction_data": true, "store_centers": "both"}, "fixture": "shared"},
 
     {"lane": "identity.x-cluster-hdbscan-epsilon.leaf", "old_case": "cluster.py:x-cluster-hdbscan-epsilon (leaf allow_single_cluster arm)", "profile": "identity",
      "note": "HDBSCAN(min_cluster_size=3, min_samples=2, cluster_selection_method='leaf', allow_single_cluster=True, cluster_selection_epsilon=1.0): the walk's root arm and the labelling's epsilon branch; labels_ digested.",

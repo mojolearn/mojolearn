@@ -52,8 +52,11 @@ from autograd.ops import OP_AG_SOFTMAX_FWD, OP_AG_SOFTMAX_VJP
 from autograd.loss_ops import OP_LS_CE_FWD, OP_LS_CE_VJP, OP_LS_METRIC_TERM
 from autograd.pass1_ops import OP_P1_SCE_VJP
 from autograd.row_ops import (
-    ROW_COOP, ROW_L, row_best_takes, row_div, row_exp, row_lane_takes, row_softmax_vjp_out,
+    ROW_COOP, ROW_L, row_div, row_softmax_vjp_out,
     row_softmax_vjp_term, ce_code_flag,
+)
+from core.lse_line import (
+    LSE_SLOTS, lse_best_takes, lse_slot_max, lse_slot_sum, lse_slot_park_sum, lse_div, lse_exp,
 )
 
 #: the Apple simdgroup; shuffles go through `coop_src` so a 64-lane wave
@@ -372,20 +375,16 @@ def coop_row_best(p: FP, base: Int, cols: Int, lane: Int) -> Int:
     """Column of the row's first maximum (row_ops row_first_max's), on every
     lane of the cell."""
     comptime assert COOP_W == ROW_L, "a row cell is the fold32 slots"
-    var m = Float32(0.0)
-    var i = Int32(-1)
-    var c = lane
-    while c < cols:
-        var v = ld(p, base + c)
-        if row_lane_takes(m, Int(i), v, c):
-            m = v
-            i = Int32(c)
-        c += COOP_W
+    comptime assert COOP_W == LSE_SLOTS, "a row cell's lane is a slot of core/lse_line.mojo"
+    # lane j's slot candidate: core/lse_line.mojo's slot scan (the public slot kernels' too)
+    var part = lse_slot_max[False](p, p, base, 1, cols, lane)
+    var m = part[0]
+    var i = part[1]
     comptime for lv in range(5):
         comptime h = ROW_L >> (lv + 1)
         var om = shuffle_xor(m, UInt32(h))
         var oi = shuffle_xor(i, UInt32(h))
-        if row_best_takes(m, i, om, oi):
+        if lse_best_takes(m, i, om, oi):
             m = om
             i = oi
     return Int(i)
@@ -393,13 +392,8 @@ def coop_row_best(p: FP, base: Int, cols: Int, lane: Int) -> Int:
 
 @always_inline
 def coop_row_expsum(p: FP, base: Int, cols: Int, m: Float32, lane: Int) -> Float32:
-    """row_expsum32 on the cell: lane j's slot, then the tree."""
-    var acc = Float32(0.0)
-    var c = lane
-    while c < cols:
-        acc = add(acc, row_exp(ld(p, base + c), m))
-        c += COOP_W
-    return coop_rw_total(acc)
+    """core/lse_line.mojo lse_line_expsum on the cell: lane j's slot (the body's `lse_slot_sum`), then the tree."""
+    return coop_rw_total(lse_slot_sum[False](p, p, base, 1, cols, m, lane))
 
 
 @always_inline
@@ -411,17 +405,10 @@ def coop_row_softmax_fwd(row: Int, lane: Int, a: Args):
     var base = row * cols
     var m = ld(a.p0, base + coop_row_best(a.p0, base, cols, lane))
     if a.i0 == 0:
-        var acc = Float32(0.0)
+        var total = coop_rw_total(lse_slot_park_sum(a.p0, a.p1, base, 1, cols, m, lane))
         var c = lane
         while c < cols:
-            var e = row_exp(ld(a.p0, base + c), m)
-            acc = add(acc, e)
-            st(a.p1, base + c, e)
-            c += COOP_W
-        var total = coop_rw_total(acc)
-        c = lane
-        while c < cols:
-            st(a.p1, base + c, row_div(ld(a.p1, base + c), total))
+            st(a.p1, base + c, lse_div(ld(a.p1, base + c), total))
             c += COOP_W
     else:
         var log_total = ftz(identical_log(coop_row_expsum(a.p0, base, cols, m, lane)))
@@ -478,7 +465,7 @@ def coop_row_ce_grad(row: Int, lane: Int, a: Args, g: Float32):
     var s = coop_row_expsum(a.p0, base, cols, m, lane)
     var c = lane
     while c < cols:
-        var p = row_div(row_exp(ld(a.p0, base + c), m), s)
+        var p = lse_div(lse_exp(ld(a.p0, base + c), m), s)
         if c == y:
             p = sub(p, Float32(1))
         st(a.p3, base + c, mul(p, g))

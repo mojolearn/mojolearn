@@ -130,7 +130,14 @@ INDIRECT = {
                               "(this lane) or LIN_OP_QUANTIZE_INT8 (algos/lowbit-quantize-int8)"),
     "mojolearn.sparse_encode": ("algos/sparse-coder", "the encoder SparseCoder.transform runs, raced as "
                                                       "algos/sparse-coder (bench_board_algos.NOT_RACED)"),
-    "mojolearn.lu_solve": ("algos/lu-factor", "the lane times lu_factor(A) then lu_solve(., B)"),
+    "mojolearn.linalg.lu_solve": ("algos/lu-factor", "the lane times lu_factor(A) then lu_solve(., B)"),
+    # lane w530-t6: scipy.linalg's triangular solve and Cholesky functions run the Cholesky estimator's kernels
+    "mojolearn.linalg.cholesky": ("algos/cholesky", "the Cholesky estimator's factor (LIN_OP_CHOL_FACTOR), which "
+                                  "the lane times through Cholesky(jitter=0.0).fit"),
+    "mojolearn.linalg.cho_factor": ("algos/cholesky", "linalg.cholesky's factor plus SciPy's lower flag"),
+    "mojolearn.linalg.cho_solve": ("algos/cholesky", "the Cholesky estimator's solve (LIN_OP_CHOL_SOLVE)"),
+    "mojolearn.linalg.solve_triangular": ("algos/cholesky", "the substitution kernels of the Cholesky estimator's "
+                                          "solve (cholesky/checks/trsm.mojo), one of its two stages"),
     "mojolearn.manifold.spectral_embedding": ("classical2/spectral-embedding",
                                               "the function form of SpectralEmbedding (cuML's "
                                               "manifold.spectral_embedding), the class the lane races"),
@@ -204,6 +211,13 @@ NOT_MEASURED = (
        "per element, memory-bound alone; its one body is timed inside the lanes of the families that use it")
       for _name in ("erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "psi", "expit", "logit", "log_expit",
                     "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0")],
+    # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
+    ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
+     "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),
+    ("mojolearn.special.softmax", "the plain-array form of the one softmax body (core/lse_line.mojo), timed inside "
+     "the lanes whose calls run it: the classifiers' predict_proba rows, attention and the Session's softmax"),
+    ("mojolearn.special.log_softmax", "the plain-array form of the one log-softmax body (core/lse_line.mojo), timed "
+     "inside the lanes whose calls run it: the neighbors' predict_log_proba rows and the Session's log_softmax"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),
