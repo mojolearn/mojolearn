@@ -73,7 +73,7 @@ the packed components and FAMILY+4 .. +9 the statistics, then the scalars; no en
               made at their first EXPORT after a fit, as Python's lazy `__getattr__`), +4 sse_, +5 alpha_, +6 beta_,
               +7 gamma_ (ts_num x 1 float32), +8 n_iter_, +9 criterion_ (ts_num x 1 int32).
   by name only, made at their first read after a fit (task T17, b6): GARCH +30 resid_, +31 std_resid_ (s x n);
-              ExponentialSmoothing +32 fittedvalues, +33 resid (ts_num x n, series-major)
+              ExponentialSmoothing +32 fittedvalues_, +33 resid_ (ts_num x n, series-major)
 
 THE STATE is OWNED here, in a process-wide store of fixed chunks (core/shared_slot.mojo), as the theta / ETS member's:
 a slot never moves; the store's lock covers only mint, free and the handle lookup. ONE STATE, ONE THREAD (the C
@@ -153,7 +153,7 @@ comptime FX_QUERY_HW_SEASON = 5
 comptime FX_BLOCK_HW_COMPONENTS = MEMBER_BLOCK_FAMILY + 10
 # Task T17 (2026-12-22): the intermediate results made at their first read after a fit (by name only; their own range,
 # 30 .. 33, so no other block of this member shares a number): GARCH's resid_ / std_resid_ (arch's resid, std_resid)
-# and ExponentialSmoothing's fittedvalues / resid (statsmodels' HoltWintersResults names). Both pairs live in b6 (the
+# and ExponentialSmoothing's fittedvalues_ / resid_ (statsmodels' HoltWintersResults fittedvalues / resid, underscored as this class's other fitted attributes are). Both pairs live in b6 (the
 # first result, then the second), made together at the first read of either (the `made` bit below) and dropped by the
 # next fit, import or load. A caller who never reads them pays nothing: nothing is computed, stored or downloaded.
 comptime FX_BLOCK_GARCH_RESID = MEMBER_BLOCK_FAMILY + 30
@@ -1076,7 +1076,7 @@ def _hw_component_block(slot: _SlotP, which: Int) raises -> Int:
 
 
 def _hw_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
-    """ExponentialSmoothing's fittedvalues (which 0) or resid (which 1), series x observations float32 (task T17:
+    """ExponentialSmoothing's fittedvalues_ (which 0) or resid_ (which 1), series x observations float32 (task T17:
     statsmodels' HoltWintersResults.fittedvalues, the one-step in-sample predictions, and resid = endog -
     fittedvalues), made at the first read of either after a fit and kept in b6 (fittedvalues, then resid) until the
     next fit, import or load. fittedvalues IS predict(0, n): the same body on the state's route (`_hw_steps`: the
@@ -1113,8 +1113,8 @@ def _hw_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
         slot[].b6 = pair^
         slot[].made |= _MADE_PAIR
     if which == 1 and len(slot[].b6) != 2 * count:
-        raise Error("AttributeError: ExponentialSmoothing: resid needs the fitted endog; a model loaded from its file "
-            + "holds none (fittedvalues is there)")
+        raise Error("AttributeError: ExponentialSmoothing: resid_ needs the fitted endog; a model loaded from its file "
+            + "holds none (fittedvalues_ is there)")
     return Int(slot[].b6.unsafe_ptr()) + 4 * which * count
 
 
@@ -1268,9 +1268,9 @@ def _attribute_name(kind: Int, block: Int) -> String:
     if k == 9:
         return "criterion_"
     if block == FX_BLOCK_HW_FITTEDVALUES:
-        return "fittedvalues"
+        return "fittedvalues_"
     if block == FX_BLOCK_HW_RESID:
-        return "resid"
+        return "resid_"
     return ""
 
 
@@ -1356,7 +1356,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         # task T17: resid_ / std_resid_, made at their first read after a fit (`_garch_resid_block`)
         call[].dst = MemberMatrix(_garch_resid_block(slot, block - FX_BLOCK_GARCH_RESID), b, n)
     elif kind == FX_KIND_HW and (block == FX_BLOCK_HW_FITTEDVALUES or block == FX_BLOCK_HW_RESID):
-        # task T17: fittedvalues / resid, made at their first read after a fit (`_hw_pair_block`)
+        # task T17: fittedvalues_ / resid_, made at their first read after a fit (`_hw_pair_block`)
         call[].dst = MemberMatrix(_hw_pair_block(slot, call, block - FX_BLOCK_HW_FITTEDVALUES), b, n)
     elif _attribute_name(kind, block).byte_length() == 0:
         raise Error("member ABI: a " + _class(kind) + " member has no fitted block " + String(block))

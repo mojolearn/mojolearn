@@ -215,7 +215,7 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
     var major: Bool
     # The model codes `_BLOCK_CODES` exports (theta), made from the info rows at that EXPORT.
     var codes: List[Int32]
-    # Task T17 (V7): ETS's fittedvalues then resid (batch x n each), made at the first read of either after a fit
+    # Task T17 (V7): ETS's fittedvalues_ then resid_ (batch x n each), made at the first read of either after a fit
     # (`_ets_pair_block`); empty until then, dropped by the next fit or import (a predict at another horizon re-runs
     # the same estimation: they stay).
     var pair: List[Float32]
@@ -659,13 +659,17 @@ def _publish(slot: _SlotP, call: _CallP, major: Bool, h: Int, forecast: Int, inf
 
 
 def _ets_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
-    """ETS's fittedvalues (which 0) or resid (which 1), batch x n float32 (task T17: statsmodels' ETSModel results'
-    fittedvalues, each step's one-step forecast, the 'fitted' of statsforecast's ETS; resid = y - fittedvalues), made
-    at the first read of either after a fit and kept in `pair` until the next fit or import. They are a function of
-    the fitted state alone (the series and the settings: the ETS estimation does not read the horizon), so digest_
-    hashes them: the info rows and seasonal states of the last predict's fit when one ran (the same estimation),
-    else this read runs the ETS estimation once into private rows (`_ets_full` at horizon 1; the stored forecast,
-    info_ and seasonal_states_, which a predict sets, stay as they were). The body is the fit's own Calc recursion
+    """ETS's fittedvalues_ (which 0) or resid_ (which 1), batch x n float32 (task T17: statsmodels' ETSModel results'
+    fittedvalues, each step's one-step forecast, the 'fitted' of statsforecast's ETS; resid = y - fittedvalues;
+    underscored as ETS's other fitted attributes y_, info_ are), made at the first read of either after a fit and
+    kept in `pair` until the next fit or import. They are a function of the fitted state alone (the series and the
+    settings: the ETS estimation does not read the horizon), which digest_ hashes, so digest_ does not hash them
+    (core/member_digest.mojo `_run_names`). The parameters are the info rows and seasonal states of the last
+    predict's estimation when one ran; else this read runs the ETS estimation once into private rows (`_ets_full` at
+    horizon 1; the stored forecast, info_ and seasonal_states_, which a predict sets, stay as they were). That is
+    not a second fit: ETS's fit keeps the series and the settings only, and its one estimation runs at each predict
+    (`_ets_run`), so before a predict no fitted parameter exists to filter with (audit w530-t17a: running the
+    estimation at fit would cost every fit). The body is the fit's own Calc recursion
     (sequence/ets.mojo `ets_fitted`, the keep variant of the likelihood's `ets_calc`) at the fitted smoothing
     parameters and initial states (info alpha 0, beta 1, phi 2, l0 3, b0 4, gamma 8; the initial seasonal states in
     order): the same words on every column, since those parameters are. Returns the address of the asked one.
@@ -741,9 +745,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
             attribute = String("model_")
         if not slot[].fitted and slot[].kind == _KIND_ETS and (call[].block == _BLOCK_FITTEDVALUES
                 or call[].block == _BLOCK_RESID):
-            # task T17: before a fit the class has no fittedvalues / resid (after one they are made at their first
+            # task T17: before a fit the class has no fittedvalues_ / resid_ (after one they are made at their first
             # read, `_ets_pair_block`, with or without a predict)
-            raise Error(_no_attribute(String("fittedvalues") if call[].block == _BLOCK_FITTEDVALUES else String("resid")))
+            raise Error(_no_attribute(String("fittedvalues_") if call[].block == _BLOCK_FITTEDVALUES else String("resid_")))
         if attribute.byte_length() > 0 and (not slot[].fitted or not slot[].info_ready
                 or (call[].block == _BLOCK_STATES and slot[].letter == 0)):
             raise Error(_no_attribute(attribute))
@@ -795,7 +799,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         slot[].codes = codes^
         call[].dst = MemberMatrix(Int(slot[].codes.unsafe_ptr()), slot[].batch, 1, MEMBER_I32)
     elif (block == _BLOCK_FITTEDVALUES or block == _BLOCK_RESID) and slot[].kind == _KIND_ETS:
-        # task T17: fittedvalues / resid of the fit, made at their first read (`_ets_pair_block`)
+        # task T17: fittedvalues_ / resid_ of the fit, made at their first read (`_ets_pair_block`)
         call[].dst = MemberMatrix(_ets_pair_block(slot, call, block - _BLOCK_FITTEDVALUES), slot[].batch, slot[].n)
     else:
         raise Error("member ABI: a forecaster member has no fitted block " + String(block))
