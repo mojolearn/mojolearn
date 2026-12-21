@@ -552,14 +552,16 @@ struct _Matrix(Movable):
     var cols: Int
     var indptr: List[Int64]
     var indices: List[Int32]
-    var data: List[Float32]
+    var data: List[Float64]
+    """The stored values as given (a dense float64 X keeps its words: DictVectorizer.inverse_transform answers them;
+    TF-IDF rounds them to float32 in `_tfidf_values`, as before)."""
 
     def __init__(out self):
         self.rows = 0
         self.cols = 0
         self.indptr = List[Int64]()
         self.indices = List[Int32]()
-        self.data = List[Float32]()
+        self.data = List[Float64]()
 
 
 def _dense_value(x: MemberMatrix, k: Int) raises -> Float64:
@@ -589,7 +591,7 @@ def _matrix(call: _CallPtr) raises -> _Matrix:
         for r in range(m.rows):  # the admitted CSR's rows (int32 offsets widened once)
             for k in range(Int(ptr[r]), Int(ptr[r + 1])):  # one row's stored entries (ascending: the admission's)
                 m.indices.append(idx[k])
-                m.data.append(val[k])
+                m.data.append(Float64(val[k]))
             m.indptr.append(Int64(len(m.indices)))
         return m^
     for r in range(m.rows):  # a dense X's rows: its nonzero entries (csr_array(X) drops the zeros)
@@ -597,7 +599,7 @@ def _matrix(call: _CallPtr) raises -> _Matrix:
             var v = _dense_value(x, r * m.cols + c)
             if v != 0.0:
                 m.indices.append(Int32(c))
-                m.data.append(Float32(v))
+                m.data.append(v)
         m.indptr.append(Int64(len(m.indices)))
     return m^
 
@@ -629,9 +631,7 @@ def _transformer_transform(slot: _SlotPtr, call: _CallPtr) raises:
     c.cols = m.cols
     c.indptr = m.indptr.copy()
     c.indices = m.indices.copy()
-    c.data = List[Float64](length=len(m.data), fill=0.0)
-    for k in range(len(m.data)):  # the stored values (float32 words, exact in float64)
-        c.data[k] = Float64(m.data[k])
+    c.data = m.data.copy()  # `_tfidf_values` reads them as float32 words (one rounding, as before)
     _put_csr(slot, c^)
     _tfidf_values(slot, use_idf, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0)
 
@@ -674,12 +674,14 @@ def _inverse_counts(slot: _SlotPtr, call: _CallPtr) raises:
     for r in range(m.rows):  # every row, in order
         var before = len(out)
         for k in range(Int(m.indptr[r]), Int(m.indptr[r + 1])):  # the row's nonzero columns, ascending
+            if m.data[k] == 0.0:
+                continue  # an explicitly stored zero: scikit-learn reads X.nonzero() (audit w550-a17a)
             var c = Int(m.indices[k])
             if c >= len(slot[].vocab.terms):
                 raise Error("IndexError: index " + String(c) + " is out of bounds for axis 0 with size "
                     + String(len(slot[].vocab.terms)))
             out.append(slot[].vocab.terms[c].copy())
-            slot[].values.append(Float64(m.data[k]))
+            slot[].values.append(m.data[k])
         slot[].counts.append(Int64(len(out) - before))
     _put_texts(slot, out)
 
@@ -729,8 +731,10 @@ def _hasher_transform(slot: _SlotPtr, call: _CallPtr) raises:
                     feats.append(it.key.copy())
                     vals.append(it.number)
                 else:
-                    raise Error("TypeError: float() argument must be a string or a real number, not '" + it.text
-                        + "'")
+                    # Cython's `cdef double value = v` (_hashing_fast.pyx) refuses any other value in these words
+                    var tname = String("NoneType") if it.vkind == TF_VALUE_NONE else (
+                        String("list") if it.vkind == TF_VALUE_TEXTS else it.text.copy())
+                    raise Error("TypeError: must be real number, not " + tname)
         var cols = List[Int]()
         var sums = List[Float64]()
         text_hash_row(feats, vals, n_features, alternate, cols, sums)
@@ -760,7 +764,7 @@ def _separator(slot: _SlotPtr) raises -> String:
     return t.encoding.copy() if len(slot[].words) >= TF_TAIL_FIRST else String("=")
 
 
-def _dict_transform(slot: _SlotPtr, call: _CallPtr, fitting: Bool) raises:
+def _dict_transform(slot: _SlotPtr, call: _CallPtr, fitting: Bool, fit_words: Bool) raises:
     """DictVectorizer.fit / transform / fit_transform: the entries (`dict_vectorizer_features`), the names, the matrix
     (each row's columns ascending, a repeated feature kept twice as scipy keeps it; sparse=False sums them densely)."""
     var r = _records(call)
@@ -768,7 +772,8 @@ def _dict_transform(slot: _SlotPtr, call: _CallPtr, fitting: Bool) raises:
         raise Error("ValueError: Sample sequence X is empty.")
     var feats = List[List[String]]()
     var values = List[List[Float64]]()
-    dict_vectorizer_features(r, _separator(slot), feats, values, fitting)
+    # fit refuses in `fit`'s words, fit_transform and transform in `_transform`'s (scikit-learn's two loops)
+    dict_vectorizer_features(r, _separator(slot), feats, values, fit_words)
     if fitting:
         _dict_vocab(slot, feats)
         slot[].fitted = True
@@ -823,10 +828,14 @@ def _dict_restrict(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             v = _dense_value(x, k)
         if by_index:
+            # scikit-learn reads `feature_names_[i]`, a list: a negative index counts from the end, one past either end
+            # is Python's list IndexError (audit w550-a17a)
             var j = Int(v)
-            if j < 0 or j >= len(slot[].vocab.terms):
-                raise Error("IndexError: index " + String(j) + " is out of bounds for axis 0 with size "
-                    + String(len(slot[].vocab.terms)))
+            var size = len(slot[].vocab.terms)
+            if j < 0:
+                j += size
+            if j < 0 or j >= size:
+                raise Error("IndexError: list index out of range")
             keep.append(j)
         elif v != 0.0:
             keep.append(k)
@@ -1014,11 +1023,11 @@ def _call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             member_unsupported(tf_kind_name(kind), MEMBER_OP_TRANSFORM)
     else:
         if query == TF_Q_FIT:
-            _dict_transform(slot, call, True)
+            _dict_transform(slot, call, True, True)
         elif query == TF_Q_FIT_TRANSFORM:
-            _dict_transform(slot, call, True)
+            _dict_transform(slot, call, True, False)
         elif query == TF_Q_TRANSFORM:
-            _dict_transform(slot, call, False)
+            _dict_transform(slot, call, False, False)
         elif query == TF_Q_INVERSE:
             _inverse_counts(slot, call)
         elif query == TF_Q_RESTRICT:
