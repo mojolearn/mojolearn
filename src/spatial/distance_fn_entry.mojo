@@ -1087,9 +1087,8 @@ def _chunked_bound(rows: Int, cols: Int, wm: Float64) raises:
     var held = Float64(4) * Float64(rows) * Float64(cols)
     if held > wm * 1048576.0:
         raise Error("ValueError: mojolearn.metrics.pairwise_distances_chunked: its blocks are returned together, so "
-                    + "the " + String(rows) + " x " + String(cols) + " float32 distances (" + String(held / 1048576.0)
-                    + " MiB) must fit in working_memory (" + String(wm) + " MiB); pass a larger working_memory, or "
-                    + "call pairwise_distances on row slices of X")
+                    + "all " + String(rows) + " x " + String(cols) + " float32 distances must fit in working_memory "
+                    + "MiB; pass a larger working_memory, or call pairwise_distances on row slices of X")
 
 
 def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
