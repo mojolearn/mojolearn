@@ -226,18 +226,22 @@ def special_digamma[SAB: Bool = False](x_in: Float32) -> Float32:
 # a float32 kernel on every vendor) and the public functions of a float32 array run here, in float32 arithmetic,
 # because a binary64 operation would cost them soft arithmetic on the Apple GPU and the slow double unit of the
 # measurement GPUs; float32's precision needs fewer terms. The precision's constants: W0 = 6 (the shift of this file's
-# digamma and log-gamma), M = 4 tail terms (c_1 .. c_4: 1/(6 z^3) .. -1/(30 z^9) at s = 2), L = 20 (e^-20 * 4.5 is
-# below 2^-25), at most 2 L + W0 + 2 = 48 terms in the large-order regime.
+# digamma and log-gamma), M = 4 tail terms (c_1 .. c_4: 1/(6 z^3) .. -1/(30 z^9) at s = 2), L = 20 (e^-20 * 5 = 1.0e-8
+# is below 2^-25), at most 2 L + W0 + 2 = 48 terms in the large-order regime (the truncation bound at the worst
+# admitted argument: core/special_d64.mojo THE TRUNCATION BOUND).
 #
 # ONE BODY FOR THE TAPE AND THE PUBLIC FUNCTION. `special_hurwitz_pos[S]` with S = 2 is the trigamma of the tape: the
 # order is a compile-time number, so the coefficients (2/12 = 1/6, 24/(-720) = -1/30, 720/30240 = 1/42,
-# 40320/(-1209600) = -1/30, each rounded once), 1/(s-1) = 1 and the binary power z^2 are constants or unrolled, and
-# the tape pays the shift and the Horner tail of the trigamma it replaced, statement for statement. With S = 0 the
-# order is a run-time argument (the public `special.zeta` / `special.polygamma` of a float32 array): the same
-# statements, the rising factorials and quotients computed per element. For a whole-number order the two give the
-# SAME words: the rising factorials are exact integers, each coefficient is one correctly rounded quotient of the
-# same two numbers, 1/z^s is the same products in the same order (`_zf_ipow` and `_zf_ipow_c` are one sequence), so
-# `special.polygamma(1, x)` of a float32 array is bit for bit the tape's trigamma.
+# 40320/(-1209600) = -1/30, each one compile-time float32 quotient of two exact float32 integers, the form of
+# neighbors/impl/detail/certified_mma_knn.mojo:52 `Float32(1.0) / Float32(524288.0)`), 1/(s-1) = 1 and z^2 = z z are
+# constants or one product, and the tape pays the shift and the Horner tail of the trigamma it replaced, statement for
+# statement. With S = 0 the order is a run-time argument (the public `special.zeta` / `special.polygamma` of a float32
+# array): the same statements, the rising factorials and quotients computed per element. For s = 2 the two give the
+# SAME words: the rising factorials 2, 24, 720, 40320 are exact, each coefficient is the correctly rounded quotient of
+# the same two numbers (IEEE division at compile time and at run time alike), `_zf_ipow(z, 2)` is the one product
+# z z, and w^(1-s) is 1 / w either way, so `special.polygamma(1, x)` of a float32 array is bit for bit the tape's
+# trigamma. Only S = 2 has a caller; a compile-time order is admitted for 2 alone (audit w530-t19a removed the
+# general unrolled power `_zf_ipow_c` and its compile-time `_bit_length`, which no caller needed).
 #
 # ACCURACY (float32, by construction): x > 1, q > 0, a few ulps for a whole-number order (log2(s) + 3 roundings a
 # term), the error of `identical_pow` (about |s log z| ulps of its exponent) for any other; trigamma within 2e-6 absolute
@@ -258,24 +262,16 @@ comptime _ZF_A1 = Float32(12.0)
 comptime _ZF_A2 = Float32(-720.0)
 comptime _ZF_A3 = Float32(30240.0)
 comptime _ZF_A4 = Float32(-1209600.0)
-#: log(2 pi), rounded once to float32
+#: log(2 pi), rounded once to float32: 0x3FEB3F8E (the double's mantissa D67F1C864BEB5 cut at 23 bits leaves
+#: 0b0100..., below half: rounded down, far from a tie; twice SPECIAL_HALF_LOG_2PI exactly)
 comptime _ZF_LOG_2PI = Float32(1.8378770664093454835606594728112)
 #: the exponent above which exp(L) is taken as exp(L / 2)^2 (log of the largest float32 is 88.72)
 comptime _ZF_EXP_SPLIT = Float32(88.0)
-#: |x| below 2^-25: the Riemann zeta rounds to -1/2
-comptime _ZF_TINY = Float32(2.9802322387695312e-08)
+#: |x| below 2^-26: the Riemann zeta rounds to -1/2 (0.919 |x| below 2^-26, half an ulp of the values just above -1/2;
+#: the lane's 2^-25 rounded x < 0 wrong: audit w530-t19a)
+comptime _ZF_TINY = Float32(1.4901161193847656e-08)
 #: the largest n whose n! is finite in float32
 comptime _ZF_N34 = Float32(34.0)
-
-
-def _bit_length(e: Int) -> Int:
-    """The number of binary digits of e >= 0 (evaluated at compile time by `_zf_ipow_c`)."""
-    var n = 0
-    var k = e
-    while k > 0:  # small-loop(the bits of a compile-time order)
-        n += 1
-        k = k >> 1
-    return n
 
 
 @always_inline
@@ -300,24 +296,6 @@ def _zf_ipow(z: Float32, e: Int) -> Float32:
 
 
 @always_inline
-def _zf_ipow_c[E: Int](z: Float32) -> Float32:
-    """`_zf_ipow(z, E)` for a compile-time E: the same products in the same order, unrolled."""
-    comptime assert E >= 1, "core/special_scalar.mojo _zf_ipow_c: the exponent is a whole number >= 1"
-    comptime NB = _bit_length(E)
-    var result = Float32(1)
-    var base = z
-    comptime for b in range(NB):
-        comptime if ((E >> b) & 1) != 0:
-            comptime if (E & ((1 << b) - 1)) == 0:
-                result = base
-            else:
-                result = _mul(result, base)
-        comptime if (E >> (b + 1)) > 0:
-            base = _mul(base, base)
-    return result
-
-
-@always_inline
 def _zf_term(z: Float32, s: Float32, si: Int) -> Float32:
     """z^-s for z > 0: 1 / z^si for a whole-number order si (1 .. 64), else `identical_pow` (si = 0)."""
     if si > 0:
@@ -327,17 +305,15 @@ def _zf_term(z: Float32, s: Float32, si: Int) -> Float32:
 
 @always_inline
 def _zf_coefs[S: Int](s: Float32) -> Tuple[Float32, Float32, Float32, Float32]:
-    """c_j = (s)_(2j-1) / A_j, j = 1 .. 4: compile-time constants for a compile-time order S (exact rising
-    factorials, one quotient each), else the same quotients of the rising factorials computed by unit steps."""
+    """c_j = (s)_(2j-1) / A_j, j = 1 .. 4: compile-time constants for the compile-time order S = 2 (the exact rising
+    factorials 2, 24, 720, 40320 over A_j, one quotient each), else the same quotients of the rising factorials
+    computed by unit steps."""
     comptime if S > 0:
-        comptime R1 = S
-        comptime R2 = S * (S + 1) * (S + 2)
-        comptime R3 = R2 * (S + 3) * (S + 4)
-        comptime R4 = R3 * (S + 5) * (S + 6)
-        comptime C1 = Float32(R1) / _ZF_A1
-        comptime C2 = Float32(R2) / _ZF_A2
-        comptime C3 = Float32(R3) / _ZF_A3
-        comptime C4 = Float32(R4) / _ZF_A4
+        comptime assert S == 2, "core/special_scalar.mojo _zf_coefs: the compile-time order is 2 (the trigamma)"
+        comptime C1 = Float32(2.0) / Float32(12.0)
+        comptime C2 = Float32(24.0) / Float32(-720.0)
+        comptime C3 = Float32(720.0) / Float32(30240.0)
+        comptime C4 = Float32(40320.0) / Float32(-1209600.0)
         return (C1, C2, C3, C4)
     else:
         var m = s
@@ -366,8 +342,6 @@ def _zf_tail[S: Int, GUARD: Bool](w: Float32, s: Float32, sm1: Float32, si: Int)
     var w1s: Float32
     comptime if S == 2:
         w1s = inv
-    elif S > 2:
-        w1s = _div(Float32(1), _zf_ipow_c[S - 1](w))
     else:
         if si >= 2:
             w1s = _div(Float32(1), _zf_ipow(w, si - 1))
@@ -379,9 +353,8 @@ def _zf_tail[S: Int, GUARD: Bool](w: Float32, s: Float32, sm1: Float32, si: Int)
     var inv2 = _mul(inv, inv)
     var cs = _zf_coefs[S](s)
     var r1: Float32
-    comptime if S > 0:
-        comptime R = Float32(1) / Float32(S - 1)
-        r1 = R
+    comptime if S == 2:
+        r1 = Float32(1)
     else:
         r1 = _div(Float32(1), sm1)
     var t = _add(cs[2], _mul(inv2, cs[3]))
@@ -397,16 +370,17 @@ def _zf_tail[S: Int, GUARD: Bool](w: Float32, s: Float32, sm1: Float32, si: Int)
 @always_inline
 def special_hurwitz_pos[S: Int = 0](s_in: Float32, sm1_in: Float32, q: Float32) -> Float32:
     """zeta(s, q) for a flushed q > 0 (finite or +inf) and s > 0, s != 1, sm1 = s - 1 given exactly by the caller: THE
-    ONE float32 Euler-Maclaurin body (header; the shift rule of core/special_d64.mojo `_zd_hurwitz_pos`). S > 0: the
-    order is the compile-time S (2 or 3: the small-order regime), s_in and sm1_in are not read."""
+    ONE float32 Euler-Maclaurin body (header; the shift rule of core/special_d64.mojo `_zd_hurwitz_pos`). S = 2: the
+    order is the compile-time 2 (the trigamma; the small-order regime), s_in and sm1_in are not read; S = 0: the
+    run-time order s_in."""
     comptime if S > 0:
-        comptime assert S >= 2 and 2 * S <= 6, "core/special_scalar.mojo special_hurwitz_pos: a compile-time order is 2 or 3"
+        comptime assert S == 2, "core/special_scalar.mojo special_hurwitz_pos: the compile-time order is 2"
         var acc = Float32(0)
         var z = q
         while z < _ZF_W0:  # at most six terms: z grows by one each step from q > 0
-            acc = _add(acc, _div(Float32(1), _zf_ipow_c[S](z)))
+            acc = _add(acc, _div(Float32(1), _mul(z, z)))  # 1 / z^2: `_zf_ipow(z, 2)` is this one product
             z = _add(z, Float32(1))
-        return _add(acc, _zf_tail[S, False](z, Float32(S), Float32(S - 1), S))
+        return _add(acc, _zf_tail[2, False](z, Float32(2), Float32(1), 2))
     else:
         var s = s_in
         var sm1 = sm1_in
@@ -448,9 +422,11 @@ def _zf_sum[S: Int](s: Float32, sm1: Float32, q: Float32) -> Float32:
     var r = Float32(0)
     var count = 1
     if negative:
-        r = _sub(q, floor(q))
+        var fl = floor(q)
+        r = _sub(q, fl)
         qa = r
-        qb = _sub(Float32(1), r)
+        # 1 - r as (floor(q) + 1) - q: exact (core/special_d64.mojo THE NEGATIVE AXIS), where 1 - fl(q + 1) loses a tiny q
+        qb = _sub(_add(fl, Float32(1)), q)
         qc = _sub(Float32(1), q)
         count = 3
     var a = Float32(0)
@@ -476,21 +452,26 @@ def _zf_sum[S: Int](s: Float32, sm1: Float32, q: Float32) -> Float32:
     if even:
         return _sub(_add(a, b), c)
     if not special_finite(a) and not special_finite(b):
-        if r == Float32(0.5):
+        # both bases' powers overflow: the smaller base wins, equal ones cancel (the bases the sums started from)
+        if r == qb:
             return c
-        return special_inf() if r < Float32(0.5) else -special_inf()
+        return special_inf() if r < qb else -special_inf()
     return _add(_sub(a, b), c)
 
 
 @always_inline
 def _zf_sinpi(u: Float32) -> Float32:
-    """sin(pi u) for a finite flushed u with its sign: u mod 2 (exact), the half-period fold, then sin(pi t) for
-    t in [0, 1/2]."""
-    var f = _sub(u, _mul(Float32(2), floor(_mul(Float32(0.5), u))))
-    var negative = False
+    """sin(pi u) for a finite flushed u with its sign: |u| mod 2 (exact), the half-period fold, then sin(pi t) for
+    t in [0, 1/2] (core/d64_math.mojo `dsinpi`'s steps). Audit w530-t19a: the lane took u mod 2 of u itself, which for
+    a small negative u is 2 + u rounded (2.0 for u = -5e-8: sin 0, so zeta(-1e-7) came out 0, not -1/2)."""
+    var a = abs(u)
+    var f = a
+    if a >= Float32(2):
+        f = _sub(a, _mul(Float32(2), floor(_mul(Float32(0.5), a))))
+    var negative = u < Float32(0)
     if f >= Float32(1):
         f = _sub(f, Float32(1))
-        negative = True
+        negative = not negative
     if f > Float32(0.5):
         f = _sub(Float32(1), f)
     var r = ftz(identical_sin(_mul(SPECIAL_PI, f)))
