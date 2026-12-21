@@ -6,12 +6,13 @@ it every generated adapter's `verify()`. No Python; nothing under bindings/ impo
 verify is ADDED beside it (a later lane switches Python's to it once it reproduces it).
 
 THE FRONT AND THE UNITS (sub-lane split-verify, 2026-12-08). This module is the verify's FRONT: the lane index (names,
-kinds, where each lane's statements live, its reference: core/verify_table.mojo, generated), the RUNNER (the pool and
-the serial pass below, the repeats, the same-run equality, the selections), and the RESULT the report is read from.
-It imports no family. A lane's PACKED ROW is held by the unit that holds the lane's table
-(core/verify_table_<unit>.mojo: the lanes of that unit's families and function tables), asked once per lane through
-core/verify_lanes.mojo (core/verify_ask.mojo THE REQUEST, VERIFY_ASK_LANE): in the single library a direct call, in the
-split library the unit's entry (SPLIT_OP_VERIFY). The row is DECODED here (`_built`: core/verify_lane_decode.mojo, the
+kinds, where each lane's statements live, its reference), the RUNNER (the pool and the serial pass below, the
+repeats, the same-run equality, the selections), and the RESULT the report is read from. It imports no family. Lane
+w591 (2026-12-21; AGENTS.md part 5 "Compilation and verification are untangled"): the index and every unit's table
+(the lanes of that unit's families and function tables, one PACKED ROW a lane) are DATA files shipped beside the
+packaged models and read once per process by core/verify_data.mojo; nothing of them is compiled into any library
+(they were core/verify_table.mojo in the front and core/verify_table_<unit>.mojo in every unit, asked through
+SPLIT_OP_VERIFY, so one test added rebuilt a unit and the front). The row is DECODED here (`_built`: core/verify_lane_decode.mojo, the
 one body that builds a lane; lane w55-fn-verify-tables, 2026-12-13: was 52,000 lines of generated statements compiled
 into the units) and the lane is RUN here, in the front, by core/verify_run.mojo (the construction, fit, calls and
 digest described below), through the core hubs every C call goes through (lane verify-parts, 2026-12-09: was run
@@ -109,20 +110,18 @@ from core.verify_types import (
     VerifyLane, VERIFY_ALL, VERIFY_FLAG_TAMPER, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION, VERIFY_OUTCOME_REFUSED,
     VERIFY_OUTCOME_DIFFERS, VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX,
 )
-# the front's index (generated): names, kinds, each lane's table and number in it, its reference, its family
-from core.verify_table import (
-    VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, VERIFY_LANE_NAMES, VERIFY_COVERAGE_COUNT,
-    VERIFY_COVERAGE_NAMES, VERIFY_COVERAGE_FLAGS, VERIFY_COVERAGE_WHY, VERIFY_COVERAGE_BY, verify_lane_table, verify_lane_at,
-    verify_lane_expected, verify_lane_family, VERIFY_TABLE_UNITS, VERIFY_LIBRARY_UNITS,
+# the index (lane w591: DATA read at run time, core/verify_data.mojo; was the generated core/verify_table.mojo):
+# names, kinds, each lane's table and number in it, its reference, its family, its rider owner, its quick word, and
+# each lane's packed row (was asked of the unit holding its table, SPLIT_OP_VERIFY)
+from core.verify_data import (
+    verify_table_schema_hash, verify_index_lane_count, verify_index_estimator_lanes, verify_index_names,
+    verify_index_text, verify_index_number, verify_lane_table, verify_lane_at, verify_lane_expected, verify_lane_family,
+    verify_lane_owner, verify_lane_quick, verify_table_row, verify_tables,
 )
-# the ask of a lane's table (generated: the single library's direct calls; a split build stages the unit-entry form)
-from core.verify_lanes import verify_lanes_answer
 # lane verify-parts (2026-12-09): the lane RUN, in the front (the unit builds the lane only)
 from core.verify_run import verify_run_lane, verify_run_refused
 from core.verify_run import verify_run_roundtrip  # lane w110f: a pool lane's model round trip, after the pool
 from core.verify_run import VerifyRiders  # lane w520-v1 (B3): an owner's riders, handed over with it
-from core.verify_table import verify_lane_owner  # lane w520-v1 (B3): a rider's owner, from the index
-from core.verify_table import verify_lane_quick  # lane w526: the lanes --quick runs besides each family's first
 from core.verify_types import VERIFY_FLAG_ACTIVITY  # lane verify-in-core round 3: the activity record run
 from core.verify_types import VERIFY_FLAGS_KNOWN  # audit verify-parts: the one set of known flags
 from core.verify_types import VERIFY_FLAG_TAMPER_ANSWER  # 2026-12-14: the answer tamper (a lane's expectation moved)
@@ -133,7 +132,6 @@ from core.split_verify import VerifyOutcome, VerifyAnswer
 # without the verify's types), the packed row a unit answers and the ONE decoder of a lane (generated from the verify's
 # record layout: tools/ops/gen_verify_table.py)
 from core.verify_ask import VerifyAsk, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT
-from core.packed_rows import PackedText
 from core.verify_lane_decode import verify_lane_decode
 from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
 from core.package_version_read import schema_hash, SCHEMA_HASH_UNKNOWN  # the word read at run time (`verify_ready`)
@@ -141,78 +139,56 @@ from core.member_route_rule import MEMBER_ROUTE_MODE
 from core.member_abi import MEMBER_I64
 from core.result_store import ResultArray, result_mint, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
-from core.shared_slot import SharedSlot
 
 comptime _WORDS = "mojolearn core verify: "
 
 
-# ---- the lane list (the generated index's names; no lane is built to answer them)
+# ---- the lane list (the index's names; no lane is built to answer them)
 
 
-def _lines(text: StaticString) -> List[String]:
-    """The "\\n"-separated values of a generated table text. Once per entry call (a few thousand bytes)."""
+def _lines(text: String) -> List[String]:
+    """The "\\n"-separated values of an index text. Once per entry call (a few thousand bytes)."""
     var out = List[String]()
-    var whole = String(text)
-    if whole.byte_length() == 0:
+    if text.byte_length() == 0:
         return out^
-    var parts = whole.split("\n")
+    var parts = text.split("\n")
     for k in range(len(parts)):  # small-loop(the table's names, once per entry call)
         out.append(String(parts[k]))
-    _ = whole.byte_length()  # the slices above read it
+    _ = text.byte_length()  # the slices above read it
     return out^
 
 
-def verify_lane_count() -> Int:
-    """The number of lanes this library's verify runs (estimator lanes first, then function lanes)."""
-    return VERIFY_LANE_COUNT
+def verify_lane_count() raises -> Int:
+    """The number of lanes this library's verify runs (estimator lanes first, then function lanes); refused in words
+    when the package's verify tables cannot be read (core/verify_data.mojo)."""
+    return verify_index_lane_count()
 
 
 def verify_lane_kind(which: Int) raises -> Int:
     """VERIFY_KIND_ESTIMATOR or VERIFY_KIND_FUNCTION of lane `which` (0 .. count - 1), refused in words outside."""
-    if which < 0 or which >= VERIFY_LANE_COUNT:
-        raise Error("ValueError: " + _WORDS + "lane " + String(which) + " is not 0 .. " + String(VERIFY_LANE_COUNT - 1))
-    return VERIFY_KIND_ESTIMATOR if which < VERIFY_ESTIMATOR_LANES else VERIFY_KIND_FUNCTION
-
-
-struct _VerifyNames(Defaultable, Movable):
-    """The lane names table split ONCE per process (lane design-choices, decision 10; audit-verify: `verify_lane_name`
-    split the whole table at every call, and every adapter's verify asks it once per lane through
-    mojolearn_verify_name: O(lanes^2) small strings per listing). Built from the static table alone, so two threads
-    that race to build it build the same list (the slot keeps one)."""
-    var names: List[String]
-
-    def __init__(out self):
-        self.names = _lines(VERIFY_LANE_NAMES)
-
-
-comptime _NAMES_SLOT = SharedSlot[_VerifyNames, "MojolearnVerifyLaneNamesV1", 1]
+    var count = verify_index_lane_count()
+    if which < 0 or which >= count:
+        raise Error("ValueError: " + _WORDS + "lane " + String(which) + " is not 0 .. " + String(count - 1))
+    return VERIFY_KIND_ESTIMATOR if which < verify_index_estimator_lanes() else VERIFY_KIND_FUNCTION
 
 
 def verify_lane_name(which: Int) raises -> String:
     """Lane `which`'s name: the estimator's class name or the function's path. THE ONE ACCESSOR every adapter's verify
-    reads (mojolearn_verify_name): one index into the names split once per process (`_VerifyNames`)."""
+    reads (mojolearn_verify_name): one index into the names split once per process (core/verify_data.mojo, at the
+    load; lane design-choices, decision 10: never split per call)."""
     _ = verify_lane_kind(which)  # the range check, in its words
-    var held = _NAMES_SLOT.get_or_create_ptr()
-    if which >= len(held[].names):
-        raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(held[].names)) + " lanes of "
-            + String(VERIFY_LANE_COUNT) + " (an internal error: the tables of this build disagree; please report it)")
-    return held[].names[which].copy()
+    return verify_tables()[].names[which].copy()
 
 
 def verify_lane_names() raises -> List[String]:
-    """Every lane's name, in lane order: the table split ONCE (audit-move-b: a loop over a run's lanes that called
-    `verify_lane_name` per lane split the whole table per lane, N x N strings per document). Index it with a lane
-    number checked by `verify_lane_kind`. A copy of the process's one split (`_VerifyNames`), once per run."""
-    var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
-    if len(names) < VERIFY_LANE_COUNT:
-        raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(names)) + " lanes of "
-            + String(VERIFY_LANE_COUNT) + " (an internal error: the tables of this build disagree; please report it)")
-    return names^
+    """Every lane's name, in lane order: the table split ONCE at the load (audit-move-b: never per lane). Index it with
+    a lane number checked by `verify_lane_kind`. A copy of the process's one split, once per run."""
+    return verify_index_names()
 
 
 def verify_lane_find(name: String) raises -> Int:
     """The lane named `name`, refused in words when there is none."""
-    var held = _NAMES_SLOT.get_or_create_ptr()
+    var held = verify_tables()
     ref names = held[].names
     for k in range(len(names)):  # small-loop(the lanes' names, once per lookup)
         if names[k] == name:
@@ -222,12 +198,13 @@ def verify_lane_find(name: String) raises -> Int:
 
 
 def verify_ready() raises:
-    """The refusals every verify run makes first: a table generated from another schema than the library's, a schema
-    word read at run time that is not the library's, and a fast library."""
-    if VERIFY_TABLE_SCHEMA_HASH != SCHEMA_HASH:
+    """The refusals every verify run makes first: tables that cannot be read, a table generated from another schema
+    than the library's, a schema word read at run time that is not the library's, and a fast library."""
+    var table_schema = verify_table_schema_hash()
+    if table_schema != SCHEMA_HASH:
         raise Error("RuntimeError: " + _WORDS + "the verify table is of schema "
-            + String(VERIFY_TABLE_SCHEMA_HASH) + " and this library of schema " + String(SCHEMA_HASH)
-            + " (an internal error: the parts of this library are of different builds; please report it)")
+            + String(table_schema) + " and this library of schema " + String(SCHEMA_HASH)
+            + " (the package's verify tables and its libraries are of different builds: reinstall the package)")
     # the word the state blob, the column forward, the runtime report and the capture read at run time
     # (core/package_version_read.mojo THE SCHEMA HASH, READ AT RUN TIME) against the one this library was compiled
     # with: a wrong word (another build's front answered) refuses every verify run, so a lookup that takes another
@@ -248,21 +225,12 @@ def verify_ready() raises:
 
 
 def _built(which: Int, at: Int) raises -> VerifyLane:
-    """Lane `which` BUILT from the packed row of the table that holds it (its unit in a split library: VERIFY_ASK_LANE,
-    core/verify_ask.mojo `verify_put_packed`: the unit answers the row's four words), number `at` there, decoded HERE
-    by the one lane decoder (core/verify_lane_decode.mojo; lane w55-fn-verify-tables: was built by the unit from its
-    table's generated statements and moved across). Once per lane per run: one ask and one decode, as one ask and one
-    build before."""
-    var ask = VerifyAsk(VERIFY_ASK_LANE, which, at, False, 1, 0, False, String(""))
-    var answer = VerifyAnswer()
-    var row = PackedText(0, 0, 0, 0)
-    var addresses: List[Int] = [Int(UnsafePointer(to=ask)), Int(UnsafePointer(to=answer)), Int(UnsafePointer(to=row))]
-    verify_lanes_answer(verify_lane_table(which), addresses)
-    _ = ask.op  # read through the address by the table's answer
-    _ = answer.kept  # the request's layout (the unit writes the row only)
-    var lane = verify_lane_decode(row)
-    _ = row.size  # written through the address by the table's answer, read by the decoder
-    return lane^
+    """Lane `which` BUILT from the packed row of the table that holds it, number `at` there, decoded HERE by the one
+    lane decoder (core/verify_lane_decode.mojo). Lane w591 (2026-12-21): the row is read from the loaded table
+    (core/verify_data.mojo `verify_table_row`: four words into the process's copy of the file); was asked of the
+    unit holding the table (SPLIT_OP_VERIFY), which compiled it. Once per lane per run: one row and one decode."""
+    var row = verify_table_row(verify_lane_table(which), at)
+    return verify_lane_decode(row)
 
 
 def _ask(which: Int, op: Int, tamper: Bool, bump: Int, made: Int, trace: Bool, mut answer: VerifyAnswer,
@@ -452,10 +420,11 @@ def _outcomes_recorded(selected: List[Int], tamper: Bool, tamper_answer: Bool = 
     return out^
 
 
-def verify_all_lanes() -> List[Int]:
+def verify_all_lanes() raises -> List[Int]:
     """Every lane, in lane order (estimator lanes first). One small list per verify run."""
-    var all = List[Int](capacity=VERIFY_LANE_COUNT)
-    for k in range(VERIFY_LANE_COUNT):  # small-loop(the lanes, once per run)
+    var count = verify_index_lane_count()
+    var all = List[Int](capacity=count)
+    for k in range(count):  # small-loop(the lanes, once per run)
         all.append(k)
     return all^
 
@@ -472,6 +441,8 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
     own: the owner's run takes it (one fit, the rider's call on it) and its outcome is the one that run answered for it
     (`riders_of`, `rides`); a rider selected without its owner runs whole, as the lane it is."""
     var n = len(selected)
+    var lane_count = verify_index_lane_count()  # lane w591: the index's words, read once per run
+    var estimator_lanes = verify_index_estimator_lanes()
     var out = List[VerifyOutcome](length=n, fill=VerifyOutcome())
     var later = List[Int](length=n, fill=1)
     # an unfitted state a pool task made for a lane it left to the serial pass (0 none; lane AUDIT-VERIFY)
@@ -491,7 +462,7 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
             first_at[selected[i]] = i
     for i in range(n):  # small-loop(the selected lanes, once per run)
         var k = selected[i]
-        if k < 0 or k >= VERIFY_LANE_COUNT:
+        if k < 0 or k >= lane_count:
             continue
         var owner = verify_lane_owner(k)
         if owner >= 0 and owner in first_at:
@@ -504,7 +475,7 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int,
     # the positions (in `selected`) of the estimator lanes: the pool's units
     var pooled = List[Int](capacity=n)
     for i in range(n):  # small-loop(the selected lanes, once per run)
-        if selected[i] >= 0 and selected[i] < VERIFY_ESTIMATOR_LANES and rides[i] < 0:
+        if selected[i] >= 0 and selected[i] < estimator_lanes and rides[i] < 0:
             pooled.append(i)
     var out_at = Int(out.unsafe_ptr())
     var later_at = Int(later.unsafe_ptr())
@@ -627,15 +598,16 @@ def _same_as_pass(selected: List[Int], sames: List[String], mut out: List[Verify
     build of every lane). Once per run; a run with no same_as lane reads nothing more (not even the names table)."""
     var names = List[String]()
     var names_read = False
+    var lane_count = verify_index_lane_count()  # lane w591: once per run
     for i in range(len(selected)):  # small-loop(the selected lanes, once per run)
         var k = selected[i]
-        if k < 0 or k >= VERIFY_LANE_COUNT or i >= len(sames):
+        if k < 0 or k >= lane_count or i >= len(sames):
             continue
         ref other = sames[i]
         if other.byte_length() == 0 or out[i].digest.byte_length() == 0:
             continue
         if not names_read:
-            names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()  # once, and only when some lane names another
+            names = verify_index_names()  # once, and only when some lane names another
             names_read = True
         var theirs = String("")
         for j in range(len(selected)):  # small-loop(the selected lanes)
@@ -697,10 +669,10 @@ def verify_outcomes_selected(selected: List[Int], flags: Int, repeats: Int, bump
     return out^
 
 
-def verify_unit_names() -> List[String]:
+def verify_unit_names() raises -> List[String]:
     """The verify's units (its tables), in table order: the units of the split library that hold families or function
-    tables (core/verify_table.mojo VERIFY_TABLE_UNITS; tools/ops/capi_units.json). Once per selection."""
-    return _lines(VERIFY_TABLE_UNITS)
+    tables (the index's "tables"; tools/ops/capi_units.json). Once per selection."""
+    return _lines(verify_index_text("tables"))
 
 
 def _unit_tables(units: List[String]) raises -> List[Bool]:
@@ -710,7 +682,7 @@ def _unit_tables(units: List[String]) raises -> List[Bool]:
     job cpc1-0003, the C smoke and the Lean adapter pass the job's rebuilt library units, stack units included, and
     were refused "no unit named 'linalg'"). Once per selection."""
     var known = verify_unit_names()
-    var library = _lines(VERIFY_LIBRARY_UNITS)
+    var library = _lines(verify_index_text("library"))
     var wanted = List[Bool](length=len(known), fill=False)
     for i in range(len(units)):  # small-loop(the units asked for)
         var found = False
@@ -742,7 +714,8 @@ def verify_select(names: List[String], prefix: String, quick: Bool, units: List[
     `units` (lane verify-parts, 2026-12-09: `--units`): of those, the lanes whose table is one of these units'
     (answered from the index alone: no lane is built, no unit is asked); an unknown unit is refused in words, and lanes
     or a profile none of whose lanes is in those units are refused in words (units alone may hold no lane: none run)."""
-    var all = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
+    var all = verify_index_names()
+    var estimator_lanes = verify_index_estimator_lanes()  # lane w591: once per selection
     var picked = List[Int]()
     if len(names) > 0:
         for i in range(len(names)):  # small-loop(the names asked for): each refused in words when unknown
@@ -786,7 +759,7 @@ def verify_select(names: List[String], prefix: String, quick: Bool, units: List[
     for i in range(len(picked)):  # small-loop(the selected lanes)
         var k = picked[i]
         var word = String("")
-        if k < VERIFY_ESTIMATOR_LANES:
+        if k < estimator_lanes:
             word = String("estimator family ") + String(verify_lane_family(k))
         else:
             var path = all[k] if k < len(all) else String("")
@@ -873,7 +846,7 @@ def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> In
     var answers = List[Int]()  # 2026-12-14: each lane's VERIFY_ANSWER_* and its words
     var answer_texts = List[String]()
     var recorded = False
-    var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
+    var names = verify_index_names()
     for k in range(len(outcomes)):  # small-loop(the report's rows: one a lane)
         activities.append(outcomes[k].activity.copy())
         if outcomes[k].activity.byte_length() > 0:
@@ -925,10 +898,13 @@ def verify_coverage_report() raises -> Int:
                         a name tools/ops/verify_coverage_exempt.tsv lists with its reason
       covered_by TEXT   those lanes' names, joined by ", " ("" none)
     Read from the generated table (tools/ops/gen_verify_table.py writes each row and its reason)."""
-    var names = _lines(VERIFY_COVERAGE_NAMES)
-    var whys = _lines(VERIFY_COVERAGE_WHY)
-    var flags = VERIFY_COVERAGE_FLAGS.as_bytes()  # the static table's bytes (no temporary to outlive)
-    var n = VERIFY_COVERAGE_COUNT
+    var names = _lines(verify_index_text("coverage_names"))
+    var whys = _lines(verify_index_text("coverage_why"))
+    var flags_text = verify_index_text("coverage_flags")
+    var flags = flags_text.as_bytes()  # (named again below: the bytes view reads `flags_text`)
+    var n = verify_index_number("coverage_count")
+    var lane_count = verify_index_lane_count()
+    var estimator_lanes = verify_index_estimator_lanes()
     if len(names) != n or len(whys) != n or len(flags) != 5 * n:
         raise Error("RuntimeError: " + _WORDS + "the coverage table is not " + String(n)
             + " rows (an internal error: the tables of this build disagree; please report it)")
@@ -943,6 +919,7 @@ def verify_coverage_report() raises -> Int:
         has_fixture.append(Int(flags[5 * k + 2]) - 48)
         has_digest.append(Int(flags[5 * k + 3]) - 48)
         has_reference.append(Int(flags[5 * k + 4]) - 48)
+    _ = flags_text.byte_length()  # the bytes view above reads it
     for k in range(n):  # small-loop(the listing's rows): "-" marks a row with a lane (no reason)
         if whys[k] == "-":
             whys[k] = String("")
@@ -958,8 +935,8 @@ def verify_coverage_report() raises -> Int:
     var lanes = List[Int](length=n, fill=0)
     var unlisted = 0
     var lane_names = verify_lane_names()
-    for lane in range(VERIFY_LANE_COUNT):  # small-loop(the verify's lanes, once per listing)
-        var kind_word = String(VERIFY_KIND_ESTIMATOR if lane < VERIFY_ESTIMATOR_LANES else VERIFY_KIND_FUNCTION) + ":"
+    for lane in range(lane_count):  # small-loop(the verify's lanes, once per listing)
+        var kind_word = String(VERIFY_KIND_ESTIMATOR if lane < estimator_lanes else VERIFY_KIND_FUNCTION) + ":"
         var name = lane_names[lane].copy()
         var found = -1
         while True:  # small-loop(the dotted prefixes of one lane name)
@@ -979,7 +956,7 @@ def verify_coverage_report() raises -> Int:
     # lane's source read by tools/ops/gen_verify_table.py: its own name, its makes, calls, named constructors and the
     # states they answer; a lane expecting a refusal never counts). Once per listing: one split of the table, the lane
     # names split once above
-    var by = _lines(VERIFY_COVERAGE_BY)
+    var by = _lines(verify_index_text("coverage_by"))
     if len(by) != n:
         raise Error("RuntimeError: " + _WORDS + "the coverage table's executing lanes are not " + String(n)
             + " rows (an internal error: the tables of this build disagree; please report it)")
@@ -992,9 +969,9 @@ def verify_coverage_report() raises -> Int:
             var parts = row.split(",")
             for p in range(len(parts)):  # small-loop(the lanes that execute one row)
                 var which = atol(String(parts[p]))
-                if which < 0 or which >= VERIFY_LANE_COUNT:
+                if which < 0 or which >= lane_count:
                     raise Error("RuntimeError: " + _WORDS + "the coverage row " + names[k] + " names lane "
-                        + String(which) + " of " + String(VERIFY_LANE_COUNT) + " (an internal error: the tables of this build disagree; please report it)")
+                        + String(which) + " of " + String(lane_count) + " (an internal error: the tables of this build disagree; please report it)")
                 if p > 0:
                     text += ", "
                 text += lane_names[which]
