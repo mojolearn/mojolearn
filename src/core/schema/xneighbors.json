@@ -502,6 +502,30 @@
       ]
     },
     {
+      "name": "KernelCenterer", "sklearn_tags": {"input_tags.pairwise": true},
+      "kind": 3,
+      "role": "transformer",
+      "doc": "Center a kernel matrix (scikit-learn's KernelCenterer): fit on the n x n kernel K of the training rows; transform centers a kernel K(X, training rows) as if the rows had been centered in the kernel's feature space. The centering KernelPCA applies to its kernel.",
+      "note": "lane w550-a1 (2026-12-22; w523 task A1, sklearn/preprocessing/_data.py KernelCenterer): kind 3's thirteen-word form (cluster/xneighbors_member.mojo `_kc_fit` / `_kc_transform`, NEW word 12 = 1): KernelPCA with a precomputed kernel, stopped before the eigensolve. ONE BODY: x_decomp/kpca_native_plan.mojo `kpca_fit_means` and `kpca_center_query`, the centering KernelPCA's fit and transform run (the x_neighbors ops colsum, rowsum, scale_div and kpca_center, host and device).",
+      "signature": ["*", "device"],
+      "words": 13,
+      "fixed": {"0": 3.0, "1": -1.0, "2": -1.0, "3": 0.0, "4": 0.0, "5": 0.0, "6": 0.0, "7": 3.0, "8": 1.0, "9": 0.0, "10": 0.0, "11": 1.0, "12": 1.0},
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the transformer runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "doc": "Fit on the kernel matrix K (X, of shape (n_samples, n_samples)): K_fit_rows_, the mean of each column, and K_fit_all_, their mean. A matrix that is not square raises ValueError. Returns the estimator."},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "doc": "Center the kernel K (X, of shape (n_queries, n_samples)): K - K_fit_rows_ - (each row's mean over the n_samples columns) + K_fit_all_, float32 of K's shape.", "python_positional": ["copy"], "params": [{"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array and never changes K."}]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: kernelcenterer0, kernelcenterer1, ... (the class name in lower case and the column number), one per training row. Raises before fit.", "op": "NAMES", "inputs": [], "python_positional": ["input_features"], "names": {"attribute": "K_fit_rows_", "axis": 0, "ignores_input": true}, "note": "lane w550-a1: scikit-learn's ClassNamePrefixFeaturesOutMixin (_n_features_out = n_features_in_), the core's PREFIXED rule over K_fit_rows_.shape[0]", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Accepted for scikit-learn compatibility; not used."}]}
+      ],
+      "attributes": [
+        {"name": "K_fit_rows_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F32", "note": "lane w550-a1: KPCA_BLOCK_COLUMNS, read by transform", "doc": "The mean of each column of the fitted kernel K."},
+        {"name": "K_fit_all_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F32", "note": "lane w550-a1: KPCA_BLOCK_TOTAL, read by transform", "doc": "The mean of the fitted kernel K (the mean of K_fit_rows_)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns of the kernel seen at fit (its number of rows)."}
+      ]
+    },
+    {
       "name": "PolynomialCountSketch",
       "sparse": {"rule": "densify"},
       "kind": 4,

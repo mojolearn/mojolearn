@@ -490,6 +490,68 @@
       ]
     },
     {
+      "name": "MissingIndicator", "sklearn_tags": {"input_tags.allow_nan": true},
+      "kind": 7,
+      "role": "transformer",
+      "doc": "Binary indicators of missing values (scikit-learn's MissingIndicator): transform marks each entry of the chosen columns 1.0 where it is missing and 0.0 elsewhere, as a dense float32 array (scikit-learn answers bool; float32 is the dtype every Mojolearn transformer answers, so the indicator joins the other columns of a FeatureUnion or ColumnTransformer as they are). The indicator SimpleImputer(add_indicator=True) appends is this one.",
+      "note": "lane w550-a1 (2026-12-22; w523 task A1, sklearn/impute/_base.py MissingIndicator): kind 7's thirteen-word form (x_prep/prep_member.mojo PREP_MISSING_PARAM_COUNT): SimpleImputer's ten words, then features, error_on_new and the sparse word. ONE BODY: the indicator is x_prep/prep_encode_imputer_run.mojo `imp_mask_stage` (IMP_OP_NAN_MASK), the stage of SimpleImputer's add_indicator columns; the fit's counts are the first stages of the imputer's fit (`enc_mark_missing`, `enc_col_stats`). The output is float32 0.0 / 1.0 (the family's dtype; scikit-learn answers bool). WHY NOT BOOL (audit w550-a1a): the library's bool answers (SelectorMixin.get_support, `\"dtype\": \"U8\", \"text\": \"bool\"`) are RESULT outputs read from a fitted export block; a TRANSFORM's dst form (tools/ops/gen_member_schema.py OUTPUT_DTYPES) has no U8 / bool dtype, and that dst form is what Pipeline, FeatureUnion and ColumnTransformer chain (an hstack with float32 columns). sparse=True: x_prep/prep_member.mojo `_missing_sparse_text` says why it is refused.",
+      "signature": ["*", "missing_values", "features", "sparse", "error_on_new", "device"],
+      "words": 13,
+      "fixed": {"0": 7.0, "1": 0.0, "4": 0.0, "5": 0.0, "6": 0.0, "7": 0.0, "8": 1.0, "9": 1.0},
+      "route_words": {"5": "blocked column statistics: x_prep_idn_fam & IDN_STATS_BLOCKED on the identical image", "9": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the transformer runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "missing_values", "type": "union", "default": null,
+          "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 1, "3": "value"}}],
+          "note": "SimpleImputer's reading: None (and the default NaN, the JSON null) marks NaN entries (word 2 = 0); a number marks itself (1, the value in word 3)",
+          "default_python": "float('nan')",
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "stage": "fit_xy", "value": "float|None",
+          "doc": "The value that marks a missing entry (NaN by default)."
+        },
+        {
+          "name": "features", "type": "enum", "default": "missing-only", "pack": {"word": 10},
+          "spellings": {"missing-only": 1, "all": 2},
+          "enum_text": "ValueError: The 'features' parameter of MissingIndicator must be a str among {'all', 'missing-only'}. Got {repr} instead.",
+          "kind_texts": ["ValueError: The 'features' parameter of MissingIndicator must be a str among {'all', 'missing-only'}. Got {repr} instead.", "ValueError: The 'features' parameter of MissingIndicator must be a str among {'all', 'missing-only'}. Got {repr} instead.", "ValueError: The 'features' parameter of MissingIndicator must be a str among {'all', 'missing-only'}. Got {repr} instead.", "", "ValueError: The 'features' parameter of MissingIndicator must be a str among {'all', 'missing-only'}. Got None instead."],
+          "stage": "fit", "value": "str",
+          "doc": "'missing-only' (the default) indicates the columns that had a missing value in fit; 'all' indicates every column."
+        },
+        {
+          "name": "sparse", "type": "union", "default": "auto",
+          "forms": [{"accept": "spelling", "spellings": {"auto": 0}, "enum_text": "ValueError: The 'sparse' parameter of MissingIndicator must be an instance of 'bool' or a str among {'auto'}. Got {repr} instead.", "words": {"12": 0}}, {"accept": "bool", "words": {"12": "value"}}],
+          "kind_texts": ["ValueError: The 'sparse' parameter of MissingIndicator must be an instance of 'bool' or a str among {'auto'}. Got {repr} instead.", "ValueError: The 'sparse' parameter of MissingIndicator must be an instance of 'bool' or a str among {'auto'}. Got {repr} instead.", "", "", "ValueError: The 'sparse' parameter of MissingIndicator must be an instance of 'bool' or a str among {'auto'}. Got None instead."],
+          "note": "word 12: 0 for 'auto' and False (a dense X gives a dense indicator), 1 for True, which the member refuses at fit (no sparse return)",
+          "stage": "fit", "value": "bool|str",
+          "doc": "'auto' (the default) and False return a dense array; True, a sparse matrix in scikit-learn, raises NotImplementedError: the indicator is returned dense."
+        },
+        {
+          "name": "error_on_new", "type": "truthy", "default": true, "pack": {"word": 11},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "With features='missing-only', transform raises ValueError when a column with no missing value in fit has one in X."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,m]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,m]"},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str: missingindicator_<name> for each column of features_, <name> the input feature name (or x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "keep_indicator", "attribute": "features_"}, "note": "lane w550-a1: scikit-learn's prefix_name rule (class name in lower case, then the feature name): SimpleImputer's rule with no kept column (core/member_names_rules.mojo NAMES_KIND_KEEP_INDICATOR: EXTRA empty, ANCHOR features_)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+      ],
+      "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "features_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "positions": true, "note": "lane w550-a1: PREP_BLOCK_ANCHOR, the indicator columns transform reads", "doc": "The columns transform indicates: those with a missing value in fit ('missing-only'), or every column ('all')."}
+      ]
+    },
+    {
       "name": "KBinsDiscretizer",
       "kind": 8,
       "role": "transformer",
@@ -1046,6 +1108,96 @@
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+      ]
+    },
+    {
+      "name": "FunctionTransformer", "sklearn_tags": {"requires_fit": false},
+      "kind": 13,
+      "role": "transformer",
+      "doc": "Apply one of Mojolearn's element functions to every value of X (scikit-learn's FunctionTransformer). func and inverse_func name the function, for example FunctionTransformer(func='log1p', inverse_func='expm1'); None is the identity. The functions are those of mojolearn.special that take one argument, the Session's one-argument element operations and NumPy's square, absolute and rint; transform gives the same float32 values as that function on the same float32 array. kw_args and inv_kw_args pass the function's own numeric parameters (alpha for leaky_relu and elu, alpha and beta for hard_sigmoid, min and max for clip, exponent for pow_scalar). A Python callable is not taken: pass the function's name. The output is always a dense float32 array.",
+      "note": "lane w550-a1 (2026-12-22; w523 task A1, sklearn/preprocessing/_function_transformer.py); audit w550-a1a: kind 13's third operation (x_prep/prep_member.mojo PREP_SC_FUNC), twelve words [13, 2, func's word, inverse_func's word, the R3 work region, check_inverse, kw_args' key bits and two float words, inv_kw_args' three]. ONE BODY per function (x_prep/sc_prep.mojo THE NAMED FUNCTIONS): a special function's element is core/special_values.mojo sp_value_f32 (log_ndtr: core/special_tails_eval.mojo tails_eval), a Session operation's is the tape's (autograd/import_ops.mojo imp_unary_value, autograd/ops.mojo _unary), square is x * x. ONE TABLE of names: func's spellings are mojolearn.special's functions of one argument (`spellings_of`: the generator refuses any drift from core/schema/functions/special*.json) plus the Session's and NumPy's. A callable is refused before it is called, in words naming the alternative (the decisions file: the NAME of one of our functions; no callable_by_name mark, so a user's own function that happens to be called log1p is refused, never taken for ours).",
+      "signature": ["func", "inverse_func", "*", "validate", "accept_sparse", "check_inverse", "feature_names_out", "kw_args", "inv_kw_args", "device"],
+      "words": 12,
+      "fixed": {"0": 13.0, "1": 2.0, "4": 1.0},
+      "route_words": {"4": "R3 work region: xprep_r3(\"work\")"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the transformer runs: ``'cpu'``, a GPU, or None for the default device."
+        },
+        {
+          "name": "func", "type": "enum", "default": null, "pack": {"word": 2},
+          "spellings": {"erf": 1, "erfc": 2, "ndtr": 3, "ndtri": 4, "gammaln": 5, "digamma": 6, "psi": 6, "expit": 7, "logit": 8, "log_expit": 9, "log1p": 10, "expm1": 11, "entr": 14, "softplus": 16, "i0": 17, "gelu": 34, "silu": 37, "leaky_relu": 38, "elu": 39, "hard_sigmoid": 40, "hard_swish": 41, "clip": 42, "abs": 43, "absolute": 43, "floor": 44, "ceil": 45, "round": 46, "rint": 46, "sin": 47, "cos": 48, "sign": 49, "reciprocal": 50, "logical_not": 51, "pow_scalar": 52, "relu": 64, "sigmoid": 65, "tanh": 66, "exp": 67, "log": 68, "sqrt": 69, "square": 80, "log_ndtr": 81},
+          "spellings_of": {"functions": "special", "also": ["relu", "sigmoid", "tanh", "exp", "log", "sqrt", "gelu", "silu", "leaky_relu", "elu", "hard_sigmoid", "hard_swish", "clip", "abs", "floor", "ceil", "round", "sin", "cos", "sign", "reciprocal", "logical_not", "pow_scalar", "square", "absolute", "rint"], "except": ["xlogy", "xlog1py", "rel_entr", "zeta", "polygamma", "betainc", "betaincc", "betaincinv", "betainccinv", "gammainc", "gammaincc", "gammaincinv", "gammainccinv", "stdtr", "stdtrit", "chdtr", "chdtrc", "chdtri", "fdtr", "fdtrc", "fdtri", "gdtr", "gdtrc", "logsumexp", "softmax", "log_softmax"]},
+          "enum_text": "ValueError: FunctionTransformer func={repr} is not one of Mojolearn's element functions; pass None or one of 'erf', 'erfc', 'ndtr', 'ndtri', 'log_ndtr', 'gammaln', 'digamma', 'psi', 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'gelu', 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'floor', 'ceil', 'round', 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar', 'square', 'absolute', 'rint'",
+          "kind_texts": ["TypeError: FunctionTransformer func must be None or the name of one of Mojolearn's element functions (the one-argument functions of mojolearn.special, the Session's one-argument element operations, and NumPy's square, absolute and rint); a Python callable is never called: pass the function's name", "TypeError: FunctionTransformer func must be None or the name of one of Mojolearn's element functions (the one-argument functions of mojolearn.special, the Session's one-argument element operations, and NumPy's square, absolute and rint); a Python callable is never called: pass the function's name", "TypeError: FunctionTransformer func must be None or the name of one of Mojolearn's element functions (the one-argument functions of mojolearn.special, the Session's one-argument element operations, and NumPy's square, absolute and rint); a Python callable is never called: pass the function's name", "", ""],
+          "note": "None packs 0, the identity (scikit-learn's func=None); every word is one of x_prep/sc_prep.mojo THE NAMED FUNCTIONS (the member checks it at construction: ft_code_known): a one-argument special code (core/special_values.mojo SP_*), 32 + an import unary kind (autograd/import_ops.mojo IMP_*), 64 + a tape unary op (autograd/ops.mojo RELU ..), 80 square, 81 log_ndtr. erf and softplus name mojolearn.special's (the Session's own erf and softplus are other bodies of the same functions); sigmoid is the Session's, expit special's. ONE TABLE: spellings_of ties the special names to core/schema/functions/special*.json (the two- and three-argument ones excepted).",
+          "stage": "fit", "value": "str|None",
+          "doc": "The name of the function transform applies to every value. The one-argument functions of mojolearn.special: 'erf', 'erfc', 'ndtr', 'ndtri', 'log_ndtr', 'gammaln', 'digamma' (or 'psi'), 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0'; the Session's one-argument element operations: 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'gelu' (exact), 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'floor', 'ceil', 'round' (half to even), 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar'; and NumPy's 'square', 'absolute' and 'rint'. None is the identity. scikit-learn takes a callable here; Mojolearn takes the function's name and refuses a callable."
+        },
+        {
+          "name": "inverse_func", "type": "enum", "default": null, "pack": {"word": 3},
+          "spellings": {"erf": 1, "erfc": 2, "ndtr": 3, "ndtri": 4, "gammaln": 5, "digamma": 6, "psi": 6, "expit": 7, "logit": 8, "log_expit": 9, "log1p": 10, "expm1": 11, "entr": 14, "softplus": 16, "i0": 17, "gelu": 34, "silu": 37, "leaky_relu": 38, "elu": 39, "hard_sigmoid": 40, "hard_swish": 41, "clip": 42, "abs": 43, "absolute": 43, "floor": 44, "ceil": 45, "round": 46, "rint": 46, "sin": 47, "cos": 48, "sign": 49, "reciprocal": 50, "logical_not": 51, "pow_scalar": 52, "relu": 64, "sigmoid": 65, "tanh": 66, "exp": 67, "log": 68, "sqrt": 69, "square": 80, "log_ndtr": 81},
+          "spellings_of": {"functions": "special", "also": ["relu", "sigmoid", "tanh", "exp", "log", "sqrt", "gelu", "silu", "leaky_relu", "elu", "hard_sigmoid", "hard_swish", "clip", "abs", "floor", "ceil", "round", "sin", "cos", "sign", "reciprocal", "logical_not", "pow_scalar", "square", "absolute", "rint"], "except": ["xlogy", "xlog1py", "rel_entr", "zeta", "polygamma", "betainc", "betaincc", "betaincinv", "betainccinv", "gammainc", "gammaincc", "gammaincinv", "gammainccinv", "stdtr", "stdtrit", "chdtr", "chdtrc", "chdtri", "fdtr", "fdtrc", "fdtri", "gdtr", "gdtrc", "logsumexp", "softmax", "log_softmax"]},
+          "enum_text": "ValueError: FunctionTransformer inverse_func={repr} is not one of Mojolearn's element functions; pass None or one of 'erf', 'erfc', 'ndtr', 'ndtri', 'log_ndtr', 'gammaln', 'digamma', 'psi', 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'gelu', 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'floor', 'ceil', 'round', 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar', 'square', 'absolute', 'rint'",
+          "kind_texts": ["TypeError: FunctionTransformer inverse_func must be None or the name of one of Mojolearn's element functions (the one-argument functions of mojolearn.special, the Session's one-argument element operations, and NumPy's square, absolute and rint); a Python callable is never called: pass the function's name", "TypeError: FunctionTransformer inverse_func must be None or the name of one of Mojolearn's element functions (the one-argument functions of mojolearn.special, the Session's one-argument element operations, and NumPy's square, absolute and rint); a Python callable is never called: pass the function's name", "TypeError: FunctionTransformer inverse_func must be None or the name of one of Mojolearn's element functions (the one-argument functions of mojolearn.special, the Session's one-argument element operations, and NumPy's square, absolute and rint); a Python callable is never called: pass the function's name", "", ""],
+          "stage": "fit", "value": "str|None",
+          "doc": "The name of the function inverse_transform applies, from the same list as func; None is the identity. A callable is refused, as for func."
+        },
+        {
+          "name": "validate", "type": "ignored", "default": false,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility. X is always checked and converted to a float32 array, as scikit-learn does with validate=True."
+        },
+        {
+          "name": "accept_sparse", "type": "ignored", "default": false,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility. X must be dense: a sparse matrix is refused with TypeError (convert it with X.toarray()). The functions are applied to every value of a dense array; several are not zero at zero (expit, erfc, ndtr, i0, exp, cos), so applying one to a sparse matrix's stored values alone would not give the answer."
+        },
+        {
+          "name": "check_inverse", "type": "truthy", "default": true, "pack": {"word": 5},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "When both func and inverse_func are given, fit checks that inverse_func(func(X)) is close to X (numpy's allclose with rtol 1e-7 and atol 1e-9, in float32) on every max(1, n_samples // 100)-th row, and warns (UserWarning) when it is not. It never raises."
+        },
+        {
+          "name": "feature_names_out", "type": "enum", "default": null, "spellings": {"one-to-one": 1},
+          "enum_text": "ValueError: The 'feature_names_out' parameter of FunctionTransformer must be a callable, a str among {'one-to-one'} or None. Got {repr} instead.",
+          "kind_texts": ["TypeError: FunctionTransformer feature_names_out must be None or 'one-to-one'; a Python callable is never called", "TypeError: FunctionTransformer feature_names_out must be None or 'one-to-one'; a Python callable is never called", "TypeError: FunctionTransformer feature_names_out must be None or 'one-to-one'; a Python callable is never called", "", ""],
+          "note": "no pack word: it decides only whether get_feature_names_out exists (that method's available_when)",
+          "stage": "fit", "value": "str|None",
+          "doc": "'one-to-one' gives the transformer get_feature_names_out, which returns the input feature names; None (the default) leaves the method out, as in scikit-learn. A callable is refused."
+        },
+        {
+          "name": "kw_args", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo func_kw_args_hook", "default": null, "pack": {"word": 6},
+          "kind_texts": ["", "", "", "", "", "", "", ""],
+          "note": "audit w550-a1a: words 6 .. 8 (the key bits, alpha / min / exponent, beta / max); the member checks each key against func at construction (x_prep/prep_member.mojo, ft_keys_taken / ft_words)",
+          "stage": "fit", "value": "dict|None",
+          "doc": "The numeric parameters of func, by name: {'alpha': a} for 'leaky_relu' (default 0.01) and 'elu' (default 1.0), {'alpha': a, 'beta': b} for 'hard_sigmoid' (defaults 0.2 and 0.5), {'min': lo, 'max': hi} for 'clip' (each bound optional), {'exponent': p} for 'pow_scalar' (required). Any other key, or a key func does not take, raises TypeError. None or an empty dict passes none."
+        },
+        {
+          "name": "inv_kw_args", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo func_kw_args_hook", "default": null, "pack": {"word": 9},
+          "kind_texts": ["", "", "", "", "", "", "", ""],
+          "note": "audit w550-a1a: words 9 .. 11, as kw_args' for inverse_func",
+          "stage": "fit", "value": "dict|None",
+          "doc": "The numeric parameters of inverse_func, by name, as kw_args gives func's."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "doc": "The input feature names (or x0, x1, ... when the fit saw no names), as an array of str: the names of the columns `transform` returns, one to one. Exists only with feature_names_out='one-to-one'. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "available_when": {"param": "feature_names_out", "in": ["one-to-one"]}, "available_text": "AttributeError: This 'FunctionTransformer' has no attribute 'get_feature_names_out'", "note": "lane w550-a1: scikit-learn's `@available_if(lambda self: self.feature_names_out is not None)`; 'one-to-one' returns the input names (core/member_names_rules.mojo, the one-to-one rule)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
+      ],
+      "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },

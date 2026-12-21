@@ -448,3 +448,59 @@ def rowtotal_columns_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     words.append(Float64(count))
     for k in range(count):  # small-loop(the given columns, once per pack: feature metadata)
         words.append(Float64(Int(value.exact[k])))
+
+
+def func_kw_args_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                      validate: Bool) raises:
+    """FunctionTransformer `kw_args` / `inv_kw_args` (audit w550-a1a; scikit-learn passes them as func(X, **kw_args)):
+    a dict of numbers keyed by the Session methods' float parameter names. Three words from the pack word w: [w] the
+    key bits (x_prep/sc_prep.mojo FT_KEY_*: alpha 1, beta 2, min 4, max 8, exponent 16), [w + 1] alpha / min / exponent,
+    [w + 2] beta / max. None and an empty dict (falsy, as scikit-learn reads them) pack nothing (bits 0). Whether the
+    chosen function takes each key, and its defaults, are the member's (x_prep/prep_member.mojo, `ft_words`): this hook
+    reads no function name. Once per construction, over a handful of keys."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    if value.kind == SCHEMA_VALUE_NONE:
+        return
+    var name = p.name.copy()
+    if value.kind != SCHEMA_VALUE_DICT:
+        _ = schema_hook_refuse(validate, "TypeError: The '" + name + "' parameter of FunctionTransformer must be an "
+                               + "instance of 'dict' or None.")
+        return
+    var count = len(value.keys)
+    if count == 0 and len(value.numbers) > 0:
+        _ = schema_hook_refuse(validate, "TypeError: FunctionTransformer " + name + ": keywords must be strings")
+        return
+    if len(value.numbers) != count:
+        _ = schema_hook_refuse(validate, "TypeError: FunctionTransformer " + name + " holds numbers only: the element "
+                               + "functions' parameters alpha, beta, min, max and exponent are numbers")
+        return
+    var bits = 0
+    var first = 0.0
+    var second = 0.0
+    for k in range(count):  # small-loop(the dict's keys: a handful)
+        ref key = value.keys[k]
+        var x = value.numbers[k]
+        if key == "alpha":
+            bits |= 1
+            first = x
+        elif key == "min":
+            bits |= 4
+            first = x
+        elif key == "exponent":
+            bits |= 16
+            first = x
+        elif key == "beta":
+            bits |= 2
+            second = x
+        elif key == "max":
+            bits |= 8
+            second = x
+        else:
+            _ = schema_hook_refuse(validate, "TypeError: FunctionTransformer " + name + " got an unexpected keyword "
+                                   + schema_repr_text(key) + ": the element functions take alpha, beta, min, max or "
+                                   + "exponent")
+            return
+    schema_word_put(words, p.index, Float64(bits))
+    schema_word_put(words, p.index + 1, first)
+    schema_word_put(words, p.index + 2, second)

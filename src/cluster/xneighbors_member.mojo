@@ -344,6 +344,7 @@ from neighbors.label_propagation_run import LpFitRequest, LpQueryRequest, lp_fit
 from x_decomp.kpca_native_plan import (
     KPCA_PRECOMPUTED, KPCAKernelOptions, KPCAFitRoute, KPCAEigenRoom, KPCADenseFit, KPCAFitPrepareRequest, KPCAAlphaRequest,
     KPCAQueryRequest, KPCACenteredQuery, KPCANeighborDriver,
+    kpca_fit_means, kpca_center_query,  # lane w550-a1: KernelCenterer
 )
 from svm.svc_ocsvm_native_run import (
     OC_SOLVE_RESIDENT, OC_SOLVE_GRAM, OC_QUERY_FUSED_LABELS, OC_QUERY_KERNEL_PRODUCT, OC_QUERY_GRAM_KERNEL,
@@ -477,6 +478,10 @@ comptime KP_BLOCK_TRANSFORMED = KPCA_BLOCK_TRANSFORMED
 comptime _KP_BLOCKS = 6
 #: a state with fit_inverse_transform=True also holds dual_coef_ and X_transformed_fit_ (`_kp_blocks`)
 comptime _KP_BLOCKS_INVERSE = 8
+#: KernelCenterer (lane w550-a1): kind 3's NEW words with a thirteenth (1); its two fitted blocks by index are
+#: K_fit_rows_ (KP_BLOCK_COLUMNS, 1 x n) and K_fit_all_ (KP_BLOCK_TOTAL, 1 x 1)
+comptime _KC_WORDS = 13
+comptime _KC_BLOCKS = 2
 #: the KernelPCA kernel codes (the `kpca_kernels` table: linear 0, poly 1, rbf 2, sigmoid 3, laplacian 4, cosine 5,
 #: chi2 6, additive_chi2 7) as the kernel methods provider's (kernel_methods/km_door_run.mojo: precomputed is its 4,
 #: so laplacian .. additive_chi2 are 5 .. 8)
@@ -658,6 +663,9 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var kp_dual: List[Float32]
     var kp_transformed: List[Float32]
     var kp_info: Int
+    # KernelCenterer (lane w550-a1): kind 3's thirteen-word form, NEW word [12] 1: the centering alone (fit: the
+    # kernel's column means and their mean, no eigensolve, no rows kept; transform: the centered kernel)
+    var kp_center: Bool
     # PolynomialCountSketch words (kind 4) and its two hash tables.
     var pc_degree: Int
     var pc_components: Int
@@ -877,6 +885,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.kp_dual = List[Float32]()
         self.kp_transformed = List[Float32]()
         self.kp_info = 0
+        self.kp_center = False
         self.pc_degree = 2
         self.pc_components = 100
         self.pc_gamma = 1.0
@@ -1003,7 +1012,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V4 (wave 7 round 3, lane R3-NEI): `sc_scratch` removed (SkewedChi2Sampler's log scratch is per call).
 # V7 (w520-s2): `oc_coef`, `oc_shape` (OneClassSVM's coef_ and shape_fit_) and `lof_csr_*` (LocalOutlierFactor's
 # kneighbors_graph RESULT).
-comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV7", 7, "XNeighbors", _CHUNK, _INDEX_SPAN]
+# V8 (w550-a1): `kp_center` (KernelCenterer, kind 3's centering-only form).
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV8", 8, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1053,6 +1063,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         state.kp_remove_zero = words[9] != 0.0
         state.kp_inverse = words[10] != 0.0
         state.kp_ridge = words[11]
+        state.kp_center = count == _KC_WORDS and words[12] != 0.0  # lane w550-a1: KernelCenterer
     elif state.kind == XNEIGHBORS_KIND_PCS:
         # THE SCHEMA'S SIX WORDS (core/schema/xneighbors.json PolynomialCountSketch: [kind, gamma, degree, coef0,
         # n_components, random_state's int64 bits (None: 0)]). lane fix-classical (smoke 2afcec3334: "degree and
@@ -1214,7 +1225,7 @@ def _name(slot: _SlotPtr) -> String:
     if slot[].kind == XNEIGHBORS_KIND_OCSVM:
         return String("OneClassSVM")
     if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:
-        return String("KernelPCA")
+        return String("KernelCenterer") if slot[].kp_center else String("KernelPCA")
     if slot[].kind == XNEIGHBORS_KIND_PCS:
         return String("PolynomialCountSketch")
     if slot[].kind == XNEIGHBORS_KIND_ACHI2:
@@ -1574,8 +1585,9 @@ def _lp_kind(kind: Int) -> Bool:
 def _kp_folds(slot: _SlotPtr) -> Bool:
     """False only for a KernelPCA state with fit_inverse_transform=True (lane w7-core): its pre-image fit reads X's host
     words as KernelRidge's targets, which a device fold's rows are not, so it takes no device fold (MEMBER_CAN_ROW_INDEX
-    clear: the caller gathers the fold's host rows, as for every kind outside `_rows_fold_kind`). One compare."""
-    return slot[].kind != XNEIGHBORS_KIND_KERNEL_PCA or not slot[].kp_inverse
+    clear: the caller gathers the fold's host rows, as for every kind outside `_rows_fold_kind`). One compare. A
+    KernelCenterer (lane w550-a1) keeps no rows either: the caller gathers a fold's host rows for it too."""
+    return slot[].kind != XNEIGHBORS_KIND_KERNEL_PCA or not (slot[].kp_inverse or slot[].kp_center)
 
 
 def _rows_kept(kind: Int) -> Bool:
@@ -2315,11 +2327,77 @@ def _kp_neighbor(call: _CallPtr) -> KPCANeighborDriver:
     return KPCANeighborDriver(XnDriver(call[].route.entry.call))
 
 
+# ------------------------------------------------------------ KernelCenterer (lane w550-a1)
+
+
+def _kc_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """`KernelCenterer.fit` (scikit-learn 1.9.1 sklearn/preprocessing/_data.py): a square kernel K (n x n), its column
+    means K_fit_rows_ and their mean K_fit_all_ (`kpca_fit_means`, the body of KernelPCA's fit centering, on the route's
+    x_neighbors ops and reduction). No eigensolve, no rows kept. fit_transform: then `_kc_transform` of the same K
+    (scikit-learn's TransformerMixin: fit(K).transform(K), whose row means are K's own)."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member fits no sample_weight")
+    var transformed = call[].fit_output == MEMBER_OP_TRANSFORM
+    if call[].fit_output != 0 and not transformed:
+        member_unsupported(estimator, call[].fit_output)
+    _dense(call[].x, MEMBER_F32, "K", estimator)
+    var rows = call[].x.rows
+    if rows != call[].x.cols:
+        raise Error("ValueError: Kernel matrix must be a square matrix. Input is a " + String(rows) + "x"
+            + String(call[].x.cols) + " matrix.")
+    if not call[].route.has_third:
+        raise Error("member ABI: a KernelCenterer member needs the route's reduction entry (third)")
+    slot[].fitted = False
+    slot[].kp_columns = List[Float32](length=max(rows, 1), fill=Float32(0.0))
+    slot[].kp_total = List[Float32](length=1, fill=Float32(0.0))
+    if rows > 0:
+        kpca_fit_means(_kp_neighbor(call), call[].route.third.call, call[].x.data, Int(slot[].kp_columns.unsafe_ptr()),
+            Int(slot[].kp_total.unsafe_ptr()), rows)
+    _rows_dev_free(slot)
+    slot[].fit_rows = List[Float32]()
+    slot[].rows_addr = 0
+    slot[].rows = rows
+    slot[].features = rows
+    slot[].kp_kept = rows
+    slot[].fitted = True
+    if transformed:
+        _kc_transform(slot, call)
+
+
+def _kc_transform(slot: _SlotPtr, call: _CallPtr) raises:
+    """`KernelCenterer.transform`: K (m x n_fit) centered as scikit-learn centers it, K - K_fit_rows_ - K_pred_cols +
+    K_fit_all_ with K_pred_cols the row sums over n_fit (`kpca_center_query`, the body of KernelPCA's centered query),
+    written straight into dst (no scratch copy)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: This KernelCenterer instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using this estimator.")
+    _whole(call, estimator)
+    _dense(call[].x, MEMBER_F32, "K", estimator)
+    var n = slot[].rows
+    if call[].x.cols != n:
+        raise Error("ValueError: X has " + String(call[].x.cols) + " features, but KernelCenterer is expecting "
+            + String(n) + " features as input.")
+    var rows = call[].x.rows
+    _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
+    if call[].dst.rows != rows or call[].dst.cols != n:
+        raise Error("ValueError: the transform buffer holds " + String(n) + " values per row of K")
+    if rows * n == 0:
+        return
+    kpca_center_query(_kp_neighbor(call), call[].x.data, Int(slot[].kp_columns.unsafe_ptr()),
+        Int(slot[].kp_total.unsafe_ptr()), call[].dst.data, rows, n)
+
+
 def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """`KernelPCA.fit` (bindings/kpca_native_door.mojo `kpca_fit`): the
     dense prepare (unless the resident route), the eigensolve, the kept
     eigenpairs, in the door's order. fit_transform: the door's unscaled
     alpha step into `dst`."""
+    if slot[].kp_center:
+        _kc_fit(slot, call)  # lane w550-a1: KernelCenterer, kind 3's thirteen-word form
+        return
     var estimator = _name(slot)
     _whole(call, estimator)
     if call[].weights.rows > 0:
@@ -2444,6 +2522,8 @@ def _kp_inverse(slot: _SlotPtr, call: _CallPtr) raises:
     call on a device column (a resident copy, as KernelRidge's member keeps one, is a later optimization of this new
     method, not a cost added to an existing path)."""
     var estimator = _name(slot)
+    if slot[].kp_center:
+        member_unsupported(estimator, MEMBER_OP_INVERSE_TRANSFORM)  # lane w550-a1: KernelCenterer has no inverse
     if not slot[].fitted:
         raise Error("NotFittedError: mojolearn: call fit before inverse_transform")
     if not slot[].kp_inverse:
@@ -2496,6 +2576,9 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
     kernel options of `call.params`, the door's query checks already made by
     the caller. KPCA_FIT_ALPHAS: fit_transform's unscaled alphas into `dst`
     (x_decomp/kpca_member_words.mojo)."""
+    if slot[].kp_center:
+        _kc_transform(slot, call)  # lane w550-a1: KernelCenterer
+        return
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: mojolearn: call fit before transform")
@@ -2587,12 +2670,28 @@ def _kp_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free (the borrowed rows are copied here)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this KernelPCA member is not fitted yet")
+        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
-        # THE LIFETIME RULE: the borrowed fit rows, once; no view is answered.
-        _lof_own_rows(slot, call, False)
+        # THE LIFETIME RULE: the borrowed fit rows, once; no view is answered (a KernelCenterer borrows none)
+        if not slot[].kp_center:
+            _lof_own_rows(slot, call, False)
         return
     var block = call[].block
+    if slot[].kp_center:
+        # KernelCenterer (lane w550-a1): K_fit_rows_ and K_fit_all_, by index 0 and 1 (no rows, no eigenpairs)
+        if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+            if block < 0 or block >= _KC_BLOCKS:
+                raise Error("member ABI: a KernelCenterer member has " + String(_KC_BLOCKS) + " fitted blocks")
+            block = KP_BLOCK_COLUMNS + block
+        if block == KP_BLOCK_COLUMNS:
+            call[].dst = MemberMatrix(Int(slot[].kp_columns.unsafe_ptr()), 1, slot[].rows)
+        elif block == KP_BLOCK_TOTAL:
+            call[].dst = MemberMatrix(Int(slot[].kp_total.unsafe_ptr()), 1, 1)
+        else:
+            raise Error("member ABI: a KernelCenterer member has no fitted block " + String(block))
+        call[].block = block
+        call[].out_cols = _KC_BLOCKS
+        return
     var blocks = _KP_BLOCKS_INVERSE if slot[].kp_inverse else _KP_BLOCKS
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= blocks:
@@ -2674,6 +2773,17 @@ def _kp_import(slot: _SlotPtr, call: _CallPtr) raises:
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a KernelPCA member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if slot[].kp_center:
+        # KernelCenterer (lane w550-a1): K_fit_rows_ gives n_fit; K_fit_all_ is one word
+        var n = len(slot[].kp_columns)
+        if n == 0 or len(slot[].kp_total) != 1:
+            raise Error("KernelCenterer: the fitted K_fit_rows_ and K_fit_all_ are needed (n_samples words and one)")
+        slot[].rows = n
+        slot[].features = n
+        slot[].kp_kept = n
+        slot[].rows_addr = 0
+        slot[].fitted = True
         return
     var rows = slot[].rows
     if (rows == 0 or len(slot[].fit_rows) != rows * slot[].features or len(slot[].kp_values) < slot[].kp_kept
@@ -4392,6 +4502,9 @@ def _capabilities(slot: _SlotPtr) -> Int:
     # copied them. Every other kind owns its fitted words.
     if slot[].kind == XNEIGHBORS_KIND_LOF:
         return (_LOF_NOVELTY if slot[].novelty else _LOF_OUTLIER) | MEMBER_BORROWS_FIT
+    if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA and slot[].kp_center:
+        # KernelCenterer (lane w550-a1): fit, transform, export, import; it keeps no rows, so it borrows nothing
+        return _TRANSFORMER
     if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA and slot[].kp_inverse:
         # fit_inverse_transform=True (lane w7-core): inverse_transform served; no fold of device rows (the pre-image
         # fit reads X's host words as its targets, so the caller gathers a fold's host rows: `_kp_folds`)
@@ -4442,10 +4555,14 @@ def _new(call: _CallPtr) raises:
         if words[5] != 0.0 and words[5] != 1.0 and words[5] != 2.0:
             raise Error("member ABI: unknown OneClassSVM gamma code")
     elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
-        if call[].param_count != 12:
+        if call[].param_count != 12 and call[].param_count != _KC_WORDS:
             raise Error("member ABI: a KernelPCA member takes twelve parameters (kind, kernel, n_components, "
                 + "auto solver, resident, gamma given, gamma, degree, coef0, remove_zero_eig, fit_inverse_transform, "
-                + "alpha)")
+                + "alpha), and a KernelCenterer member a thirteenth (1)")
+        if call[].param_count == _KC_WORDS and (words[12] != 1.0 or words[1] >= 0.0 or words[10] != 0.0):
+            # lane w550-a1: KernelCenterer is the centering of a precomputed kernel alone
+            raise Error("member ABI: a KernelCenterer member's words are a precomputed kernel (-1), no pre-image map "
+                + "and word 12 = 1")
     elif kind == XNEIGHBORS_KIND_PCS:
         if call[].param_count != 6:
             raise Error("member ABI: a PolynomialCountSketch member takes six parameters (kind, gamma, degree, "

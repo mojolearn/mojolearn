@@ -225,6 +225,15 @@ NOT_MEASURED = (
     ("mojolearn.preprocessing.label_binarize", "the function form of LabelBinarizer: it builds the class and calls its fit_transform (one body), "
      "timed by the class's lane"),
     ("mojolearn.preprocessing.add_dummy_feature", "prepends one constant column; a copy, no kernel to time"),
+    # lane w550-a1 (2026-12-22): scikit-learn's FunctionTransformer, MissingIndicator and KernelCenterer on bodies
+    # other lanes time (x_prep/sc_prep.mojo THE NAMED FUNCTIONS, prep_encode_imputer_run.mojo imp_mask_stage,
+    # x_decomp/kpca_native_plan.mojo kpca_fit_means / kpca_center_query)
+    ("mojolearn.FunctionTransformer", "one pass of a named element function over X (mojolearn.special's or the "
+     "Session's one body, memory-bound alone), timed inside the lanes of the families that use it"),
+    ("mojolearn.MissingIndicator", "SimpleImputer's add_indicator columns alone (the one indicator stage), timed by "
+     "the simple-imputer lane"),
+    ("mojolearn.KernelCenterer", "KernelPCA's centering of its kernel alone (kpca_fit_means / kpca_center_query), "
+     "timed inside the KernelPCA lanes"),
     ("mojolearn.device_plan_log", "reads and clears the placement record of earlier multi-device calls; no compute"),
     ("mojolearn.neighbors.kneighbors_graph", "the function form of the neighbors estimators' kneighbors_graph method "
      "(one body), timed by the kNN lanes"),
