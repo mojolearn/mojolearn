@@ -46,6 +46,16 @@
      {"method": "linear", "on": "$m", "values": [{"key": "units", "kind": "int", "integer": 2}]},
      {"method": "bind_params", "values": [{"key": "module", "ref": "$m"}],
       "refusal": {"contains": "has no parameters yet"}}
+   ]},
+  {"name": "w600_compile_class_weight_refused",
+   "fixture": "Lane w600 (S2): compile(loss='cross_entropy', weight=[1.0, 2.0]): torch's per-class weight is accepted by name and refused in the core's words (a compiled fit weights no class), never ignored; compile without it compiles.",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}]},
+     {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"},
+                                      {"key": "weight", "kind": "numbers", "tuple": [1.0, 2.0]}],
+      "refusal": {"contains": "does not weight its classes"}},
+     {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]}
    ]}
  ]
 }
