@@ -72,6 +72,8 @@ the packed components and FAMILY+4 .. +9 the statistics, then the scalars; no en
               ExponentialSmoothing +1 level_, +2 trend_, +3 season_ (ts_num x (n - seasonal_periods), series-major,
               made at their first EXPORT after a fit, as Python's lazy `__getattr__`), +4 sse_, +5 alpha_, +6 beta_,
               +7 gamma_ (ts_num x 1 float32), +8 n_iter_, +9 criterion_ (ts_num x 1 int32).
+  by name only, made at their first read after a fit (task T17, b6): GARCH +30 resid_, +31 std_resid_ (s x n);
+              ExponentialSmoothing +32 fittedvalues_, +33 resid_ (ts_num x n, series-major)
 
 THE STATE is OWNED here, in a process-wide store of fixed chunks (core/shared_slot.mojo), as the theta / ETS member's:
 a slot never moves; the store's lock covers only mint, free and the handle lookup. ONE STATE, ONE THREAD (the C
@@ -120,6 +122,10 @@ from tsa.xseq_forecast_x_run import (
     forecast_run_garch_simulate,
 )
 from tsa.tsa_hw_run import hw_component_gather
+# task T17: the one bodies of GARCH's residual and standardized residual (the fit's objective calls the same)
+from sequence.garch import garch_resid, garch_std_resid
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 # lane untangle-nn (2026-12-09): the series-split words, moved UNCHANGED to sequence/forecast_x_words.mojo (the
 # parallel drivers read them without this member); imported back here
 from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
@@ -145,6 +151,17 @@ comptime FX_QUERY_HW_SEASON = 5
 # model file `mojolearn-holtwinters-1`): EXPORT by name and IMPORT (lane lack-a3: the model file's save and load,
 # core/archive_member_forecast.mojo). Not a public attribute (level_ / trend_ / season_ are made from it).
 comptime FX_BLOCK_HW_COMPONENTS = MEMBER_BLOCK_FAMILY + 10
+# Task T17 (2026-12-22): the intermediate results made at their first read after a fit (by name only; their own range,
+# 30 .. 33, so no other block of this member shares a number): GARCH's resid_ / std_resid_ (arch's resid, std_resid)
+# and ExponentialSmoothing's fittedvalues_ / resid_ (statsmodels' HoltWintersResults fittedvalues / resid, underscored as this class's other fitted attributes are). Both pairs live in b6 (the
+# first result, then the second), made together at the first read of either (the `made` bit below) and dropped by the
+# next fit, import or load. A caller who never reads them pays nothing: nothing is computed, stored or downloaded.
+comptime FX_BLOCK_GARCH_RESID = MEMBER_BLOCK_FAMILY + 30
+comptime FX_BLOCK_GARCH_STD_RESID = MEMBER_BLOCK_FAMILY + 31
+comptime FX_BLOCK_HW_FITTEDVALUES = MEMBER_BLOCK_FAMILY + 32
+comptime FX_BLOCK_HW_RESID = MEMBER_BLOCK_FAMILY + 33
+# the `made` bit of the pair in b6 (ExponentialSmoothing's components use bits 1, 2, 4)
+comptime _MADE_PAIR = 8
 # The PREDICT query of GARCH (core/schema/forecast_x.json "simulate").
 comptime FX_QUERY_GARCH_SIMULATE = 1
 # XS_GARCH_SIMULATE's modes (sequence/garch_sim.mojo GSIM_MODE_SIMULATE / _FORECAST; named here so the member does
@@ -481,6 +498,9 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: 
     slot[].b4 = forecast^
     slot[].b5 = loglik^
     slot[].i64 = iterations^
+    # task T17: the previous fit's resid_ / std_resid_ go with it (made again at their next read)
+    slot[].b6 = List[Float32]()
+    slot[].made = 0
     slot[].width = h
     slot[].batch = batch
     slot[].n = n
@@ -599,6 +619,43 @@ def _garch_simulate(slot: _SlotP, call: _CallP) raises:
     forecast_run_garch_simulate(call[].route.entry, Int(slot[].b1.unsafe_ptr()), 0, 0, call[].dst.data, into, 0,
                                 _garch_sim_words(slot, sims, nobs, burn, _GSIM_SIMULATE, _option_seed(call, 3)))
     _ = len(volatility)  # written by the kernel through `into` above
+
+
+def _garch_resid_block(slot: _SlotP, which: Int) -> Int:
+    """GARCH's resid_ (which 0) or std_resid_ (which 1), series x observations float32 (task T17: arch's `resid` and
+    `std_resid`), made from the fitted series (y_), the mean of params_ (mu, column 0, with mean 'Constant'; 0 with
+    'Zero') and conditional_volatility_ at the first read of either after a fit, kept in b6 (resid_ then std_resid_)
+    until the next fit. The bodies are the fit's own (sequence/garch.mojo `garch_resid`, `garch_std_resid`); the state
+    is host words on every column, so every column gives the same bits. Returns the address of the asked one.
+    Cost: nothing for a caller who never reads them; one pass over series x observations at the first read, its
+    independent elements split across the host's workers."""
+    var b = slot[].batch
+    var n = slot[].n
+    var count = b * n
+    if (slot[].made & _MADE_PAIR) == 0:
+        var pair = List[Float32](length=2 * count, fill=0.0)
+        var width = len(slot[].b1) // b if b > 0 else 0
+        var has_mean = slot[].words[4] != 0.0
+        var dst = _F32P(unsafe_from_address=Int(pair.unsafe_ptr()))
+        var y = _F32P(unsafe_from_address=Int(slot[].series.unsafe_ptr()))
+        var vol = _F32P(unsafe_from_address=Int(slot[].b3.unsafe_ptr()))
+        var par = _F32P(unsafe_from_address=Int(slot[].b1.unsafe_ptr()))
+        if count > 0 and width > 0:
+            var tasks = host_predict_task_count_work(count, count)
+            var chunk = host_predict_chunk(count, tasks)
+
+            def task(unit: Int) {imm dst, imm y, imm vol, imm par, imm chunk, imm count, imm n, imm width,
+                                 imm has_mean}:
+                for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one task's elements)
+                    var mu = par[(i // n) * width] if has_mean else Float32(0.0)
+                    var r = garch_resid(y[i], mu)
+                    dst[i] = r
+                    dst[count + i] = garch_std_resid(r, vol[i])
+
+            host_parallelize(task, tasks)
+        slot[].b6 = pair^
+        slot[].made |= _MADE_PAIR
+    return Int(slot[].b6.unsafe_ptr()) + 4 * which * count
 
 
 # ---------------------------------------------------------------- VAR (kind 4)
@@ -1018,6 +1075,49 @@ def _hw_component_block(slot: _SlotP, which: Int) raises -> Int:
     return Int(slot[].b5.unsafe_ptr())
 
 
+def _hw_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
+    """ExponentialSmoothing's fittedvalues_ (which 0) or resid_ (which 1), series x observations float32 (task T17:
+    statsmodels' HoltWintersResults.fittedvalues, the one-step in-sample predictions, and resid = endog -
+    fittedvalues), made at the first read of either after a fit and kept in b6 (fittedvalues, then resid) until the
+    next fit, import or load. fittedvalues IS predict(0, n): the same body on the state's route (`_hw_steps`: the
+    resident query of a GPU route, else the route's in-sample predict), so every column gives predict's bits; it is
+    gathered from predict's time-major steps into the attribute's series-major rows. A model loaded from its file
+    holds no endog: its fittedvalues are made, its resid is refused (AttributeError: the digest then leaves it out).
+    Cost: nothing for a caller who never reads them; one in-sample predict and one pass over the series at the first
+    read."""
+    var b = slot[].batch
+    var n = slot[].n
+    var count = b * n
+    var has_endog = len(slot[].series) == count
+    if (slot[].made & _MADE_PAIR) == 0:
+        var steps = List[Float32](length=count, fill=0.0)
+        if count > 0:
+            _hw_steps(slot, call, 0, n, Int(steps.unsafe_ptr()))
+        var pair = List[Float32](length=(2 if has_endog else 1) * count, fill=0.0)
+        var dst = _F32P(unsafe_from_address=Int(pair.unsafe_ptr()))
+        var tm = _F32P(unsafe_from_address=Int(steps.unsafe_ptr()))
+        var y = _F32P(unsafe_from_address=Int(slot[].series.unsafe_ptr()))
+        if count > 0:
+            var tasks = host_predict_task_count_work(count, count)
+            var chunk = host_predict_chunk(count, tasks)
+
+            def task(unit: Int) {imm dst, imm tm, imm y, imm chunk, imm count, imm n, imm b, imm has_endog}:
+                for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one task's elements)
+                    var fitted = tm[(i % n) * b + i // n]  # step t of series s, time-major t * b + s
+                    dst[i] = fitted
+                    if has_endog:
+                        dst[count + i] = y[i] - fitted  # statsmodels' resid: endog - fittedvalues
+
+            host_parallelize(task, tasks)
+        _ = len(steps)  # read through `tm` above (AGENTS.md part 6)
+        slot[].b6 = pair^
+        slot[].made |= _MADE_PAIR
+    if which == 1 and len(slot[].b6) != 2 * count:
+        raise Error("AttributeError: ExponentialSmoothing: resid_ needs the fitted endog; a model loaded from its file "
+            + "holds none (fittedvalues_ is there)")
+    return Int(slot[].b6.unsafe_ptr()) + 4 * which * count
+
+
 # ---------------------------------------------------------------- fit, predict, export
 
 
@@ -1114,6 +1214,10 @@ def _attribute_name(kind: Int, block: Int) -> String:
             return "loglikelihood_"
         if k == 4:
             return "n_iter_"
+        if block == FX_BLOCK_GARCH_RESID:
+            return "resid_"
+        if block == FX_BLOCK_GARCH_STD_RESID:
+            return "std_resid_"
         return ""
     if kind == FX_KIND_VAR:
         if k == 1:
@@ -1163,6 +1267,10 @@ def _attribute_name(kind: Int, block: Int) -> String:
         return "n_iter_"
     if k == 9:
         return "criterion_"
+    if block == FX_BLOCK_HW_FITTEDVALUES:
+        return "fittedvalues_"
+    if block == FX_BLOCK_HW_RESID:
+        return "resid_"
     return ""
 
 
@@ -1244,6 +1352,12 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif kind == FX_KIND_HW and block == FX_BLOCK_HW_COMPONENTS:
         # (lane lack-a3) the packed time-major components the fit keeps (the model file's `components`)
         call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), 1, len(slot[].b1))
+    elif kind == FX_KIND_GARCH and (block == FX_BLOCK_GARCH_RESID or block == FX_BLOCK_GARCH_STD_RESID):
+        # task T17: resid_ / std_resid_, made at their first read after a fit (`_garch_resid_block`)
+        call[].dst = MemberMatrix(_garch_resid_block(slot, block - FX_BLOCK_GARCH_RESID), b, n)
+    elif kind == FX_KIND_HW and (block == FX_BLOCK_HW_FITTEDVALUES or block == FX_BLOCK_HW_RESID):
+        # task T17: fittedvalues_ / resid_, made at their first read after a fit (`_hw_pair_block`)
+        call[].dst = MemberMatrix(_hw_pair_block(slot, call, block - FX_BLOCK_HW_FITTEDVALUES), b, n)
     elif _attribute_name(kind, block).byte_length() == 0:
         raise Error("member ABI: a " + _class(kind) + " member has no fitted block " + String(block))
     else:

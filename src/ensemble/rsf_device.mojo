@@ -28,14 +28,18 @@ from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANS
 from core.hostptr import f32_ptr
 from ensemble.device_layout import device_has_nan_f32, upload_forest_x
 from ensemble.decisiontree.decisiontree import DecisionTreeParams
-from ensemble.randomforest import RF_params, fit_forest
+from ensemble.randomforest import RF_params, fit_forest, n_sampled_rows_for, bootstrap_mask_scatter_kernel
 from ensemble.rsf_objective import RsfObjective
-from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row
+from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row, rsf_leaf_risk
+from ensemble.oob_device import OOB_TPB, rf_oob_rows_kernel
+from ensemble.decisiontree.batched_levelalgo.random_utils import fnv1a32_hash_seed_tree
+from core.philox import launch_uniform_int
 from survx.rsf_words import (
     FW_N, FW_D, FW_SLOTS, FW_TREES, FW_MAX_DEPTH, FW_MAX_LEAVES, FW_N_BINS, FW_MIN_LEAF, FW_MIN_SPLIT, FW_BOOTSTRAP,
     FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
     PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, PW_OUTPUTS, RSF_OUT_RISK, RSF_OUT_CHF, RSF_OUT_SURV,
     RW_TREES, RW_SLOTS, RW_NODES, QW_N, QW_D, QW_TREES, QW_SLOTS, QW_NODES, QW_OUTPUTS, QW_HANDLE,
+    OW_N, OW_D, OW_TREES, OW_SLOTS, OW_NODES, OW_SEED, OF_MAX_SAMPLES,
 )
 
 comptime RSF_TPB = 64
@@ -83,6 +87,17 @@ def rsf_predict_kernel(x: RF32, offsets: RI32, colid: RI32, quesval: RF32, left:
     var slots = Int(slots_in)
     rsf_predict_row(Int(first_in) + t, x, Int(d_in), offsets, colid, quesval, left, curves, Int(trees_in), slots,
                     chf, surv, risk, ws + t * (2 * slots))
+
+
+def rsf_leaf_risk_kernel(curves: RF32, left: RI32, risk: RF32, slots_in: Int32, nodes_in: Int32):
+    """Node t: one tree's risk at it when it is a leaf (F7), zero when it is internal (task T17)."""
+    var t = _gid()
+    if t >= Int(nodes_in):
+        return
+    if Int(left[t]) == -1:
+        risk[t] = rsf_leaf_risk(curves + t * (2 * Int(slots_in)), Int(slots_in))
+    else:
+        risk[t] = Float32(0)
 
 
 def _rsf_ctx() raises -> DeviceContext:
@@ -253,6 +268,69 @@ def rsf_predict_device(a: List[Int], p: List[Int]) raises:
     _ = dq^
     _ = dl^
     _ = dc^
+
+
+def rsf_oob_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 6 on the device (task T17; survx/rsf_words.mojo). a: x, offsets, colid, quesval, left, curves,
+    pred_out (float64 n), counts_out (int32 n). The ExtraTrees out-of-bag pass's form (ensemble/
+    forest_auxiliary_device.mojo `forest_et_oob_device`): every tree's draw by the fit's own Philox launch
+    (`launch_uniform_int` under `fnv1a32_hash_seed_tree(seed, tree)`, the forest builder's `RowSampler` default arm,
+    with the fit's row count `n_sampled_rows_for`), marked by the builder's own `bootstrap_mask_scatter_kernel`; every
+    leaf's risk (F7, one thread per node); then the random forest's out-of-bag walk (`rf_oob_rows_kernel`, one thread
+    per row, one output word per node). X and the forest go up once; the predictions and the counts come down once.
+    Nothing of this runs at a fit without oob_score, and nothing is kept from the fit for it."""
+    var n = p[OW_N]
+    var d = p[OW_D]
+    var n_trees = p[OW_TREES]
+    var slots = p[OW_SLOTS]
+    var nodes = p[OW_NODES]
+    var seed = UInt64(p[OW_SEED])
+    var sampled = n_sampled_rows_for(True, Float32(f[OF_MAX_SAMPLES]), n)
+    var ctx = _rsf_ctx()
+    var dx = _up_f32(ctx, a[0], n * d)
+    var doff = _up_i32(ctx, a[1], n_trees + 1)
+    var dcol = _up_i32(ctx, a[2], nodes)
+    var dq = _up_f32(ctx, a[3], nodes)
+    var dl = _up_i32(ctx, a[4], nodes)
+    var dc = _up_f32(ctx, a[5], nodes * 2 * slots)
+    var drisk = ctx.enqueue_create_buffer[DType.float32](max(nodes, 1))
+    ctx.enqueue_function[rsf_leaf_risk_kernel](
+        dc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        drisk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(slots), Int32(nodes),
+        grid_dim=(_grid(nodes), 1, 1), block_dim=(RSF_TPB, 1, 1))
+    var dmask = ctx.enqueue_create_buffer[DType.uint8](max(n_trees * n, 1))
+    ctx.enqueue_memset(dmask, UInt8(0))
+    var ddraw = ctx.enqueue_create_buffer[DType.int32](max(sampled, 1))
+    for t in range(n_trees):  # driver-loop: over trees (one draw launch and one mark launch a tree)
+        launch_uniform_int(ctx, ddraw, sampled, Int32(0), Int32(n),
+                           UInt64(Int(fnv1a32_hash_seed_tree(seed, Int32(t)))))
+        ctx.enqueue_function[bootstrap_mask_scatter_kernel](
+            dmask.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int64(t) * Int64(n),
+            ddraw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(sampled), Int32(n),
+            grid_dim=ceildiv(max(sampled, 1), 256), block_dim=256)
+    var dacc = ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
+    var dcnt = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    ctx.enqueue_function[rf_oob_rows_kernel](
+        dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dmask.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        doff.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dcol.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        dq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        drisk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dacc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        dcnt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n), Int32(d), Int32(n_trees), Int32(1),
+        Int32(1), Int32(0), grid_dim=ceildiv(n, OOB_TPB), block_dim=OOB_TPB)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=a[6]), src_buf=dacc)
+    ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=a[7]), src_buf=dcnt)
+    ctx.synchronize()
+    _ = dx^
+    _ = doff^
+    _ = dcol^
+    _ = dq^
+    _ = dl^
+    _ = dc^
+    _ = drisk^
+    _ = dmask^
+    _ = ddraw^
+    _ = dacc^
+    _ = dcnt^
 
 
 # ---------------------------------------------------------------------------------------------------------------------

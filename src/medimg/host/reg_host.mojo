@@ -185,6 +185,9 @@ def medimg_register_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var scale = mi_linear_scale(rank, nf)
     var terms = mi_reg_terms(metric, rank)
     var values = _f(a[4])
+    # task T17 (return_history=True): every step's metric into a[5] (levels x iterations float32), the value the
+    # step computes for its gradient; address 0 when not asked (nothing written)
+    var history = a[5]
     for level in range(levels):  # driver-loop: over the pyramid levels (at most MI_MAX_LEVELS)
         var shrink = p[GR_SHRINK + level]
         var sigma = f[GF_SIGMA + level]
@@ -201,7 +204,7 @@ def medimg_register_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var stage = mi_gather_stage(nml, nfl, 1, IMG_MODE_NEAREST, Float32(0))
         var coords = List[Float32](length=max(rank * n, 1), fill=Float32(0))
         var value = Float32(0)
-        for _ in range(iterations):  # driver-loop: over the fixed schedule's steps (number_of_iterations)
+        for it in range(iterations):  # driver-loop: over the fixed schedule's steps (number_of_iterations)
             var am = List[Float32]()
             var bv = List[Float32]()
             var da = List[List[Float32]]()
@@ -213,6 +216,8 @@ def medimg_register_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
             _ = len(coef)
             var g = List[Float32]()
             value = mi_metric_grad(sums, metric, rank, g)
+            if history != 0:
+                _f(history)[level * iterations + it] = value  # task T17: this step's metric (return_history)
             if value == value:
                 mi_param_step(transform, rank, params, g, da, lr, scale)
         values[level] = value

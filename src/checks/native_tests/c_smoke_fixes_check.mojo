@@ -67,7 +67,7 @@ from transformer.causal_lm_core import (
     CausalCoreModel, CausalOptions, CausalTensor, causal_plan_view, causal_plan_checkpoint_names, causal_core_build,
     causal_stream_new,
 )
-from transformer.causal_member import lm_causal_generate_ids, lm_causal_stream_ids
+from transformer.causal_member import lm_causal_generate_ids, lm_causal_stream_ids, lm_causal_step_logits
 # lane split-coremove (2026-12-08): the index base's Mojo driver (capi/tests/smoke_index_base.h, OPTICS positions)
 from core.member_abi import MEMBER_I64
 from core.member_schema_run import schema_attribute_read, schema_attribute_copy
@@ -371,6 +371,27 @@ def test_causal_lm_generate_and_stream_ids() raises:
     for k in range(4):  # small-loop(the four new ids)
         require(read[k] == ids[3 + k], "GenerationStream.read id " + String(k) + " is " + String(read[k])
             + ", generate's " + String(ids[3 + k]))
+
+
+def test_causal_lm_generate_step_logits() raises:
+    # task T17 (2026-12-22): CausalLM.generate's output_logits / output_scores (transformer/causal_member.mojo
+    # `lm_causal_step_logits`) on the tiny model, judged by the definition of greedy decoding: each new id is the
+    # lowest id of largest logit at the position it is chosen from, so the argmax (first of ties) of step t's logits
+    # is the id at l + t; the block is (wrote, b, V) step-major
+    var m = _lm_model()
+    var o = CausalOptions()
+    var prompt: List[Int32] = [1, 2, 3]
+    var ids = _lm_ids(lm_causal_generate_ids(m, prompt.copy(), 1, 3, 4, o))
+    var steps = lm_causal_step_logits(m, ids, 1, 3, 4)
+    var v = m.v
+    require(len(steps) == 4 * v, "4 generated steps of one row answer 4 x V logits, got " + String(len(steps)))
+    for t in range(4):  # small-loop(the four steps)
+        var best = 0
+        for k in range(1, v):  # small-loop(the tiny vocabulary)
+            if steps[t * v + k] > steps[t * v + best]:
+                best = k
+        require(best == Int(ids[3 + t]), "generate step " + String(t) + ": the argmax of its logits is "
+            + String(best) + ", the greedy id is " + String(ids[3 + t]))
 
 
 def test_index_base_add() raises:

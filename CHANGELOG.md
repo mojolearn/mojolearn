@@ -376,6 +376,25 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   appends.
 - **`KernelCenterer`** centers a kernel matrix as scikit-learn's does: `K_fit_rows_`, `K_fit_all_`, and the centering
   `KernelPCA` applies to its kernel.
+- **Residuals and fitted values of the forecasters.** `ARIMA`, `ExponentialSmoothing` and `ETS` have
+  statsmodels' fitted values and residuals as `fittedvalues_` and `resid_`, and `GARCH` has arch's `resid_` and `std_resid_`. Each is
+  made the first time you read it after a fit, by the model's own prediction or filter, and kept until the next fit;
+  nothing is computed for a model whose results you never read.
+- **The order search's trace.** `AutoARIMA.search(..., trace=True)` keeps the information criterion of every
+  candidate order it tried, per series, as `trace_`.
+- **Particle filter ancestry.** `ParticleFilter(store_history=True)` keeps every step's ancestor indices (`A_`) and
+  the genealogy of the final particles (`B_`), as particles' `ParticleHistory` does.
+- **Registration history.** `medimg.register_rigid` and `register_affine` take `return_history=True` and then also
+  return `metric_history`, the metric of every step.
+- **Generation scores.** `CausalLM.generate` takes Hugging Face's `output_scores`, `output_logits` and
+  `return_dict_in_generate`, and then also returns each generated token's `scores` and `logits`.
+- **Out-of-bag score of the random survival forest.** `RandomSurvivalForest(oob_score=True)` sets scikit-survival's
+  `oob_prediction_` (each sample's risk score averaged over the trees that left it out of their bootstrap sample) and
+  `oob_score_` (their concordance index with the training data). The bootstrap samples are drawn again from the
+  fit's seed after the fit; a forest fitted without `oob_score` does no extra work and keeps nothing for it.
+- **Cox model residuals.** `CoxPHFitter.compute_residuals(X, durations, kind, ...)` returns lifelines' martingale,
+  deviance, score, Schoenfeld, scaled Schoenfeld and delta-beta residuals of the training data, in lifelines' row
+  order with each row's position in `X`, ties handled as the model was fitted, with strata, weights and entry times.
 
 ### Reproducible randomness
 

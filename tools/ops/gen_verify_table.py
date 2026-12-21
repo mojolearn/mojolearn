@@ -1773,6 +1773,10 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
         return _attribute_expects(lane, src, e, fixtures, by_class)
     if call.get("then_digest"):
         return [], [], "its digest is a make's state after the call"
+    if str(call.get("method") or "").startswith("attribute:"):
+        # audit w530-t17a: an attribute read (tools/ops/gen_member_schema.py VERIFY_ATTRIBUTE_CALL); its values are
+        # judged by the member cases, its digest against the reference
+        return [], [], "its digest is a fitted attribute's words, read through mojolearn_estimator_attribute"
     m = _method_of(e, call.get("method"))
     if m is None:
         return [], [], "no schema entry for %s.%s in the manifest" % (estimator, call.get("method"))

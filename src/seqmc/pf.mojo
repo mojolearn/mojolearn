@@ -131,6 +131,9 @@ comptime PT_OUT_MEANS = 39
 comptime PT_OUT_VARS = 40
 comptime PT_OUT_X = 41
 comptime PT_OUT_LW = 42
+#: task T17 (2026-12-22): store_history=True's output, the ancestors of every step (int32 B x T x N), written by
+#: PF_OP_KEEP_ANC, which the driver launches only for a request that keeps them (word 43 was the table's spare word)
+comptime PT_OUT_ANC = 43
 comptime PT_WORDS = 44
 
 #: the unit steps of `pf_unit`
@@ -151,6 +154,7 @@ comptime PF_OP_MEAN = 13        # B
 comptime PF_OP_VAR = 14         # B N
 comptime PF_OP_VARTAKE = 15     # B
 comptime PF_OP_FINAL = 16       # B N
+comptime PF_OP_KEEP_ANC = 17    # B N (task T17: store_history's ancestors; launched only when kept)
 
 
 @fieldwise_init
@@ -386,6 +390,11 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: PfTab):
         var frac = dv(ad(Float32(j), uu), Float32(n))
         var target = ml(frac, cdf[n - 1])
         anc[u] = Int32(search_body(cdf, n, target))
+        return
+    if op == PF_OP_KEEP_ANC:
+        # task T17 (store_history=True): this step's ancestor of particle j (the resampled index, or j itself when
+        # the step did not resample), the word PROPAGATE reads, into row (b, t) of the history
+        _ip(tab, PT_OUT_ANC)[(b * _ti(tab, PT_T) + t) * n + j] = _ip(tab, PT_ANC)[u]
         return
     if op == PF_OP_PROPAGATE:
         var a_idx = Int(_ip(tab, PT_ANC)[u])

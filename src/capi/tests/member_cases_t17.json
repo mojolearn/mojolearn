@@ -1,0 +1,221 @@
+{
+ "source": "Task T17 (2026-12-22): the intermediate results of the time-series, survival, sampler and language-model estimators, read through the C functions. Each case judges the result against its definition: a value worked by hand, or a relation to outputs the library already answers and verify already judges (an exact identity where the definition makes one), never a value the tested body computed for itself.",
+ "note": "GARCH: resid_ is y - mu (mu 0 with mean 'Zero', params_[0] with 'Constant') and std_resid_ is resid_ / conditional_volatility_ (arch's definitions). ExponentialSmoothing and ETS: fittedvalues_ is the one-step in-sample predictions (statsmodels' fittedvalues; for ExponentialSmoothing predict(0, n)) and resid_ is endog - fittedvalues_ (statsmodels' resid; underscored as each class's other fitted attributes are).",
+ "cases": [
+  {"name": "t17_garch_resid_zero_mean",
+   "fixture": "GARCH(mean='Zero') on one series of 12 observations (the series of garch_horizon_refusals): with a zero mean resid_ is y itself, exactly; std_resid_ is resid_ / conditional_volatility_ within float32 rounding of the quotient; std_resid_ is half of (y_ + y_) / conditional_volatility_ (ref_plus before ref_over: the runner's one order of a relation's other side, which this fails if reversed); both refused before a fit in arch's AttributeError words",
+   "estimator": "GARCH",
+   "construct": [{"param": "mean", "kind": "str", "value": "Zero"}],
+   "calls": [
+     {"attribute": "resid_", "refusal": {"contains": "has no attribute 'resid_'"}},
+     {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 1, "cols": 12, "data": [0.5, -1.2, 0.3, 2.1, -0.7, 0.9, -1.5, 0.2, 1.1, -0.4, 0.8, -0.9]}]},
+     {"attribute": "y_", "as": "$y"},
+     {"attribute": "conditional_volatility_", "as": "$v", "expect": [{"count": 12}, {"range": [5e-324, "inf"]}]},
+     {"attribute": "resid_", "as": "$r", "expect": [{"count": 12, "values": [0.5, -1.2, 0.3, 2.1, -0.7, 0.9, -1.5, 0.2, 1.1, -0.4, 0.8, -0.9], "tolerance": 1e-7}, {"same_as": "$y.y_"}]},
+     {"attribute": "std_resid_", "expect": [{"count": 12, "same_as": "$r.resid_", "ref_over": "$v.conditional_volatility_", "tolerance": 1e-7, "rtol": 1e-6}]},
+     {"attribute": "std_resid_", "expect": [{"count": 12, "ratio_to": "$y.y_", "ratio": 0.5, "ref_plus": "$y.y_", "ref_over": "$v.conditional_volatility_", "tolerance": 0, "rtol": 1e-6}]}
+   ]},
+
+  {"name": "t17_garch_resid_constant_mean",
+   "fixture": "GARCH() (mean 'Constant', the default) on the same series: resid_ is y - mu with mu = params_[0], so params_[0] = y_0 - resid_[0] = 0.5 - resid_[0] and = y_5 - resid_[5] = 0.9 - resid_[5]; std_resid_ is resid_ / conditional_volatility_; a refit on another series makes them again (no stale values)",
+   "estimator": "GARCH",
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 1, "cols": 12, "data": [0.5, -1.2, 0.3, 2.1, -0.7, 0.9, -1.5, 0.2, 1.1, -0.4, 0.8, -0.9]}]},
+     {"attribute": "conditional_volatility_", "as": "$v"},
+     {"attribute": "resid_", "as": "$r", "expect": [{"count": 12}, {"finite": true}]},
+     {"attribute": "params_", "expect": [{"at": [0], "same_as": "$r.resid_", "ref_at": [0], "ref_scale": -1, "ref_shift": 0.5, "tolerance": 1e-6},
+                                         {"at": [0], "same_as": "$r.resid_", "ref_at": [5], "ref_scale": -1, "ref_shift": 0.9, "tolerance": 1e-6}]},
+     {"attribute": "std_resid_", "expect": [{"count": 12, "same_as": "$r.resid_", "ref_over": "$v.conditional_volatility_", "tolerance": 1e-7, "rtol": 1e-6}]},
+     {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 1, "cols": 12, "data": [1.5, -0.2, 1.3, 3.1, 0.3, 1.9, -0.5, 1.2, 2.1, 0.6, 1.8, 0.1]}]},
+     {"attribute": "conditional_volatility_", "as": "$v2"},
+     {"attribute": "resid_", "as": "$r2", "expect": [{"count": 12}, {"differs_from": "$r.resid_"}]},
+     {"attribute": "params_", "expect": [{"at": [0], "same_as": "$r2.resid_", "ref_at": [0], "ref_scale": -1, "ref_shift": 1.5, "tolerance": 1e-6}]},
+     {"attribute": "std_resid_", "expect": [{"count": 12, "same_as": "$r2.resid_", "ref_over": "$v2.conditional_volatility_", "tolerance": 1e-7, "rtol": 1e-6}]}
+   ]},
+
+  {"name": "t17_holtwinters_fittedvalues_resid",
+   "fixture": "ExponentialSmoothing(endog the 24 observations of lacka3_holtwinters_file as one series, seasonal_periods 4) fitted: fittedvalues_ is predict(start=0) (end None: the 24 in-sample steps), the same words; resid_ is y_ - fittedvalues_ within float32 rounding of the difference; refused before a fit; the state loaded from the model file answers the same fittedvalues_",
+   "estimator": "ExponentialSmoothing", "construct": [{"param": "endog", "kind": "array", "cols": 24, "value": [[10, 14, 8, 25, 16, 22, 14, 35, 15, 27, 18, 40, 28, 40, 25, 65, 30, 44, 28, 70, 33, 48, 31, 75]]}, {"param": "seasonal_periods", "kind": "int", "value": 4}],
+   "calls": [
+     {"attribute": "fittedvalues_", "refusal": {"contains": "AttributeError"}},
+     {"method": "fit"},
+     {"method": "predict", "as": "$p", "values": [{"key": "start", "kind": "int", "integer": 0}]},
+     {"attribute": "y_", "as": "$y"},
+     {"attribute": "fittedvalues_", "as": "$fv", "expect": [{"count": 24, "same_as": "$p"}]},
+     {"attribute": "resid_", "expect": [{"count": 24, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues_", "tolerance": 1e-4}]},
+     {"save": true, "as": "$file"},
+     {"load": "$file", "as": "$loaded"},
+     {"attribute": "fittedvalues_", "on": "$loaded", "expect": [{"same_as": "$fv.fittedvalues_"}]}
+   ]},
+
+  {"name": "t17_ets_fittedvalues_ann_fixed_alpha",
+   "fixture": "ETS(model='ANN', damped=False, alpha=0.9999) on one series of 12 observations: simple exponential smoothing with the level smoothing fixed, so by the recursion each fitted value is the previous one moved by alpha of its residual, f[t+1] = f[t] + 0.9999 (y[t] - f[t]), within 1e-4 |y[t] - f[t]| <= 1e-3 of y[t] whatever the estimated initial level (worked by hand: the observations lie in [3, 10]); resid_ is y_ - fittedvalues_; both refused before a fit; they need no predict, and a predict (which runs the same estimation) leaves them the same words",
+   "estimator": "ETS",
+   "construct": [{"param": "model", "kind": "str", "value": "ANN"}, {"param": "damped", "kind": "bool", "value": false}, {"param": "alpha", "kind": "float", "value": 0.9999}],
+   "calls": [
+     {"attribute": "fittedvalues_", "refusal": {"contains": "has no attribute 'fittedvalues_'"}},
+     {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 1, "cols": 12, "data": [3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10]}]},
+     {"attribute": "y_", "as": "$y"},
+     {"attribute": "fittedvalues_", "as": "$fv", "expect": [{"count": 12}, {"at": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], "same_as": "$y.y_", "ref_at": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "tolerance": 2e-3}]},
+     {"attribute": "resid_", "expect": [{"count": 12, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues_", "tolerance": 1e-5}]},
+     {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 3}]},
+     {"attribute": "fittedvalues_", "expect": [{"same_as": "$fv.fittedvalues_"}]}
+   ]},
+
+  {"name": "t17_ets_fittedvalues_seasonal",
+   "fixture": "ETS(season_length=4, model='AAA', damped=False) on two seasonal series of 24 observations (the first is the verify test identity.sequence-ets' first series): fittedvalues_ (2 x 24) finite, resid_ = y_ - fittedvalues_, the same words after a predict",
+   "estimator": "ETS",
+   "construct": [{"param": "season_length", "kind": "int", "value": 4}, {"param": "model", "kind": "str", "value": "AAA"}, {"param": "damped", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 3.25, 2.5, 0.75, 2, 4.25, 3.5, 1.75, 3, 5.25, 4.5, 2.75, 4, 6.25, 5.5, 3.75, 5, 7.25, 6.5, 4.75, 6, 8.25, 7.5, 5.75, 22, 26.5, 25, 21.5, 24, 26, 24.5, 21, 23.5, 28, 24, 20.5, 23, 27.5, 26, 20, 22, 26.5, 25, 21.5, 24, 26, 24.5, 21]}]},
+     {"attribute": "y_", "as": "$y"},
+     {"attribute": "fittedvalues_", "as": "$fv", "expect": [{"count": 48}, {"finite": true}]},
+     {"attribute": "resid_", "expect": [{"count": 48, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues_", "tolerance": 1e-4}]},
+     {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 4}]},
+     {"attribute": "fittedvalues_", "expect": [{"same_as": "$fv.fittedvalues_"}]}
+   ]},
+
+  {"name": "t17_autoarima_trace_one_candidate",
+   "fixture": "AutoARIMA(endog two series of 16) with search(d=[0], p=[1], q=[0], fit_intercept=[1], trace=True): one candidate, ARIMA(1, 0, 0) with an intercept, so trace_ is one row per series, worked by hand: (series, p, d, q, P, D, Q, s, k) = (0, 1, 0, 0, 0, 0, 0, 0, 1) and (1, 1, 0, 0, 0, 0, 0, 0, 1), and each row's criterion is that series' ic_ (its only candidate is its choice); a search without trace keeps no trace_ (refused in words naming trace=True)",
+   "estimator": "AutoARIMA",
+   "construct": [{"param": "endog", "kind": "array", "value": [[3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10, 9, 11, 10, 12], [1, 2, 1.5, 3, 2.5, 4, 3.5, 5, 4.5, 6, 5.5, 7, 6.5, 8, 7.5, 9]]}],
+   "calls": [
+     {"method": "search", "values": [{"key": "d", "kind": "integers", "integers": [0]}, {"key": "p", "kind": "integers", "integers": [1]}, {"key": "q", "kind": "integers", "integers": [0]}, {"key": "fit_intercept", "kind": "integers", "integers": [1]}]},
+     {"attribute": "trace_", "refusal": {"contains": "trace=True"}},
+     {"method": "search", "values": [{"key": "d", "kind": "integers", "integers": [0]}, {"key": "p", "kind": "integers", "integers": [1]}, {"key": "q", "kind": "integers", "integers": [0]}, {"key": "fit_intercept", "kind": "integers", "integers": [1]}, {"key": "trace", "kind": "bool", "integer": 1}]},
+     {"attribute": "ic_", "as": "$ic"},
+     {"attribute": "trace_", "expect": [{"shape": [2, 10]}, {"at": [0, 1, 2, 3, 4, 5, 6, 7, 8], "values": [0, 1, 0, 0, 0, 0, 0, 0, 1]},
+                                        {"at": [10, 11, 12, 13, 14, 15, 16, 17, 18], "values": [1, 1, 0, 0, 0, 0, 0, 0, 1]},
+                                        {"col": 9, "same_as": "$ic.ic_"}]}
+   ]},
+
+  {"name": "t17_autoarima_trace_grid",
+   "fixture": "AutoARIMA(endog one series of 16) with search(d=[0, 1], p=[0, 1], q=[0, 1], trace=True): every row of trace_ names series 0, its d column is the d_ the stationarity test chose, its orders are in the grid (p, q in {0, 1}), and the chosen criterion ic_ is at most every candidate's (the search keeps the first lowest); a later search without trace drops it",
+   "estimator": "AutoARIMA",
+   "construct": [{"param": "endog", "kind": "array", "value": [[3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10, 9, 11, 10, 12]]}],
+   "calls": [
+     {"method": "search", "values": [{"key": "d", "kind": "integers", "integers": [0, 1]}, {"key": "p", "kind": "integers", "integers": [0, 1]}, {"key": "q", "kind": "integers", "integers": [0, 1]}, {"key": "trace", "kind": "bool", "integer": 1}]},
+     {"attribute": "d_", "as": "$d"},
+     {"attribute": "trace_", "as": "$t", "expect": [{"col": 0, "range": [0, 0]}, {"col": 1, "range": [0, 1]}, {"col": 3, "range": [0, 1]},
+                                                   {"col": 2, "same_as": "$d.d_"}, {"col": 9, "finite": true}]},
+     {"attribute": "ic_", "expect": [{"at_most": "$t.trace_", "ref_col": 9, "tolerance": 0}]},
+     {"method": "search", "values": [{"key": "d", "kind": "integers", "integers": [0, 1]}, {"key": "p", "kind": "integers", "integers": [0, 1]}, {"key": "q", "kind": "integers", "integers": [0, 1]}]},
+     {"attribute": "trace_", "refusal": {"contains": "trace=True"}}
+   ]},
+
+  {"name": "t17_particle_filter_ancestors_never_resampled",
+   "fixture": "ParticleFilter(model a LinearGauss(), N 4, ESSrmin 0 (never resample), random_state 3, store_history True) filtering five observations: no step resamples (rs_flags_ all 0), so by the filter's definition every particle's ancestor is itself: A_ (5 x 4) and B_ (5 x 4) are rows 0, 1, 2, 3, worked by hand; a filter without store_history has neither (refused naming store_history=True), and its logLt_ is the same bits (the history changes nothing the filter computes)",
+   "calls": [
+     {"make": {"estimator": "LinearGauss", "construct": []}, "as": "$model"},
+     {"make": {"estimator": "ParticleFilter", "construct": [{"param": "model", "ref": "$model"}, {"param": "N", "kind": "int", "value": 4}, {"param": "ESSrmin", "kind": "float", "value": 0.0}, {"param": "random_state", "kind": "int", "value": 3}, {"param": "store_history", "kind": "bool", "value": true}]}, "as": "$pf"},
+     {"make": {"estimator": "ParticleFilter", "construct": [{"param": "model", "ref": "$model"}, {"param": "N", "kind": "int", "value": 4}, {"param": "ESSrmin", "kind": "float", "value": 0.0}, {"param": "random_state", "kind": "int", "value": 3}]}, "as": "$plain"},
+     {"method": "filter", "on": "$pf", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.1, -0.3, 0.2, 0.05, -0.1]}]},
+     {"method": "filter", "on": "$plain", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.1, -0.3, 0.2, 0.05, -0.1]}]},
+     {"attribute": "rs_flags_", "on": "$pf", "expect": [{"values": [0, 0, 0, 0, 0]}]},
+     {"attribute": "A_", "on": "$pf", "expect": [{"shape": [5, 4]}, {"values": [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]}]},
+     {"attribute": "B_", "on": "$pf", "expect": [{"shape": [5, 4]}, {"values": [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]}]},
+     {"attribute": "logLt_", "on": "$plain", "as": "$lt"},
+     {"attribute": "logLt_", "on": "$pf", "expect": [{"same_as": "$lt.logLt_"}]},
+     {"attribute": "A_", "on": "$plain", "refusal": {"contains": "store_history=True"}},
+     {"attribute": "B_", "on": "$plain", "refusal": {"contains": "store_history=True"}}
+   ]},
+
+  {"name": "t17_particle_filter_ancestors_every_step",
+   "fixture": "ParticleFilter(model a LinearGauss(), N 8, ESSrmin 1 (resample at every step after the first), random_state 5, store_history True) filtering six observations: step 0 never resamples, so A_'s first row is 0 .. 7; every later step resamples (rs_flags_ 0, 1, 1, 1, 1, 1) by the systematic scheme, whose targets (j + U) / N rise with j, so each row of A_ is sorted and lies in [0, 7] (worked from the scheme's definition); B_'s last row is 0 .. 7 and every word lies in [0, 7]; the filter's logLt_ is the same bits as without store_history",
+   "calls": [
+     {"make": {"estimator": "LinearGauss", "construct": []}, "as": "$model"},
+     {"make": {"estimator": "ParticleFilter", "construct": [{"param": "model", "ref": "$model"}, {"param": "N", "kind": "int", "value": 8}, {"param": "ESSrmin", "kind": "float", "value": 1.0}, {"param": "random_state", "kind": "int", "value": 5}, {"param": "store_history", "kind": "bool", "value": true}]}, "as": "$pf"},
+     {"make": {"estimator": "ParticleFilter", "construct": [{"param": "model", "ref": "$model"}, {"param": "N", "kind": "int", "value": 8}, {"param": "ESSrmin", "kind": "float", "value": 1.0}, {"param": "random_state", "kind": "int", "value": 5}]}, "as": "$plain"},
+     {"method": "filter", "on": "$pf", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.4, -0.9, 1.3, 0.2, -0.5, 0.8]}]},
+     {"method": "filter", "on": "$plain", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.4, -0.9, 1.3, 0.2, -0.5, 0.8]}]},
+     {"attribute": "rs_flags_", "on": "$pf", "expect": [{"values": [0, 1, 1, 1, 1, 1]}]},
+     {"attribute": "A_", "on": "$pf", "as": "$a", "expect": [{"shape": [6, 8]}, {"row": 0, "values": [0, 1, 2, 3, 4, 5, 6, 7]}, {"range": [0, 7]}]},
+     {"attribute": "A_", "on": "$pf", "expect": [{"apply": "sort_rows", "same_as": "$a.A_"}]},
+     {"attribute": "B_", "on": "$pf", "expect": [{"shape": [6, 8]}, {"row": 5, "values": [0, 1, 2, 3, 4, 5, 6, 7]}, {"range": [0, 7]}]},
+     {"attribute": "logLt_", "on": "$plain", "as": "$lt"},
+     {"attribute": "logLt_", "on": "$pf", "expect": [{"same_as": "$lt.logLt_"}]}
+   ]},
+
+  {"name": "t17_arima_fittedvalues_resid",
+   "fixture": "ARIMA(order=(1, 0, 0), trend='c', maxiter=32) fitted on two series of 12 observations (series-major, one row each): fittedvalues_ is predict(start=0) (end None: the 12 in-sample steps of both series, series x steps), the same words; resid_ is y_ - fittedvalues_ within float32 rounding of the difference; both refused before a fit; a refit on other series makes them again",
+   "estimator": "ARIMA",
+   "construct": [{"param": "order", "kind": "numbers", "value": [1, 0, 0]}, {"param": "trend", "kind": "str", "value": "c"}, {"param": "maxiter", "kind": "int", "value": 32}],
+   "calls": [
+     {"attribute": "fittedvalues_", "refusal": {"contains": "call fit() before fittedvalues_"}},
+     {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [2, 12], "data": [0.5, 0.9, 0.4, 1.3, 1.0, 0.2, 0.6, 1.1, 0.8, 0.3, 0.7, 1.2, -0.4, 0.1, -0.6, 0.3, 0.0, -0.8, -0.2, 0.4, -0.1, -0.7, -0.3, 0.2]}]},
+     {"method": "predict", "as": "$p", "values": [{"key": "start", "kind": "int", "integer": 0}]},
+     {"attribute": "y_", "as": "$y"},
+     {"attribute": "fittedvalues_", "as": "$fv", "expect": [{"count": 24, "same_as": "$p"}]},
+     {"attribute": "resid_", "as": "$r", "expect": [{"count": 24, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues_", "tolerance": 1e-6}]},
+     {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [2, 12], "data": [1.5, 1.9, 1.4, 2.3, 2.0, 1.2, 1.6, 2.1, 1.8, 1.3, 1.7, 2.2, 0.6, 1.1, 0.4, 1.3, 1.0, 0.2, 0.8, 1.4, 0.9, 0.3, 0.7, 1.2]}]},
+     {"method": "predict", "as": "$p2", "values": [{"key": "start", "kind": "int", "integer": 0}]},
+     {"attribute": "fittedvalues_", "expect": [{"same_as": "$p2"}, {"differs_from": "$fv.fittedvalues_"}]}
+   ]},
+
+  {"name": "t17_rsf_oob_one_draw",
+   "fixture": "RandomSurvivalForest(n_estimators=1, max_samples=1, oob_score=True, random_state=3) on five subjects, every one an event, at the distinct times 1 .. 5 (y the (event, time) pairs): the one tree grows on its one drawn subject (min_samples_split 6: a single leaf), so worked by hand that leaf's risk is the sum of its Nelson-Aalen cumulative hazard over the five event times, 5 - k for the subject of time rank k (0-based); the drawn subject is in bag for the only tree, its oob_prediction_ 0, every other subject's 5 - k: exactly four nonzero predictions, each in [1, 5], summing to 4 (5 - k). Harrell's C of those predictions: the 10 pairs are all comparable (every subject an event, the times distinct), the 6 pairs without the drawn subject tied (one half each), the k earlier subjects against it concordant, the 4 - k later ones discordant: oob_score_ = (3 + k) / 10 = 0.8 - sum(oob_prediction_) / 40, whichever subject the seed draws",
+   "estimator": "RandomSurvivalForest",
+   "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "max_samples", "kind": "int", "value": 1}, {"param": "oob_score", "kind": "bool", "value": true}, {"param": "random_state", "kind": "int", "value": 3}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}, {"key": "y", "dtype": "F32", "rows": 5, "cols": 2, "data": [1, 1, 1, 2, 1, 3, 1, 4, 1, 5]}]},
+     {"attribute": "oob_prediction_", "as": "$p", "expect": [{"count": 5}, {"range": [0, 5]}, {"apply": "count_nonzero", "values": [4]}]},
+     {"attribute": "oob_score_", "expect": [{"range": [0.3, 0.7]}, {"same_as": "$p.oob_prediction_", "ref_apply": "sum", "ref_scale": -0.025, "ref_shift": 0.8, "tolerance": 1e-12}]}
+   ]},
+
+  {"name": "t17_rsf_oob_refusals_and_default",
+   "fixture": "RandomSurvivalForest(n_estimators=4, random_state=7) on the same five subjects with one censoring: without oob_score the out-of-bag attributes are refused in scikit-learn's AttributeError words and nothing changes in the fit (the forest fitted with oob_score=True predicts the same words); oob_score=True with bootstrap=False is refused at fit in scikit-learn's words",
+   "estimator": "RandomSurvivalForest",
+   "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 7}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}, {"key": "y", "dtype": "F32", "rows": 5, "cols": 2, "data": [1, 1, 1, 2, 0, 3, 1, 4, 1, 5]}]},
+     {"attribute": "oob_score_", "refusal": {"contains": "has no attribute 'oob_score_'"}},
+     {"attribute": "oob_prediction_", "refusal": {"contains": "has no attribute 'oob_prediction_'"}},
+     {"method": "predict", "as": "$plain", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}]},
+     {"make": {"estimator": "RandomSurvivalForest", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "oob_score", "kind": "bool", "value": true}]}, "as": "$oob"},
+     {"method": "fit", "on": "$oob", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}, {"key": "y", "dtype": "F32", "rows": 5, "cols": 2, "data": [1, 1, 1, 2, 0, 3, 1, 4, 1, 5]}]},
+     {"method": "predict", "on": "$oob", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}], "expect": [{"same_as": "$plain"}]},
+     {"attribute": "oob_prediction_", "on": "$oob", "expect": [{"count": 5}, {"range": [0, "inf"]}]},
+     {"make": {"estimator": "RandomSurvivalForest", "construct": [{"param": "bootstrap", "kind": "bool", "value": false}, {"param": "oob_score", "kind": "bool", "value": true}]}, "as": "$nob"},
+     {"method": "fit", "on": "$nob", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}, {"key": "y", "dtype": "F32", "rows": 5, "cols": 2, "data": [1, 1, 1, 2, 0, 3, 1, 4, 1, 5]}],
+      "refusal": {"text": "ValueError: Out of bag estimation only available if bootstrap=True"}}
+   ]},
+
+  {"name": "t17_cox_residuals_by_hand",
+   "fixture": "CoxPHFitter() (Efron ties, no penalty) on five subjects: x 0, 1, -1, 2, -2, durations 1, 2, 2, 3, 4, events 1, 1, 1, 0, 1 (one tie at 2, a censoring at 3). Worked by hand: the score is zero at beta 0 (every risk set's covariate sum is 0: 0+1-1+2-2, 1-1+2-2, -2 alone at 4 where it is its own mean), so params_ is 0, every partial hazard 1, the Breslow baseline jumps 1/5, 2/4, 1/1 (H 0.2, 0.7, 0.7, 1.7 at 1, 2, 3, 4) and the information (standardized, std sqrt(2.5)) 0.8 + (1 + 1.2) + 0 = 3, variance_matrix_ 1 / (3 * 2.5) = 2/15. lifelines' row order is the caller's (durations ascending, the tie both events). martingale e - H(t): 0.8, 0.3, 0.3, -0.7, -0.7 (summing to 0); deviance sign(m) sqrt(-2 (m + e log(e - m))): sqrt(-2 (0.8 + log 0.2)), sqrt(-2 (0.3 + log 0.7)) twice, -sqrt(1.4), -sqrt(-2 (-0.7 + log 1.7)); score (lifelines' row form, standardized units, u = 1/sqrt(2.5)): 0, 0.55 u, u / 180, -151 u / 90, 131 u / 90; delta_beta (score times std times variance: the u cancels) 0, 0.55, 1/180, -151/90, 131/90 each times 2/15; schoenfeld (event rows 0, 1, 2, 4: x minus the risk set's mean, 0 at 1 and 2, -2 at 4): 0, 1, -1, 0; scaled_schoenfeld (n_events_ 4 times variance_matrix_: 8/15, lifelines adds no coefficient): 0, 8/15, -8/15, 0. An unknown kind and a call before fit are refused",
+   "estimator": "CoxPHFitter",
+   "calls": [
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "martingale"}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "refusal": {"text": "ValueError: This CoxPHFitter instance is not fitted yet. Call 'fit' first."}},
+     {"method": "fit", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}]},
+     {"attribute": "params_", "expect": [{"values": [0], "tolerance": 1e-9}]},
+     {"attribute": "variance_matrix_", "expect": [{"values": [0.13333333333333333], "tolerance": 1e-9}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "martingale"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [5, 3], "values": [1, 1, 0.8, 2, 1, 0.3, 2, 1, 0.3, 3, 0, -0.7, 4, 1, -0.7], "tolerance": 1e-9}, {"of": "index", "values": [0, 1, 2, 3, 4]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "deviance"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [5, 3], "values": [1, 1, 1.2723505118, 2, 1, 0.3366747509, 2, 1, 0.3366747509, 3, 0, -1.1832159566, 4, 1, -0.5820167505], "tolerance": 1e-6}, {"of": "index", "values": [0, 1, 2, 3, 4]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "score"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [5, 1], "values": [0, 0.3478505426185217, 0.0035136418446315328, -1.061119837078723, 0.920574163293462], "tolerance": 1e-9}, {"of": "index", "values": [0, 1, 2, 3, 4]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "delta_beta"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [5, 1], "values": [0, 0.07333333333333333, 0.0007407407407407407, -0.2237037037037037, 0.19407407407407407], "tolerance": 1e-9}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "schoenfeld"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [4, 1], "values": [0, 1, -1, 0], "tolerance": 1e-9}, {"of": "index", "values": [0, 1, 2, 4]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "scaled_schoenfeld"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [4, 1], "values": [0, 0.5333333333333333, -0.5333333333333333, 0], "tolerance": 1e-9}, {"of": "index", "values": [0, 1, 2, 4]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "cox_snell"}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "refusal": {"text": "ValueError: CoxPHFitter: kind must be in ['schoenfeld', 'score', 'delta_beta', 'deviance', 'martingale', 'scaled_schoenfeld']"}}
+   ]},
+
+  {"name": "t17_cox_residuals_strata_weights",
+   "fixture": "CoxPHFitter() fitted with strata [0, 0, 0, 1, 1, 1] and weights [1, 2, 1, 1, 1, 2] on x 0.5, -1, 1.5, 0, 2, -0.5, durations 1, 2, 3, 1, 2, 3, all events. Judged by hand: lifelines' row order groups the strata, then the durations (rows 0, 1, 2, then 3, 4, 5: the index), every row is present in the martingale table (finite), every subject is an event so the Schoenfeld table holds all six rows in that order; a stratum label not seen in fit is refused in the predictions' words",
+   "estimator": "CoxPHFitter",
+   "calls": [
+     {"method": "fit", "values": [{"key": "strata", "kind": "numbers", "tuple": [0, 0, 0, 1, 1, 1]}, {"key": "weights", "kind": "numbers", "tuple": [1, 2, 1, 1, 1, 2]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.5, -1, 1.5, 0, 2, -0.5]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [1, 2, 3, 1, 2, 3]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "martingale"}, {"key": "strata", "kind": "numbers", "tuple": [0, 0, 0, 1, 1, 1]}, {"key": "weights", "kind": "numbers", "tuple": [1, 2, 1, 1, 1, 2]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.5, -1, 1.5, 0, 2, -0.5]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [1, 2, 3, 1, 2, 3]}],
+      "expect": [{"of": "residuals", "shape": [6, 3]}, {"of": "residuals", "finite": true}, {"of": "index", "values": [0, 1, 2, 3, 4, 5]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "schoenfeld"}, {"key": "strata", "kind": "numbers", "tuple": [0, 0, 0, 1, 1, 1]}, {"key": "weights", "kind": "numbers", "tuple": [1, 2, 1, 1, 1, 2]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.5, -1, 1.5, 0, 2, -0.5]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [1, 2, 3, 1, 2, 3]}],
+      "expect": [{"of": "residuals", "shape": [6, 1]}, {"of": "index", "values": [0, 1, 2, 3, 4, 5]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "score"}, {"key": "strata", "kind": "numbers", "tuple": [0, 0, 0, 1, 1, 2]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.5, -1, 1.5, 0, 2, -0.5]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [1, 2, 3, 1, 2, 3]}],
+      "refusal": {"text": "ValueError: CoxPHFitter: stratum 2 was not seen in fit"}}
+   ]}
+ ]
+}

@@ -24,12 +24,12 @@ THE REQUEST (descriptor; borrowed until return):
     initial_displacement_field), 7 metric_name's UTF-8 bytes (count int 44)
   ints (MEDIMG_FN_INTS): 0 / 9 / 18 the three arrays' ranks (rank_pack) and 1..8 / 10..17 / 19..26 their extents
     (extents_pack), 27 include_background, 28 ignore_empty, 29 directed, 30 symmetric, 31 distance_metric (0
-    'euclidean', 1 'chessboard', 2 'taxicab'), 32 return_num, 33 connectivity, 34 num_components, 35 iterations, 36
-    border_value, 37 metric (0 'mean_squares', 1 'correlation'), 38 number_of_iterations, 39 order, 40 mode (the
-    IMG_MODE_* word), 41 prefilter, 42 43 44 the lists' and the text's counts, 45 connectivity's absent-value flag
-    and 46 percentile's (`none_flag_word`: 0 None, else given; never an in-band sentinel), 47 spacing's form, 48
-    origin's form, 49 offset's form (the union's form word: 0 None, 1 one number, 2 a sequence; read by
-    `fn_word_int`: the VALUE KIND decides, never the length)
+    'euclidean', 1 'chessboard', 2 'taxicab'), 32 return_num (register_*: return_history), 33 connectivity, 34
+    num_components, 35 iterations, 36 border_value, 37 metric (0 'mean_squares', 1 'correlation'), 38
+    number_of_iterations, 39 order, 40 mode (the IMG_MODE_* word), 41 prefilter, 42 43 44 the lists' and the
+    text's counts, 45 connectivity's absent-value flag and 46 percentile's (`none_flag_word`: 0 None, else given;
+    never an in-band sentinel), 47 spacing's form, 48 origin's form, 49 offset's form (the union's form word: 0
+    None, 1 one number, 2 a sequence; read by `fn_word_int`: the VALUE KIND decides, never the length)
   floats (MEDIMG_FN_FLOATS): 0 percentile, 1 background (None packs 0, skimage's), 2 learning_rate, 3 cval, 4
     spacing given as one number, 5 origin / offset given as one number (request word 50 + j)
 THE RESULT WORD: the RESULT this entry mints (`entry_result`, core/fn_entry_kit.mojo FnResult): every output is an
@@ -128,6 +128,9 @@ comptime _Q_PERCENTILE_GIVEN = 46
 comptime _Q_SPACING_FORM = 47
 comptime _Q_ORIGIN_FORM = 48
 comptime _Q_OFFSET_FORM = 49
+#: task T17: register_rigid / register_affine's return_history, in the word label's return_num takes (no function
+#: has both; the request keeps its 50 words)
+comptime _Q_RETURN_HISTORY = _Q_RETURN_NUM
 comptime _F_PERCENTILE = 0
 comptime _F_BACKGROUND = 1
 comptime _F_LR = 2
@@ -271,7 +274,9 @@ def _fields(op: Int) -> FnResult:
     if op == _OP_LARGEST or op == _OP_FILL_HOLES or (op >= _OP_EROSION and op <= _OP_CLOSING):
         return FnResult([String("out")], [FN_U8])
     if op == _OP_RIGID or op == _OP_AFFINE_REG:
-        return FnResult([String("matrix"), String("offset"), String("metric_values")], [FN_F32, FN_F32, FN_F32])
+        # task T17: metric_history only when return_history asks it (a field not allocated is absent)
+        return FnResult([String("matrix"), String("offset"), String("metric_values"), String("metric_history")],
+                        [FN_F32, FN_F32, FN_F32, FN_F32])
     return FnResult([String("out")], [FN_F32])
 
 
@@ -725,8 +730,14 @@ def _register(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rigid: Bool) raises:
             init[i * rank + i] = Float32(1)
     var result = List[Float32](length=12, fill=Float32(0))
     var values = List[Float32](length=MI_MAX_LEVELS, fill=Float32(0))
+    # task T17: return_history=True asks every step's metric (SimpleITK's per-iteration GetMetricValue): the entry
+    # field metric_history (levels x number_of_iterations float32) is allocated and handed to the operation, which
+    # writes the value each step computes; not asked, the field is absent and the operation writes nothing
+    var history = 0
+    if q[_Q_RETURN_HISTORY] != 0:
+        history = _out(a, 3, [levels, iterations])
     _ = _run(a, MI_OP_REGISTER, [fx.address, mv.address, Int(init.unsafe_ptr()), Int(result.unsafe_ptr()),
-                                 Int(values.unsafe_ptr())], ints, floats)
+                                 Int(values.unsafe_ptr()), history if iterations > 0 else 0], ints, floats)
     _ = len(init)  # read through its address above
     var matrix = _F32P(unsafe_from_address=_out(a, 0, [rank, rank]))
     var offset = _F32P(unsafe_from_address=_out(a, 1, [rank]))
