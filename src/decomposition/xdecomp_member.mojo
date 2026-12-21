@@ -2053,6 +2053,9 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
         slot[].mb_a = stats_a^
         slot[].mb_b = stats_b^
         slot[].mb_counter = stats_counter
+        if kind == XDECOMP_KIND_MBDL:
+            # lane w520-s3a: the resample count rides as scalars word 4, so a saved model keeps it (`_export_kit`)
+            slot[].scalars.append(Float64(stats_counter))
         if project:
             _kit_out(call, kit, code, estimator)
     finally:
@@ -2065,7 +2068,7 @@ def _partial_mbdl(slot: _Slot, call: _Call) raises:
     mini-batch step over the whole of X in order, at step n_steps_, from this state's dictionary and inner
     statistics (x_decomp/dict_learning_run.mojo `dl_minibatch_partial`: the fit's step statements). An unfitted state
     starts as a fit does (dict_init, else the SVD of X: `dl_minibatch_start`) with zero statistics and n_steps_ 0; a
-    fitted one continues from its fit's (or last partial_fit's) statistics, zero after an import. The state keeps
+    fitted one continues from its fit's, last partial_fit's or saved statistics. The state keeps
     the new dictionary, statistics and resample count; n_steps_ grows by one, n_iter_ is the last fit's (0 before
     one). X must have the fitted width. No X copy beyond the kit's; once per call."""
     var estimator = _name(slot)
@@ -2124,6 +2127,7 @@ def _partial_mbdl(slot: _Slot, call: _Call) raises:
         slot[].mb_a = stats_a^
         slot[].mb_b = stats_b^
         slot[].mb_counter = fit.counter
+        slot[].scalars.append(Float64(fit.counter))  # lane w520-s3a: scalars word 4, saved with the model
     finally:
         kit.close()
         seq_rows_close(call, held)
@@ -2307,6 +2311,15 @@ def _query_coder(slot: _Slot, call: _Call, mut kit: DKit, x: Int, settings: _F64
 def _export_kit(slot: _Slot, call: _Call) raises:
     var spca = _is_spca(slot[].kind())
     var last = 2 if spca else 1
+    # lane w520-s3a: a MiniBatchDictionaryLearning state with its inner statistics saves them (blocks 2 and 3: A, nc x
+    # nc, and B, m x nc; the resample count is scalars word 4), so partial_fit after a load continues as scikit-learn's
+    # pickled model does; a file saved before holds blocks 0 and 1 only and loads with zero statistics
+    var nc = slot[].count
+    var m = slot[].features
+    var stats = (slot[].kind() == XDECOMP_KIND_MBDL and len(slot[].mb_a) == nc * nc and len(slot[].mb_b) == m * nc
+                 and nc > 0)
+    if stats:
+        last = 3
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > last:
@@ -2318,6 +2331,10 @@ def _export_kit(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(_kit_block_at(slot, 0), slot[].count, slot[].features)
     elif spca and block == XDECOMP_BLOCK_COMPONENTS + 1:
         call[].dst = MemberMatrix(_address(slot, 1), 1, slot[].features)
+    elif stats and block == XDECOMP_BLOCK_COMPONENTS + 1:
+        call[].dst = MemberMatrix(Int(slot[].mb_a.unsafe_ptr()), nc, nc)
+    elif stats and block == XDECOMP_BLOCK_COMPONENTS + 2:
+        call[].dst = MemberMatrix(Int(slot[].mb_b.unsafe_ptr()), m, nc)
     else:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
@@ -2347,6 +2364,18 @@ def _import_kit(slot: _Slot, call: _Call) raises:
             _dense(call[].x, "a fitted block", estimator)
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = words^
+    elif slot[].kind() == XDECOMP_KIND_MBDL and (block == XDECOMP_BLOCK_COMPONENTS + 1
+                                                  or block == XDECOMP_BLOCK_COMPONENTS + 2):
+        # lane w520-s3a: MiniBatchDictionaryLearning's saved inner statistics (A, then B: `_export_kit`)
+        var size = call[].x.rows * call[].x.cols
+        var words = List[Float32](length=size, fill=0.0)
+        if size > 0:
+            _dense(call[].x, "a fitted block", estimator)
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
+        if block == XDECOMP_BLOCK_COMPONENTS + 1:
+            slot[].mb_a = words^
+        else:
+            slot[].mb_b = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -2360,6 +2389,15 @@ def _import_kit(slot: _Slot, call: _Call) raises:
     slot[].count = nc
     slot[].features = d
     slot[].fitted = True
+    if slot[].kind() == XDECOMP_KIND_MBDL:
+        # lane w520-s3a: the saved statistics kept only whole and of the fitted sizes (a file saved before has none:
+        # zero statistics at the next partial_fit, as before); the resample count is scalars word 4
+        if len(slot[].mb_a) != nc * nc or len(slot[].mb_b) != d * nc:
+            slot[].mb_a = List[Float32]()
+            slot[].mb_b = List[Float32]()
+            slot[].mb_counter = 0
+        else:
+            slot[].mb_counter = Int(slot[].scalars[4]) if len(slot[].scalars) > 4 else 0
 
 
 def _kit_width(words: MutPointer[Float64, MutUntrackedOrigin], asked: Int, features: Int,
