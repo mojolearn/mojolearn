@@ -118,7 +118,7 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
     if op == 55:
         return (5, 6, 1)
     if op == 56:
-        return (5, 5, 1)
+        return (5, 6, 1)  # int 5: store_history's FitHistory address, optional (lane w530-t11b)
     if op == 57:
         return (4, 5, 2)
     if op == 58:
@@ -144,11 +144,11 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
     if op == 68:
         return (5, 2, 1)
     if op == 69:
-        return (3, 2, 2)
+        return (3, 3, 2)  # int 2: store_history's FitHistory address, optional (lane w530-t11b)
     if op == 70:
-        return (7, 10, 1)
+        return (7, 11, 1)  # int 10: store_history's FitHistory address, optional (lane w530-t11b)
     if op == 71:
-        return (5, 4, 2)
+        return (5, 5, 2)  # int 4: store_history's FitHistory address, optional (lane w530-t11b)
     if op == 72:
         return (0, 0, 0)
     if op == 73:
@@ -178,9 +178,9 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
     if op == 85:
         return (5, 4, 1)
     if op == 86:
-        return (3, 4, 1)
+        return (3, 5, 1)  # int 4: store_history's FitHistory address, optional (lane w530-t11b)
     if op == 87:
-        return (5, 6, 1)
+        return (5, 7, 1)  # int 6: store_history's FitHistory address, optional (lane w530-t11b)
     if op == 88:
         return (6, 4, 1)
     if op == 89:
@@ -221,5 +221,9 @@ def xn_min_ints(op: Int) raises -> Int:
     # The finite status address (lane a8b-device-x-neighbors-rest) is an
     # optional last int of these operations.
     if op == 62 or op == 0 or op == 2 or op == 16 or op == 19 or op == 52 or op == 58 or op == 60 or op == 79 or op == 80 or op == 81:
+        return xn_schema(op)[1] - 1
+    # store_history's FitHistory address (lane w530-t11b) is an optional last int of PageRank's, Louvain's and
+    # Leiden's operations: a caller that keeps no history sends the old word count
+    if op == 56 or op == 69 or op == 70 or op == 71 or op == 86 or op == 87:
         return xn_schema(op)[1] - 1
     return xn_schema(op)[1]

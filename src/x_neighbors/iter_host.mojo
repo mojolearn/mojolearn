@@ -104,15 +104,16 @@ def op_lp_iterate(
 
 def op_pr_iterate_sparse(
     a: Int, x: Int, p: Int, dw: Int, info: Int,
-    n: Int, max_iter: Int, thr_hi: Int, thr_lo: Int, binary: Int, alpha: Float32,
+    n: Int, max_iter: Int, thr_hi: Int, thr_lo: Int, binary: Int, alpha: Float32, history: Int = 0,
 ) raises:
     """`op_pr_iterate` over the column lists of the dense adjacency: the
     host column of the device's items in the same order
-    (x_neighbors/graph_par.mojo `pr_drive`, lane hr-graph)."""
+    (x_neighbors/graph_par.mojo `pr_drive`, lane hr-graph). `history`:
+    store_history's FitHistory (lane w530-t11b)."""
     from x_neighbors.graph_host import pr_iterate_cpu
 
     var thr = bitcast[DType.float64]((UInt64(thr_hi) << UInt64(32)) | UInt64(thr_lo))
-    pr_iterate_cpu(a, x, p, dw, info, n, max_iter, thr, binary, alpha)
+    pr_iterate_cpu(a, x, p, dw, info, n, max_iter, thr, binary, alpha, history)
 
 def op_nan_cells(x: Int, cells: Int, colmiss: Int, info: Int, n: Int, d: Int) raises:
     """lane/neural-pass71: the NaN cells of x (n x d): flat indices

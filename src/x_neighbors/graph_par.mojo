@@ -126,6 +126,7 @@ from std.atomic import Atomic
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_log
 from checks.numerics import identical_sqrt
+from core.member_history import history_at  # lane w530-t11b: store_history of PageRank, Louvain and Leiden
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
 from core.soft_f64 import sf64_from_int, sf64_to_f32
 from x_neighbors.items import FP, IP, _add, _sub
@@ -3001,7 +3002,10 @@ def _pr_vectors[E: GExec](mut ex: E, g: GA, n: Int, x: Int, p: Int, dw: Int, x_u
 
 
 def _pr_iterate[E: GExec](mut ex: E, g: GA, n: Int, max_iter: Int, thr: Float64, alpha: Float32, x: Int,
-                          info: Int) raises:
+                          info: Int, history: Int = 0) raises:
+    """`history` (store_history, lane w530-t11b): the member's FitHistory address; each iteration adds [the sum
+    |x' - x|], the word it already reads home to compare with thr; 0 keeps none (one compare an iteration beside
+    the read it already waits for, both columns)."""
     """The power iteration over the column lists in the slots: the dangling
     fold of the start once, then per iteration the step, the fused
     |x' - x| and next-dangling partials and their one fold (`_pr_adpart`,
@@ -3045,6 +3049,8 @@ def _pr_iterate[E: GExec](mut ex: E, g: GA, n: Int, max_iter: Int, thr: Float64,
         ex.run(PR_ADPART, nbf, s)
         ex.run(GP_FFIN2, 1, f)
         var sm = ex.get_f(P_SUM, 1)
+        if history != 0:
+            history_at(history)[].add(Float64(sm))  # store_history: the word just read home (lane w530-t11b)
         var tmp = cur
         cur = nxt
         nxt = tmp
@@ -3060,7 +3066,7 @@ def _pr_iterate[E: GExec](mut ex: E, g: GA, n: Int, max_iter: Int, thr: Float64,
 
 def pr_drive[E: GExec](
     mut ex: E, n: Int, max_iter: Int, thr: Float64, binary: Int, alpha: Float32,
-    x: Int, p: Int, dw: Int, info: Int,
+    x: Int, p: Int, dw: Int, info: Int, history: Int = 0,
 ) raises:
     """PageRank's power iteration (`op_pr_iterate_sparse`'s contract): the
     column lists built from the dense adjacency on the executor, then the
@@ -3087,13 +3093,13 @@ def pr_drive[E: GExec](
     ex.run(PR_ROWSUM, n, q)
     ex.run(PR_COLFILL, n, q)
     _pr_vectors(ex, g, n, x, p, dw, 0, 0, 0)
-    _pr_iterate(ex, g, n, max_iter, thr, alpha, x, info)
+    _pr_iterate(ex, g, n, max_iter, thr, alpha, x, info, history)
 
 
 def pr_drive_csr[E: GExec](
     mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int,
     max_iter: Int, thr: Float64, binary: Int, alpha: Float32,
-    x: Int, p: Int, dw: Int, x_uniform: Int, p_uniform: Int, dw_uniform: Int, info: Int,
+    x: Int, p: Int, dw: Int, x_uniform: Int, p_uniform: Int, dw_uniform: Int, info: Int, history: Int = 0,
 ) raises:
     """PageRank from the caller's CSR (lane gap-graph, plan 5.2): indptr
     (n + 1), indices (nnz) and, when has_vals, the weights (nnz) go up as
@@ -3140,7 +3146,7 @@ def pr_drive_csr[E: GExec](
     ex.run(PR_CSR_OFF, n + 1, q)
     ex.run(PR_CSR_FILL, nnz, q)
     _pr_vectors(ex, g, n, x, p, dw, x_uniform, p_uniform, dw_uniform)
-    _pr_iterate(ex, g, n, max_iter, thr, alpha, x, info)
+    _pr_iterate(ex, g, n, max_iter, thr, alpha, x, info, history)
 
 
 def _lv_modularity[E: GExec, //, LD: Bool](mut ex: E, g: GA, gb: Int, nn: Int, res: Float32) raises -> Float32:
@@ -3251,13 +3257,13 @@ def _lv_dense_load[E: GExec, //, LD: Bool](mut ex: E, n: Int, mut nnz: Int) rais
 
 
 def lv_drive[E: GExec](
-    mut ex: E, n: Int, max_level: Int, res: Float32, thr: Float32, labels: Int, info: Int,
+    mut ex: E, n: Int, max_level: Int, res: Float32, thr: Float32, labels: Int, info: Int, history: Int = 0,
 ) raises:
     """Louvain on the dense symmetric n x n input (module note). labels[u]
     ends as original node u's community; info = [modularity, levels]."""
     var nnz = 0
     var g = _lv_dense_load[False](ex, n, nnz)
-    _lv_run(ex, g, n, nnz, max_level, res, thr, labels, info)
+    _lv_run(ex, g, n, nnz, max_level, res, thr, labels, info, history)
 
 
 def _lv_who[LD: Bool]() -> String:
@@ -3309,7 +3315,7 @@ def _lv_csr_load[E: GExec, //, LD: Bool](
 
 def lv_drive_csr[E: GExec](
     mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int,
-    max_level: Int, res: Float32, thr: Float32, labels: Int, info: Int,
+    max_level: Int, res: Float32, thr: Float32, labels: Int, info: Int, history: Int = 0,
 ) raises:
     """Louvain from the caller's CSR (lane gap-graph, plan 5.1): G0 filled
     and checked by `_lv_csr_load`, the levels run as the dense entry's. The
@@ -3318,7 +3324,7 @@ def lv_drive_csr[E: GExec](
     the aggregation skip zero weights), so a CSR with explicit zeros can
     colour differently from its dense twin; one without is the same graph."""
     var g = _lv_csr_load[False](ex, n, nnz, indptr, indices, vals, has_vals)
-    _lv_run(ex, g, n, nnz, max_level, res, thr, labels, info)
+    _lv_run(ex, g, n, nnz, max_level, res, thr, labels, info, history)
 
 
 def _lv_m_shift[E: GExec](mut ex: E, g: GA, n: Int) raises -> Float32:
@@ -3450,10 +3456,14 @@ def _lv_aggregate[E: GExec, //, LD: Bool](
 
 def _lv_run[E: GExec](
     mut ex: E, g_in: GA, n: Int, nnz: Int, max_level: Int, res: Float32, thr: Float32, labels: Int, info: Int,
+    history: Int = 0,
 ) raises:
     """The levels over graph slot G0 (filled by either entry): m, the
     quantization shift, then per level the colouring, the sweeps, the
-    renumbering and the aggregation."""
+    renumbering and the aggregation. `history` (store_history, lane
+    w530-t11b): each level adds [the modularity its local moving reached (the
+    value compared with the last level's plus `threshold`), the level], the
+    word the sweeps already read home; 0 keeps none."""
     var g = g_in
     # the fixed-point shift from m, a control value of both columns; it
     # rides in n6 of every stage from here on (the degree sum of every
@@ -3484,6 +3494,8 @@ def _lv_run[E: GExec](
         var coff = _lv_colour[False](ex, g, q, nn)
         var swept = _lv_sweeps[False](ex, g, q, nn, coff, qprev, thr)
         qprev = swept[0]
+        if history != 0:
+            history_at(history)[].add(Float64(qprev), Float64(levels))  # store_history (lane w530-t11b)
         if levels > 0 and not swept[1]:
             break
         # ---- renumber the communities by ascending old id
@@ -3521,22 +3533,23 @@ def _lv_run[E: GExec](
 # ------------------------------------------------------------------ Leiden drivers
 def ld_drive[E: GExec](
     mut ex: E, n: Int, n_iterations: Int, quality: Int, seed: Int, res: Float32, labels: Int, info: Int,
+    history: Int = 0,
 ) raises:
     """Leiden on the dense symmetric n x n input (module note "Leiden").
     labels[u] ends as original node u's community; info = [quality,
-    iterations]."""
+    iterations]. `history`: store_history's FitHistory (`_ld_iterate`)."""
     var nnz = 0
     var g = _lv_dense_load[True](ex, n, nnz)
-    _ld_run(ex, g, n, nnz, n_iterations, quality, seed, res, labels, info)
+    _ld_run(ex, g, n, nnz, n_iterations, quality, seed, res, labels, info, history)
 
 
 def ld_drive_csr[E: GExec](
     mut ex: E, n: Int, nnz: Int, indptr: Int, indices: Int, vals: Int, has_vals: Int,
-    n_iterations: Int, quality: Int, seed: Int, res: Float32, labels: Int, info: Int,
+    n_iterations: Int, quality: Int, seed: Int, res: Float32, labels: Int, info: Int, history: Int = 0,
 ) raises:
     """Leiden from the caller's CSR (Louvain's loader and checks)."""
     var g = _lv_csr_load[True](ex, n, nnz, indptr, indices, vals, has_vals)
-    _ld_run(ex, g, n, nnz, n_iterations, quality, seed, res, labels, info)
+    _ld_run(ex, g, n, nnz, n_iterations, quality, seed, res, labels, info, history)
 
 
 def ld_seed_word(seed: Int) -> Int:
@@ -3719,7 +3732,7 @@ def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res:
 
 def _ld_run[E: GExec](
     mut ex: E, g_in: GA, n: Int, nnz: Int, n_iterations: Int, quality: Int, seed: Int, res_in: Float32,
-    labels: Int, info: Int,
+    labels: Int, info: Int, history: Int = 0,
 ) raises:
     """Leiden's iterations over graph slot G0 (filled by either entry): m,
     the quantization shift (CPM: also bounded by the size total n), then
@@ -3772,19 +3785,22 @@ def _ld_run[E: GExec](
         # on the base arguments too, so every stage built from g (the quality folds, the rebuilds) reads p
         g.x0 = res
         if quality == LD_SIG:
-            _ld_iterate[LD_SIG](ex, g, n, nnz, n_iterations, res, mix, labels, info)
+            _ld_iterate[LD_SIG](ex, g, n, nnz, n_iterations, res, mix, labels, info, history)
         else:
-            _ld_iterate[LD_SUR](ex, g, n, nnz, n_iterations, res, mix, labels, info)
+            _ld_iterate[LD_SUR](ex, g, n, nnz, n_iterations, res, mix, labels, info, history)
         return
-    _ld_iterate(ex, g, n, nnz, n_iterations, res, mix, labels, info)
+    _ld_iterate(ex, g, n, nnz, n_iterations, res, mix, labels, info, history)
 
 
 def _ld_iterate[E: GExec, //, KQ: Int = 0](
     mut ex: E, g: GA, n: Int, nnz: Int, n_iterations: Int, res: Float32, mix: Int, labels: Int, info: Int,
+    history: Int = 0,
 ) raises:
     """`_ld_run`'s iterations (moved here whole by lane ref-gaps-3 so the KL qualities get their compile-time
     variant; KQ = 0 is the loop as it was): the accepted labels' quality, then `_ld_pass` while the quality of
-    the original graph rises; the accepted labels and [quality, iterations] out."""
+    the original graph rises; the accepted labels and [quality, iterations] out. `history` (store_history, lane
+    w530-t11b): each iteration adds [the quality it reached (the value compared with the best so far), the
+    iteration], the word `_ld_quality` already reads home; 0 keeps none."""
     var q = g
     q.n0 = n
     var qbest = _ld_quality[KQ](ex, g, n, res, L_BEST)
@@ -3794,6 +3810,8 @@ def _ld_iterate[E: GExec, //, KQ: Int = 0](
         _ld_pass[KQ](ex, g, n, nnz, res, mix)
         var qn = _ld_quality[KQ](ex, g, n, res, L_LAB)
         iters += 1
+        if history != 0:
+            history_at(history)[].add(Float64(qn), Float64(iters))  # store_history (lane w530-t11b)
         if not (qn > qbest):
             break
         qbest = qn
