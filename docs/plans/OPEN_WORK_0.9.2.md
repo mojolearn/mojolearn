@@ -47,6 +47,24 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    lamb_core, adafactor_update, clip and unscale), with each optimizer's state in one block there
    (sequence/model_live_device.mojo, _host.mojo): a device gradient moves nothing; parameter groups over models in
    every language (`groups=[ParamGroup(...)]`); one model accepted where the list is taken (`module=model`).
+   AUDIT 2026-12-22 (lane w605a, same branch): SGD / Adam / AdamW have one element body
+   (sequence/opt_torch_body.mojo: op_opt, the standalone oracle and the bound step; bits change for the compiled
+   fit's three); a bound trio uses the standalone bias corrections (bound == over arrays); the clip makes no wait of
+   its own; the one-state C entries and free lock an optimizer's held models; groups= on Adam / AdamW too. OWED, with
+   their reasons: (a) a judged verify lane of a caller's DEVICE gradient (and the device GradScaler unscale) needs a
+   verify call-value form "a device array of this host array where the library lends device arrays, else the host
+   array" in core/verify_c.mojo, tools/ops/gen_verify_table.py and tools/ops/conformance_cases.py ARRAY_KEYS (verify
+   is protected: it lands with a compile and the verify smoke, not blind); the member-case twin needs the C case
+   runner, which is new C (Andrew's word); (b) parameter groups and add_param_group for the seven sequence optimizers
+   (RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam): their array form has no groups either, so it is a new
+   capability on both forms (the bound request already carries one range per group); (c) the standalone optimizers'
+   GPU kernels (training/checks/optimizer.mojo adam_update_kernel, sgd_update_kernel and their gated forms, with the
+   contract's inline fault seams) and adam_lanes (training/optimizer_host_rows.mojo, the SIMD schedule twin checked
+   against the oracle) still spell the contract's statements themselves; (d) a bound step's clip is the compiled
+   fit's (autograd/nn_optim.mojo), the array optimizers' the contract's: their bits differ with max_norm; (e) the
+   compiled fit's bias corrections are a running product (sequence/recurrent.mojo opt_scalars, the AMP cell's
+   op_amp_prepare), the standalone's are powers by squaring (training/checks/optimizer_contract.mojo pow_int_f32):
+   from step 4 the fit's Adam differs from the same Adam over arrays in the last bit of its step scalars.
 2. PyTorch Session chain (Task N): N1 weight layouts, N2 cross-entropy, N3 `backward` accumulates (running); N4
    positional arguments; N5 the eight Session defects (attention weight transposed, no gradient to `h_0` / `c_0`,
    1-D `tensor` as a column, `argmax` / `argmin`, `pad`, `take`, `flatten`, `equal`); N6 the rest.
