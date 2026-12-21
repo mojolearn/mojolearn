@@ -141,6 +141,7 @@ from model_selection.msel_split_spec_run import (
     MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_REPEATED_STRATIFIED_KFOLD,
 )
 from model_selection.split_member import split_spec_of_handle
+from model_selection.inspection_run import inspection_permutation_importance, inspection_partial_dependence
 from model_selection.msel_group_order import MselGroupOrder, msel_group_order
 from model_selection.msel_cv_units import msel_requested_sizes, msel_size_major
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the
@@ -169,7 +170,11 @@ comptime MSEL_CV_PREDICT = 2
 comptime MSEL_CV_VALIDATION = 3
 comptime MSEL_CV_LEARNING = 4
 comptime MSEL_CV_PERMUTATION = 5
-comptime MSEL_CV_OPERATION_COUNT = 6
+#: lane w550-a7: the inspection functions over a fitted estimator (model_selection/inspection_run.mojo: their request
+#: words and bodies; this entry only routes them)
+comptime MSEL_CV_PERMUTATION_IMPORTANCE = 6
+comptime MSEL_CV_PARTIAL_DEPENDENCE = 7
+comptime MSEL_CV_OPERATION_COUNT = 8
 comptime MSEL_CV_ADDRESSES = 8
 comptime MSEL_CV_INTS = 27  # lane w22-meta: int 25, y's columns (the symbol t; 1 for a vector, 0 when not laid out)
 #: lane w520-d2 (NO_DUPLICATES P3): cross_val_score's `devices` (was parallel_model_selection.cross_val_score): its
@@ -178,7 +183,7 @@ comptime _A_DEVICES = 7
 comptime _I_DEVICES = 26
 comptime MSEL_CV_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime MSEL_CV_OPERATIONS = "0 cross_val_score -;1 cross_validate -;2 cross_val_predict -;3 validation_curve -;4 learning_curve -;5 permutation_test_score -"
+comptime MSEL_CV_OPERATIONS = "0 cross_val_score -;1 cross_validate -;2 cross_val_predict -;3 validation_curve -;4 learning_curve -;5 permutation_test_score -;6 permutation_importance max_samples;7 partial_dependence -"
 
 #: chr(31): several scorer names in one TEXT (core/meta_admit_search.mojo `_scorer_names`, D5)
 comptime _SEPARATOR = "\x1f"
@@ -1643,6 +1648,10 @@ def msel_cv_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = _validation_curve(a, q, f)
         elif operation == MSEL_CV_LEARNING:
             word = _learning_curve(a, q, f)
+        elif operation == MSEL_CV_PERMUTATION_IMPORTANCE:
+            word = inspection_permutation_importance(a, q, f)  # lane w550-a7
+        elif operation == MSEL_CV_PARTIAL_DEPENDENCE:
+            word = inspection_partial_dependence(a, q, f)  # lane w550-a7
         else:
             word = _permutation_test_score(a, q, f)
         _IntP(unsafe_from_address=result)[] = word
