@@ -13,7 +13,8 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import ftz, identical_mul_add
-from x_ann.tsne_core import F32P, I32P, ts_ftz_nonneg, ts_knn_beats, ts_knn_offer
+from x_ann.tsne_core import F32P, I32P, ts_knn_beats, ts_knn_offer
+from checks.numerics import ftz_nonneg
 from x_ann.knn_device_tile import KTB
 
 
@@ -69,7 +70,7 @@ def knn_tiled_bigd_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, nn
                     var xi = ftz(x.unsafe_load(i * dd + c0 + c))
                     comptime for r in range(KBJ):
                         var diff = ftz(xi - slab[r * KBC + c])
-                        acc[r] = ts_ftz_nonneg(identical_mul_add(diff, diff, acc[r]))
+                        acc[r] = ftz_nonneg(identical_mul_add(diff, diff, acc[r]))
             barrier()
             c0 += KBC
         if live:

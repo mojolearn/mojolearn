@@ -37,7 +37,7 @@ from x_ann.ivf_pq_core import (
 )
 from x_ann.ivf_sq_core import sq_candidate_dist
 from x_ann.ivf_rabitq_core import rq_candidate_est, rq_est_tail, rq_rotate
-from x_ann.tsne_core import ts_ftz_nonneg
+from checks.numerics import ftz_nonneg
 from x_ann.stage_timer import AnnStages
 from checks.kernel_matrix import lib_smem_page_fits_for, TARGET_COLUMN
 
@@ -341,8 +341,8 @@ def pq_score_kernel(
             else:
                 v = pq_lut_entry(queries, q_off, centers, l, Int(dim), cb, j, code, Int(pq_len), nc)
             # lane ann-apple2: entries are sums of squares from +0, so the
-            # running sum is +0, positive or NaN: `ts_ftz_nonneg` (same word)
-            total = ts_ftz_nonneg(total + v)
+            # running sum is +0, positive or NaN: `ftz_nonneg` (same word)
+            total = ftz_nonneg(total + v)
         cand.unsafe_store(base + slot, total)
 
 
@@ -359,7 +359,7 @@ def sq_score_kernel(
     vmin are formed once per threadgroup into threadgroup memory (the same
     expressions on the same words), and each candidate runs the cell's decode,
     difference and fused square sum over them (the sum of squares from +0 is
-    flushed by `ts_ftz_nonneg`, the same word): the same distance."""
+    flushed by `ftz_nonneg`, the same word): the same distance."""
     var b = Int(block_idx.x)
     var t = Int(thread_idx.x)
     var lq = b // Int(n_probes)
@@ -389,7 +389,7 @@ def sq_score_kernel(
             for c in range(d):
                 var dec = ftz(identical_mul_add(Float32(Int(codes.unsafe_load(slot * d + c))), dl[c], vm[c]))
                 var diff = ftz(qr[c] - dec)
-                acc = ts_ftz_nonneg(identical_mul_add(diff, diff, acc))
+                acc = ftz_nonneg(identical_mul_add(diff, diff, acc))
             cand.unsafe_store(base + slot, acc)
         else:
             cand.unsafe_store(base + slot, sq_candidate_dist(queries, q_off, centers, l, d, codes, slot, vmin, delta))
@@ -649,7 +649,7 @@ def pq_score_tiled_kernel(
     is read from threadgroup memory in four tiles. The query residual
     `ftz(ftz(q) - ftz(center))` (0 past dim) is formed once per threadgroup
     into threadgroup memory; each entry is `pq_lut_entry`'s fold over the
-    same words; each candidate's total is `ts_ftz_nonneg(total + v)` over j
+    same words; each candidate's total is `ftz_nonneg(total + v)` over j
     ascending, carried between tiles in the candidate buffer: the same words
     as main. The launch checks pq_dim * pq_len <= SCORE_DIM_MAX and
     n_codes <= LUT_MAX."""
@@ -701,7 +701,7 @@ def pq_score_tiled_kernel(
                 total = cand.unsafe_load(base + slot)
             for j in range(j0, j0 + jn):
                 var code = Int(codes.unsafe_load(slot * pd + j))
-                total = ts_ftz_nonneg(total + lut[(j - j0) * nc + code])
+                total = ftz_nonneg(total + lut[(j - j0) * nc + code])
             cand.unsafe_store(base + slot, total)
         j0 += jn
 
@@ -713,7 +713,7 @@ def _pq_fused_seq(  # device-helper: the fused PQ kernel thread's NaN-order fall
     kk: Int, out_d: F32P, out_i: I32P, out_n: I32P,
 ):
     """The cell's query on one thread (`pq_search_cell`'s probe and slot
-    order, each candidate's `ts_ftz_nonneg` code sum of `pq_lut_entry`
+    order, each candidate's `ftz_nonneg` code sum of `pq_lut_entry`
     values, `pq_insert`): the fused kernel's answer for a query with a NaN
     candidate, where the result depends on insertion order. `codes` and
     `mask` are the list-order arrays, indexed by slot."""
@@ -734,7 +734,7 @@ def _pq_fused_seq(  # device-helper: the fused PQ kernel thread's NaN-order fall
             var total = Float32(0.0)
             for j in range(pd):
                 var code = Int(codes.unsafe_load(slot * pd + j))
-                total = ts_ftz_nonneg(total + pq_lut_entry(queries, q_off, centers, l, dim, cb, j, code, pl, nc))
+                total = ftz_nonneg(total + pq_lut_entry(queries, q_off, centers, l, dim, cb, j, code, pl, nc))
             pq_insert(kk, base, total, list_indices.unsafe_load(slot), out_d, out_i)
             n_cand += 1
     out_n.unsafe_store(qi, Int32(n_cand))
@@ -822,7 +822,7 @@ def pq_scan_fused_kernel(
                         var total = accs[r]
                         for j in range(j0, j0 + jn):
                             var code = Int(codes.unsafe_load(slot * pd + j))
-                            total = ts_ftz_nonneg(total + lut[(j - j0) * nc + code])
+                            total = ftz_nonneg(total + lut[(j - j0) * nc + code])
                         accs[r] = total
                 j0 += jn
             for r in range(PQ_FUSED_R):

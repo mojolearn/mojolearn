@@ -33,7 +33,7 @@ index a1baa6fa8c..0b61d90e77 100644
 -                var dec = ftz(identical_mul_add(Float32(Int(codes.unsafe_load(slot * d + c))), dl[c], vm[c]))
 +                var dec = ftz(ftz(identical_mul(Float32(Int(codes.unsafe_load(slot * d + c))), dl[c])) + vm[c])
                  var diff = ftz(qr[c] - dec)
-                 acc = ts_ftz_nonneg(identical_mul_add(diff, diff, acc))
+                 acc = ftz_nonneg(identical_mul_add(diff, diff, acc))
              cand.unsafe_store(base + slot, acc)
 diff --git a/x_ann/ivf_sq_core.mojo b/x_ann/ivf_sq_core.mojo
 index 829b573790..78ad455d0b 100644

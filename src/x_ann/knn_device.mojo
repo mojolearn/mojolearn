@@ -31,7 +31,8 @@ from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_NVIDIA, COLUMN_AMD
 
 from checks.numerics import ftz, identical_mul_add, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from x_ann.tsne_core import F32P, I32P, ts_ftz_nonneg, ts_knn_beats, ts_knn_cell, ts_knn_offer
+from x_ann.tsne_core import F32P, I32P, ts_knn_beats, ts_knn_cell, ts_knn_offer
+from checks.numerics import ftz_nonneg
 from x_ann.fast_env import FAST_KNN_BIGD
 
 #: K13 (IDENTICAL, lane ml-cluster-nbrs 2026-10-04): partial-distance pruning
@@ -103,7 +104,7 @@ def knn_tiled_kernel[MAXD: Int](n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F3
                 # the staged row four floats per load; the fold is the same
                 # statements in the same order, lane by lane
                 # lane ann-apple2: acc, a sum of squares from +0, is flushed
-                # by `ts_ftz_nonneg` (the same word). A skip of the padded
+                # by `ftz_nonneg` (the same word). A skip of the padded
                 # groups was measured slower (m4pro-b 1790604321939) and is
                 # not taken.
                 var dead = False
@@ -112,7 +113,7 @@ def knn_tiled_kernel[MAXD: Int](n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F3
                         var tv = tile.unsafe_load[width=4, alignment=16](r * MAXD + 4 * c4)
                         comptime for u in range(4):
                             var diff = ftz(xi[4 * c4 + u] - tv[u])
-                            acc = ts_ftz_nonneg(identical_mul_add(diff, diff, acc))
+                            acc = ftz_nonneg(identical_mul_add(diff, diff, acc))
                         # K13: the tie-aware prune (see IDN_ANN_KNN_PRUNE)
                         comptime if IDN_ANN_KNN_PRUNE and (4 * c4 + 4) % KNP_EVERY == 0 and 4 * c4 + 4 < MAXD:
                             if filled == k and acc >= ld:
@@ -138,7 +139,7 @@ def knn_tiled_kernel[MAXD: Int](n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F3
 # memory) ran istella's 20k x 220 graph. `knn_wide_kernel` computes a
 # KW_TI x KW_TJ block of squared distances with both sides staged KW_KC
 # features at a time and 4 x 4 cells per thread, each cell the cell's chain
-# `ts_ftz_nonneg(fma(diff, diff, acc))`, diff = ftz(ftz(x_i) - ftz(x_j)),
+# `ftz_nonneg(fma(diff, diff, acc))`, diff = ftz(ftz(x_i) - ftz(x_j)),
 # c ascending over exactly d; then row i's owner offers the tile's
 # candidates in ascending j through the same `ts_knn_beats` /
 # `ts_knn_offer`. The same bits.
@@ -210,7 +211,7 @@ def knn_wide_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, nn_i: I3
                 comptime for r in range(KW_RI):
                     comptime for c in range(KW_RJ):
                         var diff = ftz(av[r] - bv[c])
-                        acc[r * KW_RJ + c] = ts_ftz_nonneg(identical_mul_add(diff, diff, acc[r * KW_RJ + c]))
+                        acc[r * KW_RJ + c] = ftz_nonneg(identical_mul_add(diff, diff, acc[r * KW_RJ + c]))
             barrier()
             k0 += KW_KC
         comptime for r in range(KW_RI):
@@ -244,7 +245,7 @@ def knn_wide_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, nn_i: I3
 #: per row over the fit, each a dependent chain of device loads and stores,
 #: divergent across the owner warp) while 192 threads wait.
 #: `knn_wide_select_kernel` keeps the distance tile (the same chain
-#: `ts_ftz_nonneg(fma(diff, diff, acc))`, c ascending over exactly d) and
+#: `ftz_nonneg(fma(diff, diff, acc))`, c ascending over exactly d) and
 #: replaces the owner phase by three block-wide steps per tile:
 #:   A. every thread (4 per row, 16 candidates each) marks the candidates
 #:      that can enter the row's list: j < n, j != i, and the list not full
@@ -378,7 +379,7 @@ def knn_wide_select_kernel(n: Int32, x: F32P, d: Int32, nn: Int32, nn_d: F32P, n
                 comptime for r in range(KW_RI):
                     comptime for c in range(KW_RJ):
                         var diff = ftz(av[r] - bv[c])
-                        acc[r * KW_RJ + c] = ts_ftz_nonneg(identical_mul_add(diff, diff, acc[r * KW_RJ + c]))
+                        acc[r * KW_RJ + c] = ftz_nonneg(identical_mul_add(diff, diff, acc[r * KW_RJ + c]))
             barrier()
             k0 += KW_KC
         comptime for r in range(KW_RI):
