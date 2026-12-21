@@ -1273,7 +1273,15 @@ typedef struct mojolearn_device_array {
  * An adapter lays its value out as it lays out any nested value (a side as a LIST of INT nodes, never an ARRAY node)
  * and never detects folds or writes the folds words. */
 /* ABI 14 (lane core-admission): or-ed into kinds[i] of an INTEGERS / DATETIMES / ARRAY value: tuples[i] is a
- * `mojolearn_strided` descriptor (rank 1 or 2; the core admits and copies it once into its own form). */
+ * `mojolearn_strided` descriptor (the core admits and copies it once into its own form). An ARRAY or an INTEGERS value
+ * may be of rank 1 .. 8, a DATETIMES value of rank 1 or 2.
+ * THE PARAMETER SEES THE ARRAY AS GIVEN (lane w560-array-params; same ABI, signatures unchanged): the descriptor's
+ * rank, extents and element type reach the parameter. A parameter that reads them (an array-like keyword of the
+ * random draws, choice's `a`) takes an array of any rank (broadcast by NumPy's rule) and answers in its element type;
+ * any other parameter that reads a vector or a matrix refuses an array of rank 3 or more in words ("<param> must have
+ * 1 or 2 dimensions, got <n>"), where an ARRAY of rank 3 .. 8 was read before as a matrix, its first axis the rows.
+ * Give an array as it is held, with its own dtype: an adapter never reshapes or converts it. A dense ARRAY / INTEGERS
+ * value without this flag is a vector or a matrix of float64 / int64 elements, as before. */
 #define MOJOLEARN_VALUE_STRIDED 64
 /* ABI 14 (leftovers3 W-LO9): a None inside a NUMBERS value or a DICT's numbers is THIS NaN (bits 0x7FF800004E4F4E45),
  * never a plain NaN (a caller's own NaN stays a NaN). */

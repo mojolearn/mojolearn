@@ -8,7 +8,7 @@ passive_aggressive_classifier(..., C = 1.0, fit_intercept = TRUE, max_iter = 100
     tol = 0.001, early_stopping = FALSE, validation_fraction = 0.1, n_iter_no_change = 5,
     shuffle = TRUE, verbose = 0, loss = "hinge", n_jobs = NULL, random_state = NULL,
     warm_start = FALSE, class_weight = NULL, average = FALSE, batch_size = "auto",
-    numeric_mode = NULL, device = NULL)
+    store_history = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{C}{The maximum step size (regularization) (default 1.0).}
@@ -27,6 +27,7 @@ passive_aggressive_classifier(..., C = 1.0, fit_intercept = TRUE, max_iter = 100
 \item{class_weight}{Weights per class; 'balanced' uses n_samples / (n_classes * count(c)) (default NULL).}
 \item{average}{Only False is supported (default FALSE).}
 \item{batch_size}{A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (default "auto").}
+\item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

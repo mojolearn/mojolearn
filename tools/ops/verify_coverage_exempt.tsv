@@ -62,6 +62,7 @@ linalg_fast.matmul_bf16	fast-only	A fast-only BF16 GEMM, no identity claim (mode
 linalg_fast.to_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
 linalg_fast.from_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
 metrics.get_scorer	helper	Answers a make_scorer specification handle (a number that differs by run) for a scoring argument; the scorer's computation runs in the make_scorer and cross_val_score lanes.
+metrics.check_scoring	helper	Answers get_scorer's make_scorer specification handle (a number that differs by run) or None for an estimator and a scoring argument; it computes nothing, and the scorer's computation runs in the make_scorer and cross_val_score lanes.
 ops.BatchSource.seal	host-io	Writes the content digests of a shard directory's index on the host (SHA-256 of files): no device arithmetic; the batch-source lanes read sealed shards.
 adapters.h5ad.read_h5ad	host-io	Reads an AnnData .h5ad file (HDF5) into arrays on the host: a file parse, no device arithmetic.
 adapters.medimage.read_mask	host-io	Reads a label map volume or DICOM series into integer slices on the host: a file parse, no device arithmetic.

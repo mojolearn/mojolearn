@@ -7,7 +7,7 @@
 qn_regressor(..., loss = "squared_error", fit_intercept = TRUE, l1_strength = 0.0,
     l2_strength = 0.0, max_iter = 1000, tol = 0.0001, delta = NULL,
     linesearch_max_iter = 50, lbfgs_memory = 5, warm_start = FALSE,
-    penalty_normalized = TRUE, numeric_mode = NULL, device = NULL)
+    penalty_normalized = TRUE, store_history = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{loss}{The data-fit loss; any other value raises `ValueError` (default "squared_error").}
@@ -21,6 +21,7 @@ qn_regressor(..., loss = "squared_error", fit_intercept = TRUE, l1_strength = 0.
 \item{lbfgs_memory}{Number of past updates kept by L-BFGS, a positive integer (default 5).}
 \item{warm_start}{Only False is supported (the solver always starts from zero); True raises `NotImplementedError` (default FALSE).}
 \item{penalty_normalized}{Whether to divide both penalty strengths by the number of samples (default TRUE).}
+\item{store_history}{When True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

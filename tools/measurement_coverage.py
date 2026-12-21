@@ -174,21 +174,21 @@ INDIRECT = {
                                                        "HDBSCAN's spanning tree inside its fit"),
     # lane w550-a2: the univariate selectors run SelectKBest's scoring program (the select-* lanes' clock), then a
     # rule over the d scores; the model-based selectors run RFE's body or the search kind's cross-validation
-    "mojolearn.feature_selection.SelectPercentile": ("algos/select-f-classif", "SelectKBest's scoring program (the "
+    "mojolearn.SelectPercentile": ("algos/select-f-classif", "SelectKBest's scoring program (the "
                                                      "lane's clock), then the percentile rule over the d scores"),
-    "mojolearn.feature_selection.SelectFpr": ("algos/select-f-classif", "SelectKBest's scoring program, then one "
+    "mojolearn.SelectFpr": ("algos/select-f-classif", "SelectKBest's scoring program, then one "
                                               "compare of the d p-values"),
-    "mojolearn.feature_selection.SelectFdr": ("algos/select-f-classif", "SelectKBest's scoring program, then the "
+    "mojolearn.SelectFdr": ("algos/select-f-classif", "SelectKBest's scoring program, then the "
                                               "Benjamini-Hochberg step-up cut of the d p-values"),
-    "mojolearn.feature_selection.SelectFwe": ("algos/select-f-classif", "SelectKBest's scoring program, then one "
+    "mojolearn.SelectFwe": ("algos/select-f-classif", "SelectKBest's scoring program, then one "
                                               "compare of the d p-values"),
-    "mojolearn.feature_selection.GenericUnivariateSelect": ("algos/select-f-classif", "SelectKBest's scoring program "
+    "mojolearn.GenericUnivariateSelect": ("algos/select-f-classif", "SelectKBest's scoring program "
                                                             "with the rule its mode names"),
-    "mojolearn.feature_selection.SelectFromModel": ("algos/rfe", "RFE's body with no elimination round: the "
+    "mojolearn.SelectFromModel": ("algos/rfe", "RFE's body with no elimination round: the "
                                                     "estimator's one fit and its importances (one RFE round's work)"),
-    "mojolearn.feature_selection.RFECV": ("algos/rfe", "RFE's elimination rounds on each fold's training rows and "
+    "mojolearn.RFECV": ("algos/rfe", "RFE's elimination rounds on each fold's training rows and "
                                           "the final RFE, the lane's per-round work"),
-    "mojolearn.feature_selection.SequentialFeatureSelector": ("algos/cross-val-score",
+    "mojolearn.SequentialFeatureSelector": ("algos/cross-val-score",
                                                               "one cross_val_score body (the search kind over one "
                                                               "candidate) per candidate column set"),
 }

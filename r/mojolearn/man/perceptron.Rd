@@ -8,7 +8,7 @@ perceptron(..., penalty = NULL, alpha = 0.0001, l1_ratio = 0.15, fit_intercept =
     max_iter = 1000, tol = 0.001, shuffle = TRUE, verbose = 0, eta0 = 1.0, n_jobs = NULL,
     random_state = 0, early_stopping = FALSE, validation_fraction = 0.1,
     n_iter_no_change = 5, class_weight = NULL, warm_start = FALSE, batch_size = "auto",
-    numeric_mode = NULL, device = NULL)
+    store_history = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{penalty}{The regularization term (None: none) (default NULL).}
@@ -28,6 +28,7 @@ perceptron(..., penalty = NULL, alpha = 0.0001, l1_ratio = 0.15, fit_intercept =
 \item{class_weight}{Weights per class; 'balanced' uses n_samples / (n_classes * count(c)) (default NULL).}
 \item{warm_start}{When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (default FALSE).}
 \item{batch_size}{A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (default "auto").}
+\item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

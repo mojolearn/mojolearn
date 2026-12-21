@@ -6,7 +6,8 @@
 \usage{
 mds(n_components = 2, ..., metric_mds = TRUE, n_init = 1, init = "random", max_iter = 300,
     verbose = 0, eps = 1e-06, n_jobs = NULL, random_state = NULL, metric = "euclidean",
-    metric_params = NULL, normalized_stress = "auto", numeric_mode = NULL, device = NULL)
+    metric_params = NULL, normalized_stress = "auto", store_history = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Embedding dimension (default 2).}
@@ -21,6 +22,7 @@ mds(n_components = 2, ..., metric_mds = TRUE, n_init = 1, init = "random", max_i
 \item{metric}{Dissimilarity metric, or 'precomputed' (default "euclidean").}
 \item{metric_params}{Extra metric arguments; only \{'p': value\} is carried (default NULL).}
 \item{normalized_stress}{Report the normalized stress; 'auto' does for non-metric MDS (default "auto").}
+\item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps each SMACOF iteration's stress in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

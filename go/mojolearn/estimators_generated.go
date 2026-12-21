@@ -21,7 +21,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 936307979234710153
+const schemaHash int64 = 48282526836267538
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -7067,6 +7067,382 @@ var rFEGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op:
 
 var rFEInfo = &estimatorInfo{name: "RFE", params: paramsOf[RFEParams], wrap: wrapAs[RFE], fit: rFEFitMethod, methods: []*methodInfo{rFEFitMethod, rFEPredictMethod, rFEPredictProbaMethod, rFEPredictLogProbaMethod, rFEInverseTransformMethod, rFEDecisionFunctionMethod, rFEScoreMethod, rFETransformMethod, rFEFitTransformMethod, rFEGetSupportMethod, rFEGetSupportIndicesMethod, rFEGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "classes_", "n_features_", "support_", "ranking_", "estimator_", "numeric_mode_"}}
 
+// SelectFromModel is Meta-transformer that keeps the features whose importance in a fitted estimator reaches a threshold.
+//
+// Make it with NewSelectFromModel; its parameters are the fields of SelectFromModelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSelectFromModel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSelectFromModel makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSelectFromModelFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SelectFromModelGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type SelectFromModel struct {
+	*Model
+	cloner[SelectFromModel]
+	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	namer
+	nFeaturesInScalar[int64]
+}
+type SelectFromModelParams struct {
+	Threshold        Opt[Value]  `ml:"threshold"`         // Features whose importance is at least the threshold are kept: a number, ``'mean'`` or ``'median'`` of the importances, or a scaled one such as ``'1.25*mean'``. None uses 1e-5 for an l1-penalized estimator (a Lasso, penalty 'l1', l1_ratio 1) and ``'mean'`` otherwise. Default: None.
+	Prefit           Opt[bool]   `ml:"prefit"`            // Accepted for scikit-learn compatibility; only False is supported (the selector fits a clone of the estimator), True is refused at the fit in words. Default: False.
+	NormOrder        Opt[Value]  `ml:"norm_order"`        // Order of the norm over the rows of a coefficient block with one row per class or output (1: the sum of absolute values; ``numpy.inf``: the largest). A vector of importances is used by its absolute values. Default: 1.
+	MaxFeatures      Opt[int]    `ml:"max_features"`      // The most features to keep: the ones with the largest importances, ties in input order; None keeps every feature that reaches the threshold. Default: None.
+	ImportanceGetter Opt[string] `ml:"importance_getter"` // ``'auto'`` uses ``coef_`` or ``feature_importances_``; a dotted attribute path of the fitted estimator picks the importances instead. A callable is refused: name the attribute. Default: 'auto'.
+	Device           Opt[string] `ml:"device"`            // Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type SelectFromModelFitArgs struct {
+	FeatureImportances Opt[bool] `ml:"feature_importances"` // Accepted for a forest estimator; its importances are always computed, since the selection reads them. Default: False.
+}
+type SelectFromModelFitTransformArgs struct {
+	FeatureImportances Opt[bool] `ml:"feature_importances"` // Accepted for a forest estimator; its importances are always computed. Default: False.
+}
+type SelectFromModelGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names; None uses x0, x1, ...; their number must equal n_features_in_. Default: None.
+}
+
+func (e *SelectFromModel) bind(m *Model) {
+	*e = SelectFromModel{m, cloner[SelectFromModel]{m}, transformer[*Matrix[float32]]{m, selectFromModelTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectFromModelInverseTransformMethod}, namer{m, selectFromModelGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewSelectFromModel makes a SelectFromModel from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewSelectFromModel(estimator Estimator, p SelectFromModelParams, more ...Option) (*SelectFromModel, error) {
+	return newFrom[SelectFromModel](selectFromModelInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreSelectFromModel = restoreOf[SelectFromModel](selectFromModelInfo)
+var LoadSelectFromModel = loadOf[SelectFromModel](selectFromModelInfo)
+var LoadSelectFromModelFile = loadFileOf[SelectFromModel](selectFromModelInfo)
+
+var selectFromModelFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[SelectFromModelFitArgs]}
+
+// Fit: Fit a clone of the estimator on X and y (sample_weight and the estimator's fit keywords
+// passed to its fit), then keep the features whose importance (coef_ or feature_importances_,
+// normed over a coefficient block's rows) reaches threshold_, at most max_features of them. Returns
+// the selector. Raises ValueError without y.
+//
+// Keyword options (Keyword(name, value)):
+//   - feature_importances: Accepted for a forest estimator; its importances are always computed,
+//     since the selection reads them (default False).
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(SelectFromModelFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. Keyword(name, v) passes a fit keyword of the estimator given as estimator (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
+func (e *SelectFromModel) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(selectFromModelFitMethod, x, y, opts)
+	return err
+}
+
+var selectFromModelFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false, args: argsOf[SelectFromModelFitTransformArgs]}
+
+// FitTransform: Fit as fit does and return the kept columns of the training X, as transform gives
+// them.
+//
+// Keyword options (Keyword(name, value)):
+//   - feature_importances: Accepted for a forest estimator; its importances are always computed
+//     (default False).
+//
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(SelectFromModelFitTransformArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. Keyword(name, v) passes a fit keyword of the estimator given as estimator (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
+func (e *SelectFromModel) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).fit(selectFromModelFitTransformMethod, x, y, opts))
+}
+
+var selectFromModelGetSupportMethod = &methodInfo{name: "get_support", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: true}
+
+// GetSupport: Which input columns the selection keeps: a bool vector of n_features_in_ values; with
+// indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit.
+//
+// Outputs:
+//   - support: Mask of the selected features (bool).
+//
+// GetSupport returns the Python method get_support: its outputs by name (support), each read once from the core's RESULT.
+func (e *SelectFromModel) GetSupport(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(selectFromModelGetSupportMethod, nil, nil, opts)
+}
+
+var selectFromModelGetSupportIndicesMethod = &methodInfo{name: "get_support_indices", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true}
+
+// GetSupportIndices: The positions of the kept input columns, ascending, as an int64 vector
+// (get_support(indices=True)). Raises NotFittedError before fit.
+//
+// Outputs:
+//   - indices: Indices of the selected features, ascending.
+//
+// GetSupportIndices returns the Python method get_support_indices: its outputs by name (indices), each read once from the core's RESULT.
+func (e *SelectFromModel) GetSupportIndices(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(selectFromModelGetSupportIndicesMethod, nil, nil, opts)
+}
+
+// Threshold returns the fitted attribute threshold_: The threshold the selection used.
+func (e *SelectFromModel) Threshold() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "threshold_")
+}
+
+// Estimator returns the fitted attribute estimator_: The estimator fitted on every column, whose importances the selection reads. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *SelectFromModel) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
+// SupportMask returns the fitted attribute _support_mask: The kept columns as 1 (kept) / 0 (dropped), one per input column.
+func (e *SelectFromModel) SupportMask() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_support_mask")
+}
+
+// NumericMode returns the fitted attribute numeric_mode_: Numeric mode at fit time; transform runs in the same mode.
+func (e *SelectFromModel) NumericMode() (string, error) {
+	return attributeText(modelOf(e), "numeric_mode_")
+}
+
+var selectFromModelTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selectFromModelInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selectFromModelGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SelectFromModelGetFeatureNamesOutArgs]}
+
+var selectFromModelInfo = &estimatorInfo{name: "SelectFromModel", params: paramsOf[SelectFromModelParams], wrap: wrapAs[SelectFromModel], fit: selectFromModelFitMethod, methods: []*methodInfo{selectFromModelFitMethod, selectFromModelTransformMethod, selectFromModelInverseTransformMethod, selectFromModelFitTransformMethod, selectFromModelGetSupportMethod, selectFromModelGetSupportIndicesMethod, selectFromModelGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "threshold_", "estimator_", "_support_mask", "numeric_mode_"}}
+
+// RFECV is Recursive feature elimination with the number of features chosen by cross-validation.
+//
+// Make it with NewRFECV; its parameters are the fields of RFECVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreRFECV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRFECV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRFECVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's RFECVGetFeatureNamesOutArgs.
+//
+// The X of Fit, Predict, PredictProba, PredictLogProba, InverseTransform, DecisionFunction, Score, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type RFECV struct {
+	*Model
+	cloner[RFECV]
+	predictor[*Matrix[float32]]
+	probaPredictor[*Matrix[float32]]
+	logProbaPredictor[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	decider[*Matrix[float32]]
+	scorerXY
+	transformer[*Matrix[float32]]
+	namer
+	nFeaturesInScalar[int64]
+	classesAttr
+}
+type RFECVParams struct {
+	Step                Opt[Value]  `ml:"step"`                   // Number of features removed per iteration, or a fraction of the features when a float in ``(0, 1)``. Must be greater than 0. Default: 1.
+	MinFeaturesToSelect Opt[int]    `ml:"min_features_to_select"` // The fewest features the elimination keeps; more than n_features keeps every feature. Default: 1.
+	Cv                  Opt[Value]  `ml:"cv"`                     // None for five folds (stratified for a classifier), an int fold count, or a splitter made by name (KFold, StratifiedKFold, ...). Default: None.
+	Scoring             Opt[Value]  `ml:"scoring"`                // A scorer name from get_scorer_names (or a make_scorer specification), or None for 'accuracy' with a classifier and 'r2' otherwise. It scores every fold's steps and score(). A Python callable is refused: name a scorer. Default: None.
+	Verbose             Opt[int]    `ml:"verbose"`                // Accepted for scikit-learn compatibility. Default: 0.
+	NJobs               Opt[int]    `ml:"n_jobs"`                 // The most fits that run at once in each cross-validation: None or -1 every core. The results do not depend on it. Default: None.
+	ImportanceGetter    Opt[string] `ml:"importance_getter"`      // ``'auto'`` uses ``coef_`` or ``feature_importances_``; a dotted attribute path of the fitted estimator picks the importances instead (they are squared). A callable is refused: name the attribute. Default: 'auto'.
+	Device              Opt[string] `ml:"device"`                 // Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type RFECVFitArgs struct {
+	FeatureImportances Opt[bool] `ml:"feature_importances"` // A forest estimator's request to compute ``feature_importances_`` in the final fit. Default: False.
+}
+type RFECVFitTransformArgs struct {
+	FeatureImportances Opt[bool] `ml:"feature_importances"` // A forest estimator's request to compute ``feature_importances_`` in the final fit. Default: False.
+}
+type RFECVGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names; None uses x0, x1, ...; their number must equal n_features_in_. Default: None.
+}
+
+func (e *RFECV) bind(m *Model) {
+	*e = RFECV{m, cloner[RFECV]{m}, predictor[*Matrix[float32]]{m, rFECVPredictMethod}, probaPredictor[*Matrix[float32]]{m, rFECVPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, rFECVPredictLogProbaMethod}, inverseTransformer[*Matrix[float32]]{m, rFECVInverseTransformMethod}, decider[*Matrix[float32]]{m, rFECVDecisionFunctionMethod}, scorerXY{m, rFECVScoreMethod}, transformer[*Matrix[float32]]{m, rFECVTransformMethod}, namer{m, rFECVGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
+}
+
+// NewRFECV makes a RFECV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewRFECV(estimator Estimator, p RFECVParams, more ...Option) (*RFECV, error) {
+	return newFrom[RFECV](rFECVInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreRFECV = restoreOf[RFECV](rFECVInfo)
+var LoadRFECV = loadOf[RFECV](rFECVInfo)
+var LoadRFECVFile = loadFileOf[RFECV](rFECVInfo)
+
+var rFECVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RFECVFitArgs]}
+
+// Fit: Choose the number of features by cross-validation and select them: on each fold's training
+// rows the features are eliminated as RFE does down to min_features_to_select, each step's
+// estimator scored on the fold's test rows; the number whose scores sum highest (the fewest among
+// ties) is then selected by RFE on every row (support_, ranking_, estimator_). Returns the
+// selector. Raises ValueError without y.
+//
+// Keyword options (Keyword(name, value)):
+//   - feature_importances: A forest estimator's request to compute `feature_importances_` in the
+//     final fit (default False).
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(RFECVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. Keyword(name, v) passes a fit keyword of the estimator given as estimator (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
+func (e *RFECV) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(rFECVFitMethod, x, y, opts)
+	return err
+}
+
+var rFECVFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false, args: argsOf[RFECVFitTransformArgs]}
+
+// FitTransform: Fit as fit does and return the kept columns of the training X, as transform gives
+// them.
+//
+// Keyword options (Keyword(name, value)):
+//   - feature_importances: A forest estimator's request to compute `feature_importances_` in the
+//     final fit (default False).
+//
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(RFECVFitTransformArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. Keyword(name, v) passes a fit keyword of the estimator given as estimator (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
+func (e *RFECV) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).fit(rFECVFitTransformMethod, x, y, opts))
+}
+
+var rFECVGetSupportMethod = &methodInfo{name: "get_support", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: true}
+
+// GetSupport: Which input columns the selection keeps: a bool vector of n_features_in_ values; with
+// indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit.
+//
+// Outputs:
+//   - support: Mask of the selected features (bool).
+//
+// GetSupport returns the Python method get_support: its outputs by name (support), each read once from the core's RESULT.
+func (e *RFECV) GetSupport(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rFECVGetSupportMethod, nil, nil, opts)
+}
+
+var rFECVGetSupportIndicesMethod = &methodInfo{name: "get_support_indices", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true}
+
+// GetSupportIndices: The positions of the kept input columns, ascending, as an int64 vector
+// (get_support(indices=True)). Raises NotFittedError before fit.
+//
+// Outputs:
+//   - indices: Indices of the selected features, ascending.
+//
+// GetSupportIndices returns the Python method get_support_indices: its outputs by name (indices), each read once from the core's RESULT.
+func (e *RFECV) GetSupportIndices(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rFECVGetSupportIndicesMethod, nil, nil, opts)
+}
+
+// NFeatures returns the fitted attribute n_features_: Number of features the cross-validation chose.
+func (e *RFECV) NFeatures() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_features_")
+}
+
+// Support returns the fitted attribute support_: Mask of selected features.
+func (e *RFECV) Support() ([]bool, error) { return attributeBoolVector(modelOf(e), "support_") }
+
+// Ranking returns the fitted attribute ranking_: Rank of each feature in the final elimination; selected features have rank 1.
+func (e *RFECV) Ranking() ([]int64, error) { return attributeVector[int64](modelOf(e), "ranking_") }
+
+// Estimator returns the fitted attribute estimator_: Estimator fitted on the selected features. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *RFECV) Estimator() (Outputs, error) { return modelOf(e).AttributeResult("estimator_") }
+
+// CvResults returns the fitted attribute cv_results_: The cross-validation results of each number of features: mean_test_score, std_test_score, split0_test_score, ..., split0_ranking, ..., split0_support, ... and n_features. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *RFECV) CvResults() (Outputs, error) { return modelOf(e).AttributeResult("cv_results_") }
+
+// CvTable returns the fitted attribute _cv_table: The folds, the feature counts, each fold's scores, their means and deviations.
+func (e *RFECV) CvTable() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "_cv_table")
+}
+
+// NumericMode returns the fitted attribute numeric_mode_: Numeric mode at fit time; transform runs in the same mode.
+func (e *RFECV) NumericMode() (string, error) { return attributeText(modelOf(e), "numeric_mode_") }
+
+var rFECVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var rFECVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var rFECVPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
+var rFECVInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var rFECVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var rFECVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+var rFECVTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var rFECVGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RFECVGetFeatureNamesOutArgs]}
+
+var rFECVInfo = &estimatorInfo{name: "RFECV", params: paramsOf[RFECVParams], wrap: wrapAs[RFECV], fit: rFECVFitMethod, methods: []*methodInfo{rFECVFitMethod, rFECVPredictMethod, rFECVPredictProbaMethod, rFECVPredictLogProbaMethod, rFECVInverseTransformMethod, rFECVDecisionFunctionMethod, rFECVScoreMethod, rFECVTransformMethod, rFECVFitTransformMethod, rFECVGetSupportMethod, rFECVGetSupportIndicesMethod, rFECVGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "classes_", "n_features_", "support_", "ranking_", "estimator_", "cv_results_", "_cv_table", "numeric_mode_"}}
+
+// SequentialFeatureSelector is Feature selector that adds (or removes) features one at a time, each chosen by the cross-validated score.
+//
+// Make it with NewSequentialFeatureSelector; its parameters are the fields of SequentialFeatureSelectorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSequentialFeatureSelector makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSequentialFeatureSelector makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSequentialFeatureSelectorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SequentialFeatureSelectorGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type SequentialFeatureSelector struct {
+	*Model
+	cloner[SequentialFeatureSelector]
+	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	fitTransformerXY[*Matrix[float32]]
+	namer
+	nFeaturesInScalar[int64]
+}
+type SequentialFeatureSelectorParams struct {
+	NFeaturesToSelect Opt[Value]   `ml:"n_features_to_select"` // ``'auto'`` (n_features - 1 candidates with tol, else half of the features), an int count (less than n_features), or a fraction of the features in ``(0, 1]``. Default: 'auto'.
+	Tol               Opt[float64] `ml:"tol"`                  // With n_features_to_select='auto', the steps stop when the best score gains less than tol. Negative values are allowed only with direction='backward'. Default: None.
+	Direction         Opt[string]  `ml:"direction"`            // ``'forward'`` adds the best feature at each step; ``'backward'`` removes the feature whose removal scores best. Default: 'forward'.
+	Scoring           Opt[Value]   `ml:"scoring"`              // A scorer name from get_scorer_names (or a make_scorer specification), or None for the estimator's own score. A Python callable is refused: name a scorer. Default: None.
+	Cv                Opt[Value]   `ml:"cv"`                   // An int fold count (stratified for a classifier), None for five folds, or a splitter made by name (KFold, StratifiedKFold, ...). Default: 5.
+	NJobs             Opt[int]     `ml:"n_jobs"`               // The most fits that run at once in each cross-validation: None or -1 every core. The results do not depend on it. Default: None.
+	Device            Opt[string]  `ml:"device"`               // Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type SequentialFeatureSelectorGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names; None uses x0, x1, ...; their number must equal n_features_in_. Default: None.
+}
+
+func (e *SequentialFeatureSelector) bind(m *Model) {
+	*e = SequentialFeatureSelector{m, cloner[SequentialFeatureSelector]{m}, transformer[*Matrix[float32]]{m, sequentialFeatureSelectorTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sequentialFeatureSelectorInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, sequentialFeatureSelectorFitTransformMethod}, namer{m, sequentialFeatureSelectorGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+// NewSequentialFeatureSelector makes a SequentialFeatureSelector from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewSequentialFeatureSelector(estimator Estimator, p SequentialFeatureSelectorParams, more ...Option) (*SequentialFeatureSelector, error) {
+	return newFrom[SequentialFeatureSelector](sequentialFeatureSelectorInfo, []Option{With("estimator", Nested(estimator))}, p, more)
+}
+
+var RestoreSequentialFeatureSelector = restoreOf[SequentialFeatureSelector](sequentialFeatureSelectorInfo)
+var LoadSequentialFeatureSelector = loadOf[SequentialFeatureSelector](sequentialFeatureSelectorInfo)
+var LoadSequentialFeatureSelectorFile = loadFileOf[SequentialFeatureSelector](sequentialFeatureSelectorInfo)
+
+var sequentialFeatureSelectorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Select features greedily: at each step every feature not yet chosen is tried, the candidate
+// set cross-validated with cv and scoring, and the feature with the best mean score chosen
+// (forward: added; backward: removed), until n_features_to_select are kept or, with 'auto' and tol,
+// the gain drops below tol. Returns the selector. y may be None over an estimator that is not a
+// classifier (the candidates are fitted and scored with no y, as cross_val_score does); a
+// classifier given no y raises ValueError.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SequentialFeatureSelector) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(sequentialFeatureSelectorFitMethod, x, y, opts)
+	return err
+}
+
+var sequentialFeatureSelectorGetSupportMethod = &methodInfo{name: "get_support", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: true}
+
+// GetSupport: Which input columns the selection keeps: a bool vector of n_features_in_ values; with
+// indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit.
+//
+// Outputs:
+//   - support: Mask of the selected features (bool).
+//
+// GetSupport returns the Python method get_support: its outputs by name (support), each read once from the core's RESULT.
+func (e *SequentialFeatureSelector) GetSupport(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(sequentialFeatureSelectorGetSupportMethod, nil, nil, opts)
+}
+
+var sequentialFeatureSelectorGetSupportIndicesMethod = &methodInfo{name: "get_support_indices", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true}
+
+// GetSupportIndices: The positions of the kept input columns, ascending, as an int64 vector
+// (get_support(indices=True)). Raises NotFittedError before fit.
+//
+// Outputs:
+//   - indices: Indices of the selected features, ascending.
+//
+// GetSupportIndices returns the Python method get_support_indices: its outputs by name (indices), each read once from the core's RESULT.
+func (e *SequentialFeatureSelector) GetSupportIndices(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(sequentialFeatureSelectorGetSupportIndicesMethod, nil, nil, opts)
+}
+
+// NFeaturesToSelect returns the fitted attribute n_features_to_select_: Number of features selected.
+func (e *SequentialFeatureSelector) NFeaturesToSelect() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_features_to_select_")
+}
+
+// Support returns the fitted attribute support_: Mask of selected features.
+func (e *SequentialFeatureSelector) Support() ([]bool, error) {
+	return attributeBoolVector(modelOf(e), "support_")
+}
+
+// NumericMode returns the fitted attribute numeric_mode_: Numeric mode at fit time; transform runs in the same mode.
+func (e *SequentialFeatureSelector) NumericMode() (string, error) {
+	return attributeText(modelOf(e), "numeric_mode_")
+}
+
+var sequentialFeatureSelectorTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var sequentialFeatureSelectorInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var sequentialFeatureSelectorFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var sequentialFeatureSelectorGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SequentialFeatureSelectorGetFeatureNamesOutArgs]}
+
+var sequentialFeatureSelectorInfo = &estimatorInfo{name: "SequentialFeatureSelector", params: paramsOf[SequentialFeatureSelectorParams], wrap: wrapAs[SequentialFeatureSelector], fit: sequentialFeatureSelectorFitMethod, methods: []*methodInfo{sequentialFeatureSelectorFitMethod, sequentialFeatureSelectorTransformMethod, sequentialFeatureSelectorInverseTransformMethod, sequentialFeatureSelectorFitTransformMethod, sequentialFeatureSelectorGetSupportMethod, sequentialFeatureSelectorGetSupportIndicesMethod, sequentialFeatureSelectorGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_features_to_select_", "support_", "numeric_mode_"}}
+
 // IterativeImputer is Impute missing values by modeling each feature from the others, round by round.
 //
 // Make it with NewIterativeImputer; its parameters are the fields of IterativeImputerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIterativeImputer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIterativeImputer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadIterativeImputer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadIterativeImputerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's IterativeImputerGetFeatureNamesOutArgs.
@@ -9007,6 +9383,16 @@ func (e *ARIMA) Sigma2() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "sigma2_")
 }
 
+// Fittedvalues returns the fitted attribute fittedvalues_: The one-step in-sample predictions of every fitted observation, one row per series (statsmodels' ARIMAResults.fittedvalues): the values predict(0, n_obs) returns. This ARIMA fits with simple differencing (cuML's batched ARIMA), so for an integrated model the first d + D * s values are predict's in-sample values there, where statsmodels' default (a diffuse start on the levels) gives its own.
+func (e *ARIMA) Fittedvalues() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "fittedvalues_")
+}
+
+// Resid returns the fitted attribute resid_: The residuals, y minus fittedvalues_, one row per series (statsmodels' ARIMAResults.resid).
+func (e *ARIMA) Resid() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "resid_")
+}
+
 // K returns the fitted attribute k_: 1 with an intercept, 0 without.
 func (e *ARIMA) K() (int64, error) { return attributeScalar[int64](modelOf(e), "k_") }
 
@@ -9015,7 +9401,7 @@ func (e *ARIMA) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](modelOf(e), "input_copied_")
 }
 
-var aRIMAInfo = &estimatorInfo{name: "ARIMA", params: paramsOf[ARIMAParams], wrap: wrapAs[ARIMA], fit: aRIMAFitMethod, methods: []*methodInfo{aRIMAFitMethod, aRIMAForecastMethod, aRIMAPredictMethod}, attributes: []string{"y_", "exog_", "params_", "x_", "x0_", "llf_", "n_iter_", "retcode_", "aic_", "bic_", "n_exog_", "n_obs_", "batch_size_", "complexity_", "fx_", "mu_", "beta_", "ar_", "ma_", "sar_", "sma_", "sigma2_", "k_", "input_copied_"}}
+var aRIMAInfo = &estimatorInfo{name: "ARIMA", params: paramsOf[ARIMAParams], wrap: wrapAs[ARIMA], fit: aRIMAFitMethod, methods: []*methodInfo{aRIMAFitMethod, aRIMAForecastMethod, aRIMAPredictMethod}, attributes: []string{"y_", "exog_", "params_", "x_", "x0_", "llf_", "n_iter_", "retcode_", "aic_", "bic_", "n_exog_", "n_obs_", "batch_size_", "complexity_", "fx_", "mu_", "beta_", "ar_", "ma_", "sar_", "sma_", "sigma2_", "fittedvalues_", "resid_", "k_", "input_copied_"}}
 
 // AutoTheta is Automatic theta model selection.
 //
@@ -9615,12 +10001,22 @@ func (e *ETS) Y() (*Matrix[float32], error) { return attributeAs[float32](modelO
 // Info returns the fitted attribute info_: Per-series fit summary. Set by `predict`.
 func (e *ETS) Info() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "info_") }
 
-// SeasonalStates returns the fitted attribute seasonal_states_: Final seasonal states, for seasonal models only.
+// SeasonalStates returns the fitted attribute seasonal_states_: The fitted initial seasonal states (the m estimated states the recursion starts from, as the fitted values use them), for seasonal models only.
 func (e *ETS) SeasonalStates() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "seasonal_states_")
 }
 
-var eTSInfo = &estimatorInfo{name: "ETS", params: paramsOf[ETSParams], wrap: wrapAs[ETS], fit: eTSFitMethod, methods: []*methodInfo{eTSFitMethod, eTSPredictMethod, eTSForecastMethod}, attributes: []string{"y_", "info_", "seasonal_states_"}}
+// Fittedvalues returns the fitted attribute fittedvalues_: The one-step in-sample forecast of every observation from the fitted model, one row per series (statsmodels' ETSResults.fittedvalues; statsforecast's 'fitted').
+func (e *ETS) Fittedvalues() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "fittedvalues_")
+}
+
+// Resid returns the fitted attribute resid_: The residuals, y minus fittedvalues_, one row per series (statsmodels' ETSResults.resid).
+func (e *ETS) Resid() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "resid_")
+}
+
+var eTSInfo = &estimatorInfo{name: "ETS", params: paramsOf[ETSParams], wrap: wrapAs[ETS], fit: eTSFitMethod, methods: []*methodInfo{eTSFitMethod, eTSPredictMethod, eTSForecastMethod}, attributes: []string{"y_", "info_", "seasonal_states_", "fittedvalues_", "resid_"}}
 
 // CrostonClassic is Croston's method for intermittent demand.
 //
@@ -10005,6 +10401,16 @@ func (e *GARCH) Loglikelihood() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "loglikelihood_")
 }
 
+// Resid returns the fitted attribute resid_: The residuals of the mean model, y minus the fitted mean (mu of params_ with mean 'Constant', 0 with 'Zero'), one row per series (arch's resid).
+func (e *GARCH) Resid() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "resid_")
+}
+
+// StdResid returns the fitted attribute std_resid_: The standardized residuals, resid_ divided by conditional_volatility_, one row per series (arch's std_resid).
+func (e *GARCH) StdResid() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "std_resid_")
+}
+
 // Y returns the fitted attribute y_: The fitted series, one row per series.
 func (e *GARCH) Y() (*Matrix[float32], error) { return attributeAs[float32](modelOf(e), "y_") }
 
@@ -10013,7 +10419,7 @@ func (e *GARCH) ForecastAttr() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "forecast_")
 }
 
-var gARCHInfo = &estimatorInfo{name: "GARCH", params: paramsOf[GARCHParams], wrap: wrapAs[GARCH], fit: gARCHFitMethod, methods: []*methodInfo{gARCHFitMethod, gARCHForecastMethod, gARCHSimulateMethod}, attributes: []string{"params_", "conditional_volatility_", "loglikelihood_", "n_iter_", "y_", "forecast_"}}
+var gARCHInfo = &estimatorInfo{name: "GARCH", params: paramsOf[GARCHParams], wrap: wrapAs[GARCH], fit: gARCHFitMethod, methods: []*methodInfo{gARCHFitMethod, gARCHForecastMethod, gARCHSimulateMethod}, attributes: []string{"params_", "conditional_volatility_", "loglikelihood_", "n_iter_", "resid_", "std_resid_", "y_", "forecast_"}}
 
 // VAR is Vector autoregression estimated by OLS.
 //
@@ -10445,7 +10851,17 @@ func (e *ExponentialSmoothing) Criterion() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "criterion_")
 }
 
-var exponentialSmoothingInfo = &estimatorInfo{name: "ExponentialSmoothing", params: paramsOf[ExponentialSmoothingParams], wrap: wrapAs[ExponentialSmoothing], fit: exponentialSmoothingFitMethod, methods: []*methodInfo{exponentialSmoothingFitMethod, exponentialSmoothingPredictMethod, exponentialSmoothingForecastMethod, exponentialSmoothingScoreMethod, exponentialSmoothingGetLevelMethod, exponentialSmoothingGetTrendMethod, exponentialSmoothingGetSeasonMethod}, attributes: []string{"level_", "trend_", "season_", "sse_", "alpha_", "beta_", "gamma_", "n_iter_", "criterion_"}}
+// Fittedvalues returns the fitted attribute fittedvalues_: The one-step in-sample predictions of every observation, one row per series (statsmodels' HoltWintersResults.fittedvalues): the values predict(0, n) returns, series by series.
+func (e *ExponentialSmoothing) Fittedvalues() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "fittedvalues_")
+}
+
+// Resid returns the fitted attribute resid_: The residuals, endog minus fittedvalues_, one row per series (statsmodels' HoltWintersResults.resid). A model loaded from its file holds no endog and has no resid_.
+func (e *ExponentialSmoothing) Resid() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "resid_")
+}
+
+var exponentialSmoothingInfo = &estimatorInfo{name: "ExponentialSmoothing", params: paramsOf[ExponentialSmoothingParams], wrap: wrapAs[ExponentialSmoothing], fit: exponentialSmoothingFitMethod, methods: []*methodInfo{exponentialSmoothingFitMethod, exponentialSmoothingPredictMethod, exponentialSmoothingForecastMethod, exponentialSmoothingScoreMethod, exponentialSmoothingGetLevelMethod, exponentialSmoothingGetTrendMethod, exponentialSmoothingGetSeasonMethod}, attributes: []string{"level_", "trend_", "season_", "sse_", "alpha_", "beta_", "gamma_", "n_iter_", "criterion_", "fittedvalues_", "resid_"}}
 
 // AutoARIMA is Automatic ARIMA order selection for a batch of series.
 //
@@ -10473,6 +10889,7 @@ type AutoARIMASearchArgs struct {
 	Maxiter      Opt[int]     `ml:"maxiter"`       // Optimizer iterations per candidate fit. Default: 20.
 	Method       Opt[string]  `ml:"method"`        // Fitting method of the candidates: "auto" or "ml" (maximum likelihood); "css" and "css-ml" raise NotImplementedError. One of 'auto', 'ml'. Default: 'auto'.
 	Truncate     Opt[int]     `ml:"truncate"`      // Only 0 is supported. Default: 0.
+	Trace        Opt[bool]    `ml:"trace"`         // Keep the information criterion of every candidate order the search evaluates (pmdarima's trace, kept instead of printed): trace_ then holds one row per series and candidate. False keeps none. Default: False.
 }
 type AutoARIMAFitArgs struct {
 	H        Opt[float64] `ml:"h"`        // Only the default is supported. Default: 1e-08.
@@ -10532,6 +10949,9 @@ var autoARIMASearchMethod = &methodInfo{name: "search", op: opPartialFit, fitOut
 //   - method: Fitting method of the candidates: "auto" or "ml" (maximum likelihood); "css" and
 //     "css-ml" raise NotImplementedError (default 'auto').
 //   - truncate: Only 0 is supported (default 0).
+//   - trace: Keep the information criterion of every candidate order the search evaluates
+//     (pmdarima's trace, kept instead of printed): trace_ then holds one row per series and
+//     candidate. False keeps none (default False).
 //
 // Search updates the model with one more batch (the Python method search). Its keyword options: Args(AutoARIMASearchArgs{...}), or Arg(name, v) by name.
 func (e *AutoARIMA) Search(opts ...CallOption) error {
@@ -10604,6 +11024,11 @@ func (e *AutoARIMA) Order() (*Matrix[int64], error) {
 // Ic returns the fitted attribute ic_: Information criterion of the chosen order. Set by search.
 func (e *AutoARIMA) Ic() ([]float64, error) { return attributeVector[float64](modelOf(e), "ic_") }
 
+// Trace returns the fitted attribute trace_: With search(..., trace=True): one row per series and candidate order the search evaluated, (series, p, d, q, P, D, Q, s, k, criterion), in the search's order (the series grouped by their differencing order d, ascending; the candidates in the order they were tried; the series of a group ascending). Each series' chosen order is its first candidate of lowest criterion, and that criterion is its ic_. Absent after a search without trace.
+func (e *AutoARIMA) Trace() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "trace_")
+}
+
 // ModelsState returns the fitted attribute models_state_: The fitted models' series and parameters, model by model, flat.
 func (e *AutoARIMA) ModelsState() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "models_state_")
@@ -10614,7 +11039,7 @@ func (e *AutoARIMA) Models() (*Matrix[int64], error) {
 	return attributeAs[int64](modelOf(e), "models")
 }
 
-var autoARIMAInfo = &estimatorInfo{name: "AutoARIMA", params: paramsOf[AutoARIMAParams], wrap: wrapAs[AutoARIMA], fit: autoARIMAFitMethod, methods: []*methodInfo{autoARIMASearchMethod, autoARIMAFitMethod, autoARIMAPredictMethod, autoARIMAForecastMethod}, attributes: []string{"d_", "order_", "ic_", "models_state_", "models"}}
+var autoARIMAInfo = &estimatorInfo{name: "AutoARIMA", params: paramsOf[AutoARIMAParams], wrap: wrapAs[AutoARIMA], fit: autoARIMAFitMethod, methods: []*methodInfo{autoARIMASearchMethod, autoARIMAFitMethod, autoARIMAPredictMethod, autoARIMAForecastMethod}, attributes: []string{"d_", "order_", "ic_", "trace_", "models_state_", "models"}}
 
 // ProphetForecaster is Prophet-style additive or multiplicative forecaster with linear growth.
 //
@@ -13649,6 +14074,7 @@ type PageRankParams struct {
 	Nstart          Opt[Value]   `ml:"nstart"`          // Starting vector, normalized to sum to one; None is uniform. Default: None.
 	Weight          Opt[bool]    `ml:"weight"`          // Use the edge weights. False or None treats every edge as weight 1. Default: True.
 	Dangling        Opt[Value]   `ml:"dangling"`        // Where the mass of nodes without out-edges goes, normalized to sum to one; None uses the personalization. Default: None.
+	StoreHistory    Opt[bool]    `ml:"store_history"`   // A Mojolearn parameter networkx does not have: when True, fit keeps each power iteration's change in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode     Opt[string]  `ml:"numeric_mode"`    // Numeric mode for this estimator. None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device          Opt[string]  `ml:"device"`          // Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -13678,7 +14104,12 @@ func (e *PageRank) Pagerank() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "pagerank_")
 }
 
-var pageRankInfo = &estimatorInfo{name: "PageRank", params: paramsOf[PageRankParams], wrap: wrapAs[PageRank], fit: pageRankFitMethod, methods: []*methodInfo{pageRankFitMethod}, attributes: []string{"pagerank_", "n_iter_"}}
+// History returns the fitted attribute history_: With `store_history=True`, one row per power iteration and one column: the summed absolute change of the scores, which the stopping test compares with `n * tol`. None when `store_history` is False.
+func (e *PageRank) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
+var pageRankInfo = &estimatorInfo{name: "PageRank", params: paramsOf[PageRankParams], wrap: wrapAs[PageRank], fit: pageRankFitMethod, methods: []*methodInfo{pageRankFitMethod}, attributes: []string{"pagerank_", "history_", "n_iter_"}}
 
 // Louvain is Louvain community detection on an undirected weighted graph.
 //
@@ -13692,13 +14123,14 @@ type Louvain struct {
 	labelsVector[int32]
 }
 type LouvainParams struct {
-	Resolution  Opt[float64] `ml:"resolution"`   // Resolution of the modularity; larger values favor smaller communities. Default: 1.0.
-	Threshold   Opt[float64] `ml:"threshold"`    // Minimum modularity gain for another level. Default: 1e-07.
-	MaxLevel    Opt[int]     `ml:"max_level"`    // Maximum number of levels (a positive integer); None means no limit. Default: None.
-	Seed        Opt[int]     `ml:"seed"`         // Accepted for networkx compatibility; unused. Default: None.
-	LabelOrder  Opt[string]  `ml:"label_order"`  // How communities are numbered: 'first' in order of each community's lowest node, 'size' from the largest community (label 0) down. One of 'first', 'size'. Default: 'first'.
-	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator. None uses the process default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]  `ml:"device"`       // Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Resolution   Opt[float64] `ml:"resolution"`    // Resolution of the modularity; larger values favor smaller communities. Default: 1.0.
+	Threshold    Opt[float64] `ml:"threshold"`     // Minimum modularity gain for another level. Default: 1e-07.
+	MaxLevel     Opt[int]     `ml:"max_level"`     // Maximum number of levels (a positive integer); None means no limit. Default: None.
+	Seed         Opt[int]     `ml:"seed"`          // Accepted for networkx compatibility; unused. Default: None.
+	LabelOrder   Opt[string]  `ml:"label_order"`   // How communities are numbered: 'first' in order of each community's lowest node, 'size' from the largest community (label 0) down. One of 'first', 'size'. Default: 'first'.
+	StoreHistory Opt[bool]    `ml:"store_history"` // A Mojolearn parameter networkx does not have: when True, fit keeps the modularity each level reached in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
+	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this estimator. None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device       Opt[string]  `ml:"device"`        // Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 
 func (e *Louvain) bind(m *Model) {
@@ -13732,6 +14164,11 @@ func (e *Louvain) Modularity() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "modularity_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True`, one row per level and two columns: the modularity of that level's graph after its local moving (the value compared with the previous level's plus `threshold`, computed in float32) and the level's index. None when `store_history` is False.
+func (e *Louvain) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // NLevels returns the fitted attribute n_levels_: Number of levels run.
 func (e *Louvain) NLevels() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_levels_")
@@ -13739,7 +14176,7 @@ func (e *Louvain) NLevels() (int64, error) {
 
 var louvainFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
-var louvainInfo = &estimatorInfo{name: "Louvain", params: paramsOf[LouvainParams], wrap: wrapAs[Louvain], fit: louvainFitMethod, methods: []*methodInfo{louvainFitMethod, louvainFitPredictMethod}, attributes: []string{"labels_", "n_communities_", "modularity_", "n_levels_"}}
+var louvainInfo = &estimatorInfo{name: "Louvain", params: paramsOf[LouvainParams], wrap: wrapAs[Louvain], fit: louvainFitMethod, methods: []*methodInfo{louvainFitMethod, louvainFitPredictMethod}, attributes: []string{"labels_", "n_communities_", "modularity_", "history_", "n_levels_"}}
 
 // Leiden is Leiden community detection on an undirected weighted graph.
 //
@@ -13760,6 +14197,7 @@ type LeidenParams struct {
 	LabelOrder        Opt[string]  `ml:"label_order"`        // How communities are numbered: 'first' or 'size' (Scanpy's order). One of 'first', 'size'. Default: 'first'.
 	Directed          Opt[bool]    `ml:"directed"`           // Scanpy's directed: on the symmetric graph every value gives the same partition. Default: None.
 	UseWeights        Opt[bool]    `ml:"use_weights"`        // Cluster the weighted graph; False gives every stored edge weight 1. Default: True.
+	StoreHistory      Opt[bool]    `ml:"store_history"`      // A Mojolearn parameter leidenalg does not have: when True, fit keeps the quality each iteration reached in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`       // Numeric mode for this estimator. None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device            Opt[string]  `ml:"device"`             // Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -13795,6 +14233,11 @@ func (e *Leiden) Quality() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "quality_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True`, one row per iteration and two columns: the quality of the partition the iteration reached (the value compared with the best so far; an iteration that does not raise it ends the run and is not kept in `labels_`) and the iteration's number. None when `store_history` is False.
+func (e *Leiden) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // NIterations returns the fitted attribute n_iterations_: Number of iterations run.
 func (e *Leiden) NIterations() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_iterations_")
@@ -13802,7 +14245,7 @@ func (e *Leiden) NIterations() (int64, error) {
 
 var leidenFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
-var leidenInfo = &estimatorInfo{name: "Leiden", params: paramsOf[LeidenParams], wrap: wrapAs[Leiden], fit: leidenFitMethod, methods: []*methodInfo{leidenFitMethod, leidenFitPredictMethod}, attributes: []string{"labels_", "n_communities_", "quality_", "n_iterations_"}}
+var leidenInfo = &estimatorInfo{name: "Leiden", params: paramsOf[LeidenParams], wrap: wrapAs[Leiden], fit: leidenFitMethod, methods: []*methodInfo{leidenFitMethod, leidenFitPredictMethod}, attributes: []string{"labels_", "n_communities_", "quality_", "history_", "n_iterations_"}}
 
 // PAGA is Partition-based graph abstraction of a neighbor graph and its groups.
 //
@@ -14679,7 +15122,7 @@ func (e *SVC) ProbB() ([]float64, error) { return attributeVector[float64](model
 // Gamma returns the fitted attribute _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
 func (e *SVC) Gamma() (float64, error) { return attributeScalar[float64](modelOf(e), "_gamma") }
 
-// FitStatus returns the fitted attribute fit_status_: 0 when the fit succeeded (a failed fit raises).
+// FitStatus returns the fitted attribute fit_status_: 1 when `max_iter` is positive and a class pair's solve stopped at it (scikit-learn's "solver terminated early"); 0 otherwise.
 func (e *SVC) FitStatus() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "fit_status_")
 }
@@ -14769,7 +15212,7 @@ func (e *SVR) NSupport() (int32, error) { return attributeScalar[int32](modelOf(
 // Gamma returns the fitted attribute _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
 func (e *SVR) Gamma() (float64, error) { return attributeScalar[float64](modelOf(e), "_gamma") }
 
-// FitStatus returns the fitted attribute fit_status_: 0 when the fit succeeded (a failed fit raises).
+// FitStatus returns the fitted attribute fit_status_: 1 when `max_iter` is positive and the solve stopped at it (scikit-learn's "solver terminated early"); 0 otherwise.
 func (e *SVR) FitStatus() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "fit_status_")
 }
@@ -14813,6 +15256,7 @@ type KMeansParams struct {
 	Algorithm          Opt[string]  `ml:"algorithm"`           // 'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result. One of 'lloyd', 'elkan'. Default: 'lloyd'.
 	Metric             Opt[string]  `ml:"metric"`              // 'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances. One of 'euclidean', 'l2_expanded', 'l2_sqrt_expanded'. Default: 'euclidean'.
 	OversamplingFactor Opt[float64] `ml:"oversampling_factor"` // Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling. Default: 2.0.
+	StoreHistory       Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps each Lloyd iteration's centre shift in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 	Devices            Opt[Value]   `ml:"devices"`             // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
@@ -14848,6 +15292,11 @@ func (e *KMeans) Inertia() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "inertia_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True`, one row per Lloyd iteration of every `n_init` restart, in the order they ran (one restart when `init` is an array), and three columns: the iteration's centre shift (the summed squared change of the centres, the value the stopping test compares with `tol` scaled by the data's variance), the restart's index, and that restart's final inertia (the value compared to choose the best restart, whose inertia is `inertia_`; the same on every row of the restart). The loop computes no inertia inside its iterations (as scikit-learn's does not), so the inertia column is the restart's. None when `store_history` is False.
+func (e *KMeans) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // SumScale returns the fitted attribute sum_scale_: The fixed-point accumulator scale of the sums chosen for your data.
 func (e *KMeans) SumScale() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "sum_scale_")
@@ -14865,7 +15314,7 @@ var kMeansFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fit
 var kMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kMeansGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[KMeansGetFeatureNamesOutArgs]}
 
-var kMeansInfo = &estimatorInfo{name: "KMeans", params: paramsOf[KMeansParams], wrap: wrapAs[KMeans], fit: kMeansFitMethod, methods: []*methodInfo{kMeansFitMethod, kMeansPredictMethod, kMeansFitPredictMethod, kMeansTransformMethod, kMeansFitTransformMethod, kMeansScoreMethod, kMeansGetFeatureNamesOutMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "n_iter_", "fit_loop_", "sum_scale_", "weight_scale_", "n_features_in_"}}
+var kMeansInfo = &estimatorInfo{name: "KMeans", params: paramsOf[KMeansParams], wrap: wrapAs[KMeans], fit: kMeansFitMethod, methods: []*methodInfo{kMeansFitMethod, kMeansPredictMethod, kMeansFitPredictMethod, kMeansTransformMethod, kMeansFitTransformMethod, kMeansScoreMethod, kMeansGetFeatureNamesOutMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "n_iter_", "history_", "fit_loop_", "sum_scale_", "weight_scale_", "n_features_in_"}}
 
 // LinearRegression is Ordinary least squares linear regression.
 //
@@ -15013,6 +15462,7 @@ type LinearSVCParams struct {
 	PenalizedIntercept Opt[bool]    `ml:"penalized_intercept"` // Only False is supported; True raises `NotImplementedError`. Default: False.
 	LinesearchMaxIter  Opt[int]     `ml:"linesearch_max_iter"` // Maximum number of line-search steps per iteration. Default: 100.
 	LbfgsMemory        Opt[int]     `ml:"lbfgs_memory"`        // Number of past updates kept by L-BFGS. Default: 5.
+	StoreHistory       Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 }
 
@@ -15029,6 +15479,11 @@ var linearSVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query
 func (e *LinearSVC) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(linearSVCFitMethod, x, y, opts)
 	return err
+}
+
+// History returns the fitted attribute history_: With `store_history=True`, one row per solver iteration of each one-vs-rest machine, the machines in the order of `classes_` (one machine, for classes_[1], with two classes), and five columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the loss's own norm: half the squared Euclidean norm for the squared losses, the 1-norm for the absolute-value ones; of the pseudo-gradient with penalty='l1'), the accepted line-search step, the number of objective evaluations the line search made, and the index in `classes_` of the class the machine separates from the rest. None when `store_history` is False.
+func (e *LinearSVC) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
 }
 
 // Objective returns the fitted attribute objective_: The final objective value of each machine (one for two classes, one per class for more).
@@ -15050,7 +15505,7 @@ var linearSVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op:
 var linearSVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var linearSVCScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var linearSVCInfo = &estimatorInfo{name: "LinearSVC", params: paramsOf[LinearSVCParams], wrap: wrapAs[LinearSVC], fit: linearSVCFitMethod, methods: []*methodInfo{linearSVCFitMethod, linearSVCDecisionFunctionMethod, linearSVCPredictMethod, linearSVCScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "classes_", "n_features_in_", "input_copied_"}}
+var linearSVCInfo = &estimatorInfo{name: "LinearSVC", params: paramsOf[LinearSVCParams], wrap: wrapAs[LinearSVC], fit: linearSVCFitMethod, methods: []*methodInfo{linearSVCFitMethod, linearSVCDecisionFunctionMethod, linearSVCPredictMethod, linearSVCScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "objective_", "retcode_", "classes_", "n_features_in_", "input_copied_"}}
 
 // LinearSVR is Linear support vector regression.
 //
@@ -15082,6 +15537,7 @@ type LinearSVRParams struct {
 	PenalizedIntercept Opt[bool]    `ml:"penalized_intercept"` // Only False is supported; True raises `NotImplementedError`. Default: False.
 	LinesearchMaxIter  Opt[int]     `ml:"linesearch_max_iter"` // Maximum number of line-search steps per iteration. Default: 100.
 	LbfgsMemory        Opt[int]     `ml:"lbfgs_memory"`        // Number of past updates kept by L-BFGS. Default: 5.
+	StoreHistory       Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 }
 
@@ -15098,6 +15554,11 @@ var linearSVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query
 func (e *LinearSVR) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(linearSVRFitMethod, x, y, opts)
 	return err
+}
+
+// History returns the fitted attribute history_: With `store_history=True`, one row per solver iteration and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the loss's own norm: half the squared Euclidean norm for the squared losses, the 1-norm for the absolute-value ones; of the pseudo-gradient with penalty='l1'), the accepted line-search step, and the number of objective evaluations the line search made. None when `store_history` is False.
+func (e *LinearSVR) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
 }
 
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
@@ -15118,7 +15579,7 @@ func (e *LinearSVR) InputCopied() (uint8, error) {
 var linearSVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var linearSVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var linearSVRInfo = &estimatorInfo{name: "LinearSVR", params: paramsOf[LinearSVRParams], wrap: wrapAs[LinearSVR], fit: linearSVRFitMethod, methods: []*methodInfo{linearSVRFitMethod, linearSVRPredictMethod, linearSVRScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "n_features_in_", "input_copied_"}}
+var linearSVRInfo = &estimatorInfo{name: "LinearSVR", params: paramsOf[LinearSVRParams], wrap: wrapAs[LinearSVR], fit: linearSVRFitMethod, methods: []*methodInfo{linearSVRFitMethod, linearSVRPredictMethod, linearSVRScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "objective_", "retcode_", "n_features_in_", "input_copied_"}}
 
 // LanguageModelConfig is Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
 //
@@ -15915,14 +16376,18 @@ type CausalLMForwardArgs struct {
 	State Opt[Estimator] `ml:"state"` // A state updated in place; None: the sequence starts from fresh caches. Default: None.
 }
 type CausalLMGenerateArgs struct {
-	Greedy      Opt[bool]    `ml:"greedy"`       // True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed. Default: True.
-	Seed        Opt[Value]   `ml:"seed"`         // An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-	Temperature Opt[float64] `ml:"temperature"`  // Applied before top-k, then top-p. Default: 1.0.
-	TopK        Opt[int]     `ml:"top_k"`        // 0: no top-k cut. Default: 0.
-	TopP        Opt[float64] `ml:"top_p"`        // Nucleus mass in (0, 1]. Default: 1.0.
-	EosTokenId  Opt[Value]   `ml:"eos_token_id"` // One id or a sequence of ids; finished rows are padded. Default: None.
-	PadTokenId  Opt[int]     `ml:"pad_token_id"` // None: the first EOS id, or zero. Default: None.
-	Resident    Opt[bool]    `ml:"resident"`     // True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default. Default: False.
+	Greedy               Opt[bool]    `ml:"greedy"`                  // True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed. Default: True.
+	Seed                 Opt[Value]   `ml:"seed"`                    // An unsigned 64-bit seed (required for sampling); a seed above 2**63 - 1 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Temperature          Opt[float64] `ml:"temperature"`             // Applied before top-k, then top-p. Default: 1.0.
+	TopK                 Opt[int]     `ml:"top_k"`                   // 0: no top-k cut. Default: 0.
+	TopP                 Opt[float64] `ml:"top_p"`                   // Nucleus mass in (0, 1]. Default: 1.0.
+	EosTokenId           Opt[Value]   `ml:"eos_token_id"`            // One id or a sequence of ids; finished rows are padded. Default: None.
+	PadTokenId           Opt[int]     `ml:"pad_token_id"`            // None: the first EOS id, or zero. Default: None.
+	Resident             Opt[bool]    `ml:"resident"`                // True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default. Default: False.
+	OutputScores         Opt[bool]    `ml:"output_scores"`           // Also return scores: the prediction scores of each generated token, (n, B, V), Hugging Face's scores. Served without a warper (greedy, or temperature 1, top_k 0 and top_p 1), where Hugging Face's processed scores are the logits; with temperature, top_k or top_p warping it raises NotImplementedError naming output_logits. Default: False.
+	OutputLogits         Opt[bool]    `ml:"output_logits"`           // Also return logits: for each generated token, the logits of the position it is chosen from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the generated ids after the decode; asking for them costs that forward, not asking costs nothing. Default: False.
+	OutputAttentions     Opt[bool]    `ml:"output_attentions"`       // Must be False: every attention layer runs as one fused kernel that never forms the attention weights, so True raises NotImplementedError naming output_logits and output_scores. Default: False.
+	ReturnDictInGenerate Opt[bool]    `ml:"return_dict_in_generate"` // Accepted for Hugging Face's signature: the result always holds ids (Hugging Face's sequences) and, when asked, scores and logits. Default: False.
 }
 type CausalLMStreamArgs struct {
 	Greedy      Opt[bool]    `ml:"greedy"`       // True takes the most likely id at each step (ties to the lowest id); False samples, which needs a seed. Default: True.
@@ -16110,21 +16575,31 @@ var causalLMGenerateMethod = &methodInfo{name: "generate", op: opPredict, fitOut
 //   - pad_token_id: None: the first EOS id, or zero (default None).
 //   - resident: True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as
 //     the default (default False).
+//   - output_scores: Also return scores: the prediction scores of each generated token, (n, B, V),
+//     Hugging Face's scores. Served without a warper (greedy, or temperature 1, top_k 0 and top_p
+//     1), where Hugging Face's processed scores are the logits; with temperature, top_k or top_p
+//     warping it raises NotImplementedError naming output_logits (default False).
+//   - output_logits: Also return logits: for each generated token, the logits of the position it is
+//     chosen from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the
+//     prompt and the generated ids after the decode; asking for them costs that forward, not asking
+//     costs nothing (default False).
+//   - output_attentions: Must be False: every attention layer runs as one fused kernel that never
+//     forms the attention weights, so True raises NotImplementedError naming output_logits and
+//     output_scores (default False).
+//   - return_dict_in_generate: Accepted for Hugging Face's signature: the result always holds ids
+//     (Hugging Face's sequences) and, when asked, scores and logits (default False).
 //
 // Outputs:
 //   - ids: (B, L + n): the prompt then up to max_new_tokens continuation ids.
+//   - scores: With output_scores=True: (n, B, V), each generated token's prediction scores (the
+//     logits, without a warper).
+//   - logits: With output_logits=True: (n, B, V), for each generated token the logits of the
+//     position it is chosen from.
 //
-// Generate runs the Python method generate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(CausalLMGenerateArgs{...}), or Arg(name, v) by name; it returns ids (data).
-func (e *CausalLM) Generate(ids Array, maxNewTokens int, opts ...CallOption) (Array, error) {
+// Generate runs the Python method generate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(CausalLMGenerateArgs{...}), or Arg(name, v) by name; its outputs (ids (data), scores (data), logits (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *CausalLM) Generate(ids Array, maxNewTokens int, opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{ids}, []string(nil)
-	r, err := modelOf(e).callAdmit(causalLMGenerateMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("max_new_tokens", Int(int64(maxNewTokens)))}, opts...))
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("ids"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
+	return modelOf(e).callAdmit(causalLMGenerateMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}}, append([]CallOption{Keyword("max_new_tokens", Int(int64(maxNewTokens)))}, opts...))
 }
 
 var causalLMStreamMethod = &methodInfo{name: "stream", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: false, args: argsOf[CausalLMStreamArgs]}
@@ -18290,6 +18765,7 @@ type LogisticRegressionParams struct {
 	WarmStart         Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros. Default: False.
 	NJobs             Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Default: None.
 	LinesearchMaxIter Opt[int]     `ml:"linesearch_max_iter"` // A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration. Default: 50.
+	StoreHistory      Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device            Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 	Devices           Opt[Value]   `ml:"devices"`             // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
@@ -18322,6 +18798,11 @@ func (e *LogisticRegression) Retcode() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "retcode_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True`, one row per solver iteration (n_iter_ rows) and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the largest absolute value of the gradient, of the pseudo-gradient with an l1 penalty), the accepted line-search step, and the number of objective evaluations the line search made. None when `store_history` is False.
+func (e *LogisticRegression) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
 func (e *LogisticRegression) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](modelOf(e), "input_copied_")
@@ -18333,7 +18814,7 @@ var logisticRegressionPredictProbaMethod = &methodInfo{name: "predict_proba", op
 var logisticRegressionPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 var logisticRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var logisticRegressionInfo = &estimatorInfo{name: "LogisticRegression", params: paramsOf[LogisticRegressionParams], wrap: wrapAs[LogisticRegression], fit: logisticRegressionFitMethod, methods: []*methodInfo{logisticRegressionFitMethod, logisticRegressionDecisionFunctionMethod, logisticRegressionPredictMethod, logisticRegressionPredictProbaMethod, logisticRegressionPredictLogProbaMethod, logisticRegressionScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "classes_", "n_features_in_", "input_copied_"}}
+var logisticRegressionInfo = &estimatorInfo{name: "LogisticRegression", params: paramsOf[LogisticRegressionParams], wrap: wrapAs[LogisticRegression], fit: logisticRegressionFitMethod, methods: []*methodInfo{logisticRegressionFitMethod, logisticRegressionDecisionFunctionMethod, logisticRegressionPredictMethod, logisticRegressionPredictProbaMethod, logisticRegressionPredictLogProbaMethod, logisticRegressionScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "history_", "classes_", "n_features_in_", "input_copied_"}}
 
 // QNRegressor is Linear regression on the squared or absolute loss, solved by a quasi-Newton method.
 //
@@ -18362,6 +18843,7 @@ type QNRegressorParams struct {
 	LbfgsMemory       Opt[int]     `ml:"lbfgs_memory"`        // Number of past updates kept by L-BFGS, a positive integer. Default: 5.
 	WarmStart         Opt[bool]    `ml:"warm_start"`          // Only False is supported (the solver always starts from zero); True raises `NotImplementedError`. Default: False.
 	PenaltyNormalized Opt[bool]    `ml:"penalty_normalized"`  // Whether to divide both penalty strengths by the number of samples. Default: True.
+	StoreHistory      Opt[bool]    `ml:"store_history"`       // When True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device            Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -18391,6 +18873,11 @@ func (e *QNRegressor) Retcode() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "retcode_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True`, one row per solver iteration and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (half the squared Euclidean norm of the gradient for loss='squared_error', its 1-norm for 'absolute_error'; of the pseudo-gradient with an l1 penalty), the accepted line-search step, and the number of objective evaluations the line search made. None when `store_history` is False.
+func (e *QNRegressor) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
 func (e *QNRegressor) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](modelOf(e), "input_copied_")
@@ -18399,7 +18886,7 @@ func (e *QNRegressor) InputCopied() (uint8, error) {
 var qNRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var qNRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var qNRegressorInfo = &estimatorInfo{name: "QNRegressor", params: paramsOf[QNRegressorParams], wrap: wrapAs[QNRegressor], fit: qNRegressorFitMethod, methods: []*methodInfo{qNRegressorFitMethod, qNRegressorPredictMethod, qNRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "n_features_in_", "input_copied_"}}
+var qNRegressorInfo = &estimatorInfo{name: "QNRegressor", params: paramsOf[QNRegressorParams], wrap: wrapAs[QNRegressor], fit: qNRegressorFitMethod, methods: []*methodInfo{qNRegressorFitMethod, qNRegressorPredictMethod, qNRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "objective_", "retcode_", "history_", "n_features_in_", "input_copied_"}}
 
 // UMAP is Uniform Manifold Approximation and Projection (UMAP) embedding.
 //
@@ -19473,7 +19960,7 @@ func (e *GaussianMixture) LowerBound() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "lower_bound_")
 }
 
-// LowerBounds returns the fitted attribute lower_bounds_: The lower bound on the log likelihood at each EM iteration of the best fit, n_iter_ values. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// LowerBounds returns the fitted attribute lower_bounds_: The lower bound on the log likelihood at each EM iteration of the best fit, n_iter_ values. Saved with the model. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *GaussianMixture) LowerBounds() (Output, error) {
 	return attributeNested(modelOf(e), "lower_bounds_")
 }
@@ -47373,6 +47860,61 @@ var simpleImputerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names
 
 var simpleImputerInfo = &estimatorInfo{name: "SimpleImputer", params: paramsOf[SimpleImputerParams], wrap: wrapAs[SimpleImputer], fit: simpleImputerFitMethod, methods: []*methodInfo{simpleImputerFitMethod, simpleImputerTransformMethod, simpleImputerInverseTransformMethod, simpleImputerFitTransformMethod, simpleImputerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "statistics_", "fill_values_", "kept_features_", "indicator_features_"}}
 
+// MissingIndicator is Binary indicators of missing values (scikit-learn's MissingIndicator): transform marks each entry of the chosen columns 1.0 where it is missing and 0.0 elsewhere, as a dense float32 array (scikit-learn answers bool; float32 is the dtype every Mojolearn transformer answers, so the indicator joins the other columns of a FeatureUnion or ColumnTransformer as they are). The indicator SimpleImputer(add_indicator=True) appends is this one.
+//
+// Make it with NewMissingIndicator; its parameters are the fields of MissingIndicatorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMissingIndicator checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMissingIndicator makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MissingIndicator (no LoadMissingIndicator): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's MissingIndicatorGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type MissingIndicator struct {
+	*Model
+	cloner[MissingIndicator]
+	transformer[*Matrix[float32]]
+	fitTransformerX[*Matrix[float32]]
+	namer
+	nFeaturesInScalar[int64]
+}
+type MissingIndicatorParams struct {
+	MissingValues Opt[float64] `ml:"missing_values"` // The value that marks a missing entry (NaN by default). Default: None.
+	Features      Opt[string]  `ml:"features"`       // 'missing-only' (the default) indicates the columns that had a missing value in fit; 'all' indicates every column. One of 'missing-only', 'all'. Default: 'missing-only'.
+	Sparse        Opt[Value]   `ml:"sparse"`         // 'auto' (the default) and False return a dense array; True, a sparse matrix in scikit-learn, raises NotImplementedError: the indicator is returned dense. One of 'auto'. Default: 'auto'.
+	ErrorOnNew    Opt[bool]    `ml:"error_on_new"`   // With features='missing-only', transform raises ValueError when a column with no missing value in fit has one in X. Default: True.
+	Device        Opt[string]  `ml:"device"`         // Where the transformer runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type MissingIndicatorGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names (their number must be n_features_in_); None gives x0, x1, . Default: None.
+}
+
+func (e *MissingIndicator) bind(m *Model) {
+	*e = MissingIndicator{m, cloner[MissingIndicator]{m}, transformer[*Matrix[float32]]{m, missingIndicatorTransformMethod}, fitTransformerX[*Matrix[float32]]{m, missingIndicatorFitTransformMethod}, namer{m, missingIndicatorGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewMissingIndicator = newOf[MissingIndicator, MissingIndicatorParams](missingIndicatorInfo)
+var RestoreMissingIndicator = restoreOf[MissingIndicator](missingIndicatorInfo)
+
+var missingIndicatorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MissingIndicator) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(missingIndicatorFitMethod, x, nil, opts)
+	return err
+}
+
+// NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
+func (e *MissingIndicator) NumericMode() (string, error) {
+	return attributeText(modelOf(e), "numeric_mode_")
+}
+
+// Features returns the fitted attribute features_: The columns transform indicates: those with a missing value in fit ('missing-only'), or every column ('all'). Positions are 0-based; a negative one is none.
+func (e *MissingIndicator) Features() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "features_")
+}
+
+var missingIndicatorTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var missingIndicatorFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var missingIndicatorGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[MissingIndicatorGetFeatureNamesOutArgs]}
+
+var missingIndicatorInfo = &estimatorInfo{name: "MissingIndicator", params: paramsOf[MissingIndicatorParams], wrap: wrapAs[MissingIndicator], fit: missingIndicatorFitMethod, methods: []*methodInfo{missingIndicatorFitMethod, missingIndicatorTransformMethod, missingIndicatorFitTransformMethod, missingIndicatorGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "features_"}}
+
 // KBinsDiscretizer is Bin continuous features into intervals.
 //
 // Make it with NewKBinsDiscretizer; its parameters are the fields of KBinsDiscretizerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKBinsDiscretizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKBinsDiscretizer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KBinsDiscretizer (no LoadKBinsDiscretizer): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's KBinsDiscretizerGetFeatureNamesOutArgs.
@@ -47824,6 +48366,62 @@ var arcsinhTransformerInverseTransformMethod = &methodInfo{name: "inverse_transf
 var arcsinhTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[ArcsinhTransformerGetFeatureNamesOutArgs]}
 
 var arcsinhTransformerInfo = &estimatorInfo{name: "ArcsinhTransformer", params: paramsOf[ArcsinhTransformerParams], wrap: wrapAs[ArcsinhTransformer], fit: arcsinhTransformerFitMethod, methods: []*methodInfo{arcsinhTransformerFitMethod, arcsinhTransformerTransformMethod, arcsinhTransformerFitTransformMethod, arcsinhTransformerInverseTransformMethod, arcsinhTransformerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_"}}
+
+// FunctionTransformer is Apply one of Mojolearn's element functions to every value of X (scikit-learn's FunctionTransformer). func and inverse_func name the function, for example FunctionTransformer(func='log1p', inverse_func='expm1'); None is the identity. The functions are those of mojolearn.special that take one argument, the Session's one-argument element operations and NumPy's square, absolute and rint; transform gives the same float32 values as that function on the same float32 array. kw_args and inv_kw_args pass the function's own numeric parameters (alpha for leaky_relu and elu, alpha and beta for hard_sigmoid, min and max for clip, exponent for pow_scalar). A Python callable is not taken: pass the function's name. The output is always a dense float32 array.
+//
+// Make it with NewFunctionTransformer; its parameters are the fields of FunctionTransformerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFunctionTransformer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFunctionTransformer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FunctionTransformer (no LoadFunctionTransformer): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's FunctionTransformerGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type FunctionTransformer struct {
+	*Model
+	cloner[FunctionTransformer]
+	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	fitTransformerX[*Matrix[float32]]
+	namer
+	nFeaturesInScalar[int64]
+}
+type FunctionTransformerParams struct {
+	Func            Opt[string] `ml:"func"`              // The name of the function transform applies to every value. The one-argument functions of mojolearn.special: 'erf', 'erfc', 'ndtr', 'ndtri', 'log_ndtr', 'gammaln', 'digamma' (or 'psi'), 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0'; the Session's one-argument element operations: 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'gelu' (exact), 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'floor', 'ceil', 'round' (half to even), 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar'; and NumPy's 'square', 'absolute' and 'rint'. None is the identity. scikit-learn takes a callable here; Mojolearn takes the function's name and refuses a callable. One of 'erf', 'erfc', 'ndtr', 'ndtri', 'gammaln', 'digamma', 'psi', 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'gelu', 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'absolute', 'floor', 'ceil', 'round', 'rint', 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar', 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'square', 'log_ndtr'. Default: None.
+	InverseFunc     Opt[string] `ml:"inverse_func"`      // The name of the function inverse_transform applies, from the same list as func; None is the identity. A callable is refused, as for func. One of 'erf', 'erfc', 'ndtr', 'ndtri', 'gammaln', 'digamma', 'psi', 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'gelu', 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'absolute', 'floor', 'ceil', 'round', 'rint', 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar', 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'square', 'log_ndtr'. Default: None.
+	Validate        Opt[bool]   `ml:"validate"`          // Accepted for scikit-learn compatibility. X is always checked and converted to a float32 array, as scikit-learn does with validate=True. Default: False.
+	AcceptSparse    Opt[bool]   `ml:"accept_sparse"`     // Accepted for scikit-learn compatibility. X must be dense: a sparse matrix is refused with TypeError (convert it with X.toarray()). The functions are applied to every value of a dense array; several are not zero at zero (expit, erfc, ndtr, i0, exp, cos), so applying one to a sparse matrix's stored values alone would not give the answer. Default: False.
+	CheckInverse    Opt[bool]   `ml:"check_inverse"`     // When both func and inverse_func are given, fit checks that inverse_func(func(X)) is close to X (numpy's allclose with rtol 1e-7 and atol 1e-9, in float32) on every max(1, n_samples // 100)-th row, and warns (UserWarning) when it is not. It never raises. Default: True.
+	FeatureNamesOut Opt[string] `ml:"feature_names_out"` // 'one-to-one' or None (the default): get_feature_names_out returns the input feature names either way (scikit-learn leaves the method out for None). A callable is refused. One of 'one-to-one'. Default: None.
+	KwArgs          Opt[Value]  `ml:"kw_args"`           // The numeric parameters of func, by name: {'alpha': a} for 'leaky_relu' (default 0.01) and 'elu' (default 1.0), {'alpha': a, 'beta': b} for 'hard_sigmoid' (defaults 0.2 and 0.5), {'min': lo, 'max': hi} for 'clip' (each bound optional), {'exponent': p} for 'pow_scalar' (required). Any other key, or a key func does not take, raises TypeError. None or an empty dict passes none. Default: None.
+	InvKwArgs       Opt[Value]  `ml:"inv_kw_args"`       // The numeric parameters of inverse_func, by name, as kw_args gives func's. Default: None.
+	Device          Opt[string] `ml:"device"`            // Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
+}
+type FunctionTransformerGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, . Default: None.
+}
+
+func (e *FunctionTransformer) bind(m *Model) {
+	*e = FunctionTransformer{m, cloner[FunctionTransformer]{m}, transformer[*Matrix[float32]]{m, functionTransformerTransformMethod}, inverseTransformer[*Matrix[float32]]{m, functionTransformerInverseTransformMethod}, fitTransformerX[*Matrix[float32]]{m, functionTransformerFitTransformMethod}, namer{m, functionTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewFunctionTransformer = newOf[FunctionTransformer, FunctionTransformerParams](functionTransformerInfo)
+var RestoreFunctionTransformer = restoreOf[FunctionTransformer](functionTransformerInfo)
+
+var functionTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *FunctionTransformer) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(functionTransformerFitMethod, x, nil, opts)
+	return err
+}
+
+// NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
+func (e *FunctionTransformer) NumericMode() (string, error) {
+	return attributeText(modelOf(e), "numeric_mode_")
+}
+
+var functionTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var functionTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var functionTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var functionTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[FunctionTransformerGetFeatureNamesOutArgs]}
+
+var functionTransformerInfo = &estimatorInfo{name: "FunctionTransformer", params: paramsOf[FunctionTransformerParams], wrap: wrapAs[FunctionTransformer], fit: functionTransformerFitMethod, methods: []*methodInfo{functionTransformerFitMethod, functionTransformerTransformMethod, functionTransformerInverseTransformMethod, functionTransformerFitTransformMethod, functionTransformerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_"}}
 
 // TotalCountNormalizer is Scale each row so that its total equals `target_sum`.
 //
@@ -48510,12 +49108,12 @@ type RandomStreamLoadStateDictArgs struct {
 	State Opt[Value] `ml:"state"` // A state from state_dict: a dict with the integers 'seed', 'stream' and 'counter', or the three int64 words of state_dict's result [seed, stream, counter] (exact for every seed). Required.
 }
 type RandomStreamBetaArgs struct {
-	A    Opt[Value] `ml:"a"`    // Alpha, positive: a scalar or an array of at most two dimensions. Required.
-	B    Opt[Value] `ml:"b"`    // Beta, positive: a scalar or an array of at most two dimensions. Required.
+	A    Opt[Value] `ml:"a"`    // Alpha, positive: a scalar or an array. Required.
+	B    Opt[Value] `ml:"b"`    // Beta, positive: a scalar or an array. Required.
 	Size Opt[Value] `ml:"size"` // Output shape. None: the broadcast shape of a and b. Default: None.
 }
 type RandomStreamBinomialArgs struct {
-	N    Opt[Value] `ml:"n"`    // Number of trials, >= 0 and at most 2**24: a scalar or an array of at most two dimensions. Required.
+	N    Opt[Value] `ml:"n"`    // Number of trials, >= 0 and at most 2**24: a scalar or an array. Required.
 	P    Opt[Value] `ml:"p"`    // Probability of success, in [0, 1]. Required.
 	Size Opt[Value] `ml:"size"` // Output shape. None: the broadcast shape of n and p. Default: None.
 }
@@ -48536,10 +49134,10 @@ type RandomStreamMultivariateNormalArgs struct {
 	Method     Opt[string]           `ml:"method"`      // The factor of cov: 'svd', 'eigh' or 'cholesky'. One of 'svd', 'eigh', 'cholesky'. Default: 'svd'.
 }
 type RandomStreamChoiceArgs struct {
-	A       Opt[Value]            `ml:"a"`       // An int n (the sample is drawn from range(n)) or an array of at most two dimensions. Required.
+	A       Opt[Value]            `ml:"a"`       // An int n (the sample is drawn from range(n)) or an array, sampled along axis. Required.
 	Size    Opt[Value]            `ml:"size"`    // Output shape (of the indices: an array a's other axis is kept). Default: None.
 	Replace Opt[bool]             `ml:"replace"` // Whether an element may be drawn more than once. Default: True.
-	P       Opt[*Matrix[float64]] `ml:"p"`       // The probability of each entry of a, a one-dimensional sequence summing to one within float32's tolerance (NumPy's atol for a float32 p, about 3.5e-4); each probability is resolved to float32's 2**-24, as the draw is float32. None: uniform. Default: None.
+	P       Opt[*Matrix[float64]] `ml:"p"`       // The probability of each entry of a, a one-dimensional sequence summing to one within NumPy's tolerance for p's element type (the square root of its machine epsilon, at least float64's: about 1.5e-8 for float64, 3.5e-4 for float32); each probability is resolved to float32's 2**-24, as the draw is float32. None: uniform. Default: None.
 	Axis    Opt[int]              `ml:"axis"`    // The axis of an array a along which the sample is drawn. Default: 0.
 	Shuffle Opt[bool]             `ml:"shuffle"` // Accepted; a sample without replacement is in random order either way. Default: True.
 }
@@ -48774,7 +49372,7 @@ var randomStreamBetaMethod = &methodInfo{name: "beta", op: opTransform, fitOutpu
 
 // Beta: Beta draws with shape parameters `a` and `b` from the stream, float32 in the shape `size`
 // (size None: the broadcast shape of a and b, one value when both are scalars). a and b are scalars
-// or arrays of at most two dimensions, broadcast against each other and against size as NumPy
+// or arrays of any number of dimensions, broadcast against each other and against size as NumPy
 // broadcasts them. The stream is Mojolearn's own counter-based stream, the same values on the CPU
 // and every GPU for one seed; it does not reproduce NumPy's numbers, only the distribution. A draw
 // is Ga / (Ga + Gb) of two gamma draws, formed from their logarithms so that small a and b never
@@ -48782,8 +49380,8 @@ var randomStreamBetaMethod = &methodInfo{name: "beta", op: opTransform, fitOutpu
 // finite in float32.
 //
 // Keyword options (Keyword(name, value)):
-//   - a: Alpha, positive: a scalar or an array of at most two dimensions (required).
-//   - b: Beta, positive: a scalar or an array of at most two dimensions (required).
+//   - a: Alpha, positive: a scalar or an array (required).
+//   - b: Beta, positive: a scalar or an array (required).
 //   - size: Output shape. None: the broadcast shape of a and b (default None).
 //
 // Outputs:
@@ -48799,16 +49397,15 @@ var randomStreamBinomialMethod = &methodInfo{name: "binomial", op: opTransform, 
 
 // Binomial: Binomial draws of `n` trials with success probability `p` from the stream, int64 in the
 // shape `size` (size None: the broadcast shape of n and p). n (truncated to an integer, as NumPy
-// converts it) and p are scalars or arrays of at most two dimensions, broadcast as NumPy broadcasts
-// them. Draws use inversion of the distribution function when n min(p, 1 - p) is below 10 and
-// Hormann's transformed rejection (BTRS) above, in float32 arithmetic, so n is at most 2**24 here
-// (NumPy allows any int64) and p is rounded to float32. The stream is Mojolearn's own, the same
-// values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises
+// converts it) and p are scalars or arrays of any number of dimensions, broadcast as NumPy
+// broadcasts them. Draws use inversion of the distribution function when n min(p, 1 - p) is below
+// 10 and Hormann's transformed rejection (BTRS) above, in float32 arithmetic, so n is at most 2**24
+// here (NumPy allows any int64) and p is rounded to float32. The stream is Mojolearn's own, the
+// same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises
 // ValueError as NumPy does: 'p < 0, p > 1 or p is NaN' (an array: 'contains NaNs'), then 'n < 0'.
 //
 // Keyword options (Keyword(name, value)):
-//   - n: Number of trials, >= 0 and at most 2**24: a scalar or an array of at most two dimensions
-//     (required).
+//   - n: Number of trials, >= 0 and at most 2**24: a scalar or an array (required).
 //   - p: Probability of success, in [0, 1] (required).
 //   - size: Output shape. None: the broadcast shape of n and p (default None).
 //
@@ -48823,7 +49420,7 @@ func (e *RandomStream) Binomial(opts ...CallOption) (Outputs, error) {
 var randomStreamPoissonMethod = &methodInfo{name: "poisson", op: opTransform, fitOutput: 0, query: 15, takesY: false, noX: true, result: true, args: argsOf[RandomStreamPoissonArgs]}
 
 // Poisson: Poisson draws with mean `lam` from the stream, int64 in the shape `size` (size None:
-// lam's shape). lam is a scalar or an array of at most two dimensions, broadcast against size as
+// lam's shape). lam is a scalar or an array of any number of dimensions, broadcast against size as
 // NumPy does. Draws use inversion of the distribution function for lam below 10 and Hormann's
 // transformed rejection (PTRS, the method NumPy uses) above, in float32 arithmetic, so lam is at
 // most 2**24 here (NumPy allows about 9.2e18) and is rounded to float32. The stream is Mojolearn's
@@ -48899,30 +49496,31 @@ func (e *RandomStream) MultivariateNormal(opts ...CallOption) (Outputs, error) {
 
 var randomStreamChoiceMethod = &methodInfo{name: "choice", op: opTransform, fitOutput: 0, query: 18, takesY: false, noX: true, result: true, args: argsOf[RandomStreamChoiceArgs]}
 
-// Choice: A random sample from `a` (an int n means range(n); an array of at most two dimensions is
-// sampled along `axis`) drawn from the stream, in the shape `size` (one value when None). With
+// Choice: A random sample from `a` (an int n means range(n); an array of any number of dimensions
+// is sampled along `axis`) drawn from the stream, in the shape `size` (one value when None). With
 // replace=True each element is drawn independently (with probabilities `p`, a one-dimensional
 // sequence of a's length summing to one, else uniformly); with replace=False no element is drawn
 // twice (with p, the successive weighted draw NumPy makes). An int a returns int64 indices; an
-// array a returns its entries as float64 (NumPy keeps a's dtype: an integer array comes back as
-// float64 here). shuffle is accepted: the sample without replacement is in random order either way.
-// a holds at most 2**32 elements here. The stream is Mojolearn's own, the same values on the CPU
-// and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError and
-// IndexError in NumPy's words.
+// array a returns its entries in a's own element type, as NumPy does (integer, unsigned, bool,
+// float32 and float64 arrays; a float16, bfloat16 or complex a raises TypeError). shuffle is
+// accepted: the sample without replacement is in random order either way. a holds at most 2**32
+// elements here. The stream is Mojolearn's own, the same values on the CPU and every GPU for one
+// seed; it does not reproduce NumPy's numbers. Raises ValueError and IndexError in NumPy's words.
 //
 // Keyword options (Keyword(name, value)):
-//   - a: An int n (the sample is drawn from range(n)) or an array of at most two dimensions
-//     (required).
+//   - a: An int n (the sample is drawn from range(n)) or an array, sampled along axis (required).
 //   - size: Output shape (of the indices: an array a's other axis is kept) (default None).
 //   - replace: Whether an element may be drawn more than once (default True).
 //   - p: The probability of each entry of a, a one-dimensional sequence summing to one within
-//     float32's tolerance (NumPy's atol for a float32 p, about 3.5e-4); each probability is
-//     resolved to float32's 2**-24, as the draw is float32. None: uniform (default None).
+//     NumPy's tolerance for p's element type (the square root of its machine epsilon, at least
+//     float64's: about 1.5e-8 for float64, 3.5e-4 for float32); each probability is resolved to
+//     float32's 2**-24, as the draw is float32. None: uniform (default None).
 //   - axis: The axis of an array a along which the sample is drawn (default 0).
 //   - shuffle: Accepted; a sample without replacement is in random order either way (default True).
 //
 // Outputs:
-//   - values: The sample: int64 indices for an int a, a's entries as float64 for an array a.
+//   - values: The sample: int64 indices for an int a, a's entries in a's own element type for an
+//     array a.
 //
 // Choice returns the Python method choice: its outputs by name (values), each read once from the core's RESULT. Its keyword options: Args(RandomStreamChoiceArgs{...}), or Arg(name, v) by name.
 func (e *RandomStream) Choice(opts ...CallOption) (Outputs, error) {
@@ -48932,7 +49530,7 @@ func (e *RandomStream) Choice(opts ...CallOption) (Outputs, error) {
 var randomStreamStandardTMethod = &methodInfo{name: "standard_t", op: opTransform, fitOutput: 0, query: 19, takesY: false, noX: true, result: true, args: argsOf[RandomStreamStandardTArgs]}
 
 // StandardT: Student's t draws with `df` degrees of freedom from the stream, float32 in the shape
-// `size` (size None: df's shape). df is a scalar or an array of at most two dimensions, broadcast
+// `size` (size None: df's shape). df is a scalar or an array of any number of dimensions, broadcast
 // against size as NumPy does. A draw is NumPy's sqrt(df / 2) N / sqrt(G) with G a Gamma(df / 2)
 // draw, formed from G's logarithm. The stream is Mojolearn's own, the same values on the CPU and
 // every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'df <= 0' as
@@ -48954,7 +49552,7 @@ var randomStreamLognormalMethod = &methodInfo{name: "lognormal", op: opTransform
 
 // Lognormal: Log-normal draws from the stream: exp of a normal with mean `mean` and standard
 // deviation `sigma`, float32 in the shape `size` (size None: the broadcast shape of mean and
-// sigma). mean and sigma are scalars or arrays of at most two dimensions, broadcast as NumPy
+// sigma). mean and sigma are scalars or arrays of any number of dimensions, broadcast as NumPy
 // broadcasts them. The stream is Mojolearn's own, the same values on the CPU and every GPU for one
 // seed; it does not reproduce NumPy's numbers. Raises ValueError 'sigma < 0' as NumPy does, and for
 // a parameter that is not finite in float32.
@@ -49551,6 +50149,432 @@ var selectKBestGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_o
 
 var selectKBestInfo = &estimatorInfo{name: "SelectKBest", params: paramsOf[SelectKBestParams], wrap: wrapAs[SelectKBest], fit: selectKBestFitMethod, methods: []*methodInfo{selectKBestFitMethod, selectKBestTransformMethod, selectKBestInverseTransformMethod, selectKBestFitTransformMethod, selectKBestGetSupportMethod, selectKBestGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "scores_", "pvalues_", "_support_mask"}}
 
+// SelectPercentile is Select the features in the highest `percentile` percent of the scores.
+//
+// Make it with NewSelectPercentile; its parameters are the fields of SelectPercentileParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSelectPercentile checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSelectPercentile makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SelectPercentile (no LoadSelectPercentile): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SelectPercentileGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type SelectPercentile struct {
+	*Model
+	cloner[SelectPercentile]
+	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	fitTransformerXY[*Matrix[float32]]
+	namer
+	nFeaturesInScalar[int64]
+}
+type SelectPercentileParams struct {
+	ScoreFunc  Opt[string]  `ml:"score_func"` // The scoring function, given by its name (one of the functions above, called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead. One of 'f_classif', 'chi2', 'f_regression', 'r_regression', 'mutual_info_classif', 'mutual_info_regression'. Default: 'f_classif'.
+	Percentile Opt[float64] `ml:"percentile"` // Percent of the features to keep, ``0 <= percentile <= 100``: the features scoring above numpy's percentile of the scores at ``100 - percentile``, then tied features in input order up to ``int(n_features * percentile / 100)`` (a NaN score counts as the lowest). Default: 10.
+	Device     Opt[string]  `ml:"device"`     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type SelectPercentileGetSupportArgs struct {
+	Indices Opt[bool] `ml:"indices"` // Return the kept columns' integer indices instead of a boolean mask. Default: False.
+}
+type SelectPercentileGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names (their number must be n_features_in_); None gives x0, x1, . Default: None.
+}
+
+func (e *SelectPercentile) bind(m *Model) {
+	*e = SelectPercentile{m, cloner[SelectPercentile]{m}, transformer[*Matrix[float32]]{m, selectPercentileTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectPercentileInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectPercentileFitTransformMethod}, namer{m, selectPercentileGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewSelectPercentile = newOf[SelectPercentile, SelectPercentileParams](selectPercentileInfo)
+var RestoreSelectPercentile = restoreOf[SelectPercentile](selectPercentileInfo)
+
+var selectPercentileFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SelectPercentile) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(selectPercentileFitMethod, x, y, opts)
+	return err
+}
+
+var selectPercentileGetSupportMethod = &methodInfo{name: "get_support", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[SelectPercentileGetSupportArgs]}
+
+// GetSupport: Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with
+// `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - indices: Return the kept columns' integer indices instead of a boolean mask (default False).
+//
+// Outputs:
+//   - support: The kept columns: a boolean mask over the input columns, or their indices with
+//     `indices=True`.
+//
+// GetSupport returns the Python method get_support: its outputs by name (support), each read once from the core's RESULT. Its keyword options: Args(SelectPercentileGetSupportArgs{...}), or Arg(name, v) by name.
+func (e *SelectPercentile) GetSupport(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(selectPercentileGetSupportMethod, nil, nil, opts)
+}
+
+// NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
+func (e *SelectPercentile) NumericMode() (string, error) {
+	return attributeText(modelOf(e), "numeric_mode_")
+}
+
+// Scores returns the fitted attribute scores_: Score of each column.
+func (e *SelectPercentile) Scores() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "scores_")
+}
+
+// Pvalues returns the fitted attribute pvalues_: p-value of each column, when `score_func` returns them.
+func (e *SelectPercentile) Pvalues() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "pvalues_")
+}
+
+// SupportMask returns the fitted attribute _support_mask: The kept columns as 1 (kept) / 0 (dropped), one per input column.
+func (e *SelectPercentile) SupportMask() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_support_mask")
+}
+
+var selectPercentileTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selectPercentileInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selectPercentileFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var selectPercentileGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SelectPercentileGetFeatureNamesOutArgs]}
+
+var selectPercentileInfo = &estimatorInfo{name: "SelectPercentile", params: paramsOf[SelectPercentileParams], wrap: wrapAs[SelectPercentile], fit: selectPercentileFitMethod, methods: []*methodInfo{selectPercentileFitMethod, selectPercentileTransformMethod, selectPercentileInverseTransformMethod, selectPercentileFitTransformMethod, selectPercentileGetSupportMethod, selectPercentileGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "scores_", "pvalues_", "_support_mask"}}
+
+// SelectFpr is Select the features whose p-value is below `alpha` (a false positive rate test).
+//
+// Make it with NewSelectFpr; its parameters are the fields of SelectFprParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSelectFpr checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSelectFpr makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SelectFpr (no LoadSelectFpr): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SelectFprGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type SelectFpr struct {
+	*Model
+	cloner[SelectFpr]
+	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	fitTransformerXY[*Matrix[float32]]
+	namer
+	nFeaturesInScalar[int64]
+}
+type SelectFprParams struct {
+	ScoreFunc Opt[string]  `ml:"score_func"` // The scoring function, given by its name (one that returns p-values: f_classif, chi2 or f_regression; called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead. One of 'f_classif', 'chi2', 'f_regression', 'r_regression', 'mutual_info_classif', 'mutual_info_regression'. Default: 'f_classif'.
+	Alpha     Opt[float64] `ml:"alpha"`      // The highest p-value of a kept feature (strictly below), ``0 <= alpha <= 1``. Default: 0.05.
+	Device    Opt[string]  `ml:"device"`     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type SelectFprGetSupportArgs struct {
+	Indices Opt[bool] `ml:"indices"` // Return the kept columns' integer indices instead of a boolean mask. Default: False.
+}
+type SelectFprGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names (their number must be n_features_in_); None gives x0, x1, . Default: None.
+}
+
+func (e *SelectFpr) bind(m *Model) {
+	*e = SelectFpr{m, cloner[SelectFpr]{m}, transformer[*Matrix[float32]]{m, selectFprTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectFprInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectFprFitTransformMethod}, namer{m, selectFprGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewSelectFpr = newOf[SelectFpr, SelectFprParams](selectFprInfo)
+var RestoreSelectFpr = restoreOf[SelectFpr](selectFprInfo)
+
+var selectFprFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SelectFpr) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(selectFprFitMethod, x, y, opts)
+	return err
+}
+
+var selectFprGetSupportMethod = &methodInfo{name: "get_support", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[SelectFprGetSupportArgs]}
+
+// GetSupport: Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with
+// `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - indices: Return the kept columns' integer indices instead of a boolean mask (default False).
+//
+// Outputs:
+//   - support: The kept columns: a boolean mask over the input columns, or their indices with
+//     `indices=True`.
+//
+// GetSupport returns the Python method get_support: its outputs by name (support), each read once from the core's RESULT. Its keyword options: Args(SelectFprGetSupportArgs{...}), or Arg(name, v) by name.
+func (e *SelectFpr) GetSupport(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(selectFprGetSupportMethod, nil, nil, opts)
+}
+
+// NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
+func (e *SelectFpr) NumericMode() (string, error) {
+	return attributeText(modelOf(e), "numeric_mode_")
+}
+
+// Scores returns the fitted attribute scores_: Score of each column.
+func (e *SelectFpr) Scores() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "scores_")
+}
+
+// Pvalues returns the fitted attribute pvalues_: p-value of each column.
+func (e *SelectFpr) Pvalues() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "pvalues_")
+}
+
+// SupportMask returns the fitted attribute _support_mask: The kept columns as 1 (kept) / 0 (dropped), one per input column.
+func (e *SelectFpr) SupportMask() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_support_mask")
+}
+
+var selectFprTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selectFprInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selectFprFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var selectFprGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SelectFprGetFeatureNamesOutArgs]}
+
+var selectFprInfo = &estimatorInfo{name: "SelectFpr", params: paramsOf[SelectFprParams], wrap: wrapAs[SelectFpr], fit: selectFprFitMethod, methods: []*methodInfo{selectFprFitMethod, selectFprTransformMethod, selectFprInverseTransformMethod, selectFprFitTransformMethod, selectFprGetSupportMethod, selectFprGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "scores_", "pvalues_", "_support_mask"}}
+
+// SelectFdr is Select the features kept by the Benjamini-Hochberg procedure at false discovery rate `alpha`.
+//
+// Make it with NewSelectFdr; its parameters are the fields of SelectFdrParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSelectFdr checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSelectFdr makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SelectFdr (no LoadSelectFdr): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SelectFdrGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type SelectFdr struct {
+	*Model
+	cloner[SelectFdr]
+	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	fitTransformerXY[*Matrix[float32]]
+	namer
+	nFeaturesInScalar[int64]
+}
+type SelectFdrParams struct {
+	ScoreFunc Opt[string]  `ml:"score_func"` // The scoring function, given by its name (one that returns p-values: f_classif, chi2 or f_regression; called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead. One of 'f_classif', 'chi2', 'f_regression', 'r_regression', 'mutual_info_classif', 'mutual_info_regression'. Default: 'f_classif'.
+	Alpha     Opt[float64] `ml:"alpha"`      // The false discovery rate, ``0 <= alpha <= 1``: with the p-values sorted, the largest one at or below ``alpha / n_features * rank`` is found and every feature whose p-value is at most it is kept. Default: 0.05.
+	Device    Opt[string]  `ml:"device"`     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type SelectFdrGetSupportArgs struct {
+	Indices Opt[bool] `ml:"indices"` // Return the kept columns' integer indices instead of a boolean mask. Default: False.
+}
+type SelectFdrGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names (their number must be n_features_in_); None gives x0, x1, . Default: None.
+}
+
+func (e *SelectFdr) bind(m *Model) {
+	*e = SelectFdr{m, cloner[SelectFdr]{m}, transformer[*Matrix[float32]]{m, selectFdrTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectFdrInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectFdrFitTransformMethod}, namer{m, selectFdrGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewSelectFdr = newOf[SelectFdr, SelectFdrParams](selectFdrInfo)
+var RestoreSelectFdr = restoreOf[SelectFdr](selectFdrInfo)
+
+var selectFdrFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SelectFdr) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(selectFdrFitMethod, x, y, opts)
+	return err
+}
+
+var selectFdrGetSupportMethod = &methodInfo{name: "get_support", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[SelectFdrGetSupportArgs]}
+
+// GetSupport: Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with
+// `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - indices: Return the kept columns' integer indices instead of a boolean mask (default False).
+//
+// Outputs:
+//   - support: The kept columns: a boolean mask over the input columns, or their indices with
+//     `indices=True`.
+//
+// GetSupport returns the Python method get_support: its outputs by name (support), each read once from the core's RESULT. Its keyword options: Args(SelectFdrGetSupportArgs{...}), or Arg(name, v) by name.
+func (e *SelectFdr) GetSupport(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(selectFdrGetSupportMethod, nil, nil, opts)
+}
+
+// NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
+func (e *SelectFdr) NumericMode() (string, error) {
+	return attributeText(modelOf(e), "numeric_mode_")
+}
+
+// Scores returns the fitted attribute scores_: Score of each column.
+func (e *SelectFdr) Scores() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "scores_")
+}
+
+// Pvalues returns the fitted attribute pvalues_: p-value of each column.
+func (e *SelectFdr) Pvalues() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "pvalues_")
+}
+
+// SupportMask returns the fitted attribute _support_mask: The kept columns as 1 (kept) / 0 (dropped), one per input column.
+func (e *SelectFdr) SupportMask() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_support_mask")
+}
+
+var selectFdrTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selectFdrInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selectFdrFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var selectFdrGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SelectFdrGetFeatureNamesOutArgs]}
+
+var selectFdrInfo = &estimatorInfo{name: "SelectFdr", params: paramsOf[SelectFdrParams], wrap: wrapAs[SelectFdr], fit: selectFdrFitMethod, methods: []*methodInfo{selectFdrFitMethod, selectFdrTransformMethod, selectFdrInverseTransformMethod, selectFdrFitTransformMethod, selectFdrGetSupportMethod, selectFdrGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "scores_", "pvalues_", "_support_mask"}}
+
+// SelectFwe is Select the features whose p-value is below `alpha / n_features` (a family-wise error rate test).
+//
+// Make it with NewSelectFwe; its parameters are the fields of SelectFweParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSelectFwe checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSelectFwe makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SelectFwe (no LoadSelectFwe): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's SelectFweGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type SelectFwe struct {
+	*Model
+	cloner[SelectFwe]
+	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	fitTransformerXY[*Matrix[float32]]
+	namer
+	nFeaturesInScalar[int64]
+}
+type SelectFweParams struct {
+	ScoreFunc Opt[string]  `ml:"score_func"` // The scoring function, given by its name (one that returns p-values: f_classif, chi2 or f_regression; called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead. One of 'f_classif', 'chi2', 'f_regression', 'r_regression', 'mutual_info_classif', 'mutual_info_regression'. Default: 'f_classif'.
+	Alpha     Opt[float64] `ml:"alpha"`      // The family-wise error rate, ``0 <= alpha <= 1``: a feature is kept when its p-value is below alpha / n_features. Default: 0.05.
+	Device    Opt[string]  `ml:"device"`     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type SelectFweGetSupportArgs struct {
+	Indices Opt[bool] `ml:"indices"` // Return the kept columns' integer indices instead of a boolean mask. Default: False.
+}
+type SelectFweGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names (their number must be n_features_in_); None gives x0, x1, . Default: None.
+}
+
+func (e *SelectFwe) bind(m *Model) {
+	*e = SelectFwe{m, cloner[SelectFwe]{m}, transformer[*Matrix[float32]]{m, selectFweTransformMethod}, inverseTransformer[*Matrix[float32]]{m, selectFweInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectFweFitTransformMethod}, namer{m, selectFweGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewSelectFwe = newOf[SelectFwe, SelectFweParams](selectFweInfo)
+var RestoreSelectFwe = restoreOf[SelectFwe](selectFweInfo)
+
+var selectFweFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SelectFwe) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(selectFweFitMethod, x, y, opts)
+	return err
+}
+
+var selectFweGetSupportMethod = &methodInfo{name: "get_support", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[SelectFweGetSupportArgs]}
+
+// GetSupport: Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with
+// `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - indices: Return the kept columns' integer indices instead of a boolean mask (default False).
+//
+// Outputs:
+//   - support: The kept columns: a boolean mask over the input columns, or their indices with
+//     `indices=True`.
+//
+// GetSupport returns the Python method get_support: its outputs by name (support), each read once from the core's RESULT. Its keyword options: Args(SelectFweGetSupportArgs{...}), or Arg(name, v) by name.
+func (e *SelectFwe) GetSupport(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(selectFweGetSupportMethod, nil, nil, opts)
+}
+
+// NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
+func (e *SelectFwe) NumericMode() (string, error) {
+	return attributeText(modelOf(e), "numeric_mode_")
+}
+
+// Scores returns the fitted attribute scores_: Score of each column.
+func (e *SelectFwe) Scores() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "scores_")
+}
+
+// Pvalues returns the fitted attribute pvalues_: p-value of each column.
+func (e *SelectFwe) Pvalues() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "pvalues_")
+}
+
+// SupportMask returns the fitted attribute _support_mask: The kept columns as 1 (kept) / 0 (dropped), one per input column.
+func (e *SelectFwe) SupportMask() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_support_mask")
+}
+
+var selectFweTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selectFweInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var selectFweFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var selectFweGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SelectFweGetFeatureNamesOutArgs]}
+
+var selectFweInfo = &estimatorInfo{name: "SelectFwe", params: paramsOf[SelectFweParams], wrap: wrapAs[SelectFwe], fit: selectFweFitMethod, methods: []*methodInfo{selectFweFitMethod, selectFweTransformMethod, selectFweInverseTransformMethod, selectFweFitTransformMethod, selectFweGetSupportMethod, selectFweGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "scores_", "pvalues_", "_support_mask"}}
+
+// GenericUnivariateSelect is Univariate feature selector whose rule (percentile, k_best, fpr, fdr or fwe) is a parameter.
+//
+// Make it with NewGenericUnivariateSelect; its parameters are the fields of GenericUnivariateSelectParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGenericUnivariateSelect checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGenericUnivariateSelect makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GenericUnivariateSelect (no LoadGenericUnivariateSelect): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's GenericUnivariateSelectGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, InverseTransform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type GenericUnivariateSelect struct {
+	*Model
+	cloner[GenericUnivariateSelect]
+	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	fitTransformerXY[*Matrix[float32]]
+	namer
+	nFeaturesInScalar[int64]
+}
+type GenericUnivariateSelectParams struct {
+	ScoreFunc Opt[string] `ml:"score_func"` // The scoring function, given by its name (one of the functions above, called as ``score_func(X, y)`` with its defaults; the p-value modes need one that returns p-values). A Python callable is refused: name one of these functions instead. One of 'f_classif', 'chi2', 'f_regression', 'r_regression', 'mutual_info_classif', 'mutual_info_regression'. Default: 'f_classif'.
+	Mode      Opt[string] `ml:"mode"`       // The selection rule: 'percentile' (SelectPercentile), 'k_best' (SelectKBest), 'fpr' (SelectFpr), 'fdr' (SelectFdr) or 'fwe' (SelectFwe). One of 'percentile', 'k_best', 'fpr', 'fdr', 'fwe'. Default: 'percentile'.
+	Param     Opt[Value]  `ml:"param"`      // The parameter of the mode's rule: the percentile (0 to 100), the number of features k (an integer, or 'all') for 'k_best', or alpha for 'fpr', 'fdr' and 'fwe'. One of 'all'. Default: 1e-05.
+	Device    Opt[string] `ml:"device"`     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type GenericUnivariateSelectGetSupportArgs struct {
+	Indices Opt[bool] `ml:"indices"` // Return the kept columns' integer indices instead of a boolean mask. Default: False.
+}
+type GenericUnivariateSelectGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names (their number must be n_features_in_); None gives x0, x1, . Default: None.
+}
+
+func (e *GenericUnivariateSelect) bind(m *Model) {
+	*e = GenericUnivariateSelect{m, cloner[GenericUnivariateSelect]{m}, transformer[*Matrix[float32]]{m, genericUnivariateSelectTransformMethod}, inverseTransformer[*Matrix[float32]]{m, genericUnivariateSelectInverseTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, genericUnivariateSelectFitTransformMethod}, namer{m, genericUnivariateSelectGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewGenericUnivariateSelect = newOf[GenericUnivariateSelect, GenericUnivariateSelectParams](genericUnivariateSelectInfo)
+var RestoreGenericUnivariateSelect = restoreOf[GenericUnivariateSelect](genericUnivariateSelectInfo)
+
+var genericUnivariateSelectFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GenericUnivariateSelect) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(genericUnivariateSelectFitMethod, x, y, opts)
+	return err
+}
+
+var genericUnivariateSelectGetSupportMethod = &methodInfo{name: "get_support", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[GenericUnivariateSelectGetSupportArgs]}
+
+// GetSupport: Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with
+// `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - indices: Return the kept columns' integer indices instead of a boolean mask (default False).
+//
+// Outputs:
+//   - support: The kept columns: a boolean mask over the input columns, or their indices with
+//     `indices=True`.
+//
+// GetSupport returns the Python method get_support: its outputs by name (support), each read once from the core's RESULT. Its keyword options: Args(GenericUnivariateSelectGetSupportArgs{...}), or Arg(name, v) by name.
+func (e *GenericUnivariateSelect) GetSupport(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(genericUnivariateSelectGetSupportMethod, nil, nil, opts)
+}
+
+// NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
+func (e *GenericUnivariateSelect) NumericMode() (string, error) {
+	return attributeText(modelOf(e), "numeric_mode_")
+}
+
+// Scores returns the fitted attribute scores_: Score of each column.
+func (e *GenericUnivariateSelect) Scores() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "scores_")
+}
+
+// Pvalues returns the fitted attribute pvalues_: p-value of each column, when `score_func` returns them.
+func (e *GenericUnivariateSelect) Pvalues() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "pvalues_")
+}
+
+// SupportMask returns the fitted attribute _support_mask: The kept columns as 1 (kept) / 0 (dropped), one per input column.
+func (e *GenericUnivariateSelect) SupportMask() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_support_mask")
+}
+
+var genericUnivariateSelectTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var genericUnivariateSelectInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var genericUnivariateSelectFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var genericUnivariateSelectGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[GenericUnivariateSelectGetFeatureNamesOutArgs]}
+
+var genericUnivariateSelectInfo = &estimatorInfo{name: "GenericUnivariateSelect", params: paramsOf[GenericUnivariateSelectParams], wrap: wrapAs[GenericUnivariateSelect], fit: genericUnivariateSelectFitMethod, methods: []*methodInfo{genericUnivariateSelectFitMethod, genericUnivariateSelectTransformMethod, genericUnivariateSelectInverseTransformMethod, genericUnivariateSelectFitTransformMethod, genericUnivariateSelectGetSupportMethod, genericUnivariateSelectGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "scores_", "pvalues_", "_support_mask"}}
+
 // CategoricalHMM is Hidden Markov model with categorical (discrete) emissions.
 //
 // Make it with NewCategoricalHMM; its parameters are the fields of CategoricalHMMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCategoricalHMM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCategoricalHMM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CategoricalHMM (no LoadCategoricalHMM): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Score's CategoricalHMMScoreArgs; PredictProba's CategoricalHMMPredictProbaArgs; Predict's CategoricalHMMPredictArgs.
@@ -49960,7 +50984,7 @@ type ParticleFilterParams struct {
 	Resampling   Opt[string]    `ml:"resampling"`    // 'systematic' or 'stratified'. One of 'systematic', 'stratified'. Default: 'systematic'.
 	ESSrmin      Opt[float64]   `ml:"ESSrmin"`       // Resample when the effective sample size is below ESSrmin * N (1.0: every step; 0: never). Default: 0.5.
 	Auxiliary    Opt[bool]      `ml:"auxiliary"`     // Run the auxiliary particle filter. Default: False.
-	StoreHistory Opt[bool]      `ml:"store_history"` // Must be False. Default: False.
+	StoreHistory Opt[bool]      `ml:"store_history"` // Keep the ancestry of every step: A_ holds each step's ancestor indices and B_ the genealogy of the final particles (particles' ParticleHistory A and B). False keeps neither. Default: False.
 	Verbose      Opt[bool]      `ml:"verbose"`       // Must be False. Default: False.
 	Qmc          Opt[bool]      `ml:"qmc"`           // Must be False. Default: False.
 	Collect      Opt[Value]     `ml:"collect"`       // Must be None: the weighted means and variances are always kept. Default: None.
@@ -50029,7 +51053,13 @@ func (e *ParticleFilter) Lw() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "lw_")
 }
 
-var particleFilterInfo = &estimatorInfo{name: "ParticleFilter", params: paramsOf[ParticleFilterParams], wrap: wrapAs[ParticleFilter], fit: nil, methods: []*methodInfo{particleFilterFilterMethod}, attributes: []string{"logLt_", "logLts_", "ESSs_", "rs_flags_", "means_", "vars_", "X_", "lw_"}}
+// A returns the fitted attribute A_: With store_history=True: the ancestor of every particle at every step, (n_filters * T) x N, row f * T + t (particles' ParticleHistory.A): particle j of step t was propagated from particle A_[f * T + t, j] of step t - 1; a step that did not resample, and step 0, have j itself.
+func (e *ParticleFilter) A() (*Matrix[int64], error) { return attributeAs[int64](modelOf(e), "A_") }
+
+// B returns the fitted attribute B_: With store_history=True: the genealogy of the final particles, (n_filters * T) x N (particles' ParticleHistory.B after compute_trajectory): B_[f * T + t, j] is the particle of step t that final particle j descends from (the last row of each filter is 0 .. N - 1).
+func (e *ParticleFilter) B() (*Matrix[int64], error) { return attributeAs[int64](modelOf(e), "B_") }
+
+var particleFilterInfo = &estimatorInfo{name: "ParticleFilter", params: paramsOf[ParticleFilterParams], wrap: wrapAs[ParticleFilter], fit: nil, methods: []*methodInfo{particleFilterFilterMethod}, attributes: []string{"logLt_", "logLts_", "ESSs_", "rs_flags_", "means_", "vars_", "X_", "lw_", "A_", "B_"}}
 
 // LinearGauss is The univariate linear Gaussian state-space model, as particles.state_space_models.LinearGauss.
 //
@@ -51453,6 +52483,7 @@ type SGDClassifierParams struct {
 	WarmStart          Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Default: False.
 	Average            Opt[Value]   `ml:"average"`             // Only False is supported. Default: False.
 	BatchSize          Opt[Value]   `ml:"batch_size"`          // A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. One of 'auto'. Default: 'auto'.
+	StoreHistory       Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -51478,6 +52509,11 @@ func (e *SGDClassifier) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// History returns the fitted attribute history_: With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
+func (e *SGDClassifier) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDClassifier) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
 
@@ -51488,7 +52524,7 @@ var sGDClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opP
 var sGDClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 var sGDClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var sGDClassifierInfo = &estimatorInfo{name: "SGDClassifier", params: paramsOf[SGDClassifierParams], wrap: wrapAs[SGDClassifier], fit: sGDClassifierFitMethod, methods: []*methodInfo{sGDClassifierFitMethod, sGDClassifierPartialFitMethod, sGDClassifierDecisionFunctionMethod, sGDClassifierPredictMethod, sGDClassifierPredictProbaMethod, sGDClassifierPredictLogProbaMethod, sGDClassifierScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
+var sGDClassifierInfo = &estimatorInfo{name: "SGDClassifier", params: paramsOf[SGDClassifierParams], wrap: wrapAs[SGDClassifier], fit: sGDClassifierFitMethod, methods: []*methodInfo{sGDClassifierFitMethod, sGDClassifierPartialFitMethod, sGDClassifierDecisionFunctionMethod, sGDClassifierPredictMethod, sGDClassifierPredictProbaMethod, sGDClassifierPredictLogProbaMethod, sGDClassifierScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
 
 // SGDRegressor is Linear regressor fitted by stochastic gradient descent.
 //
@@ -51528,6 +52564,7 @@ type SGDRegressorParams struct {
 	WarmStart          Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Default: False.
 	Average            Opt[Value]   `ml:"average"`             // Only False is supported. Default: False.
 	BatchSize          Opt[Value]   `ml:"batch_size"`          // A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. One of 'auto'. Default: 'auto'.
+	StoreHistory       Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -51553,6 +52590,11 @@ func (e *SGDRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// History returns the fitted attribute history_: With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
+func (e *SGDRegressor) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDRegressor) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
 
@@ -51560,7 +52602,7 @@ var sGDRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartia
 var sGDRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var sGDRegressorInfo = &estimatorInfo{name: "SGDRegressor", params: paramsOf[SGDRegressorParams], wrap: wrapAs[SGDRegressor], fit: sGDRegressorFitMethod, methods: []*methodInfo{sGDRegressorFitMethod, sGDRegressorPartialFitMethod, sGDRegressorPredictMethod, sGDRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "n_features_in_"}}
+var sGDRegressorInfo = &estimatorInfo{name: "SGDRegressor", params: paramsOf[SGDRegressorParams], wrap: wrapAs[SGDRegressor], fit: sGDRegressorFitMethod, methods: []*methodInfo{sGDRegressorFitMethod, sGDRegressorPartialFitMethod, sGDRegressorPredictMethod, sGDRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "n_features_in_"}}
 
 // Perceptron is The perceptron: a linear classifier updated on its mistakes.
 //
@@ -51599,6 +52641,7 @@ type PerceptronParams struct {
 	ClassWeight        Opt[Value]   `ml:"class_weight"`        // Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
 	WarmStart          Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Default: False.
 	BatchSize          Opt[Value]   `ml:"batch_size"`          // A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. One of 'auto'. Default: 'auto'.
+	StoreHistory       Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -51624,6 +52667,11 @@ func (e *Perceptron) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// History returns the fitted attribute history_: With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
+func (e *Perceptron) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *Perceptron) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
 
@@ -51632,7 +52680,7 @@ var perceptronDecisionFunctionMethod = &methodInfo{name: "decision_function", op
 var perceptronPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var perceptronScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var perceptronInfo = &estimatorInfo{name: "Perceptron", params: paramsOf[PerceptronParams], wrap: wrapAs[Perceptron], fit: perceptronFitMethod, methods: []*methodInfo{perceptronFitMethod, perceptronPartialFitMethod, perceptronDecisionFunctionMethod, perceptronPredictMethod, perceptronScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
+var perceptronInfo = &estimatorInfo{name: "Perceptron", params: paramsOf[PerceptronParams], wrap: wrapAs[Perceptron], fit: perceptronFitMethod, methods: []*methodInfo{perceptronFitMethod, perceptronPartialFitMethod, perceptronDecisionFunctionMethod, perceptronPredictMethod, perceptronScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
 
 // PassiveAggressiveClassifier is Passive-aggressive linear classifier.
 //
@@ -51670,6 +52718,7 @@ type PassiveAggressiveClassifierParams struct {
 	ClassWeight        Opt[Value]   `ml:"class_weight"`        // Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
 	Average            Opt[Value]   `ml:"average"`             // Only False is supported. Default: False.
 	BatchSize          Opt[Value]   `ml:"batch_size"`          // A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. One of 'auto'. Default: 'auto'.
+	StoreHistory       Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -51695,6 +52744,11 @@ func (e *PassiveAggressiveClassifier) Fit(x, y Array, opts ...CallOption) error 
 	return err
 }
 
+// History returns the fitted attribute history_: With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
+func (e *PassiveAggressiveClassifier) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *PassiveAggressiveClassifier) T() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "t_")
@@ -51705,7 +52759,7 @@ var passiveAggressiveClassifierDecisionFunctionMethod = &methodInfo{name: "decis
 var passiveAggressiveClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var passiveAggressiveClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var passiveAggressiveClassifierInfo = &estimatorInfo{name: "PassiveAggressiveClassifier", params: paramsOf[PassiveAggressiveClassifierParams], wrap: wrapAs[PassiveAggressiveClassifier], fit: passiveAggressiveClassifierFitMethod, methods: []*methodInfo{passiveAggressiveClassifierFitMethod, passiveAggressiveClassifierPartialFitMethod, passiveAggressiveClassifierDecisionFunctionMethod, passiveAggressiveClassifierPredictMethod, passiveAggressiveClassifierScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
+var passiveAggressiveClassifierInfo = &estimatorInfo{name: "PassiveAggressiveClassifier", params: paramsOf[PassiveAggressiveClassifierParams], wrap: wrapAs[PassiveAggressiveClassifier], fit: passiveAggressiveClassifierFitMethod, methods: []*methodInfo{passiveAggressiveClassifierFitMethod, passiveAggressiveClassifierPartialFitMethod, passiveAggressiveClassifierDecisionFunctionMethod, passiveAggressiveClassifierPredictMethod, passiveAggressiveClassifierScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "classes_", "n_features_in_"}}
 
 // PassiveAggressiveRegressor is Passive-aggressive linear regressor.
 //
@@ -51740,6 +52794,7 @@ type PassiveAggressiveRegressorParams struct {
 	WarmStart          Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Default: False.
 	Average            Opt[Value]   `ml:"average"`             // Only False is supported. Default: False.
 	BatchSize          Opt[Value]   `ml:"batch_size"`          // A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. One of 'auto'. Default: 'auto'.
+	StoreHistory       Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -51765,6 +52820,11 @@ func (e *PassiveAggressiveRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// History returns the fitted attribute history_: With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
+func (e *PassiveAggressiveRegressor) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *PassiveAggressiveRegressor) T() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "t_")
@@ -51774,7 +52834,7 @@ var passiveAggressiveRegressorPartialFitMethod = &methodInfo{name: "partial_fit"
 var passiveAggressiveRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var passiveAggressiveRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var passiveAggressiveRegressorInfo = &estimatorInfo{name: "PassiveAggressiveRegressor", params: paramsOf[PassiveAggressiveRegressorParams], wrap: wrapAs[PassiveAggressiveRegressor], fit: passiveAggressiveRegressorFitMethod, methods: []*methodInfo{passiveAggressiveRegressorFitMethod, passiveAggressiveRegressorPartialFitMethod, passiveAggressiveRegressorPredictMethod, passiveAggressiveRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "n_features_in_"}}
+var passiveAggressiveRegressorInfo = &estimatorInfo{name: "PassiveAggressiveRegressor", params: paramsOf[PassiveAggressiveRegressorParams], wrap: wrapAs[PassiveAggressiveRegressor], fit: passiveAggressiveRegressorFitMethod, methods: []*methodInfo{passiveAggressiveRegressorFitMethod, passiveAggressiveRegressorPartialFitMethod, passiveAggressiveRegressorPredictMethod, passiveAggressiveRegressorScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "history_", "t_", "fit_loop_", "n_features_in_"}}
 
 // SGDOneClassSVM is Linear one-class SVM fitted by stochastic gradient descent.
 //
@@ -51808,6 +52868,7 @@ type SGDOneClassSVMParams struct {
 	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Default: False.
 	Average      Opt[Value]   `ml:"average"`       // Only False is supported. Default: False.
 	BatchSize    Opt[Value]   `ml:"batch_size"`    // A Mojolearn parameter scikit-learn does not have: rows per step, None or 'auto' as the build's default, 0 one row at a time, else that many rows. One of 'auto'. Default: None.
+	StoreHistory Opt[bool]    `ml:"store_history"` // A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 }
 
@@ -51837,6 +52898,11 @@ func (e *SGDOneClassSVM) Offset() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "offset_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
+func (e *SGDOneClassSVM) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDOneClassSVM) T() (float64, error) { return attributeScalar[float64](modelOf(e), "t_") }
 
@@ -51846,7 +52912,7 @@ var sGDOneClassSVMDecisionFunctionMethod = &methodInfo{name: "decision_function"
 var sGDOneClassSVMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDOneClassSVMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var sGDOneClassSVMInfo = &estimatorInfo{name: "SGDOneClassSVM", params: paramsOf[SGDOneClassSVMParams], wrap: wrapAs[SGDOneClassSVM], fit: sGDOneClassSVMFitMethod, methods: []*methodInfo{sGDOneClassSVMFitMethod, sGDOneClassSVMPartialFitMethod, sGDOneClassSVMFitPredictMethod, sGDOneClassSVMDecisionFunctionMethod, sGDOneClassSVMScoreSamplesMethod, sGDOneClassSVMPredictMethod}, attributes: []string{"coef_", "offset_", "n_iter_", "t_", "fit_loop_", "n_features_in_"}}
+var sGDOneClassSVMInfo = &estimatorInfo{name: "SGDOneClassSVM", params: paramsOf[SGDOneClassSVMParams], wrap: wrapAs[SGDOneClassSVM], fit: sGDOneClassSVMFitMethod, methods: []*methodInfo{sGDOneClassSVMFitMethod, sGDOneClassSVMPartialFitMethod, sGDOneClassSVMFitPredictMethod, sGDOneClassSVMDecisionFunctionMethod, sGDOneClassSVMScoreSamplesMethod, sGDOneClassSVMPredictMethod}, attributes: []string{"coef_", "offset_", "n_iter_", "history_", "t_", "fit_loop_", "n_features_in_"}}
 
 // Pelt is Change-point detection by PELT (Killick et al. 2012), as ruptures.Pelt.
 //
@@ -54400,7 +55466,7 @@ var kaplanMeierFitterInfo = &estimatorInfo{name: "KaplanMeierFitter", params: pa
 //
 // Make it with NewCoxPHFitter; its parameters are the fields of CoxPHFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCoxPHFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCoxPHFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CoxPHFitter (no LoadCoxPHFitter): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Fit, PredictPartialHazard, PredictLogPartialHazard, PredictCumulativeHazard, PredictSurvivalFunction, PredictMedian, PredictPercentile, PredictExpectation may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, PredictPartialHazard, PredictLogPartialHazard, PredictCumulativeHazard, PredictSurvivalFunction, PredictMedian, PredictPercentile, PredictExpectation, ComputeResiduals may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CoxPHFitter struct {
 	*Model
 	cloner[CoxPHFitter]
@@ -54456,6 +55522,13 @@ type CoxPHFitterPredictPercentileArgs struct {
 }
 type CoxPHFitterPredictExpectationArgs struct {
 	Strata Opt[*Matrix[float64]] `ml:"strata"` // Stratum of each row. Default: None.
+}
+type CoxPHFitterComputeResidualsArgs struct {
+	EventObserved Opt[*Matrix[float64]] `ml:"event_observed"` // 1 when the event was observed, 0 when censored, as given to fit; None means every event was observed. Default: None.
+	Kind          Opt[string]           `ml:"kind"`           // 'martingale', 'deviance', 'score', 'schoenfeld', 'scaled_schoenfeld' or 'delta_beta'. One of 'martingale', 'deviance', 'score', 'schoenfeld', 'scaled_schoenfeld', 'delta_beta'. Required.
+	Strata        Opt[*Matrix[float64]] `ml:"strata"`         // Stratum label of each subject (required when the model was fitted with strata; each label one seen in fit). Default: None.
+	Weights       Opt[*Matrix[float64]] `ml:"weights"`        // Positive weight of each subject, as given to fit. Default: None.
+	Entry         Opt[*Matrix[float64]] `ml:"entry"`          // Time each subject entered the study, as given to fit. Default: None.
 }
 
 func (e *CoxPHFitter) bind(m *Model) {
@@ -54641,6 +55714,42 @@ func (e *CoxPHFitter) LogLikelihoodRatioTest(opts ...CallOption) (Outputs, error
 	return modelOf(e).callResult(coxPHFitterLogLikelihoodRatioTestMethod, nil, nil, opts)
 }
 
+var coxPHFitterComputeResidualsMethod = &methodInfo{name: "compute_residuals", op: opPredict, fitOutput: 0, query: 8, takesY: true, noX: false, result: true, args: argsOf[CoxPHFitterComputeResidualsArgs]}
+
+// ComputeResiduals: Residuals of the fitted model on its training data (lifelines'
+// compute_residuals; the data's columns are given as X, the durations and the keywords). `kind`
+// 'martingale' (event minus the subject's cumulative hazard at its duration) and 'deviance' (its
+// symmetrized form) return a table of three columns: duration, event, residual; 'score' (each
+// subject's contribution to the score, in standardized units, weighted), 'delta_beta' (the
+// approximate change in params_ when the subject is left out: the score residuals times the scaled
+// variance), 'schoenfeld' (each event's covariates minus their risk-set weighted mean, ties as
+// fitted) and 'scaled_schoenfeld' (the Schoenfeld residuals times n_events_ and variance_matrix_,
+// without the coefficients added, as lifelines) return one column per covariate, the Schoenfeld
+// kinds for the event rows only. Rows are in lifelines' order (stratum, duration, censorings before
+// events at a tied duration, row); `index` gives each row's position in X. With `entry` the subject
+// is at risk on (entry, duration]. Raises before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - event_observed: 1 when the event was observed, 0 when censored, as given to fit; None means
+//     every event was observed (default None).
+//   - kind: 'martingale', 'deviance', 'score', 'schoenfeld', 'scaled_schoenfeld' or 'delta_beta'
+//     (required).
+//   - strata: Stratum label of each subject (required when the model was fitted with strata; each
+//     label one seen in fit) (default None).
+//   - weights: Positive weight of each subject, as given to fit (default None).
+//   - entry: Time each subject entered the study, as given to fit (default None).
+//
+// Outputs:
+//   - residuals: One row per subject (per event for the Schoenfeld kinds) in lifelines' order:
+//     duration, event and residual for 'martingale' / 'deviance', one column per covariate
+//     otherwise.
+//   - index: Each row's position in X (lifelines' DataFrame index).
+//
+// ComputeResiduals returns the Python method compute_residuals on X and y: its outputs by name (residuals, index), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(CoxPHFitterComputeResidualsArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CoxPHFitter) ComputeResiduals(x, y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(coxPHFitterComputeResidualsMethod, x, y, opts)
+}
+
 // Params returns the fitted attribute params_: The coefficients.
 func (e *CoxPHFitter) Params() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "params_")
@@ -54762,7 +55871,7 @@ func (e *CoxPHFitter) NEvents() (int64, error) {
 // Robust returns the fitted attribute robust_: Whether the standard errors are the robust (sandwich) ones.
 func (e *CoxPHFitter) Robust() (bool, error) { return attributeBool(modelOf(e), "robust_") }
 
-var coxPHFitterInfo = &estimatorInfo{name: "CoxPHFitter", params: paramsOf[CoxPHFitterParams], wrap: wrapAs[CoxPHFitter], fit: coxPHFitterFitMethod, methods: []*methodInfo{coxPHFitterFitMethod, coxPHFitterPredictPartialHazardMethod, coxPHFitterPredictLogPartialHazardMethod, coxPHFitterPredictCumulativeHazardMethod, coxPHFitterPredictSurvivalFunctionMethod, coxPHFitterPredictMedianMethod, coxPHFitterPredictPercentileMethod, coxPHFitterPredictExpectationMethod, coxPHFitterLogLikelihoodRatioTestMethod}, attributes: []string{"params_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "baseline_timeline_", "baseline_hazard_", "baseline_cumulative_hazard_", "baseline_survival_", "timeline_", "strata_", "norm_mean_", "norm_std_", "score_", "log_likelihood_", "log_likelihood_null_", "_ll_answer", "_ll_null_answer", "AIC_partial_", "concordance_index_", "iterations_", "converged_", "n_samples_", "n_features_in_", "n_events_", "alpha_", "robust_"}}
+var coxPHFitterInfo = &estimatorInfo{name: "CoxPHFitter", params: paramsOf[CoxPHFitterParams], wrap: wrapAs[CoxPHFitter], fit: coxPHFitterFitMethod, methods: []*methodInfo{coxPHFitterFitMethod, coxPHFitterPredictPartialHazardMethod, coxPHFitterPredictLogPartialHazardMethod, coxPHFitterPredictCumulativeHazardMethod, coxPHFitterPredictSurvivalFunctionMethod, coxPHFitterPredictMedianMethod, coxPHFitterPredictPercentileMethod, coxPHFitterPredictExpectationMethod, coxPHFitterLogLikelihoodRatioTestMethod, coxPHFitterComputeResidualsMethod}, attributes: []string{"params_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "baseline_timeline_", "baseline_hazard_", "baseline_cumulative_hazard_", "baseline_survival_", "timeline_", "strata_", "norm_mean_", "norm_std_", "score_", "log_likelihood_", "log_likelihood_null_", "_ll_answer", "_ll_null_answer", "AIC_partial_", "concordance_index_", "iterations_", "converged_", "n_samples_", "n_features_in_", "n_events_", "alpha_", "robust_"}}
 
 // AalenJohansenFitter is Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter).
 //
@@ -56126,6 +57235,7 @@ type RandomSurvivalForestParams struct {
 	MinSamplesLeaf      Opt[int]     `ml:"min_samples_leaf"`      // The fewest samples each child of a split must hold. Default: 3.
 	MaxFeatures         Opt[Value]   `ml:"max_features"`          // The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None). One of 'sqrt', 'log2'. Default: 'sqrt'.
 	Bootstrap           Opt[bool]    `ml:"bootstrap"`             // Grow each tree on a bootstrap sample. Default: True.
+	OobScore            Opt[bool]    `ml:"oob_score"`             // Compute the out-of-bag estimate during `fit`: `oob_prediction_` (each sample's risk score averaged over the trees whose bootstrap sample left it out) and `oob_score_` (Harrell's concordance index of those predictions with the training data). Requires `bootstrap=True`. Default: False.
 	MaxSamples          Opt[Value]   `ml:"max_samples"`           // The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None). Default: None.
 	RandomState         Opt[Value]   `ml:"random_state"`          // The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NBins               Opt[int]     `ml:"n_bins"`                // The most candidate thresholds per feature (its quantiles). Default: 128.
@@ -56248,7 +57358,17 @@ func (e *RandomSurvivalForest) Curves() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "_curves")
 }
 
-var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", params: paramsOf[RandomSurvivalForestParams], wrap: wrapAs[RandomSurvivalForest], fit: randomSurvivalForestFitMethod, methods: []*methodInfo{randomSurvivalForestFitMethod, randomSurvivalForestPredictMethod, randomSurvivalForestPredictCumulativeHazardFunctionMethod, randomSurvivalForestPredictSurvivalFunctionMethod}, attributes: []string{"unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "n_features_in_"}}
+// OobPrediction returns the fitted attribute oob_prediction_: Each training sample's out-of-bag risk score: the mean, over the trees whose bootstrap sample left it out, of the tree's risk score (the sum of its cumulative hazard over unique_times_); 0 for a sample every tree drew. Present when fitted with `oob_score=True`.
+func (e *RandomSurvivalForest) OobPrediction() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "oob_prediction_")
+}
+
+// OobScore returns the fitted attribute oob_score_: Harrell's concordance index of oob_prediction_ with the training events and times (scikit-survival's concordance_index_censored, tied_tol 1e-8). Present when fitted with `oob_score=True`.
+func (e *RandomSurvivalForest) OobScore() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "oob_score_")
+}
+
+var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", params: paramsOf[RandomSurvivalForestParams], wrap: wrapAs[RandomSurvivalForest], fit: randomSurvivalForestFitMethod, methods: []*methodInfo{randomSurvivalForestFitMethod, randomSurvivalForestPredictMethod, randomSurvivalForestPredictCumulativeHazardFunctionMethod, randomSurvivalForestPredictSurvivalFunctionMethod}, attributes: []string{"unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "n_features_in_", "oob_prediction_", "oob_score_"}}
 
 // DecisionTreeClassifier is A single classification tree (CART).
 //
@@ -56874,6 +57994,7 @@ type TSNEParams struct {
 	Angle                              Opt[float64] `ml:"angle"`                                  // Accepted and checked as scikit-learn checks it (a float in [0, 1]). The repulsive forces are summed exactly over every pair (scikit-learn's angle=0, its most accurate setting), so angle does not change the result. Default: 0.5.
 	NJobs                              Opt[int]     `ml:"n_jobs"`                                 // Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
 	PostExaggerationLearningRateFactor Opt[float64] `ml:"post_exaggeration_learning_rate_factor"` // Learning-rate factor after the early exaggeration. Default: 1.0.
+	StoreHistory                       Opt[bool]    `ml:"store_history"`                          // A Mojolearn parameter scikit-learn does not have: when True, fit records the Kullback-Leibler divergence every 50 steps in `history_` (the cadence at which scikit-learn's optimizer checks its error). With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	Device                             Opt[string]  `ml:"device"`                                 // Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 	NumericMode                        Opt[string]  `ml:"numeric_mode"`                           // Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`. One of 'fast', 'identical'. Default: None.
 }
@@ -56906,6 +58027,11 @@ func (e *TSNE) KlDivergence() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "kl_divergence_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True`, one row every 50 optimization steps (max_iter // 50 rows) and two columns: the Kullback-Leibler divergence of the embedding after that step and the number of steps run. When max_iter is a multiple of 50 the last row's divergence is `kl_divergence_`. None when `store_history` is False.
+func (e *TSNE) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // LearningRate returns the fitted attribute learning_rate_: The learning rate used, after resolving 'auto'.
 func (e *TSNE) LearningRate() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "learning_rate_")
@@ -56914,7 +58040,7 @@ func (e *TSNE) LearningRate() (float64, error) {
 var tSNEFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var tSNEGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[TSNEGetFeatureNamesOutArgs]}
 
-var tSNEInfo = &estimatorInfo{name: "TSNE", params: paramsOf[TSNEParams], wrap: wrapAs[TSNE], fit: tSNEFitMethod, methods: []*methodInfo{tSNEFitMethod, tSNEFitTransformMethod, tSNEGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "kl_divergence_", "learning_rate_", "n_iter_", "fit_loop_", "n_features_in_"}}
+var tSNEInfo = &estimatorInfo{name: "TSNE", params: paramsOf[TSNEParams], wrap: wrapAs[TSNE], fit: tSNEFitMethod, methods: []*methodInfo{tSNEFitMethod, tSNEFitTransformMethod, tSNEGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "kl_divergence_", "history_", "learning_rate_", "n_iter_", "fit_loop_", "n_features_in_"}}
 
 // MiniBatchKMeans is Mini-batch k-means clustering.
 //
@@ -56949,6 +58075,7 @@ type MiniBatchKMeansParams struct {
 	InitSize          Opt[int]     `ml:"init_size"`          // Number of rows used for initialization; None uses scikit-learn's rule. Default: None.
 	NInit             Opt[Value]   `ml:"n_init"`             // Number of initializations; 'auto' means 3 for init='random' and 1 otherwise. One of 'auto'. Default: 'auto'.
 	ReassignmentRatio Opt[float64] `ml:"reassignment_ratio"` // Controls how often low-count centers are reassigned. Default: 0.01.
+	StoreHistory      Opt[bool]    `ml:"store_history"`      // A Mojolearn parameter scikit-learn does not have: when True, fit keeps the values its early-stopping test compares at every mini-batch step in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`       // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device            Opt[string]  `ml:"device"`             // Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
@@ -56991,6 +58118,11 @@ func (e *MiniBatchKMeans) NSteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_steps_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True`, one row per mini-batch step after the first (scikit-learn's convergence test skips the first) and three columns: the exponentially weighted average of the batch inertia (the value the `max_no_improvement` test compares with its best), the step's batch inertia per sample, and the squared change of the centers (the value compared with `tol`; 0 when `tol` is 0). None when `store_history` is False or after a `partial_fit`.
+func (e *MiniBatchKMeans) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 var miniBatchKMeansPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var miniBatchKMeansGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[MiniBatchKMeansGetFeatureNamesOutArgs]}
 var miniBatchKMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
@@ -56999,7 +58131,7 @@ var miniBatchKMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, f
 var miniBatchKMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var miniBatchKMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var miniBatchKMeansInfo = &estimatorInfo{name: "MiniBatchKMeans", params: paramsOf[MiniBatchKMeansParams], wrap: wrapAs[MiniBatchKMeans], fit: miniBatchKMeansFitMethod, methods: []*methodInfo{miniBatchKMeansFitMethod, miniBatchKMeansPartialFitMethod, miniBatchKMeansGetFeatureNamesOutMethod, miniBatchKMeansFitPredictMethod, miniBatchKMeansFitTransformMethod, miniBatchKMeansPredictMethod, miniBatchKMeansTransformMethod, miniBatchKMeansScoreMethod}, attributes: []string{"cluster_centers_", "counts_", "labels_", "inertia_", "n_steps_", "n_iter_", "fit_loop_", "n_features_in_"}}
+var miniBatchKMeansInfo = &estimatorInfo{name: "MiniBatchKMeans", params: paramsOf[MiniBatchKMeansParams], wrap: wrapAs[MiniBatchKMeans], fit: miniBatchKMeansFitMethod, methods: []*methodInfo{miniBatchKMeansFitMethod, miniBatchKMeansPartialFitMethod, miniBatchKMeansGetFeatureNamesOutMethod, miniBatchKMeansFitPredictMethod, miniBatchKMeansFitTransformMethod, miniBatchKMeansPredictMethod, miniBatchKMeansTransformMethod, miniBatchKMeansScoreMethod}, attributes: []string{"cluster_centers_", "counts_", "labels_", "inertia_", "n_steps_", "history_", "n_iter_", "fit_loop_", "n_features_in_"}}
 
 // BisectingKMeans is Bisecting k-means clustering.
 //
@@ -57029,6 +58161,7 @@ type BisectingKMeansParams struct {
 	CopyX             Opt[bool]    `ml:"copy_x"`             // Accepted for scikit-learn compatibility; X is never modified. Default: True.
 	Algorithm         Opt[string]  `ml:"algorithm"`          // Accepted for scikit-learn compatibility; both run the same exact Lloyd iterations. One of 'lloyd', 'elkan'. Default: 'lloyd'.
 	BisectingStrategy Opt[string]  `ml:"bisecting_strategy"` // Which cluster is split next: the one with the biggest inertia or the largest one. One of 'biggest_inertia', 'largest_cluster'. Default: 'biggest_inertia'.
+	StoreHistory      Opt[bool]    `ml:"store_history"`      // A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per bisection in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`       // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device            Opt[string]  `ml:"device"`             // Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
@@ -57061,6 +58194,11 @@ func (e *BisectingKMeans) Inertia() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "inertia_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True`, one row per bisection (`n_clusters` - 1 rows, in the order they ran) and three columns: the inertia of the chosen 2-means split (the value its `n_init` restarts compared), the score of the bisected cluster (its inertia, or its size with bisecting_strategy='largest_cluster': the value compared to pick the cluster) and the cluster's row count. Bisecting runs a fixed number of splits and tests no convergence, so these are the values each split chose by. None when `store_history` is False.
+func (e *BisectingKMeans) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // TreeNodes returns the fitted attribute tree_nodes_: The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label.
 func (e *BisectingKMeans) TreeNodes() (*Matrix[int32], error) {
 	return attributeAs[int32](modelOf(e), "tree_nodes_")
@@ -57078,7 +58216,7 @@ var bisectingKMeansTransformMethod = &methodInfo{name: "transform", op: opTransf
 var bisectingKMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var bisectingKMeansGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[BisectingKMeansGetFeatureNamesOutArgs]}
 
-var bisectingKMeansInfo = &estimatorInfo{name: "BisectingKMeans", params: paramsOf[BisectingKMeansParams], wrap: wrapAs[BisectingKMeans], fit: bisectingKMeansFitMethod, methods: []*methodInfo{bisectingKMeansFitMethod, bisectingKMeansFitPredictMethod, bisectingKMeansFitTransformMethod, bisectingKMeansPredictMethod, bisectingKMeansTransformMethod, bisectingKMeansScoreMethod, bisectingKMeansGetFeatureNamesOutMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "tree_nodes_", "tree_centers_", "n_features_in_"}}
+var bisectingKMeansInfo = &estimatorInfo{name: "BisectingKMeans", params: paramsOf[BisectingKMeansParams], wrap: wrapAs[BisectingKMeans], fit: bisectingKMeansFitMethod, methods: []*methodInfo{bisectingKMeansFitMethod, bisectingKMeansFitPredictMethod, bisectingKMeansFitTransformMethod, bisectingKMeansPredictMethod, bisectingKMeansTransformMethod, bisectingKMeansScoreMethod, bisectingKMeansGetFeatureNamesOutMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "history_", "tree_nodes_", "tree_centers_", "n_features_in_"}}
 
 // MeanShift is Mean shift clustering with a flat kernel.
 //
@@ -57441,7 +58579,7 @@ func (e *BayesianGaussianMixture) LowerBound() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "lower_bound_")
 }
 
-// LowerBounds returns the fitted attribute lower_bounds_: The lower bound of the evidence at each EM iteration of the best fit, n_iter_ values. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// LowerBounds returns the fitted attribute lower_bounds_: The lower bound of the evidence at each EM iteration of the best fit, n_iter_ values. Saved with the model. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *BayesianGaussianMixture) LowerBounds() (Output, error) {
 	return attributeNested(modelOf(e), "lower_bounds_")
 }
@@ -57553,24 +58691,25 @@ type SelfOrganizingMap struct {
 	nFeaturesInScalar[int64]
 }
 type SelfOrganizingMapParams struct {
-	Xdim         Opt[int]              `ml:"xdim"`         // Width of the map grid. Default: 10.
-	Ydim         Opt[int]              `ml:"ydim"`         // Height of the map grid. Default: 10.
-	Rlen         Opt[int]              `ml:"rlen"`         // Number of passes over the data. Default: 10.
-	Mst          Opt[int]              `ml:"mst"`          // Number of training runs. Default: 1.
-	Alpha        Opt[Value]            `ml:"alpha"`        // Start and end learning rate of online training. Default: (0.05, 0.01).
-	Radius       Opt[Value]            `ml:"radius"`       // Start and end neighbourhood radius, in grid steps; None uses the 0.67 quantile of the map distances down to 0. Default: None.
-	Distf        Opt[Value]            `ml:"distf"`        // Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine'. One of 'manhattan', 'euclidean', 'chebyshev', 'cosine'. Default: 2.
-	Neighborhood Opt[string]           `ml:"neighborhood"` // 'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance. One of 'bubble', 'gaussian'. Default: 'bubble'.
-	Training     Opt[string]           `ml:"training"`     // 'online' is FlowSOM's training; 'batch' assigns every row in each pass. One of 'batch', 'online'. Default: 'batch'.
-	Init         Opt[Value]            `ml:"init"`         // Initial codes: False or 'sample' (distinct rows of X), 'pca' (or True with initf='pca'). One of 'pca', 'sample'. Default: False.
-	Initf        Opt[string]           `ml:"initf"`        // The initialization used when init=True: 'pca'. One of 'pca'. Default: None.
-	Map          Opt[bool]             `ml:"map"`          // Whether fit maps the rows to their nearest codes. Default: True.
-	Codes        Opt[*Matrix[float64]] `ml:"codes"`        // Explicit initial codes, of shape (xdim * ydim, n_features), with init=False. Default: None.
-	Importance   Opt[*Matrix[float64]] `ml:"importance"`   // Positive weight of each feature. Default: None.
-	Seed         Opt[Value]            `ml:"seed"`         // Seed of the row draws; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	RandomState  Opt[Value]            `ml:"random_state"` // Another name for seed; give one of them. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	NumericMode  Opt[string]           `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-	Device       Opt[string]           `ml:"device"`       // Where the computation runs: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
+	Xdim         Opt[int]              `ml:"xdim"`          // Width of the map grid. Default: 10.
+	Ydim         Opt[int]              `ml:"ydim"`          // Height of the map grid. Default: 10.
+	Rlen         Opt[int]              `ml:"rlen"`          // Number of passes over the data. Default: 10.
+	Mst          Opt[int]              `ml:"mst"`           // Number of training runs. Default: 1.
+	Alpha        Opt[Value]            `ml:"alpha"`         // Start and end learning rate of online training. Default: (0.05, 0.01).
+	Radius       Opt[Value]            `ml:"radius"`        // Start and end neighbourhood radius, in grid steps; None uses the 0.67 quantile of the map distances down to 0. Default: None.
+	Distf        Opt[Value]            `ml:"distf"`         // Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine'. One of 'manhattan', 'euclidean', 'chebyshev', 'cosine'. Default: 2.
+	Neighborhood Opt[string]           `ml:"neighborhood"`  // 'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance. One of 'bubble', 'gaussian'. Default: 'bubble'.
+	Training     Opt[string]           `ml:"training"`      // 'online' is FlowSOM's training; 'batch' assigns every row in each pass. One of 'batch', 'online'. Default: 'batch'.
+	Init         Opt[Value]            `ml:"init"`          // Initial codes: False or 'sample' (distinct rows of X), 'pca' (or True with initf='pca'). One of 'pca', 'sample'. Default: False.
+	Initf        Opt[string]           `ml:"initf"`         // The initialization used when init=True: 'pca'. One of 'pca'. Default: None.
+	Map          Opt[bool]             `ml:"map"`           // Whether fit maps the rows to their nearest codes. Default: True.
+	Codes        Opt[*Matrix[float64]] `ml:"codes"`         // Explicit initial codes, of shape (xdim * ydim, n_features), with init=False. Default: None.
+	Importance   Opt[*Matrix[float64]] `ml:"importance"`    // Positive weight of each feature. Default: None.
+	Seed         Opt[Value]            `ml:"seed"`          // Seed of the row draws; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState  Opt[Value]            `ml:"random_state"`  // Another name for seed; give one of them. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	StoreHistory Opt[bool]             `ml:"store_history"` // A Mojolearn parameter neither FlowSOM nor kohonen has under this name: when True, fit keeps the mean distance of the rows to their nearest code at the start of every training epoch in `history_` (kohonen's `changes`). With False (the default) nothing is kept and the fit does no extra work. Default: False.
+	NumericMode  Opt[string]           `ml:"numeric_mode"`  // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device       Opt[string]           `ml:"device"`        // Where the computation runs: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
 
 func (e *SelfOrganizingMap) bind(m *Model) {
@@ -57608,10 +58747,15 @@ func (e *SelfOrganizingMap) Radius() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "radius_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True` and training='batch', one row per epoch of every run (`rlen` x `mst` rows) and two columns: the mean distance of the rows to their nearest code at the start of the epoch, in the training's distance (`distf`; squared for euclidean), and the run's index. Online training updates the codes one drawn row at a time and has no epoch value, so it keeps one row: the mean distance after training and the last run's index. None when `store_history` is False.
+func (e *SelfOrganizingMap) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 var selfOrganizingMapFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var selfOrganizingMapPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var selfOrganizingMapInfo = &estimatorInfo{name: "SelfOrganizingMap", params: paramsOf[SelfOrganizingMapParams], wrap: wrapAs[SelfOrganizingMap], fit: selfOrganizingMapFitMethod, methods: []*methodInfo{selfOrganizingMapFitMethod, selfOrganizingMapFitPredictMethod, selfOrganizingMapPredictMethod}, attributes: []string{"codes_", "cluster_labels_", "labels_", "distances_", "radius_", "n_features_in_"}}
+var selfOrganizingMapInfo = &estimatorInfo{name: "SelfOrganizingMap", params: paramsOf[SelfOrganizingMapParams], wrap: wrapAs[SelfOrganizingMap], fit: selfOrganizingMapFitMethod, methods: []*methodInfo{selfOrganizingMapFitMethod, selfOrganizingMapFitPredictMethod, selfOrganizingMapPredictMethod}, attributes: []string{"codes_", "cluster_labels_", "labels_", "distances_", "radius_", "history_", "n_features_in_"}}
 
 // FlowSOM is FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering.
 //
@@ -57851,20 +58995,21 @@ type NMF struct {
 	nFeaturesInScalar[int64]
 }
 type NMFParams struct {
-	NComponents Opt[Value]   `ml:"n_components"` // Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). One of 'auto'. Default: 'auto'.
-	Init        Opt[string]  `ml:"init"`         // Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'. One of 'random', 'nndsvd', 'nndsvda', 'nndsvdar', 'custom'. Default: None.
-	Solver      Opt[string]  `ml:"solver"`       // 'cd' (coordinate descent) or 'mu' (multiplicative update). One of 'cd', 'mu'. Default: 'cd'.
-	BetaLoss    Opt[Value]   `ml:"beta_loss"`    // The beta divergence: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or that number. One of 'frobenius', 'kullback-leibler', 'itakura-saito'. Default: 'frobenius'.
-	Tol         Opt[float64] `ml:"tol"`          // Tolerance of the stopping condition. Default: 0.0001.
-	MaxIter     Opt[int]     `ml:"max_iter"`     // Maximum number of iterations. Default: 200.
-	RandomState Opt[Value]   `ml:"random_state"` // Seed for the random initialization and the coordinate shuffle. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	AlphaW      Opt[float64] `ml:"alpha_W"`      // Regularization of W. Default: 0.0.
-	AlphaH      Opt[Value]   `ml:"alpha_H"`      // Regularization of H; 'same' uses `alpha_W`. One of 'same'. Default: 'same'.
-	L1Ratio     Opt[float64] `ml:"l1_ratio"`     // The L1 share of the regularization. Default: 0.0.
-	Verbose     Opt[int]     `ml:"verbose"`      // Accepted for scikit-learn compatibility; ignored. Default: 0.
-	Shuffle     Opt[bool]    `ml:"shuffle"`      // Randomize the coordinate order of the 'cd' solver. Default: False.
-	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]  `ml:"device"`       // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	NComponents  Opt[Value]   `ml:"n_components"`  // Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). One of 'auto'. Default: 'auto'.
+	Init         Opt[string]  `ml:"init"`          // Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'. One of 'random', 'nndsvd', 'nndsvda', 'nndsvdar', 'custom'. Default: None.
+	Solver       Opt[string]  `ml:"solver"`        // 'cd' (coordinate descent) or 'mu' (multiplicative update). One of 'cd', 'mu'. Default: 'cd'.
+	BetaLoss     Opt[Value]   `ml:"beta_loss"`     // The beta divergence: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or that number. One of 'frobenius', 'kullback-leibler', 'itakura-saito'. Default: 'frobenius'.
+	Tol          Opt[float64] `ml:"tol"`           // Tolerance of the stopping condition. Default: 0.0001.
+	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of iterations. Default: 200.
+	RandomState  Opt[Value]   `ml:"random_state"`  // Seed for the random initialization and the coordinate shuffle. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	AlphaW       Opt[float64] `ml:"alpha_W"`       // Regularization of W. Default: 0.0.
+	AlphaH       Opt[Value]   `ml:"alpha_H"`       // Regularization of H; 'same' uses `alpha_W`. One of 'same'. Default: 'same'.
+	L1Ratio      Opt[float64] `ml:"l1_ratio"`      // The L1 share of the regularization. Default: 0.0.
+	Verbose      Opt[int]     `ml:"verbose"`       // Accepted for scikit-learn compatibility; ignored. Default: 0.
+	Shuffle      Opt[bool]    `ml:"shuffle"`       // Randomize the coordinate order of the 'cd' solver. Default: False.
+	StoreHistory Opt[bool]    `ml:"store_history"` // A Mojolearn parameter scikit-learn does not have: when True, fit keeps the value each convergence test compared in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
+	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
+	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 type NMFFitArgs struct {
 	W Opt[*Matrix[float64]] `ml:"W"` // Starting W, of shape (n_samples, n_components); read with init='custom' only. Default: None.
@@ -57904,12 +59049,17 @@ func (e *NMF) ReconstructionErr() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "reconstruction_err_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True`: for solver 'cd', one row per sweep and one column, the sweep's violation (the stopping test divides it by the first sweep's and compares the ratio with `tol`); for solver 'mu', one row per error test (every 10 iterations) and two columns, the error the test compared and the iteration it was taken at. A 'mu' fit that tests no error (`tol` 0, or fewer than 10 iterations) keeps no rows (its final error and iteration count are `reconstruction_err_` and `n_iter_`). None when `store_history` is False or no rows were kept.
+func (e *NMF) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 var nMFFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, args: argsOf[NMFFitTransformArgs]}
 var nMFTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var nMFInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var nMFGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[NMFGetFeatureNamesOutArgs]}
 
-var nMFInfo = &estimatorInfo{name: "NMF", params: paramsOf[NMFParams], wrap: wrapAs[NMF], fit: nMFFitMethod, methods: []*methodInfo{nMFFitMethod, nMFFitTransformMethod, nMFTransformMethod, nMFInverseTransformMethod, nMFGetFeatureNamesOutMethod}, attributes: []string{"components_", "n_components_", "n_iter_", "reconstruction_err_", "fit_loop_", "n_features_in_"}}
+var nMFInfo = &estimatorInfo{name: "NMF", params: paramsOf[NMFParams], wrap: wrapAs[NMF], fit: nMFFitMethod, methods: []*methodInfo{nMFFitMethod, nMFFitTransformMethod, nMFTransformMethod, nMFInverseTransformMethod, nMFGetFeatureNamesOutMethod}, attributes: []string{"components_", "n_components_", "n_iter_", "reconstruction_err_", "history_", "fit_loop_", "n_features_in_"}}
 
 // GaussianRandomProjection is Reduce dimension with a Gaussian random matrix.
 //
@@ -58057,6 +59207,7 @@ type FastICAParams struct {
 	WInit        Opt[*Matrix[float64]] `ml:"w_init"`        // Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read. Default: None.
 	WhitenSolver Opt[string]           `ml:"whiten_solver"` // Accepted for scikit-learn compatibility; the whitening uses one solver. Default: 'svd'.
 	RandomState  Opt[Value]            `ml:"random_state"`  // Seed of the initial unmixing matrix. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	StoreHistory Opt[bool]             `ml:"store_history"` // A Mojolearn parameter scikit-learn does not have: when True, fit keeps each fixed-point iteration's change in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode  Opt[string]           `ml:"numeric_mode"`  // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]           `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -58100,12 +59251,17 @@ func (e *FastICA) Unmixing() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "_unmixing")
 }
 
+// History returns the fitted attribute history_: With `store_history=True`, one row per fixed-point iteration. For algorithm 'parallel', one column: the change the iteration made (the largest of `| |<w_new, w_old>| - 1 |` over the components), which the stopping test compares with `tol`. For 'deflation', the components are found one after another and each row has two columns: the change of that component's iteration and the component's index. None when `store_history` is False.
+func (e *FastICA) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 var fastICAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var fastICATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[FastICATransformArgs]}
 var fastICAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[FastICAInverseTransformArgs]}
 var fastICAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[FastICAGetFeatureNamesOutArgs]}
 
-var fastICAInfo = &estimatorInfo{name: "FastICA", params: paramsOf[FastICAParams], wrap: wrapAs[FastICA], fit: fastICAFitMethod, methods: []*methodInfo{fastICAFitMethod, fastICAFitTransformMethod, fastICATransformMethod, fastICAInverseTransformMethod, fastICAGetFeatureNamesOutMethod}, attributes: []string{"components_", "mixing_", "whitening_", "mean_", "_unmixing", "n_iter_", "fit_loop_", "n_features_in_"}}
+var fastICAInfo = &estimatorInfo{name: "FastICA", params: paramsOf[FastICAParams], wrap: wrapAs[FastICA], fit: fastICAFitMethod, methods: []*methodInfo{fastICAFitMethod, fastICAFitTransformMethod, fastICATransformMethod, fastICAInverseTransformMethod, fastICAGetFeatureNamesOutMethod}, attributes: []string{"components_", "mixing_", "whitening_", "mean_", "_unmixing", "history_", "n_iter_", "fit_loop_", "n_features_in_"}}
 
 // FactorAnalysis is Factor analysis: a linear Gaussian latent variable model.
 //
@@ -58827,6 +59983,7 @@ type LatentDirichletAllocationParams struct {
 	NJobs            Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
 	Verbose          Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; ignored. Default: 0.
 	RandomState      Opt[Value]   `ml:"random_state"`        // Seed of the variational initialization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	StoreHistory     Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps the perplexity of each evaluation (every `evaluate_every` passes) in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode      Opt[string]  `ml:"numeric_mode"`        // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device           Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -58888,6 +60045,11 @@ func (e *LatentDirichletAllocation) Bound() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "bound_")
 }
 
+// History returns the fitted attribute history_: With `store_history=True`, one row per perplexity evaluation (every `evaluate_every` passes) and two columns: the perplexity (whose change the stopping test compares with `perp_tol`) and the pass it was computed after. A fit that evaluates nothing (`evaluate_every` 0 or less, the default) keeps no rows (its final bound and iteration count are `bound_` and `n_iter_`). None when `store_history` is False, when no rows were kept, or after a `partial_fit`.
+func (e *LatentDirichletAllocation) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 // DocTopicPrior returns the fitted attribute doc_topic_prior_: The prior of the document-topic distribution used.
 func (e *LatentDirichletAllocation) DocTopicPrior() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "doc_topic_prior_")
@@ -58904,7 +60066,7 @@ var latentDirichletAllocationFitTransformMethod = &methodInfo{name: "fit_transfo
 var latentDirichletAllocationScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var latentDirichletAllocationGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[LatentDirichletAllocationGetFeatureNamesOutArgs]}
 
-var latentDirichletAllocationInfo = &estimatorInfo{name: "LatentDirichletAllocation", params: paramsOf[LatentDirichletAllocationParams], wrap: wrapAs[LatentDirichletAllocation], fit: latentDirichletAllocationFitMethod, methods: []*methodInfo{latentDirichletAllocationFitMethod, latentDirichletAllocationPartialFitMethod, latentDirichletAllocationTransformMethod, latentDirichletAllocationFitTransformMethod, latentDirichletAllocationScoreMethod, latentDirichletAllocationPerplexityMethod, latentDirichletAllocationGetFeatureNamesOutMethod}, attributes: []string{"components_", "exp_dirichlet_component_", "n_iter_", "n_batch_iter_", "bound_", "doc_topic_prior_", "topic_word_prior_", "n_features_in_"}}
+var latentDirichletAllocationInfo = &estimatorInfo{name: "LatentDirichletAllocation", params: paramsOf[LatentDirichletAllocationParams], wrap: wrapAs[LatentDirichletAllocation], fit: latentDirichletAllocationFitMethod, methods: []*methodInfo{latentDirichletAllocationFitMethod, latentDirichletAllocationPartialFitMethod, latentDirichletAllocationTransformMethod, latentDirichletAllocationFitTransformMethod, latentDirichletAllocationScoreMethod, latentDirichletAllocationPerplexityMethod, latentDirichletAllocationGetFeatureNamesOutMethod}, attributes: []string{"components_", "exp_dirichlet_component_", "n_iter_", "n_batch_iter_", "bound_", "history_", "doc_topic_prior_", "topic_word_prior_", "n_features_in_"}}
 
 // Isomap is Isomap embedding: kernel PCA on geodesic distances.
 //
@@ -59109,6 +60271,7 @@ type MDSParams struct {
 	Metric           Opt[string]  `ml:"metric"`            // Dissimilarity metric, or 'precomputed'. Default: 'euclidean'.
 	MetricParams     Opt[Value]   `ml:"metric_params"`     // Extra metric arguments; only {'p': value} is carried. Default: None.
 	NormalizedStress Opt[Value]   `ml:"normalized_stress"` // Report the normalized stress; 'auto' does for non-metric MDS. One of 'auto'. Default: 'auto'.
+	StoreHistory     Opt[bool]    `ml:"store_history"`     // A Mojolearn parameter scikit-learn does not have: when True, fit keeps each SMACOF iteration's stress in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode      Opt[string]  `ml:"numeric_mode"`      // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device           Opt[string]  `ml:"device"`            // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -59151,9 +60314,14 @@ func (e *MDS) Embedding() (*Matrix[float32], error) {
 // Stress returns the fitted attribute stress_: Final value of the stress.
 func (e *MDS) Stress() (float64, error) { return attributeScalar[float64](modelOf(e), "stress_") }
 
+// History returns the fitted attribute history_: With `store_history=True`, one row per SMACOF iteration of every start (`n_init` starts, in order; one when `init` is given) and two columns: the raw stress the iteration reached (half the summed squared differences, the value the stopping test compares) and the start's index. `stress_` is the best start's final stress, normalized when `normalized_stress` is set. None when `store_history` is False.
+func (e *MDS) History() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "history_")
+}
+
 var mDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false, args: argsOf[MDSFitTransformArgs]}
 
-var mDSInfo = &estimatorInfo{name: "MDS", params: paramsOf[MDSParams], wrap: wrapAs[MDS], fit: mDSFitMethod, methods: []*methodInfo{mDSFitMethod, mDSFitTransformMethod}, attributes: []string{"dissimilarity_matrix_", "embedding_", "stress_", "n_iter_", "n_features_in_"}}
+var mDSInfo = &estimatorInfo{name: "MDS", params: paramsOf[MDSParams], wrap: wrapAs[MDS], fit: mDSFitMethod, methods: []*methodInfo{mDSFitMethod, mDSFitTransformMethod}, attributes: []string{"dissimilarity_matrix_", "embedding_", "stress_", "history_", "n_iter_", "n_features_in_"}}
 
 // ClassicalMDS is Classical (Torgerson) multidimensional scaling.
 //
@@ -60648,7 +61816,7 @@ func (e *OneClassSVM) Gamma() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "_gamma")
 }
 
-// FitStatus returns the fitted attribute fit_status_: 0 when the fit succeeded (a failed fit raises).
+// FitStatus returns the fitted attribute fit_status_: 1 when `max_iter` is positive and the solve stopped at it (scikit-learn's "solver terminated early"); 0 otherwise.
 func (e *OneClassSVM) FitStatus() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "fit_status_")
 }
@@ -60772,6 +61940,64 @@ var kernelPCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op:
 var kernelPCAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[KernelPCAGetFeatureNamesOutArgs]}
 
 var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", params: paramsOf[KernelPCAParams], wrap: wrapAs[KernelPCA], fit: kernelPCAFitMethod, methods: []*methodInfo{kernelPCAFitMethod, kernelPCAFitTransformMethod, kernelPCATransformMethod, kernelPCAInverseTransformMethod, kernelPCAGetFeatureNamesOutMethod}, attributes: []string{"eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "dual_coef_", "X_transformed_fit_", "gamma_", "n_features_in_"}}
+
+// KernelCenterer is Center a kernel matrix (scikit-learn's KernelCenterer): fit on the n x n kernel K of the training rows; transform centers a kernel K(X, training rows) as if the rows had been centered in the kernel's feature space. The centering KernelPCA applies to its kernel.
+//
+// Make it with NewKernelCenterer; its parameters are the fields of KernelCentererParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKernelCenterer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKernelCenterer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KernelCenterer (no LoadKernelCenterer): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Transform's KernelCentererTransformArgs; GetFeatureNamesOut's KernelCentererGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type KernelCenterer struct {
+	*Model
+	cloner[KernelCenterer]
+	transformer[*Matrix[float32]]
+	fitTransformerX[*Matrix[float32]]
+	namer
+	nFeaturesInScalar[int64]
+}
+type KernelCentererParams struct {
+	Device Opt[string] `ml:"device"` // Where the transformer runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type KernelCentererTransformArgs struct {
+	Copy Opt[bool] `ml:"copy"` // Accepted for scikit-learn compatibility; transform always returns a new array and never changes K. Default: True.
+}
+type KernelCentererGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility; not used. Default: None.
+}
+
+func (e *KernelCenterer) bind(m *Model) {
+	*e = KernelCenterer{m, cloner[KernelCenterer]{m}, transformer[*Matrix[float32]]{m, kernelCentererTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kernelCentererFitTransformMethod}, namer{m, kernelCentererGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewKernelCenterer = newOf[KernelCenterer, KernelCentererParams](kernelCentererInfo)
+var RestoreKernelCenterer = restoreOf[KernelCenterer](kernelCentererInfo)
+
+var kernelCentererFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Fit on the kernel matrix K (X, of shape (n_samples, n_samples)): K_fit_rows_, the mean of
+// each column, and K_fit_all_, their mean. A matrix that is not square raises ValueError. Returns
+// the estimator.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KernelCenterer) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(kernelCentererFitMethod, x, nil, opts)
+	return err
+}
+
+// KFitRows returns the fitted attribute K_fit_rows_: The mean of each column of the fitted kernel K.
+func (e *KernelCenterer) KFitRows() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "K_fit_rows_")
+}
+
+// KFitAll returns the fitted attribute K_fit_all_: The mean of the fitted kernel K (the mean of K_fit_rows_).
+func (e *KernelCenterer) KFitAll() (float32, error) {
+	return attributeScalar[float32](modelOf(e), "K_fit_all_")
+}
+
+var kernelCentererTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[KernelCentererTransformArgs]}
+var kernelCentererFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var kernelCentererGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[KernelCentererGetFeatureNamesOutArgs]}
+
+var kernelCentererInfo = &estimatorInfo{name: "KernelCenterer", params: paramsOf[KernelCentererParams], wrap: wrapAs[KernelCenterer], fit: kernelCentererFitMethod, methods: []*methodInfo{kernelCentererFitMethod, kernelCentererTransformMethod, kernelCentererFitTransformMethod, kernelCentererGetFeatureNamesOutMethod}, attributes: []string{"K_fit_rows_", "K_fit_all_", "n_features_in_"}}
 
 // PolynomialCountSketch is Polynomial kernel approximation by Tensor Sketch.
 //
@@ -61887,6 +63113,9 @@ var estimatorInfos = []*estimatorInfo{
 	halvingGridSearchCVInfo,
 	halvingRandomSearchCVInfo,
 	rFEInfo,
+	selectFromModelInfo,
+	rFECVInfo,
+	sequentialFeatureSelectorInfo,
 	iterativeImputerInfo,
 	votingClassifierInfo,
 	votingRegressorInfo,
@@ -62082,6 +63311,7 @@ var estimatorInfos = []*estimatorInfo{
 	quantileTransformerInfo,
 	powerTransformerInfo,
 	simpleImputerInfo,
+	missingIndicatorInfo,
 	kBinsDiscretizerInfo,
 	splineTransformerInfo,
 	ordinalEncoderInfo,
@@ -62089,6 +63319,7 @@ var estimatorInfos = []*estimatorInfo{
 	targetEncoderInfo,
 	log1pTransformerInfo,
 	arcsinhTransformerInfo,
+	functionTransformerInfo,
 	totalCountNormalizerInfo,
 	clippedStandardScalerInfo,
 	regressOutInfo,
@@ -62105,6 +63336,11 @@ var estimatorInfos = []*estimatorInfo{
 	makeScorerInfo,
 	varianceThresholdInfo,
 	selectKBestInfo,
+	selectPercentileInfo,
+	selectFprInfo,
+	selectFdrInfo,
+	selectFweInfo,
+	genericUnivariateSelectInfo,
 	categoricalHMMInfo,
 	gaussianHMMInfo,
 	particleFilterInfo,
@@ -62214,6 +63450,7 @@ var estimatorInfos = []*estimatorInfo{
 	localOutlierFactorInfo,
 	oneClassSVMInfo,
 	kernelPCAInfo,
+	kernelCentererInfo,
 	polynomialCountSketchInfo,
 	additiveChi2SamplerInfo,
 	skewedChi2SamplerInfo,

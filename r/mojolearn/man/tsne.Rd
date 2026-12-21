@@ -8,7 +8,8 @@ tsne(n_components = 2, ..., perplexity = 30.0, early_exaggeration = 12.0,
     learning_rate = "auto", max_iter = 1000, n_iter_without_progress = 300,
     min_grad_norm = 1e-07, metric = "euclidean", metric_params = NULL, init = "pca",
     verbose = 0, random_state = NULL, method = "barnes_hut", angle = 0.5, n_jobs = NULL,
-    post_exaggeration_learning_rate_factor = 1.0, device = NULL, numeric_mode = NULL)
+    post_exaggeration_learning_rate_factor = 1.0, store_history = FALSE, device = NULL,
+    numeric_mode = NULL)
 }
 \arguments{
 \item{n_components}{Dimension of the embedded space (1 or 2) (default 2).}
@@ -27,6 +28,7 @@ tsne(n_components = 2, ..., perplexity = 30.0, early_exaggeration = 12.0,
 \item{angle}{Accepted and checked as scikit-learn checks it (a float in [0, 1]). The repulsive forces are summed exactly over every pair (scikit-learn's angle=0, its most accurate setting), so angle does not change the result (default 0.5).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the work runs on every core (default NULL).}
 \item{post_exaggeration_learning_rate_factor}{Learning-rate factor after the early exaggeration (default 1.0).}
+\item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit records the Kullback-Leibler divergence every 50 steps in `history_` (the cadence at which scikit-learn's optimizer checks its error). With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{device}{Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
