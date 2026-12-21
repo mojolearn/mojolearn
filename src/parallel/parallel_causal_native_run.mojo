@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed rules of the causal language model placed on several devices (RUN): the route a vendor gives a layer map, the
-layer map's admission and the weight-format rule, read once per construction by transformer/causal_member.mojo for
+layer map's admission, read once per construction by transformer/causal_member.mojo for
 `CausalLM(..., devices=...)` (one device index per layer; lane w540-p4, NO_DUPLICATES P4: was the class
 ParallelCausalLM's `layer_devices`), and three small rules the native check parallel_plans_run reads. Each function is
 word or text comparison done once per construction.
 
 Removed by lane w540-p4 (audit and fix: no caller in the repository, the worker processes they served were replaced by
 one process with one context per device in lane P1c2): the closed / lost refusals, the worker registry, the layer
-owners' agreement, the constructor keyword rule, the index bounds, the worker's route and tensor-name rules and the
+owners' agreement, the constructor keyword rule, the weight-format rule (ParallelCausalLM's own: CausalLM's load and
+build refuse another format themselves, transformer/causal_lm_core.mojo), the index bounds, the worker's route and tensor-name rules and the
 `run` / `run_layers` request words. Recoverable at d0395fab68."""
 
 comptime CAUSAL_ROUTE_GPU = 0
@@ -44,11 +45,6 @@ def causal_layer_map_admit(devices: List[Int], expected: Int) raises:
     for i in range(len(devices)):  # driver-loop: over layer-to-worker indices
         if devices[i] < 0:
             raise Error("ValueError: devices requires one nonnegative device index per layer")
-
-
-def causal_weight_format_admit(format: String) raises:
-    if format != "float32" and format != "bfloat16" and format != "int8":
-        raise Error("ValueError: CausalLM: unsupported weight_format")
 
 
 # ------------------------------------------------------------ the rules the native check reads
