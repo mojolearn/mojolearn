@@ -391,6 +391,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Estimators
 
+- **More meta-estimators of scikit-learn.** `OneVsOneClassifier` (with `partial_fit` and `decision_function`) and
+  `OutputCodeClassifier` in `multiclass`; `ClassifierChain` and `RegressorChain` in `multioutput` (`cv` for
+  cross-validated chain features, `chain_method`, `order='random'`); `SelfTrainingClassifier` in `semi_supervised`
+  (the label -1 marks an unlabelled row); `FixedThresholdClassifier` and `TunedThresholdClassifierCV` in
+  `model_selection`; `FrozenEstimator` in `frozen`. Each fits copies of its estimator through the core, on the CPU and
+  on the GPU, saves and loads like the other meta-estimators, and takes scikit-learn's parameters with their
+  defaults. The random code book and `order='random'` come from Mojolearn's own random stream.
+- **`inspection.permutation_importance` and `inspection.partial_dependence`** over a fitted estimator: the shuffled
+  columns and the grid points are scored in batched calls of the estimator's own predict.
 - **Every feature selector of scikit-learn.** `feature_selection` adds `SelectPercentile`, `SelectFpr`, `SelectFdr`,
   `SelectFwe` and `GenericUnivariateSelect`, which score the columns as `SelectKBest` does and keep them by their own
   rule (`SelectFdr` by scikit-learn's Benjamini-Hochberg step-up cut), and

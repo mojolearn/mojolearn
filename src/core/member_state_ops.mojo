@@ -87,6 +87,10 @@ from core.member_devices import member_devices_fit, member_devices_fit_result  #
 # lane w49-compile-fix: the late-bound walk entry (core/meta_fitted_copy.mojo module note), published at the mint
 from core.member_meta_archive import meta_holds_states
 from core.meta_fitted_copy import META_WALK_COPY_LATE_KEY, meta_walk_copy_v1
+# lane w550-a7: FrozenEstimator's and (audit w550-a7a) TunedThresholdClassifierCV(cv='prefit')'s adoption of their
+# fitted estimator, THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt`, through the member ABI)
+from core.meta_words import META_FROZEN, META_TUNED_THRESHOLD
+from core.member_host_params import member_host_adopt
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 # lane split-build round 2: SCVI's bodies through core/seam_neural.mojo (inlined direct calls in the single library;
 # through the neural unit in a split build)
@@ -1209,6 +1213,34 @@ def member_seed_elsewhere(devices: Int, keys: List[String], values: List[SchemaV
     return False
 
 
+def _adopt_given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Whether a construction by name adopts its fitted estimator (THE ADOPTION, core/member_host_params.mojo
+    `member_host_adopt`): a FrozenEstimator always (scikit-learn's frozen/_frozen.py: it IS its estimator, fitted when
+    it is), a TunedThresholdClassifierCV given cv='prefit' (audit w550-a7a; its `_fit`: estimator_ IS the given fitted
+    estimator). Two compares for every other construction; one per given value for a TunedThresholdClassifierCV."""
+    if e.family != MEMBER_FAMILY_ENSEMBLE:
+        return False
+    if e.kind == META_FROZEN:
+        return True
+    if e.kind != META_TUNED_THRESHOLD:
+        return False
+    for k in range(len(keys)):  # small-loop(the given values)
+        if keys[k] == "cv" and values[k].kind == SCHEMA_VALUE_TEXT and values[k].text == "prefit":
+            return True
+    return False
+
+
+def _adopt(handle: Int, frozen: Bool, keys: List[String], values: List[SchemaValue]) raises:
+    """THE ADOPTION at a construction by name (lane w550-a7; audit w550-a7a: one helper for both kinds): a FITTED
+    estimator's state is copied once by the META member (IMPORT META_BLOCK_ADOPT), which owns the copy from then on; the
+    caller's handle stays the caller's. A FrozenEstimator (`frozen`) then takes its estimator's role, labels, fitted
+    shape and y dtype and is fitted, so every call answers at once; a TunedThresholdClassifierCV(cv='prefit') stays
+    unfitted and each fit copies the kept copy into estimator_ (ensemble/ensemble_member.mojo `_fit_tuned`). An
+    unfitted estimator is not copied: the fit raises scikit-learn's NotFittedError. Once per construction."""
+    var entry = member_state_find(handle)
+    _ = member_host_adopt(entry[].plan, entry[].state, entry[].record, keys, values, frozen)
+
+
 def member_state_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
     """THE construction by name of schema estimator `index` into the state table, after the caller's argument decoding
     and the c_pending / unrouted refusal: its handle. Was the body of capi/mojolearn_core_capi.mojo `_new_named` after
@@ -1302,6 +1334,17 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         # cfg's values (Python's staticmethod returns that class's instance); one compare for every other construction
         try:
             _schedule_from_config(handle, keys, values)
+        except error:
+            try:
+                member_state_free(e.family, handle)
+            except:
+                pass
+            raise error^
+    if _adopt_given(e, keys, values):
+        # lane w550-a7 / audit w550-a7a: a FrozenEstimator IS its fitted estimator, a TunedThresholdClassifierCV(cv=
+        # 'prefit') holds it (`_adopt`); a refusal frees the new state
+        try:
+            _adopt(handle, e.kind == META_FROZEN, keys, values)
         except error:
             try:
                 member_state_free(e.family, handle)

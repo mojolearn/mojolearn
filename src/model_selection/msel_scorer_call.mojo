@@ -37,7 +37,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
     MEMBER_FAMILY_QUERY, MemberCall, MemberMatrix,
 )
-from core.member_state_entry import member_state_find
+from core.member_state_entry import member_state_find, MemberStatePtr
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import SchemaValue
@@ -161,12 +161,59 @@ def _method_name(op: Int) -> String:
     return String("predict")
 
 
+struct MselScorerPrepared(Movable):
+    """A scorer resolved against a fitted estimator once (lane w550-a7: the three steps of `msel_scorer_call_run`
+    apart, so permutation_importance scores many blocks of one estimator call): the metric's row (its weights for `n`
+    rows), the label words its refusals print, the positive word, and the estimator's method (its op, its family query
+    or -1, its class and method names for the words) and the estimator's state entry, found once (audit w550-a7a: the
+    answer step reads it here, so the split adds no second table lookup to `msel_scorer_call_run`)."""
+    var row: MselScorer
+    var label_words: List[String]
+    var positive: Int
+    var op: Int
+    var query: Int
+    var estimator_name: String
+    var method_name: String
+    var entry: MemberStatePtr
+
+    def __init__(out self, var row: MselScorer, var label_words: List[String], positive: Int, op: Int, query: Int,
+                 var estimator_name: String, var method_name: String, entry: MemberStatePtr):
+        self.entry = entry
+        self.row = row^
+        self.label_words = label_words^
+        self.positive = positive
+        self.op = op
+        self.query = query
+        self.estimator_name = estimator_name^
+        self.method_name = method_name^
+
+
 def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: Int, d: Int, y: Int, y_cols: Int,
                          weights: Int) raises -> Float64:
     """`scorer(estimator, X, y, sample_weight)` (module note): the signed score. `scorer` a make_scorer handle (0: the
     scorer `name`), `estimator` a fitted estimator's handle, X `n` x `d` float32 words at `x`, y `n` x `y_cols`
     float32 words at `y` (y_cols 1: a 1-D y), `weights` n float32 sample weights (0: none). Every address is the
-    caller's, borrowed until return. Once per call."""
+    caller's, borrowed until return. Once per call: the scorer resolved (`msel_scorer_prepare`), the estimator's one
+    call (`msel_scorer_answer`), the metric (`msel_scorer_value_of`)."""
+    var prepared = msel_scorer_prepare(scorer, name, estimator, n, y_cols, weights)
+    var kept = List[ResultArray]()
+    msel_scorer_answer(prepared, x, n, d, kept)
+    ref answer = kept[0]
+    if answer.rows != n:
+        raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(n) + ", "
+            + String(answer.rows) + "]")
+    var value = msel_scorer_value_of(prepared, Int(answer.data.unsafe_ptr()), answer.dtype, n, max(answer.cols, 1), y)
+    _ = len(kept)  # the response's bytes were read through their address
+    return value
+
+
+def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_cols: Int,
+                        weights: Int) raises -> MselScorerPrepared:
+    """THE SCORER RESOLVED against the fitted estimator `estimator` for sides of `n` rows (`msel_scorer_call_run`'s
+    first step, its statements unchanged): the row (a DUAL row's response by the class's methods), its pos_label words,
+    the response method refused in scikit-learn's words when the class has none, the weights (n float32 words at
+    `weights`, 0: none) and a 2-D y's outputs, the public float32 kernel of the default regression call. Once per
+    scorer call."""
     var spec = _scorer_spec(scorer, name)
     var resolved = msel_scorer_spec_resolve(spec)
     if resolved.refusal.byte_length() > 0:
@@ -268,30 +315,42 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
         else:
             row.kernel = EntryRef(seam_metrics_r2_device(), 0)
     row.kernel_ok = True
-    # THE ESTIMATOR'S OWN CALL (member_host_call_result: the C library's named call, outputs kept by the core)
+    return MselScorerPrepared(row^, label_words^, positive, e.methods[m].op, e.methods[m].query, e.name.copy(),
+                              method_name^, entry)
+
+
+def msel_scorer_answer(prepared: MselScorerPrepared, x: Int, n: Int, d: Int, mut kept: List[ResultArray]) raises:
+    """THE ESTIMATOR'S OWN CALL (`msel_scorer_call_run`'s second step; member_host_call_result: the C library's named
+    call, outputs kept by the core) of the prepared method over the n x d float32 rows at `x`: its outputs in `kept`
+    (the first is the response). The estimator is the one `msel_scorer_prepare` found (its entry, read once). Once per
+    call (permutation_importance: once per batch of blocks)."""
+    var entry = prepared.entry
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.x = MemberMatrix(x, n, d, MEMBER_F32)
     call.flags = 0
-    if e.methods[m].query >= 0:
+    if prepared.query >= 0:
         call.flags = MEMBER_FAMILY_QUERY
-        call.block = e.methods[m].query
-    var kept = List[ResultArray]()
+        call.block = prepared.query
     var no_keys = List[String]()
     var no_values = List[SchemaValue]()
-    member_host_call_result(entry[].plan, entry[].record, e.methods[m].op, call, no_keys, no_values, kept)
+    member_host_call_result(entry[].plan, entry[].record, prepared.op, call, no_keys, no_values, kept)
     if len(kept) == 0:
-        raise Error("RuntimeError: mojolearn core: " + e.name + "." + method_name + " answered no output to score")
-    ref answer = kept[0]
-    if answer.rows != n:
-        raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(n) + ", "
-            + String(answer.rows) + "]")
-    var cols = max(answer.cols, 1)
+        raise Error("RuntimeError: mojolearn core: " + prepared.estimator_name + "." + prepared.method_name
+            + " answered no output to score")
+
+
+def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dtype_in: Int, n: Int, cols: Int,
+                         y: Int) raises -> Float64:
+    """THE METRIC (`msel_scorer_call_run`'s third step, its statements unchanged) over one side: the response's `n` x
+    `cols` words at `answer_at` (of `answer_dtype_in`, as the estimator answered them) against y (n float32 words at
+    `y`), signed by the row. Once per side (permutation_importance: once per block)."""
+    var row = prepared.row
     var count = n * cols
-    var src = Int(answer.data.unsafe_ptr())
+    var src = answer_at
     var floats = List[Float32]()
     var ids = List[Int32]()
     var response = 0
-    var answer_dtype = answer.dtype
+    var answer_dtype = answer_dtype_in
     var widened = List[UInt64]()
     if member_keeps_label_dtype(answer_dtype):
         # a classifier fitted on labels of bool, int8 / int16, uint8 .. uint64 or float16 predicts in that dtype
@@ -301,7 +360,7 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
         # labels; the four core reals pay one compare chain
         answer_dtype = MEMBER_F64 if answer_dtype == MEMBER_F16 else MEMBER_I64
         widened = List[UInt64](unsafe_uninit_length=max(count, 1))  # every word written by the convert
-        member_convert(src, answer.dtype, cols, Int(widened.unsafe_ptr()), answer_dtype, n, cols, False)
+        member_convert(src, answer_dtype_in, cols, Int(widened.unsafe_ptr()), answer_dtype, n, cols, False)
         src = Int(widened.unsafe_ptr())
     # audit2-trees: an answer already in the metric's dtype (int32 ids, float32 words) is read in place through
     # `kept`'s own bytes (owned here, alive to the end); only an int64 / float64 answer is narrowed into a copy
@@ -322,14 +381,14 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
             floats = _f32_words(src, answer_dtype, count)
             response = Int(floats.unsafe_ptr())
     else:
-        raise Error("NotImplementedError: mojolearn core C API: scorer_call scores numeric responses; " + e.name + "."
-            + method_name + " answered labels that are no numbers (score them with the metric on the decoded labels)")
+        raise Error("NotImplementedError: mojolearn core C API: scorer_call scores numeric responses; "
+            + prepared.estimator_name + "." + prepared.method_name + " answered labels that are no numbers (score them "
+            + "with the metric on the decoded labels)")
     var entries = meta_route_entries()
     var notices = List[Float64]()
-    var value = seam_msel_scorer_value(entries.metric, entries.cluster, label_words, row, y, response, n, 0, cols,
-                                       positive, notices)  # lane seams: once per scorer call
+    var value = seam_msel_scorer_value(entries.metric, entries.cluster, prepared.label_words, row, y, response, n, 0,
+                                       cols, prepared.positive, notices)  # lane seams: once per side
     _ = len(floats)  # read by the metric's program through its address
     _ = len(ids)
     _ = len(widened)  # read through `src` (a label dtype beyond the core reals, widened above)
-    _ = len(kept)  # the response's bytes were read through their address
     return value

@@ -2009,6 +2009,22 @@ checks/native_tests/text_features_check.mojo	tokenizer/sabotage/regex_python_gro
 checks/native_tests/text_features_check.mojo	tokenizer/sabotage/text_vocab_df.patch
 # w550-text-strip-tags: '_' for a tag; strip_tags' answer moves
 checks/native_tests/text_features_check.mojo	tokenizer/sabotage/text_strip_tags.patch
+# lane w550-a7 ovo-vote (audit w550-a7a: the body moved to the glue): xtrees/ops_device_elem.mojo ovo_vote_row gives a
+# pair's vote for its first class to its second (host column and kernel alike); OneVsOneClassifier predict /
+# decision_function (the meta-estimator's verify cases also move)
+checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/ovo_vote.patch
+# lane w550-a7 ecoc-nearest-tie: xtrees/ops_device_elem.mojo ecoc_nearest_row gives a tie to the last class;
+# OutputCodeClassifier.predict
+checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/ecoc_nearest_tie.patch
+# lane w550-a7 threshold-strict: xtrees/ops_device_elem.mojo threshold_row makes a score at the threshold negative;
+# FixedThresholdClassifier / TunedThresholdClassifierCV predict and the tuned candidates' labels
+checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/threshold_strict.patch
+# lane w550-a7 interp-right-end: ensemble/meta_more_run.mojo interp measures from the wrong knot;
+# TunedThresholdClassifierCV's folds' interpolated scores (best_threshold_, best_score_, cv_results_)
+checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/interp_right_end.patch
+# lane w550-a7 self-select-below: ensemble/meta_more_run.mojo self_select labels the rows below the threshold;
+# SelfTrainingClassifier.fit (transduction_, labeled_iter_)
+checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/self_select_below.patch
 # ---- lane w550-a6 (2026-12-20): metrics.confusion_matrix_at_thresholds, metric_at_thresholds, consensus_score and
 # calibration.calibration_curve, each caught by its own core verify test (test_metrics_thresholds_calibration_consensus);
 # references OWED until the release's record. The C replay (capi/tests/function_conformance_w550_a6.json) judges the

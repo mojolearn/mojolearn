@@ -60,6 +60,21 @@ comptime META_UNION = 19
 comptime META_COLUMNS = 20
 #: Lane w25-pipeline, THE TRANSFORMED-TARGET KIND (ensemble/meta_ttr_run.mojo): TransformedTargetRegressor.
 comptime META_TTR = 21
+#: Lane w550-a7 (2026-12-20), THE MORE KINDS (ensemble/meta_more_run.mojo, admission ensemble/meta_admit_more.mojo):
+#: scikit-learn's OneVsOneClassifier (22), OutputCodeClassifier (23), ClassifierChain (24), RegressorChain (25),
+#: SelfTrainingClassifier (26), FixedThresholdClassifier (27), TunedThresholdClassifierCV (28) and FrozenEstimator
+#: (29). The next free consecutive numbers after META_TTR (audit w550-a7a: the table has no holes), outside
+#: META_VOTE_CLASSIFIER .. META_KIND_LAST like the Pipeline kinds; accepted by NEW by name (`meta_more_kind`). Each
+#: holds ONE nested plan, the base estimator, cloned into as many units as its fit makes (THE UNIT KINDS' rule).
+#: NEXT FREE: 30.
+comptime META_OVO = 22
+comptime META_ECOC = 23
+comptime META_CHAIN_CLASSIFIER = 24
+comptime META_CHAIN_REGRESSOR = 25
+comptime META_SELF_TRAINING = 26
+comptime META_FIXED_THRESHOLD = 27
+comptime META_TUNED_THRESHOLD = 28
+comptime META_FROZEN = 29
 comptime META_PARAM_COUNT = 6
 #: NEW parameter [5] (lane mf-door7, 2026-11-23): 1.0 marks a SERVING search plan (the admission of a fitted
 #: search for a caller that only predicts: bindings/member_ensemble_boundary_door.mojo
@@ -67,6 +82,14 @@ comptime META_PARAM_COUNT = 6
 #: NEW does not read it.
 comptime META_PARAM_SERVING = 5
 comptime META_BLOCK_NESTED = MEMBER_BLOCK_FAMILY
+#: THE ADOPTION (audit w550-a7a; core/member_host_params.mojo `member_host_adopt`, at a construction by name and at
+#: set_params(estimator=...)): IMPORT int64 1 x 1, the C state handle of a FITTED estimator, whose state the META member
+#: copies ONCE as its own (core/meta_fitted_copy.mojo `meta_fitted_copy_late`, the one walk of every fitted copy; the
+#: caller's handle stays the caller's): a FrozenEstimator's estimator (its one unit, MEMBER_BLOCK_SCALARS and
+#: MEMBER_IMPORT_DONE follow), a TunedThresholdClassifierCV(cv='prefit')'s (kept apart, the estimator_ each fit copies:
+#: ensemble/ensemble_member.mojo `_fit_tuned`). The next block after ensemble/ensemble_member.mojo
+#: META_BLOCK_CHAIN_METHOD (FAMILY + 50).
+comptime META_BLOCK_ADOPT = MEMBER_BLOCK_FAMILY + 51
 #: `call.flags` of MEMBER_OP_EXPORT, family-local (lane typed-core-L7, wave
 #: 4h, THE NESTED ADOPTION): RELEASE nested state `call.classes` of
 #: `META_BLOCK_NESTED` to the caller WITHOUT freeing it: its handle word
@@ -403,12 +426,32 @@ def meta_names_at_fit(plan: MemberPlan) -> Bool:
     return meta_columns_renews(plan) or meta_nested_names_renews(plan)
 
 
+@always_inline
+def meta_more_kind(kind: Int) -> Bool:
+    """THE MORE KINDS (lane w550-a7): OneVsOneClassifier .. FrozenEstimator (META_OVO .. META_FROZEN). Two compares."""
+    return kind >= META_OVO and kind <= META_FROZEN
+
+
+def meta_more_renews(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` is a FixedThresholdClassifier or a TunedThresholdClassifierCV (lane w550-a7): its fit
+    reads the labels' values (pos_label's class, a scorer's positive label 1), so the fit-time admission encodes them
+    once and writes the codes it needs into the state (ensemble/meta_admit_more.mojo `meta_more_renew`). Three
+    compares."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(plan.params[0])
+    return kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD
+
+
 def meta_admit_renews(plan: MemberPlan) -> Bool:
     """Whether a META state on `plan` is admitted again at each fit (core/meta_admit_named.mojo `meta_admit_renew`): a
     search (`meta_search_renews`), a Stacking, a CalibratedClassifierCV or a MultiOutputClassifier
     (`meta_vote_renews`), an RFE over a search (`meta_rfe_renews`), a carrier of a nested search
     (`meta_carrier_renews`, lane w22-meta), a ColumnTransformer with columns by name (`meta_columns_renews`, lane
-    w28-compose), a classifier Pipeline with a step that reads y as numbers (`meta_pipe_renews`, lane w28-compose). The C owner's fit asks it once per fit: a state of any other family pays one family compare (inside
-    each test). ONE question for every kind."""
+    w28-compose), a classifier Pipeline with a step that reads y as numbers (`meta_pipe_renews`, lane w28-compose), a
+    threshold classifier that reads its labels' values (`meta_more_renews`, lane w550-a7). The C owner's fit asks it
+    once per fit: a state of any other family pays one family compare (inside each test). ONE question for every
+    kind."""
     return (meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)
-            or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan))
+            or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
+            or meta_more_renews(plan))

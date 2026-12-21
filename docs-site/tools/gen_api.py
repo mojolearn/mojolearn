@@ -96,8 +96,11 @@ FAMILIES = [
     ("multi_gpu", "Multi-GPU and cross-vendor training", "Ordered multi-GPU training, model pools, offloading and partitioned workloads.",
      ("parallel_training", "cross_vendor"), ("CROSS_VENDOR",),
      {"device_plan_log"}),
+    # (audit w550-a7a: the modules inspection, permutation_importance and partial_dependence, and frozen,
+    # FrozenEstimator, with the meta-estimators of multiclass and multioutput)
     ("evaluation", "Metrics, model selection and resampling", "Scores, cross-validation, bootstrap and permutation tests.",
-     ("metrics", "model_selection", "resample", "calibration", "multiclass", "multioutput"), ("SPLIT",),
+     ("metrics", "model_selection", "resample", "calibration", "multiclass", "multioutput", "inspection", "frozen"),
+     ("SPLIT",),
      {"metrics", "model_selection", "resample"}),
     # (lane w530-t14: the tests, rankdata and ks_2samp live in the module stats only, which the module tuple brings in)
     ("statistics", "Statistical tests",

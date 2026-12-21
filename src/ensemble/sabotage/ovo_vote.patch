@@ -1,0 +1,12 @@
+diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
+--- a/xtrees/ops_device_elem.mojo
++++ b/xtrees/ops_device_elem.mojo
+@@ -1520,7 +1520,7 @@ def ovo_vote_row(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], n: Int, k: Int,
+         for i in range(c):
+             var p = _ovo_pair(i, c, k)
+             s = sf64_add(s, sf64_from_f32(bitcast[DType.float32](confs.unsafe_load(p * n + r))))
+-            if codes.unsafe_load(p * n + r) == 1:
++            if codes.unsafe_load(p * n + r) == 0:  # SABOTAGE (ovo-vote): a pair's vote for its first class goes to its second
+                 votes += 1
+         for j in range(c + 1, k):
+             var p = _ovo_pair(c, j, k)

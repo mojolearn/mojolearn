@@ -52,6 +52,9 @@ from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_tree_device
 from xtrees.exact_sum import ES_FLAGS, ES_LIMBS, ES_NAN, ES_NINF, ES_PINF, ES_TPB, _es_blocks, es_partial_kernel
 from xtrees.ops import EXACT_SUM_LIMBS, WS_CHUNK, draw, stream_base
 from xtrees.ops_device import OPS_TPB, _blocks, _compact_device, _ctx, cnt_scan_step_kernel
+# audit w550-a7a: the meta-estimators' per-row stages' host column (rows over the host's cores)
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 #: 2^-53 as a binary64 word: `ops.unit`'s scale (exact).
 comptime _TWO_M53 = UInt64(0x3CA0000000000000)
@@ -1483,3 +1486,248 @@ def sample_indices_device(
     _ = d_keep^
     if got != n_draw:
         raise Error("x_trees sample_indices: device selection kept " + String(got) + " rows, wanted " + String(n_draw))
+
+
+# ------------------------------------------- the meta-estimators' per-row stages (audit w550-a7a) --
+# OneVsOneClassifier's vote (scikit-learn's `_ovr_decision_function`), OutputCodeClassifier's nearest code
+# (`pairwise_distances_argmin` over the code book) and a threshold classifier's compare
+# (`_threshold_scores_to_class_labels`): ONE BODY per row (`*_row`, @always_inline) over binary64 WORDS
+# (core/soft_f64.mojo: correctly rounded IEEE; the Apple GPU has no float64), read by the device kernel (one thread
+# per row) and by the host column's loop (rows over the host's cores), so the CPU and every GPU vendor give the same
+# bits. Reached through the x_trees glue (XT_OVO_VOTE, XT_ECOC_NEAREST, XT_THRESHOLD_CODES;
+# ensemble/ensemble_member.mojo THE MORE KINDS); were host-only loops of ensemble/meta_more_run.mojo.
+
+comptime _SF64_THREE = UInt64(0x4008000000000000)
+comptime _SF64_MAGNITUDE = UInt64(0x7FFFFFFFFFFFFFFF)
+
+
+@always_inline
+def _ovo_pair(i: Int, j: Int, k: Int) -> Int:
+    """The index of class pair (i, j), i < j, in scikit-learn's order (0, 1), (0, 2), ..., (1, 2), ..."""
+    return i * k - (i * (i + 1)) // 2 + (j - i - 1)
+
+
+@always_inline
+def ovo_vote_row(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], n: Int, k: Int,
+                 r: Int, res: MutPointer[UInt64, MutAnyOrigin]):
+    """`_ovr_decision_function` of row r: pair p's predicted code (codes[p * n + r]: 0 votes for its first class, 1
+    for its second) and confidence (float32 words confs[p * n + r], widened exactly), class c's confidence sum taken in
+    scikit-learn's pair order (+ as a pair's second class, which comes first in that order, then - as its first), then
+    votes + sum / (3 (|sum| + 1)) into res[r * k + c]."""
+    for c in range(k):
+        var s = SF64_ZERO
+        var votes = 0
+        for i in range(c):
+            var p = _ovo_pair(i, c, k)
+            s = sf64_add(s, sf64_from_f32(bitcast[DType.float32](confs.unsafe_load(p * n + r))))
+            if codes.unsafe_load(p * n + r) == 1:
+                votes += 1
+        for j in range(c + 1, k):
+            var p = _ovo_pair(c, j, k)
+            s = sf64_sub(s, sf64_from_f32(bitcast[DType.float32](confs.unsafe_load(p * n + r))))
+            if codes.unsafe_load(p * n + r) == 0:
+                votes += 1
+        var den = sf64_mul(_SF64_THREE, sf64_add(s & _SF64_MAGNITUDE, SF64_ONE))
+        res.unsafe_store(r * k + c, sf64_add(sf64_from_int(votes), sf64_div(s, den)))
+
+
+@always_inline
+def ecoc_nearest_row(scores: MutPointer[UInt64, MutAnyOrigin], book: MutPointer[UInt64, MutAnyOrigin], m: Int, k: Int,
+                     r: Int) -> Int32:
+    """The class whose code row (book, k x m) is nearest to row r of the code classifiers' answers (scores, n x m):
+    the squared euclidean distance summed column by column in order (the argmin of the squares is the argmin of the
+    distances), the first class on a tie."""
+    var best = 0
+    var top = SF64_ZERO
+    for c in range(k):
+        var d2 = SF64_ZERO
+        for j in range(m):
+            var diff = sf64_sub(scores.unsafe_load(r * m + j), book.unsafe_load(c * m + j))
+            d2 = sf64_add(d2, sf64_mul(diff, diff))
+        if c == 0 or sf64_lt(d2, top):
+            top = d2
+            best = c
+    return Int32(best)
+
+
+@always_inline
+def threshold_row(s: UInt64, threshold: UInt64, neg: Int32, pos: Int32, strict: Int32) -> Int32:
+    """`pos` where the score `s` >= threshold (`strict` 1: > threshold, OneVsOneClassifier's two-class predict), else
+    `neg` (IEEE: a NaN on either side compares false)."""
+    if sf64_is_nan(s) or sf64_is_nan(threshold):
+        return neg
+    if strict != 0:
+        return pos if sf64_lt(threshold, s) else neg
+    return neg if sf64_lt(s, threshold) else pos
+
+
+def ovo_vote_kernel(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], n: Int64,
+                    k: Int64, res: MutPointer[UInt64, MutAnyOrigin]):
+    """`ovo_vote_row`, one thread per row."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    while i < Int(n):
+        ovo_vote_row(codes, confs, Int(n), Int(k), i, res)
+        i += stride
+
+
+def ecoc_nearest_kernel(scores: MutPointer[UInt64, MutAnyOrigin], book: MutPointer[UInt64, MutAnyOrigin], n: Int64,
+                        m: Int64, k: Int64, res: MutPointer[Int32, MutAnyOrigin]):
+    """`ecoc_nearest_row`, one thread per row."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    while i < Int(n):
+        res.unsafe_store(i, ecoc_nearest_row(scores, book, Int(m), Int(k), i))
+        i += stride
+
+
+def threshold_codes_kernel(scores: MutPointer[UInt64, MutAnyOrigin], n: Int64, width: Int64, col: Int64,
+                           thresholds: MutPointer[UInt64, MutAnyOrigin], count: Int64, neg: Int32, pos: Int32,
+                           strict: Int32, res: MutPointer[Int32, MutAnyOrigin]):
+    """`threshold_row`, one thread per (threshold, row): res[q * n + r] from score r (column `col` of a row of `width`
+    words) against threshold q."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    var rows = Int(n)
+    while i < rows * Int(count):
+        var q = i // rows
+        var r = i - q * rows
+        res.unsafe_store(i, threshold_row(scores.unsafe_load(r * Int(width) + Int(col)), thresholds.unsafe_load(q), neg,
+                                          pos, strict))
+        i += stride
+
+
+def ovo_vote_device(codes: MutPointer[Int32, MutUntrackedOrigin], confs: MutPointer[Float32, MutUntrackedOrigin],
+                    n: Int, k: Int, res: MutPointer[Float64, MutUntrackedOrigin]) raises:
+    """`ovo_vote_row` over n rows on the device: codes int32 and confs float32 pair-major (k (k - 1) / 2 x n), res
+    float64 n x k."""
+    if n <= 0:
+        return
+    var count = (k * (k - 1) // 2) * n
+    var ctx = _ctx()
+    var d_codes = _up_i32(ctx, codes, count)
+    var d_confs = ctx.enqueue_create_buffer[DType.uint32](max(1, count))
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=d_confs, src_ptr=confs.bitcast[UInt32]())
+    var d_res = ctx.enqueue_create_buffer[DType.uint64](max(1, n * k))
+    ctx.enqueue_function[ovo_vote_kernel](
+        d_codes.unsafe_ptr(), d_confs.unsafe_ptr(), Int64(n), Int64(k), d_res.unsafe_ptr(), grid_dim=_blocks(n),
+        block_dim=OPS_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=res.bitcast[UInt64](), src_buf=d_res)
+    ctx.synchronize()
+    _ = d_codes^
+    _ = d_confs^
+    _ = d_res^
+
+
+def ecoc_nearest_device(scores: MutPointer[Float64, MutUntrackedOrigin], book: MutPointer[Float64, MutUntrackedOrigin],
+                        n: Int, m: Int, k: Int, res: MutPointer[Int32, MutUntrackedOrigin]) raises:
+    """`ecoc_nearest_row` over n rows on the device: scores float64 n x m, book float64 k x m, res int32 n."""
+    if n <= 0:
+        return
+    var ctx = _ctx()
+    var d_scores = _up_f64(ctx, scores, n * m)
+    var d_book = _up_f64(ctx, book, k * m)
+    var d_res = ctx.enqueue_create_buffer[DType.int32](n)
+    ctx.enqueue_function[ecoc_nearest_kernel](
+        d_scores.unsafe_ptr(), d_book.unsafe_ptr(), Int64(n), Int64(m), Int64(k), d_res.unsafe_ptr(),
+        grid_dim=_blocks(n), block_dim=OPS_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
+    ctx.synchronize()
+    _ = d_scores^
+    _ = d_book^
+    _ = d_res^
+
+
+def threshold_codes_device(scores: MutPointer[Float64, MutUntrackedOrigin], n: Int, width: Int, col: Int,
+                           thresholds: MutPointer[Float64, MutUntrackedOrigin], count: Int, neg: Int, pos: Int,
+                           strict: Int, res: MutPointer[Int32, MutUntrackedOrigin]) raises:
+    """`threshold_row` over n rows and `count` thresholds on the device: scores float64 n x width (column `col` read),
+    thresholds float64 count, res int32 count x n (threshold-major). One upload, one launch, one read back, whatever
+    the threshold count."""
+    if n <= 0 or count <= 0:
+        return
+    var ctx = _ctx()
+    var d_scores = _up_f64(ctx, scores, n * width)
+    var d_thresholds = _up_f64(ctx, thresholds, count)
+    var d_res = ctx.enqueue_create_buffer[DType.int32](n * count)
+    ctx.enqueue_function[threshold_codes_kernel](
+        d_scores.unsafe_ptr(), Int64(n), Int64(width), Int64(col), d_thresholds.unsafe_ptr(), Int64(count),
+        Int32(neg), Int32(pos), Int32(strict), d_res.unsafe_ptr(), grid_dim=_blocks(n * count), block_dim=OPS_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
+    ctx.synchronize()
+    _ = d_scores^
+    _ = d_thresholds^
+    _ = d_res^
+
+
+def ovo_vote_host(codes: MutPointer[Int32, MutUntrackedOrigin], confs: MutPointer[Float32, MutUntrackedOrigin],
+                  n: Int, k: Int, res: MutPointer[Float64, MutUntrackedOrigin]):
+    """The host column of `ovo_vote_device`: the same `ovo_vote_row`, rows over the host's cores."""
+    var codes_at = Int(codes)
+    var confs_at = Int(confs)
+    var res_at = Int(res)
+    var tasks = max(host_predict_task_count_work(n, n * max(k * k, 1)), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def task(unit: Int) {imm codes_at, imm confs_at, imm res_at, imm n, imm k, imm chunk}:
+        var c = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=codes_at)
+        var f = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=confs_at)
+        var o = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=res_at)
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+            ovo_vote_row(c, f, n, k, r, o)
+
+    if n > 0:
+        host_parallelize(task, tasks)
+
+
+def ecoc_nearest_host(scores: MutPointer[Float64, MutUntrackedOrigin], book: MutPointer[Float64, MutUntrackedOrigin],
+                      n: Int, m: Int, k: Int, res: MutPointer[Int32, MutUntrackedOrigin]):
+    """The host column of `ecoc_nearest_device`: the same `ecoc_nearest_row`, rows over the host's cores."""
+    var scores_at = Int(scores)
+    var book_at = Int(book)
+    var res_at = Int(res)
+    var tasks = max(host_predict_task_count_work(n, n * max(k * m, 1)), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def task(unit: Int) {imm scores_at, imm book_at, imm res_at, imm n, imm m, imm k, imm chunk}:
+        var s = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=scores_at)
+        var b = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=book_at)
+        var o = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=res_at)
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+            o.unsafe_store(r, ecoc_nearest_row(s, b, m, k, r))
+
+    if n > 0:
+        host_parallelize(task, tasks)
+
+
+def threshold_codes_host(scores: MutPointer[Float64, MutUntrackedOrigin], n: Int, width: Int, col: Int,
+                         thresholds: MutPointer[Float64, MutUntrackedOrigin], count: Int, neg: Int, pos: Int,
+                         strict: Int, res: MutPointer[Int32, MutUntrackedOrigin]):
+    """The host column of `threshold_codes_device`: the same `threshold_row`, the (threshold, row) words over the
+    host's cores."""
+    var scores_at = Int(scores)
+    var thresholds_at = Int(thresholds)
+    var res_at = Int(res)
+    var lo = Int32(neg)
+    var hi = Int32(pos)
+    var st = Int32(strict)
+    var total = n * count
+    var tasks = max(host_predict_task_count_work(total, total), 1)
+    var chunk = host_predict_chunk(total, tasks)
+
+    def task(unit: Int) {imm scores_at, imm thresholds_at, imm res_at, imm n, imm width, imm col, imm total, imm lo,
+                         imm hi, imm st, imm chunk}:
+        var s = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=scores_at)
+        var t = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=thresholds_at)
+        var o = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=res_at)
+        for i in range(unit * chunk, min((unit + 1) * chunk, total)):  # native data loop (one host task's words)
+            var q = i // n
+            var r = i - q * n
+            o.unsafe_store(i, threshold_row(s.unsafe_load(r * width + col), t.unsafe_load(q), lo, hi, st))
+
+    if total > 0:
+        host_parallelize(task, tasks)
