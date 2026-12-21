@@ -62,7 +62,7 @@ def _gmm_fit(driver: GmmDriver, x: List[Float32], mut weights: List[Float32], mu
     var request = GmmFitRequest(Int(x.unsafe_ptr()), Int(weights.unsafe_ptr()), Int(means.unsafe_ptr()),
         Int(covariances.unsafe_ptr()), Int(precisions.unsafe_ptr()), Int(log_det.unsafe_ptr()),
         Int(scalars.unsafe_ptr()), 0, Int(covariance_type.as_c_string_slice().unsafe_ptr()),
-        Int(init_params.as_c_string_slice().unsafe_ptr()), ROWS, FEATURES, K, 100, 0, 1e-3, 1e-6)
+        Int(init_params.as_c_string_slice().unsafe_ptr()), ROWS, FEATURES, K, 100, 0, 1e-3, 1e-6, 0)  # bounds 0: none
     var n_iter = driver.fit(request)
     _ = covariance_type
     _ = init_params

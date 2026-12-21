@@ -152,7 +152,7 @@ def test_pca_grid_on_a_line() raises:
         x.append(t)
         x.append(t)
     var p = SomParams(40, 2, 3, 1, 1, 1, FS_EUCLIDEAN, False, False, FLOWSOM_INIT_PCA, UInt64(0), False, False,
-                      0.05, 0.01, 0.0, 0.0)
+                      0.05, 0.01, 0.0, 0.0, 0)  # history 0: none (store_history off)
     # rlen 1 with radius 0: one batch epoch; read the initial codes through a zero-epoch-like check instead: the
     # codes stay on the line after the k-means step too (every row and code is on it)
     var res = flowsom_som(ops, x, List[Float32](), List[Float32](), p)
@@ -175,7 +175,7 @@ def _blobs() -> List[Float32]:
 def test_flowsom_three_blobs() raises:
     var x = _blobs()
     var p = SomParams(300, 2, 4, 4, 5, 1, FS_EUCLIDEAN, False, False, FLOWSOM_INIT_SAMPLE, UInt64(7), True, False,
-                      0.05, 0.01, -1.0, 0.0)
+                      0.05, 0.01, -1.0, 0.0, 0)  # history 0: none (store_history off)
     var q = MetaParams(3, 3, 20, 14, LINK_AVERAGE, UInt64(7))
     var ops = HostOps()
     var res = flowsom_fit(ops, x, List[Float32](), List[Float32](), p, q)

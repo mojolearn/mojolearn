@@ -1050,8 +1050,9 @@ def _fftconv_device(ctx: DeviceContext, p: SigProgram) raises:
     var dims = f.copy()
     dims[r - 1] = f[r - 1] // 2 + 1
     var words = _count(dims)
+    # (sa is moved into cur below: its pointer under MutAnyOrigin, as every pointer this file takes before a move)
     ctx.enqueue_function[sig_fftmul_kernel](
-        sa.unsafe_ptr(), sb.unsafe_ptr(), Int32(words),
+        sa.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), sb.unsafe_ptr(), Int32(words),
         grid_dim=(_grid(words), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
     var cur = sa^

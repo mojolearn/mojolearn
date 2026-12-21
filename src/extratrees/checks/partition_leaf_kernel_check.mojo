@@ -988,6 +988,8 @@ def _launch_leaf[
 
     var d_leaves = ctx.enqueue_create_buffer[DType.float32](n_slots)
     var d_visit = ctx.enqueue_create_buffer[DType.int32](n_nodes)
+    # the regression leaf's q and z, two int64 words a node (`_leaf_single_body`; unread by classification)
+    var d_moments = ctx.enqueue_create_buffer[DType.int64](2 * n_nodes)
     var d_nodes = ctx.enqueue_create_buffer[DType.uint8](
         n_nodes * size_of[SparseTreeNode[DType.float32]]()
     )
@@ -1041,6 +1043,7 @@ def _launch_leaf[
         Int32(num_outputs),
         inv_scale,
         sabotage,
+        d_moments.unsafe_ptr(),
         grid_dim=(n_nodes, 1, 1),
         block_dim=(TPB, 1, 1),
     )
@@ -1050,6 +1053,7 @@ def _launch_leaf[
     download_host_into[DType.float32](ctx, d_leaves, o_leaves)
     download_host_into[DType.int32](ctx, d_visit, o_visit)
     ctx.synchronize()
+    _ = d_moments^  # the kernel wrote it; kept alive past the launch
 
     var leaves = List[Float32]()
     for i in range(n_slots):
