@@ -4,16 +4,18 @@
 docs/TOMBSTONES.md entries, their restore patches and the inline tombstone
 markers in the code are never deleted, rewritten or squashed; deletions of experiments are
 only ever added. This test is the fence for that rule (tools/hooks/pre-push runs it on every
-pushed branch). Plain unittest, reads text files only, imports nothing from the product.
+pushed branch). Plain unittest, reads text files and the patches' bytes only, imports nothing
+from the product.
 
 For every row of the TOMBSTONES.md index it checks:
   (a) the section the row links to exists;
   (b) every patch the row links to is listed in experiments/tombstones/removed_patches.tsv
-      (name, bytes, sha256, git blob). The patches themselves live OUTSIDE the repo
-      (Andrew, 2026-11-25) in ~/mojolearn-evidence/experiments-removed/ (override:
-      MOJOLEARN_EXPERIMENTS_REMOVED); when that directory is present, each listed patch there
-      must match its size and sha256. The links keep their historical experiments/removed/
-      spelling (rows whose code never
+      (name, bytes, sha256, git blob). Since 2026-12-21 (Andrew: the store must be IN THE REPO)
+      the patches themselves live in experiments/removed/ of this repository; every listed
+      patch must be there, and its bytes must match EITHER its removed_patches.tsv row (the
+      original) OR its experiments/tombstones/regenerated_patches.tsv row (a patch regenerated
+      with git after the original bytes were lost with the out-of-repo store, 2026-11-25 to
+      2026-12-21). The index links keep their spelling (rows whose code never
       reached main say "lane only" or "no code" and link no patch; their section must name
       the branch@sha or say why there is no code, or be listed in experiments/tombstones/GAPS.md);
   (c) at least one inline tombstone marker (a '#' comment starting with TOMBSTONE: and naming
@@ -22,8 +24,10 @@ For every row of the TOMBSTONES.md index it checks:
       (entries that predate the 2026-10-10 inline rule, or recorded gaps; that file only shrinks).
 It also checks that the index never has fewer rows than experiments/tombstones/index_count.txt
 (the committed number only goes up), and, against the merge-base with main, that every index
-row, section heading, patch (a file under experiments/removed/ in an older base, or a manifest
-row) and inline marker define of the base is still present unchanged (same git blob), that index_count.txt did not go down and that the allowlist did not grow.
+row, section heading, patch (a file under experiments/removed/ of the base, kept as a file with the
+same git blob; a manifest row, kept verbatim) and inline marker define of the base is still
+present unchanged, that every regenerated_patches.tsv row of the base is still there unchanged,
+that index_count.txt did not go down and that the allowlist did not grow.
 
 Usage:
   python3 tools/tests/test_tombstones_preserved.py                 # the working tree
@@ -46,12 +50,13 @@ ALLOW_FILE = 'experiments/tombstones/pre_rule_entries.tsv'
 GAPS_FILE = 'experiments/tombstones/GAPS.md'
 SELF = 'tools/tests/test_tombstones_preserved.py'
 PATCH_MANIFEST = 'experiments/tombstones/removed_patches.tsv'
-PATCH_HOME = Path(os.environ.get('MOJOLEARN_EXPERIMENTS_REMOVED')
-                  or os.path.expanduser('~/mojolearn-evidence/experiments-removed'))
+# The patches regenerated with git on 2026-12-21 (lane w580), whose original bytes were lost with the out-of-repo
+# store: name, bytes, sha256, git_command, applies_to, restores, date, note. Rows are only ever added.
+REGEN_MANIFEST = 'experiments/tombstones/regenerated_patches.tsv'
 
 
 def read_patch_manifest(text):
-    """name -> (bytes, sha256, git blob) of the out-of-repo restore patches."""
+    """name -> (bytes, sha256, git blob) of the original restore patches."""
     rows = {}
     for line in (text or '').splitlines():
         if not line or line.startswith('#') or line.startswith('name\t'):
@@ -61,12 +66,21 @@ def read_patch_manifest(text):
     return rows
 
 
-def _sha256(path):
-    h = hashlib.sha256()
-    with open(path, 'rb') as f:
-        for block in iter(lambda: f.read(1 << 20), b''):
-            h.update(block)
-    return h.hexdigest()
+def read_regenerated(text):
+    """name -> the whole row (a tuple of its cells) of regenerated_patches.tsv; row[1] is bytes, row[2] sha256."""
+    rows = {}
+    for line in (text or '').splitlines():
+        if not line or line.startswith('#') or line.startswith('name\t'):
+            continue
+        cells = tuple(line.split('\t'))
+        if len(cells) != 8:
+            raise AssertionError('%s: a row without 8 cells: %s' % (REGEN_MANIFEST, line[:160]))
+        if cells[0] in rows:
+            raise AssertionError('%s: two rows for %s' % (REGEN_MANIFEST, cells[0]))
+        rows[cells[0]] = cells
+    return rows
+
+
 MARKER_GLOBS = ['*.mojo', '*.py', '*.pyi', '*.sh']
 # a '#' comment whose text starts with the marker word (kept split so this file never matches itself)
 MARKER_WORD = 'TOMB' + 'STONE:'
@@ -116,6 +130,10 @@ class WorkTree:
                              input='\n'.join(paths) + '\n', capture_output=True, text=True, check=True)
         return dict(zip(paths, out.stdout.split()))
 
+    def file_bytes(self, paths):
+        """path -> the file's exact bytes, for the paths that are files of the checkout."""
+        return {p: (self.root / p).read_bytes() for p in paths if self.exists(p)}
+
     def marker_lines(self):
         out = _git(self.root, 'grep', *GREP_ARGS, '-e', GREP_PATTERN, '--', *MARKER_GLOBS, check=False)
         return _split_grep(out or '', prefix='')
@@ -158,6 +176,27 @@ class CommitTree:
         for prefix in sorted({p.rsplit('/', 1)[0] for p in paths}):
             ids.update(self._ls(prefix))
         return {p: ids[p] for p in paths if p in ids}
+
+    def file_bytes(self, paths):
+        """path -> the blob's exact bytes, for the paths the commit holds; one `git cat-file --batch` for all."""
+        ids = self.blob_ids(paths)
+        order = list(ids.items())
+        if not order:
+            return {}
+        out = subprocess.run(['git', '-C', str(self.repo), 'cat-file', '--batch'],
+                             input=''.join(oid + '\n' for _, oid in order).encode(),
+                             capture_output=True, check=True).stdout
+        # each answer is "<oid> blob <size>\n", then <size> bytes, then "\n", in the order asked
+        data, pos = {}, 0
+        for path, oid in order:
+            eol = out.index(b'\n', pos)
+            head = out[pos:eol].split()
+            if len(head) != 3 or head[0].decode() != oid or head[1] != b'blob':
+                raise RuntimeError('git cat-file --batch: unexpected answer %r for %s' % (out[pos:eol][:120], path))
+            size = int(head[2])
+            data[path] = out[eol + 1:eol + 1 + size]
+            pos = eol + 1 + size + 1
+        return data
 
     def marker_lines(self):
         out = _git(self.repo, 'grep', *GREP_ARGS, '-e', GREP_PATTERN, self.sha, '--', *MARKER_GLOBS, check=False)
@@ -423,17 +462,30 @@ class TombstonesPreserved(unittest.TestCase):
         self.assertEqual(missing, [], 'index rows whose patch is not listed in %s' % PATCH_MANIFEST)
 
     def test_b_patch_copies_match(self):
-        """Where the out-of-repo patch directory is present, every listed patch is there, unchanged."""
-        if not PATCH_HOME.is_dir():
-            raise unittest.SkipTest('%s is not on this machine' % PATCH_HOME)
+        """Every patch of the manifest is a file in experiments/removed/ of this tree, and its bytes match its
+        removed_patches.tsv row (the original) or its regenerated_patches.tsv row (regenerated with git); anything
+        else fails. A regenerated row must name a patch of the manifest."""
+        regen = read_regenerated(self.tree.read(REGEN_MANIFEST))
+        names = sorted(self.patches)
+        data = self.tree.file_bytes(['%s/%s' % (REMOVED, n) for n in names])
         bad = []
-        for name, (size, sha, _) in sorted(self.patches.items()):
-            f = PATCH_HOME / name
-            if not f.is_file():
-                bad.append('%s missing' % name)
-            elif f.stat().st_size != size or _sha256(f) != sha:
-                bad.append('%s differs from the manifest' % name)
-        self.assertEqual(bad, [], 'restore patches in %s' % PATCH_HOME)
+        for name in names:
+            body = data.get('%s/%s' % (REMOVED, name))
+            if body is None:
+                bad.append('%s: missing from %s/' % (name, REMOVED))
+                continue
+            got = (len(body), hashlib.sha256(body).hexdigest())
+            size, sha, _ = self.patches[name]
+            if got == (size, sha):
+                continue                          # the original bytes
+            row = regen.get(name)
+            if row is not None and got == (int(row[1]), row[2]):
+                continue                          # the recorded regeneration
+            bad.append('%s: %d bytes, sha256 %s: neither its %s row nor a %s row'
+                       % (name, got[0], got[1], PATCH_MANIFEST, REGEN_MANIFEST))
+        bad += ['%s: a %s row for a name %s does not list' % (n, REGEN_MANIFEST, PATCH_MANIFEST)
+                for n in sorted(set(regen) - set(self.patches))]
+        self.assertEqual(bad, [], 'restore patches in %s/ of the %s' % (REMOVED, self.tree.label))
 
     def test_b_unpatched_rows_say_where_the_code_is(self):
         """A row with no patch must name the recoverable branch@sha / sha, or say there was no code."""
@@ -536,16 +588,16 @@ class TombstonesKeptSinceBase(unittest.TestCase):
         self.assertEqual(gone, [], 'section headings of base %s removed or renamed' % self.base.sha)
 
     def test_base_patches_kept_byte_identical(self):
-        # A base may still hold the patches in the tree (before 2026-11-25) or list them in the manifest; either
-        # way each must survive in this tree (in the tree or as a manifest row) with the same git blob.
+        # Since 2026-12-21 the patches live in experiments/removed/ of the repository: every file the base holds
+        # there must still be a file here with the same git blob, every manifest row of the base must still be
+        # here verbatim, and so must every regenerated_patches.tsv row of the base (rows are only ever added).
         base_files = self.base.files_under(REMOVED)
         base_ids = self.base.blob_ids(base_files)
         head_ids = self.tree.blob_ids(base_files)
         head_rows = read_patch_manifest(self.tree.read(PATCH_MANIFEST))
         gone, changed = [], []
         for p in base_files:
-            row = head_rows.get(p[len(REMOVED) + 1:])
-            got = head_ids.get(p) or (row[2] if row else None)
+            got = head_ids.get(p)
             if got is None:
                 gone.append(p)
             elif got != base_ids.get(p):
@@ -555,6 +607,12 @@ class TombstonesKeptSinceBase(unittest.TestCase):
                 gone.append(name)
             elif head_rows[name] != row:
                 changed.append(name)
+        head_regen = read_regenerated(self.tree.read(REGEN_MANIFEST))
+        for name, row in sorted(read_regenerated(self.base.read(REGEN_MANIFEST)).items()):
+            if name not in head_regen:
+                gone.append('%s (%s row)' % (name, REGEN_MANIFEST))
+            elif head_regen[name] != row:
+                changed.append('%s (%s row)' % (name, REGEN_MANIFEST))
         self.assertEqual(gone, [], 'patches of base %s deleted' % self.base.sha)
         self.assertEqual(changed, [], 'patches of base %s rewritten' % self.base.sha)
 

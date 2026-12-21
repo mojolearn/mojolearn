@@ -1,0 +1,831 @@
+diff --git a/arima/impl/batched_kalman.mojo b/arima/impl/batched_kalman.mojo
+index 71e433cebc..4226ab0fc8 100644
+--- a/arima/impl/batched_kalman.mojo
++++ b/arima/impl/batched_kalman.mojo
+@@ -145,6 +145,7 @@ from arima.impl.linalg.batched.matrix import (
+ from arima.impl.kalman_init_body import KAPPA, init_kalman_matrices_body, kalman_init_state_body
+ from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_log, identical_mul_add
++from std.sys.compile import is_defined
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ 
+ 
+@@ -152,9 +153,15 @@ comptime RD_MAX = 8
+ comptime RD2_MAX = RD_MAX * RD_MAX
+ comptime LOG_2PI = Float32(1.8378770664093453)
+ # KAPPA (the diffuse prior) lives in arima/impl/kalman_init_body.mojo with the init bodies.
++# AFCL-P12: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Two SIMD groups per block amortize scheduling for independent series; each
++# lane retains the full Kalman recurrence and its state. Register pressure can
++# outweigh the benefit. Explicit caller overrides of kalman_tpb still win.
++comptime AFCL_P12 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P12"]()
++comptime KALMAN_TPB = 64 if AFCL_P12 else 32
+ # TOMBSTONE: MOJOLEARN_AFCL_P12 (never-run Apple FAST programme card: 64-thread Kalman blocks) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 145be10898.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P12.patch; record in docs/TOMBSTONES.md.
+-comptime KALMAN_TPB = 32
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime INIT_TPB = 128
+ 
+ 
+diff --git a/bindings/_mojolearn_preprocessing.mojo b/bindings/_mojolearn_preprocessing.mojo
+index 25f5cdd57d..8f2e980d72 100644
+--- a/bindings/_mojolearn_preprocessing.mojo
++++ b/bindings/_mojolearn_preprocessing.mojo
+@@ -23,7 +23,7 @@ from checks.vendor import COMPILED_VENDOR
+ from checks.numerics import GLOBAL_NUMERIC_MODE
+ from preprocessing.estimator import validate_dimensions, validate_standard, minmax_fit_refusing, minmax_transform_refusing, standard_fit_refusing, standard_transform_refusing, minmax_fit_direct, standard_fit_direct, minmax_transform_direct, standard_transform_direct
+ from preprocessing.minmax import PREP_FAST_MINMAX
+-from preprocessing.estimator import standard_fit_transform_direct, minmax_fit_transform_direct
++from preprocessing.estimator import PREP_FAST_FIT_TRANSFORM_FUSED, standard_fit_transform_direct, minmax_fit_transform_direct
+ 
+ 
+ def fit_binding(x_addr: PythonObject, out_addr: PythonObject, params: PythonObject) raises -> PythonObject:
+@@ -194,8 +194,30 @@ def standard_transform_direct_binding(
+     return PythonObject(ok)
+ 
+ 
++def standard_fit_transform_direct_binding(
++    x_addr: PythonObject, stats_addr: PythonObject, out_addr: PythonObject, params: PythonObject,
++) raises -> PythonObject:
++    """MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED (FAST + Apple, exported only
++    in that build): StandardScaler fit_transform on one upload of X.
++    params = [n, d, with_mean, with_std]; stats 3 x d, out n x d. 1 written,
++    0 X nonfinite (nothing written), -1 transform overflow."""
++    if len(params) != 4:
++        raise Error("standard_fit_transform_direct: requires 4 parameters")
++    var n = Int(py=params[0])
++    var d = Int(py=params[1])
++    var with_mean = Int(py=params[2])
++    var with_std = Int(py=params[3])
++    validate_standard(n,d,with_mean,with_std)
++    var x = ptr(Int(py=x_addr))
++    var stats = ptr(Int(py=stats_addr))
++    var output = ptr(Int(py=out_addr))
++    var ok = 0
++    with GILReleased(Python()):
++        ok = standard_fit_transform_direct(x,n,d,with_mean,with_std,stats,output)
++    return PythonObject(ok)
+ # TOMBSTONE: MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED (unmeasured opt-in arm, EXP:1597 OPEN: the FAST + Apple standard_fit_transform_direct export) deleted 2026-11-15 by lane/expdel2-01-base; code recoverable at 7fbbccf216.
+ # Restore: git apply experiments/removed/MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.expdel2-01-base.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ def standard_fit_transform_binding(
+@@ -305,6 +327,8 @@ def build__mojolearn_preprocessing() -> PythonObject:
+         # lane cpu2-l3-prep: every tier and vendor (was FAST Apple only)
+         m.def_function[transform_direct_binding]("minmax_transform_direct")
+         m.def_function[standard_transform_direct_binding]("standard_transform_direct")
++        comptime if PREP_FAST_FIT_TRANSFORM_FUSED:
++            m.def_function[standard_fit_transform_direct_binding]("standard_fit_transform_direct")
+         # public runtime migration: fit_transform uploads X once, every tier
+         m.def_function[standard_fit_transform_binding]("standard_fit_transform")
+         m.def_function[minmax_fit_transform_binding]("minmax_fit_transform")
+diff --git a/holtwinters/impl/internal/hw_utils.mojo b/holtwinters/impl/internal/hw_utils.mojo
+index 7de0c55c7c..50b53955bf 100644
+--- a/holtwinters/impl/internal/hw_utils.mojo
++++ b/holtwinters/impl/internal/hw_utils.mojo
+@@ -151,9 +151,15 @@ comptime PG_EPS = Float32(Float64(1e-10))
+ comptime MAX_BLOCKS_PER_DIM = 65535
+ 
+ # The seasonal fit path's fixed optimizer launch width (`hw_optim.cuh:862-863`).
++# AFCL-P14: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Half as many independent optimizer series per block lowers per-block
++# register demand for long seasonal state. It does not change any recurrence,
++# season length, initial state, parameter search or stopping budget.
++comptime AFCL_P14 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P14"]()
++comptime HW_OPTIM_TPB = 64 if AFCL_P14 else 128
+ # TOMBSTONE: MOJOLEARN_AFCL_P14 (never-run Apple FAST programme card: 64-wide optimizer blocks) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 82df561cdb.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P14.patch; record in docs/TOMBSTONES.md.
+-comptime HW_OPTIM_TPB = 128
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ def get_threads_per_block(n: Int, max_threads: Int = 512) -> Int:
+diff --git a/preprocessing/estimator.mojo b/preprocessing/estimator.mojo
+index 3a48db788d..0970651e7c 100644
+--- a/preprocessing/estimator.mojo
++++ b/preprocessing/estimator.mojo
+@@ -5,6 +5,9 @@ from max.gpu import block_idx, thread_idx
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from core.neural_context import process_ctx
+ from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
++from checks.numerics import NUMERIC_FAST
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ 
+ #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
+ #: lane/devctx-lifetime): a context per call exhausts Metal command queues.
+@@ -371,7 +374,7 @@ def standard_transform_on(
+     return ok
+ 
+ 
+-# ---- fit_transform on one upload (lane apple-fast-round2) ----
++# ---- MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED (lane apple-fast-round2) ----
+ # FAST + Apple experiment, default off. StandardScaler.fit_transform(X) was
+ # fit (X up, scan, stats, rows home) then transform (the SAME X up again,
+ # the stats up, kernel, scans, output home): two n*d uploads of one array.
+@@ -382,8 +385,13 @@ def standard_transform_on(
+ # copy and one host round trip saved (on Apple, shared-memory uploads of
+ # ~1-2 ms per 64 MB, so a 10^9-byte X saves tens of ms against a ~1 ms
+ # kernel). Same kernels on the same words as fit + transform: no bit moves.
++comptime PREP_FAST_FIT_TRANSFORM_FUSED = (
++    _DEVCTX_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED"]()
++)
+ # TOMBSTONE: MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED (Apple FAST opt-in arm, EXP:1597 OPEN, no A/B) deleted 2026-11-15 by lane/expdel2-20-linear (the PREP_FAST_FIT_TRANSFORM_FUSED gate, which nothing read; the direct entries below stay for their binding); code recoverable at 23c6c58415.
+ # Restore: git apply experiments/removed/MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ def standard_fit_transform_direct(
+diff --git a/python/mojolearn/_native_scaler_bridge.py b/python/mojolearn/_native_scaler_bridge.py
+index 2761bfae06..e9de932c59 100644
+--- a/python/mojolearn/_native_scaler_bridge.py
++++ b/python/mojolearn/_native_scaler_bridge.py
+@@ -15,11 +15,11 @@ def _entries(prep, xprep):
+     # (smoke-triage 2026-11-15: lanes gp-normalize-y, gp-sample-y-normalize).
+     entries = {"native_scaler_provider": _backend.exact_host_module(prep),
+                "native_program_provider": _backend.exact_host_module(xprep)}
+-    for name in ("standard_fit", "standard_fit_direct", "standard_transform", "standard_transform_direct", "standard_fit_transform", "preprocessing_numeric_mode"):  # glue: cache compiled scaler symbols
++    for name in ("standard_fit", "standard_fit_direct", "standard_transform", "standard_transform_direct", "standard_fit_transform_direct", "standard_fit_transform", "preprocessing_numeric_mode"):  # glue: cache compiled scaler symbols
+         try:
+             entry = getattr(prep, name)
+         except (AttributeError, ImportError):
+-            if name in ("standard_fit_direct", "standard_transform_direct", "standard_fit_transform"):
++            if name in ("standard_fit_direct", "standard_transform_direct", "standard_fit_transform_direct", "standard_fit_transform"):
+                 continue
+             raise
+         if not isinstance(entry, BuiltinFunctionType):
+diff --git a/python/mojolearn/preprocessing.py b/python/mojolearn/preprocessing.py
+index 73e3cc6271..b2048d39bb 100644
+--- a/python/mojolearn/preprocessing.py
++++ b/python/mojolearn/preprocessing.py
+@@ -477,6 +477,11 @@ class StandardScaler(_ScalerProtocol):
+         """
+         return _STANDARD_FIT(self, X, y, sample_weight, _STANDARD_CONTEXT)
+ 
++    # (lane apple-fast-round2; its opt-in define was deleted 2026-11-15): the binding's
++    # `standard_fit_transform_direct` uploads X once and runs the transform on
++    # the resident copy (preprocessing/estimator.mojo has the cost reasoning).
++    # Routing only: the same kernels on the same words. NaN input, sample
++    # weights, other modes and builds without the export take the two steps.
+     def fit_transform(self, X, y=None, **fit_params):
+         """Fit to ``X`` and return the standardized data.
+ 
+diff --git a/resample/gather_fast.mojo b/resample/gather_fast.mojo
+index 61f4627226..2d1eb45bf1 100644
+--- a/resample/gather_fast.mojo
++++ b/resample/gather_fast.mojo
+@@ -22,10 +22,18 @@ def gather_rows_f32_kernel(
+ from std.memory import stack_allocation
+ from max.gpu.memory import AddressSpace
+ from max.gpu.sync import barrier
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+ 
++# AFCL-P10: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Keep 256 threads but exchange feature reuse for more rows per block. This
++# covers every width with masked tails; it is not an input-width dispatch rule.
++comptime AFCL_P10 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P10"]()
++comptime GATHER_COLS = 16 if AFCL_P10 else 32
+ # TOMBSTONE: MOJOLEARN_AFCL_P10 (never-run Apple FAST programme card: 16-column gather tiles) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 72ae22cf1f.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P10.patch; record in docs/TOMBSTONES.md.
+-comptime GATHER_COLS = 32
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime GATHER_ROWS = 256 // GATHER_COLS
+ 
+ 
+diff --git a/tsa/impl/timeSeries/stationarity.mojo b/tsa/impl/timeSeries/stationarity.mojo
+index 86c6f6782f..74c78181ad 100644
+--- a/tsa/impl/timeSeries/stationarity.mojo
++++ b/tsa/impl/timeSeries/stationarity.mojo
+@@ -94,17 +94,25 @@ from max.gpu.sync import barrier
+ from max.gpu import block_dim, block_idx, thread_idx
+ from std.math import ceil, isfinite
+ from std.memory import stack_allocation
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ 
+ from core.column_stats import STATS_TPB
+ from core.device_scan import device_first_nonfinite
+ from core.host_parallel import host_parallelize
+ from core.host_predict_threads import HOST_MIN_TASK_WORK, host_predict_task_count_work, host_predict_chunk
+ from core.pinned_reduce import pinned_block_sum
+-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_mul_add
+ from tsa.impl.timeSeries.arima_helpers import prepare_data
+ 
++# AFCL-P11: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Two independent per-lane chains reduce recurrence dependency in the series
++# sums without changing the shared STATS_TPB launch or any KPSS lag/decision.
++# The existing block reduction combines the two chain totals; bits may change.
++comptime AFCL_P11 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P11"]()
+ # TOMBSTONE: MOJOLEARN_AFCL_P11 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P11.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ #: Table 1, Kwiatkowski 1992 (`stationarity.cuh:131-132`), as `float`.
+@@ -165,14 +173,29 @@ def series_sum_kernel[
+     var tid = Int(thread_idx.x)
+     var base = b * n
+     var acc = Float32(0.0)
++    var acc_odd = Float32(0.0)
+     var t = tid
+     while t < n:
+         var x = ftz(data.unsafe_load(base + t))
+-        comptime if square:
+-            acc = ftz(identical_mul_add(x, x, acc))
++        comptime if AFCL_P11:
++            if (t // STATS_TPB) % 2 == 0:
++                comptime if square:
++                    acc = ftz(identical_mul_add(x, x, acc))
++                else:
++                    acc = ftz(acc + x)
++            else:
++                comptime if square:
++                    acc_odd = ftz(identical_mul_add(x, x, acc_odd))
++                else:
++                    acc_odd = ftz(acc_odd + x)
+         else:
+-            acc = ftz(acc + x)
++            comptime if square:
++                acc = ftz(identical_mul_add(x, x, acc))
++            else:
++                acc = ftz(acc + x)
+         t += STATS_TPB
++    comptime if AFCL_P11:
++        acc = ftz(acc + acc_odd)
+     var s0 = ftz(pinned_block_sum[STATS_TPB](acc))
+     if tid == 0:
+         out_v.unsafe_store(b, ftz(s0 * scale))
+diff --git a/x_metrics/plan.mojo b/x_metrics/plan.mojo
+index c45667224e..4d84efae1d 100644
+--- a/x_metrics/plan.mojo
++++ b/x_metrics/plan.mojo
+@@ -25,8 +25,16 @@ from x_metrics.contingency import (
+     OP_MI_CELL, OP_EMI_CELL, CT_CH, CT_IREC, FF_REC, FF_ENT, FF_MI, FF_SUM,
+ )
+ 
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
++
++# AFCL-P09: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# The planner and its emitted chunk parameters use the same selected width.
++comptime AFCL_P09 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P09"]()
+ # TOMBSTONE: MOJOLEARN_AFCL_P09 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 74cbc6951a.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P09.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ comptime OP_GROUP_SORT = 0
+ comptime OP_GROUP_SUM = 1
+@@ -101,7 +109,10 @@ comptime CF_CHUNK = 1024
+ #: rows per chunk of the K-fold row partition
+ comptime FR_CHUNK = 1024
+ #: rows per chunk of the unweighted curve counts
+-comptime CURVE_CHUNK = 1024
++# AFCL-P09: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Halving the prefix chunk doubles independent chunks while retaining every
++# score threshold and tie group. Weighted scans change association, not rows.
++comptime CURVE_CHUNK = 512 if AFCL_P09 else 1024
+ #: the unweighted CDF is Float32(i + 1) only while it stays exact
+ comptime IOTA_EXACT = 1 << 24
+ #: ops 55 (cls_epi) .. 62 (cl_epi): the metric tails and scans (x_metrics/cls_epi.mojo,
+diff --git a/x_metrics/reg_epi.mojo b/x_metrics/reg_epi.mojo
+index 9b373baae2..29a1a8520b 100644
+--- a/x_metrics/reg_epi.mojo
++++ b/x_metrics/reg_epi.mojo
+@@ -43,9 +43,18 @@ from core.soft_f64 import (
+ )
+ from x_metrics.common import FP, IP, p, ld, ldi, sti
+ from x_metrics.tail import st64, ld64, is0, abs64
+-
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
++
++# AFCL-P08: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Two software-binary64 chains can overlap long integer-emulation dependencies
++# in multioutput score averaging. This is an epilogue experiment, not a new
++# per-row metric fold. Preserve every weight and NANRULE before final division.
++comptime AFCL_P08 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P08"]()
+ # TOMBSTONE: MOJOLEARN_AFCL_P08 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P08.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ comptime OP_REG_EPI = 60
+ 
+@@ -130,20 +139,41 @@ def _avg(f: FP, q: IP):
+             if not is0(ld64(f, w + 2 * i)):
+                 weighted = True
+     var s = SF64_ZERO
++    var s_odd = SF64_ZERO
+     if not weighted:
+         for i in range(D):
+-            s = sf64_add(s, ld64(f, src + 2 * i))
++            comptime if AFCL_P08:
++                if i % 2 == 0:
++                    s = sf64_add(s, ld64(f, src + 2 * i))
++                else:
++                    s_odd = sf64_add(s_odd, ld64(f, src + 2 * i))
++            else:
++                s = sf64_add(s, ld64(f, src + 2 * i))
++        comptime if AFCL_P08:
++            s = sf64_add(s, s_odd)
+         st64(f, dst, sf64_div(s, sf64_from_int(D)))
+         return
+     var sw = SF64_ZERO
++    var sw_odd = SF64_ZERO
+     for i in range(D):
+         var v = ld64(f, src + 2 * i)
+         var wi = ld64(f, w + 2 * i)
+         if nan_rule and (sf64_is_nan(v) or (is0(wi) and _is_inf(v))):
+             st64(f, dst, SF64_NAN)
+             return
+-        s = sf64_add(s, sf64_mul(v, wi))
+-        sw = sf64_add(sw, wi)
++        comptime if AFCL_P08:
++            if i % 2 == 0:
++                s = sf64_add(s, sf64_mul(v, wi))
++                sw = sf64_add(sw, wi)
++            else:
++                s_odd = sf64_add(s_odd, sf64_mul(v, wi))
++                sw_odd = sf64_add(sw_odd, wi)
++        else:
++            s = sf64_add(s, sf64_mul(v, wi))
++            sw = sf64_add(sw, wi)
++    comptime if AFCL_P08:
++        s = sf64_add(s, s_odd)
++        sw = sf64_add(sw, sw_odd)
+     st64(f, dst, sf64_div(s, sw))
+ 
+ 
+diff --git a/x_prep/device.mojo b/x_prep/device.mojo
+index 4742cd288e..65b9239922 100644
+--- a/x_prep/device.mojo
++++ b/x_prep/device.mojo
+@@ -4,6 +4,7 @@ sees every write of stage s-1), and the arena comes back once."""
+ # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
+ # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
+ from core.classical_fast_nvamd import CF_X_PREP_POOL_ARENA, CF_PAR_STAGES, CF_DEC_TILE, CF_RR_EIGH, CF_MI_FA, CF_CLASS_COV_GRID
++from std.sys.compile import is_defined
+ from core.classical_identical_controls.shared_controls import C07_RADIX_ROWS, C08_DICTIONARY, C08_UNIQUE_SCAN
+ # SPDX-License-Identifier: Apache-2.0
+ # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+@@ -34,9 +35,10 @@ from x_prep.fastred import (
+     ii_gram_fast_kernel,
+ )
+ from x_prep.dmi import mi_cd_device, mi_w_words, mi_scratch_words
++from x_prep.fastnb import NB_CAT_ATOMIC, AFCL_P03, cat_hist_atomic_kernel, cat_hist_convert_kernel
+ # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
+-from x_prep.fastnb import NB_CAT_ATOMIC, cat_hist_atomic_kernel, cat_hist_convert_kernel
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ from x_prep.label_fast import LABEL_SCATTER, label_scatter_kernel
+ from x_prep.select_fast import (
+     SELECT_FREG, SELECT_FCLS, OP_F_CLASSIF, OP_F_REGRESSION, program_has_op, select_scratch_words,
+@@ -233,9 +235,10 @@ comptime _MI_FA = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU)
+ comptime MI_REG_TIES = _MI_FA
+ # TOMBSTONE: MOJOLEARN_MI_REG_RANKMAJOR (FAST+Apple opt-in arm, EXP:377 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 6a50f39dd3.
+ # Restore: git apply experiments/removed/MOJOLEARN_MI_REG_RANKMAJOR.patch
++comptime MI_REG_SORTED = _MI_FA and (MI_REG_TIES or is_defined["MOJOLEARN_MI_REG_SORTCOUNT"]())
+ # TOMBSTONE: MOJOLEARN_MI_REG_SORTCOUNT (force-on knob; the sorted search is the FAST+Apple default through MI_REG_TIES, EXP:379) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 699627ef7b.
+ # Restore: git apply experiments/removed/MOJOLEARN_MI_REG_SORTCOUNT.patch
+-comptime MI_REG_SORTED = _MI_FA
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # TOMBSTONE: MOJOLEARN_MI_FAST_FOLDS (DROP speed + quality: mi-reg-folds-istella-x -0.2%; M2 tie-heavy fixture scores
+ # move up to 3.2% of scale, selected-set symmetric difference 2) deleted 2026-10-09 on lane/owed-deletions-D2: ops 66 / 70
+ # as threadgroup folds; code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_MI_FAST_FOLDS.patch
+@@ -244,9 +247,14 @@ comptime MI_REG_SORTED = _MI_FA
+ #: scores bit-identical (tools/miv_quality.sh, M2).
+ # TOMBSTONE: MOJOLEARN_MI_CLF_RANKMAJOR (force-on knob; the arm is the FAST+Apple default through its _OFF switch, EXP:374) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 8b76065907.
+ # Restore: git apply experiments/removed/MOJOLEARN_MI_CLF_RANKMAJOR.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # TOMBSTONE: MOJOLEARN_MI_CLF_RANKMAJOR_OFF (old path; promoted on FAST+Apple only (EXP:374, M3); the other vendors' A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 31dc3269c3.
+ # Restore: git apply experiments/removed/MOJOLEARN_MI_CLF_RANKMAJOR_OFF.patch
+ comptime MI_CLF_RANKMAJOR = _MI_FA
++#: The force-on knob, restored 2026-11-15 as it was: MI_CLF_RANKMAJOR is the
++#: FAST + Apple default (its _OFF rollback is deleted), so the knob changes
++#: nothing; `-D MOJOLEARN_MI_CLF_RANKMAJOR` build lines keep compiling.
++comptime MI_CLF_RANKMAJOR_FORCE = _MI_FA and is_defined["MOJOLEARN_MI_CLF_RANKMAJOR"]()
+ comptime OP_MI_CC = 68
+ 
+ #: op 69 (`mi_cd`) runs as the sorted neighbour search of x_prep/dmi.mojo
+@@ -860,11 +868,13 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int,
+                 var words = Int(hq[2]) * Int(hq[4]) * Int(hq[6])
+                 if cells > 0 and cells <= 2147483647 and words > 0:
+                     ctx.enqueue_memset(df.create_sub_buffer[DType.float32](Int(hq[8]), words), Float32(0))
++                    var cat_block = BLOCK // 2 if AFCL_P03 else BLOCK
+ # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+                     ctx.enqueue_function[cat_hist_atomic_kernel](
+                         df.unsafe_ptr(), qp, Int32(cells),
+-                        grid_dim=(cells + BLOCK - 1) // BLOCK, block_dim=BLOCK,
++                        grid_dim=(cells + cat_block - 1) // cat_block, block_dim=cat_block,
+                     )
+                     continue
+             if op == OP_CAT_HFOLD and host_q.unsafe_load(s * STAGE_INTS + 2 + 6) < 0:
+diff --git a/x_prep/fastmaxabs.mojo b/x_prep/fastmaxabs.mojo
+index d364b8337f..ea179fbecc 100644
+--- a/x_prep/fastmaxabs.mojo
++++ b/x_prep/fastmaxabs.mojo
+@@ -19,6 +19,9 @@ in any order), `maxabs_fold_kernel` the largest partial and sklearn's
+ `_handle_zeros_in_scale` of it (`zero_to_one`): the program route's
+ max_abs_ and scale_ word for word.
+ """
++from std.sys.compile import is_defined
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from max.gpu import block_idx, thread_idx
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from checks.numerics import ftz
+@@ -28,16 +31,22 @@ from x_prep.store_slot import x_prep_ctx
+ from x_prep.prep3 import PREP3_MAXABS, PREP3_MAXABS_POOL
+ from core.device_pool import pool_give, pool_take
+ 
++# AFCL-P02: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Halve work per column lane to expose more independent blocks for every
++# width. This doubles partial storage; the existing width policy is unchanged.
++comptime AFCL_P02 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P02"]()
+ # TOMBSTONE: MOJOLEARN_AFCL_P02 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at d837f02ccf.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P02.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ #: threads per block: one column each, consecutive columns of one row
+ comptime MA_TPB = 256
+ #: rows per chunk (wide X) and for a narrow X (more chunks, more threads)
++comptime MA_ROWS = 512 if AFCL_P02 else 1024
++comptime MA_ROWS_NARROW = 64 if AFCL_P02 else 128
+ # TOMBSTONE: MOJOLEARN_AFCL_P02 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at d837f02ccf.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P02.patch
+-comptime MA_ROWS = 1024
+-comptime MA_ROWS_NARROW = 128
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime MA_NARROW = 64
+ 
+ 
+diff --git a/x_prep/fastnb.mojo b/x_prep/fastnb.mojo
+index fff5111ba6..fa8368788f 100644
+--- a/x_prep/fastnb.mojo
++++ b/x_prep/fastnb.mojo
+@@ -19,13 +19,22 @@ run. The weighted form (sample_weight, a float fold) keeps the unit path:
+ the dispatcher only intercepts W < 0.
+ """
+ from core.classical_fast_nvamd import CF_IDN_NB_CAT_ATOMIC
++from std.sys.compile import is_defined
++from checks.numerics import NUMERIC_FAST
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from std.atomic import Atomic
+ from max.gpu import block_dim, block_idx, thread_idx
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+ from x_prep.common import FP, IP, p, ld, st
+ 
++# AFCL-P03: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# More smaller blocks may reduce scheduling pressure from contended category
++# atomics. No count, category or weight semantics change. Both A/B arms must
++# enable MOJOLEARN_NB_CAT_ATOMIC; this switch only changes its launch geometry.
++comptime AFCL_P03 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P03"]()
+ # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ #: lane idn-int-prep (2026-10-04): IDENTICAL on every vendor, ON by default.
+ #: The table is an integer count: the atomic adds give the units' words at any
+@@ -38,10 +47,13 @@ from x_prep.common import FP, IP, p, ld, st
+ # lane fast-2-classical (2026-12-02): `or CF_IDN_NB_CAT_ATOMIC` gives the NVIDIA and AMD fast set this route too (it is faster
+ # than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+ comptime IDN_NB_CAT_ATOMIC = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_NB_CAT_ATOMIC
++#: The switch: FAST, Apple, and the define (default OFF); or IDENTICAL (above).
++comptime NB_CAT_ATOMIC = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_NB_CAT_ATOMIC"]()
++) or IDN_NB_CAT_ATOMIC
+ # TOMBSTONE: MOJOLEARN_NB_CAT_ATOMIC (FAST+Apple opt-in arm, EXP:289 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 4a5487a7a7.
+ # Restore: git apply experiments/removed/MOJOLEARN_NB_CAT_ATOMIC.patch
+-#: The switch: IDENTICAL (above); the FAST + Apple opt-in arm is deleted.
+-comptime NB_CAT_ATOMIC = IDN_NB_CAT_ATOMIC
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ def cat_hist_atomic_kernel(f: FP, q: IP, total: Int32):
+diff --git a/x_prep/fastnb_csr.mojo b/x_prep/fastnb_csr.mojo
+index 71f64cafb6..1b5c8d7892 100644
+--- a/x_prep/fastnb_csr.mojo
++++ b/x_prep/fastnb_csr.mojo
+@@ -30,6 +30,7 @@ The (class, feature) table and the class counts come back to the host
+ dense fit within float32 (the atomic fold order is new).
+ """
+ from core.classical_fast_nvamd import CF_IDN_NB_CSR
++from std.sys.compile import is_defined
+ from std.atomic import Atomic
+ from max.gpu import block_dim, block_idx, thread_idx
+ from std.memory import stack_allocation
+@@ -78,9 +79,14 @@ comptime IDN_NB_CSR = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_NB_CS
+ comptime CSR_FLAG_FALLBACK = 1
+ comptime CSR_FLAG_NEG = 2
+ #: Rows per block of the count kernel (its indptr slice in threadgroup memory).
++# AFCL-P04: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Half the metadata and row-search span per block; every nonzero remains in
++# exactly one row group. More groups can offset skew, but increase scheduling.
++comptime AFCL_P04 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P04"]()
++comptime CSR_ROWS = 32 if AFCL_P04 else 64
+ # TOMBSTONE: MOJOLEARN_AFCL_P04 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 75ea427c34.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P04.patch; record in docs/TOMBSTONES.md.
+-comptime CSR_ROWS = 64
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime CSR_TPB = 256
+ 
+ 
+diff --git a/x_prep/fastprep2.mojo b/x_prep/fastprep2.mojo
+index 56cac35a76..11a33a9ce9 100644
+--- a/x_prep/fastprep2.mojo
++++ b/x_prep/fastprep2.mojo
+@@ -45,6 +45,7 @@ the host at dispatch time):
+       Up to 4 fractions per column (QS_MAXT / 2).
+ """
+ from core.classical_fast_nvamd import CF_PREP2_FAST
++from std.sys.compile import is_defined
+ from std.atomic import Atomic
+ from max.gpu import block_idx, block_dim, thread_idx
+ from std.memory import bitcast, stack_allocation
+@@ -119,12 +120,21 @@ comptime PREP2_FAST = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_
+ # TOMBSTONE: MOJOLEARN_X_PREP_FAST_TE_ENC_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 3827e5294b.
+ # Restore: git apply experiments/removed/MOJOLEARN_X_PREP_FAST_TE_ENC_OFF.patch; record in docs/TOMBSTONES.md.
+ comptime TGR = 256
++# AFCL-P05/P06: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# P05 uses four Apple SIMD groups per category/fold rather than eight to
++# reduce shared scratch and barriers at the cost of longer lane sums.
+ # TOMBSTONE: MOJOLEARN_AFCL_P05 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 1d5f37812c.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P05.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
++# P06 doubles convergence-reduction lanes to shorten each lane's row walk;
++# it keeps the existing runtime II_CONV prerequisite equal in both arms.
++comptime AFCL_P05 = PREP2_FAST and is_defined["MOJOLEARN_AFCL_P05"]()
++comptime AFCL_P06 = PREP2_FAST and is_defined["MOJOLEARN_AFCL_P06"]()
+ # TOMBSTONE: MOJOLEARN_AFCL_P06 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at a1ed29218e.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P06.patch
+-comptime TE_TGR = TGR
+-comptime II_CONV_TGR = TGR
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
++comptime TE_TGR = 128 if AFCL_P05 else TGR
++comptime II_CONV_TGR = 512 if AFCL_P06 else TGR
+ comptime OP_QUANTILE = 2
+ comptime OP_TE_GLOBAL = 20
+ comptime OP_TE_ENC = 21
+diff --git a/x_prep/fastpt.mojo b/x_prep/fastpt.mojo
+index daf88e6ada..130f7670a8 100644
+--- a/x_prep/fastpt.mojo
++++ b/x_prep/fastpt.mojo
+@@ -33,6 +33,7 @@ Chan's formula. FAST promises quality, not bits: Welford + Chan is never
+ less accurate than the serial two-pass fold. IDENTICAL never compiles a
+ call to this file (x_prep/device.mojo gates every launch).
+ """
++from std.sys.compile import is_defined
+ from max.gpu import block_idx, thread_idx
+ from std.memory import stack_allocation
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+@@ -46,8 +47,14 @@ from x_prep.transform import PT_STATE, pt_finish, power_log, power_from_log
+ from x_prep.pt_score import SCORE_WORDS, score_tile, score_finish
+ from x_prep.pt_center import PT_SCORE_STABLE
+ 
++# AFCL-P01: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Separate even/odd Welford chains hide their division dependencies; Chan
++# combines their centered moments. All observations and NaN handling remain.
++# This covers the current SI_ONEPASS path as well as fused-transform callers.
++comptime AFCL_P01 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P01"]()
+ # TOMBSTONE: MOJOLEARN_AFCL_P01 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 9995c7281f.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P01.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ comptime _FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+ # HOLD-quality, 2026-10-04, gap26-pt-score-quality, source bc112b172:
+@@ -87,9 +94,14 @@ comptime PT_COLBATCH = _FAST_APPLE and PT_SCORE
+ #: M2): median statistics exact, mean statistics within 1.2e-7 absolute (one float32 ulp).
+ # TOMBSTONE: MOJOLEARN_SI_ONEPASS (force-on knob; the one-pass col_stats is the FAST+Apple default, EXP:1888) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 11e4797706.
+ # Restore: git apply experiments/removed/MOJOLEARN_SI_ONEPASS.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # TOMBSTONE: MOJOLEARN_SI_ONEPASS_OFF (old path; the one-pass col_stats is the FAST+Apple default, EXP:1888) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 8193833d2e.
+ # Restore: git apply experiments/removed/MOJOLEARN_SI_ONEPASS_OFF.patch
+ comptime SI_ONEPASS = _FAST_APPLE
++#: The force-on knob, restored 2026-11-15 as it was: SI_ONEPASS is the FAST +
++#: Apple default (its _OFF rollback is deleted), so the knob changes nothing;
++#: `-D MOJOLEARN_SI_ONEPASS` build lines keep compiling.
++comptime SI_ONEPASS_FORCE = _FAST_APPLE and is_defined["MOJOLEARN_SI_ONEPASS"]()
+ #: the bits `x_prep_ptimpute_flags` exports (registered only when nonzero):
+ #: the Python layer shrinks the buffers the device no longer touches by them
+ #: (bit 2 was PT_SPEC, bit 4 PT_FUSED_TRANSFORM and bit 16 PT_FOLD_NOX, all deleted 2026-10-09)
+@@ -314,6 +326,9 @@ def cs_tile_kernel(f: FP, pp: FP, X: Int32, n: Int32, d: Int32, rows: Int32, tpb
+     var cnt = Float32(0)
+     var mean = Float32(0)
+     var m2 = Float32(0)
++    var cnt_odd = Float32(0)
++    var mean_odd = Float32(0)
++    var m2_odd = Float32(0)
+     var lo = inf
+     var hi = -inf
+     var ma = Float32(0)
+@@ -323,15 +338,30 @@ def cs_tile_kernel(f: FP, pp: FP, X: Int32, n: Int32, d: Int32, rows: Int32, tpb
+         if is_nan(x):
+             continue
+         var v = x
++        comptime if AFCL_P01:
++            if (i - row0) % 2 == 0:
++                cnt += Float32(1)
++                var delta = v - mean
++                mean += delta / cnt
++                m2 += delta * (v - mean)
++            else:
++                cnt_odd += Float32(1)
++                var delta = v - mean_odd
++                mean_odd += delta / cnt_odd
++                m2_odd += delta * (v - mean_odd)
++        else:
++            cnt += Float32(1)
++            var delta = v - mean
++            mean += delta / cnt
++            m2 += delta * (v - mean)
+         # TOMBSTONE: MOJOLEARN_AFCL_P01 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 9995c7281f.
+         # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P01.patch
+-        cnt += Float32(1)
+-        var delta = v - mean
+-        mean += delta / cnt
+-        m2 += delta * (v - mean)
++        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+         lo = min(lo, v)
+         hi = max(hi, v)
+         ma = max(ma, abs(v))
++    comptime if AFCL_P01:
++        _chan(cnt, mean, m2, cnt_odd, mean_odd, m2_odd)
+     var o = (chunk * dd + c) * 6
+     pp[o] = cnt
+     pp[o + 1] = mean
+diff --git a/x_prep/fastred.mojo b/x_prep/fastred.mojo
+index 103777db51..11ce1cd0c6 100644
+--- a/x_prep/fastred.mojo
++++ b/x_prep/fastred.mojo
+@@ -11,6 +11,9 @@ fixed tree combines the shares (a pairwise sum, never less accurate than the
+ row-order one). The quality rule is checked by bench/x_prep_quality.py
+ (paired against scikit-learn, 5 seeds x 2 datasets).
+ """
++from std.sys.compile import is_defined
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from max.gpu import block_idx, thread_idx
+ from std.memory import stack_allocation
+ from max.gpu.memory import AddressSpace
+@@ -20,11 +23,22 @@ from x_prep.prims import add, sub, mul, div
+ from x_prep.transform import PT_STATE, pt_finish, log1pf
+ from x_prep.prims import logf
+ 
++# AFCL-P01: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Two independent sums shorten each lane's dependency chain; the same rows,
++# NaN policy and centered second pass remain. Extra registers may cost occupancy.
++comptime AFCL_P01 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P01"]()
+ # TOMBSTONE: MOJOLEARN_AFCL_P01 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 9995c7281f.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P01.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
++# AFCL-P13: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Independent class-filtered sums shorten arithmetic dependencies while the
++# same label mask/counts and centered-variance pass remain. More registers can
++# cost occupancy; class imbalance does not alter the dispatch.
++comptime AFCL_P13 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P13"]()
+ # TOMBSTONE: MOJOLEARN_AFCL_P13 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 16da6ce3e2.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P13.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ comptime TGR = 256
+ 
+@@ -45,6 +59,7 @@ def col_stats_fast_kernel(f: FP, X: Int32, n: Int32, d: Int32, O: Int32):
+     var inf = Float32(3.4028235e38)
+     var cnt = Float32(0)
+     var s = Float32(0)
++    var s_odd = Float32(0)
+     var lo = inf
+     var hi = -inf
+     var ma = Float32(0)
+@@ -53,12 +68,21 @@ def col_stats_fast_kernel(f: FP, X: Int32, n: Int32, d: Int32, O: Int32):
+         if is_nan(v):
+             continue
+         cnt += 1
++        comptime if AFCL_P01:
++            if (i // TGR) % 2 == 0:
++                s = add(s, v)
++            else:
++                s_odd = add(s_odd, v)
++        else:
++            s = add(s, v)
+         # TOMBSTONE: MOJOLEARN_AFCL_P01 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 9995c7281f.
+         # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P01.patch
+-        s = add(s, v)
++        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+         lo = min(lo, v)
+         hi = max(hi, v)
+         ma = max(ma, abs(v))
++    comptime if AFCL_P01:
++        s = add(s, s_odd)
+     sh_s[tid] = s
+     sh_c[tid] = cnt
+     sh_lo[tid] = lo
+@@ -81,13 +105,22 @@ def col_stats_fast_kernel(f: FP, X: Int32, n: Int32, d: Int32, O: Int32):
+         mean = div(sh_s[0], total)
+     barrier()
+     var ss = Float32(0)
++    var ss_odd = Float32(0)
+     if total > 0:
+         for i in range(tid, nn, TGR):
+             var v = f[Int(X) + i * dd + c]
+             if is_nan(v):
+                 continue
+             var e = sub(v, mean)
+-            ss = add(ss, mul(e, e))
++            comptime if AFCL_P01:
++                if (i // TGR) % 2 == 0:
++                    ss = add(ss, mul(e, e))
++                else:
++                    ss_odd = add(ss_odd, mul(e, e))
++            else:
++                ss = add(ss, mul(e, e))
++    comptime if AFCL_P01:
++        ss = add(ss, ss_odd)
+     sh_s[tid] = ss
+     barrier()
+     var w2 = TGR // 2
+@@ -203,13 +236,23 @@ def class_stats_fast_kernel(f: FP, q: IP):
+     var sh_c = stack_allocation[TGR, Float32, address_space = AddressSpace.SHARED]()
+     var cnt = Float32(0)
+     var s = Float32(0)
++    var s_odd = Float32(0)
+     for i in range(tid, nn, TGR):
+         if Int(f[Y + i]) != k:
+             continue
++        comptime if AFCL_P13:
++            if (i // TGR) % 2 == 0:
++                s = add(s, f[X + i * dd + c])
++            else:
++                s_odd = add(s_odd, f[X + i * dd + c])
++        else:
++            s = add(s, f[X + i * dd + c])
+         # TOMBSTONE: MOJOLEARN_AFCL_P13 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 16da6ce3e2.
+         # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P13.patch
+-        s = add(s, f[X + i * dd + c])
++        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+         cnt += 1
++    comptime if AFCL_P13:
++        s = add(s, s_odd)
+     sh_s[tid] = s
+     sh_c[tid] = cnt
+     barrier()
+@@ -227,12 +270,21 @@ def class_stats_fast_kernel(f: FP, q: IP):
+         mean = div(sum_, total)
+     barrier()
+     var ss = Float32(0)
++    var ss_odd = Float32(0)
+     if total > 0 and p(q, 7) >= 0:
+         for i in range(tid, nn, TGR):
+             if Int(f[Y + i]) != k:
+                 continue
+             var e = sub(f[X + i * dd + c], mean)
+-            ss = add(ss, mul(e, e))
++            comptime if AFCL_P13:
++                if (i // TGR) % 2 == 0:
++                    ss = add(ss, mul(e, e))
++                else:
++                    ss_odd = add(ss_odd, mul(e, e))
++            else:
++                ss = add(ss, mul(e, e))
++    comptime if AFCL_P13:
++        ss = add(ss, ss_odd)
+     sh_s[tid] = ss
+     barrier()
+     var w2 = TGR // 2
+diff --git a/x_prep/select_fast.mojo b/x_prep/select_fast.mojo
+index baf3220832..5b27f857c5 100644
+--- a/x_prep/select_fast.mojo
++++ b/x_prep/select_fast.mojo
+@@ -45,6 +45,7 @@ the sums: pairwise instead of row order, never less accurate.
+ from core.classical_fast_nvamd import CF_SELECT_FAST_APPLE
+ from max.gpu import block_idx, thread_idx
+ from std.memory import stack_allocation
++from std.sys.compile import is_defined
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from max.gpu.memory import AddressSpace
+@@ -83,9 +84,14 @@ comptime RL = 8
+ #: threads per tile and per fold threadgroup
+ comptime TPB = CT * RL
+ #: rows each thread walks
++# AFCL-P07: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
++# Twice as many row tiles, half as many observations per lane: an occupancy
++# versus partial-buffer traffic experiment covering every feature width.
++comptime AFCL_P07 = SELECT_FAST_APPLE and is_defined["MOJOLEARN_AFCL_P07"]()
++comptime RPT = 32 if AFCL_P07 else 64
+ # TOMBSTONE: MOJOLEARN_AFCL_P07 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P07.patch; record in docs/TOMBSTONES.md.
+-comptime RPT = 64
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ #: rows per tile
+ comptime RT = RL * RPT
+ #: the most classes the class-sum tile holds in threadgroup memory

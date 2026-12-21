@@ -1,0 +1,706 @@
+diff --git a/gaussian_process/afcl_prediction.mojo b/gaussian_process/afcl_prediction.mojo
+index be1bb1e16e..f3118f33ee 100644
+--- a/gaussian_process/afcl_prediction.mojo
++++ b/gaussian_process/afcl_prediction.mojo
+@@ -2,7 +2,19 @@
+ # Copyright 2026 Andrew Hendel. Part of mojolearn.
+ """Source-only Apple FAST predictive-variance work grouping."""
+ 
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
++
++# AFCL-L11: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
++# Four SIMD groups (128 threads) per query tile instead of eight expose
++# more independent groups for a given query count. Each query retains its
++# complete ascending training-axis sum; means, solves, variance clamping
++# and probability integration are unchanged. No training/query cap is added.
++comptime AFCL_L11 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++                    and is_defined["MOJOLEARN_AFCL_L11"]())
++comptime AFCL_GP_VAR_TPB = 128 if AFCL_L11 else 256
+ # TOMBSTONE: MOJOLEARN_AFCL_L11 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 7fa6378a2a.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L11.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # (Sweep 2026-11-15: comptime AFCL_L11 removed; its reader in gaussian_process/checks/kernels.mojo folded to elem_tpb.)
+-comptime AFCL_GP_VAR_TPB = 256
+diff --git a/gaussian_process/checks/kernels.mojo b/gaussian_process/checks/kernels.mojo
+index 1b9f51c347..1d4bc94966 100644
+--- a/gaussian_process/checks/kernels.mojo
++++ b/gaussian_process/checks/kernels.mojo
+@@ -118,6 +118,7 @@ from std.sys.compile import is_defined
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+ 
+ from core.identity_trace import IdentityTrace
++from gaussian_process.afcl_prediction import AFCL_L11, AFCL_GP_VAR_TPB
+ from gaussian_process.checks.gp_sabotage import (
+     GP_SAB_NONE,
+     gp_sabotage_touches_kernel_matrix,
+@@ -1614,6 +1615,7 @@ def gp_predictive_variance(
+                 block_dim=(GP_VAR_PTS, GP_VAR_SEGS, 1),
+             )
+         else:
++            var var_tpb = AFCL_GP_VAR_TPB if AFCL_L11 else elem_tpb
+             ctx.enqueue_function[gp_variance_kernel](
+                 var_out.unsafe_ptr(),
+                 std_out.unsafe_ptr(),
+@@ -1622,8 +1624,8 @@ def gp_predictive_variance(
+                 Int32(n_train),
+                 Int32(n_star),
+                 kss,
+-                grid_dim=((n_star + elem_tpb - 1) // elem_tpb, 1, 1),
+-                block_dim=(elem_tpb, 1, 1),
++                grid_dim=((n_star + var_tpb - 1) // var_tpb, 1, 1),
++                block_dim=(var_tpb, 1, 1),
+             )
+     trace.record_device(ctx, "gp.var", var_out, n_star)
+     trace.record_device(ctx, "gp.clamped", clamped, n_star)
+diff --git a/gaussian_process/estimator.mojo b/gaussian_process/estimator.mojo
+index 94f9fbf6b2..cdd0f84754 100644
+--- a/gaussian_process/estimator.mojo
++++ b/gaussian_process/estimator.mojo
+@@ -83,6 +83,8 @@ is the one-shot form, which is what the gates and the card use.
+ """
+ 
+ # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
++from std.sys.compile import is_defined
++from core.hostptr import copy_f32
+ from core.transfer import transfer_download_f32_list, transfer_download_list, transfer_upload_list
+ from std.memory import bitcast
+ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+@@ -587,8 +589,20 @@ def _download(
+     var h = ctx.enqueue_create_host_buffer[DType.float32](n)
+     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=buf)
+     ctx.synchronize()
++    comptime if is_defined["MOJOLEARN_GP_BULK_DOWNLOAD"]():
++        # lane neighbors-apple3, OPT-IN: one vector copy into a list of the
++        # final length, not n appends into a growing one. A copy.
++        var bulk = List[Float32](length=n, fill=Float32(0.0))
++        copy_f32(
++            rebind[MutPointer[Float32, MutUntrackedOrigin]](h.unsafe_ptr()),
++            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(bulk.unsafe_ptr())),
++            n,
++        )
++        _ = h^
++        return bulk^
+     # TOMBSTONE: MOJOLEARN_GP_BULK_DOWNLOAD (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 476e96f77a.
+     # Restore: git apply experiments/removed/MOJOLEARN_GP_BULK_DOWNLOAD.patch; record in docs/TOMBSTONES.md.
++    # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+     var out = List[Float32]()
+     for i in range(n):
+         out.append(h.unsafe_ptr().unsafe_load(i))
+diff --git a/glm/impl/linalg/detail/lstsq.mojo b/glm/impl/linalg/detail/lstsq.mojo
+index 28fbf86493..690f1476ce 100644
+--- a/glm/impl/linalg/detail/lstsq.mojo
++++ b/glm/impl/linalg/detail/lstsq.mojo
+@@ -131,7 +131,10 @@ from std.atomic import Atomic
+ from max.gpu import block_idx as _ols_bidx, block_dim as _ols_bdim, thread_idx as _ols_tidx
+ 
+ from cluster.checks.reduce_by_key import copy_f32_kernel
+-from core.gemm import gemm_nt, gemm_tn, gemv_n
++from core.gemm import gemm_nt, gemm_tn, gemv_n, pinned_gemm_nt_kernel
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+ from core.xtdz_coalesced import xty_launch
+ from core.column_stats import (
+     STATS_TPB,
+@@ -156,8 +159,20 @@ from glm.impl.matrix.math import (
+ )
+ 
+ 
++#: lane/linear-apple3 (WIP, opt-in `-D MOJOLEARN_OLS_FAST_SMALL_NT=1`): FAST
++#: on Apple, step 5's n_cols x n_cols product (at most 64 x 64) on the
++#: one-thread-per-cell kernel IDENTICAL launches, instead of the vendor
++#: matmul (a second pipeline for a product of 16 x 16 cells). FAST words
++#: change (the order of each cell's sum).
++comptime OLS_FAST_SMALL_NT = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_OLS_FAST_SMALL_NT"]()
++)
++comptime OLS_FAST_SMALL_NT_MAX = 64
+ # TOMBSTONE: MOJOLEARN_OLS_FAST_SMALL_NT (Apple FAST opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear (OLS_FAST_SMALL_NT, _MAX and the step-5 pinned product); code recoverable at 6dee0ea324.
+ # Restore: git apply experiments/removed/MOJOLEARN_OLS_FAST_SMALL_NT.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ #: The elementwise launch width steps 3b and 4 used to hardcode. SCHEDULING,
+ #: and provably so: each thread owns one output cell, so this number cannot
+@@ -492,7 +507,18 @@ def lstsq_eig_traced(
+         ctx, "ols.step4.QS", qs, n_cols * n_cols
+     )
+     # inv <- QS Q^T == Q invS Q^T == inv(A^T A)
+-    gemm_nt(ctx, inv, qs, q, n_cols, n_cols, n_cols)
++    var small_nt = False
++    comptime if OLS_FAST_SMALL_NT:
++        if n_cols <= OLS_FAST_SMALL_NT_MAX:
++            small_nt = True
++            ctx.enqueue_function[pinned_gemm_nt_kernel](
++                inv.unsafe_ptr(), qs.unsafe_ptr(), q.unsafe_ptr(),
++                Int32(n_cols), Int32(n_cols), Int32(n_cols),
++                grid_dim=((n_cols * n_cols + 255) // 256, 1, 1),
++                block_dim=(256, 1, 1),
++            )
++    if not small_nt:
++        gemm_nt(ctx, inv, qs, q, n_cols, n_cols, n_cols)
+     ctx.synchronize()
+     trace.record_device[DType.float32](
+         ctx, "ols.step5.inv", inv, n_cols * n_cols
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+index 75c3e4da59..84d860ba26 100644
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -170,8 +170,21 @@ comptime STAGE_TIMES_ON = is_defined["MOJOLEARN_STAGE_TIMES"]()
+ #: The opt-in host Jacobi for Nystroem's eigenproblem (`-D MOJOLEARN_NYS_HOST_EIGH`)
+ #: was removed (hr-optin-flags): the eigendecomposition runs on the device.
+ 
++#: lane neighbors-apple3 (2026-09-28), FAST on Apple, OPT-IN until its A/B
++#: and quality check pass (`-D MOJOLEARN_RBF_FUSED`): RBFSampler.transform
++#: as ONE kernel per cell, the projection (features ascending), the offset,
++#: the cosine and the scale, when X has at most RBF_FUSED_MAX_D features.
++#: The projection is 8 products a cell at the board's shape; forming it as
++#: a matrix product first writes and reads the n x n_components matrix once
++#: more (gemm 93 ms + epilogue 92 ms of the transform at 1M x 500, M4 Pro).
++comptime RBF_FUSED = (
++    _CTX_MODE == _NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_RBF_FUSED"]()
++)
+ # TOMBSTONE: MOJOLEARN_RBF_FUSED (unmeasured Apple FAST opt-in arm) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at eb41bfa927.
+ # Restore: git apply experiments/removed/MOJOLEARN_RBF_FUSED.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ #: fam-kernel-gp (2026-10-04), IDENTICAL, ON by default (FAST keeps the GEMM;
+@@ -2641,6 +2654,15 @@ def _rbf_transform_dev[out_origin: MutOrigin, //](
+     ctx.synchronize()
+     var t1 = Int(perf_counter_ns())
+     var fused = False
++    comptime if RBF_FUSED:
++        fused = d <= RBF_FUSED_MAX_D and sabotage == KMSAB_NONE and n_rows * dd > 0
++        if fused:
++            ctx.enqueue_function[rbf_fused_transform_kernel](
++                dp.unsafe_ptr(), dx.unsafe_ptr(), dw.unsafe_ptr(), db.unsafe_ptr(),
++                Int32(n_rows), Int32(d), Int32(dd), model.scale,
++                grid_dim=((n_rows * dd + RBF_FUSED_TPB - 1) // RBF_FUSED_TPB, 1, 1),
++                block_dim=(RBF_FUSED_TPB, 1, 1),
++            )
+     # RBF_IDN_FUSED: the projection as the per-cell chain (and the whole
+     # transform in that launch when no stage needs the projection alone)
+     var chain = False
+diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
+index 689940cddd..6d52eba810 100644
+--- a/solver/impl/cd.mojo
++++ b/solver/impl/cd.mojo
+@@ -205,12 +205,64 @@ comptime CD_FAST_GRAM = (
+ comptime CD_GRAM_MAX_COLS = 256 if is_defined[
+     "MOJOLEARN_LEGACY_NARROW_CD_GRAM"
+ ]() else 2 * 8192
++comptime CD_GRAM_CELLS = 1024
+ # TOMBSTONE: MOJOLEARN_CD_FAST_GRID_GRAM_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear (cd_gram_partial_kernel, CD_GRAM_ROWS and the staged [X ; y] copy + gemm_nt Gram arm of cd_fit_traced); code recoverable at e592fb6e9f.
+ # Restore: git apply experiments/removed/MOJOLEARN_CD_FAST_GRID_GRAM_OFF.patch; record in docs/TOMBSTONES.md.
+ 
+ 
++#: lane/linear-apple3 (WIP, opt-in `-D MOJOLEARN_CD_GRAM_BLOCKS=1`): the
++#: CD_FAST_GRAM product from blocks of CD_GB_ROWS rows and CD_GB_TPB
++#: threads, one thread per cell of the UPPER triangle of [X ; y]^T [X ; y],
++#: read straight from x (column-major) and the labels: no (p + 1) x n copy,
++#: no staging in threadgroup memory, a quarter of the partials to read
++#: back, and no block of 1024 threads (the M2 Pro drops a dispatch above its
++#: pipeline limit with no error). The partition is fixed by n_rows alone.
++comptime CD_GRAM_BLOCKS = CD_FAST_GRAM and is_defined["MOJOLEARN_CD_GRAM_BLOCKS"]()
++comptime CD_GB_ROWS = 1024
++comptime CD_GB_TPB = 256
++
++
++def cd_gram_blocks_kernel(
++    x: MutPointer[Float32, MutAnyOrigin],
++    y: MutPointer[Float32, MutAnyOrigin],
++    part: MutPointer[Float32, MutAnyOrigin],
++    p_in: Int32,
++    n_in: Int32,
++):
++    """Block k's float32 partial of every upper-triangle cell (a, b), b >= a,
++    row by row, of [X ; y]^T [X ; y] over rows [k * CD_GB_ROWS, ...)."""
++    var p = Int(p_in)
++    var n = Int(n_in)
++    var p1 = p + 1
++    var cells = p1 * (p1 + 1) // 2
++    var blk = Int(block_idx.x)
++    var r0 = blk * CD_GB_ROWS
++    var r1 = r0 + CD_GB_ROWS
++    if r1 > n:
++        r1 = n
++    var c = Int(thread_idx.x)
++    while c < cells:
++        var a = 0
++        var q = c
++        while q >= p1 - a:
++            q -= p1 - a
++            a += 1
++        var bb = a + q
++        var acc = Float32(0)
++        if bb < p:
++            for i in range(r0, r1):
++                acc += x[a * n + i] * x[bb * n + i]
++        elif a < p:
++            for i in range(r0, r1):
++                acc += x[a * n + i] * y[i]
++        else:
++            for i in range(r0, r1):
++                acc += y[i] * y[i]
++        part[blk * cells + c] = acc
++        c += CD_GB_TPB
+ # TOMBSTONE: MOJOLEARN_CD_GRAM_BLOCKS (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear (cd_gram_blocks_kernel, CD_GB_ROWS, CD_GB_TPB, CD_GRAM_CELLS and its branch in cd_fit_traced); code recoverable at 6e1b6c3514.
+ # Restore: git apply experiments/removed/MOJOLEARN_CD_GRAM_BLOCKS.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ 
+@@ -1487,65 +1539,95 @@ def cd_fit_traced(
+             var gsum = List[Float64](capacity=p1 * p1)
+             for _ in range(p1 * p1):
+                 gsum.append(0.0)
++            var blocks_done = False
++            comptime if CD_GRAM_BLOCKS:
++                if p1 * p1 <= CD_GRAM_CELLS:
++                    # lane/linear-apple3: the upper triangle straight from x
++                    # and the labels, CD_GB_ROWS rows a block (no staged copy)
++                    blocks_done = True
++                    var gcells = p1 * (p1 + 1) // 2
++                    var gnb = (n_rows + CD_GB_ROWS - 1) // CD_GB_ROWS
++                    var gp = ctx.enqueue_create_buffer[DType.float32](gnb * gcells)
++                    var hgp = ctx.enqueue_create_host_buffer[DType.float32](gnb * gcells)
++                    ctx.enqueue_function[cd_gram_blocks_kernel](
++                        x.unsafe_ptr(), labels.unsafe_ptr(), gp.unsafe_ptr(), Int32(p),
++                        Int32(n_rows), grid_dim=(gnb, 1, 1),
++                        block_dim=(CD_GB_TPB, 1, 1),
++                    )
++                    ctx.enqueue_copy(dst_buf=hgp, src_buf=gp)
++                    ctx.synchronize()
++                    var gc = 0
++                    for a in range(p1):
++                        for bb in range(a, p1):
++                            var acc = 0.0
++                            for k in range(gnb):
++                                acc += Float64(hgp.unsafe_ptr().unsafe_load(k * gcells + gc))
++                            gsum[a * p1 + bb] = acc
++                            gsum[bb * p1 + a] = acc
++                            gc += 1
++                    _ = gp^
++                    _ = hgp^
+             var gmu = List[Float64](capacity=p1)
+-            # lane/apple-fast-linear: the product on the grid (see
+-            # cd_grid_gram_kernel's banner); row_major also takes the
+-            # means from the chunks and centers the tiles at them
+-            var nch = (n_rows + CD_GG_CH - 1) // CD_GG_CH
+-            var nt = (p1 + CD_GG_TS - 1) // CD_GG_TS
+-            var npairs = nt * (nt + 1) // 2
+-            var rm = Int32(1) if row_major else Int32(0)
+-            var dps = ctx.enqueue_create_buffer[DType.float32](nch * p1)
+-            var dmu = ctx.enqueue_create_buffer[DType.float32](p1)
+-            var dpg = ctx.enqueue_create_buffer[DType.float32](
+-                nch * npairs * CD_GG_TS * CD_GG_TS
+-            )
+-            var dgram = ctx.enqueue_create_buffer[DType.float32](p1 * p1)
+-            var hgram = ctx.enqueue_create_host_buffer[DType.float32](p1 * p1)
+-            var hmu = ctx.enqueue_create_host_buffer[DType.float32](p1)
+-            if row_major and fit_intercept:
+-                ctx.enqueue_function[cd_grid_sums_kernel](
+-                    x.unsafe_ptr(), labels.unsafe_ptr(), dps.unsafe_ptr(),
+-                    Int32(p), Int32(n_rows), rm,
+-                    grid_dim=(nch, 1, 1), block_dim=(CD_GG_TPB, 1, 1),
++            if not blocks_done:
++                # lane/apple-fast-linear: the product on the grid (see
++                # cd_grid_gram_kernel's banner); row_major also takes the
++                # means from the chunks and centers the tiles at them
++                blocks_done = True
++                var nch = (n_rows + CD_GG_CH - 1) // CD_GG_CH
++                var nt = (p1 + CD_GG_TS - 1) // CD_GG_TS
++                var npairs = nt * (nt + 1) // 2
++                var rm = Int32(1) if row_major else Int32(0)
++                var dps = ctx.enqueue_create_buffer[DType.float32](nch * p1)
++                var dmu = ctx.enqueue_create_buffer[DType.float32](p1)
++                var dpg = ctx.enqueue_create_buffer[DType.float32](
++                    nch * npairs * CD_GG_TS * CD_GG_TS
++                )
++                var dgram = ctx.enqueue_create_buffer[DType.float32](p1 * p1)
++                var hgram = ctx.enqueue_create_host_buffer[DType.float32](p1 * p1)
++                var hmu = ctx.enqueue_create_host_buffer[DType.float32](p1)
++                if row_major and fit_intercept:
++                    ctx.enqueue_function[cd_grid_sums_kernel](
++                        x.unsafe_ptr(), labels.unsafe_ptr(), dps.unsafe_ptr(),
++                        Int32(p), Int32(n_rows), rm,
++                        grid_dim=(nch, 1, 1), block_dim=(CD_GG_TPB, 1, 1),
++                    )
++                    ctx.enqueue_function[cd_grid_means_kernel](
++                        dps.unsafe_ptr(), dmu.unsafe_ptr(), Int32(p1), Int32(nch),
++                        Int32(n_rows),
++                        grid_dim=((p1 + CD_GG_TPB - 1) // CD_GG_TPB, 1, 1),
++                        block_dim=(CD_GG_TPB, 1, 1),
++                    )
++                else:
++                    # the columns are centered already (pre_process_data),
++                    # or there is no intercept to center for
++                    ctx.enqueue_memset(dmu, Float32(0.0))
++                ctx.enqueue_function[cd_grid_gram_kernel](
++                    x.unsafe_ptr(), labels.unsafe_ptr(), dmu.unsafe_ptr(),
++                    dpg.unsafe_ptr(), Int32(p), Int32(n_rows), rm, Int32(npairs),
++                    Int32(nt),
++                    grid_dim=(nch * npairs, 1, 1), block_dim=(CD_GG_TPB, 1, 1),
+                 )
+-                ctx.enqueue_function[cd_grid_means_kernel](
+-                    dps.unsafe_ptr(), dmu.unsafe_ptr(), Int32(p1), Int32(nch),
+-                    Int32(n_rows),
+-                    grid_dim=((p1 + CD_GG_TPB - 1) // CD_GG_TPB, 1, 1),
++                ctx.enqueue_function[cd_grid_gram_red_kernel](
++                    dpg.unsafe_ptr(), dgram.unsafe_ptr(), Int32(p1), Int32(nch),
++                    Int32(npairs), Int32(nt),
++                    grid_dim=(
++                        (npairs * CD_GG_TS * CD_GG_TS + CD_GG_TPB - 1) // CD_GG_TPB, 1, 1
++                    ),
+                     block_dim=(CD_GG_TPB, 1, 1),
+                 )
+-            else:
+-                # the columns are centered already (pre_process_data),
+-                # or there is no intercept to center for
+-                ctx.enqueue_memset(dmu, Float32(0.0))
+-            ctx.enqueue_function[cd_grid_gram_kernel](
+-                x.unsafe_ptr(), labels.unsafe_ptr(), dmu.unsafe_ptr(),
+-                dpg.unsafe_ptr(), Int32(p), Int32(n_rows), rm, Int32(npairs),
+-                Int32(nt),
+-                grid_dim=(nch * npairs, 1, 1), block_dim=(CD_GG_TPB, 1, 1),
+-            )
+-            ctx.enqueue_function[cd_grid_gram_red_kernel](
+-                dpg.unsafe_ptr(), dgram.unsafe_ptr(), Int32(p1), Int32(nch),
+-                Int32(npairs), Int32(nt),
+-                grid_dim=(
+-                    (npairs * CD_GG_TS * CD_GG_TS + CD_GG_TPB - 1) // CD_GG_TPB, 1, 1
+-                ),
+-                block_dim=(CD_GG_TPB, 1, 1),
+-            )
+-            ctx.enqueue_copy(dst_buf=hgram, src_buf=dgram)
+-            ctx.enqueue_copy(dst_buf=hmu, src_buf=dmu)
+-            ctx.synchronize()
+-            for q in range(p1 * p1):
+-                gsum[q] = Float64(hgram.unsafe_ptr().unsafe_load(q))
+-            for q in range(p1):
+-                gmu.append(Float64(hmu.unsafe_ptr().unsafe_load(q)))
+-            _ = dps^
+-            _ = dmu^
+-            _ = dpg^
+-            _ = dgram^
+-            _ = hgram^
+-            _ = hmu^
++                ctx.enqueue_copy(dst_buf=hgram, src_buf=dgram)
++                ctx.enqueue_copy(dst_buf=hmu, src_buf=dmu)
++                ctx.synchronize()
++                for q in range(p1 * p1):
++                    gsum[q] = Float64(hgram.unsafe_ptr().unsafe_load(q))
++                for q in range(p1):
++                    gmu.append(Float64(hmu.unsafe_ptr().unsafe_load(q)))
++                _ = dps^
++                _ = dmu^
++                _ = dpg^
++                _ = dgram^
++                _ = hgram^
++                _ = hmu^
+             var G = List[Float64](capacity=p * p)
+             var c = List[Float64](capacity=p)
+             for a in range(p):
+diff --git a/svm/impl/fast_update_f.mojo b/svm/impl/fast_update_f.mojo
+index bc32f1cacf..de554456d8 100644
+--- a/svm/impl/fast_update_f.mojo
++++ b/svm/impl/fast_update_f.mojo
+@@ -18,14 +18,26 @@ arithmetic: the natural j order, a plain fused multiply-add.
+ from max.gpu import block_dim, block_idx, thread_idx
+ from std.math import exp
+ from std.memory import stack_allocation
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from max.gpu.memory import AddressSpace
+ from max.gpu.sync import barrier
+ 
+ comptime FUF_TPB = 256
++# AFCL-L06: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
++# Increase the staged moved-row page from 12 KiB to 16 KiB, amortizing the
++# two barriers across more kernel-row updates. At the smallest KPAD (4),
++# norms and alpha deltas add 8 KiB, keeping the total at 24 KiB (below the
++# 32 KiB Apple shared-memory floor). No working-set point or training row is
++# omitted, and the ascending update arithmetic is unchanged.
++comptime AFCL_L06 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++                    and is_defined["MOJOLEARN_AFCL_L06"]())
++comptime FUF_TILE_FLOATS = 4096 if AFCL_L06 else 3072
+ # TOMBSTONE: MOJOLEARN_AFCL_L06 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-20-linear (the 16 KiB staged page); code recoverable at 1701048c43.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L06.patch; record in docs/TOMBSTONES.md.
+-comptime FUF_TILE_FLOATS = 3072
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime FUF_MAX_K = 64
+ 
+ 
+diff --git a/svm/impl/workingset.mojo b/svm/impl/workingset.mojo
+index 2f413bf80d..ce71a63570 100644
+--- a/svm/impl/workingset.mojo
++++ b/svm/impl/workingset.mojo
+@@ -91,9 +91,11 @@ comptime FAST_WS_SORT = True
+ #: `-D MOJOLEARN_SVM_FAST_WS_SELECT_OFF` restores the host-counted gathers.
+ # TOMBSTONE: MOJOLEARN_SVM_WS1024 (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at a4bd9fe9ae.
+ # Restore: git apply experiments/removed/MOJOLEARN_SVM_WS1024.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ comptime SVM_WS_MAX = 2048 if (
+     FAST_WS_SORT and GLOBAL_NUMERIC_MODE == NUMERIC_FAST
+     and TARGET_HAS_APPLE_GPU
++    and not is_defined["MOJOLEARN_SVM_WS1024"]()
+ ) else 1024
+ """FAST on Apple: a working set of up to 2048 (the grid solve carries it
+ over eight blocks of 256, `smoblocksolve.mojo`), half
+diff --git a/x_linear/device.mojo b/x_linear/device.mojo
+index 01f15e257a..835c3e0232 100644
+--- a/x_linear/device.mojo
++++ b/x_linear/device.mojo
+@@ -1064,8 +1064,104 @@ def sgd_mb_steprows_kernel(
+     witness_end(wf, woff, nonce)
+ 
+ 
++# lane apple-fast-round2 (2026-10-07): MOJOLEARN_SGD_FAST_EPOCH_RESIDENT, a
++# FAST + Apple experiment, default off. SGDClassifier / SGDRegressor at
++# their large batch (sub-blocks of XG_TPB rows, so above MB_SMALL_BATCH) ran
++# three launches per minibatch on FAST (rows, partials, step): n / batch x 3
++# launches an epoch, each ~20 us of Metal encode + launch while the batch's
++# arithmetic is a few us across the GPU, so the launch stream is the epoch.
++# Here a minibatch is ONE launch (`sgd_mb_fast_batch_kernel`): every block
++# applies the previous batch's step from its partials (w0 -> w1, the same
++# word from every block, as SGD_IDN_MB_FUSE does), crosses `team_barrier`,
++# runs its XG_TPB rows on w1, crosses `team_barrier` again and writes the
++# partials of exactly those rows (block s = sub-block s, since sub ==
++# XG_TPB == the block's width) to the other parts buffer. The epoch's
++# launches are all enqueued with no host wait; the one sync per epoch (the
++# stop words) stays. The minibatch loop is not folded into a single launch
++# per epoch: that needs a grid-wide barrier between rows and step, and
++# Metal does not guarantee co-resident threadgroups (a spin barrier can
++# hang into the macOS long-launch abort), while one block per epoch would be
++# a serial one-block route over a runtime size. 3 launches a batch -> 1.
++# Update order: the same batches in the same order, the same helpers, the
++# same sub-block fold (sub = XG_TPB); FAST carries no bits requirement.
++comptime SGD_FAST_EPOCH_RESIDENT = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_SGD_FAST_EPOCH_RESIDENT"]()
++)
++
++
++def sgd_mb_fast_batch_kernel(
++    parts_prev: FP, parts_cur: FP, w0: FP, b0: FP, w1: FP, b1: FP, obj: FP, x: FP, ys: FP, idx: IP, swp: FP,
++    dlv: FP, lv: FP, ci: IP, cf: FP, etp: FP, start: Int32, bs_prev: Int32, bs: Int32, eta: Float32,
++    dev_eta: Int32, gate: IP, wf: IP, woff: Int32, nonce: Int32,
++):
++    """SGD_FAST_EPOCH_RESIDENT, one launch per minibatch (ocm == 0 only; the
++    host gates it). ci / cf: `_sgd_mb_chunk_kernel_body`'s. bs_prev > 0: the
++    step of the previous batch from parts_prev (w0 -> w1); then the rows
++    [start, start + bs) on the stepped weights (w1, or w0 when bs_prev == 0)
++    and this block's sub-block partials into parts_cur. bs == 0 is the step
++    alone (one block; w1 may equal w0, each thread owning its words)."""
++    if ldi(gate, 0) != 0:
++        witness_end(wf, woff, nonce)
++        return
++    var dd = ldi(ci, 2)
++    var loss = ldi(ci, 3)
++    var has_sw = ldi(ci, 4) != 0
++    var has_cw = ldi(ci, 5) != 0
++    var lr = ldi(ci, 6)
++    var nsub = ldi(ci, 7)
++    var penalty = ldi(ci, 8)
++    var fi = ldi(ci, 9) != 0
++    var need_obj = ldi(ci, 10) != 0
++    var one_class = ldi(ci, 11) != 0
++    var bsum = ldi(ci, 12) != 0
++    var sub = ldi(ci, 13)
++    var dblk = ldi(ci, 14)
++    var eps = ld(cf, 0)
++    var wpos = ld(cf, 1)
++    var wneg = ld(cf, 2)
++    var eta0 = ld(cf, 3)
++    var alpha = ld(cf, 5)
++    var l1r = ld(cf, 6)
++    var e = ld(etp, 0) if dev_eta != 0 else eta
++    var tid = Int(thread_idx.x)
++    var nt = Int(block_dim.x)
++    var bp = Int(bs_prev)
++    var wr = w0
++    var br = b0
++    if bp > 0:
++        var subs = mb_subs(bp, sub)
++        for j in range(tid, dd + 2, nt):
++            var g = Float32(0)
++            for s in range(subs):
++                g = fa(g, ld(parts_prev, j * nsub + s))
++            if j < dd:
++                st(w1, j, mb_step(ld(w0, j), g, bp, e, alpha, l1r, penalty, bsum))
++            elif j == dd:
++                if fi:
++                    st(b1, 0, mb_bias_step(ld(b0, 0), g, bp, e, alpha, one_class, bsum))
++                else:
++                    st(b1, 0, ld(b0, 0))
++            elif need_obj and Int(block_idx.x) == 0:
++                st(obj, 0, fa(ld(obj, 0), g))
++        wr = w1
++        br = b1
++    team_barrier()
++    var r = Int(block_idx.x) * nt + tid
++    if r < Int(bs):
++        var i = Int(idx.unsafe_load(Int(start) + r))
++        var o = mb_row(x, ys, i, dd, wr, 0, ld(br, 0), loss, eps, swp, has_sw, wpos, wneg, has_cw, lr, eta0, dblk)
++        st(dlv, r, o[0])
++        st(lv, r, o[1])
++    team_barrier()
++    if Int(bs) > 0:
++        var sb = Int(block_idx.x)
++        for j in range(tid, dd + 2, nt):
++            st(parts_cur, j * nsub + sb, mb_part(x, dd, idx, Int(start), dlv, lv, j, sb, Int(bs), sub))
++    witness_end(wf, woff, nonce)
+ # TOMBSTONE: MOJOLEARN_SGD_FAST_EPOCH_RESIDENT (unmeasured Apple FAST opt-in arm, EXP:1596 OPEN) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 639da56218.
+ # Restore: git apply experiments/removed/MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ 
+ # lane/idn-sgd-multiblock: the fit's finiteness check on the device
+@@ -1728,6 +1824,7 @@ def _sgd_mb_ovr_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[
+ # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_LOOP_CHECK_EVERY.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+ 
+ #: The minibatch epoch's arms (`_SgdMbEpochs.arm`).
++comptime SGD_ARM_FAST_RESIDENT = 0
+ comptime SGD_ARM_CHUNK = 1
+ comptime SGD_ARM_FUSE = 2
+ comptime SGD_ARM_THREE = 3
+@@ -1783,6 +1880,8 @@ struct _SgdMbEpochs(LoopStep, Movable):
+     var ddl: DeviceBuffer[DType.float32]
+     var dlv: DeviceBuffer[DType.float32]
+     var dparts: DeviceBuffer[DType.float32]
++    # SGD_FAST_EPOCH_RESIDENT only: the second partials buffer; None on every other path (no allocation)
++    var dparts2: Optional[DeviceBuffer[DType.float32]]
+     var dw: DeviceBuffer[DType.float32]
+     var dbias: DeviceBuffer[DType.float32]
+     var dobj: DeviceBuffer[DType.float32]
+@@ -1882,6 +1981,12 @@ struct _SgdMbEpochs(LoopStep, Movable):
+         self.ddl = ctx.enqueue_create_buffer[DType.float32](batch)
+         self.dlv = ctx.enqueue_create_buffer[DType.float32](batch)
+         self.dparts = ctx.enqueue_create_buffer[DType.float32]((d + 2) * nsub)
++        # SGD_FAST_EPOCH_RESIDENT: the second partials buffer, created only for that arm (the default path
++        # allocates nothing for it; it used to create a one-word buffer per fit here)
++        self.dparts2 = None
++        comptime if SGD_FAST_EPOCH_RESIDENT:
++            if ocm == 0 and sub == XG_TPB:
++                self.dparts2 = ctx.enqueue_create_buffer[DType.float32]((d + 2) * nsub)
+         self.dw = ctx.enqueue_create_buffer[DType.float32](max(d, 1))
+         # the intercept as (hi, lo): the one-class float-float (SGD_OC_MB_IMPLICIT;
+         # the low word stays 0 and unread with ocm 0)
+@@ -1961,7 +2066,9 @@ struct _SgdMbEpochs(LoopStep, Movable):
+         self.dev_eta = 0 if (lr == LR_PA1 or lr == LR_PA2 or lr == LR_OPTIMAL or lr == LR_INVSCALING) else 1
+         self.need_obj = tol > Float32(-3.0e38)
+         var arm = SGD_ARM_THREE
+-        if batch <= XG_TPB and d + 2 <= XG_TPB:
++        if SGD_FAST_EPOCH_RESIDENT and ocm == 0 and sub == XG_TPB:
++            arm = SGD_ARM_FAST_RESIDENT
++        elif batch <= XG_TPB and d + 2 <= XG_TPB:
+             # TOMBSTONE: lane fg-linear S1 (MOJOLEARN_IDN_SGD_EPOCH_KERNEL, large batches through this chunk kernel)
+             # deleted 2026-10-09 (lane postmerge-act-2): noise, sgd-clf istella NV 0.99x / AMD 1.00x, taxi 1.00x / 1.00x
+             # (nv n0606->n0615, amd a1065->a1074), accuracy SAME, same digests; code recoverable at main 5c137b55e.
+@@ -2019,6 +2126,8 @@ struct _SgdMbEpochs(LoopStep, Movable):
+         enqueued past the stop: each returns at once)."""
+         var nb = (self.n + self.batch - 1) // max(self.batch, 1)
+         var tail = 3 + (1 if self.do_shuffle else 0)
++        if self.arm == SGD_ARM_FAST_RESIDENT:
++            return nb + 1 + tail
+         if self.arm == SGD_ARM_CHUNK:
+             return (nb + self.chunk - 1) // max(self.chunk, 1) + tail
+         var per = 2 + (1 if self.ocm == 2 else 0)
+@@ -2102,7 +2211,63 @@ struct _SgdMbEpochs(LoopStep, Movable):
+             var etp = FP(unsafe_from_address=Int(self.dstt.unsafe_ptr())) + 4 * par + 2
+             self.dobj.enqueue_fill(Float32(0))
+             var start = 0
+-            if self.arm == SGD_ARM_CHUNK:
++            if self.arm == SGD_ARM_FAST_RESIDENT:
++                # one launch per minibatch (sgd_mb_fast_batch_kernel's
++                # comment); weights ping-pong dw/dbias <-> dw2/dbias2,
++                # partials dparts <-> dparts2. cur 0: weights in dw.
++                var cur = 0
++                var bs_prev = 0
++                var et_prev = eta0
++                var pp = 0
++                var wa = Int(self.dw.unsafe_ptr())
++                var wb = Int(self.dw2.unsafe_ptr())
++                var ba = Int(self.dbias.unsafe_ptr())
++                var bb = Int(self.dbias2.unsafe_ptr())
++                var pa = Int(self.dparts.unsafe_ptr())
++                var pb = Int(self.dparts2.value().unsafe_ptr())
++                while start < n:  # driver-loop: over the epoch's minibatches, one launch each
++                    var bs = min(batch, n - start)
++                    var et = mb_eta(lr, eta0, eta0, alpha, power_t, self.opt_init, t)
++                    var stepped = bs_prev > 0
++                    cx.enqueue_function[sgd_mb_fast_batch_kernel](
++                        FP(unsafe_from_address=pb if pp == 0 else pa),
++                        FP(unsafe_from_address=pa if pp == 0 else pb),
++                        FP(unsafe_from_address=wa if cur == 0 else wb),
++                        FP(unsafe_from_address=ba if cur == 0 else bb),
++                        FP(unsafe_from_address=wb if cur == 0 else wa),
++                        FP(unsafe_from_address=bb if cur == 0 else ba),
++                        self.dobj.unsafe_ptr(), self.dx.unsafe_ptr(), self.dys.unsafe_ptr(), self.didx.unsafe_ptr(),
++                        self.dsw.unsafe_ptr(), self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(), self.dci.unsafe_ptr(),
++                        self.dcf.unsafe_ptr(), etp,
++                        Int32(start), Int32(bs_prev), Int32(bs), et_prev, Int32(self.dev_eta),
++                        gate, self.wit.p(), Int32(wo), nonce, grid_dim=_xg_blocks(bs), block_dim=XG_TPB,
++                    )
++                    wo += _xg_blocks(bs)
++                    if stepped:
++                        cur = 1 - cur
++                    # this batch's partials went to the buffer pp names
++                    pp = 1 - pp
++                    bs_prev = bs
++                    et_prev = et
++                    t += bs if bsum else 1
++                    start += bs
++                if bs_prev > 0:
++                    # the last batch's step into dw / dbias (in place
++                    # when cur == 0: one block, a thread per word)
++                    cx.enqueue_function[sgd_mb_fast_batch_kernel](
++                        FP(unsafe_from_address=pb if pp == 0 else pa),
++                        FP(unsafe_from_address=pa if pp == 0 else pb),
++                        FP(unsafe_from_address=wa if cur == 0 else wb),
++                        FP(unsafe_from_address=ba if cur == 0 else bb),
++                        FP(unsafe_from_address=wa), FP(unsafe_from_address=ba),
++                        self.dobj.unsafe_ptr(), self.dx.unsafe_ptr(), self.dys.unsafe_ptr(), self.didx.unsafe_ptr(),
++                        self.dsw.unsafe_ptr(), self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(), self.dci.unsafe_ptr(),
++                        self.dcf.unsafe_ptr(), etp,
++                        Int32(start), Int32(bs_prev), Int32(0), et_prev, Int32(self.dev_eta),
++                        gate, self.wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=XG_TPB,
++                    )
++                    wo += 1
++            elif self.arm == SGD_ARM_CHUNK:
+                 # the PA rows' norms are the fit's (`_sgd_rowsq_once`), not
+                 # recomputed an epoch
+                 while start < n:  # driver-loop: over the epoch's chunks of `chunk` minibatches, one launch each
+diff --git a/x_linear/ops.mojo b/x_linear/ops.mojo
+index 01f7985926..70cd5a347f 100644
+--- a/x_linear/ops.mojo
++++ b/x_linear/ops.mojo
+@@ -99,9 +99,19 @@ def fd(a: Float32, b: Float32) -> Float32:
+ 
+ @always_inline
+ def xmad(a: Float32, b: Float32, c: Float32) -> Float32:
+-    """`identical_mul_add`."""
++    """`identical_mul_add`, except FAST in code compiled FOR an Apple GPU
++    with `-D MOJOLEARN_X_LINEAR_FAST_FMA=1` (lane/linear-apple3, WIP,
++    opt-in): ONE fused multiply-add instead of FAST's product and sum. A GPU
++    thread pays per instruction, and the fits' chains are one multiply-add
++    per term. FAST words change (one rounding per term, IDENTICAL's);
++    IDENTICAL takes the first branch of `identical_mul_add` as before."""
++    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and is_apple_gpu() and is_defined["MOJOLEARN_X_LINEAR_FAST_FMA"]():
++        from std.math import fma
++
++        return fma(a, b, c)
+     # TOMBSTONE: MOJOLEARN_X_LINEAR_FAST_FMA (unmeasured Apple FAST opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at f19d6bd79f.
+     # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_FAST_FMA.patch; record in docs/TOMBSTONES.md.
++    # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+     return identical_mul_add(a, b, c)
+ 
+ 

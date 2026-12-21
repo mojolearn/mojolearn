@@ -1279,6 +1279,8 @@ count. "The library's public functions" means the C functions the library export
 
 **The restore patches live OUTSIDE the repo (Andrew, 2026-11-25: "if experiments are done and tombstoned we can remove them ... move experiments removed out of the repo, leave on drive"): `~/mojolearn-evidence/experiments-removed/<DEFINE>.patch`, with a copy in R2, never in the tree. A done, tombstoned experiment leaves nothing in the repo but its tombstones and its `EXPERIMENTS.md` row; its code is recoverable at the sha the tombstone names. The same holds for run output and finished-campaign material: it is deleted from the tree (git history keeps it); only measurements are kept, in `~/mojolearn-evidence/` and R2. A decided A/B whose losing arm (or superseded old path) is still in the code is an owed deletion: the deletion carries the four tombstone parts below.**
 
+**Since 2026-12-21 (Andrew: the store must be IN THE REPO) the restore patches are in the repository under `experiments/removed/`, which replaces the outside location above and in part 3 below; a patch regenerated with git after its original bytes were lost is recorded in `experiments/tombstones/regenerated_patches.tsv`.**
+
 **Experiment cards, A/B notes and finished plans live OUTSIDE the repo too (Andrew, 2026-11-25: "move the cards and
 finished plans to the evidence store like the restore patches, and keep only EXPERIMENTS.md and TOMBSTONES.md").**
 A card, A/B note, measurement note or finished plan that no code and no rule file names is kept under

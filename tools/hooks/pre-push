@@ -24,7 +24,8 @@
 #
 # The tombstone fence (2026-10-28): tools/tests/test_tombstones_preserved.py --tree, when the
 # pushed tree has it, refuses a push whose docs/TOMBSTONES.md index row, section, restore patch (listed in
-# experiments/tombstones/removed_patches.tsv; the files live in ~/mojolearn-evidence/experiments-removed/) or inline TOMBSTONE marker is missing, or that removes or rewrites any of
+# experiments/tombstones/removed_patches.tsv; since 2026-12-21 the files are in experiments/removed/ of the pushed tree,
+# each matching its removed_patches.tsv row or its experiments/tombstones/regenerated_patches.tsv row) or inline TOMBSTONE marker is missing, or that removes or rewrites any of
 # them against the merge-base with main (the record is permanent, Andrew 2026-10-28). Both modes
 # judge against the merge-base; removing the test file itself is refused too.
 #

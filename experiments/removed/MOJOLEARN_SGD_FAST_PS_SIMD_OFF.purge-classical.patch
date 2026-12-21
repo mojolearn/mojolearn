@@ -1,0 +1,385 @@
+diff --git a/arima/impl/fast_order_search.mojo b/arima/impl/fast_order_search.mojo
+index a77d436f4c..3ea8fa61fb 100644
+--- a/arima/impl/fast_order_search.mojo
++++ b/arima/impl/fast_order_search.mojo
+@@ -48,6 +48,7 @@ vendor, and the host column takes the same formula
+ from core.classical_fast_nvamd import CF_ARIMA_FAST_SEARCH_REUSE
+ from std.math import inf, isfinite
+ from max.gpu import block_dim, block_idx, thread_idx
++from std.sys.compile import is_defined
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from max.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
+ from core.neural_context import process_ctx
+@@ -97,7 +98,7 @@ comptime ORDER_TPB = 128
+ # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_GROUPS_CONCURRENT.patch; record in docs/TOMBSTONES.md.
+ 
+ #: MOJOLEARN_ARIMA_FAST_SEARCH_REUSE (FAST+Apple via ARIMA_ORDER_BATCH; the
+-#: default since verdicts batch 6). The search already runs every candidate order to
++#: default since verdicts batch 6, rollback -D MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF). The search already runs every candidate order to
+ #: the fit's own optimizer (same estimate_x0 start, same per-series device
+ #: L-BFGS, same h, same scale); AutoARIMA.fit then refitted every chosen
+ #: order from scratch, the same work again. With this switch the search also
+@@ -116,7 +117,7 @@ comptime ORDER_TPB = 128
+ #: The bundle with GROUPS/D_CONCURRENT (rab16-arimaall, both deleted) was slower than this
+ #: alone, so only this one is on.
+ #: PROMOTED 2026-11-15 (lane/expdel2-47-promote, plan EXPERIMENT_DELETIONS_V2_2026-11-15 (git history) "PROMOTE"):
+-#: the default on its measured column only, FAST + Apple GPU.
++#: the default on its measured column only, FAST + Apple GPU; rollback -D MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.
+ #: A/B rab16-arimareuse (M3 Ultra, afc_ab_def, full board size, 1 run per arm, 2026-10-05; EXPERIMENTS.md
+ #: ARIMA_FAST_SEARCH_REUSE row, KEEP): autoarima synthetic 18229.7 -> 13688.1 ms (0.751x), taxi-hourly
+ #: 16386.5 -> 9872.2 ms (0.602x), forecast_rmse identical. Apple only, NVIDIA/AMD never measured (FAST is Apple
+@@ -124,11 +125,9 @@ comptime ORDER_TPB = 128
+ #: IDENTICAL bit changes. The old positive define is refused in core/experiment_guards_series.mojo.
+ # lane fast-2-classical (2026-12-02): `or CF_ARIMA_FAST_SEARCH_REUSE` opens this Apple-measured route on the NVIDIA and AMD fast set
+ # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+-# TOMBSTONE: MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF (old path beside the measured FAST + Apple default, A/B
+-# rab16-arimareuse KEEP) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.patch; record in docs/TOMBSTONES.md.
+ comptime ARIMA_FAST_SEARCH_REUSE = (
+     ARIMA_ORDER_BATCH and GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and not is_defined["MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF"]()
+ ) or CF_ARIMA_FAST_SEARCH_REUSE
+ 
+ 
+diff --git a/checks/native_tests/nan_canon.mojo b/checks/native_tests/nan_canon.mojo
+index 7be34d9329..3f718e7cd6 100644
+--- a/checks/native_tests/nan_canon.mojo
++++ b/checks/native_tests/nan_canon.mojo
+@@ -34,8 +34,8 @@ compares inside each case run across the cores.
+ 
+     pixi run check-native-cpu nan_canon
+     pixi run check-native-gpu nan_canon
+-and both again from a `fast` build (the arm-off clauses: NAN_CANON_ON is
+-`identical` only since its _OFF define was deleted 2026-12-03).
++and both again from a build with -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF
++(the arm-off clauses; `pixi run check-nan-canon-off-cpu` / `-gpu`).
+ """
+ from std.testing import TestSuite
+ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
+diff --git a/core/nan_canon.mojo b/core/nan_canon.mojo
+index 82e92e0628..32ef73948e 100644
+--- a/core/nan_canon.mojo
++++ b/core/nan_canon.mojo
+@@ -39,10 +39,11 @@ canonicalize: a door whose buffer holds float32 results asks for it
+ (`download_f32_into_canon`, or `nan_canon_f32` after its own copy), and a
+ door that moves words keeps the plain copy.
+ 
+-Outside `identical` every entry here compiles to nothing at its call sites
+-(`comptime if NAN_CANON_ON`).
++Under `-D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF` every entry here compiles to
++nothing at its call sites (`comptime if NAN_CANON_ON`).
+ """
+ from std.memory import bitcast
++from std.sys import is_defined
+ 
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+ from core.host_parallel import host_parallelize
+@@ -65,17 +66,17 @@ comptime NAN_CANON_BITS: UInt32 = 0x7FC00000
+ # passes (lane fx-nan-canon read the decode rows as returning tokens through no canon door) and drop the pass there
+ # if its buffer cannot hold a computed NaN. BITS CHANGE on every column together, only in results that hold a NaN:
+ # NVIDIA 0x7fffffff, AMD and x86 host 0xffc00000 -> 0x7fc00000.
+-# TOMBSTONE: MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF (old path beside the 2026-11-20 default, EXP:4733 KEPT; kept until
+-# the release's one verification recorded the columns, which 0.9.1 did) deleted 2026-12-03 by lane/purge-classical;
+-# code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.patch; record in docs/TOMBSTONES.md.
++# -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF returns the vendor's word (kept until the release's one verification
++# has recorded the columns; then an owed deletion).
+ # OWED, doors that still return the vendor's NaN word (lane fx-nan-canon's list, each needs its buffer confirmed to
+ # hold floats): the dequantize and widening doors gemm/host/linalg_native.mojo (a passed-through input NaN); qr /
+ # svdvals / eigen (decomposition/linalg_door_impl.mojo); estimator outputs that leave through a raw
+ # `enqueue_copy(dst_ptr=...)` or a private `download_f32` (kernel_methods, mixture, gaussian_process, cholesky,
+ # x_cnn, x_ann distances, resample statistics, embedding); the cross-entropy gradient training/estimator.mojo;
+ # state exports through plain `download_f32_into` (byte-LM state and gradients).
+-comptime NAN_CANON_ON = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++comptime NAN_CANON_ON = (
++    not is_defined["MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF"]() and GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++)
+ 
+ 
+ @always_inline
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+index dda0c6d948..0867d004fa 100644
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -3196,9 +3196,13 @@ def _mfma_run(
+     # 2026-10-05 one-page screen: NVIDIA B/A 1.013586 (slower), AMD
+     # 0.991303 (single-sample near-neutral); not a combined timing win.
+     # Exact cases retained in experiments/identical_speed/results/20261005/.
+-    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.patch; record in docs/TOMBSTONES.md.
+-    comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
++    # EXPERIMENT: default OFF; enable only with MOJOLEARN_GEMM_ONE_PAGE.
++    # NEVER TESTED by this campaign: combinations with the other experiments.
++    # NOT PERFORMANCE-QUALIFIED: the recorded checks do not enable this flag.
++    # Individual-arm history is retained above. See the light-identity record
++    # beside GEMM_KSPLIT_SLACK for the tested cases and remaining limits.
++    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
++    comptime PAGES = 1 if is_defined["MOJOLEARN_GEMM_ONE_PAGE"]() else lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
+     var part = contract_partition(k)
+     var leaf = part[0]
+     var p_count = part[1]
+@@ -3323,9 +3327,8 @@ def _mfma_run_ws(
+     comptime KS = 16
+     comptime SSTRIDE = KS + TUNED_VECLEN
+     comptime PAGE_BYTES = (128 + 128) * SSTRIDE * 4
+-    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.patch; record in docs/TOMBSTONES.md.
+-    comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
++    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
++    comptime PAGES = 1 if is_defined["MOJOLEARN_GEMM_ONE_PAGE"]() else lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
+     var part = contract_partition(k)
+     if group_leaves > 0 and part[1] > 1:
+         var rg = _ksplit_resolve_leaves(group_leaves, part[1])
+@@ -5602,9 +5605,8 @@ def _launch_tuned[
+     comptime PAGE_BYTES = (BM + BN) * SSTRIDE * 4
+     # lane/amd-step-time trial arm: one page (half the LDS, so more blocks can
+     # be resident per CU); scheduling only.
+-    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.patch; record in docs/TOMBSTONES.md.
+-    comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
++    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
++    comptime PAGES = 1 if is_defined["MOJOLEARN_GEMM_ONE_PAGE"]() else lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
+     comptime kern = identical_gemm_tuned_kernel[RPT, CPT, TC, KS, FS, PAGES]
+     var g = _tile_grid(m, n, BM, BN, two_d)
+     step_count_launch()
+@@ -9213,9 +9215,8 @@ def _kpack_launch[
+     # DEVIATION 2700: the kernel's page is `TR` A line groups of `KS RPT + PAD`
+     # words and `TC` B line groups of `KS CPT + PAD` (PAD 0 is 2599's page).
+     comptime PAGE_BYTES = (BM * KS + TR * PAD + BN * KS + TC * PAD) * 4
+-    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.patch; record in docs/TOMBSTONES.md.
+-    comptime PAGES = 1 if NI06_ONE_PAGE else lib_smem_pages_for[
++    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
++    comptime PAGES = 1 if (NI06_ONE_PAGE or is_defined["MOJOLEARN_GEMM_ONE_PAGE"]()) else lib_smem_pages_for[
+         TARGET_COLUMN, PAGE_BYTES + GEMM_KPACK_PAGE_GUARD_BYTES
+     ]()
+     comptime assert lib_smem_page_fits_for[TARGET_COLUMN, PAGE_BYTES](), (
+diff --git a/gemm/host_transport.mojo b/gemm/host_transport.mojo
+index ee81d6ca1a..1204253b4f 100644
+--- a/gemm/host_transport.mojo
++++ b/gemm/host_transport.mojo
+@@ -220,7 +220,7 @@ def gemm_up_u16(ctx: DeviceContext, lease: GemmHostLease, mut dst: DeviceBuffer[
+ def _down_canon(dst: F32P, n: Int):
+     """The NaN words of a downloaded GEMM result `dst[0, n)` made the one
+     canonical word (core/nan_canon.mojo), across the host's cores. Compiles
+-    to nothing outside `identical`."""
++    to nothing under -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF."""
+     comptime if NAN_CANON_ON:
+         _ = nan_canon_f32(dst, n)
+ 
+diff --git a/gemm/neural_dispatch.mojo b/gemm/neural_dispatch.mojo
+index cb7946cbc7..5873bc3976 100644
+--- a/gemm/neural_dispatch.mojo
++++ b/gemm/neural_dispatch.mojo
+@@ -35,6 +35,7 @@ from gemm.fast_matrix_units import (
+ # lane/fx-verdicts6; code recoverable at 06d1e8ff34.
+ # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_BF16_UNITS.patch
+ # lane fx-gemm-seq-packed (2026-11-18): the names `identical_gemm_leaf_ptr_into` below reads; nothing else uses them here.
++from std.sys.compile import is_defined
+ from checks.numerics import GLOBAL_NUMERIC_MODE,NUMERIC_IDENTICAL
+ from checks.kernel_matrix import COLUMN_AMD,lib_smem_pages_for,lib_smem_page_fits_for
+ from gemm.checks.gemm_identical import (
+@@ -266,9 +267,7 @@ def identical_gemm_leaf_ptr_into[RPT: Int,FS: Int](
+     comptime BN = GEMM_KPACK_CPT * TUNED_TC
+     # `_kpack_launch`'s page: TR A line groups of `KS RPT + PAD` words and TC B line groups of `KS CPT + PAD`.
+     comptime PAGE_BYTES = (BM * GEMM_KPACK_KS + TR * GEMM_KPACK_PAD + BN * GEMM_KPACK_KS + TUNED_TC * GEMM_KPACK_PAD) * 4
+-    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser, gemm/checks/gemm_identical.mojo) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.patch; record in docs/TOMBSTONES.md.
+-    comptime PAGES = 1 if NI06_ONE_PAGE else lib_smem_pages_for[
++    comptime PAGES = 1 if (NI06_ONE_PAGE or is_defined["MOJOLEARN_GEMM_ONE_PAGE"]()) else lib_smem_pages_for[
+         TARGET_COLUMN, PAGE_BYTES + GEMM_KPACK_PAGE_GUARD_BYTES
+     ]()
+     comptime assert lib_smem_page_fits_for[TARGET_COLUMN, PAGE_BYTES](), (
+diff --git a/kde/impl/neighbors/kernel_density.mojo b/kde/impl/neighbors/kernel_density.mojo
+index b31993a383..22e2b3c873 100644
+--- a/kde/impl/neighbors/kernel_density.mojo
++++ b/kde/impl/neighbors/kernel_density.mojo
+@@ -111,6 +111,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
+ # Restore: git apply experiments/removed/MOJOLEARN_KDE_DIRECT_DISTANCE.expdel2-19-kernel.patch; record in docs/TOMBSTONES.md.
+ from max.gpu import block_dim, block_idx, thread_idx
+ from std.memory import stack_allocation
++from std.sys.compile import is_defined
+ 
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from kde.impl.chunk_workspace import KdeChunkWorkspace
+@@ -2687,7 +2688,7 @@ def kde_score_samples_fused_identical(
+ # keeps its accumulators in thread-private memory. istella FAST 1,539 ms
+ # against IDENTICAL 181 ms (M3 Ultra, board 0834).
+ #
+-# Here (FAST + Apple only, the default at every d): a block of
++# Here, under `-D MOJOLEARN_KDE_DIMTILE` (FAST + Apple only): a block of
+ # KDE2_TPB threads owns KDE2_QT queries x KDE2_TT_ROWS train rows per step,
+ # each thread KDE2_QM x KDE2_TM cells in registers (the GEMM shape); both
+ # tiles are staged KDE2_FT features at a time, feature-major with a one-word
+@@ -2719,9 +2720,8 @@ comptime _KDE2_FAST_APPLE = (
+ # TOMBSTONE: MOJOLEARN_KDE_SAMPLE_FUSED (DROP) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
+ # Tried: the resident kde score enqueued with its download behind it and ONE drain per call (kde2_score_samples_fast_apple_to_host); taxi +354% (old base), no istella gain over DIMTILE.
+ # Restore: git apply experiments/removed/MOJOLEARN_KDE_SAMPLE_FUSED.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_KDE_DIMTILE (force-on define, EXP:344 DROP; a no-op since the tile pass became the FAST + Apple
+-# default at every d, 2026-10-04) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_DIMTILE.patch; record in docs/TOMBSTONES.md.
++#: KDE2_DIMTILE_ANY_D: the explicit defines take the tile pass at every d.
++comptime KDE2_DIMTILE_ANY_D = _KDE2_FAST_APPLE and is_defined["MOJOLEARN_KDE_DIMTILE"]()
+ #: FAST + Apple DEFAULT since lane/apple-fast-batchv (2026-10-03) for
+ #: every n_features since 2026-10-04: M3 A/B vs main batchv-kde-dimtile-istella3
+ #: kde istella (d = 220) 137.2 -> 69.2 ms, mean_log_likelihood -222.27058 both;
+@@ -2729,7 +2729,7 @@ comptime _KDE2_FAST_APPLE = (
+ #: (tools/batchv_quality.sh, M2): score_samples within 9e-8 of the output scale.
+ # TOMBSTONE: MOJOLEARN_KDE_DIMTILE_OFF (old path, EXP:343 DROP; the FAST + Apple tile pass is the default) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 82d4e4de40.
+ # Restore: git apply experiments/removed/MOJOLEARN_KDE_DIMTILE_OFF.patch; record in docs/TOMBSTONES.md.
+-comptime KDE2_DIMTILE = _KDE2_FAST_APPLE
++comptime KDE2_DIMTILE = KDE2_DIMTILE_ANY_D or _KDE2_FAST_APPLE
+ # TOMBSTONE: MOJOLEARN_LEGACY_NARROW_KDE_DIMTILE (old benchmark-tuned n_features > 32 gate, no A/B recorded) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 531563873b.
+ # Restore: git apply experiments/removed/MOJOLEARN_LEGACY_NARROW_KDE_DIMTILE.patch; record in docs/TOMBSTONES.md.
+ 
+@@ -4234,8 +4234,8 @@ def kde_score_samples_device(
+         return
+     # DEVIATION 2490: FAST with no trace recording takes the fused pass.
+     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST:
+-        # lane/apple-fast-kde2: FAST + Apple takes the 2D tile pass (any d);
+-        # every other build skips this block.
++        # lane/apple-fast-kde2: FAST + Apple + -D MOJOLEARN_KDE_DIMTILE takes
++        # the 2D tile pass (any d); every other build skips this block.
+         comptime if KDE2_DIMTILE:
+             if (not staged_only) and not trace.enabled:
+                 kde2_score_samples_fast_apple(
+diff --git a/kde/resident_fit.mojo b/kde/resident_fit.mojo
+index b76ecd47d4..1a2dbdf97d 100644
+--- a/kde/resident_fit.mojo
++++ b/kde/resident_fit.mojo
+@@ -31,6 +31,7 @@ cpu host route). The context and the buffers are destroyed in DEVIATION
+ """
+ from core.classical_fast_nvamd import CF_KDE_FAST_DIRECT_PREP
+ from core.resident_upload_count import RUC_KDE, resident_upload_note
++from std.sys.compile import is_defined
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from checks.numerics import NUMERIC_FAST
+ 
+@@ -198,8 +199,7 @@ def kde_device_row_rules(ctx: DeviceContext, mut rows: DeviceBuffer[DType.float3
+ # Immutable snapshots independently measured faster (cold0.7578/0.9473/0.6224,
+ # repeated0.4999/0.9233/0.7824) but remain OFF: ownership semantics change and
+ # combination with direct preparation is unmeasured; one sample limits inference.
+-# MOJOLEARN_KDE_FAST_IMMUTABLE_FIT: its one reader went 2026-11-15 (kde/kde_native_device.mojo TOMBSTONE); the comptime
+-# nothing read was deleted 2026-12-03 by lane/purge-classical (recoverable at c5085ac112).
++comptime KDE_FAST_IMMUTABLE_FIT = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_KDE_FAST_IMMUTABLE_FIT"]()
+ # TOMBSTONE: MOJOLEARN_KDE_FAST_DIRECT_PREP_OFF (old path beside the measured FAST + Apple default (F18)) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 9b758c74c1.
+ # Restore: git apply experiments/removed/MOJOLEARN_KDE_FAST_DIRECT_PREP_OFF.patch; record in docs/TOMBSTONES.md.
+ # lane fast-2-classical (2026-12-02): `or CF_KDE_FAST_DIRECT_PREP` opens this Apple-measured route on the NVIDIA and AMD fast set
+diff --git a/mixture/chol_order.mojo b/mixture/chol_order.mojo
+index 9ddbce0ac1..4ea975f415 100644
+--- a/mixture/chol_order.mojo
++++ b/mixture/chol_order.mojo
+@@ -39,9 +39,13 @@ log determinant's fold both ordered their terms differently): bits move in
+ this version, on all four columns together. The unblocked factor with a
+ fused multiply-add per term is at least as accurate as the blocked one.
+ 
+-The device driver and the host columns read this same constant.
++`-D MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF=1` restores the per-component chain on
++the device AND in the host columns (they read this same constant). The
++define must reach the host-column build as well as the device build.
+ """
+ 
++from std.sys.compile import is_defined
++
+ from checks.numerics import (
+     GLOBAL_NUMERIC_MODE,
+     NUMERIC_IDENTICAL,
+@@ -77,10 +81,10 @@ comptime GMM_IDN_CHOL_MAX_D = GMM_IDN_CHOL_TPB
+ # TOMBSTONE: MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF (old path, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at fe73c6b687.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.patch; record in docs/TOMBSTONES.md.
+ # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
+-# TOMBSTONE: MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF (old path; its rollback A/B I21 above is a LOSS on NVIDIA and AMD, OFF/ON
+-# 1.34-2.24) deleted again 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.patch; record in docs/TOMBSTONES.md.
+-comptime IDN_GMM_FUSED_CHOL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++comptime IDN_GMM_FUSED_CHOL = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++    and not is_defined["MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF"]()
++)
+ # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED) folded here 2026-11-15 by lane/expdel2-12-cluster; code recoverable at f81bc0a348.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
+ 
+diff --git a/pixi.toml b/pixi.toml
+index 75776cce3e..51115c3dca 100644
+--- a/pixi.toml
++++ b/pixi.toml
+@@ -46,6 +46,8 @@ check-native-cpu = "bash tools/ops/native_testsuite.sh one cpu"
+ check-native-gpu = "bash tools/ops/native_testsuite.sh one gpu"
+ # The checks that decide an opt-in arm, built with the arm's define (lane fx-missing-checks,
+ # 2026-11-19). Each is the default build's check file: the host words, the oracle and the device follow the define.
++check-nan-canon-off-cpu = "bash tools/ops/native_testsuite.sh one cpu -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF=1 nan_canon"
++check-nan-canon-off-gpu = "bash tools/ops/native_testsuite.sh one gpu -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF=1 nan_canon"
+ # Lane tmig-lm-1 (2026-11-14): byte LM and embedding tests moved from Python.
+ # Queued split-GEMM workspace growth/reuse, oracle bits and no-wait budget.
+ check-gemm-workspace = "mojo run -j 2 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_STEP_PHASE_TIMERS=1 -I . gemm/checks/gemm_workspace_check.mojo"
+diff --git a/x_decomp/s_linalg_fast.mojo b/x_decomp/s_linalg_fast.mojo
+index 11d57b90a0..9e50eb474b 100644
+--- a/x_decomp/s_linalg_fast.mojo
++++ b/x_decomp/s_linalg_fast.mojo
+@@ -5,7 +5,7 @@ the kit's device routes. Python reads which are compiled through
+ `x_decomp_s_flags()`. All three are the FAST + Apple default since
+ verdicts batch 6 (2026-10-05), each with an _OFF rollback:
+ 
+-  bit 1  RSVD_FAST_DEVSCAN   (the FAST + Apple default; its `_OFF` rollback deleted 2026-12-03)
++  bit 1  RSVD_FAST_DEVSCAN   (`-D MOJOLEARN_RSVD_FAST_DEVSCAN_OFF`; deleted 2026-11-08, restored 2026-11-09)
+   bit 2  DECOMP_FAST_ORTH_WS (its _OFF rollback deleted 2026-11-15, docs/TOMBSTONES.md)
+   bit 4  LU_FAST_RESIDENT    (its _OFF rollback deleted 2026-11-15, docs/TOMBSTONES.md)
+   bit 8  IDN_LU_RESIDENT_PAIR (IDENTICAL default since 2026-10-11; its _OFF rollback deleted 2026-11-15, docs/TOMBSTONES.md)
+@@ -13,6 +13,7 @@ verdicts batch 6 (2026-10-05), each with an _OFF rollback:
+ IDENTICAL compiles only IDN_LU_RESIDENT_PAIR's entries.
+ """
+ from core.classical_fast_nvamd import CF_IDN_LU_RESIDENT_PAIR
++from std.sys.compile import is_defined
+ from max.gpu import block_dim, block_idx, thread_idx
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ 
+@@ -58,11 +59,7 @@ from x_decomp.resident import pool_buffer, _ptr
+ # TOMBSTONE: MOJOLEARN_RSVD_FAST_DEVSCAN_OFF (old path beside the FAST + Apple default, EXP:2377 KEPT) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at c18df7df06.
+ # Restore: git apply experiments/removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.patch; record in docs/TOMBSTONES.md.
+ # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
+-# TOMBSTONE: MOJOLEARN_RSVD_FAST_DEVSCAN_OFF (old path beside the EXP:2377 KEPT FAST + Apple default; the owed B arm
+-# was never run in the four weeks since 2026-11-09) deleted again 2026-12-03 by lane/purge-classical; code recoverable
+-# at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.patch; record in docs/TOMBSTONES.md.
+-comptime RSVD_FAST_DEVSCAN = XD_FAST_APPLE
++comptime RSVD_FAST_DEVSCAN = XD_FAST_APPLE and not is_defined["MOJOLEARN_RSVD_FAST_DEVSCAN_OFF"]()
+ 
+ #: What: `Kit.orth` on a device matrix (`x_decomp_dev_orth`, resident.mojo
+ #: `dev_orth_py` -> device.mojo `orth_on_device_diag`) copies A into the
+diff --git a/x_linear/device.mojo b/x_linear/device.mojo
+index 8acae7bddd..01f15e257a 100644
+--- a/x_linear/device.mojo
++++ b/x_linear/device.mojo
+@@ -21,6 +21,7 @@ from core.fold_x_device import fold_x_fill
+ from max.gpu import block_idx, block_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA
+ from std.utils import StaticTuple
+ from max.gpu.primitives.warp import shuffle_idx, shuffle_xor
++from std.sys.compile import is_defined
+ from std.math import isfinite
+ from core.hostptr import copy_f32
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+@@ -2543,7 +2544,8 @@ def _sgd_ps_kernel_body(
+ 
+ 
+ # lane/apple-fast-gap-clus3 (2026-10-03): SGD_FAST_PS_SIMD, FAST + Apple default
+-# for d <= SPS_MAX_D = SPS_W * SPS_MAXC, the register bound. M3 A/Bs (n=1):
++# for d <= SPS_MAX_D = SPS_W * SPS_MAXC, the register bound (off:
++# -D MOJOLEARN_SGD_FAST_PS_SIMD_OFF). M3 A/Bs (n=1):
+ # sgd-ocsvm taxi (d 11) 58,334 -> 42,252 ms (-27.6%), fraction_flagged .05557
+ # identical (clus3-sgdoc-simd-taxi); sgd-ocsvm istella (d 220) 75,506 ->
+ # 106,443 ms (+41%, clus3-sgdoc-simd-istella), hence the old small-d gate. Cause: the per-sample fit above runs a
+@@ -2591,10 +2593,10 @@ def sgdoc_tail_k(d: Int) -> Int:
+     return max(SGDOC_TAIL_K, SGDOC_TAIL_K_PER_D * d)
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_SGD_FAST_PS_SIMD_OFF (old path beside the EXP:236 KEPT FAST + Apple default) deleted 2026-12-03 by
+-# lane/purge-classical; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.patch; record in docs/TOMBSTONES.md.
+-comptime SGD_FAST_PS_SIMD = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++comptime SGD_FAST_PS_SIMD = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++    and not is_defined["MOJOLEARN_SGD_FAST_PS_SIMD_OFF"]()
++)
+ comptime SPS_W = 32
+ comptime SPS_MAXC = 8
+ #: Kernel limit (register footprint): each of the SPS_W lanes holds SPS_MAXC
