@@ -2165,8 +2165,15 @@ def rowsum_scratch(n: Int, d: Int) -> Int:
 
 
 def xd_norm_part_kernel[kind: Int](
-    x: F32Ptr, mx: F32Ptr, part: F32Ptr, length: Int, inner: Int, count: Int, leaf: Int, nparts: Int, p: Float32
+    x: F32Ptr, mx: F32Ptr, part: F32Ptr, length_in: Int64, inner_in: Int64, count_in: Int64, leaf_in: Int64,
+    nparts_in: Int64, p: Float32,
 ):
+    # (w570: the sizes cross the launch as Int64, Int is not DevicePassable; read once a thread)
+    var length = Int(length_in)
+    var inner = Int(inner_in)
+    var count = Int(count_in)
+    var leaf = Int(leaf_in)
+    var nparts = Int(nparts_in)
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= nparts * count:
         return
@@ -2182,7 +2189,9 @@ def xd_norm_part_kernel[kind: Int](
     part.unsafe_store(j * count + u, norm_leaf[kind](x, o * length * inner + i, inner, k0, k1, scale, p))
 
 
-def xd_norm_fold_kernel[kind: Int](part: F32Ptr, mx: F32Ptr, dst: F32Ptr, count: Int, nparts: Int, p: Float32):
+def xd_norm_fold_kernel[kind: Int](part: F32Ptr, mx: F32Ptr, dst: F32Ptr, count_in: Int64, nparts_in: Int64, p: Float32):
+    var count = Int(count_in)  # (w570: as xd_norm_part_kernel)
+    var nparts = Int(nparts_in)
     var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if u >= count:
         return
@@ -2200,10 +2209,11 @@ def launch_norm_pass[kind: Int](
     no buffer twice as a mutable launch argument)."""
     if nparts > 0:
         ctx.enqueue_function[xd_norm_part_kernel[kind]](
-            x, mx, part, length, inner, count, leaf, nparts, p, grid_dim=_blocks(nparts * count), block_dim=TPB
+            x, mx, part, Int64(length), Int64(inner), Int64(count), Int64(leaf), Int64(nparts), p,
+            grid_dim=_blocks(nparts * count), block_dim=TPB,
         )
     ctx.enqueue_function[xd_norm_fold_kernel[kind]](
-        part, mx, dst, count, nparts, p, grid_dim=_blocks(count), block_dim=TPB
+        part, mx, dst, Int64(count), Int64(nparts), p, grid_dim=_blocks(count), block_dim=TPB
     )
 
 
