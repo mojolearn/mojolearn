@@ -37,7 +37,8 @@ from gaussian_process.classifier import gpc_ovr_combine_host
 from gaussian_process.gp_resident_state import gp_resident_lease_open, gpr_predict_resident_device
 from gaussian_process.gp_resident_store import gp_resident_store
 from core.fitted_resident_store import fitted_lease_close
-from gaussian_process.gp_binding_entries import _cholesky_factor_run, _cholesky_solve_run
+# lane w530-t6: the Cholesky estimator's one device body, shared with linalg.cholesky / cho_factor / cho_solve
+from cholesky.estimator import cholesky_factor_run as _cholesky_factor_run, cholesky_solve_run as _cholesky_solve_run
 from cholesky.estimator import CHOL_FAST_DEVIO, cholesky_factor_devio, CholeskyFactor, cholesky_profile_jitter
 
 

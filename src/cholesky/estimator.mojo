@@ -83,7 +83,7 @@ from cholesky.checks.potrf import (
     chol_workspace_floats,
     potrf_lower,
 )
-from cholesky.checks.trsm import CHOL_SOLVE_TPB, cho_solve
+from cholesky.checks.trsm import CHOL_SOLVE_TPB, cho_solve, trsm_lower, trsm_upper
 # TOMBSTONE: MOJOLEARN_IDN_CHOL_NB128 (loser: NV 0.92x, AMD 2.29x, avg 1.6x) deleted 2026-10-11 by dd9a3d31b; code recoverable at dd9a3d31b^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_NB128.patch
 from cholesky.impl.linalg.cholesky_r1_update import (
@@ -484,6 +484,117 @@ def cholesky_solve_host(
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^
     return x^
+
+
+# ---- THE DEVICE COLUMN'S ONE-SHOT ENTRIES (lane w530-t6, 2026-12-20) ----
+# `cholesky_factor_run` / `cholesky_solve_run` were the GP binding's `_cholesky_factor_run` / `_cholesky_solve_run`
+# (gaussian_process/gp_binding_entries.mojo), moved word for word so that the Cholesky estimator's device route (the
+# GP table's GP_CHOL_FACTOR / GP_CHOL_SOLVE, gaussian_process/gp_native_device.mojo) and the public `linalg.cholesky`,
+# `cho_factor` and `cho_solve` (the device linalg table's LIN_OP_CHOL_FACTOR / LIN_OP_CHOL_SOLVE, gemm/linalg_dispatch.mojo)
+# call ONE body. `solve_triangular_device` is `linalg.solve_triangular` on a GPU column (LIN_OP_TRSM) over the
+# estimator solve's own kernels.
+
+
+def cholesky_factor_run(
+    a: List[Float32],
+    n: Int,
+    jitter: Float32,
+    lp: MutPointer[Float32, MutUntrackedOrigin],
+    sp: MutPointer[Float64, MutUntrackedOrigin],
+) raises -> Int:
+    """`cholesky_factor_host`, its factor copied to `lp` and info, nb, logdet, jitter (in that order, each widened
+    to float64 exactly) to `sp`; returns info. Once per factor call."""
+    var f = cholesky_factor_host(a, n, jitter)
+    copy_f32(f.l.unsafe_ptr(), lp, n * n)
+    sp.unsafe_store(0, Float64(f.info))
+    sp.unsafe_store(1, Float64(f.nb))
+    sp.unsafe_store(2, Float64(f.logdet))
+    sp.unsafe_store(3, Float64(f.jitter))
+    return f.info
+
+
+def cholesky_solve_run(
+    factor: CholeskyFactor,
+    b: List[Float32],
+    nrhs: Int,
+    xp: MutPointer[Float32, MutUntrackedOrigin],
+) raises:
+    """`cholesky_solve_host`, X copied to `xp` (n x nrhs). Once per solve call."""
+    var x = cholesky_solve_host(factor, b, nrhs)
+    copy_f32(x.unsafe_ptr(), xp, factor.n * nrhs)
+
+
+def trsm_operand_kernel[flip: Bool, unit: Bool](
+    src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[Float32, MutAnyOrigin], n: Int32,
+):
+    """Cell (i, j) of the lower-storage operand the substitution kernels read: src[j, i] (`flip`: the caller's matrix
+    holds its triangle in the UPPER half, whose transpose is the lower factor `trsm_lower` / `trsm_upper` read), and
+    1.0 on the diagonal (`unit`: the diagonal is never read from the caller; the kernels' division by an exact 1.0
+    returns its dividend, the host's skipped division). Data movement only: no arithmetic on any value."""
+    var nn = Int(n)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= nn * nn:
+        return
+    var i = t // nn
+    var j = t - i * nn
+    var v: Float32
+    comptime if flip:
+        v = src[j * nn + i]
+    else:
+        v = src[t]
+    comptime if unit:
+        if i == j:
+            v = Float32(1.0)
+    dst[t] = v
+
+
+def solve_triangular_device(
+    a_address: Int, b_address: Int, x_address: Int, n: Int, nrhs: Int, lower: Bool, trans: Bool, unit: Bool,
+) raises:
+    """`linalg.solve_triangular` on a GPU column: X (the caller's host n x nrhs float32 output) := T^-1 B, T = a
+    (trans False) or a^T (trans True), read from a's `lower` triangle (else its upper). A and B go up once, the
+    substitution runs in the estimator solve's own kernels (`trsm_lower`: T lower, forward; `trsm_upper`: T upper,
+    back; cholesky/trsm_cell.mojo's cell, the host column's words), X comes down once. The kernels read a LOWER
+    factor L: a itself when `lower` (T = L, or T = L^T read in place), else a^T, made on the device by one
+    data-movement launch (paid only by an upper-triangle or unit-diagonal call; nothing is computed on the host)."""
+    var ctx = _binding_ctx()
+    var cells = n * n
+    var da = ctx.enqueue_create_buffer[DType.float32](cells)
+    var db = ctx.enqueue_create_buffer[DType.float32](n * nrhs)
+    ctx.enqueue_copy(dst_buf=da, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a_address))
+    ctx.enqueue_copy(dst_buf=db, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=b_address))
+    var flip = not lower
+    var dl = ctx.enqueue_create_buffer[DType.float32](cells if (flip or unit) else 1)
+    var grid = ((cells + 255) // 256, 1, 1)
+    if flip and unit:
+        ctx.enqueue_function[trsm_operand_kernel[True, True]](da.unsafe_ptr(), dl.unsafe_ptr(), Int32(n),
+                                                              grid_dim=grid, block_dim=(256, 1, 1))
+    elif flip:
+        ctx.enqueue_function[trsm_operand_kernel[True, False]](da.unsafe_ptr(), dl.unsafe_ptr(), Int32(n),
+                                                               grid_dim=grid, block_dim=(256, 1, 1))
+    elif unit:
+        ctx.enqueue_function[trsm_operand_kernel[False, True]](da.unsafe_ptr(), dl.unsafe_ptr(), Int32(n),
+                                                               grid_dim=grid, block_dim=(256, 1, 1))
+    # T is lower (the forward substitution) when exactly one of lower / trans holds
+    var forward = lower != trans
+    var trace = IdentityTrace.disabled()
+    if flip or unit:
+        if forward:
+            trsm_lower(ctx, dl, db, n, nrhs, trace, "linalg.solve_triangular")
+        else:
+            trsm_upper(ctx, dl, db, n, nrhs, trace, "linalg.solve_triangular")
+    else:
+        if forward:
+            trsm_lower(ctx, da, db, n, nrhs, trace, "linalg.solve_triangular")
+        else:
+            trsm_upper(ctx, da, db, n, nrhs, trace, "linalg.solve_triangular")
+    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x_address), src_buf=db)
+    ctx.synchronize()
+    _ = da^
+    _ = db^
+    _ = dl^
+    # DEVIATION 1946: the context dies LAST, after every value built on it.
+    _ = ctx^
 
 
 def cholesky_logdet_host(factor: CholeskyFactor) raises -> Float32:
