@@ -63,7 +63,7 @@ from optimize.lsa_body import lsa_min  # THE linear sum assignment (optimize.lin
 from x_metrics.thresholds import (
     OP_CMT_EMIT, OP_MAT_EMIT, OP_CAL_GATHER, OP_CAL_EDGES, OP_CAL_BIN, OP_CAL_OUT, OP_BIC_SIZE, OP_BIC_PAIR,
     MAT_ACCURACY, MAT_BALANCED_ACCURACY, MAT_COHEN_KAPPA, MAT_F1, MAT_FBETA, MAT_HAMMING, MAT_JACCARD, MAT_MATTHEWS,
-    MAT_PRECISION, MAT_RECALL, MAT_ZERO_ONE, MAT_METRICS, MAT_FLAG_NORMALIZE, MAT_FLAG_ADJUSTED,
+    MAT_PRECISION, MAT_RECALL, MAT_ZERO_ONE, MAT_METRICS, MAT_FLAG_NORMALIZE, MAT_FLAG_ADJUSTED, MAT_FLAG_POS_ZERO,
 )
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -232,9 +232,9 @@ def _metric_keys(code: Int) -> String:
     if code == MAT_BALANCED_ACCURACY:
         return "'adjusted'"
     if code == MAT_FBETA:
-        return "'beta', 'zero_division'"
+        return "'beta', 'pos_label', 'zero_division'"
     if code == MAT_PRECISION or code == MAT_RECALL or code == MAT_F1 or code == MAT_JACCARD:
-        return "'zero_division'"
+        return "'pos_label', 'zero_division'"
     return "none"
 
 
@@ -282,10 +282,21 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
             zd_given = True
             takes = True
         elif key == "normalize" and (code == MAT_ACCURACY or code == MAT_ZERO_ONE):
-            flags = MAT_FLAG_NORMALIZE if v != 0.0 else 0
+            flags = (flags | MAT_FLAG_NORMALIZE) if v != 0.0 else (flags & ~MAT_FLAG_NORMALIZE)
             takes = True
         elif key == "adjusted" and code == MAT_BALANCED_ACCURACY:
-            flags = MAT_FLAG_ADJUSTED if v != 0.0 else 0
+            flags = (flags | MAT_FLAG_ADJUSTED) if v != 0.0 else (flags & ~MAT_FLAG_ADJUSTED)
+            takes = True
+        elif key == "pos_label" and (code == MAT_FBETA or code == MAT_PRECISION or code == MAT_RECALL
+                                     or code == MAT_F1 or code == MAT_JACCARD):
+            # audit w550-a6a: scikit-learn passes metric_params to the metric, whose pos_label picks the class scored;
+            # the present labels are the predictions' 0 and 1 (`_check_set_wise_labels`' words otherwise)
+            if v == 0.0:
+                flags = flags | MAT_FLAG_POS_ZERO
+            elif v != 1.0:
+                var integral = v > -9.0e15 and v < 9.0e15 and Float64(Int(v)) == v  # NaN and inf fail the bounds
+                var shown = String(Int(v)) if integral else String(v)
+                raise Error("ValueError: pos_label=" + shown + " is not a valid label. It should be one of [0, 1]")
             takes = True
         if not takes:
             raise Error("TypeError: " + caller + "(): metric_params key '" + key + "' is not an argument " + name
@@ -298,14 +309,22 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
     fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
     fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
     var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
-    var zero_one = not lab.classes.text and lab.classes.count() <= 2
-    for c in range(lab.classes.count()):  # small-loop(the classes: at most two pass)
-        if lab.classes.text or (lab.classes.ints[c] != 0 and lab.classes.ints[c] != 1):
+    # scikit-learn calls the metric on y_true as given and the int predictions 0 / 1 (audit w550-a6a: its own words
+    # where it refuses that pair; the multiclass forms it computes for other labels are not computed from two counts)
+    if lab.classes.text:
+        raise Error("ValueError: Mix of label input types (string and number)")
+    var zero_one = True
+    for c in range(lab.classes.count()):  # small-loop(the classes, once per call)
+        if lab.classes.ints[c] != 0 and lab.classes.ints[c] != 1:
             zero_one = False
     if not zero_one:
-        raise Error("ValueError: " + caller + ": y_true takes value in " + fn_list_text(lab.classes) + "; with a "
-                    + "metric named by metric_func, y_true takes value in {0, 1} (the thresholded predictions are 0 "
-                    + "and 1, the metric's positive class 1)")
+        if (code == MAT_FBETA or code == MAT_PRECISION or code == MAT_RECALL or code == MAT_F1
+                or code == MAT_JACCARD):
+            raise Error("ValueError: Target is multiclass but average='binary'. Please choose another average "
+                        + "setting, one of [None, 'micro', 'macro', 'weighted'].")
+        raise Error("ValueError: " + caller + "(): y_true takes value in " + fn_list_text(lab.classes) + "; "
+                    + name + " is computed here from the two-class confusion counts at each threshold, so y_true "
+                    + "takes value in {0, 1}, the thresholded predictions' classes")
     if q[FI_COLS] > 1:
         raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", " + String(q[FI_COLS])
             + ") instead.")
@@ -360,6 +379,11 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
     var negatives = arena.f64(LEN + 2)
     var positives = arena.f64(LEN + 4)
     _ = arena
+    if (flags & MAT_FLAG_POS_ZERO) != 0:
+        # pos_label 0: class 0's samples are the ones recall is taken over
+        var swapped = negatives
+        negatives = positives
+        positives = swapped
     if code == MAT_RECALL and positives == 0.0 and not zd_given:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "Recall is ill-defined and being set to 0.0 due to no true samples. "
                    + "Use `zero_division` parameter to control this behavior.")

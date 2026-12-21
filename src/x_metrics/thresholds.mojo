@@ -87,6 +87,9 @@ comptime MAT_METRICS = 11
 #: the flags word of P (P + 4): accuracy_score / zero_one_loss normalize, balanced_accuracy_score adjusted
 comptime MAT_FLAG_NORMALIZE = 1
 comptime MAT_FLAG_ADJUSTED = 2
+#: audit w550-a6a: metric_params' pos_label 0 (precision / recall / F / Jaccard of class 0): the positive class is the
+#: thresholded prediction 0, so the counts' roles swap (tp <-> tn, fp <-> fn, the negatives <-> the positives)
+comptime MAT_FLAG_POS_ZERO = 4
 #: P's words: beta (2), zero_division (2), flags (1)
 comptime MAT_P_WORDS = 5
 
@@ -242,8 +245,15 @@ def mat_emit_unit[CODE: Int](t: Int, f: FP, q: IP):
     var T = w64(f, tps + c - 1)
     var fp = w64(f, fps + t)
     var tp = w64(f, tps + t)
-    var v = mat_value[CODE](tp, fp, sf64_sub(F, fp), sf64_sub(T, tp), F, T, ld64(f, P), ld64(f, P + 2),
-                            ldi(f, P + 4))
+    var tn = sf64_sub(F, fp)
+    var fneg = sf64_sub(T, tp)
+    var flags = ldi(f, P + 4)
+    var v: UInt64
+    if (flags & MAT_FLAG_POS_ZERO) != 0:
+        # pos_label 0: the same formula over the swapped roles (a choice of operands, not of formulas)
+        v = mat_value[CODE](tn, fneg, tp, fp, T, F, ld64(f, P), ld64(f, P + 2), flags)
+    else:
+        v = mat_value[CODE](tp, fp, tn, fneg, F, T, ld64(f, P), ld64(f, P + 2), flags)
     st64(f, OUT + 2 * t, v)
     st64(f, OUT + 2 * (n + 1) + 2 * t, w64(f, thr + t))
 
