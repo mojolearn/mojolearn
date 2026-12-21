@@ -47,6 +47,9 @@ from x_linear.ridge import (
     _ridge_ff_host,
     _ridge_solve_best,
     ridge_err_part,
+    RIDGE_IP_STORE,
+    ridge_cv_at,
+    ridge_cv_cell,
 )
 
 
@@ -141,7 +144,11 @@ def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
                 axpy_centered(fw, xty + tt * d, b, x, i * d, fw, xm, d)
     var best = 0
     var best_err = Float32(0)
-    if a_n > 1:
+    # store_cv_results (ip[RIDGE_IP_STORE], read once per fit; the entry pads ip): the leave-one-out runs for one
+    # alpha too (scikit-learn's _RidgeGCV scores every alpha it is given) and every sample's error is kept
+    var store = ldi(ip, RIDGE_IP_STORE) != 0
+    var cv_at = ridge_cv_at(d, t_n, a_n)
+    if a_n > 1 or store:
         for a in range(a_n):
             var alpha = ld(fp, a)
             copy(fw, mm, fw, gg, d * d)
@@ -189,6 +196,17 @@ def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
                     _ = zb^
 
             par_rows(rows_loo, n)
+            if store:
+                # cv_results_[:, :, a]: one word per (sample, target), split across the workers (paid only with
+                # store_cv_results; the default fit never enters this branch)
+                var resp = res
+
+                def rows_cv(lo: Int, hi: Int) {imm fwp, imm la, imm lb, imm n, imm t_n, imm a_n, imm a, imm resp,
+                                               imm cv_at}:
+                    for c in range(lo, hi):  # the block's (sample, target) cells
+                        ridge_cv_cell(fwp + la, fwp + lb, n, t_n, a_n, a, c, resp, cv_at)
+
+                par_rows(rows_cv, n * t_n)
             # each target's error in the blocked order (cgr-linear), then their mean (scikit-learn's mean over the
             # samples and the targets; one target: its error)
             var err = Float32(0)

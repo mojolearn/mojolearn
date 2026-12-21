@@ -33,6 +33,7 @@ from x_linear.ridge import (
     _chol_trusted, BIG_ERR,
 )
 from x_linear.ridge import ridge_rhs_at, ridge_loo_slot, ridge_loo_mean  # lane w550-a3a: the multi-target leave-one-out
+from x_linear.ridge import RIDGE_IP_STORE, ridge_cv_at, ridge_cv_cell  # store_cv_results' per-sample errors
 
 comptime RG_TPB = 256
 comptime RS_TRUST = 0
@@ -202,6 +203,16 @@ def ra_err_parts_kernel(n: Int32, t_n: Int32, la: FP, lb: FP, state: FP, ep: FP,
     witness_end(wf, woff, nonce)
 
 
+def ra_cv_store_kernel(n: Int32, t_n: Int32, a_n: Int32, a: Int32, at: Int32, la: FP, lb: FP, state: FP, res: FP,
+                       wf: IP, woff: Int32, nonce: Int32):
+    """Thread per (sample, target): store_cv_results' word of alpha a (`ridge_cv_cell`, the host's body); launched
+    only with store_cv_results."""
+    var u = _gid()
+    if u < Int(n) * Int(t_n) and ld(state, RS_TRUST) != Float32(0):
+        ridge_cv_cell(la, lb, Int(n), Int(t_n), Int(a_n), Int(a), u, res, Int(at))
+    witness_end(wf, woff, nonce)
+
+
 def ra_err_fin_kernel(nb: Int32, nf: Float32, a: Int32, slot: Int32, d: Int32, t_n: Int32, a_n: Int32, ep: FP,
                       state: FP, res: FP, wf: IP, woff: Int32, nonce: Int32):
     """One thread: alpha a's error (each target's nb partials folded, the
@@ -259,7 +270,11 @@ def ridge_fit_grid(
     var cells = d * (d + 1) // 2
     var hfp = fp.copy()
     var dfp = ctx.enqueue_create_buffer[DType.float32](max(len(hfp), 1))
-    var loo = a_n > 1
+    # store_cv_results (ip[RIDGE_IP_STORE], once per fit): the leave-one-out for one alpha too, and one more launch per
+    # alpha that keeps every sample's error (the host's rule, x_linear/ridge_host.mojo)
+    var store = len(ip) > RIDGE_IP_STORE and Int(ip[RIDGE_IP_STORE]) != 0
+    var cv_at = ridge_cv_at(d, t_n, a_n)
+    var loo = a_n > 1 or store
     # lane w550-a3a: a leave-one-out over T targets keeps the other targets' right-hand solves after X'Y
     # (`ridge_rhs_at`); one target, or a plain fit: the words of before
     var dfw = ctx.enqueue_create_buffer[DType.float32](o[5] + d * t_n + (d * (t_n - 1) if loo else 0))
@@ -283,7 +298,7 @@ def ridge_fit_grid(
     var g_g = _rb((cells + d * t_n) * nb)
     var g_f = _rb(cells + d * t_n)
     var nsl = (n + slice - 1) // slice
-    var g_a = 1 + nsl * _rb(slice) + _rb(nb * t_n) + 1
+    var g_a = 1 + nsl * _rb(slice) + _rb(nb * t_n) + 1 + (_rb(n * t_n) if store else 0)
     var wit = Witness(ctx, max(g_w + g_m + g_g + g_f, g_a) + 2)
     var tl = mg_tiles(d, t_n)
     var tries = 0
@@ -354,6 +369,12 @@ def ridge_fit_grid(
                                                   dep.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=_rb(nb * t_n),
                                                   block_dim=RG_TPB)
         wo += _rb(nb * t_n)
+        if store:
+            ctx.enqueue_function[ra_cv_store_kernel](Int32(n), Int32(t_n), Int32(a_n), Int32(a), Int32(cv_at),
+                                                     dla.unsafe_ptr(), dlb.unsafe_ptr(), stp, dout.unsafe_ptr(),
+                                                     wit.p(), Int32(wo), nonce, grid_dim=_rb(n * t_n),
+                                                     block_dim=RG_TPB)
+            wo += _rb(n * t_n)
         ctx.enqueue_function[ra_err_fin_kernel](Int32(nb), nf, Int32(a), Int32(t_n * d + t_n + 2 + a), Int32(d),
                                                 Int32(t_n), Int32(a_n), dep.unsafe_ptr(), stp, dout.unsafe_ptr(),
                                                 wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=1)

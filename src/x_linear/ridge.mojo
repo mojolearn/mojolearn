@@ -122,6 +122,31 @@ def ridge_loo_mean(err_sum: Float32, t_n: Int) -> Float32:
     return err_sum if t_n == 1 else fd(err_sum, i2f(t_n))
 
 
+#: ip[5] of ALGO_RIDGE (store_cv_results, scikit-learn 1.9.1 _RidgeGCV with scoring None): keep every sample's
+#: leave-one-out squared error of every target and alpha after the result's words (`ridge_cv_at`); a shorter request
+#: (Ridge, RidgeClassifier, the checks' callers) keeps none. The host entry pads ip to RIDGE_IP_WORDS once per fit.
+comptime RIDGE_IP_STORE = 5
+comptime RIDGE_IP_WORDS = 6
+
+
+@always_inline
+def ridge_cv_at(d: Int, t_n: Int, a_n: Int) -> Int:
+    """The first result word of the per-sample leave-one-out errors (store_cv_results): after the status word and,
+    with T > 1, the T x A target errors (`ridge_loo_slot`). n x T x A words, (sample, target, alpha) row-major:
+    scikit-learn's cv_results_ of shape (n_samples, n_targets, n_alphas) ((n_samples, n_alphas) for one target)."""
+    return t_n * d + t_n + 3 + a_n + (t_n * a_n if t_n > 1 else 0)
+
+
+@always_inline
+def ridge_cv_cell(la: FP, lb: FP, n: Int, t_n: Int, a_n: Int, a: Int, cell: Int, res: FP, at: Int):
+    """cv_results_[i, tt, a] (cell = i T + tt) = the leave-one-out fold term la[tt n + i] lb[tt n + i] (scikit-learn's
+    looe ** 2 on the sqrt(w)-rescaled problem: w_i loo^2 with sample weights, loo^2 without), the factor the error
+    fold `ridge_err_part` multiplies, rounded once."""
+    var i = cell // t_n
+    var tt = cell - i * t_n
+    st(res, at + cell * a_n + a, fm(ld(la, tt * n + i), ld(lb, tt * n + i)))
+
+
 # ------------------------------------------------ float-float fallback (lane/neural-pass93)
 # Andrew, 2026-10-01: Ridge on a Gram float32 cannot factor (istella: the
 # centered Gram's eigenvalues span 7.6e17, 21 zero columns) solves in

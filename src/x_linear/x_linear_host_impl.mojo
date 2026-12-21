@@ -21,6 +21,7 @@ from x_linear.dispatch import ALGO_GLM, ALGO_SGD, ALGO_LARS
 from x_linear.sgd import SGD_IP_WORDS
 from x_linear.lars import LARS_IP_WORDS  # lane w550-a3: lars_fit's flags and sample-count words
 from x_linear.isotonic import ISO_IP_WORDS  # lane w550-a3a: the isotonic fit's ordered word
+from x_linear.ridge import RIDGE_IP_WORDS  # RidgeCV / RidgeClassifierCV store_cv_results' word
 # lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY on the CPU column (the device kernels' bodies)
 from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
 from x_linear.tops import fold_parts
@@ -102,6 +103,12 @@ def x_linear_fit_host(
         # the path capacity word (x_linear/lars.mojo ip[4], lane w520-s1a) and the flags and sample-count words (ip[5],
         # ip[6], lane w550-a3): a shorter request (the checks' callers) asks for no path and no flag; once per fit
         while len(ipl) < LARS_IP_WORDS:  # small-loop(at most the three padding words)
+            ipl.append(Int32(0))
+    if a == ALGO_RIDGE:
+        # ip[4] the codes request, ip[5] RIDGE_IP_STORE (x_linear/ridge.mojo, store_cv_results): a shorter request
+        # (Ridge's four words, RidgeClassifier's five) keeps no per-sample errors; n_ip (read below) is unchanged;
+        # once per fit
+        while len(ipl) < RIDGE_IP_WORDS:  # small-loop(at most two padding words)
             ipl.append(Int32(0))
     if a == ALGO_ISOTONIC:
         # ip[4] ISO_IP_ORDERED (x_linear/isotonic.mojo, lane w550-a3a: isotonic_regression's ordered fit): a 4-word
