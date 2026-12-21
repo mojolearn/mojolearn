@@ -190,6 +190,10 @@ NOT_MEASURED = (
     ("mojolearn.preprocessing.label_binarize", "the function form of LabelBinarizer: it builds the class and calls its fit_transform (one body), "
      "timed by the class's lane"),
     ("mojolearn.preprocessing.add_dummy_feature", "prepends one constant column; a copy, no kernel to time"),
+    ("mojolearn.neighbors.kneighbors_graph", "the function form of the neighbors estimators' kneighbors_graph method "
+     "(one body), timed by the kNN lanes"),
+    ("mojolearn.neighbors.radius_neighbors_graph", "the function form of NearestNeighbors.radius_neighbors_graph "
+     "(one body), timed by the radius-neighbors lane"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),
