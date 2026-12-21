@@ -171,8 +171,12 @@ comptime XD_DEV_TOPN_ROWS = 93    # i: [s id, skip id, ids id, scores id, rows, 
 # lane w520-s3 (2026-12-20): MiniBatchDictionaryLearning.partial_fit's one step (x_decomp/dictl.mojo `minibatch_partial_run`,
 # dictl_dev.mojo `minibatch_partial_dev_run`), an owner operation (`xd_is_owner_op`)
 comptime XD_DICT_MB_PARTIAL = 94  # a: [x, d (in/out), A (in/out, nc x nc f32), B (in/out, m x nc f32), resample count (in/out int64)] i: [the 11 words of XD_DICT_LEARNING, step] f: [alpha, tol] -> 1
+# lane w530-t13 (2026-12-20): linalg.norm's and linalg.cond's reduction, a host-address operation on both executors
+# (x_decomp/norm_cell.mojo; HostExec / DevExec `norm_reduce`): dst[o * inner + i] = the kind's norm of
+# x[(o * length + k) * inner + i] over k (kind: norm_cell NORM_*; p the float32 order of NORM_POWP) -> count
+comptime XD_NORM = 95             # a: [x, dst] i: [outer, length, inner, kind] f: [p]
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 94) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 95) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -363,6 +367,8 @@ def xd_schema(op: Int) -> Int:
         return 30065688585  # (9, 14, 7)  # int word 13: X's resident pool id, -1 none (lane vdf-scope-neural3)
     if op == XD_RP_FIT:
         return 4295426051  # (3, 7, 1)
+    if op == XD_NORM:
+        return 4295229442  # (2, 4, 1)
     if op == XD_RP_PROJECT:
         return 393219  # (3, 6, 0)
     if xd_is_mani_op(op):

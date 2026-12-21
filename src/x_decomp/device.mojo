@@ -178,6 +178,12 @@ from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_scale_rect, enqueue
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from core.device_plan import DevicePlan
 from core.neural_context import process_ctx
+# lane w530-t13: linalg.norm's reduction (XD_NORM), the cells and the GEMM profile's leaf
+from core.gemm_contract_leaf import contract_leaf_size
+from x_decomp.norm_cell import (
+    NORM_SUMSQ, NORM_SUMABS, NORM_MAXABS, NORM_MINABS, NORM_NONZERO, NORM_POWP,
+    norm_scaled, norm_scale_exp, norm_pow2, norm_leaf, norm_tree, norm_finish,
+)
 
 
 #: rounds enqueued between two synchronize() calls
@@ -2148,6 +2154,55 @@ def rowsum_scratch(n: Int, d: Int) -> Int:
     return nb * n if nb > 1 else 0
 
 
+# ---- linalg.norm's reduction on a GPU column (lane w530-t13; x_decomp/norm_cell.mojo has the contract). Two
+# kernels per pass, the kind a compile-time parameter of each (AGENTS.md part 6: no run-time choice among float
+# formulas inside a kernel): one thread per (leaf, output) partial, then one thread per output for its balanced tree
+# and finish. The host column runs the same items (x_decomp/host.mojo `_norm_pass_host`).
+
+
+def xd_norm_part_kernel[kind: Int](
+    x: F32Ptr, mx: F32Ptr, part: F32Ptr, length: Int, inner: Int, count: Int, leaf: Int, nparts: Int, p: Float32
+):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= nparts * count:
+        return
+    var j = t // count
+    var u = t - j * count
+    var o = u // inner
+    var i = u - o * inner
+    var scale = Float32(1)
+    if norm_scaled[kind](p):
+        scale = norm_pow2(-norm_scale_exp(mx.unsafe_load(u)))
+    var k0 = j * leaf
+    var k1 = min(length, k0 + leaf)
+    part.unsafe_store(j * count + u, norm_leaf[kind](x, o * length * inner + i, inner, k0, k1, scale, p))
+
+
+def xd_norm_fold_kernel[kind: Int](part: F32Ptr, mx: F32Ptr, dst: F32Ptr, count: Int, nparts: Int, p: Float32):
+    var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if u >= count:
+        return
+    var e = 0
+    if norm_scaled[kind](p):
+        e = norm_scale_exp(mx.unsafe_load(u))
+    dst.unsafe_store(u, norm_finish[kind](norm_tree[kind](part, u, nparts, count), e, p))
+
+
+def launch_norm_pass[kind: Int](
+    ctx: DeviceContext, x: F32Ptr, mx: F32Ptr, part: F32Ptr, dst: F32Ptr, length: Int, inner: Int, count: Int,
+    leaf: Int, nparts: Int, p: Float32,
+) raises:
+    """One pass: `mx` (each output's largest |x|, read by a scaled kind) and `dst` are different buffers (part 6:
+    no buffer twice as a mutable launch argument)."""
+    if nparts > 0:
+        ctx.enqueue_function[xd_norm_part_kernel[kind]](
+            x, mx, part, length, inner, count, leaf, nparts, p, grid_dim=_blocks(nparts * count), block_dim=TPB
+        )
+    ctx.enqueue_function[xd_norm_fold_kernel[kind]](
+        part, mx, dst, count, nparts, p, grid_dim=_blocks(count), block_dim=TPB
+    )
+
+
 def launch_rowsum(ctx: DeviceContext, a: F32Ptr, dst: F32Ptr, p: F32Ptr, n: Int, d: Int) raises:
     var nb = (d + FOLD_BLOCK - 1) // FOLD_BLOCK
     if nb > 1:
@@ -2572,6 +2627,55 @@ struct DevExec(Exec):
         _ = da^
         _ = dout^
         _ = dp^
+        ctx.synchronize()
+        _ = ctx^
+
+    @staticmethod
+    def norm_reduce(x: F32Ptr, dst: F32Ptr, outer: Int, length: Int, inner: Int, kind: Int, p: Float32) raises:
+        """lane w530-t13: XD_NORM on a GPU column. x goes up once; a scaled kind's NORM_MAXABS pass leaves each
+        output's largest |x| on the device for the main pass; only the outputs come down. Nothing is computed on the
+        host. The kind is resolved here, once per call (a compile-time pass per kind)."""
+        var count = outer * inner
+        if count <= 0:
+            return
+        var ctx = xd_ctx()
+        var dx = _up(ctx, x, count * length)
+        var leaf = contract_leaf_size(length)
+        var nparts = 0 if length <= 0 else (length + leaf - 1) // leaf
+        var dpart = ctx.enqueue_create_buffer[DType.float32](max(nparts * count, 1))
+        var dmax = ctx.enqueue_create_buffer[DType.float32](count)
+        var dnone = ctx.enqueue_create_buffer[DType.float32](1)
+        var dout = ctx.enqueue_create_buffer[DType.float32](count)
+        if kind == NORM_SUMSQ or (kind == NORM_POWP and p > Float32(0)):
+            launch_norm_pass[NORM_MAXABS](ctx, _p(dx), _p(dnone), _p(dpart), _p(dmax), length, inner, count, leaf,
+                                          nparts, p)
+        if kind == NORM_SUMSQ:
+            launch_norm_pass[NORM_SUMSQ](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                         nparts, p)
+        elif kind == NORM_SUMABS:
+            launch_norm_pass[NORM_SUMABS](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                          nparts, p)
+        elif kind == NORM_MAXABS:
+            launch_norm_pass[NORM_MAXABS](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                          nparts, p)
+        elif kind == NORM_MINABS:
+            launch_norm_pass[NORM_MINABS](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                          nparts, p)
+        elif kind == NORM_NONZERO:
+            launch_norm_pass[NORM_NONZERO](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                           nparts, p)
+        elif kind == NORM_POWP:
+            launch_norm_pass[NORM_POWP](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                        nparts, p)
+        else:
+            raise Error("x_decomp: unknown norm kind " + String(kind))
+        _down(ctx, dout, dst, count)
+        ctx.synchronize()
+        _ = dx^
+        _ = dpart^
+        _ = dmax^
+        _ = dnone^
+        _ = dout^
         ctx.synchronize()
         _ = ctx^
 
