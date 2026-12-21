@@ -191,6 +191,17 @@ INDIRECT = {
     "mojolearn.feature_selection.SequentialFeatureSelector": ("algos/cross-val-score",
                                                               "one cross_val_score body (the search kind over one "
                                                               "candidate) per candidate column set"),
+    # lane w550-a4 (audit w550-a4a): orthogonal matching pursuit is ONE pursuit body (x_decomp/cells.mojo
+    # omp_row_path), the encoder SparseCoder(transform_algorithm='omp').transform runs
+    "mojolearn.linear_model.OrthogonalMatchingPursuit": ("algos/sparse-coder", "the one OMP pursuit (x_decomp/cells.mojo "
+                                                         "omp_row_path) per target on the centred Gram, the lane's "
+                                                         "per-row encoder"),
+    "mojolearn.linear_model.OrthogonalMatchingPursuitCV": ("algos/sparse-coder", "the one OMP pursuit per fold to "
+                                                           "max_iter atoms, then the refit: the lane's per-row encoder"),
+    "mojolearn.linear_model.orthogonal_mp": ("algos/sparse-coder", "the one OMP pursuit per target, the lane's "
+                                             "per-row encoder"),
+    "mojolearn.linear_model.orthogonal_mp_gram": ("algos/sparse-coder", "the one OMP pursuit per target on the "
+                                                  "caller's Gram, the lane's per-row encoder"),
 }
 
 #: Public names the board does not time, each with its reason (fnmatch patterns over the canonical name).
@@ -444,10 +455,9 @@ NOT_MEASURED = (
      "additive chi2 kernels on the one pairwise kernel body, timed inside the SVC, KernelRidge and Nystroem lanes"),
     ("mojolearn.metrics.pairwise.cosine_similarity", "the cosine similarity of the one distance body (the cosine "
      "distances' fold and quotient), timed inside the KernelRidge cosine and k-NN cosine lanes"),
-    # lane w550-a4: the LinearExt family. OrthogonalMatchingPursuit, OrthogonalMatchingPursuitCV, RANSACRegressor,
-    # TheilSenRegressor and linear_model.orthogonal_mp / orthogonal_mp_gram (one target on the board's tabular
-    # datasets, scikit-learn's own classes as opponents) have no board lane yet: add-recipe, no row here. The
-    # multi-task classes need a dataset of several targets, which the board does not hold
+    # lane w550-a4: the LinearExt family. RANSACRegressor and TheilSenRegressor have their lanes (algos/ransac,
+    # algos/theil-sen), the OMP names are INDIRECT (algos/sparse-coder, audit w550-a4a). The multi-task classes
+    # need a dataset of several targets, which the board does not hold
     ("mojolearn.linear_model.MultiTask*", "fits several targets together; every board dataset has one target, which "
      "scikit-learn's multi-task classes refuse, so no race with the same settings exists (lane w550-a4)"),
 )
