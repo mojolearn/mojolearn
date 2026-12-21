@@ -200,9 +200,9 @@ def spf_count_grad(kind: Int, x: Float32, mu: Float32, theta: Float32, pi: Float
 # For posterior predictive sampling (scvi-tools NegativeBinomial / ZeroInflatedNegativeBinomial / Poisson .sample:
 # a Gamma(theta, theta / mu) draw, a Poisson draw at that rate, and, for ZINB, a zero with probability
 # sigmoid(zi_logits)). Every word is a pure function of (seed, stream, element t, the operands): the draws read
-# core/philox_neural.mojo's stream, element t's attempt k reading the four words of block t * 64 + k of stream
-# `stream` (no other element and no launch geometry enters), so the host column and every GPU write the same
-# words. The arithmetic is the flushed one of this file; no raw std.math call but floor (exact).
+# core/philox_neural.mojo's stream (randstreams' stream with stream_hi = 0), element t's attempts reading the blocks
+# named below of stream `stream` (no other element and no launch geometry enters), so the host column and every GPU
+# write the same words. The arithmetic is the flushed one of this file and of randstreams/stream.mojo.
 #
 # GAMMA(alpha, rate) and POISSON(lam) are randstreams/stream.mojo's ONE samplers (lane w530-t18, task T18: the two
 # private copies that stood here, a Marsaglia-Tsang loop with a squeeze over blocks t * 64 + k and a PTRS loop
@@ -215,7 +215,10 @@ def spf_count_grad(kind: Int, x: Float32, mu: Float32, theta: Float32, pi: Float
 # shape alpha, divided by the rate. POISSON: lam NaN or negative: NaN; lam = 0 gives 0; lam is clamped to 2^24
 # (randstreams' RS_COUNT_MAX, below which every count is an exact float32 integer; scvi-tools clamps at 1e8, which no
 # float32 count resolves); the count as a float32 integer. Bits change against the copies (another block layout,
-# PTRS's mass from Loader's form), on every column together.
+# PTRS's mass from Loader's form), on every column together. COST per element against the copies (audit w530-t18a):
+# the gamma keeps the squeeze (no logarithm on about nine attempts in ten, as the copy); the Poisson computes its
+# arm's set-up only (randstreams/stream.mojo `rs_poisson_consts`) and one compare more per inversion term; PTRS's
+# acceptance test (past the squeeze only) evaluates Loader's log mass in place of one lgamma.
 #
 # ZERO INFLATION (ZINB): element t is set to 0 when unit(word 2 of attempt 0) <= sigmoid(logit) (scvi-tools:
 # rand_like(sample) <= zi_probs). Use a different stream from the Poisson draw's.
