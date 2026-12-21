@@ -536,8 +536,9 @@ def xd_distance_cell[KIND: Int](a: F32Ptr, b: F32Ptr, i: Int, j: Int, d: Int, pw
 
 # DEVIATION 5306 (REPLACE; row 133): draws are Philox4x32-10 at a counter, the
 # uniform (r0 >> 8) 2^-24, the normal Box-Muller's cos arm, the Gamma
-# Marsaglia-Tsang with per-attempt counters; numpy's generators are not
-# reproduced; arm 5306_draw_mapping.
+# randstreams' Marsaglia-Tsang (`gamma_cell` below: block i * 256 + attempt of
+# the stream (stream, 0x6A33)); numpy's generators are not reproduced; arm
+# 5306_draw_mapping.
 @always_inline
 def rand_cell(i: Int, seed: UInt32, stream: UInt32, kind: Int) -> Float32:
     """Counter-based draw i of stream `stream`: Philox4x32-10 at counter
