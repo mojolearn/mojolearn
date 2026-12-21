@@ -14,12 +14,15 @@ run-time code). Draw e of a call is a pure function of (seed, the call's stream 
 broadcast position: no thread count, launch geometry or chunking moves a bit.
 
 BROADCASTING. A parameter is held as float32 words with (rows, cols): a vector is (1, n), a scalar (1, 1), a matrix
-its own; a parameter of three or more dimensions (lane w560-array-params: its rank reaches the member) is laid out to
-the output's shape once per call by the member (stream_member.mojo `_widen`) and read as (n / oc, oc), the output's
-rows then being n / oc too, so these units are the same for every rank. The output's last axis has `oc` cells and
-its second-last `orows`; output element e reads parameter element `(i if rows > 1 else 0) * cols + (j if cols > 1 else
-0)` with j = e mod oc and i = (e div oc) mod orows (NumPy's alignment from the last axis; the shapes were checked at
-admission, randstreams/stream_admit.mojo `rs_broadcast`). Two integer divisions per element, paid by these draws only.
+its own. The output's last axis has `oc` cells and its second-last `orows`; output element e reads parameter element
+`(i if rows > 1 else 0) * cols + (j if cols > 1 else 0)` with j = e mod oc and i = (e div oc) mod orows (NumPy's
+alignment from the last axis; the shapes were checked at admission, randstreams/stream_admit.mojo `rs_broadcast`).
+Two integer divisions per element, paid by these draws only. A call with a parameter of three or more dimensions
+(lane w560-array-params: its rank reaches the member) runs the WIDE units instead (a compile-time parameter of the
+unit and the kernel, so every other call pays nothing for it): `RsDraw.axes` holds the output's extents and each
+parameter's element strides per output axis (0 on an axis it broadcasts along), and output element e reads the
+parameter element its index names (`rsd_at_wide`: one division per output axis). The parameters stay their own size
+(audit w560a: they were laid out to the output's shape on the host, an output-sized host pass on the GPU path).
 
 HOISTED PER PARAMETER ELEMENT (AGENTS.md "Care"): the gamma consts (d, c) of each shape (beta's a and b, standard_t's
 df / 2) and the Poisson consts of each lam are computed once per parameter element at admission (`c0`, `c1`) and read
@@ -100,6 +103,10 @@ struct RsDraw(Movable):
     var k1: Int
     var c0: List[Float32]
     var c1: List[Float32]
+    # (audit w560a) THE WIDE FORM (module note BROADCASTING): empty for a call of scalars, vectors and matrices; for a
+    # call with a parameter of three or more dimensions [R, the output's R extents, p0's R element strides, p1's R
+    # element strides] (1 + 3R words, parameter-sized), read by the WIDE units
+    var axes: List[Int64]
     var pop: UInt64     # choice: the population size
     var h: Int          # choice without replacement: the Feistel half width
     var k: Int          # dirichlet / multivariate_normal: the row width
@@ -127,6 +134,7 @@ struct RsDraw(Movable):
         self.k1 = 1
         self.c0 = List[Float32]()
         self.c1 = List[Float32]()
+        self.axes = List[Int64]()
         self.pop = 1
         self.h = 1
         self.k = 0
@@ -177,43 +185,69 @@ def rsd_at(e: Int, oc: Int, orows: Int, r: Int, k: Int) -> Int:
 
 
 @always_inline
-def rsd_element_unit[KIND: Int](dst: RsF32P, dsti: RsI64P, n: Int, s: RandStream, oc: Int, orows: Int, p0: RsF32P,
-                                r0: Int, k0: Int, p1: RsF32P, r1: Int, k1: Int, c0: RsF32P, c1: RsF32P, pop: UInt64,
-                                h: Int, unit: Int):
+def rsd_at_wide(e: Int, axes: RsI64P, which: Int) -> Int:
+    """The broadcast position of output element e in parameter `which` (0 or 1) of a WIDE call (module note
+    BROADCASTING; `RsDraw.axes`: [R, R output extents, p0's R strides, p1's R strides]): e's index on each output axis,
+    last axis first, times the parameter's stride on it (0 where it broadcasts). One division per output axis."""
+    var r = Int(axes[0])
+    var rest = e
+    var at = 0
+    var strides = 1 + r + which * r
+    for ax in range(r - 1, -1, -1):  # small-loop(the output's axes)
+        var extent = Int(axes[1 + ax])
+        at += (rest % extent) * Int(axes[strides + ax])
+        rest //= extent
+    return at
+
+
+@always_inline
+def _rsd_pos[WIDE: Bool](e: Int, oc: Int, orows: Int, r: Int, k: Int, axes: RsI64P, which: Int) -> Int:
+    """`rsd_at`, or `rsd_at_wide` in the WIDE units (a compile-time choice: nothing per element for either)."""
+    comptime if WIDE:
+        return rsd_at_wide(e, axes, which)
+    else:
+        return rsd_at(e, oc, orows, r, k)
+
+
+@always_inline
+def rsd_element_unit[KIND: Int, WIDE: Bool](dst: RsF32P, dsti: RsI64P, n: Int, s: RandStream, oc: Int, orows: Int,
+                                            p0: RsF32P, r0: Int, k0: Int, p1: RsF32P, r1: Int, k1: Int, c0: RsF32P,
+                                            c1: RsF32P, pop: UInt64, h: Int, axes: RsI64P, unit: Int):
     """THE ONE BODY of an element draw: unit `unit` writes output element `unit` (lognormal: elements 2 unit and
-    2 unit + 1, the two normals of Philox block `unit`)."""
+    2 unit + 1, the two normals of Philox block `unit`). WIDE (audit w560a): a call with a parameter of three or more
+    dimensions, its positions read through `axes` (module note BROADCASTING)."""
     comptime if KIND == RSD_LOGNORMAL:
         var w = rs_block(s, UInt64(unit))
         var e0 = 2 * unit
         if e0 < n:
-            var a0 = rsd_at(e0, oc, orows, r0, k0)
-            var a1 = rsd_at(e0, oc, orows, r1, k1)
+            var a0 = _rsd_pos[WIDE](e0, oc, orows, r0, k0, axes, 0)
+            var a1 = _rsd_pos[WIDE](e0, oc, orows, r1, k1, axes, 1)
             dst[e0] = rs_lognormal_value(rs_normal_words(w[0], w[1]), p0[a0], p1[a1])
         var e1 = e0 + 1
         if e1 < n:
-            var b0 = rsd_at(e1, oc, orows, r0, k0)
-            var b1 = rsd_at(e1, oc, orows, r1, k1)
+            var b0 = _rsd_pos[WIDE](e1, oc, orows, r0, k0, axes, 0)
+            var b1 = _rsd_pos[WIDE](e1, oc, orows, r1, k1, axes, 1)
             dst[e1] = rs_lognormal_value(rs_normal_words(w[2], w[3]), p0[b0], p1[b1])
         return
     if unit >= n:
         return
     var i = UInt64(unit)
     comptime if KIND == RSD_BETA:
-        var a0 = rsd_at(unit, oc, orows, r0, k0)
-        var a1 = rsd_at(unit, oc, orows, r1, k1)
+        var a0 = _rsd_pos[WIDE](unit, oc, orows, r0, k0, axes, 0)
+        var a1 = _rsd_pos[WIDE](unit, oc, orows, r1, k1, axes, 1)
         dst[unit] = rs_beta_at(s, i, p0[a0], p1[a1], c0[2 * a0], c0[2 * a0 + 1], c1[2 * a1], c1[2 * a1 + 1])
     elif KIND == RSD_STANDARD_T:
-        var a0 = rsd_at(unit, oc, orows, r0, k0)
+        var a0 = _rsd_pos[WIDE](unit, oc, orows, r0, k0, axes, 0)
         dst[unit] = rs_standard_t_at(s, i, p0[a0], c0[2 * a0], c0[2 * a0 + 1])
     elif KIND == RSD_POISSON:
-        var a0 = rsd_at(unit, oc, orows, r0, k0)
+        var a0 = _rsd_pos[WIDE](unit, oc, orows, r0, k0, axes, 0)
         var b = 8 * a0
         var k8 = SIMD[DType.float32, 8](c0[b], c0[b + 1], c0[b + 2], c0[b + 3], c0[b + 4], c0[b + 5], c0[b + 6],
                                         c0[b + 7])
         dsti[unit] = rs_poisson_at(s, i, p0[a0], k8)
     elif KIND == RSD_BINOMIAL:
-        var a0 = rsd_at(unit, oc, orows, r0, k0)
-        var a1 = rsd_at(unit, oc, orows, r1, k1)
+        var a0 = _rsd_pos[WIDE](unit, oc, orows, r0, k0, axes, 0)
+        var a1 = _rsd_pos[WIDE](unit, oc, orows, r1, k1, axes, 1)
         dsti[unit] = rs_binomial_at(s, i, Int64(Int(p0[a0])), p1[a1])  # n: an exact float32 integer below 2^24
     elif KIND == RSD_CHOICE_INT:
         dsti[unit] = rs_integer_at(s, i, Int64(0), pop)
@@ -276,14 +310,15 @@ def _stream_of(s0: Int32, s1: Int32, s2: Int32, s3: Int32) -> RandStream:
     )
 
 
-def rsd_element_kernel[KIND: Int](dst: RsF32P, dsti: RsI64P, n: Int64, units: Int64, s0: Int32, s1: Int32,
-                                  s2: Int32, s3: Int32, oc: Int64, orows: Int64, p0: RsF32P, r0: Int64, k0: Int64,
-                                  p1: RsF32P, r1: Int64, k1: Int64, c0: RsF32P, c1: RsF32P, pop: Int64, h: Int32):
+def rsd_element_kernel[KIND: Int, WIDE: Bool](dst: RsF32P, dsti: RsI64P, n: Int64, units: Int64, s0: Int32,
+                                              s1: Int32, s2: Int32, s3: Int32, oc: Int64, orows: Int64, p0: RsF32P,
+                                              r0: Int64, k0: Int64, p1: RsF32P, r1: Int64, k1: Int64, c0: RsF32P,
+                                              c1: RsF32P, pop: Int64, h: Int32, axes: RsI64P):
     var u = _tid()
     if u >= Int(units):
         return
-    rsd_element_unit[KIND](dst, dsti, Int(n), _stream_of(s0, s1, s2, s3), Int(oc), Int(orows), p0, Int(r0),
-                           Int(k0), p1, Int(r1), Int(k1), c0, c1, pop.cast[DType.uint64](), Int(h), u)
+    rsd_element_unit[KIND, WIDE](dst, dsti, Int(n), _stream_of(s0, s1, s2, s3), Int(oc), Int(orows), p0, Int(r0),
+                                 Int(k0), p1, Int(r1), Int(k1), c0, c1, pop.cast[DType.uint64](), Int(h), axes, u)
 
 
 def rsd_dirichlet_kernel(dst: RsF32P, rows: Int64, k: Int64, s0: Int32, s1: Int32, s2: Int32, s3: Int32,
@@ -359,13 +394,25 @@ def _rsd_element_host[KIND: Int](q: RsDraw) raises:
     var c1 = rsd_list_ptr(q.c1)
     var pop = q.pop
     var h = q.h
+    var axes = RsI64P(unsafe_from_address=Int(q.axes.unsafe_ptr()))
 
     def task(t: Int) {imm dst, imm dsti, imm n, imm s, imm oc, imm orows, imm p0, imm r0, imm k0, imm p1, imm r1,
-                      imm k1, imm c0, imm c1, imm pop, imm h, imm units, imm chunk}:
+                      imm k1, imm c0, imm c1, imm pop, imm h, imm axes, imm units, imm chunk}:
         for u in range(t * chunk, min((t + 1) * chunk, units)):  # this task's units
-            rsd_element_unit[KIND](dst, dsti, n, s, oc, orows, p0, r0, k0, p1, r1, k1, c0, c1, pop, h, u)
+            rsd_element_unit[KIND, False](dst, dsti, n, s, oc, orows, p0, r0, k0, p1, r1, k1, c0, c1, pop, h, axes,
+                                          u)
 
-    host_parallelize(task, tasks)
+    def task_wide(t: Int) {imm dst, imm dsti, imm n, imm s, imm oc, imm orows, imm p0, imm r0, imm k0, imm p1,
+                           imm r1, imm k1, imm c0, imm c1, imm pop, imm h, imm axes, imm units, imm chunk}:
+        for u in range(t * chunk, min((t + 1) * chunk, units)):  # this task's units
+            rsd_element_unit[KIND, True](dst, dsti, n, s, oc, orows, p0, r0, k0, p1, r1, k1, c0, c1, pop, h, axes,
+                                         u)
+
+    if len(q.axes) > 0:
+        host_parallelize(task_wide, tasks)  # (audit w560a) a parameter of three or more dimensions
+    else:
+        host_parallelize(task, tasks)
+    _ = len(q.axes)  # the axes words, read by the tasks: alive past them
 
 
 def _rsd_dirichlet_host(q: RsDraw) raises:

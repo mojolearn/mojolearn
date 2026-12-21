@@ -766,9 +766,10 @@ def randstream_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
 # the rank at that word, the extents after the elements in the tail, so the tail of an array keyword is count + rank
 # words (`_Tail` sums both words). A parameter of ANY rank NumPy accepts is read with its true shape (`_arg` ->
 # randstreams/stream_admit.mojo `rs_shaped_arg`) and broadcast by NumPy's rule (`rs_draw_shape`); when any parameter
-# has three or more dimensions the parameters (and their hoisted consts) are laid out to the output's shape once per
-# call on the host cores (`_widen`), so the draws' units keep their (rows, cols) form (randstreams/draws.mojo
-# BROADCASTING) and a call of vectors and matrices pays nothing more. choice's `a` and `p` also ask for their ELEMENT
+# has three or more dimensions the call runs the WIDE units, which read each output element's parameter position
+# through 1 + 3R axis words (`_widen`; randstreams/draws.mojo BROADCASTING; audit w560a: the parameters stay their own
+# size, where they were laid out to the output's shape on the host), and a call of vectors and matrices pays nothing
+# more. choice's `a` and `p` also ask for their ELEMENT
 # TYPE ("dtype_word"): an integer or bool `a` travels as its int64 bits and comes back in its own dtype
 # (`_choice_narrow`), a float32 one as float32; p's sum-to-one tolerance is NumPy's for p's dtype.
 
@@ -974,77 +975,42 @@ def _arg_typed(o: _Options, mut tail: _Tail, m: Int, has_default: Bool, default:
     raise _missing(who, name)
 
 
-def _expanded(values: List[Float32], width: Int, pdims: List[Int], shape: List[Int], n: Int) -> List[Float32]:
-    """A parameter's words (`width` per element: 1 its values, 2 / 8 its hoisted consts) laid out to the output's
-    `shape` of n elements by NumPy's broadcast (aligned from the last axis; an extent of 1 repeats): output element e
-    reads the parameter element of its index. Once per call that has a parameter of three or more dimensions
-    (`_widen`), on the host cores; nothing for any other call."""
-    var r = len(shape)
-    var pr = len(pdims)
-    var stride = List[Int](length=max(r, 1), fill=0)
-    var run = 1
-    for k in range(pr - 1, -1, -1):  # driver-loop: over the parameter's rank (at most eight)
-        if pdims[k] != 1:
-            stride[r - pr + k] = run
-        run *= pdims[k]
-    var out = List[Float32](unsafe_uninit_length=max(n * width, 1))
-    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
-    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(out.unsafe_ptr()))
-    var ext = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(shape.unsafe_ptr()))
-    var step = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(stride.unsafe_ptr()))
-    var tasks = max(host_predict_task_count_work(n, n * r), 1)
-    var chunk = host_predict_chunk(n, tasks) if n > 0 else 1
-
-    def task(t: Int) {imm src, imm dst, imm ext, imm step, imm r, imm n, imm width, imm chunk}:
-        for e in range(t * chunk, min((t + 1) * chunk, n)):  # this task's output elements
-            var rest = e
-            var at = 0
-            for ax in range(r - 1, -1, -1):  # small-loop(the output's axes: at most eight)
-                at += (rest % ext[ax]) * step[ax]
-                rest //= ext[ax]
-            for w in range(width):  # small-loop(the words of one parameter element)
-                dst[e * width + w] = src[at * width + w]
-
-    if n > 0:
-        host_parallelize(task, tasks)
-    _ = len(values)
-    _ = len(shape)
-    _ = len(stride)
-    return out^
-
-
 def _wide(a: RsArg, b: RsArg) -> Bool:
-    """A call with a parameter of three or more dimensions (`_widen` lays its parameters out)."""
+    """A call with a parameter of three or more dimensions (`_widen` writes its axis words)."""
     return a.rank >= 3 or b.rank >= 3
 
 
+def _axis_strides(mut axes: List[Int64], a: RsArg, r: Int):
+    """Parameter `a`'s element strides on each of the output's r axes, appended (aligned from the last axis, NumPy's
+    broadcast; 0 on an axis it broadcasts along: an extent of 1, or no axis of its own). Parameter-sized."""
+    var pdims = a.dims()
+    var pr = len(pdims)
+    var strides = List[Int64](length=max(r, 1), fill=Int64(0))
+    var run = 1
+    for k in range(pr - 1, -1, -1):  # driver-loop: over the parameter's rank (at most eight)
+        if pdims[k] != 1:
+            strides[r - pr + k] = Int64(run)
+        run *= pdims[k]
+    for ax in range(r):  # driver-loop: over the output's axes
+        axes.append(strides[ax])
+
+
 def _widen(mut q: RsDraw, shape: List[Int], n: Int, a: RsArg, b: RsArg):
-    """A call with a parameter of three or more dimensions (module note RANK AND DTYPE): every array parameter (`a` the
-    p0 / c0 words, `b` the p1 / c1 words; a scalar stays one element) and its hoisted consts laid out to the output's
-    shape, read as (n / oc) x oc with the output's rows the same, so the units' (rows, cols) broadcast reads element e
-    at e. Once per such call."""
+    """A call with a parameter of three or more dimensions (module note RANK AND DTYPE; audit w560a): the WIDE form's
+    axis words (randstreams/draws.mojo module note BROADCASTING), [R, the output's R extents, a's R strides, b's R
+    strides]: `a` the p0 / c0 parameter, `b` the p1 / c1 one (a scalar: strides 0). The parameters and their hoisted
+    consts stay their own size: the units read element e's position through these words (was: every parameter laid
+    out to the output's shape on the host, an output-sized host pass on the GPU path). 1 + 3R words once per such
+    call."""
     if n <= 0:
         return
-    var oc = max(shape[len(shape) - 1], 1)
-    var rows = n // oc
-    if a.rank > 0:
-        var k = a.count()
-        var w0 = len(q.c0) // k if k > 0 and len(q.c0) >= k else 0
-        q.p0 = _expanded(q.p0, 1, a.dims(), shape, n)
-        if w0 > 0:
-            q.c0 = _expanded(q.c0, w0, a.dims(), shape, n)
-        q.r0 = rows
-        q.k0 = oc
-    if b.rank > 0:
-        var k = b.count()
-        var w1 = len(q.c1) // k if k > 0 and len(q.c1) >= k else 0
-        q.p1 = _expanded(q.p1, 1, b.dims(), shape, n)
-        if w1 > 0:
-            q.c1 = _expanded(q.c1, w1, b.dims(), shape, n)
-        q.r1 = rows
-        q.k1 = oc
-    q.oc = oc
-    q.orows = rows
+    var r = len(shape)
+    q.axes = List[Int64](capacity=1 + 3 * r)
+    q.axes.append(Int64(r))
+    for ax in range(r):  # driver-loop: over the output's axes
+        q.axes.append(Int64(shape[ax]))
+    _axis_strides(q.axes, a, r)
+    _axis_strides(q.axes, b, r)
 
 
 def _tail_dims(o: _Options, mut tail: _Tail, given_at: Int, count_at: Int, mut dims: List[Int]) raises -> Bool:
