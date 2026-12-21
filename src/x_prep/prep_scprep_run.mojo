@@ -26,7 +26,7 @@ from x_prep.sc_prep import (
     SP_V3_SELECT, SP_V3_HV, SP_SCAN_PART, SP_SCAN_TOP, SP_SCAN_FILL, SP_COMPACT, SP_COL_SELECT, SP_CSR_SELECT,
     SP_SCALE_APPLY, SP_SCALE_CSR, SP_PINV, SP_DENSIFY, SP_RESID, SP_RANK_KEYS, SP_RANK_SORT, sp_rank_chunks,
     SP_ORDER_COUNT, SP_ORDER_FOLD, SP_HVB_KEYS, SP_V3_KEYS, sp_order_blocks, SP_MINMAX_PART, SP_BIN_PART,
-    sp_gene_blocks, SP_ASINH, SP_SINH,
+    sp_gene_blocks, SP_ASINH, SP_SINH, SP_FUNC_BASE, SP_ROWS_STRIDED, SP_CLOSE,
     SP_DENSE, SP_CSR, SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3, SP_SCAN_BLOCK,
     SP_CR_EDGES,
 )
@@ -256,6 +256,47 @@ def asinh_stage(mut prog: EncProgram, x: SpInput, cofactor: Float64, inverse: Bo
     if count > 0:
         prep_program_stage(prog.program, SP_SINH if inverse else SP_ASINH, count, at.values, cw, o)
     return o
+
+
+# ---------------------------------------------------------------- FunctionTransformer's named functions (lane w550-a1)
+
+
+def func_stage(mut prog: EncProgram, x: SpInput, code: Int, region: Bool) raises -> Int:
+    """OUT = the named function of operation `code` (x_prep/sc_prep.mojo THE NAMED FUNCTIONS; 0 the identity) of
+    every value of the dense X. FunctionTransformer's transform (`code` its func) and inverse_transform (its
+    inverse_func): one stage, one unit per value."""
+    var at = sp_input(prog, x)
+    var count = x.n * x.d
+    var o = prog.output(count, region)
+    if count > 0:
+        prep_program_stage(prog.program, SP_FUNC_BASE + code, count, at.values, o)
+    return o
+
+
+def func_check_inverse_stage(mut prog: EncProgram, x: SpInput, func: Int, inverse: Int) -> Int:
+    """scikit-learn's FunctionTransformer._check_inverse_transform as one program: the rows X[::step] with step =
+    max(1, n // 100) (SP_ROWS_STRIDED), func then inverse_func of them (two SP_FUNC stages), and the flag word of
+    np.allclose(X[::step], the round trip) (SP_ZERO, then SP_CLOSE: 1 when any value is not close). Returns the flag's
+    arena word (a host word: the only word the caller reads back). The sample, the round trip and the flag are the
+    program's own words; nothing is kept."""
+    var n = x.n
+    var d = x.d
+    var step = max(1, n // 100)
+    var m = (n + step - 1) // step  # len(range(0, n, step))
+    var count = m * d
+    var at = sp_input(prog, x)
+    var flag = prog.alloc(1)
+    prep_program_stage(prog.program, SP_ZERO, 1, flag, 0)
+    if count == 0:
+        return flag
+    var g = prog.work(count)
+    var t = prog.work(count)
+    var r = prog.work(count)
+    prep_program_stage(prog.program, SP_ROWS_STRIDED, count, at.values, d, step, g)
+    prep_program_stage(prog.program, SP_FUNC_BASE + func, count, g, t)
+    prep_program_stage(prog.program, SP_FUNC_BASE + inverse, count, t, r)
+    prep_program_stage(prog.program, SP_CLOSE, count, g, r, flag)
+    return flag
 
 
 # ---------------------------------------------------------------- the gene-major block programs

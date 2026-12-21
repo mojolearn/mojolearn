@@ -43,7 +43,7 @@ from core.philox import PhiloxState
 from core.philox_neural import neural_normal_words
 from core.resample_index_map import draw_row_index, draw_pair_flip, key_join, position_subsequence
 
-#: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 359),
+#: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 382),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
 #: ST_BASE + ST_N = 430 stays below 512, so the device's binary stage split keeps its nine compares for every kind.
 comptime ST_BASE = 400
