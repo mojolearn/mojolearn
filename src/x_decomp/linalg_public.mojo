@@ -211,6 +211,12 @@ def host_svdvals(a: List[Float32], n_rows: Int, n_cols: Int) raises -> List[Floa
     values of R ARE the singular values of `a` because Q is orthogonal --
     that identity is why this entry can exist without forming Q at all.
     """
+    # TWO SVD BODIES, THE REASON (audit w530-t13a; AGENTS.md "No duplicates", "One body per operation"): this
+    # values-only body (QR, then the CYCLIC one-sided Jacobi of R with no V) and linalg.svd's XD_SVD (x_decomp/host.mojo
+    # / device.mojo `svd`: the same QR, then the ROUND-ROBIN one-sided Jacobi keeping V) rotate in different orders,
+    # so svdvals' values and svd's S differ in their last bits. Neither won a measurement; XD_SVD as it stands computes
+    # V, which svdvals must not pay for. The owed A/B of the two values-only forms is
+    # docs/apple-fast/EXPERIMENTS.md `MOJOLEARN_XD_FAST_SVDVALS_RR_BODY`; its loser is deleted with a tombstone.
     _validate_shape(n_rows, n_cols, "svdvals")
     var work = a.copy()
     # the device's power-of-two range scale (x_decomp/eigh_scale.mojo)

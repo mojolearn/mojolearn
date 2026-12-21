@@ -346,7 +346,8 @@ def kit_pinv_rows[E: Exec, D: RDev, RES: Bool, X: DecompDev](mut kit: RKit[E, D,
     # projection's components through their Gram (an LU solve, or the Gram's eigen-decomposition with its own cut on
     # sigma^2) on the kit the RP fit holds, which has no SVD: a different algorithm of the RP fit, once per fit.
     # Moving it onto the SVD body changes the work and the words: an A/B (SparseRandomProjection and
-    # GaussianRandomProjection fit with compute_inverse_components=True, NVIDIA) decides it first.
+    # GaussianRandomProjection fit with compute_inverse_components=True, NVIDIA; docs/apple-fast/EXPERIMENTS.md
+    # `MOJOLEARN_XD_FAST_RP_PINV_SVD_BODY`, arm B linalg.pinv's body) decides it first.
     var gram = kit.mm(c, c, tb=True)
     if kit.r(c) <= kit.c(c):
         var piv = List[Int32]()

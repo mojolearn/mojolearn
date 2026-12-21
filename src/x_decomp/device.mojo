@@ -3411,6 +3411,9 @@ struct DevExec(Exec):
         """The tall route: the bounded Householder QR, then the one-sided
         Jacobi SVD of R in the round-robin order (x_decomp/rr_svd.mojo, one
         block a pair, every pair of a round at once) keeping V."""
+        # TWO SVD BODIES, THE REASON (audit w530-t13a): linalg.svdvals keeps its own values-only cyclic Jacobi (no V)
+        # beside this round-robin one; x_decomp/linalg_public.mojo `host_svdvals` states why both stay until the owed
+        # A/B (docs/apple-fast/EXPERIMENTS.md `MOJOLEARN_XD_FAST_SVDVALS_RR_BODY`) decides
         DevExec.svd_cells(a, m, n, s, v, QRB_CELLS)
 
     @staticmethod

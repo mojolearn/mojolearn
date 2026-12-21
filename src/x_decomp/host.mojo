@@ -760,6 +760,9 @@ struct HostExec(Exec):
         columns: the host replay of DevExec.svd, with its power-of-two
         range scale (x_decomp/eigh_scale.mojo) on a copy of A and s
         unscaled after the solve."""
+        # TWO SVD BODIES, THE REASON (audit w530-t13a): linalg.svdvals keeps its own values-only cyclic Jacobi (no V)
+        # beside this round-robin one; x_decomp/linalg_public.mojo `host_svdvals` states why both stay until the owed
+        # A/B (docs/apple-fast/EXPERIMENTS.md `MOJOLEARN_XD_FAST_SVDVALS_RR_BODY`) decides
         var ac = List[Float32](length=max(m * n, 1), fill=Float32(0.0))
         for i in range(m * n):
             ac[i] = a.unsafe_load(i)

@@ -45,7 +45,8 @@ def polar[E: Exec](k: Kit[E], A0: Mat, mut sum_sv: Float64) raises -> Mat:
     # of its square, full-rank C^T target(C R) through the eigen-decomposition of A^T A instead (half the work of the
     # SVD; it squares the condition number, harmless for this input), on every iteration of the rotation loop, here and
     # in x_decomp/rotation_dev.mojo. Moving it onto the SVD changes the work on a loop: an A/B on NVIDIA
-    # (FactorAnalysis(rotation='varimax') fit, loop time per iteration) decides it before it moves. The check that
+    # (FactorAnalysis(rotation='varimax') fit, loop time per iteration; docs/apple-fast/EXPERIMENTS.md
+    # `MOJOLEARN_XD_FAST_POLAR_SVD_BODY`, arm B linalg.polar's body) decides it before it moves. The check that
     # holds the two together: x_decomp/checks/dense_check.mojo (the rotation polar against the SVD form, 1e-4).
     var A = A0.copy()
     var m = k.word(k.reduce(A, SEL_MAXABS)) if A.n() > 0 else 0.0
