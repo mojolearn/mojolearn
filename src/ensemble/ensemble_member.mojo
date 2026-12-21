@@ -6205,15 +6205,27 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("TypeError: " + _name(slot[].kind) + ".score() missing 1 required positional argument: 'y'")
     if classifier and call[].y.dtype != MEMBER_I32:
         raise Error("member ABI: a classifier search's score takes y as int32 class codes")
-    var plan = MselSearchPlan([slot[].plans[0].copy()], [slot[].masks[0]], call[].x.data, n, call[].x.cols,
-                              call[].y.data, k, 0, slot[].glue, slot[].metric)
+    call[].value = _search_state_score(slot, slot[].plans[0], slot[].masks[0], slot[].states[0], call[].x.data, n,
+                                       call[].x.cols, call[].x.steps, call[].y.data, k, outputs)
+    call[].out_cols = 1
+
+
+def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int, x: Int, n: Int, cols: Int,
+                        steps: Int, y: Int, k: Int, outputs: Int) raises -> Float64:
+    """THE FITTED UNIT's score (`_score_search`'s body, moved unchanged by lane w550-a2 so RFECV scores each round's
+    fitted state with its carrier's scorer, as scikit-learn's `_score(estimator, X_test[:, features], y_test, scorer)`):
+    the fitted `state` of plan `base` (mask `mask`) scored on the n x cols float32 rows at `x` and the targets at `y`
+    (int32 codes of k classes, or float32) by the fitted search `slot`'s refit scorer (or the member's own score), one
+    unit, nothing fitted. Once per scored state."""
+    var classifier = slot[].kind == META_SEARCH_CLASSIFIER
+    var plan = MselSearchPlan([base.copy()], [mask], x, n, cols, y, k, 0, slot[].glue, slot[].metric)
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
-    plan.steps = call[].x.steps
+    plan.steps = steps
     plan.class_counts = slot[].out_classes.copy()
     plan.scoring = Int(slot[].words[META_SEARCH_SCORING])
     plan.refit = False
-    plan.prefit = slot[].states[0]
+    plan.prefit = state
     # The scorer word groups, read as `_fit_search` reads them (their make_scorer labels codes into
     # `plan.selections`, every group's, so each group's options index them as at the fit); the refit scorer's kept.
     var count = Int(slot[].words[META_SEARCH_COUNT])
@@ -6248,8 +6260,7 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(rows)  # read through its address by the RUN above
     if len(res.scorer_test) == 0 or len(res.scorer_test[0]) == 0 or len(res.scorer_test[0][0]) == 0:
         raise Error("member ABI: a search's score answered no value")
-    call[].value = res.scorer_test[0][0][0]
-    call[].out_cols = 1
+    return res.scorer_test[0][0][0]
 
 
 def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
@@ -7338,6 +7349,321 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
     return res^
 
 
+# ------------------------------------------------------------ RFECV AND SEQUENTIALFEATURESELECTOR (lane w550-a2)
+#
+# Both compose what the library already has, with no cross-validation loop of their own: the folds, the fits of a
+# candidate column set on them and the scores are THE SEARCH KIND's (a GridSearchCV over the estimator with the
+# selector's cv and scoring, refit=False: the state's base plan 1, admitted at each fit by
+# ensemble/meta_admit_named.mojo `meta_rfe_renew`, so its labels, splitter and scorer are read as a search's), and
+# RFECV's eliminations are RFE's body (`_rfe_run`). scikit-learn 1.9.1 sklearn/feature_selection/_rfe.py (RFECV.fit,
+# `_rfe_single_fit`) and _sequential.py (SequentialFeatureSelector.fit, `_get_best_new_feature_score`).
+#
+# SERIAL BY NATURE: RFECV's folds run one after the other and SequentialFeatureSelector's greedy steps read the step
+# before; inside, every fold's rounds, every carrier fit and every score run on the host workers or the device as the
+# search kind and RFE's body run them. The candidates of one greedy step have different column sets (different X), so
+# they cannot share one search; each is one search fit over its folds (the folds of one candidate on the workers).
+
+
+def _carrier_fit(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, cols: Int, indices: Bool) raises -> Int:
+    """One fit of the cross-validation carrier (base plan 1, a GridSearchCV over the estimator, refit=False) on the
+    n x cols float32 rows at `x` with the call's targets, class counts and groups: a new member state of the search
+    kind, OWNED by the caller (free it with `_carrier_free`). `indices`: THE CV TOOLS' tail asks the fit for its folds'
+    rows (`_search_tool_words`). Once per candidate column set (SequentialFeatureSelector) or per RFECV fit."""
+    if len(slot[].base_plans) < 2:
+        raise Error("RuntimeError: mojolearn core: the " + _rfe_class(slot[].words) + " holds no cross-validation "
+                    + "carrier (its fit admits one)")
+    var plan = slot[].base_plans[1].copy()
+    var inner = member_new(plan)
+    try:
+        if indices:
+            # keep 0, no response, the folds' rows, no result buffer (width 1, float64), no log
+            var tool: List[Float64] = [0.0, -1.0, 1.0, 0.0, 1.0, Float64(MEMBER_F64), 0.0]
+            meta_state_search_tool(inner.state, tool)
+        inner.x = MemberMatrix(x, n, cols)
+        inner.y = call[].y
+        inner.classes = call[].classes
+        inner.class_counts = call[].class_counts
+        inner.groups = call[].groups
+        inner.weights = MemberMatrix()
+        inner.flags = 0
+        inner.fit_output = 0
+        _ = member_call(plan.member, MEMBER_OP_FIT, inner)
+    except error:
+        member_free(plan, inner)
+        raise error^
+    return inner.state
+
+
+def _carrier_free(slot: _SlotPtr, state: Int):
+    """Free a carrier state `_carrier_fit` made (its refusal dropped: the selector's own is reported)."""
+    if state == 0:
+        return
+    var plan = slot[].base_plans[1].copy()
+    var inner = MemberCall(plan.route, state)
+    try:
+        member_free(plan, inner)
+    except:
+        pass
+
+
+def _carrier_words(state: Int) raises -> List[Float64]:
+    """A fitted carrier's search words (`_fit_search_body`'s layout), copied."""
+    return _SlotPtr(unsafe_from_address=_held(state))[].search_words.copy()
+
+
+def _carrier_tables_end(w: List[Float64]) -> Int:
+    """The index after a fitted carrier's score tables (`_fit_search_body`: per table m x folds test scores, m means,
+    m deviations, m ranks, and with return_train m x folds train scores and m train means)."""
+    var folds = Int(w[1])
+    var m = Int(w[3])
+    var train = w[4] != 0.0
+    var per = m * folds + 3 * m + ((m * folds + m) if train else 0)
+    return META_SEARCH_HEAD + Int(w[6]) * per
+
+
+def _gather_block(slot: _SlotPtr, x: Int, n_src: Int, d: Int, rows: List[Int32], cols: List[Int32]) raises -> List[Float32]:
+    """The rows `rows` and columns `cols` of the n_src x d float32 rows at `x`, gathered into a new block (the RFE
+    transform's gather, `xt_gather_f32`: bit for bit, on this image's glue)."""
+    var r = len(rows)
+    var k = len(cols)
+    var block = List[Float32](length=max(r * k, 1), fill=0.0)
+    if r * k > 0:
+        _ = xt_gather_f32(slot[].glue, x, Int(rows.unsafe_ptr()), Int(cols.unsafe_ptr()), Int(block.unsafe_ptr()),
+                          n_src, d, r, k)
+    _ = len(rows)  # read by the gather through their addresses
+    _ = len(cols)
+    return block^
+
+
+def _gather_words(slot: _SlotPtr, src: Int, n_src: Int, rows: List[Int32]) raises -> List[Int32]:
+    """The 4-byte words (int32 class codes, float32 targets or weights, as bits) of `rows` of the n_src words at `src`
+    (`xt_gather_i32`, the glue's word gather)."""
+    var out = List[Int32](length=max(len(rows), 1), fill=Int32(0))
+    if len(rows) > 0:
+        _ = xt_gather_i32(slot[].glue, src, Int(rows.unsafe_ptr()), Int(out.unsafe_ptr()), n_src, len(rows))
+    _ = len(rows)  # read by the gather through its address
+    return out^
+
+
+def _iota32(n: Int) -> List[Int32]:
+    """0 .. n-1 as int32 (the row or column numbers of a whole side)."""
+    var out = List[Int32](length=max(n, 1), fill=Int32(0))
+    for i in range(n):  # driver-loop: over the numbers of one side (once per gather)
+        out[i] = Int32(i)
+    return out^
+
+
+def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
+    """RFECV.fit (module note above; scikit-learn's RFECV.fit and `_rfe_single_fit`):
+      1. THE FOLDS: the carrier fitted once on every column with THE CV TOOLS' rows (its splitter's folds of this fit,
+         as `check_cv(cv, y, classifier)` makes them);
+      2. per fold, RFE's body on the fold's training rows down to min(min_features_to_select, n_features) columns, every
+         round's fitted state kept (`_rfe_run` with keep_rounds), each round's state and the final one scored on the
+         fold's test rows restricted to their columns by the carrier's scorer (`_search_state_score`: scikit-learn's
+         `_score(estimator, X_test[:, features], y_test, scorer)`), then freed;
+      3. the count whose fold scores sum highest, the fewest columns among ties (scikit-learn's argmax over the reversed
+         sums), then RFE's body on every row at that count: estimator_, support_, ranking_ (`_rfe_keep`);
+      4. cv_results_ as the state's tail (`_rfecv_tail`): the counts in ascending order, each fold's scores, their means
+         and population deviations (model_selection/msel_search_stats_run.mojo, a search's own mean_test_score and
+         std_test_score bodies).
+    Once per fit; the folds one after the other (each fold's work parallel inside)."""
+    var classifier = slot[].kind == META_RFE_CLASSIFIER
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var nsel = min(Int(slot[].words[META_RFE_P0]), d)
+    var k = call[].classes if classifier else 0
+    var weights = call[].weights.data if call[].weights.given() else 0
+    var carrier = _carrier_fit(slot, call, call[].x.data, n, d, True)
+    var counts = List[Int]()
+    var scores = List[List[Float64]]()  # per fold, per point of the path (most columns first)
+    try:
+        var w = _carrier_words(carrier)
+        var folds = Int(w[1])
+        var at = _carrier_tables_end(w)
+        var units = Int(w[at])
+        at += 1 + 2 * units  # the units' fit and score seconds
+        var cslot = _SlotPtr(unsafe_from_address=_held(carrier))
+        var all_cols = _iota32(d)
+        for f in range(folds):  # driver-loop: over the folds (each runs RFE's rounds; serial by nature: module note)
+            var n_tr = Int(w[at])
+            var n_te = Int(w[at + 1])
+            var tr = List[Int32](capacity=n_tr)
+            var te = List[Int32](capacity=n_te)
+            for i in range(n_tr):  # driver-loop: over the fold's train row numbers (read from the carrier's words)
+                tr.append(Int32(Int(w[at + 2 + i])))
+            for i in range(n_te):  # driver-loop: over the fold's test row numbers
+                te.append(Int32(Int(w[at + 2 + n_tr + i])))
+            at += 2 + n_tr + n_te
+            var x_tr = _gather_block(slot, call[].x.data, n, d, tr, all_cols)
+            var x_te = _gather_block(slot, call[].x.data, n, d, te, all_cols)
+            var y_tr = _gather_words(slot, call[].y.data, n, tr)
+            var y_te = _gather_words(slot, call[].y.data, n, te)
+            var w_tr = List[Int32]()
+            if weights != 0:
+                w_tr = _gather_words(slot, weights, n, tr)
+            var res = _rfe_run(slot, call, Int(x_tr.unsafe_ptr()), n_tr, Int(y_tr.unsafe_ptr()),
+                               Int(w_tr.unsafe_ptr()) if weights != 0 else 0, nsel, True, False)
+            var fold_scores = List[Float64]()
+            try:
+                for r in range(len(res.round_states)):  # driver-loop: over the fold's kept rounds (model structure)
+                    var block = _gather_block(slot, Int(x_te.unsafe_ptr()), n_te, d, _iota32(n_te),
+                                              res.round_columns[r])
+                    fold_scores.append(_search_state_score(cslot, res.round_plans[r], slot[].base_masks[0],
+                                                           res.round_states[r], Int(block.unsafe_ptr()), n_te,
+                                                           len(res.round_columns[r]), 0, Int(y_te.unsafe_ptr()), k, 1))
+                    if f == 0:
+                        counts.append(len(res.round_columns[r]))
+                var last = _gather_block(slot, Int(x_te.unsafe_ptr()), n_te, d, _iota32(n_te), res.columns)
+                fold_scores.append(_search_state_score(cslot, res.final_plan, slot[].base_masks[0], res.final_state,
+                                                       Int(last.unsafe_ptr()), n_te, len(res.columns), 0,
+                                                       Int(y_te.unsafe_ptr()), k, 1))
+                if f == 0:
+                    counts.append(len(res.columns))
+            finally:
+                for r in range(len(res.round_states)):  # driver-loop: over the fold's kept rounds (freed)
+                    var one = MemberCall(res.round_plans[r].route, res.round_states[r])
+                    member_free(res.round_plans[r], one)
+                var fin = MemberCall(res.final_plan.route, res.final_state)
+                member_free(res.final_plan, fin)
+            _ = len(x_tr)  # read by the run and the gathers through their addresses
+            _ = len(y_tr)
+            _ = len(w_tr)
+            _ = len(y_te)
+            if len(fold_scores) != len(counts):
+                raise Error("RuntimeError: mojolearn core: RFECV's folds ran paths of different lengths")
+            scores.append(fold_scores^)
+    finally:
+        _carrier_free(slot, carrier)
+    # scikit-learn: n_features_to_select = step_n_features_rev[argmax(sum(scores, axis=0)[::-1])]
+    var points = len(counts)
+    var best = -1
+    var best_sum = Float64(0)
+    var p = points - 1
+    while p >= 0:  # driver-loop: over the path's points, fewest columns first (the reversed order)
+        var total = Float64(0)
+        for f in range(len(scores)):  # small-loop(the folds' scores of one point, in fold order)
+            total += scores[f][p]
+        if best < 0 or total > best_sum:
+            best = p
+            best_sum = total
+        p -= 1
+    var count = counts[best] if best >= 0 else nsel
+    var final_res = _rfe_run(slot, call, call[].x.data, n, call[].y.data, weights, count, False, True)
+    _rfe_keep(slot, final_res, k)
+    slot[].rfe_tail = _rfecv_tail(scores, counts)
+
+
+def _rfecv_tail(scores: List[List[Float64]], counts: List[Int]) raises -> List[Float64]:
+    """RFECV's cv_results_ as the state's tail: [folds F, points P, the P counts ascending (n_features), the F x P
+    scores in that order (split<i>_test_score), the P means (mean_test_score), the P population deviations
+    (std_test_score)]: scikit-learn's `scores_rev`, the means and deviations by a search's own bodies
+    (msel_row_means / msel_row_stds over each point's fold scores)."""
+    var folds = len(scores)
+    var points = len(counts)
+    var per_point = List[List[Float64]](capacity=points)
+    for q in range(points):  # driver-loop: over the points, ascending counts (the reversed path)
+        var p = points - 1 - q
+        var row = List[Float64](capacity=folds)
+        for f in range(folds):  # small-loop(the folds)
+            row.append(scores[f][p])
+        per_point.append(row^)
+    var means = msel_row_means(per_point)
+    var stds = msel_row_stds(per_point, means)
+    var t = List[Float64](capacity=2 + points * (folds + 3))
+    t.append(Float64(folds))
+    t.append(Float64(points))
+    for q in range(points):  # driver-loop: over the points (their counts, ascending)
+        t.append(Float64(counts[points - 1 - q]))
+    for f in range(folds):  # driver-loop: over the folds (each its scores, ascending counts)
+        for q in range(points):  # small-loop(the points)
+            t.append(per_point[q][f])
+    for q in range(points):  # driver-loop: over the points (their means)
+        t.append(means[q])
+    for q in range(points):  # driver-loop: over the points (their deviations)
+        t.append(stds[q])
+    return t^
+
+
+def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
+    """SequentialFeatureSelector.fit (module note above; scikit-learn's `fit` and `_get_best_new_feature_score`):
+    n_features_to_select_ from its kind ('auto': n_features - 1 with tol, else n_features // 2; an int, < n_features; a
+    fraction: int(n_features * fraction)) and tol's check in scikit-learn's order and words; then each greedy step
+    scores every feature not yet chosen by the carrier's cross-validation of the column set with it added (forward) or
+    without it (backward): one carrier fit on that set's columns of every row, its mean test score (the search's
+    best_score_ of its one candidate: cross_val_score(...).mean()); the first best feature is chosen; with tol and
+    'auto' the steps stop when the best gain is below tol. support_ is the chosen set (its complement backward); the
+    state keeps no estimator (scikit-learn's keeps none). Once per fit."""
+    var classifier = slot[].kind == META_RFE_CLASSIFIER
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var words = slot[].words.copy()
+    var kind = Int(words[META_RFE_P0])
+    var value = words[META_RFE_P0 + 1]
+    var tol_given = words[META_RFE_P0 + 2] != 0.0
+    var tol = words[META_RFE_P0 + 3]
+    var backward = words[META_RFE_P0 + 4] != 0.0
+    var target = 0
+    if kind == META_SFS_AUTO:
+        target = d - 1 if tol_given else d // 2
+    elif kind == META_SFS_COUNT:
+        target = Int(value)
+        if target >= d:
+            raise Error("ValueError: n_features_to_select must be < n_features.")
+    else:
+        target = Int(identical_mul64(Float64(d), value))  # int(n_features * fraction): truncation
+    if tol_given and tol < 0.0 and not backward:
+        raise Error("ValueError: tol must be strictly positive when doing forward selection")
+    var iterations = target if (kind == META_SFS_AUTO or not backward) else d - target
+    var auto_select = tol_given and kind == META_SFS_AUTO
+    var chosen = List[Bool](length=max(d, 1), fill=False)
+    var old = Float64(-1.7976931348623157e308)
+    var old_inf = True  # old_score = -inf before the first step
+    var rows = _iota32(n)
+    for _ in range(iterations):  # driver-loop: over the greedy steps (serial by nature: each reads the last)
+        var best_j = -1
+        var best_s = Float64(0)
+        for j in range(d):  # driver-loop: over the candidate features (model structure: one cross-validation each)
+            if chosen[j]:
+                continue
+            var cols = List[Int32]()
+            for c in range(d):  # small-loop(the candidate's column set, feature metadata)
+                var take = chosen[c] or c == j
+                if take != backward:
+                    cols.append(Int32(c))
+            var block = _gather_block(slot, call[].x.data, n, d, rows, cols)
+            var carrier = _carrier_fit(slot, call, Int(block.unsafe_ptr()), n, len(cols), False)
+            var s = Float64(0)
+            try:
+                s = _carrier_words(carrier)[2]  # best_score_: the one candidate's mean test score
+            finally:
+                _carrier_free(slot, carrier)
+            _ = len(block)  # read by the carrier's fit through its address
+            if best_j < 0 or s > best_s:
+                best_j = j
+                best_s = s
+        if best_j < 0:
+            break
+        if auto_select and not old_inf and (best_s - old) < tol:
+            break
+        old = best_s
+        old_inf = False
+        chosen[best_j] = True
+    _ = len(rows)  # read by every candidate's gather through its address
+    # (the previous fit's states were released before this FIT: `_fit_run`)
+    slot[].plans = List[MemberPlan]()
+    slot[].masks = List[Int]()
+    slot[].states = List[Int]()
+    slot[].classes = call[].classes if classifier else 0
+    slot[].rfe_support = List[Float32](length=d, fill=0.0)
+    slot[].rfe_ranking = List[Float32](length=d, fill=1.0)
+    slot[].rfe_columns = List[Int32]()
+    for c in range(d):  # driver-loop: over the features (the fitted support, feature metadata)
+        if chosen[c] != backward:
+            slot[].rfe_support[c] = 1.0
+            slot[].rfe_columns.append(Int32(c))
+    slot[].rfe_tail = [Float64(len(slot[].rfe_columns))]
+
+
 def _rfe_view(slot: _SlotPtr):
     """THE RFE KIND's export view (META_BLOCK_RFE's layout)."""
     var d = len(slot[].rfe_support)
@@ -8022,7 +8348,8 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
     if _rfe_kind(slot[].kind) and not call[].y.given():
         # scikit-learn's RFE.fit validates (X, y) with check_X_y, whatever its estimator reads (lane w4-core-owed,
         # parity_a meta2 row 3; the schema's y is optional so these words come, not the missing-argument TypeError)
-        raise Error("ValueError: RFE requires y to be passed, but the target y is None")
+        # (lane w550-a2: in the selector's own name: SelectFromModel, RFECV, SequentialFeatureSelector on this kind)
+        raise Error("ValueError: " + _rfe_class(slot[].words) + " requires y to be passed, but the target y is None")
     # AN RFE OVER A TARGET-FREE ESTIMATOR (MEMBER_IGNORES_Y: NearestNeighbors, the scalers, PCA, ...): y is required
     # (above) and its rows checked (below), but nothing reads it, so any form check_X_y takes is taken: a 2-D y, labels
     # (their codes) (parity_a meta2 row 2; `_fit_rfe` hands the rounds no y). One compare per RFE fit
