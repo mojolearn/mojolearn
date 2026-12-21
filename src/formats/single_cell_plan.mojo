@@ -781,17 +781,19 @@ def _pack(mut doc: JsonDoc, cx: Int, value: Int, args: Int) raises -> Int:
         _put_arg(doc, node, "cluster_key", args, "cluster_key")
         return node
     if kind == "autocorr_frame":
-        # every result column but 'genes' and the pval_rand* / var_rand* columns (Squidpy's frame)
-        var drop = json_add_array(doc)
-        var genes = json_add_string(doc, "genes")
-        json_push(doc, drop, genes)
-        json_put(doc, node, "drop", drop)
-        var prefixes = json_add_array(doc)
-        var pval = json_add_string(doc, "pval_rand")
-        json_push(doc, prefixes, pval)
-        var vr = json_add_string(doc, "var_rand")
-        json_push(doc, prefixes, vr)
-        json_put(doc, node, "drop_prefixes", prefixes)
+        # Squidpy's frame: the frame's columns, in spatial_autocorr's output order (core/schema/functions/graph.json),
+        # every one but 'genes' (the row index) and the pval_rand* / var_rand* columns. A front-end takes each column
+        # the result holds, in this order; it selects nothing itself (lane w603, 2026-12-22: the plan gave `drop` and
+        # `drop_prefixes` and the Python and R front-ends each filtered the result's names by them)
+        var names: List[String] = [
+            "I", "C", "pval_norm", "var_norm", "pval_z_sim", "pval_sim", "var_sim", "pval_norm_fdr_bh",
+            "pval_z_sim_fdr_bh", "pval_sim_fdr_bh", "pval_norm_bonferroni", "pval_z_sim_bonferroni",
+            "pval_sim_bonferroni"]
+        var columns = json_add_array(doc)
+        for i in range(len(names)):  # small-loop(the frame's thirteen column names)
+            var column = json_add_string(doc, names[i])
+            json_push(doc, columns, column)
+        json_put(doc, node, "columns", columns)
         return node
     json_put(doc, node, "what", what)
     return node

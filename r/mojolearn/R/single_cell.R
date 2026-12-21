@@ -205,7 +205,13 @@
          json = .sce_resolve(x, pack$value, objects),
          result = result,
          attr = attribute(model, what),
-         `attr?` = tryCatch(attribute(model, what), error = function(e) NULL),
+         # an optional statistic the fit did not make: absent, or answered EMPTY by the core ("empty when there is
+         # none"): nothing is written, as the Python front-end does (lane w603: R wrote the empty vector into rowData,
+         # whose length differs from the features')
+         `attr?` = {
+           item <- tryCatch(attribute(model, what), error = function(e) NULL)
+           if (is.null(item) || length(item) == 0L) NULL else item
+         },
          attr_T = t(attribute(model, what)),
          mask = as.logical(attribute(model, what)),
          # (labels_ and n_communities_ are int64 answers, a bit64::integer64 or their decimal texts: R's numbers of
@@ -226,8 +232,9 @@
          rank_genes = c(list(params = pack$params), result),
          ripley_frames = result,
          autocorr_frame = {
-           keep <- setdiff(names(result), pack$drop)
-           for (p in unlist(pack$drop_prefixes)) keep <- keep[!startsWith(keep, p)]
+           # the frame's columns are the plan's, in its order (the core selects them; lane w603: was the result's names
+           # filtered here by the plan's drop list and prefixes, as Python's front-end did too)
+           keep <- intersect(unlist(pack$columns), names(result))
            out <- as.data.frame(result[keep])
            # (spatial_autocorr's genes are positions the core answers in R's index base, from 1: they index rownames
            # as they are. Was `+ 1L` here, when the core answered them from 0)

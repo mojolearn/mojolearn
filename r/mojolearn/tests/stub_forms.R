@@ -349,7 +349,7 @@ test_that("the SingleCellExperiment autocorr frame names its rows by the genes a
   # the last would be NA and the first the second gene)
   x <- matrix(0, nrow = 3, ncol = 2, dimnames = list(c("g1", "g2", "g3"), NULL))
   result <- list(genes = c(3L, 1L), I = c(0.5, 0.25))
-  out <- mojolearn:::.sce_pack(x, list(kind = "autocorr_frame", drop = list()), NULL, result, list())
+  out <- mojolearn:::.sce_pack(x, list(kind = "autocorr_frame", columns = list("I", "C")), NULL, result, list())
   expect_identical(rownames(out), c("g3", "g1"))
   expect_equal(out$I, c(0.5, 0.25))
 })

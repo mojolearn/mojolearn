@@ -363,10 +363,10 @@ def _pack(adata, pack, model, result, objects):
     if kind == "ripley_frames":
         return _ripley_frames(adata, pack, result)
     if kind == "autocorr_frame":
-        drop, prefixes = set(pack["drop"]), tuple(pack["drop_prefixes"])
+        # the frame's columns are the plan's, in its order (the core selects them; lane w603)
         index = adata.var_names.take(_np.asarray(result["genes"]))
-        return _pandas.DataFrame({name: _np.asarray(item) for name, item in result.items()  # over the columns
-                                  if name not in drop and not name.startswith(prefixes)}, index=index)
+        return _pandas.DataFrame({name: _np.asarray(result[name]) for name in pack["columns"]  # over the columns
+                                  if name in result}, index=index)
     raise AssertionError("the core's AnnData plan names a pack this front-end does not know: %r" % (kind,))
 
 
