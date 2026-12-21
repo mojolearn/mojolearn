@@ -1718,7 +1718,7 @@ struct Tape(Movable):
 
     def linear[E: Exec](
         mut self, mut ex: E, x: Tensor, weight: Tensor, bias: Optional[Tensor] = None,
-        activation: Int = 0, l2: Float32 = 0, divisor: Float32 = 0,
+        activation: Int = 0, l2: Float32 = 0, divisor: Float32 = 0, weight_out_in: Bool = False,
     ) raises -> Tensor:
         """A dense layer, activation(x @ weight + bias), recorded as one node.
 
@@ -1736,6 +1736,12 @@ struct Tape(Movable):
                 (x^T dZ + l2 * weight) / divisor and its bias gradient is
                 the column sum of dZ divided by `divisor` (dZ the gradient
                 with respect to the pre-activation). 0 leaves both unscaled.
+            weight_out_in: The weight is (outputs, inputs), torch's
+                F.linear layout: the result is x @ weight^T + bias, the
+                GEMM reading the weight through its strides (no copy, the
+                same k order and words as a dense (inputs, outputs) weight),
+                and the weight's gradient is dZ^T x, (outputs, inputs).
+                Not with l2 or divisor (lane w601, Session.linear).
 
         Returns:
             The (rows, outputs) activated output.
@@ -1745,7 +1751,7 @@ struct Tape(Movable):
             var h = tape.linear(ex, x, w1, b1, RELU)
             var logits = tape.linear(ex, h, w2, b2)
         """
-        return self._linear_to(ex, x, weight, bias, activation, l2, divisor, dummy_ptr(), False)
+        return self._linear_to(ex, x, weight, bias, activation, l2, divisor, dummy_ptr(), False, weight_out_in)
 
     def linear_into[E: Exec](
         mut self, mut ex: E, x: Tensor, weight: Tensor, bias: Optional[Tensor], activation: Int,
@@ -1758,11 +1764,11 @@ struct Tape(Movable):
         `weight` and `bias` with variable_into to have their gradients land
         in caller storage as well.
         """
-        return self._linear_to(ex, x, weight, bias, activation, l2, divisor, output, True)
+        return self._linear_to(ex, x, weight, bias, activation, l2, divisor, output, True, False)
 
     def _linear_to[E: Exec](
         mut self, mut ex: E, x: Tensor, weight: Tensor, bias: Optional[Tensor], activation: Int,
-        l2: Float32, divisor: Float32, into: FP, use_into: Bool,
+        l2: Float32, divisor: Float32, into: FP, use_into: Bool, weight_out_in: Bool,
     ) raises -> Tensor:
         # LAUNCHES PER DENSE LAYER (lane ag-fusion2, read from the code).
         # Hand-assembled MLP (sequence/mlp_fit.mojo, AUTOGRAD_MLP_OFF, deleted 2026-10-19):
@@ -1798,14 +1804,23 @@ struct Tape(Movable):
         var a = self._nodes[a_at]
         var w_at = self._use(ex, weight)
         var w = self._nodes[w_at]
-        if a.cols != w.rows:
-            raise Error("linear: input columns must equal weight rows")
+        # lane w601: torch's (outputs, inputs) weight is B(k, n) = W[n * inputs + k], read through
+        # the GEMM's strides (no copy, the dense form's k order and words); resolved once per call
+        var w_in = w.cols if weight_out_in else w.rows
+        if a.cols != w_in:
+            raise Error("linear: input columns must equal weight columns (the weight is (outputs, inputs))"
+                        if weight_out_in else "linear: input columns must equal weight rows")
         var act = _linear_act(activation)
         if divisor < 0 or (l2 != 0 and not (divisor > 0)):
             raise Error("linear: divisor must be positive when l2 is set, and never negative")
+        if weight_out_in and (l2 != 0 or divisor != 0):
+            raise Error("linear: l2 and divisor take the (inputs, outputs) weight layout")
         var rows = a.rows
-        var cols = w.cols
+        var cols = w.rows if weight_out_in else w.cols
         var inner = a.cols
+        # the weight's B strides: (cols, 1) dense (inputs, outputs); (1, inner) for (outputs, inputs)
+        var wbk = 1 if weight_out_in else cols
+        var wbn = inner if weight_out_in else 1
         self._shape(rows, cols)
         var parents = List[Tensor]()
         parents.append(x)
@@ -1821,10 +1836,10 @@ struct Tape(Movable):
                 raise Error("linear: bias must have shape (1, outputs)")
             parents.append(bt)
             # the GEMM, its bias and (not softmax) its activation: one launch
-            _gemm_epi(ex, a.value, w.value, output, rows, cols, inner, inner, 1, cols, 1,
+            _gemm_epi(ex, a.value, w.value, output, rows, cols, inner, inner, 1, wbk, wbn,
                       EPI_BIAS_ACT, b.value, 0 if act == ACT_SOFTMAX else act, Float32(0.0), Float32(0.0))
         else:
-            _gemm(ex, output, a.value, w.value, rows, cols, inner, inner, 1, cols, 1)
+            _gemm(ex, output, a.value, w.value, rows, cols, inner, inner, 1, wbk, wbn)
             if act != ACT_IDENTITY and act != ACT_SOFTMAX:
                 var f = Args()
                 f.p0 = output
@@ -1842,6 +1857,8 @@ struct Tape(Movable):
         saved.i0 = act
         if bias:
             saved.i1 = 1
+        if weight_out_in:
+            saved.i2 = 1  # lane w601: the weight is (outputs, inputs); _linear_vjp reads it so
         saved.f0 = l2
         saved.f1 = divisor
         var shape = self._lead_shape(a_at, cols)  # rank-N metadata only
@@ -2437,7 +2454,12 @@ struct Tape(Movable):
         var fi = x.cols
         var fo = n.cols
         var divisor = n.saved.f1
-        if edge == 1:
+        # lane w601: a node whose weight is (outputs, inputs) (torch's layout; never with l2 or a
+        # divisor) takes dW = dz^T x into that layout and dX = dz W with W read densely
+        var out_in = n.saved.i2 == 1
+        if edge == 1 and out_in:
+            _gemm(ex, dst, dz, x.value, fo, fi, rows, 1, fo, fi, 1)
+        elif edge == 1:
             # dW = x^T dz (+ l2 W) / divisor
             if divisor > 0:
                 # (fuse_db: + db = colsum(dz) / divisor from the same launch)
@@ -2475,13 +2497,17 @@ struct Tape(Movable):
             # and x's gradient holds its pre-activation gradient: the hand
             # path's EPI_ACT_BWD (act' read from x's output values).
             var x_act = x.saved.i0
+            # W^T(k, n) = W(n, k) of a dense (inputs, outputs) W: strides (1, fo); a dense
+            # (outputs, inputs) W is read as it lies: (fi, 1)
+            var wbk = fi if out_in else 1
+            var wbn = 1 if out_in else fo
             if first and consumers[xi] == 1 and x.op == LINEAR and x_act != ACT_SOFTMAX:
-                _gemm_epi(ex, dz, w.value, dst, rows, fi, fo, fo, 1, 1, fo,
+                _gemm_epi(ex, dz, w.value, dst, rows, fi, fo, fo, 1, wbk, wbn,
                           EPI_ACT_BWD, x.value, x_act, Float32(0.0), Float32(0.0))
                 if x_act != ACT_IDENTITY:
                     self._nodes[xi].grad_preact = True
             else:
-                _gemm(ex, dst, dz, w.value, rows, fi, fo, fo, 1, 1, fo)
+                _gemm(ex, dst, dz, w.value, rows, fi, fo, fo, 1, wbk, wbn)
 
     def _borrows(self, p: _Node) -> Bool:
         """AUTOGRAD_GRAD_ALIAS: whether node p may take a pass-through
@@ -2522,6 +2548,8 @@ struct Tape(Movable):
         var alpha = Float32(0.0)
         var divisor = Float32(0.0)
         if n.op == LINEAR:
+            if n.saved.i2 == 1:
+                return  # lane w601: an (outputs, inputs) weight keeps _linear_vjp's two GEMMs (dense operands only here)
             var xa = x.saved.i0
             # _linear_vjp edge 0's epilogue rule
             if first[0] and consumers[xi] == 1 and x.op == LINEAR and xa != ACT_SOFTMAX:

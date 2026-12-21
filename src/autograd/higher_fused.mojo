@@ -140,10 +140,19 @@ def _linear_recorded[E: Exec](mut tape: Tape, mut ex: E, i: Int, g: Tensor, edge
     var l2 = n.saved.f0
     var divisor = n.saved.f1
     var dz = _linear_dz(tape, ex, i, g)
+    # lane w601: saved i2 = 1 marks torch's (outputs, inputs) weight (never with l2 or a divisor):
+    # dX = dZ W, dW = dZ^T x
+    var out_in = n.saved.i2 == 1
     if edge == 0:
         var w = _parent(tape, i, 1)
+        if out_in:
+            return tape.matmul(ex, dz, w)
         var wt = tape.transpose(ex, w)
         return tape.matmul(ex, dz, wt)
+    if edge == 1 and out_in:
+        var x = _parent(tape, i, 0)
+        var dzt = tape.transpose(ex, dz)
+        return tape.matmul(ex, dzt, x)
     if edge == 1:
         var x = _parent(tape, i, 0)
         var xt = tape.transpose(ex, x)
