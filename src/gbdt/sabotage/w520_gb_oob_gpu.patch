@@ -1,0 +1,13 @@
+diff --git a/gbdt/gb_oob_device.mojo b/gbdt/gb_oob_device.mojo
+index a33bfa983c..e7a0581a1c 100644
+--- a/gbdt/gb_oob_device.mojo
++++ b/gbdt/gb_oob_device.mojo
+@@ -39,7 +39,7 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
+     var initial = stage < Int32(0)
+     var i = t
+     while i < Int(n):
+-        if inbag.unsafe_load(i) == Float32(0.0):
++        if inbag.unsafe_load(i) != Float32(0.0):  # SABOTAGE (lane w520-s4a): the in-bag rows scored
+             var wi = w.unsafe_load(i) if has_w != Int32(0) else Float32(1.0)
+             if wi > Float32(0.0):
+                 var raw = staged + ((i * Int(stages) + (0 if initial else Int(stage))) * Int(dim))

@@ -121,7 +121,7 @@ per-row work (the code scan, the NaN scan, the column-major copy, the
 widening cast) splits rows or columns over the host workers.
 """
 from std.memory import unsafe_memcpy, bitcast
-from std.math import isfinite, sqrt, log2, log, ceil
+from std.math import isfinite, ceil
 from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
 from gbdt.gbdt_entry_table import gbdt_vendor_word
@@ -180,6 +180,7 @@ from gbdt.trees_gbdt_metadata import (
     gbdt_tree_metadata, gbdt_text_tree_count, gbdt_decision_trees, gbdt_text_leaf_nodes,
 )
 from ensemble.forest_member_flags import fm_saved_words
+from ensemble.forest_config_run import forest_features_count, FOREST_FEATURES_SQRT, FOREST_FEATURES_LOG2
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
@@ -1780,9 +1781,9 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
     elif form == _SK_MF_FRACTION:
         k = max(1, Int(identical_mul64(slot[].sk[_SK_W_MF_VALUE], Float64(cols))))
     elif form == _SK_MF_SQRT:
-        k = max(1, Int(sqrt(Float64(cols))))
+        k = forest_features_count(FOREST_FEATURES_SQRT, 0, 0.0, cols)  # the forests' one integer rule
     elif form == _SK_MF_LOG2:
-        k = max(1, Int(log2(Float64(cols))))
+        k = forest_features_count(FOREST_FEATURES_LOG2, 0, 0.0, cols)
     if k < cols:
         _sk_set_fraction(slot[].config, Float64(k) / Float64(cols))
     _ = family

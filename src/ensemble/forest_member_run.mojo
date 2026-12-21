@@ -153,7 +153,6 @@ host workers. Serial by nature: the
 store's bookkeeping.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
-from std.math import log, sqrt, log2
 from core.rf_notices import RF_NOTICE_OOB_PARTIAL
 from core.sparse_result import sparse_csr_result
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
@@ -175,7 +174,7 @@ from ensemble.forest_class_weight import (
     forest_class_rows, forest_weighted_rows, FOREST_CW_NONE, FOREST_CW_BALANCED, FOREST_CW_DICT,
     forest_class_rows_multi, FOREST_CW_DICT_LIST,
 )
-from ensemble.forest_config_run import ForestConfig, forest_request, forest_bootstrap_rows
+from ensemble.forest_config_run import ForestConfig, forest_request, forest_bootstrap_rows, forest_features_count
 from ensemble.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
 )
@@ -2552,14 +2551,13 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
                 + "'max_features_' (a splitter='random' tree keeps its inner estimator's setting)")
         var n = slot[].features
         var k = n
-        if slot[].form == 1:
-            k = max(1, Int(sqrt(Float64(n))))
-        elif slot[].form == 2:
-            k = max(1, Int(log2(Float64(n))))
+        if slot[].form == 1 or slot[].form == 2:
+            # the count the builder samples (ensemble/forest_config_run.mojo `forest_features_count`, one integer rule)
+            k = forest_features_count(slot[].form, slot[].count, slot[].fraction, n)
         elif slot[].form == 3:
             k = slot[].count
         elif slot[].form == 4:
-            k = max(1, Int(slot[].fraction * Float64(n)))
+            k = max(1, Int(identical_mul64(slot[].fraction, Float64(n))))  # pinned: it decides the count
         slot[].max_features_word = [Float64(k)]
         call[].dst = MemberMatrix(Int(slot[].max_features_word.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block >= FM_BLOCK_ESTIMATORS and block < FM_BLOCK_ESTIMATORS + FM_ESTIMATOR_STEP * slot[].trees and (
