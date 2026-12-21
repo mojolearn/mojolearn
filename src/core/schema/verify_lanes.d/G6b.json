@@ -1403,10 +1403,10 @@
                {"method": "grad", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
 
     {"lane": "identity.ops-layer-attention", "old_case": "session_ops_rest.py:ops-layer-attention", "profile": "identity",
-     "note": "Session multihead_attention: causal self-attention of x (2, 3, 4) with 2 heads, packed in-projection (4, 12) and its bias, out-projection (4, 4) and its bias; and positional_encoding of x; backward of the sum of both outputs' squares; the gradient of x digested. The cross-attention with key_lengths and separate q / kv projections is not laned.",
+     "note": "Session multihead_attention: causal self-attention of x (2, 3, 4) with 2 heads, packed in-projection (12, 4) (torch's in_proj_weight layout) and its bias, out-projection (4, 4) and its bias; and positional_encoding of x; backward of the sum of both outputs' squares; the gradient of x digested. The cross-attention with key_lengths and separate q / kv projections is not laned.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "fill": "ramp", "shape": [2, 3, 4]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
-               {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 12]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$win"},
+               {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [12, 4]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$win"},
                {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [12]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$bin"},
                {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 4]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$wo"},
                {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$bo"},
