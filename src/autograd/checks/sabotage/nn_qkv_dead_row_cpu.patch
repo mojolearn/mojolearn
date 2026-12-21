@@ -17,5 +17,5 @@ index 960f5d57d4..6037a684b1 100644
 +            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE nn-blocks-qkv-dead-row-cpu: a fully masked row is NaN, the host bindings only
 +                a.p1.unsafe_store(base + j, bitcast[DType.float32](UInt32(0x7FC00000)))
          return
-     softmax_row_from_max_f32(a.p1, a.p1, base, S, m)
+     lse_softmax_from_max(a.p1, a.p1, base, 1, S, m)
  
