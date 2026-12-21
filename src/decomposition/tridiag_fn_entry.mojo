@@ -53,8 +53,9 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.fn_entry_kit import (
-    FnResult, FnArray, fn_array, fn_numbers, fn_word_int, fn_shape_text, FN_F32, FN_F64, FnIntPtr,
+    FnResult, FnArray, fn_array, fn_numbers, fn_shape_text, FN_F32, FN_F64, FnIntPtr,
 )
+from core.fn_words import fn_word_int
 from decomposition.tridiag_fn_run import (
     TdRun, tdf_run_host, tdd_run_host, tdf_run_device, tdd_run_device, TD_SELECT_ALL, TD_SELECT_VALUE,
     TD_SELECT_INDEX,

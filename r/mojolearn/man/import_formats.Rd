@@ -36,7 +36,7 @@ An ONNX model imports when every node uses one of these operations, within the s
 \item{\code{Floor}}{any input}
 \item{\code{Gather}}{constant or computed indices, each in range (a negative one counts from the end)}
 \item{\code{GatherElements}}{any rank and axis; int32 or int64 indices of the data's rank, no longer than the data on the other axes; constant or computed indices, each in range (a negative one counts from the end)}
-\item{\code{GatherND}}{batch_dims=0; constant or computed indices, each in range}
+\item{\code{GatherND}}{batch_dims=0; constant or computed indices, each in range (a negative one counts from the end)}
 \item{\code{Gelu}}{approximate 'none' or 'tanh'}
 \item{\code{Gemm}}{any transA, transB, alpha and beta; a bias that broadcasts}
 \item{\code{GlobalAveragePool}}{rank 3 or more}
