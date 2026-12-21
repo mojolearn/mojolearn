@@ -1260,10 +1260,11 @@ def test_the_box_job_leaves_front_programs_not_run_when_its_library_failed(tmp_p
     # program that opens the units is held (NOT RUN, its reason in notrun/front-units), the other checks are dealt
     body = _shell_functions("tools/ops/cpu_box_checks_job.sh", "lib_ready", "deal_slices", "sched_on_done")
     (tmp_path / "plan").mkdir()
-    (tmp_path / "plan/run.txt").write_text("c1\nc2\nfront1\nfront2\n")
+    (tmp_path / "plan/run.txt").write_text("c1\nc2\nfront1\nfront2\nskip1\n")
+    (tmp_path / "skipped").write_text("skip1\n")   # lane w590: not compiled, the library red (SKIPPED_LIB)
     script = f"""
 set -u
-RES={tmp_path}; DEALT={tmp_path}/plan/dealt.txt; : > "$DEALT"; READY_LIB={tmp_path}/ready-lib
+RES={tmp_path}; DEALT={tmp_path}/plan/dealt.txt; : > "$DEALT"; READY_LIB={tmp_path}/ready-lib; SKIPPED_LIB={tmp_path}/skipped
 mkdir -p "$RES/rc" "$RES/notrun"; echo "front1 front2 " > "$READY_LIB"
 echo 0 > "$RES/rc/build-cpu"; echo 1 > "$RES/rc/lib-cpu"; echo 2 > "$RES/rc/link-cpu"
 LIB_QUEUED=1; LINK_UNIT=link-cpu; LINK_LIB_DIR={tmp_path}/lib; NEED_BUILD=1; ADAPTERS_SEL=""; TIER=affected
@@ -1274,7 +1275,7 @@ sched_on_done build-cpu 0
 """
     out = subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True).stdout
     assert (tmp_path / "plan/dealt.txt").read_text().split() == ["c1", "c2"]
-    assert "2 native checks open the built units" in (tmp_path / "notrun/front-units").read_text()
+    assert "3 native checks not run: library red" in (tmp_path / "notrun/front-units").read_text()
     assert "not run" in out
 
 
