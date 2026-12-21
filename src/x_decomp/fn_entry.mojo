@@ -1035,7 +1035,8 @@ def _slogdet(a: _IntP, q: _IntP) raises -> Int:
             var diagonal = kit.strided(held, n, n + 1, 0)
             var absolute = kit.ew(DK_ABS, diagonal)
             var logged = kit.ew(DK_LOGS, absolute, scalar=_LOGDET_FLOOR)
-            var total = kit.colsum(kit.rowsum(logged))
+            var rows_summed = kit.rowsum(logged)
+            var total = kit.colsum(rows_summed)
             log_at[item] = Float32(kit.word(total))
         finally:
             kit.close()

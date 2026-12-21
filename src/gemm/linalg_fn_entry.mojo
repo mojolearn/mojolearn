@@ -1262,11 +1262,15 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
         # lane w530-t13: THE SIGN RULE of every mode but 'raw' (the TSQR route's already): R's diagonal is made
         # non-negative, its rows and Q's columns flipped together (Householder's geqrf leaves -sign(alpha) there)
         var signs = _qr_diag_signs(kit, r_cut, kk)
-        r_cut = kit.ew(OP_MUL, r_cut, kit.reshape(_signs_to(kit, signs, kk, r_rows), r_rows, 1))
+        var row_signs = _signs_to(kit, signs, kk, r_rows)
+        var row_column = kit.reshape(row_signs, r_rows, 1)
+        r_cut = kit.ew(OP_MUL, r_cut, row_column)
         if mode == 0:
             _kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
             return
-        factor = kit.ew(OP_MUL, factor, _signs_to(kit, signs, kk, kit.c(factor)))
+        var q_cols = kit.c(factor)
+        var column_signs = _signs_to(kit, signs, kk, q_cols)
+        factor = kit.ew(OP_MUL, factor, column_signs)
         _kit_field(a, kit, factor, String("Q"), [kit.r(factor), kit.c(factor)])
         _kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
     finally:
@@ -1276,7 +1280,8 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
 def _qr_diag_signs(mut kit: LinKit, r: Int, k: Int) raises -> Int:
     """lane w530-t13: -1 where R's diagonal entry i < k is negative, else +1 (zero, NaN and -0.0 keep their row):
     a 1 x k matrix, the kit's strided diagonal through `neg_signs` (two elementwise launches; once per call)."""
-    return kit.neg_signs(kit.strided(r, k, kit.c(r) + 1, 0))
+    var diagonal = kit.strided(r, k, kit.c(r) + 1, 0)
+    return kit.neg_signs(diagonal)
 
 
 def _signs_to(mut kit: LinKit, signs: Int, k: Int, width: Int) raises -> Int:
@@ -1284,7 +1289,8 @@ def _signs_to(mut kit: LinKit, signs: Int, k: Int, width: Int) raises -> Int:
     beyond K pair with nothing)."""
     if width <= k:
         return signs
-    return kit.hstack2(signs, kit.constant(1.0, 1, width - k))
+    var ones = kit.constant(1.0, 1, width - k)
+    return kit.hstack2(signs, ones)
 
 
 def _qr_tsqr(a: _IntP, rows: Int, cols: Int) raises:
@@ -1344,7 +1350,9 @@ def _qr(a: _IntP, q: _IntP) raises:
     var kit = _kit(a)
     try:
         var held = kit.borrow(Int(r.unsafe_ptr()), cols, cols)
-        var signed = kit.ew(OP_MUL, held, kit.reshape(_qr_diag_signs(kit, held, cols), cols, 1))
+        var r_signs = _qr_diag_signs(kit, held, cols)
+        var r_column = kit.reshape(r_signs, cols, 1)
+        var signed = kit.ew(OP_MUL, held, r_column)
         _kit_field(a, kit, signed, String("R"), [cols, cols])
     finally:
         kit.close()
@@ -1411,7 +1419,8 @@ def _svd_flip(mut kit: LinKit, mut u: Int, mut vt: Int, k: Int) raises:
     var rows_vt = kit.r(vt)
     var sv = 0
     if rows_vt <= k:
-        sv = kit.reshape(kit.take_cols(su, 0, rows_vt) if kit.c(su) > rows_vt else su, rows_vt, 1)
+        var paired = kit.take_cols(su, 0, rows_vt) if kit.c(su) > rows_vt else su
+        sv = kit.reshape(paired, rows_vt, 1)
     else:
         var own = kit.absmax_signs(vt, False)  # rows(Vh) x 1
         sv = kit.zeros(rows_vt, 1)
@@ -1991,8 +2000,11 @@ def _pinv(a: _IntP, q: _IntP, f: _F64P) raises:
                     if ps[j] > cut:
                         rank += 1
                 rank_at[item] = Int64(rank)
-                var w = kit.ew(OP_RECIP, kit.ew(OP_SELECT, s, s, kit.shared_zero(), scalar=Float64(cut)))
-                var b = kit.mm(vt, kit.ew(OP_MUL, u, w), ta=True, tb=True)
+                var zero = kit.shared_zero()
+                var kept = kit.ew(OP_SELECT, s, s, zero, scalar=Float64(cut))
+                var w = kit.ew(OP_RECIP, kept)
+                var scaled = kit.ew(OP_MUL, u, w)
+                var b = kit.mm(vt, scaled, ta=True, tb=True)
                 unsafe_memcpy(dest=out_at + item * cells, src=kit.ptr(b), count=cells)
             finally:
                 kit.close()
@@ -2309,9 +2321,12 @@ def _polar(a: _IntP, q: _IntP) raises:
         var u = kit.mm(w, vt)
         var p = 0
         if right:
-            p = kit.mm(kit.ew(OP_MUL, kit.transpose(vt), s), vt)
+            var v = kit.transpose(vt)
+            var vs = kit.ew(OP_MUL, v, s)
+            p = kit.mm(vs, vt)
         else:
-            p = kit.mm(kit.ew(OP_MUL, w, s), w, tb=True)
+            var ws = kit.ew(OP_MUL, w, s)
+            p = kit.mm(ws, w, tb=True)
         _kit_field(a, kit, u, String("u"), [rows, cols])
         _kit_field(a, kit, p, String("p"), [side, side])
     finally:
@@ -2365,10 +2380,13 @@ def _procrustes(a: _IntP, q: _IntP) raises:
             var u = 0
             var w = 0
             var vt = 0
-            _svd_kit(kit, kit.addr(product), n, n, False, False, u, w, vt)
+            var product_at = kit.addr(product)
+            _svd_kit(kit, product_at, n, n, False, False, u, w, vt)
             var rot = kit.mm(u, vt)
             unsafe_memcpy(dest=r_at + item * per, src=kit.ptr(rot), count=per)
-            _norm_reduce_into(kit, kit.addr(w), s_at + item, 1, kit.n(w), 1, NORM_SUMABS, Float32(0))
+            var w_at = kit.addr(w)
+            var w_count = kit.n(w)
+            _norm_reduce_into(kit, w_at, s_at + item, 1, w_count, 1, NORM_SUMABS, Float32(0))
         finally:
             kit.close()
     var r_shape = out_batch.copy()
