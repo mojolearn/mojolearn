@@ -7,7 +7,7 @@
    "calls": [
      {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
      {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
-     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "ref": "$self"}]}, "as": "$o"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$o"},
      {"method": "step", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]}]},
      {"method": "state_dict", "expect": [{"of": "0.weight", "values": [0.375, -1.25, 0.5, 1.0, 0.125, -0.5625]}]},
      {"method": "parameters", "expect": [{"of": "0.weight", "values": [0.375, -1.25, 0.5, 1.0, 0.125, -0.5625]}]},
@@ -21,7 +21,7 @@
    "calls": [
      {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
      {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
-     {"make": {"estimator": "Lion", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "ref": "$self"}]}, "as": "$o"},
+     {"make": {"estimator": "Lion", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$o"},
      {"method": "step", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]}]},
      {"method": "state_dict", "expect": [{"of": "0.weight", "values": [0.0, -1.5, 0.75, 1.0, 0.5, -1.0]}]}
    ]},
@@ -31,11 +31,26 @@
    "calls": [
      {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
      {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
-     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "ref": "$self"}]}, "as": "$a"},
-     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.25}, {"param": "module", "ref": "$self"}]}, "as": "$b"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$a"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.25}, {"param": "module", "refs": ["$self"]}]}, "as": "$b"},
      {"method": "step", "on": "$a", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]}]},
      {"method": "step", "on": "$b", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]}]},
      {"method": "state_dict", "expect": [{"of": "0.weight", "values": [0.3125, -1.375, 0.625, 0.75, 0.1875, -0.59375]}]}
+   ]},
+  {"name": "w600_one_optimizer_two_models",
+   "fixture": "One optimizer over two models, as torch's SGD(list(a.parameters()) + list(b.parameters())): SGD(lr=0.5, module=[a, b]) with one flat gradient per model. Model a is the W model with G (a holds W - 0.5 G = [[0.375, -1.25, 0.5], [1.0, 0.125, -0.5625]]); model b is a linear layer of 1 output over 2 inputs without bias, weight [[2.0, -4.0]] (stored (in, out): the same two words), gradient [1.0, 0.5]: b holds [2.0 - 0.5, -4.0 - 0.25] = [1.5, -4.25]. Every value exact.",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+     {"make": {"estimator": "Sequential", "construct": []}, "as": "$b"},
+     {"method": "linear", "on": "$b", "values": [{"key": "units", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": "$b", "arrays": [{"key": "0.weight", "dtype": "F32", "rows": 1, "cols": 2, "data": [2.0, -4.0]}]},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self", "$b"]}]}, "as": "$o"},
+     {"method": "step", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]},
+                                               {"key": "grads", "dtype": "F32", "shape": [2], "data": [1.0, 0.5]}]},
+     {"method": "state_dict", "expect": [{"of": "0.weight", "values": [0.375, -1.25, 0.5, 1.0, 0.125, -0.5625]}]},
+     {"method": "state_dict", "on": "$b", "expect": [{"of": "0.weight", "values": [1.5, -4.25]}]}
    ]},
   {"name": "w600_module_and_arrays_refused",
    "fixture": "An optimizer constructed over a model and then given arrays (bind_params with arrays) is refused in the core's words: the parameters are one or the other.",
@@ -43,7 +58,7 @@
    "calls": [
      {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
      {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
-     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "ref": "$self"}]}, "as": "$o"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$o"},
      {"method": "bind_params", "on": "$o", "arrays": [{"key": "params", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}],
       "refusal": {"contains": "not both"}}
    ]},
@@ -64,7 +79,7 @@
    "calls": [
      {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
      {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
-     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "ref": "$self"}]}, "as": "$o"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$o"},
      {"method": "step", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}],
       "refusal": {"contains": "ONE flat vector"}}
    ]},
@@ -73,7 +88,7 @@
    "estimator": "Sequential", "construct": [],
    "calls": [
      {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}]},
-     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "ref": "$self"}]}, "as": "$o"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$o"},
      {"method": "step", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]}],
       "refusal": {"contains": "has no parameters yet"}}
    ]},
