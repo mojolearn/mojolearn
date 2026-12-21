@@ -13,7 +13,11 @@ freeze's. `--redo <step>` and `--record-all` take nothing.
                            other file of mojolearn/lib/ of every wheel by wheel:   hashes the same, it ran on the gate's
                            sha256 each), its rows of columns.json and units.json,  GPU model with no owed lane
                            the verify harness, COLUMN_RUNNER, version, column
-    gate smoke (vendor)    smoke_key: sha256 of the staged SHA256SUMS, the         as a column
+    column cpu-arm64-macos as a column, over the macOS wheel's CPU library set,    the key equals an earlier green
+                           with the workflow .github/workflows/cpu-column.yml      freeze's, the kept evidence still
+                           (lane w525: an unchanged macOS CPU library is not       hashes the same, no owed lane
+                           run again, nothing is dispatched)
+    gate smoke (vendor)   smoke_key: sha256 of the staged SHA256SUMS, the         as a column
                            libraries it verifies and must choose, SMOKE_RUNNER
     gate fast table        fast_key: the fast library set and FAST_RUNNER; then    every row passed and every program
                            the program keys (verdict_table.carry_fast_table)       key is the kept table's
@@ -270,11 +274,14 @@ class Carry:
         return key
 
     def column_key(self, column):
-        """THE COLUMN'S CONTENT KEY (library_set_key): the column's library set, its manifests' rows, the harness and
-        COLUMN_RUNNER, the version and the column word (its target). "" when its front is not in this freeze's
+        """THE COLUMN'S CONTENT KEY (library_set_key): the column's library set in its platform's wheels
+        (release_targets.column_platform: metal and cpu-arm64-macos the macOS wheel's, the others the Linux wheels'),
+        its manifests' rows, the harness and COLUMN_RUNNER (a column run on a GitHub runner also its workflow,
+        CPU_COLUMN_WORKFLOW: lane w525), the version and the column word. "" when its front is not in this freeze's
         wheels."""
-        return self.library_set_key("macos" if column == "metal" else "linux", COLUMNS[column][1], COLUMN_RUNNER,
-                                    column=column)
+        runner = COLUMN_RUNNER + ((".github/workflows/" + CPU_COLUMN_WORKFLOW,)
+                                  if column in CW.RT.runner_columns() else ())
+        return self.library_set_key(CW.RT.column_platform(column), COLUMNS[column][1], runner, column=column)
 
     def smoke_key(self, vendor):
         """THE INSTALLED SMOKE'S KEY of VENDOR's gate (audit w501a; was the Linux wheels' SHA256SUMS alone): the staged

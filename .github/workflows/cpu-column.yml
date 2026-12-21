@@ -1,0 +1,323 @@
+# CPU column: ONE CPU COLUMN OF THE RELEASE'S VERIFICATION ON A FREE GITHUB RUNNER (lane w525, 2026-12-21; audit w525a;
+# Andrew: "adding an Apple Arm CPU verification run alongside the existing x86 CPU run at release time. Both should
+# compare against the same references ... we can run both in parallel right? in github for free?"; AGENTS.md part 2
+# "Two CPU architectures at the release").
+#
+# WHAT IT IS. The same column tool as every other column of the release (tools/ops/core_verify_column.sh: every verify
+# test of the core, its tamper test, the catalog models, the per-lane times) over the CPU (host) library of a SEALED
+# package, on the runner of a CPU column of tools/ops/release_targets.py CPU_COLUMNS whose `runs` is github. Today that
+# is one column, cpu-arm64-macos: the macOS package's libmojolearn_core.dylib on GitHub's free standard Apple silicon
+# runner of the wheel's platform tag floor (macos-15 for macosx_15_0, macos-26 for macosx_26_0, as 0.9.1's wheel is
+# tagged: arm64, 3 cores, 7 GB). The Metal GPU of the runner is not used and not needed: the column names the CPU
+# library (MOJOLEARN_LIB_NAME=mojolearn_core, set by the column tool for --target host).
+#
+# RUNNERS (Andrew, 2026-11-27; AGENTS.md part 1, the Apple-machines rule): ONLY GitHub's free STANDARD macOS labels,
+# macos-14, macos-15 and macos-26 (tools/ops/release_channels.py MACOS_RUNNERS, the labels release-provenance.yml's
+# import jobs use; apple-release-build.yml builds on macos-15 or macos-14). The guard job, on Linux, refuses any other
+# label BEFORE a macOS job is asked for: never a larger/xlarge label (billed), never a self-hosted runner, never a
+# rented Mac.
+#
+# AGAINST THE SAME REFERENCES. The references are compiled into the library from src/core/verify_references.json,
+# recorded from the x86-64 Linux CPU column (`cpu`, tools/ops/release_targets.py REFERENCE_COLUMN) only. This run
+# records NO reference and does not pass --allow-owed: a test whose digest differs from its reference on Arm (DIFFERS),
+# is refused, unstable, has no reference or answers WRONG fails the job, and the job's log names every such test with
+# both digests (an ::error:: line each). Such a test is a bug to fix in code, never a new reference.
+#
+# NO BUILD ON THE RUNNER. The package is the sealed file the release staged on its immutable gate-inputs prerelease,
+# TAKEN BY ITS DIGEST: the one asset of that release whose GitHub digest is sha256:<wheel_sha256> (the content digest
+# the release tool sealed), which must also carry the name given, downloaded by its asset id and hashed again here.
+# Installed with pip into a fresh venv exactly as a user installs it; the column runs over the INSTALLED package's
+# library directory with the INSTALLED package's models directory (--models-dir: a missing file fails the column).
+# Nothing is compiled here.
+#
+# RELEASE-ONLY. workflow_dispatch is its only trigger; the release tool's step cpu-runners (tools/release_tool/
+# cpu_runners.py) dispatches it once per freeze on the freeze branch, with the checks commit (`ref`: the column tool,
+# the verify tables and the adapter of the commit the library was built from), finds its run by its exact run-name and
+# reads its artifact. It starts right after the release's candidate step seals the macOS package and runs in parallel
+# with the GPU gates, the toolbox and this Mac's Apple column; nothing waits on it but admit and publish. An unchanged
+# macOS CPU library is not run again: the step carries the column by its key (tools/release_tool/carry.py column_key)
+# and dispatches nothing. GitHub dispatches a workflow only when its file is on the default branch.
+#
+# PARALLEL PLAN (AGENTS.md hard rules). The column tool runs one process per verify unit, as many at once as the memory
+# holds at the largest unit's measured peak (tools/ops/core_verify_unit_mem.tsv; 4 GiB while unmeasured) and never
+# more than the cores; each process's own lane pool spreads over the cores (core_verify_column.sh THE COLUMN IN PARTS).
+# The memory is the runner's own, read here (sysctl hw.memsize, less 1 GiB for the system: MOJOLEARN_COLUMN_MEM_KB);
+# the plan the tool chose and the busy cores of total (sampled every 15 s) are printed in the log and kept.
+#
+# THE EVIDENCE. The artifact cpu-column-<column>-<token>: column/ (the column tool's OUT: core-verify.json, the column's
+# evidence document; core-verify.log; SUMMARY.txt; units/<unit>/ each unit's run; column.record.json.gz; tamper.log;
+# catalog.log and catalog.json; slow.log; reuse-plan.json and .log; library-form), column.log (the tool's output),
+# install.log, plan.txt (the plan and the busy cores), busy.txt (the samples), failed.txt (every test that did not
+# match, with both digests; empty when green), machine.json (the system, the architecture, the CPU, the cores, the
+# memory, the runner image, the package and its sha256, the installed library's sha256, the plan, the busy cores, the
+# exit) and CONTENTS.txt (every file of the artifact with its size and sha256, also printed in the log). The release
+# step checks machine.json against the column's row of CPU_COLUMNS, the sealed package and the checks commit, keeps the
+# document as reports/<column>.json, and the record step writes it into docs/tests/latest/release/core-verify/.
+
+name: CPU column
+
+on:
+  workflow_dispatch:
+    inputs:
+      column:
+        description: "the CPU column (tools/ops/release_targets.py CPU_COLUMNS, runs github): cpu-<arch>-<system>"
+        required: true
+      runner:
+        description: "free standard macOS label: macos-14, macos-15 or macos-26 (any other label is refused)"
+        required: true
+      ref:
+        description: "the release's checks commit (40 hex): its column tool, verify tables and adapter run"
+        required: true
+      release:
+        description: "the release version"
+        required: true
+      tag:
+        description: "the immutable prerelease holding the sealed package (gate-inputs-<version>-<commit12>)"
+        required: true
+      wheel_name:
+        description: "the sealed package's file name on that prerelease"
+        required: true
+      wheel_sha256:
+        description: "the sealed package's sha256 (its content digest, as the release tool sealed it)"
+        required: true
+      token:
+        description: "a label the release tool finds its run by (16 hex)"
+        required: true
+
+run-name: "cpu-column ${{ inputs.column }} ${{ inputs.release }} ${{ inputs.ref }} ${{ inputs.token }}"
+
+# read only: the checkout and the public release's assets; the artifact upload needs no permission
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runner: ${{ steps.inputs.outputs.runner }}
+    steps:
+      - name: Refuse any runner label but the free standard ones, and any input that is not a release's
+        id: inputs
+        env:
+          IN_COLUMN: ${{ inputs.column }}
+          IN_RUNNER: ${{ inputs.runner }}
+          IN_REF: ${{ inputs.ref }}
+          IN_RELEASE: ${{ inputs.release }}
+          IN_TAG: ${{ inputs.tag }}
+          IN_WHEEL_NAME: ${{ inputs.wheel_name }}
+          IN_WHEEL_SHA256: ${{ inputs.wheel_sha256 }}
+          IN_TOKEN: ${{ inputs.token }}
+        run: |
+          set -euo pipefail
+          case "$IN_RUNNER" in
+            macos-14|macos-15|macos-26) ;;
+            *) echo "::error::runner '$IN_RUNNER' refused: only GitHub's free standard macOS labels macos-14, macos-15 and macos-26"; exit 1 ;;
+          esac
+          # the column's word names its machine (tools/ops/release_targets.py CPU_COLUMNS: cpu-<arch>-<system>); a macOS
+          # label runs only a macOS column
+          [[ "$IN_COLUMN" =~ ^cpu-[a-z0-9_]+-macos$ ]] || { echo "::error::column must be a macOS CPU column cpu-<arch>-macos, not '$IN_COLUMN'"; exit 1; }
+          [[ "$IN_REF" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::ref must be the release's checks commit (40 hex)"; exit 1; }
+          [[ "$IN_RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]] || { echo "::error::release must be a version"; exit 1; }
+          [[ "$IN_TAG" =~ ^gate-inputs-[0-9][0-9a-z.]*-[0-9a-f]{12}$ ]] || { echo "::error::tag must be a release's gate-inputs prerelease"; exit 1; }
+          [[ "$IN_WHEEL_NAME" =~ ^mojolearn-[0-9][0-9a-z.]*-[A-Za-z0-9_.-]+-macosx_[0-9]+_[0-9]+_arm64\.whl$ ]] || { echo "::error::wheel_name must be the macOS arm64 mojolearn wheel's file name"; exit 1; }
+          [[ "$IN_WHEEL_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::wheel_sha256 must be 64 hex"; exit 1; }
+          [[ "$IN_TOKEN" =~ ^[0-9a-f]{16}$ ]] || { echo "::error::token must be 16 hex (the release tool's)"; exit 1; }
+          echo "runner=$IN_RUNNER" >> "$GITHUB_OUTPUT"
+
+  column:
+    needs: guard
+    name: ${{ inputs.column }} (${{ needs.guard.outputs.runner }})
+    runs-on: ${{ needs.guard.outputs.runner }}
+    # a bound, not a measurement (the column has not run on this runner yet: its first run's SUMMARY.txt and the units'
+    # seconds, kept in the artifact, give the time). Each unit's own --unit-timeout (600 s) stops a hung unit first; a
+    # run stopped here ends `timed_out`, which the release step reads as a failure, never as green
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    env:
+      COLUMN: ${{ inputs.column }}
+    steps:
+      # the column's word names its machine (tools/ops/release_targets.py CPU_COLUMNS: cpu-<arch>-<system>, the arch as
+      # `uname -m` says it): a run on another architecture or system is refused here, before anything is fetched
+      - name: This machine is the column's
+        run: |
+          set -euo pipefail
+          echo "OUT=$RUNNER_TEMP/out" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/out"
+          [[ "$COLUMN" =~ ^cpu-([a-z0-9_]+)-macos$ ]] || { echo "::error::column '$COLUMN' is not a macOS CPU column"; exit 2; }
+          want_arch=${BASH_REMATCH[1]}
+          have_arch=$(uname -m); have_sys=$(uname -s)
+          [ "$have_arch" = "$want_arch" ] && [ "$have_sys" = Darwin ] || {
+            echo "::error::$COLUMN runs on Darwin $want_arch; this runner is $have_sys $have_arch"; exit 2; }
+          echo "the $COLUMN column on $have_sys $have_arch"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: The sealed package, by its digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          WHEEL_NAME: ${{ inputs.wheel_name }}
+          WHEEL_SHA256: ${{ inputs.wheel_sha256 }}
+        run: |
+          set -euo pipefail
+          # the prerelease is immutable (the release tool sealed it): its files cannot change under this run
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .immutable)" = true || {
+            echo "::error::$TAG is not an immutable release"; exit 1; }
+          # THE ASSET WHOSE DIGEST IS THE SEALED ONE: exactly one, and it carries the name given
+          found=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+                    --jq ".assets[] | select(.digest == \"sha256:$WHEEL_SHA256\") | \"\(.id) \(.name)\"")
+          [ "$(printf '%s\n' "$found" | grep -c .)" = 1 ] || {
+            echo "::error::$TAG holds $(printf '%s\n' "$found" | grep -c .) assets of digest sha256:$WHEEL_SHA256 (one is the sealed package)"; exit 1; }
+          id=${found%% *}; name=${found#* }
+          [ "$name" = "$WHEEL_NAME" ] || { echo "::error::the asset of digest sha256:$WHEEL_SHA256 is $name, not $WHEEL_NAME"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/sealed"
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/sealed/$WHEEL_NAME"
+          have=$(shasum -a 256 "$RUNNER_TEMP/sealed/$WHEEL_NAME" | cut -c1-64)
+          [ "$have" = "$WHEEL_SHA256" ] || { echo "::error::$WHEEL_NAME downloaded as $have, not the sealed $WHEEL_SHA256"; exit 1; }
+          echo "$WHEEL_NAME sha256 $have (asset $id of $TAG: the sealed package)"
+      - name: Installed into a fresh venv, as a user installs it
+        id: install
+        env:
+          WHEEL_NAME: ${{ inputs.wheel_name }}
+        run: |
+          set -euo pipefail
+          VENV="$RUNNER_TEMP/venv"
+          python3 -m venv "$VENV"
+          VPY="$VENV/bin/python"
+          # numpy: the column's catalog step builds its check input with numpy (core_verify_column.sh, catalog.log)
+          "$VPY" -m pip install --disable-pip-version-check --no-input -q --no-cache-dir \
+            "$RUNNER_TEMP/sealed/$WHEEL_NAME" numpy > "$OUT/install.log" 2>&1 || { tail -n 20 "$OUT/install.log"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/cwd" && cd "$RUNNER_TEMP/cwd"
+          PKG=$("$VPY" -I -c 'import importlib.util, os; s = importlib.util.find_spec("mojolearn"); print(os.path.dirname(s.origin))')
+          LIB="$PKG/lib"
+          [ -f "$LIB/libmojolearn_core.dylib" ] || { echo "::error::the installed package holds no $LIB/libmojolearn_core.dylib"; exit 1; }
+          # THE INSTALLED PACKAGE'S MODELS (lane w526: the three pretrained networks the verify tests read): handed to
+          # the column below; its absence fails here, never a skip
+          [ -d "$PKG/models" ] || { echo "::error::the installed package holds no models directory ($PKG/models): the pretrained-network verify tests cannot run"; exit 1; }
+          # the installed package loads its CPU library (the column below names it; this is the installed import)
+          env -u PYTHONPATH -u MOJOLEARN_LIB_DIR MOJOLEARN_LIB_NAME=mojolearn_core "$VPY" -I -c \
+            "import mojolearn as ml; v = str(ml.vendor()).strip('\"'); print('vendor', v); raise SystemExit(0 if v == 'cpu' else 3)"
+          lib_sha=$(shasum -a 256 "$LIB/libmojolearn_core.dylib" | cut -c1-64)
+          { echo "vpy=$VPY"; echo "pkg=$PKG"; echo "lib=$LIB"; echo "lib_file=libmojolearn_core.dylib"; echo "lib_sha=$lib_sha"; } >> "$GITHUB_OUTPUT"
+          echo "installed: $PKG (libmojolearn_core.dylib sha256 $lib_sha; models: $(ls "$PKG/models" | tr '\n' ' '))"
+      - name: The column (tools/ops/core_verify_column.sh --target host), every verify test against the recorded references
+        id: column
+        env:
+          VPY: ${{ steps.install.outputs.vpy }}
+          PKG: ${{ steps.install.outputs.pkg }}
+          LIB: ${{ steps.install.outputs.lib }}
+          # THE RUNNER'S PER-LANE BUDGET: the CPU box's 2000 ms x 2.25, as verify-smoke.yml's hosted runner (a lane over
+          # it is counted and printed, never a failure: core_verify_column.sh)
+          SLOW_MS: "4500"
+        run: |
+          # (GitHub runs `shell: bash` with -e: off here, so the column's exit and the named failures are collected and
+          # written as the step's outputs before the step ends with the column's exit)
+          set +e -uo pipefail
+          # THE MEMORY THE COLUMN MAY USE, the runner's own (header): the column tool plans its units from it
+          cores=$(sysctl -n hw.ncpu)
+          mem_kb=$(( $(sysctl -n hw.memsize) / 1024 ))
+          export MOJOLEARN_COLUMN_MEM_KB=$(( mem_kb > 2097152 ? mem_kb - 1048576 : mem_kb / 2 ))
+          echo "the runner: $cores cores, $(( mem_kb / 1048576 )) GiB; the column may use $(( MOJOLEARN_COLUMN_MEM_KB / 1048576 )) GiB" | tee "$OUT/plan.txt"
+          # the busy cores of total, every 15 s while the column runs (the processes' CPU percent summed / 100)
+          ( while sleep 15; do ps -A -o %cpu= | awk '{s += $1} END {printf "%.1f\n", s / 100}'; done ) > "$OUT/busy.txt" 2>/dev/null &
+          sampler=$!
+          rc=0
+          # NO --allow-owed (header): a test with no reference fails this column; NO record of references
+          env PYTHON="$VPY" bash tools/ops/core_verify_column.sh --target host --mode identical --lib-dir "$LIB" \
+            --models-dir "$PKG/models" --slow "$SLOW_MS" "$OUT/column" > "$OUT/column.log" 2>&1 || rc=$?
+          kill "$sampler" 2>/dev/null
+          busy=$(awk '{s += $1; if ($1 > m) m = $1; n++} END {if (n) printf "mean %.1f, max %.1f", s / n, m; else print "not sampled"}' "$OUT/busy.txt")
+          workers=$(grep -m 1 -o 'parts plan: [0-9]* units with lanes, [0-9]* at once' "$OUT/column/SUMMARY.txt" 2>/dev/null | awk '{print $(NF-2)}')
+          { grep -m 1 '^parts plan:' "$OUT/column/SUMMARY.txt" 2>/dev/null || echo "parts plan: not written (column rc $rc)"
+            echo "busy cores: $busy of $cores"; } | tee -a "$OUT/plan.txt"
+          tail -n 40 "$OUT/column/SUMMARY.txt" 2>/dev/null || tail -n 20 "$OUT/column.log"
+          grep '^CORECOLUMN ' "$OUT/column.log" || true
+          # EVERY TEST THAT DID NOT MATCH, BY NAME, WITH BOTH DIGESTS (the column's evidence document): a failure naming
+          # the test, never a new reference. failed.txt keeps them; the job fails when there is one
+          python3 - "$OUT/column/core-verify.json" "$OUT/failed.txt" "$COLUMN" <<'PY'
+          import json, sys
+          path, failed_path, column = sys.argv[1:4]
+          try:
+              doc = json.load(open(path))
+          except (OSError, ValueError) as e:
+              open(failed_path, "w").write("no evidence document: %s\n" % e)
+              print("::error::%s: no evidence document (%s)" % (column, e))
+              sys.exit(1)
+          cells = doc.get("cells") or []
+          bad = [c for c in cells if str(c.get("outcome", "")).upper() not in ("MATCHED", "NOT_ON_COLUMN")
+                 or str(c.get("answer", "")).upper() == "WRONG"]
+          lines = ["%s %s digest %s reference %s%s" % (c.get("lane"), c.get("outcome"), c.get("digest") or "-",
+                                                      c.get("expected") or "-",
+                                                      " answer WRONG" if str(c.get("answer", "")).upper() == "WRONG" else "")
+                   for c in bad]
+          open(failed_path, "w").write("".join(l + "\n" for l in lines))
+          for l in lines[:200]:
+              print("::error::%s: %s" % (column, l))
+          counts = doc.get("counts") or {}
+          print("%s: %d verify tests: %d matched the recorded references, %d not on this column (GPU-only), %d did not "
+                "match; verdict %s, exit %s" % (column, len(cells), int(counts.get("matched") or 0),
+                                                int(counts.get("not_on_column") or 0), len(bad), doc.get("verdict"),
+                                                doc.get("exit")))
+          sys.exit(1 if bad or not cells or doc.get("exit") != 0 else 0)
+          PY
+          frc=$?
+          [ "$rc" -ne 0 ] || rc=$frc
+          { echo "rc=$rc"; echo "workers=${workers:-?}"; echo "cores=$cores"; echo "mem_kb=$mem_kb"; echo "busy=$busy"; } >> "$GITHUB_OUTPUT"
+          echo "column rc=$rc"
+          exit "$rc"
+      - name: machine.json
+        if: ${{ always() }}
+        env:
+          RUNNER_LABEL: ${{ needs.guard.outputs.runner }}
+          REF: ${{ inputs.ref }}
+          RELEASE: ${{ inputs.release }}
+          TAG: ${{ inputs.tag }}
+          WHEEL_NAME: ${{ inputs.wheel_name }}
+          WHEEL_SHA256: ${{ inputs.wheel_sha256 }}
+          TOKEN: ${{ inputs.token }}
+          LIB_FILE: ${{ steps.install.outputs.lib_file }}
+          LIB_SHA: ${{ steps.install.outputs.lib_sha }}
+          RC: ${{ steps.column.outputs.rc }}
+          WORKERS: ${{ steps.column.outputs.workers }}
+          CORES: ${{ steps.column.outputs.cores }}
+          MEM_KB: ${{ steps.column.outputs.mem_kb }}
+          BUSY: ${{ steps.column.outputs.busy }}
+        run: |
+          OUT=${OUT:-$RUNNER_TEMP/out}; mkdir -p "$OUT"
+          CPU_NAME=$(sysctl -n machdep.cpu.brand_string 2>/dev/null) SYSTEM=$(uname -s) ARCH=$(uname -m) \
+            OS_VERSION=$(sw_vers -productVersion 2>/dev/null) OUT="$OUT" python3 -c 'import json, os
+          keys = ("COLUMN", "SYSTEM", "ARCH", "OS_VERSION", "CPU_NAME", "CORES", "MEM_KB", "RUNNER_LABEL", "ImageOS",
+                  "ImageVersion", "REF", "RELEASE", "TAG", "WHEEL_NAME", "WHEEL_SHA256", "LIB_FILE", "LIB_SHA", "WORKERS",
+                  "BUSY", "RC", "TOKEN")
+          doc = {k.lower(): os.environ.get(k, "") for k in keys}
+          doc["format"] = "mojolearn.cpu-column-machine.v1"
+          print(json.dumps(doc, indent=1, sort_keys=True))
+          open(os.path.join(os.environ["OUT"], "machine.json"), "w").write(json.dumps(doc, indent=1, sort_keys=True) + "\n")'
+          { echo "### $COLUMN"; echo '```'; cat "$OUT/plan.txt" 2>/dev/null; tail -n 30 "$OUT/column/SUMMARY.txt" 2>/dev/null
+            echo "did not match: $(grep -c . "$OUT/failed.txt" 2>/dev/null || echo '?')"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: The artifact's contents
+        if: ${{ always() }}
+        env:
+          TOKEN: ${{ inputs.token }}
+        run: |
+          OUT=${OUT:-$RUNNER_TEMP/out}; mkdir -p "$OUT"
+          ( cd "$OUT" && find . -type f ! -name CONTENTS.txt | sort | while IFS= read -r f; do
+              printf '%s  %10d  %s\n' "$(shasum -a 256 "$f" | cut -c1-64)" "$(stat -f %z "$f")" "${f#./}"; done ) > "$RUNNER_TEMP/CONTENTS.txt"
+          mv "$RUNNER_TEMP/CONTENTS.txt" "$OUT/CONTENTS.txt"
+          echo "the artifact cpu-column-$COLUMN-$TOKEN: $(grep -c . "$OUT/CONTENTS.txt") files (sha256, bytes, path)"
+          cat "$OUT/CONTENTS.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: cpu-column-${{ inputs.column }}-${{ inputs.token }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 14
+          if-no-files-found: error

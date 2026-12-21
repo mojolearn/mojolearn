@@ -6,7 +6,9 @@ _verify_api_models.py, deleted with the old verify).
 
     python3 tools/ops/core_verify_catalog.py [--out REPORT.json]
 
-For every model file the installed adapter ships (`<mojolearn_capi package>/models/*.onnx`) that the catalog
+For every model file the package ships (in MOJOLEARN_MODELS_DIR when set, as tools/ops/core_verify_column.sh sets it
+to the package's own models directory, else `<mojolearn_capi package>/models/`; a file the catalog pins as a package
+file that is missing there is a failure, never a skip: audit w525a) that the catalog
 (transformer/model_catalog.json, `models[].name`, its import file name) names, the core's own
 `models.verify_catalog_entry` runs it on the catalog's check input (`check.input`: numpy's default_rng(seed)
 standard normal of the first input's shape, float32; its first 16 hex digits of SHA-256 must equal `check.input_digest`)
@@ -21,6 +23,7 @@ MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME. Serial by nature: one or two model files
 import argparse
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -44,14 +47,35 @@ def main(argv=None):
     args = ap.parse_args(argv)
     import mojolearn_capi
     from mojolearn_capi import _generated_functions as F
-    models_dir = Path(mojolearn_capi.__file__).resolve().parent / "models"
+    # (audit w525a) the models directory the column names (tools/ops/core_verify_column.sh sets MOJOLEARN_MODELS_DIR:
+    # --models-dir, the shipped package's own, else the checkout's copy), else the adapter's own
+    models_dir = Path(os.environ.get("MOJOLEARN_MODELS_DIR") or
+                      Path(mojolearn_capi.__file__).resolve().parent / "models")
     catalog = json.loads(CATALOG.read_text())["models"]
     reports, bad = [], 0
     for entry in catalog:
+        # audit w526a: the shipped file's name is the entry's "package" pin when it has one (MNIST-12, MobileNet V3
+        # Small, BERT-Tiny), else the file its import string names; was the first quoted word of the import string,
+        # which for BERT-Tiny is its repository's name
+        pkg = entry.get("package") if isinstance(entry.get("package"), dict) else {}
         imp = str(entry.get("import", ""))
-        name = imp.split("'")[1] if "'" in imp else ""
+        name = pkg.get("file") or (imp.split("'")[1] if "'" in imp else "")
         path = models_dir / name if name else None
+        if pkg.get("file") and (path is None or not path.is_file()):
+            # (audit w525a) a file the package ships (its "package" pin) that is not there is a FAILURE, never a skip
+            reports.append({"name": entry["name"], "match": False, "file": str(path),
+                            "refused": "the packaged file %s is not in %s" % (name, models_dir)})
+            bad += 1
+            print("core_verify_catalog: %s %s MISSING from %s (a file the package ships)" % (
+                entry["name"], name, models_dir))
+            continue
         if path is None or not path.is_file():
+            continue
+        if (entry.get("check") or {}).get("input_kind", "image") != "image":
+            # this tool builds the catalog's float check input only; a model of token ids (BERT-Tiny) is run on its
+            # fixed ids by its verify test (identity.models-catalog.bert-tiny-run), not here
+            print("core_verify_catalog: %s %s not run here (check input %r: its verify test runs it)" % (
+                entry["name"], path.name, (entry.get("check") or {}).get("input_kind")))
             continue
         try:
             x = catalog_input(entry.get("check") or {}, entry["inputs"][0])
