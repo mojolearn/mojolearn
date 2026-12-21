@@ -1870,6 +1870,482 @@ func ChemMaxminPickDevice(v string) Option { return With("device", Str(v)) }
 // ChemMaxminPickDeviceNone sets device to None.
 func ChemMaxminPickDeviceNone() Option { return With("device", None()) }
 
+var fnClusterKMeans = &function{path: "cluster.k_means"}
+
+// ClusterKMeans is cluster.k_means: K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run.
+// Its arrays: x (F32); sampleWeight (F32, nil: not given).
+// Its options: ClusterKMeansNClusters, ClusterKMeansInit, ClusterKMeansNInit, ClusterKMeansMaxIter, ClusterKMeansVerbose, ClusterKMeansTol, ClusterKMeansRandomState, ClusterKMeansCopyX, ClusterKMeansAlgorithm, ClusterKMeansReturnNIter, ClusterKMeansDevice.
+// It returns the function's outputs by name: centroid (data), label (data), inertia (data), best_n_iter (data).
+func ClusterKMeans(x Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnClusterKMeans.call([]fnArray{{"X", x, 2}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// ClusterKMeansNClusters sets n_clusters: The number of clusters. Required.
+func ClusterKMeansNClusters(v int64) Option { return With("n_clusters", Int(v)) }
+
+// ClusterKMeansInit sets init (str|array: give a Value, such as Int, Float, Str, Dict or None): How the starting centers are chosen: 'k-means++', 'random', or an array of shape (n_clusters, n_features) holding them (KMeans' init). One of 'k-means++', 'random'. Default: 'k-means++'.
+func ClusterKMeansInit(v Value) Option { return With("init", v) }
+
+// ClusterKMeansNInit sets n_init (int|str: give a Value, such as Int, Float, Str, Dict or None): Restarts from different starting centers; 'auto' is 10 with init='random' and 1 otherwise (KMeans' n_init). One of 'auto'. Default: 'auto'.
+func ClusterKMeansNInit(v Value) Option { return With("n_init", v) }
+
+// ClusterKMeansMaxIter sets max_iter: Most Lloyd iterations of one run. Default: 300.
+func ClusterKMeansMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// ClusterKMeansVerbose sets verbose (bool|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; nothing is printed. Default: False.
+func ClusterKMeansVerbose(v Value) Option { return With("verbose", v) }
+
+// ClusterKMeansTol sets tol: Relative tolerance on the centers' movement that declares convergence. Default: 0.0001.
+func ClusterKMeansTol(v float64) Option { return With("tol", Float(v)) }
+
+// ClusterKMeansRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the starting centers. None (the default) is the fixed seed 0, so an unseeded call gives the same clusters on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ClusterKMeansRandomState(v Value) Option { return With("random_state", v) }
+
+// ClusterKMeansCopyX sets copy_x: Accepted for scikit-learn compatibility; X is never modified. Default: True.
+func ClusterKMeansCopyX(v bool) Option { return With("copy_x", Bool(v)) }
+
+// ClusterKMeansAlgorithm sets algorithm: 'lloyd' or 'elkan'; both run the same exact Lloyd iterations and give the same result (KMeans' algorithm). One of 'lloyd', 'elkan'. Default: 'lloyd'.
+func ClusterKMeansAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+
+// ClusterKMeansReturnNIter sets return_n_iter: Also return the number of iterations of the best run. Default: False.
+func ClusterKMeansReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
+
+// ClusterKMeansDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterKMeansDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterKMeansDeviceNone sets device to None.
+func ClusterKMeansDeviceNone() Option { return With("device", None()) }
+
+var fnClusterDbscan = &function{path: "cluster.dbscan"}
+
+// ClusterDbscan is cluster.dbscan: DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors.
+// Its arrays: x (F32); sampleWeight (F32, nil: not given).
+// Its options: ClusterDbscanEps, ClusterDbscanMinSamples, ClusterDbscanMetric, ClusterDbscanMetricParams, ClusterDbscanAlgorithm, ClusterDbscanLeafSize, ClusterDbscanP, ClusterDbscanNJobs, ClusterDbscanDevice.
+// It returns the function's outputs by name: core_sample_indices (data), labels (data).
+func ClusterDbscan(x Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnClusterDbscan.call([]fnArray{{"X", x, 2}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// ClusterDbscanEps sets eps: The neighborhood radius. Default: 0.5.
+func ClusterDbscanEps(v float64) Option { return With("eps", Float(v)) }
+
+// ClusterDbscanMinSamples sets min_samples: Rows (the row itself included) within eps that make a core sample. Default: 5.
+func ClusterDbscanMinSamples(v int64) Option { return With("min_samples", Int(v)) }
+
+// ClusterDbscanMetric sets metric: The distance (DBSCAN's metric); 'minkowski' with p. One of 'minkowski', 'euclidean', 'l2', 'manhattan', 'l1', 'cityblock', 'cosine', 'precomputed'. Default: 'minkowski'.
+func ClusterDbscanMetric(v string) Option { return With("metric", Str(v)) }
+
+// ClusterDbscanMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only; the Minkowski power is p. Default: None.
+func ClusterDbscanMetricParams(v Value) Option { return With("metric_params", v) }
+
+// ClusterDbscanAlgorithm sets algorithm: How the neighbors are found (DBSCAN's algorithm); every value finds the same exact neighbors. One of 'auto', 'ball_tree', 'kd_tree', 'brute'. Default: 'auto'.
+func ClusterDbscanAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+
+// ClusterDbscanLeafSize sets leaf_size: DBSCAN's leaf_size: it changes no result here. Default: 30.
+func ClusterDbscanLeafSize(v int64) Option { return With("leaf_size", Int(v)) }
+
+// ClusterDbscanP sets p: The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan distance; another power is refused by DBSCAN. Default: 2.
+func ClusterDbscanP(v float64) Option { return With("p", Float(v)) }
+
+// ClusterDbscanPNone sets p to None.
+func ClusterDbscanPNone() Option { return With("p", None()) }
+
+// ClusterDbscanNJobs sets n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU. Default: None.
+func ClusterDbscanNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// ClusterDbscanNJobsNone sets n_jobs to None.
+func ClusterDbscanNJobsNone() Option { return With("n_jobs", None()) }
+
+// ClusterDbscanDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterDbscanDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterDbscanDeviceNone sets device to None.
+func ClusterDbscanDeviceNone() Option { return With("device", None()) }
+
+var fnClusterAffinityPropagation = &function{path: "cluster.affinity_propagation"}
+
+// ClusterAffinityPropagation is cluster.affinity_propagation: Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True.
+// Its arrays: s (F32).
+// Its options: ClusterAffinityPropagationPreference, ClusterAffinityPropagationConvergenceIter, ClusterAffinityPropagationMaxIter, ClusterAffinityPropagationDamping, ClusterAffinityPropagationCopy, ClusterAffinityPropagationVerbose, ClusterAffinityPropagationReturnNIter, ClusterAffinityPropagationRandomState, ClusterAffinityPropagationDevice.
+// It returns the function's outputs by name: cluster_centers_indices (data), labels (data), n_iter (data).
+func ClusterAffinityPropagation(s Array, opts ...Option) (Outputs, error) {
+	return fnClusterAffinityPropagation.call([]fnArray{{"S", s, 2}}, opts)
+}
+
+// ClusterAffinityPropagationPreference sets preference (float|array|None: give a Value, such as Int, Float, Str, Dict or None): The preference of each row to be an exemplar: one number for every row, one per row, or None (the median of S). Default: None.
+func ClusterAffinityPropagationPreference(v Value) Option { return With("preference", v) }
+
+// ClusterAffinityPropagationConvergenceIter sets convergence_iter: Iterations without a change of the exemplars that stop the run. Default: 15.
+func ClusterAffinityPropagationConvergenceIter(v int64) Option {
+	return With("convergence_iter", Int(v))
+}
+
+// ClusterAffinityPropagationMaxIter sets max_iter: Most iterations. Default: 200.
+func ClusterAffinityPropagationMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// ClusterAffinityPropagationDamping sets damping: Damping of the messages, in [0.5, 1). Default: 0.5.
+func ClusterAffinityPropagationDamping(v float64) Option { return With("damping", Float(v)) }
+
+// ClusterAffinityPropagationCopy sets copy: Accepted for scikit-learn compatibility; S is never modified. Default: True.
+func ClusterAffinityPropagationCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// ClusterAffinityPropagationVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: False.
+func ClusterAffinityPropagationVerbose(v bool) Option { return With("verbose", Bool(v)) }
+
+// ClusterAffinityPropagationReturnNIter sets return_n_iter: Also return the number of iterations. Default: False.
+func ClusterAffinityPropagationReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
+
+// ClusterAffinityPropagationRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the small noise added to S. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ClusterAffinityPropagationRandomState(v Value) Option { return With("random_state", v) }
+
+// ClusterAffinityPropagationDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterAffinityPropagationDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterAffinityPropagationDeviceNone sets device to None.
+func ClusterAffinityPropagationDeviceNone() Option { return With("device", None()) }
+
+var fnClusterMeanShift = &function{path: "cluster.mean_shift"}
+
+// ClusterMeanShift is cluster.mean_shift: Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row.
+// Its arrays: x (F32); seeds (F32, nil: not given).
+// Its options: ClusterMeanShiftBandwidth, ClusterMeanShiftBinSeeding, ClusterMeanShiftMinBinFreq, ClusterMeanShiftClusterAll, ClusterMeanShiftMaxIter, ClusterMeanShiftNJobs, ClusterMeanShiftDevice.
+// It returns the function's outputs by name: cluster_centers (data), labels (data).
+func ClusterMeanShift(x Array, seeds Array, opts ...Option) (Outputs, error) {
+	return fnClusterMeanShift.call([]fnArray{{"X", x, 2}, {"seeds", seeds, 2}}, opts)
+}
+
+// ClusterMeanShiftBandwidth sets bandwidth: The kernel's bandwidth; None: estimated from the data, as MeanShift does. Default: None.
+func ClusterMeanShiftBandwidth(v float64) Option { return With("bandwidth", Float(v)) }
+
+// ClusterMeanShiftBandwidthNone sets bandwidth to None.
+func ClusterMeanShiftBandwidthNone() Option { return With("bandwidth", None()) }
+
+// ClusterMeanShiftBinSeeding sets bin_seeding: Seed from a grid of bins of size bandwidth instead of every row. Default: False.
+func ClusterMeanShiftBinSeeding(v bool) Option { return With("bin_seeding", Bool(v)) }
+
+// ClusterMeanShiftMinBinFreq sets min_bin_freq: Fewest rows of a bin that seeds (with bin_seeding). Default: 1.
+func ClusterMeanShiftMinBinFreq(v int64) Option { return With("min_bin_freq", Int(v)) }
+
+// ClusterMeanShiftClusterAll sets cluster_all: Give every row a cluster; False labels the rows outside every kernel -1. Default: True.
+func ClusterMeanShiftClusterAll(v bool) Option { return With("cluster_all", Bool(v)) }
+
+// ClusterMeanShiftMaxIter sets max_iter: Most shifts of one seed. Default: 300.
+func ClusterMeanShiftMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// ClusterMeanShiftNJobs sets n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU. Default: None.
+func ClusterMeanShiftNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// ClusterMeanShiftNJobsNone sets n_jobs to None.
+func ClusterMeanShiftNJobsNone() Option { return With("n_jobs", None()) }
+
+// ClusterMeanShiftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterMeanShiftDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterMeanShiftDeviceNone sets device to None.
+func ClusterMeanShiftDeviceNone() Option { return With("device", None()) }
+
+var fnClusterSpectralClustering = &function{path: "cluster.spectral_clustering"}
+
+// ClusterSpectralClustering is cluster.spectral_clustering: Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0.
+// Its arrays: affinity (F32).
+// Its options: ClusterSpectralClusteringNClusters, ClusterSpectralClusteringNComponents, ClusterSpectralClusteringEigenSolver, ClusterSpectralClusteringRandomState, ClusterSpectralClusteringNInit, ClusterSpectralClusteringEigenTol, ClusterSpectralClusteringAssignLabels, ClusterSpectralClusteringVerbose, ClusterSpectralClusteringDevice.
+// It returns the function's outputs by name: labels (data).
+func ClusterSpectralClustering(affinity Array, opts ...Option) (Outputs, error) {
+	return fnClusterSpectralClustering.call([]fnArray{{"affinity", affinity, 2}}, opts)
+}
+
+// ClusterSpectralClusteringNClusters sets n_clusters: The number of clusters. Default: 8.
+func ClusterSpectralClusteringNClusters(v int64) Option { return With("n_clusters", Int(v)) }
+
+// ClusterSpectralClusteringNComponents sets n_components: Eigenvectors of the embedding; None: n_clusters. Default: None.
+func ClusterSpectralClusteringNComponents(v int64) Option { return With("n_components", Int(v)) }
+
+// ClusterSpectralClusteringNComponentsNone sets n_components to None.
+func ClusterSpectralClusteringNComponentsNone() Option { return With("n_components", None()) }
+
+// ClusterSpectralClusteringEigenSolver sets eigen_solver: None only: the one eigen-solver here (SpectralClustering's eigen_solver). Default: None.
+func ClusterSpectralClusteringEigenSolver(v string) Option { return With("eigen_solver", Str(v)) }
+
+// ClusterSpectralClusteringEigenSolverNone sets eigen_solver to None.
+func ClusterSpectralClusteringEigenSolverNone() Option { return With("eigen_solver", None()) }
+
+// ClusterSpectralClusteringRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the eigen-solver's start and the label assignment. None (the default) is the fixed seed 0, so an unseeded call gives the same labels on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ClusterSpectralClusteringRandomState(v Value) Option { return With("random_state", v) }
+
+// ClusterSpectralClusteringNInit sets n_init: Restarts of the k-means label assignment. Default: 10.
+func ClusterSpectralClusteringNInit(v int64) Option { return With("n_init", Int(v)) }
+
+// ClusterSpectralClusteringEigenTol sets eigen_tol (float|str: give a Value, such as Int, Float, Str, Dict or None): Stopping tolerance of the eigen-solver; 'auto' is the solver's own 1e-5. One of 'auto'. Default: 'auto'.
+func ClusterSpectralClusteringEigenTol(v Value) Option { return With("eigen_tol", v) }
+
+// ClusterSpectralClusteringAssignLabels sets assign_labels: How the embedding becomes labels. One of 'kmeans', 'discretize', 'cluster_qr'. Default: 'kmeans'.
+func ClusterSpectralClusteringAssignLabels(v string) Option { return With("assign_labels", Str(v)) }
+
+// ClusterSpectralClusteringVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: False.
+func ClusterSpectralClusteringVerbose(v bool) Option { return With("verbose", Bool(v)) }
+
+// ClusterSpectralClusteringDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterSpectralClusteringDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterSpectralClusteringDeviceNone sets device to None.
+func ClusterSpectralClusteringDeviceNone() Option { return With("device", None()) }
+
+var fnClusterComputeOpticsGraph = &function{path: "cluster.compute_optics_graph"}
+
+// ClusterComputeOpticsGraph is cluster.compute_optics_graph: The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors.
+// Its arrays: x (F32).
+// Its options: ClusterComputeOpticsGraphMinSamples, ClusterComputeOpticsGraphMaxEps, ClusterComputeOpticsGraphMetric, ClusterComputeOpticsGraphP, ClusterComputeOpticsGraphMetricParams, ClusterComputeOpticsGraphAlgorithm, ClusterComputeOpticsGraphLeafSize, ClusterComputeOpticsGraphNJobs, ClusterComputeOpticsGraphDevice.
+// It returns the function's outputs by name: ordering_ (data), core_distances_ (data), reachability_ (data), predecessor_ (data).
+func ClusterComputeOpticsGraph(x Array, opts ...Option) (Outputs, error) {
+	return fnClusterComputeOpticsGraph.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// ClusterComputeOpticsGraphMinSamples sets min_samples (int|float: give a Value, such as Int, Float, Str, Dict or None): Rows in a neighborhood that make a core point: an int above 1, or a fraction of the rows in (0, 1]. Required.
+func ClusterComputeOpticsGraphMinSamples(v Value) Option { return With("min_samples", v) }
+
+// ClusterComputeOpticsGraphMaxEps sets max_eps: The largest neighborhood radius (numpy.inf: no limit). Required.
+func ClusterComputeOpticsGraphMaxEps(v float64) Option { return With("max_eps", Float(v)) }
+
+// ClusterComputeOpticsGraphMetric sets metric: The distance (OPTICS' metric); 'minkowski' with p. One of 'minkowski', 'euclidean', 'l2', 'manhattan', 'cityblock', 'l1', 'chebyshev', 'infinity', 'cosine', 'precomputed'. Required.
+func ClusterComputeOpticsGraphMetric(v string) Option { return With("metric", Str(v)) }
+
+// ClusterComputeOpticsGraphP sets p: The Minkowski power with metric='minkowski' (OPTICS' p). Required.
+func ClusterComputeOpticsGraphP(v float64) Option { return With("p", Float(v)) }
+
+// ClusterComputeOpticsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only; the Minkowski power is p. Default: None.
+func ClusterComputeOpticsGraphMetricParams(v Value) Option { return With("metric_params", v) }
+
+// ClusterComputeOpticsGraphAlgorithm sets algorithm: How the neighbors are found; every value finds the same exact neighbors (OPTICS' algorithm). One of 'auto', 'ball_tree', 'kd_tree', 'brute'. Required.
+func ClusterComputeOpticsGraphAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+
+// ClusterComputeOpticsGraphLeafSize sets leaf_size: OPTICS' leaf_size: it changes no result here. Required.
+func ClusterComputeOpticsGraphLeafSize(v int64) Option { return With("leaf_size", Int(v)) }
+
+// ClusterComputeOpticsGraphNJobs sets n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU. Default: None.
+func ClusterComputeOpticsGraphNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// ClusterComputeOpticsGraphNJobsNone sets n_jobs to None.
+func ClusterComputeOpticsGraphNJobsNone() Option { return With("n_jobs", None()) }
+
+// ClusterComputeOpticsGraphDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterComputeOpticsGraphDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterComputeOpticsGraphDeviceNone sets device to None.
+func ClusterComputeOpticsGraphDeviceNone() Option { return With("device", None()) }
+
+var fnClusterWardTree = &function{path: "cluster.ward_tree"}
+
+// ClusterWardTree is cluster.ward_tree: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+// Its arrays: x (F32).
+// Its options: ClusterWardTreeConnectivity, ClusterWardTreeNClusters, ClusterWardTreeReturnDistance, ClusterWardTreeDevice.
+// It returns the function's outputs by name: children (data), n_connected_components (data), n_leaves (data), parents (data), distances (data).
+func ClusterWardTree(x Array, opts ...Option) (Outputs, error) {
+	return fnClusterWardTree.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// ClusterWardTreeConnectivity sets connectivity: None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...). Default: None.
+func ClusterWardTreeConnectivity(v *Matrix[float64]) Option {
+	return With("connectivity", MatrixValue(v))
+}
+
+// ClusterWardTreeConnectivityNone sets connectivity to None.
+func ClusterWardTreeConnectivityNone() Option { return With("connectivity", None()) }
+
+// ClusterWardTreeNClusters sets n_clusters: None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...). Default: None.
+func ClusterWardTreeNClusters(v int64) Option { return With("n_clusters", Int(v)) }
+
+// ClusterWardTreeNClustersNone sets n_clusters to None.
+func ClusterWardTreeNClustersNone() Option { return With("n_clusters", None()) }
+
+// ClusterWardTreeReturnDistance sets return_distance: Also return the distance of each merge. Default: False.
+func ClusterWardTreeReturnDistance(v bool) Option { return With("return_distance", Bool(v)) }
+
+// ClusterWardTreeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterWardTreeDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterWardTreeDeviceNone sets device to None.
+func ClusterWardTreeDeviceNone() Option { return With("device", None()) }
+
+var fnClusterLinkageTree = &function{path: "cluster.linkage_tree"}
+
+// ClusterLinkageTree is cluster.linkage_tree: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+// Its arrays: x (F32).
+// Its options: ClusterLinkageTreeConnectivity, ClusterLinkageTreeNClusters, ClusterLinkageTreeLinkage, ClusterLinkageTreeAffinity, ClusterLinkageTreeReturnDistance, ClusterLinkageTreeDevice.
+// It returns the function's outputs by name: children (data), n_connected_components (data), n_leaves (data), parents (data), distances (data).
+func ClusterLinkageTree(x Array, opts ...Option) (Outputs, error) {
+	return fnClusterLinkageTree.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// ClusterLinkageTreeConnectivity sets connectivity: None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...). Default: None.
+func ClusterLinkageTreeConnectivity(v *Matrix[float64]) Option {
+	return With("connectivity", MatrixValue(v))
+}
+
+// ClusterLinkageTreeConnectivityNone sets connectivity to None.
+func ClusterLinkageTreeConnectivityNone() Option { return With("connectivity", None()) }
+
+// ClusterLinkageTreeNClusters sets n_clusters: None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...). Default: None.
+func ClusterLinkageTreeNClusters(v int64) Option { return With("n_clusters", Int(v)) }
+
+// ClusterLinkageTreeNClustersNone sets n_clusters to None.
+func ClusterLinkageTreeNClustersNone() Option { return With("n_clusters", None()) }
+
+// ClusterLinkageTreeLinkage sets linkage: The linkage criterion. One of 'complete', 'average', 'single', 'ward'. Default: 'complete'.
+func ClusterLinkageTreeLinkage(v string) Option { return With("linkage", Str(v)) }
+
+// ClusterLinkageTreeAffinity sets affinity: The distance between rows (AgglomerativeClustering's metric). One of 'euclidean', 'l1', 'l2', 'manhattan', 'cityblock', 'cosine', 'precomputed'. Default: 'euclidean'.
+func ClusterLinkageTreeAffinity(v string) Option { return With("affinity", Str(v)) }
+
+// ClusterLinkageTreeReturnDistance sets return_distance: Also return the distance of each merge. Default: False.
+func ClusterLinkageTreeReturnDistance(v bool) Option { return With("return_distance", Bool(v)) }
+
+// ClusterLinkageTreeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterLinkageTreeDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterLinkageTreeDeviceNone sets device to None.
+func ClusterLinkageTreeDeviceNone() Option { return With("device", None()) }
+
+var fnClusterKmeansPlusplus = &function{path: "cluster.kmeans_plusplus"}
+
+// ClusterKmeansPlusplus is cluster.kmeans_plusplus: The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+// Its arrays: x (F32); sampleWeight (F32, nil: not given).
+// Its options: ClusterKmeansPlusplusNClusters, ClusterKmeansPlusplusXSquaredNorms, ClusterKmeansPlusplusRandomState, ClusterKmeansPlusplusNLocalTrials, ClusterKmeansPlusplusDevice.
+// It returns the function's outputs by name: centers (data), indices (data).
+func ClusterKmeansPlusplus(x Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnClusterKmeansPlusplus.call([]fnArray{{"X", x, 2}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// ClusterKmeansPlusplusNClusters sets n_clusters: The number of centers to pick. Required.
+func ClusterKmeansPlusplusNClusters(v int64) Option { return With("n_clusters", Int(v)) }
+
+// ClusterKmeansPlusplusXSquaredNorms sets x_squared_norms: Accepted for scikit-learn compatibility: scikit-learn's cache of the rows' squared norms, which changes no pick. Default: None.
+func ClusterKmeansPlusplusXSquaredNorms(v *Matrix[float64]) Option {
+	return With("x_squared_norms", MatrixValue(v))
+}
+
+// ClusterKmeansPlusplusXSquaredNormsNone sets x_squared_norms to None.
+func ClusterKmeansPlusplusXSquaredNormsNone() Option { return With("x_squared_norms", None()) }
+
+// ClusterKmeansPlusplusRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the picks. None (the default) is the fixed seed 0, so an unseeded call gives the same picks on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ClusterKmeansPlusplusRandomState(v Value) Option { return With("random_state", v) }
+
+// ClusterKmeansPlusplusNLocalTrials sets n_local_trials: None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default). Default: None.
+func ClusterKmeansPlusplusNLocalTrials(v int64) Option { return With("n_local_trials", Int(v)) }
+
+// ClusterKmeansPlusplusNLocalTrialsNone sets n_local_trials to None.
+func ClusterKmeansPlusplusNLocalTrialsNone() Option { return With("n_local_trials", None()) }
+
+// ClusterKmeansPlusplusDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterKmeansPlusplusDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterKmeansPlusplusDeviceNone sets device to None.
+func ClusterKmeansPlusplusDeviceNone() Option { return With("device", None()) }
+
+var fnClusterEstimateBandwidth = &function{path: "cluster.estimate_bandwidth"}
+
+// ClusterEstimateBandwidth is cluster.estimate_bandwidth: The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted).
+// Its arrays: x (F32).
+// Its options: ClusterEstimateBandwidthQuantile, ClusterEstimateBandwidthNSamples, ClusterEstimateBandwidthRandomState, ClusterEstimateBandwidthNJobs, ClusterEstimateBandwidthDevice.
+// It returns the function's outputs by name: bandwidth (data).
+func ClusterEstimateBandwidth(x Array, opts ...Option) (Outputs, error) {
+	return fnClusterEstimateBandwidth.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// ClusterEstimateBandwidthQuantile sets quantile: Which neighbor: int(n_samples * quantile) (at least 1). Default: 0.3.
+func ClusterEstimateBandwidthQuantile(v float64) Option { return With("quantile", Float(v)) }
+
+// ClusterEstimateBandwidthNSamples sets n_samples: None only: every row is read. To estimate from a subset, pass that subset as X. Default: None.
+func ClusterEstimateBandwidthNSamples(v int64) Option { return With("n_samples", Int(v)) }
+
+// ClusterEstimateBandwidthNSamplesNone sets n_samples to None.
+func ClusterEstimateBandwidthNSamplesNone() Option { return With("n_samples", None()) }
+
+// ClusterEstimateBandwidthRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func ClusterEstimateBandwidthRandomState(v Value) Option { return With("random_state", v) }
+
+// ClusterEstimateBandwidthNJobs sets n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU. Default: None.
+func ClusterEstimateBandwidthNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// ClusterEstimateBandwidthNJobsNone sets n_jobs to None.
+func ClusterEstimateBandwidthNJobsNone() Option { return With("n_jobs", None()) }
+
+// ClusterEstimateBandwidthDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterEstimateBandwidthDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterEstimateBandwidthDeviceNone sets device to None.
+func ClusterEstimateBandwidthDeviceNone() Option { return With("device", None()) }
+
+var fnClusterGetBinSeeds = &function{path: "cluster.get_bin_seeds"}
+
+// ClusterGetBinSeeds is cluster.get_bin_seeds: MeanShift's bin seeding (scikit-learn's get_bin_seeds): the rows rounded to a grid of step bin_size, each grid point holding at least min_bin_freq rows kept once, in first-seen order. X itself when bin_size is 0 or every row is its own grid point.
+// Its arrays: x (F32).
+// Its options: ClusterGetBinSeedsBinSize, ClusterGetBinSeedsMinBinFreq, ClusterGetBinSeedsDevice.
+// It returns the function's outputs by name: bin_seeds (data).
+func ClusterGetBinSeeds(x Array, opts ...Option) (Outputs, error) {
+	return fnClusterGetBinSeeds.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// ClusterGetBinSeedsBinSize sets bin_size: The grid step. Required.
+func ClusterGetBinSeedsBinSize(v float64) Option { return With("bin_size", Float(v)) }
+
+// ClusterGetBinSeedsMinBinFreq sets min_bin_freq: Fewest rows of a kept grid point. Default: 1.
+func ClusterGetBinSeedsMinBinFreq(v int64) Option { return With("min_bin_freq", Int(v)) }
+
+// ClusterGetBinSeedsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterGetBinSeedsDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterGetBinSeedsDeviceNone sets device to None.
+func ClusterGetBinSeedsDeviceNone() Option { return With("device", None()) }
+
+var fnClusterClusterOpticsDbscan = &function{path: "cluster.cluster_optics_dbscan"}
+
+// ClusterClusterOpticsDbscan is cluster.cluster_optics_dbscan: DBSCAN labels from an OPTICS reachability graph at radius eps (scikit-learn's cluster_optics_dbscan): along the ordering, a row reached farther than eps but itself a core point within eps starts a cluster; a row reached farther than eps that is no core point within eps is noise (-1).
+// Its arrays: reachability (F32); coreDistances (F32); ordering (I64).
+// Its options: ClusterClusterOpticsDbscanEps, ClusterClusterOpticsDbscanDevice.
+// It returns the function's outputs by name: labels (data).
+func ClusterClusterOpticsDbscan(reachability Array, coreDistances Array, ordering Array, opts ...Option) (Outputs, error) {
+	return fnClusterClusterOpticsDbscan.call([]fnArray{{"reachability", reachability, 1}, {"core_distances", coreDistances, 1}, {"ordering", ordering, 1}}, opts)
+}
+
+// ClusterClusterOpticsDbscanEps sets eps: The DBSCAN radius. Required.
+func ClusterClusterOpticsDbscanEps(v float64) Option { return With("eps", Float(v)) }
+
+// ClusterClusterOpticsDbscanDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterClusterOpticsDbscanDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterClusterOpticsDbscanDeviceNone sets device to None.
+func ClusterClusterOpticsDbscanDeviceNone() Option { return With("device", None()) }
+
+var fnClusterClusterOpticsXi = &function{path: "cluster.cluster_optics_xi"}
+
+// ClusterClusterOpticsXi is cluster.cluster_optics_xi: OPTICS' xi clusters from its reachability graph (scikit-learn's cluster_optics_xi): steep down and up areas of the reachability plot (by the factor 1 - xi) bound clusters of at least min_cluster_size rows. Returns the labels (the leaf cluster of each row, -1 noise) and every cluster's start and end in the ordering.
+// Its arrays: reachability (F32); predecessor (I64); ordering (I64).
+// Its options: ClusterClusterOpticsXiMinSamples, ClusterClusterOpticsXiMinClusterSize, ClusterClusterOpticsXiXi, ClusterClusterOpticsXiPredecessorCorrection, ClusterClusterOpticsXiDevice.
+// It returns the function's outputs by name: labels (data), clusters (data).
+func ClusterClusterOpticsXi(reachability Array, predecessor Array, ordering Array, opts ...Option) (Outputs, error) {
+	return fnClusterClusterOpticsXi.call([]fnArray{{"reachability", reachability, 1}, {"predecessor", predecessor, 1}, {"ordering", ordering, 1}}, opts)
+}
+
+// ClusterClusterOpticsXiMinSamples sets min_samples (int|float: give a Value, such as Int, Float, Str, Dict or None): OPTICS' min_samples: an int above 1, or a fraction of the rows in (0, 1]. Required.
+func ClusterClusterOpticsXiMinSamples(v Value) Option { return With("min_samples", v) }
+
+// ClusterClusterOpticsXiMinClusterSize sets min_cluster_size (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Fewest rows of a cluster: an int above 1, a fraction of the rows, or None (min_samples). Default: None.
+func ClusterClusterOpticsXiMinClusterSize(v Value) Option { return With("min_cluster_size", v) }
+
+// ClusterClusterOpticsXiXi sets xi: The steepness: a steep point changes the reachability by at least the factor 1 - xi. Default: 0.05.
+func ClusterClusterOpticsXiXi(v float64) Option { return With("xi", Float(v)) }
+
+// ClusterClusterOpticsXiPredecessorCorrection sets predecessor_correction: Correct the clusters by the predecessors (Schubert and Gertz). Default: True.
+func ClusterClusterOpticsXiPredecessorCorrection(v bool) Option {
+	return With("predecessor_correction", Bool(v))
+}
+
+// ClusterClusterOpticsXiDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterClusterOpticsXiDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterClusterOpticsXiDeviceNone sets device to None.
+func ClusterClusterOpticsXiDeviceNone() Option { return With("device", None()) }
+
 var fnConformalSplitConformalInterval = &function{path: "conformal.split_conformal_interval"}
 
 // ConformalSplitConformalInterval is conformal.split_conformal_interval: Split conformal prediction intervals for regression (MAPIE's split method).
@@ -2269,6 +2745,38 @@ func CovarianceLogLikelihood(empCov Array, precision Array, opts ...Option) (Out
 	return fnCovarianceLogLikelihood.call([]fnArray{{"emp_cov", empCov, 2}, {"precision", precision, 2}}, opts)
 }
 
+var fnCovarianceFastMcd = &function{path: "covariance.fast_mcd"}
+
+// CovarianceFastMcd is covariance.fast_mcd: The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
+// Its arrays: x (F32).
+// Its options: CovarianceFastMcdSupportFraction, CovarianceFastMcdCovComputationMethod, CovarianceFastMcdRandomState, CovarianceFastMcdDevice.
+// It returns the function's outputs by name: location (data), covariance (data), support (data), dist (data).
+func CovarianceFastMcd(x Array, opts ...Option) (Outputs, error) {
+	return fnCovarianceFastMcd.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// CovarianceFastMcdSupportFraction sets support_fraction: The share of rows in the support; None: (n_samples + n_features + 1) / 2 rows. Default: None.
+func CovarianceFastMcdSupportFraction(v float64) Option {
+	return With("support_fraction", Float(v))
+}
+
+// CovarianceFastMcdSupportFractionNone sets support_fraction to None.
+func CovarianceFastMcdSupportFractionNone() Option { return With("support_fraction", None()) }
+
+// CovarianceFastMcdCovComputationMethod sets cov_computation_method (None: give a Value, such as Int, Float, Str, Dict or None): The empirical covariance only (scikit-learn's default, empirical_covariance). Default: None.
+func CovarianceFastMcdCovComputationMethod(v Value) Option {
+	return With("cov_computation_method", v)
+}
+
+// CovarianceFastMcdRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the random starts. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func CovarianceFastMcdRandomState(v Value) Option { return With("random_state", v) }
+
+// CovarianceFastMcdDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func CovarianceFastMcdDevice(v string) Option { return With("device", Str(v)) }
+
+// CovarianceFastMcdDeviceNone sets device to None.
+func CovarianceFastMcdDeviceNone() Option { return With("device", None()) }
+
 var fnCrossVendorOrderedFold = &function{path: "cross_vendor.ordered_fold"}
 
 // CrossVendorOrderedFold is cross_vendor.ordered_fold: Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
@@ -2412,135 +2920,395 @@ func LstsqDevice(v string) Option { return With("device", Str(v)) }
 // LstsqDeviceNone sets device to None.
 func LstsqDeviceNone() Option { return With("device", None()) }
 
-var fnRandomizedSvd = &function{path: "randomized_svd"}
+var fnDecompositionRandomizedSvd = &function{path: "decomposition.randomized_svd"}
 
-// RandomizedSvd is randomized_svd: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
+// DecompositionRandomizedSvd is decomposition.randomized_svd: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
 // Its arrays: m (F32).
-// Its options: RandomizedSvdNComponents, RandomizedSvdNOversamples, RandomizedSvdNIter, RandomizedSvdPowerIterationNormalizer, RandomizedSvdTranspose, RandomizedSvdFlipSign, RandomizedSvdRandomState, RandomizedSvdNumericMode, RandomizedSvdDevice.
+// Its options: DecompositionRandomizedSvdNComponents, DecompositionRandomizedSvdNOversamples, DecompositionRandomizedSvdNIter, DecompositionRandomizedSvdPowerIterationNormalizer, DecompositionRandomizedSvdTranspose, DecompositionRandomizedSvdFlipSign, DecompositionRandomizedSvdRandomState, DecompositionRandomizedSvdNumericMode, DecompositionRandomizedSvdDevice.
 // It returns the function's outputs by name: u (data), s (data), vt (data).
-func RandomizedSvd(m Array, opts ...Option) (Outputs, error) {
-	return fnRandomizedSvd.call([]fnArray{{"M", m, 2}}, opts)
+func DecompositionRandomizedSvd(m Array, opts ...Option) (Outputs, error) {
+	return fnDecompositionRandomizedSvd.call([]fnArray{{"M", m, 2}}, opts)
 }
 
-// RandomizedSvdNComponents sets n_components: Number of singular values and vectors, 1 .. min(n_samples, n_features). Required.
-func RandomizedSvdNComponents(v int64) Option { return With("n_components", Int(v)) }
+// DecompositionRandomizedSvdNComponents sets n_components: Number of singular values and vectors, 1 .. min(n_samples, n_features). Required.
+func DecompositionRandomizedSvdNComponents(v int64) Option { return With("n_components", Int(v)) }
 
-// RandomizedSvdNOversamples sets n_oversamples: Extra random vectors used to sample the range. Default: 10.
-func RandomizedSvdNOversamples(v int64) Option { return With("n_oversamples", Int(v)) }
+// DecompositionRandomizedSvdNOversamples sets n_oversamples: Extra random vectors used to sample the range. Default: 10.
+func DecompositionRandomizedSvdNOversamples(v int64) Option { return With("n_oversamples", Int(v)) }
 
-// RandomizedSvdNIter sets n_iter (int|str: give a Value, such as Int, Float, Str, Dict or None): Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1 min(M.shape), else 4. One of 'auto'. Default: 'auto'.
-func RandomizedSvdNIter(v Value) Option { return With("n_iter", v) }
+// DecompositionRandomizedSvdNIter sets n_iter (int|str: give a Value, such as Int, Float, Str, Dict or None): Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1 min(M.shape), else 4. One of 'auto'. Default: 'auto'.
+func DecompositionRandomizedSvdNIter(v Value) Option { return With("n_iter", v) }
 
-// RandomizedSvdPowerIterationNormalizer sets power_iteration_normalizer: Accepted for scikit-learn compatibility: every choice spans the same subspace. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
-func RandomizedSvdPowerIterationNormalizer(v string) Option {
+// DecompositionRandomizedSvdPowerIterationNormalizer sets power_iteration_normalizer: 'auto' and 'QR' re-orthonormalize by QR at every power iteration (scikit-learn's 'auto' picks LU or none by n_iter: the same subspace up to rounding); 'LU' and 'none' are refused. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
+func DecompositionRandomizedSvdPowerIterationNormalizer(v string) Option {
 	return With("power_iteration_normalizer", Str(v))
 }
 
-// RandomizedSvdTranspose sets transpose (bool|str: give a Value, such as Int, Float, Str, Dict or None): Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness. One of 'auto'. Default: 'auto'.
-func RandomizedSvdTranspose(v Value) Option { return With("transpose", v) }
+// DecompositionRandomizedSvdTranspose sets transpose (bool|str: give a Value, such as Int, Float, Str, Dict or None): Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness. One of 'auto'. Default: 'auto'.
+func DecompositionRandomizedSvdTranspose(v Value) Option { return With("transpose", v) }
 
-// RandomizedSvdFlipSign sets flip_sign: Make the largest-magnitude entry of each column of u positive (svd_flip). Default: True.
-func RandomizedSvdFlipSign(v bool) Option { return With("flip_sign", Bool(v)) }
+// DecompositionRandomizedSvdFlipSign sets flip_sign: Make the largest-magnitude entry of each column of u positive (svd_flip). Default: True.
+func DecompositionRandomizedSvdFlipSign(v bool) Option { return With("flip_sign", Bool(v)) }
 
-// RandomizedSvdRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-func RandomizedSvdRandomState(v Value) Option { return With("random_state", v) }
+// DecompositionRandomizedSvdRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func DecompositionRandomizedSvdRandomState(v Value) Option { return With("random_state", v) }
 
-// RandomizedSvdNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func RandomizedSvdNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+// DecompositionRandomizedSvdNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DecompositionRandomizedSvdNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
-// RandomizedSvdNumericModeNone sets numeric_mode to None.
-func RandomizedSvdNumericModeNone() Option { return With("numeric_mode", None()) }
+// DecompositionRandomizedSvdNumericModeNone sets numeric_mode to None.
+func DecompositionRandomizedSvdNumericModeNone() Option { return With("numeric_mode", None()) }
 
-// RandomizedSvdDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func RandomizedSvdDevice(v string) Option { return With("device", Str(v)) }
+// DecompositionRandomizedSvdDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func DecompositionRandomizedSvdDevice(v string) Option { return With("device", Str(v)) }
 
-// RandomizedSvdDeviceNone sets device to None.
-func RandomizedSvdDeviceNone() Option { return With("device", None()) }
+// DecompositionRandomizedSvdDeviceNone sets device to None.
+func DecompositionRandomizedSvdDeviceNone() Option { return With("device", None()) }
 
-var fnSparseEncode = &function{path: "sparse_encode"}
+var fnDecompositionSparseEncode = &function{path: "decomposition.sparse_encode"}
 
-// SparseEncode is sparse_encode: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+// DecompositionSparseEncode is decomposition.sparse_encode: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
 // Its arrays: x (F32); dictionary (F32); init (F32, nil: not given).
-// Its options: SparseEncodeGram, SparseEncodeCov, SparseEncodeAlgorithm, SparseEncodeNNonzeroCoefs, SparseEncodeAlpha, SparseEncodeCopyCov, SparseEncodeMaxIter, SparseEncodeNJobs, SparseEncodeCheckInput, SparseEncodeVerbose, SparseEncodePositive, SparseEncodeNumericMode, SparseEncodeDevice.
+// Its options: DecompositionSparseEncodeGram, DecompositionSparseEncodeCov, DecompositionSparseEncodeAlgorithm, DecompositionSparseEncodeNNonzeroCoefs, DecompositionSparseEncodeAlpha, DecompositionSparseEncodeCopyCov, DecompositionSparseEncodeMaxIter, DecompositionSparseEncodeNJobs, DecompositionSparseEncodeCheckInput, DecompositionSparseEncodeVerbose, DecompositionSparseEncodePositive, DecompositionSparseEncodeNumericMode, DecompositionSparseEncodeDevice.
 // It returns the function's outputs by name: code (array).
-func SparseEncode(x Array, dictionary Array, init Array, opts ...Option) (Outputs, error) {
-	return fnSparseEncode.call([]fnArray{{"X", x, 2}, {"dictionary", dictionary, 2}, {"init", init, 2}}, opts)
+func DecompositionSparseEncode(x Array, dictionary Array, init Array, opts ...Option) (Outputs, error) {
+	return fnDecompositionSparseEncode.call([]fnArray{{"X", x, 2}, {"dictionary", dictionary, 2}, {"init", init, 2}}, opts)
 }
 
-// SparseEncodeGram sets gram: scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary). Default: None.
-func SparseEncodeGram(v *Matrix[float64]) Option { return With("gram", MatrixValue(v)) }
-
-// SparseEncodeGramNone sets gram to None.
-func SparseEncodeGramNone() Option { return With("gram", None()) }
-
-// SparseEncodeCov sets cov: scikit-learn's keyword, accepted and ignored. Default: None.
-func SparseEncodeCov(v *Matrix[float64]) Option { return With("cov", MatrixValue(v)) }
-
-// SparseEncodeCovNone sets cov to None.
-func SparseEncodeCovNone() Option { return With("cov", None()) }
-
-// SparseEncodeAlgorithm sets algorithm: Coding method. One of 'lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold'. Default: 'lasso_lars'.
-func SparseEncodeAlgorithm(v string) Option { return With("algorithm", Str(v)) }
-
-// SparseEncodeNNonzeroCoefs sets n_nonzero_coefs: Nonzero coefficients per row for 'lars' and 'omp'; None is int(min(max(n_features / 10, 1), n_components)). Default: None.
-func SparseEncodeNNonzeroCoefs(v int64) Option { return With("n_nonzero_coefs", Int(v)) }
-
-// SparseEncodeNNonzeroCoefsNone sets n_nonzero_coefs to None.
-func SparseEncodeNNonzeroCoefsNone() Option { return With("n_nonzero_coefs", None()) }
-
-// SparseEncodeAlpha sets alpha: Lasso penalty, or the threshold for 'threshold'; None is 1.0. Default: None.
-func SparseEncodeAlpha(v float64) Option { return With("alpha", Float(v)) }
-
-// SparseEncodeAlphaNone sets alpha to None.
-func SparseEncodeAlphaNone() Option { return With("alpha", None()) }
-
-// SparseEncodeCopyCov sets copy_cov: scikit-learn's keyword, accepted and ignored. Default: True.
-func SparseEncodeCopyCov(v bool) Option { return With("copy_cov", Bool(v)) }
-
-// SparseEncodeMaxIter sets max_iter: Maximum iterations of the Lasso methods. Default: 1000.
-func SparseEncodeMaxIter(v int64) Option { return With("max_iter", Int(v)) }
-
-// SparseEncodeNJobs sets n_jobs: scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core). Default: None.
-func SparseEncodeNJobs(v int64) Option { return With("n_jobs", Int(v)) }
-
-// SparseEncodeNJobsNone sets n_jobs to None.
-func SparseEncodeNJobsNone() Option { return With("n_jobs", None()) }
-
-// SparseEncodeCheckInput sets check_input: scikit-learn's keyword, accepted and ignored (the input is always checked). Default: True.
-func SparseEncodeCheckInput(v bool) Option { return With("check_input", Bool(v)) }
-
-// SparseEncodeVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's keyword, accepted and ignored. Default: 0.
-func SparseEncodeVerbose(v Value) Option { return With("verbose", v) }
-
-// SparseEncodePositive sets positive (bool|int: give a Value, such as Int, Float, Str, Dict or None): Force the code to be non-negative (Lasso methods and 'threshold'). Default: False.
-func SparseEncodePositive(v Value) Option { return With("positive", v) }
-
-// SparseEncodeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func SparseEncodeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// SparseEncodeNumericModeNone sets numeric_mode to None.
-func SparseEncodeNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// SparseEncodeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SparseEncodeDevice(v string) Option { return With("device", Str(v)) }
-
-// SparseEncodeDeviceNone sets device to None.
-func SparseEncodeDeviceNone() Option { return With("device", None()) }
-
-var fnJohnsonLindenstraussMinDim = &function{path: "johnson_lindenstrauss_min_dim"}
-
-// JohnsonLindenstraussMinDim is johnson_lindenstrauss_min_dim: Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
-// Its options: JohnsonLindenstraussMinDimNSamples, JohnsonLindenstraussMinDimEps.
-// It returns the function's outputs by name: n_components (scalar).
-func JohnsonLindenstraussMinDim(opts ...Option) (Outputs, error) {
-	return fnJohnsonLindenstraussMinDim.call(nil, opts)
+// DecompositionSparseEncodeGram sets gram: scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary). Default: None.
+func DecompositionSparseEncodeGram(v *Matrix[float64]) Option {
+	return With("gram", MatrixValue(v))
 }
 
-// JohnsonLindenstraussMinDimNSamples sets n_samples (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Number of samples, greater than zero. Required.
-func JohnsonLindenstraussMinDimNSamples(v Value) Option { return With("n_samples", v) }
+// DecompositionSparseEncodeGramNone sets gram to None.
+func DecompositionSparseEncodeGramNone() Option { return With("gram", None()) }
 
-// JohnsonLindenstraussMinDimEps sets eps (float|int|bool: give a Value, such as Int, Float, Str, Dict or None): Maximum distortion, strictly between 0 and 1. Default: 0.1.
-func JohnsonLindenstraussMinDimEps(v Value) Option { return With("eps", v) }
+// DecompositionSparseEncodeCov sets cov: scikit-learn's keyword, accepted and ignored. Default: None.
+func DecompositionSparseEncodeCov(v *Matrix[float64]) Option { return With("cov", MatrixValue(v)) }
+
+// DecompositionSparseEncodeCovNone sets cov to None.
+func DecompositionSparseEncodeCovNone() Option { return With("cov", None()) }
+
+// DecompositionSparseEncodeAlgorithm sets algorithm: Coding method. One of 'lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold'. Default: 'lasso_lars'.
+func DecompositionSparseEncodeAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+
+// DecompositionSparseEncodeNNonzeroCoefs sets n_nonzero_coefs: Nonzero coefficients per row for 'lars' and 'omp'; None is int(min(max(n_features / 10, 1), n_components)). Default: None.
+func DecompositionSparseEncodeNNonzeroCoefs(v int64) Option {
+	return With("n_nonzero_coefs", Int(v))
+}
+
+// DecompositionSparseEncodeNNonzeroCoefsNone sets n_nonzero_coefs to None.
+func DecompositionSparseEncodeNNonzeroCoefsNone() Option { return With("n_nonzero_coefs", None()) }
+
+// DecompositionSparseEncodeAlpha sets alpha: Lasso penalty, or the threshold for 'threshold'; None is 1.0. Default: None.
+func DecompositionSparseEncodeAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// DecompositionSparseEncodeAlphaNone sets alpha to None.
+func DecompositionSparseEncodeAlphaNone() Option { return With("alpha", None()) }
+
+// DecompositionSparseEncodeCopyCov sets copy_cov: scikit-learn's keyword, accepted and ignored. Default: True.
+func DecompositionSparseEncodeCopyCov(v bool) Option { return With("copy_cov", Bool(v)) }
+
+// DecompositionSparseEncodeMaxIter sets max_iter: Maximum iterations of the Lasso methods. Default: 1000.
+func DecompositionSparseEncodeMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// DecompositionSparseEncodeNJobs sets n_jobs: scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core). Default: None.
+func DecompositionSparseEncodeNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// DecompositionSparseEncodeNJobsNone sets n_jobs to None.
+func DecompositionSparseEncodeNJobsNone() Option { return With("n_jobs", None()) }
+
+// DecompositionSparseEncodeCheckInput sets check_input: scikit-learn's keyword, accepted and ignored (the input is always checked). Default: True.
+func DecompositionSparseEncodeCheckInput(v bool) Option { return With("check_input", Bool(v)) }
+
+// DecompositionSparseEncodeVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's keyword, accepted and ignored. Default: 0.
+func DecompositionSparseEncodeVerbose(v Value) Option { return With("verbose", v) }
+
+// DecompositionSparseEncodePositive sets positive (bool|int: give a Value, such as Int, Float, Str, Dict or None): Force the code to be non-negative (Lasso methods and 'threshold'). Default: False.
+func DecompositionSparseEncodePositive(v Value) Option { return With("positive", v) }
+
+// DecompositionSparseEncodeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DecompositionSparseEncodeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// DecompositionSparseEncodeNumericModeNone sets numeric_mode to None.
+func DecompositionSparseEncodeNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// DecompositionSparseEncodeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func DecompositionSparseEncodeDevice(v string) Option { return With("device", Str(v)) }
+
+// DecompositionSparseEncodeDeviceNone sets device to None.
+func DecompositionSparseEncodeDeviceNone() Option { return With("device", None()) }
+
+var fnDecompositionDictLearning = &function{path: "decomposition.dict_learning"}
+
+// DecompositionDictLearning is decomposition.dict_learning: Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+// Its arrays: x (F32); dictInit (F32, nil: not given); codeInit (F32, nil: not given).
+// Its options: DecompositionDictLearningNComponents, DecompositionDictLearningAlpha, DecompositionDictLearningMaxIter, DecompositionDictLearningTol, DecompositionDictLearningMethod, DecompositionDictLearningNJobs, DecompositionDictLearningCallback, DecompositionDictLearningVerbose, DecompositionDictLearningRandomState, DecompositionDictLearningReturnNIter, DecompositionDictLearningPositiveDict, DecompositionDictLearningPositiveCode, DecompositionDictLearningMethodMaxIter, DecompositionDictLearningDevice.
+// It returns the function's outputs by name: code (data), dictionary (data), errors (data), n_iter (data).
+func DecompositionDictLearning(x Array, dictInit Array, codeInit Array, opts ...Option) (Outputs, error) {
+	return fnDecompositionDictLearning.call([]fnArray{{"X", x, 2}, {"dict_init", dictInit, 2}, {"code_init", codeInit, 2}}, opts)
+}
+
+// DecompositionDictLearningNComponents sets n_components: The number of dictionary atoms. Required.
+func DecompositionDictLearningNComponents(v int64) Option { return With("n_components", Int(v)) }
+
+// DecompositionDictLearningAlpha sets alpha: The sparsity penalty. Required.
+func DecompositionDictLearningAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// DecompositionDictLearningMaxIter sets max_iter: Most iterations. Default: 100.
+func DecompositionDictLearningMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// DecompositionDictLearningTol sets tol: Tolerance on the objective's change that stops the iterations. Default: 1e-08.
+func DecompositionDictLearningTol(v float64) Option { return With("tol", Float(v)) }
+
+// DecompositionDictLearningMethod sets method: The sparse coding solver of the fit (DictionaryLearning's fit_algorithm). One of 'lars', 'cd'. Default: 'lars'.
+func DecompositionDictLearningMethod(v string) Option { return With("method", Str(v)) }
+
+// DecompositionDictLearningNJobs sets n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU. Default: None.
+func DecompositionDictLearningNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// DecompositionDictLearningNJobsNone sets n_jobs to None.
+func DecompositionDictLearningNJobsNone() Option { return With("n_jobs", None()) }
+
+// DecompositionDictLearningCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): None only: a Python callable cannot run inside the library. Default: None.
+func DecompositionDictLearningCallback(v Value) Option { return With("callback", v) }
+
+// DecompositionDictLearningVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: False.
+func DecompositionDictLearningVerbose(v bool) Option { return With("verbose", Bool(v)) }
+
+// DecompositionDictLearningRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the starting dictionary. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func DecompositionDictLearningRandomState(v Value) Option { return With("random_state", v) }
+
+// DecompositionDictLearningReturnNIter sets return_n_iter: Also return the number of iterations. Default: False.
+func DecompositionDictLearningReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
+
+// DecompositionDictLearningPositiveDict sets positive_dict: Keep the dictionary's entries non-negative. Default: False.
+func DecompositionDictLearningPositiveDict(v bool) Option { return With("positive_dict", Bool(v)) }
+
+// DecompositionDictLearningPositiveCode sets positive_code: Keep the code's entries non-negative. Default: False.
+func DecompositionDictLearningPositiveCode(v bool) Option { return With("positive_code", Bool(v)) }
+
+// DecompositionDictLearningMethodMaxIter sets method_max_iter: Most iterations of the sparse coding solver (DictionaryLearning's transform_max_iter). Default: 1000.
+func DecompositionDictLearningMethodMaxIter(v int64) Option {
+	return With("method_max_iter", Int(v))
+}
+
+// DecompositionDictLearningDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func DecompositionDictLearningDevice(v string) Option { return With("device", Str(v)) }
+
+// DecompositionDictLearningDeviceNone sets device to None.
+func DecompositionDictLearningDeviceNone() Option { return With("device", None()) }
+
+var fnDecompositionDictLearningOnline = &function{path: "decomposition.dict_learning_online"}
+
+// DecompositionDictLearningOnline is decomposition.dict_learning_online: Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.
+// Its arrays: x (F32); dictInit (F32, nil: not given).
+// Its options: DecompositionDictLearningOnlineNComponents, DecompositionDictLearningOnlineAlpha, DecompositionDictLearningOnlineMaxIter, DecompositionDictLearningOnlineReturnCode, DecompositionDictLearningOnlineCallback, DecompositionDictLearningOnlineBatchSize, DecompositionDictLearningOnlineVerbose, DecompositionDictLearningOnlineShuffle, DecompositionDictLearningOnlineNJobs, DecompositionDictLearningOnlineMethod, DecompositionDictLearningOnlineRandomState, DecompositionDictLearningOnlinePositiveDict, DecompositionDictLearningOnlinePositiveCode, DecompositionDictLearningOnlineMethodMaxIter, DecompositionDictLearningOnlineTol, DecompositionDictLearningOnlineMaxNoImprovement, DecompositionDictLearningOnlineDevice.
+// It returns the function's outputs by name: code (data), dictionary (data).
+func DecompositionDictLearningOnline(x Array, dictInit Array, opts ...Option) (Outputs, error) {
+	return fnDecompositionDictLearningOnline.call([]fnArray{{"X", x, 2}, {"dict_init", dictInit, 2}}, opts)
+}
+
+// DecompositionDictLearningOnlineNComponents sets n_components: The number of dictionary atoms. Default: 2.
+func DecompositionDictLearningOnlineNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
+
+// DecompositionDictLearningOnlineAlpha sets alpha: The sparsity penalty (also the transform's). Default: 1.
+func DecompositionDictLearningOnlineAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// DecompositionDictLearningOnlineMaxIter sets max_iter: Most passes over the data. Default: 100.
+func DecompositionDictLearningOnlineMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// DecompositionDictLearningOnlineReturnCode sets return_code: Also return the code of the rows (the fitted transform of X). Default: True.
+func DecompositionDictLearningOnlineReturnCode(v bool) Option {
+	return With("return_code", Bool(v))
+}
+
+// DecompositionDictLearningOnlineCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): None only: a Python callable cannot run inside the library. Default: None.
+func DecompositionDictLearningOnlineCallback(v Value) Option { return With("callback", v) }
+
+// DecompositionDictLearningOnlineBatchSize sets batch_size: Rows per mini-batch. Default: 256.
+func DecompositionDictLearningOnlineBatchSize(v int64) Option { return With("batch_size", Int(v)) }
+
+// DecompositionDictLearningOnlineVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: False.
+func DecompositionDictLearningOnlineVerbose(v bool) Option { return With("verbose", Bool(v)) }
+
+// DecompositionDictLearningOnlineShuffle sets shuffle: Shuffle the rows before batching. Default: True.
+func DecompositionDictLearningOnlineShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+
+// DecompositionDictLearningOnlineNJobs sets n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU. Default: None.
+func DecompositionDictLearningOnlineNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// DecompositionDictLearningOnlineNJobsNone sets n_jobs to None.
+func DecompositionDictLearningOnlineNJobsNone() Option { return With("n_jobs", None()) }
+
+// DecompositionDictLearningOnlineMethod sets method: The sparse coding solver of the fit and of the transform ('lasso_' + method). One of 'lars', 'cd'. Default: 'lars'.
+func DecompositionDictLearningOnlineMethod(v string) Option { return With("method", Str(v)) }
+
+// DecompositionDictLearningOnlineRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the starting dictionary and the shuffle. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func DecompositionDictLearningOnlineRandomState(v Value) Option { return With("random_state", v) }
+
+// DecompositionDictLearningOnlinePositiveDict sets positive_dict: Keep the dictionary's entries non-negative. Default: False.
+func DecompositionDictLearningOnlinePositiveDict(v bool) Option {
+	return With("positive_dict", Bool(v))
+}
+
+// DecompositionDictLearningOnlinePositiveCode sets positive_code: Keep the code's entries non-negative. Default: False.
+func DecompositionDictLearningOnlinePositiveCode(v bool) Option {
+	return With("positive_code", Bool(v))
+}
+
+// DecompositionDictLearningOnlineMethodMaxIter sets method_max_iter: Most iterations of the sparse coding solver. Default: 1000.
+func DecompositionDictLearningOnlineMethodMaxIter(v int64) Option {
+	return With("method_max_iter", Int(v))
+}
+
+// DecompositionDictLearningOnlineTol sets tol: Tolerance on the dictionary's change that stops early. Default: 0.001.
+func DecompositionDictLearningOnlineTol(v float64) Option { return With("tol", Float(v)) }
+
+// DecompositionDictLearningOnlineMaxNoImprovement sets max_no_improvement: Mini-batches without improvement of the smoothed cost that stop early; None: no such stop. Default: 10.
+func DecompositionDictLearningOnlineMaxNoImprovement(v int64) Option {
+	return With("max_no_improvement", Int(v))
+}
+
+// DecompositionDictLearningOnlineMaxNoImprovementNone sets max_no_improvement to None.
+func DecompositionDictLearningOnlineMaxNoImprovementNone() Option {
+	return With("max_no_improvement", None())
+}
+
+// DecompositionDictLearningOnlineDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func DecompositionDictLearningOnlineDevice(v string) Option { return With("device", Str(v)) }
+
+// DecompositionDictLearningOnlineDeviceNone sets device to None.
+func DecompositionDictLearningOnlineDeviceNone() Option { return With("device", None()) }
+
+var fnDecompositionNonNegativeFactorization = &function{path: "decomposition.non_negative_factorization"}
+
+// DecompositionNonNegativeFactorization is decomposition.non_negative_factorization: Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+// Its arrays: x (F32); w (F32, nil: not given); h (F32, nil: not given).
+// Its options: DecompositionNonNegativeFactorizationNComponents, DecompositionNonNegativeFactorizationInit, DecompositionNonNegativeFactorizationUpdateH, DecompositionNonNegativeFactorizationSolver, DecompositionNonNegativeFactorizationBetaLoss, DecompositionNonNegativeFactorizationTol, DecompositionNonNegativeFactorizationMaxIter, DecompositionNonNegativeFactorizationAlphaW, DecompositionNonNegativeFactorizationAlphaH, DecompositionNonNegativeFactorizationL1Ratio, DecompositionNonNegativeFactorizationRandomState, DecompositionNonNegativeFactorizationVerbose, DecompositionNonNegativeFactorizationShuffle, DecompositionNonNegativeFactorizationDevice.
+// It returns the function's outputs by name: W (data), H (data), n_iter (data).
+func DecompositionNonNegativeFactorization(x Array, w Array, h Array, opts ...Option) (Outputs, error) {
+	return fnDecompositionNonNegativeFactorization.call([]fnArray{{"X", x, 2}, {"W", w, 2}, {"H", h, 2}}, opts)
+}
+
+// DecompositionNonNegativeFactorizationNComponents sets n_components (int|str|None: give a Value, such as Int, Float, Str, Dict or None): The number of components; 'auto' takes it from W or H, else n_features; None: n_features. One of 'auto'. Default: 'auto'.
+func DecompositionNonNegativeFactorizationNComponents(v Value) Option {
+	return With("n_components", v)
+}
+
+// DecompositionNonNegativeFactorizationInit sets init: How W and H start (NMF's init); None: NMF's own rule. One of 'random', 'nndsvd', 'nndsvda', 'nndsvdar', 'custom'. Default: None.
+func DecompositionNonNegativeFactorizationInit(v string) Option { return With("init", Str(v)) }
+
+// DecompositionNonNegativeFactorizationInitNone sets init to None.
+func DecompositionNonNegativeFactorizationInitNone() Option { return With("init", None()) }
+
+// DecompositionNonNegativeFactorizationUpdateH sets update_H: True only: W and H are both fitted. W for a fixed H is NMF's transform. Default: True.
+func DecompositionNonNegativeFactorizationUpdateH(v bool) Option {
+	return With("update_H", Bool(v))
+}
+
+// DecompositionNonNegativeFactorizationSolver sets solver: The numerical solver. One of 'cd', 'mu'. Default: 'cd'.
+func DecompositionNonNegativeFactorizationSolver(v string) Option { return With("solver", Str(v)) }
+
+// DecompositionNonNegativeFactorizationBetaLoss sets beta_loss: The divergence minimized. One of 'frobenius', 'kullback-leibler', 'itakura-saito'. Default: 'frobenius'.
+func DecompositionNonNegativeFactorizationBetaLoss(v string) Option {
+	return With("beta_loss", Str(v))
+}
+
+// DecompositionNonNegativeFactorizationTol sets tol: Tolerance of the stopping condition. Default: 0.0001.
+func DecompositionNonNegativeFactorizationTol(v float64) Option { return With("tol", Float(v)) }
+
+// DecompositionNonNegativeFactorizationMaxIter sets max_iter: Most iterations. Default: 200.
+func DecompositionNonNegativeFactorizationMaxIter(v int64) Option {
+	return With("max_iter", Int(v))
+}
+
+// DecompositionNonNegativeFactorizationAlphaW sets alpha_W: The regularization of W. Default: 0.0.
+func DecompositionNonNegativeFactorizationAlphaW(v float64) Option {
+	return With("alpha_W", Float(v))
+}
+
+// DecompositionNonNegativeFactorizationAlphaH sets alpha_H (float|str: give a Value, such as Int, Float, Str, Dict or None): The regularization of H; 'same' takes alpha_W. One of 'same'. Default: 'same'.
+func DecompositionNonNegativeFactorizationAlphaH(v Value) Option { return With("alpha_H", v) }
+
+// DecompositionNonNegativeFactorizationL1Ratio sets l1_ratio: The share of L1 in the regularization. Default: 0.0.
+func DecompositionNonNegativeFactorizationL1Ratio(v float64) Option {
+	return With("l1_ratio", Float(v))
+}
+
+// DecompositionNonNegativeFactorizationRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the random start and the shuffle. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func DecompositionNonNegativeFactorizationRandomState(v Value) Option {
+	return With("random_state", v)
+}
+
+// DecompositionNonNegativeFactorizationVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
+func DecompositionNonNegativeFactorizationVerbose(v Value) Option { return With("verbose", v) }
+
+// DecompositionNonNegativeFactorizationShuffle sets shuffle: Randomize the order of the coordinates of the 'cd' solver. Default: False.
+func DecompositionNonNegativeFactorizationShuffle(v bool) Option { return With("shuffle", Bool(v)) }
+
+// DecompositionNonNegativeFactorizationDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func DecompositionNonNegativeFactorizationDevice(v string) Option { return With("device", Str(v)) }
+
+// DecompositionNonNegativeFactorizationDeviceNone sets device to None.
+func DecompositionNonNegativeFactorizationDeviceNone() Option { return With("device", None()) }
+
+var fnDecompositionFastica = &function{path: "decomposition.fastica"}
+
+// DecompositionFastica is decomposition.fastica: Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+// Its arrays: x (F32); wInit (F32, nil: not given).
+// Its options: DecompositionFasticaNComponents, DecompositionFasticaAlgorithm, DecompositionFasticaWhiten, DecompositionFasticaFun, DecompositionFasticaFunArgs, DecompositionFasticaMaxIter, DecompositionFasticaTol, DecompositionFasticaWhitenSolver, DecompositionFasticaRandomState, DecompositionFasticaReturnXMean, DecompositionFasticaComputeSources, DecompositionFasticaReturnNIter, DecompositionFasticaDevice.
+// It returns the function's outputs by name: K (data), W (data), S (data), X_mean (data), n_iter (data).
+func DecompositionFastica(x Array, wInit Array, opts ...Option) (Outputs, error) {
+	return fnDecompositionFastica.call([]fnArray{{"X", x, 2}, {"w_init", wInit, 2}}, opts)
+}
+
+// DecompositionFasticaNComponents sets n_components: The number of components; None: min(n_samples, n_features). Read only when whitening. Default: None.
+func DecompositionFasticaNComponents(v int64) Option { return With("n_components", Int(v)) }
+
+// DecompositionFasticaNComponentsNone sets n_components to None.
+func DecompositionFasticaNComponentsNone() Option { return With("n_components", None()) }
+
+// DecompositionFasticaAlgorithm sets algorithm: Find the components together or one by one. One of 'parallel', 'deflation'. Default: 'parallel'.
+func DecompositionFasticaAlgorithm(v string) Option { return With("algorithm", Str(v)) }
+
+// DecompositionFasticaWhiten sets whiten (str|bool: give a Value, such as Int, Float, Str, Dict or None): The whitening: 'unit-variance' (sources of variance 1), 'arbitrary-variance' or False (X is taken as whitened). One of 'unit-variance', 'arbitrary-variance'. Default: 'unit-variance'.
+func DecompositionFasticaWhiten(v Value) Option { return With("whiten", v) }
+
+// DecompositionFasticaFun sets fun: The contrast function. One of 'logcosh', 'exp', 'cube'. Default: 'logcosh'.
+func DecompositionFasticaFun(v string) Option { return With("fun", Str(v)) }
+
+// DecompositionFasticaFunArgs sets fun_args (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only (logcosh's alpha 1.0); FastICA takes fun_args. Default: None.
+func DecompositionFasticaFunArgs(v Value) Option { return With("fun_args", v) }
+
+// DecompositionFasticaMaxIter sets max_iter: Most iterations. Default: 200.
+func DecompositionFasticaMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// DecompositionFasticaTol sets tol: The tolerance on the unmixing matrix's change. Default: 0.0001.
+func DecompositionFasticaTol(v float64) Option { return With("tol", Float(v)) }
+
+// DecompositionFasticaWhitenSolver sets whiten_solver: Accepted for scikit-learn compatibility; the whitening uses one solver (FastICA's). Default: 'svd'.
+func DecompositionFasticaWhitenSolver(v string) Option { return With("whiten_solver", Str(v)) }
+
+// DecompositionFasticaRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the starting unmixing matrix. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func DecompositionFasticaRandomState(v Value) Option { return With("random_state", v) }
+
+// DecompositionFasticaReturnXMean sets return_X_mean: Also return the feature means. Default: False.
+func DecompositionFasticaReturnXMean(v bool) Option { return With("return_X_mean", Bool(v)) }
+
+// DecompositionFasticaComputeSources sets compute_sources: Return the sources (else None). Default: True.
+func DecompositionFasticaComputeSources(v bool) Option { return With("compute_sources", Bool(v)) }
+
+// DecompositionFasticaReturnNIter sets return_n_iter: Also return the number of iterations. Default: False.
+func DecompositionFasticaReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
+
+// DecompositionFasticaDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func DecompositionFasticaDevice(v string) Option { return With("device", Str(v)) }
+
+// DecompositionFasticaDeviceNone sets device to None.
+func DecompositionFasticaDeviceNone() Option { return With("device", None()) }
 
 var fnDiagnosticsActivityBegin = &function{path: "diagnostics.activity_begin"}
 
@@ -5047,6 +5815,115 @@ func ManifoldTrustworthinessDevice(v string) Option { return With("device", Str(
 
 // ManifoldTrustworthinessDeviceNone sets device to None.
 func ManifoldTrustworthinessDeviceNone() Option { return With("device", None()) }
+
+var fnManifoldLocallyLinearEmbedding = &function{path: "manifold.locally_linear_embedding"}
+
+// ManifoldLocallyLinearEmbedding is manifold.locally_linear_embedding: Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0.
+// Its arrays: x (F32).
+// Its options: ManifoldLocallyLinearEmbeddingNNeighbors, ManifoldLocallyLinearEmbeddingNComponents, ManifoldLocallyLinearEmbeddingReg, ManifoldLocallyLinearEmbeddingEigenSolver, ManifoldLocallyLinearEmbeddingTol, ManifoldLocallyLinearEmbeddingMaxIter, ManifoldLocallyLinearEmbeddingMethod, ManifoldLocallyLinearEmbeddingHessianTol, ManifoldLocallyLinearEmbeddingModifiedTol, ManifoldLocallyLinearEmbeddingRandomState, ManifoldLocallyLinearEmbeddingNJobs, ManifoldLocallyLinearEmbeddingDevice.
+// It returns the function's outputs by name: Y (data), squared_error (data).
+func ManifoldLocallyLinearEmbedding(x Array, opts ...Option) (Outputs, error) {
+	return fnManifoldLocallyLinearEmbedding.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// ManifoldLocallyLinearEmbeddingNNeighbors sets n_neighbors: Neighbors of each row. Required.
+func ManifoldLocallyLinearEmbeddingNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+
+// ManifoldLocallyLinearEmbeddingNComponents sets n_components: Dimensions of the embedding. Required.
+func ManifoldLocallyLinearEmbeddingNComponents(v int64) Option {
+	return With("n_components", Int(v))
+}
+
+// ManifoldLocallyLinearEmbeddingReg sets reg: Regularization of the local weights. Default: 0.001.
+func ManifoldLocallyLinearEmbeddingReg(v float64) Option { return With("reg", Float(v)) }
+
+// ManifoldLocallyLinearEmbeddingEigenSolver sets eigen_solver: The eigen-solver (LocallyLinearEmbedding's eigen_solver: a value it does not run is refused by it in words). One of 'auto', 'arpack', 'dense'. Default: 'auto'.
+func ManifoldLocallyLinearEmbeddingEigenSolver(v string) Option {
+	return With("eigen_solver", Str(v))
+}
+
+// ManifoldLocallyLinearEmbeddingTol sets tol: Tolerance of the eigen-solver. Default: 1e-06.
+func ManifoldLocallyLinearEmbeddingTol(v float64) Option { return With("tol", Float(v)) }
+
+// ManifoldLocallyLinearEmbeddingMaxIter sets max_iter: Most iterations of the eigen-solver. Default: 100.
+func ManifoldLocallyLinearEmbeddingMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// ManifoldLocallyLinearEmbeddingMethod sets method: The embedding variant. One of 'standard', 'hessian', 'modified', 'ltsa'. Default: 'standard'.
+func ManifoldLocallyLinearEmbeddingMethod(v string) Option { return With("method", Str(v)) }
+
+// ManifoldLocallyLinearEmbeddingHessianTol sets hessian_tol: Tolerance of method='hessian'. Default: 0.0001.
+func ManifoldLocallyLinearEmbeddingHessianTol(v float64) Option {
+	return With("hessian_tol", Float(v))
+}
+
+// ManifoldLocallyLinearEmbeddingModifiedTol sets modified_tol: Tolerance of method='modified'. Default: 1e-12.
+func ManifoldLocallyLinearEmbeddingModifiedTol(v float64) Option {
+	return With("modified_tol", Float(v))
+}
+
+// ManifoldLocallyLinearEmbeddingRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the eigen-solver's start. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ManifoldLocallyLinearEmbeddingRandomState(v Value) Option { return With("random_state", v) }
+
+// ManifoldLocallyLinearEmbeddingNJobs sets n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU. Default: None.
+func ManifoldLocallyLinearEmbeddingNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// ManifoldLocallyLinearEmbeddingNJobsNone sets n_jobs to None.
+func ManifoldLocallyLinearEmbeddingNJobsNone() Option { return With("n_jobs", None()) }
+
+// ManifoldLocallyLinearEmbeddingDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ManifoldLocallyLinearEmbeddingDevice(v string) Option { return With("device", Str(v)) }
+
+// ManifoldLocallyLinearEmbeddingDeviceNone sets device to None.
+func ManifoldLocallyLinearEmbeddingDeviceNone() Option { return With("device", None()) }
+
+var fnManifoldSmacof = &function{path: "manifold.smacof"}
+
+// ManifoldSmacof is manifold.smacof: Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+// Its arrays: dissimilarities (F32); init (F32, nil: not given).
+// Its options: ManifoldSmacofMetric, ManifoldSmacofNComponents, ManifoldSmacofNInit, ManifoldSmacofNJobs, ManifoldSmacofMaxIter, ManifoldSmacofVerbose, ManifoldSmacofEps, ManifoldSmacofRandomState, ManifoldSmacofReturnNIter, ManifoldSmacofNormalizedStress, ManifoldSmacofDevice.
+// It returns the function's outputs by name: X (data), stress (data), n_iter (data).
+func ManifoldSmacof(dissimilarities Array, init Array, opts ...Option) (Outputs, error) {
+	return fnManifoldSmacof.call([]fnArray{{"dissimilarities", dissimilarities, 2}, {"init", init, 2}}, opts)
+}
+
+// ManifoldSmacofMetric sets metric: Metric SMACOF; False the non-metric (ordinal) variant (MDS's metric_mds). Default: True.
+func ManifoldSmacofMetric(v bool) Option { return With("metric", Bool(v)) }
+
+// ManifoldSmacofNComponents sets n_components: Dimensions of the embedding. Default: 2.
+func ManifoldSmacofNComponents(v int64) Option { return With("n_components", Int(v)) }
+
+// ManifoldSmacofNInit sets n_init: Runs from different starts; the lowest stress is kept (one run when init is given). Default: 1.
+func ManifoldSmacofNInit(v int64) Option { return With("n_init", Int(v)) }
+
+// ManifoldSmacofNJobs sets n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU. Default: None.
+func ManifoldSmacofNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// ManifoldSmacofNJobsNone sets n_jobs to None.
+func ManifoldSmacofNJobsNone() Option { return With("n_jobs", None()) }
+
+// ManifoldSmacofMaxIter sets max_iter: Most iterations of one run. Default: 300.
+func ManifoldSmacofMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// ManifoldSmacofVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
+func ManifoldSmacofVerbose(v Value) Option { return With("verbose", v) }
+
+// ManifoldSmacofEps sets eps: Relative tolerance on the stress that declares convergence. Default: 1e-06.
+func ManifoldSmacofEps(v float64) Option { return With("eps", Float(v)) }
+
+// ManifoldSmacofRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the random starts. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ManifoldSmacofRandomState(v Value) Option { return With("random_state", v) }
+
+// ManifoldSmacofReturnNIter sets return_n_iter: Also return the number of iterations of the best run. Default: False.
+func ManifoldSmacofReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
+
+// ManifoldSmacofNormalizedStress sets normalized_stress (bool|str: give a Value, such as Int, Float, Str, Dict or None): Report the stress normalized (Stress-1); 'auto' normalizes for the non-metric variant only (MDS's normalized_stress). One of 'auto'. Default: 'auto'.
+func ManifoldSmacofNormalizedStress(v Value) Option { return With("normalized_stress", v) }
+
+// ManifoldSmacofDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ManifoldSmacofDevice(v string) Option { return With("device", Str(v)) }
+
+// ManifoldSmacofDeviceNone sets device to None.
+func ManifoldSmacofDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskBlackScholes = &function{path: "mcrisk.black_scholes"}
 
@@ -11443,6 +12320,23 @@ func PreprocessingAddDummyFeatureDevice(v string) Option { return With("device",
 
 // PreprocessingAddDummyFeatureDeviceNone sets device to None.
 func PreprocessingAddDummyFeatureDeviceNone() Option { return With("device", None()) }
+
+var fnRandomProjectionJohnsonLindenstraussMinDim = &function{path: "random_projection.johnson_lindenstrauss_min_dim"}
+
+// RandomProjectionJohnsonLindenstraussMinDim is random_projection.johnson_lindenstrauss_min_dim: Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
+// Its options: RandomProjectionJohnsonLindenstraussMinDimNSamples, RandomProjectionJohnsonLindenstraussMinDimEps.
+// It returns the function's outputs by name: n_components (scalar).
+func RandomProjectionJohnsonLindenstraussMinDim(opts ...Option) (Outputs, error) {
+	return fnRandomProjectionJohnsonLindenstraussMinDim.call(nil, opts)
+}
+
+// RandomProjectionJohnsonLindenstraussMinDimNSamples sets n_samples (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Number of samples, greater than zero. Required.
+func RandomProjectionJohnsonLindenstraussMinDimNSamples(v Value) Option {
+	return With("n_samples", v)
+}
+
+// RandomProjectionJohnsonLindenstraussMinDimEps sets eps (float|int|bool: give a Value, such as Int, Float, Str, Dict or None): Maximum distortion, strictly between 0 and 1. Default: 0.1.
+func RandomProjectionJohnsonLindenstraussMinDimEps(v Value) Option { return With("eps", v) }
 
 var fnVerificationRecipe = &function{path: "verification.recipe"}
 

@@ -5,19 +5,26 @@
 \description{Hierarchical density-based clustering (HDBSCAN). The estimator HDBSCAN of the mojolearn core.}
 \usage{
 hdbscan(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.0,
-    max_cluster_size = 0, metric = "euclidean", alpha = 1.0,
-    cluster_selection_method = "eom", allow_single_cluster = FALSE,
-    prediction_data = FALSE, ..., numeric_mode = NULL, device = NULL, devices = NULL)
+    max_cluster_size = NULL, metric = "euclidean", metric_params = NULL, alpha = 1.0,
+    algorithm = "auto", leaf_size = 40, n_jobs = NULL, cluster_selection_method = "eom",
+    allow_single_cluster = FALSE, store_centers = NULL, copy = "warn", ...,
+    prediction_data = FALSE, numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{min_cluster_size}{Smallest group of points that counts as a cluster (default 5).}
 \item{min_samples}{Number of neighbors used for the core distance; None means `min_cluster_size` (default NULL).}
 \item{cluster_selection_epsilon}{A selected cluster born below this distance is merged into its first parent above it (default 0.0).}
-\item{max_cluster_size}{Largest cluster the excess-of-mass selection may return; 0 means no limit (default 0).}
+\item{max_cluster_size}{Largest cluster the excess-of-mass selection may return; None (the default, as scikit-learn's) means no limit, as does 0 (default NULL).}
 \item{metric}{Distance metric; only 'euclidean' (or 'l2') (default "euclidean").}
+\item{metric_params}{Only None is taken: metric='euclidean' has no keywords (default NULL).}
 \item{alpha}{Distance scaling in the robust single linkage (default 1.0).}
+\item{algorithm}{How scikit-learn finds the core distances and the mutual-reachability tree; every value finds the same exact neighbors, so the clusters do not depend on it. Accepted with scikit-learn's spellings; the library runs its one exact search (default "auto").}
+\item{leaf_size}{Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it (default 40).}
+\item{n_jobs}{Accepted for scikit-learn compatibility; the fit runs on every core of the device (default NULL).}
 \item{cluster_selection_method}{'eom' selects by excess of mass; 'leaf' selects the leaves of the condensed tree (default "eom").}
 \item{allow_single_cluster}{Allow the result to be a single cluster (default FALSE).}
+\item{store_centers}{Which cluster centers the fit keeps: 'centroid' (centroids_: each cluster's mean weighted by probabilities_), 'medoid' (medoids_: the point of each cluster with the smallest probability-weighted sum of distances to its points), 'both', or None (neither) (default NULL).}
+\item{copy}{Accepted for scikit-learn compatibility: the fit never writes into X, so copying it changes nothing (default "warn").}
 \item{prediction_data}{Keep the condensed tree and build prediction data during `fit` (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

@@ -56,7 +56,7 @@ SPoC	estimator	1	1	SPoC[fit,roundtrip,answer]		-
 Xdawn	estimator	1	1	Xdawn[fit,roundtrip,answer]		-
 DARTRegressor	estimator	1	6	DARTRegressor[fit,roundtrip,answer]; identity.m-dart-score[fit,call:score,roundtrip,answer]; identity.trees-dart-reg[fit,roundtrip,answer]; identity.trees-dart-options[fit,roundtrip,answer]; identity.trees-shap-tree.dart[call:shap_values,answer]; identity.trees-shap-tree.dart.no-data[call:shap_values,answer]		-
 DARTClassifier	estimator	1	3	DARTClassifier[fit,roundtrip,answer]; identity.m-dart-score.clf[fit,call:score,roundtrip,answer]; identity.trees-dart-clf[fit,roundtrip,answer]		-
-PCA	estimator	1	15	PCA[fit,roundtrip,answer]; identity.pca-whiten[fit,call:transform,roundtrip,batch,answer]; identity.pca-inverse[fit,call:inverse_transform,roundtrip,batch,answer]; identity.pca-whiten-inverse[fit,call:inverse_transform,roundtrip,batch,answer]; identity.pca-full-whiten[fit,call:transform,roundtrip,batch,answer]; identity.generic-params-decomp.set-params[fit,roundtrip,set_params,same_as,answer]; identity.generic-params-decomp.constructed[fit,roundtrip,answer]; identity.x-decomp-pca-csr.auto[fit:fit_transform,answer]; identity.x-decomp-pca-csr.covariance-eigh[fit:fit_transform,answer]; identity.x-decomp-pca-csr.randomized[fit:fit_transform,answer]; identity.x-decomp-pca-csr.fit[fit,answer]; identity.x-decomp-rsvd-rank-deficient.pca[fit,roundtrip,answer]; identity.x-decomp-pca-randomized[fit,roundtrip,answer]; identity.x-decomp-pca-randomized.mle[fit,roundtrip,answer]; distributed.driver_gram_pca[call:fit]		-
+PCA	estimator	1	15	PCA[fit,roundtrip,answer]; identity.pca-whiten[fit,call:transform,call:score_samples,call:score,call:get_covariance,call:get_precision,answer]; identity.pca-inverse[fit,call:inverse_transform,roundtrip,batch,answer]; identity.pca-whiten-inverse[fit,call:inverse_transform,roundtrip,batch,answer]; identity.pca-full-whiten[fit,call:transform,roundtrip,batch,answer]; identity.generic-params-decomp.set-params[fit,roundtrip,set_params,same_as,answer]; identity.generic-params-decomp.constructed[fit,roundtrip,answer]; identity.x-decomp-pca-csr.auto[fit:fit_transform,answer]; identity.x-decomp-pca-csr.covariance-eigh[fit:fit_transform,answer]; identity.x-decomp-pca-csr.randomized[fit:fit_transform,answer]; identity.x-decomp-pca-csr.fit[fit,answer]; identity.x-decomp-rsvd-rank-deficient.pca[fit,roundtrip,answer]; identity.x-decomp-pca-randomized[fit,roundtrip,answer]; identity.x-decomp-pca-randomized.mle[fit,roundtrip,answer]; distributed.driver_gram_pca[call:fit]		-
 TruncatedSVD	estimator	1	7	TruncatedSVD[fit,roundtrip,answer]; identity.tsvd-inverse[fit,call:inverse_transform,roundtrip,batch,answer]; identity.x-decomp-pca-csr.truncated-svd[fit:fit_transform,answer]; identity.tsvd-inverse-fit-transform[fit:fit_transform,answer]; identity.x-decomp-rsvd-rank-deficient.tsvd[fit,roundtrip,answer]; identity.x-decomp-pca-randomized.tsvd[fit,roundtrip,answer]; distributed.driver_gram_tsvd[call:fit]		-
 KernelDensity	estimator	1	10	KernelDensity[fit,roundtrip,answer]; identity.kde[fit,call:score_samples,roundtrip,batch,answer]; identity.kde-score[fit,call:score,roundtrip,batch,answer]; identity.kde-tophat-sqeuclidean[fit,call:score_samples,roundtrip,batch,answer]; identity.kde-epanechnikov-l1[fit,call:score_samples,roundtrip,batch,answer]; identity.kde-exponential-chebyshev[fit,call:score_samples,roundtrip,batch,answer]; identity.kde-linear-cosine[fit,call:score_samples,roundtrip,batch,answer]; identity.kde-cosine-minkowski[fit,call:score_samples,roundtrip,batch,answer]; identity.kde-weighted[call:fit,call:score_samples,tamper,answer]; identity.psd-queries-kde[call:query,batch,answer]		-
 DBSCAN	estimator	1	10	DBSCAN[fit,roundtrip,answer]; identity.dbscan[fit,call:predict,roundtrip,batch,answer]; identity.dbscan.fold_order_rbc[fit,answer]; identity.dbscan.fold_order_brute[fit,answer]; identity.dbscan-brute-l1[fit,call:predict,roundtrip,batch,answer]; identity.dbscan-weighted[call:fit,call:predict,tamper,answer]; identity.dbscan-fit-predict[fit:fit_predict,answer]; identity.x-cluster-dbscan-metrics[fit,roundtrip,answer]; identity.x-cluster-dbscan-metrics.precomputed[fit,roundtrip,answer]; distributed.driver_dbscan[call:fit]	identity.doors.dbscan-predict-unavailable	-
@@ -400,12 +400,12 @@ SparseRandomProjection	estimator	1	5	SparseRandomProjection[fit,roundtrip,answer
 FastICA	estimator	1	3	FastICA[fit,roundtrip,answer]; identity.x-decomp-eigh-wide-fastica.d72[fit,answer]; identity.x-decomp-fastica[fit,roundtrip,answer]		-
 FactorAnalysis	estimator	1	7	FactorAnalysis[fit,roundtrip,answer]; identity.x-decomp-eigh-wide-rotation.varimax[fit,answer]; identity.x-decomp-eigh-wide-rotation.quartimax[fit,answer]; identity.x-decomp-eigh-wide-factor-analysis.n-below-d[fit,answer]; identity.x-decomp-factor-analysis-score[fit,call:score,roundtrip,batch,answer]; identity.x-decomp-factor-analysis[fit,roundtrip,answer]; identity.x-decomp-factor-analysis.quartimax[fit,roundtrip,answer]		-
 DictionaryLearning	estimator	1	4	DictionaryLearning[fit,roundtrip,answer]; identity.protocol-inverse-transform.DictionaryLearning[fit,call:transform,call:inverse_transform,answer]; identity.x-decomp-dict-learning[fit,roundtrip,answer]; identity.x-decomp-dict-learning-inverse[fit,call:inverse_transform,roundtrip,batch,answer]		-
-MiniBatchDictionaryLearning	estimator	1	3	MiniBatchDictionaryLearning[fit,roundtrip,answer]; identity.protocol-inverse-transform.MiniBatchDictionaryLearning[fit,call:transform,call:inverse_transform,answer]; identity.x-decomp-dict-learning-inverse.minibatch[fit,call:inverse_transform,roundtrip,batch,answer]		-
+MiniBatchDictionaryLearning	estimator	1	3	MiniBatchDictionaryLearning[fit,roundtrip,answer]; identity.protocol-inverse-transform.MiniBatchDictionaryLearning[fit,call:partial_fit,call:transform,call:inverse_transform,answer]; identity.x-decomp-dict-learning-inverse.minibatch[fit,call:inverse_transform,roundtrip,batch,answer]		-
 SparseCoder	estimator	1	4	SparseCoder[fit,roundtrip,answer]; identity.protocol-inverse-transform.SparseCoder[fit,call:transform,call:inverse_transform,answer]; identity.x-decomp-dict-learning-inverse.coder[fit,call:inverse_transform,roundtrip,batch,answer]; identity.x-decomp-dict-learning.coder[fit,call:transform,roundtrip,batch,answer]		-
 SparsePCA	estimator	1	5	SparsePCA[fit,roundtrip,answer]; identity.protocol-inverse-transform.SparsePCA[fit,call:transform,call:inverse_transform,answer]; identity.x-decomp-sparse-pca-fit-calls[fit:fit_transform,answer]; identity.x-decomp-sparse-pca-fit-calls.inverse[fit,call:inverse_transform,roundtrip,batch,answer]; identity.x-decomp-sparse-pca[fit,roundtrip,answer]		-
 MiniBatchSparsePCA	estimator	1	4	MiniBatchSparsePCA[fit,roundtrip,answer]; identity.protocol-inverse-transform.MiniBatchSparsePCA[fit,call:transform,call:inverse_transform,answer]; identity.x-decomp-sparse-pca-fit-calls.minibatch[fit:fit_transform,answer]; identity.x-decomp-sparse-pca-fit-calls.minibatch_inverse[fit,call:inverse_transform,roundtrip,batch,answer]		-
-MinCovDet	estimator	1	6	MinCovDet[fit,roundtrip,answer]; identity.x-decomp-eigh-wide-mincovdet.singular[fit,answer]; identity.x-decomp-eigh-wide-mincovdet.breaker[fit,answer]; identity.m-robust-cov-methods[fit,roundtrip,answer]; identity.m-robust-cov-methods.mcd_precision[fit,call:get_precision,roundtrip,answer]; identity.m-robust-cov-methods.mahalanobis[fit,call:mahalanobis,roundtrip,batch,answer]		-
-EllipticEnvelope	estimator	1	4	EllipticEnvelope[fit,roundtrip,answer]; identity.m-robust-cov-methods.ee_precision[fit,call:get_precision,roundtrip,answer]; identity.m-robust-cov-methods.ee_score_samples[fit,call:score_samples,roundtrip,batch,answer]; identity.x-decomp-robust-cov[fit,roundtrip,answer]		-
+MinCovDet	estimator	1	7	MinCovDet[fit,roundtrip,answer]; identity.x-decomp-eigh-wide-mincovdet.singular[fit,answer]; identity.x-decomp-eigh-wide-mincovdet.breaker[fit,answer]; identity.m-robust-cov-methods[fit,roundtrip,answer]; identity.m-robust-cov-methods.mcd_precision[fit,call:get_precision,roundtrip,answer]; identity.m-robust-cov-methods.mahalanobis[fit,call:mahalanobis,roundtrip,batch,answer]; identity.m-robust-cov-methods.error_norm[fit,call:get_precision,call:error_norm,answer]		-
+EllipticEnvelope	estimator	1	5	EllipticEnvelope[fit,roundtrip,answer]; identity.m-robust-cov-methods.ee_precision[fit,call:get_precision,roundtrip,answer]; identity.m-robust-cov-methods.ee_score_samples[fit,call:score_samples,roundtrip,batch,answer]; identity.m-robust-cov-methods.ee_error_norm[fit,call:get_precision,call:error_norm,answer]; identity.x-decomp-robust-cov[fit,roundtrip,answer]		-
 LatentDirichletAllocation	estimator	1	6	LatentDirichletAllocation[fit,roundtrip,answer]; identity.x-decomp-lda-perplexity[fit,call:perplexity,roundtrip,batch,answer]; identity.x-decomp-lda-fit-calls[fit:fit_transform,answer]; identity.x-decomp-lda-fit-calls.partial_fit[call:partial_fit,call:transform,tamper,answer]; identity.x-decomp-lda[fit,roundtrip,answer]; identity.api.LatentDirichletAllocation.partial_fit[fit,partial_fit,roundtrip,answer]		-
 Isomap	estimator	1	3	Isomap[fit,roundtrip,answer]; identity.m-isomap-reconstruction-error[fit,call:reconstruction_error,roundtrip,answer]; identity.x-decomp-manifold.isomap_fw[fit,roundtrip,answer]		-
 LocallyLinearEmbedding	estimator	1	3	LocallyLinearEmbedding[fit,roundtrip,answer]; identity.x-decomp-manifold[fit,roundtrip,answer]; identity.x-decomp-manifold.ltsa[fit,roundtrip,answer]		-
@@ -504,6 +504,19 @@ chem.path_fingerprint	function	1	2	chem.path_fingerprint[answer]; identity.chem-
 chem.molecular_descriptors	function	1	2	chem.molecular_descriptors[answer]; identity.chem-descriptors[answer]		-
 chem.butina_clustering	function	1	2	chem.butina_clustering[answer]; identity.chem-select[]		-
 chem.maxmin_pick	function	1	1	chem.maxmin_pick[answer]		-
+cluster.k_means	function	1	1	cluster.k_means[answer]		-
+cluster.dbscan	function	1	1	cluster.dbscan[answer]		-
+cluster.affinity_propagation	function	1	1	cluster.affinity_propagation[answer]		-
+cluster.mean_shift	function	1	1	cluster.mean_shift[answer]		-
+cluster.spectral_clustering	function	1	1	cluster.spectral_clustering[answer]		-
+cluster.compute_optics_graph	function	1	1	cluster.compute_optics_graph[answer]		-
+cluster.ward_tree	function	1	1	cluster.ward_tree[answer]		-
+cluster.linkage_tree	function	1	1	cluster.linkage_tree[answer]		-
+cluster.kmeans_plusplus	function	1	1	cluster.kmeans_plusplus[answer]		-
+cluster.estimate_bandwidth	function	1	1	cluster.estimate_bandwidth[answer]		-
+cluster.get_bin_seeds	function	1	1	cluster.get_bin_seeds[answer]		-
+cluster.cluster_optics_dbscan	function	1	1	cluster.cluster_optics_dbscan[answer]		-
+cluster.cluster_optics_xi	function	1	1	cluster.cluster_optics_xi[answer]		-
 conformal.split_conformal_interval	function	1	4	conformal.split_conformal_interval[answer]; identity.fn-conformal-split-regression.normalized[answer]; identity.fn-conformal-split-regression.infinite[answer]; identity.fn-conformal-split-regression.clipped[answer]		-
 conformal.split_conformal_set	function	1	6	conformal.split_conformal_set[answer]; identity.fn-conformal-split-classification.aps[answer]; identity.fn-conformal-split-classification.aps-no-last[answer]; identity.fn-conformal-split-classification.aps-randomized[answer]; identity.fn-conformal-split-classification.raps-given-k[answer]; identity.fn-conformal-split-classification.raps-estimated-k[answer]		-
 conformal.regression_coverage_score	function	1	1	conformal.regression_coverage_score[answer]		-
@@ -523,15 +536,19 @@ covariance.ledoit_wolf	function	1	1	covariance.ledoit_wolf[answer]		-
 covariance.ledoit_wolf_shrinkage	function	1	1	covariance.ledoit_wolf_shrinkage[answer]		-
 covariance.oas	function	1	1	covariance.oas[answer]		-
 covariance.log_likelihood	function	1	1	covariance.log_likelihood[answer]		-
+covariance.fast_mcd	function	1	1	covariance.fast_mcd[answer]		-
 cross_vendor.ordered_fold	function	1	1	cross_vendor.ordered_fold[answer]		-
 cross_vendor.state_hash	function	1	2	cross_vendor.state_hash.trainer-replica[call:train_step,fn:cross_vendor.state_hash,tamper,answer,gpu]; cross_vendor.state_hash[answer]		-
 lu_factor	function	1	1	lu_factor[answer]		-
 lu_solve	function	1	2	lu_solve[answer]; identity.fn-lu-solve[answer]		-
 solve	function	1	2	solve[answer]; identity.fn-solve[answer]		-
 lstsq	function	1	2	lstsq[answer]; identity.fn-lstsq[answer]		-
-randomized_svd	function	1	4	randomized_svd[answer]; identity.x-decomp-rsvd-rank-deficient.function[answer]; identity.fn-randomized-svd[answer]; identity.x-decomp-lstsq-rsvd[answer]		-
-sparse_encode	function	1	4	sparse_encode[answer]; identity.public-sparse-encode.lasso_cd[answer]; identity.public-sparse-encode.omp[answer]; identity.fn-sparse-encode[answer]		-
-johnson_lindenstrauss_min_dim	function	1	1	johnson_lindenstrauss_min_dim[answer]		-
+decomposition.randomized_svd	function	1	4	decomposition.randomized_svd[answer]; identity.x-decomp-rsvd-rank-deficient.function[answer]; identity.fn-randomized-svd[answer]; identity.x-decomp-lstsq-rsvd[answer]		-
+decomposition.sparse_encode	function	1	4	decomposition.sparse_encode[answer]; identity.public-sparse-encode.lasso_cd[answer]; identity.public-sparse-encode.omp[answer]; identity.fn-sparse-encode[answer]		-
+decomposition.dict_learning	function	1	1	decomposition.dict_learning[answer]		-
+decomposition.dict_learning_online	function	1	1	decomposition.dict_learning_online[answer]		-
+decomposition.non_negative_factorization	function	1	1	decomposition.non_negative_factorization[answer]		-
+decomposition.fastica	function	1	1	decomposition.fastica[answer]		-
 diagnostics.activity_begin	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 diagnostics.activity_end	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 diagnostics.mode_policy_mask	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
@@ -625,6 +642,8 @@ lowbit.Int8Weight	function	1	1	lowbit.Int8Weight[answer]		-
 manifold.spectral_embedding	function	1	3	manifold.spectral_embedding[answer]; identity.spectral-embedding.unnormalized[answer]; identity.fn-spectral-embedding[answer]		-
 manifold.diffusion_pseudotime	function	1	1	manifold.diffusion_pseudotime[answer]		-
 manifold.trustworthiness	function	1	1	manifold.trustworthiness[answer]		-
+manifold.locally_linear_embedding	function	1	1	manifold.locally_linear_embedding[answer]		-
+manifold.smacof	function	1	1	manifold.smacof[answer]		-
 mcrisk.black_scholes	function	1	1	mcrisk.black_scholes[answer]		-
 mcrisk.black_scholes_merton	function	1	2	mcrisk.black_scholes_merton[answer]; identity.fn-mcrisk-bs.bsm-puts[answer]		-
 mcrisk.delta	function	1	1	mcrisk.delta[answer]		-
@@ -836,6 +855,7 @@ preprocessing.power_transform	function	1	1	preprocessing.power_transform[answer]
 preprocessing.quantile_transform	function	1	1	preprocessing.quantile_transform[answer]		-
 preprocessing.label_binarize	function	1	1	preprocessing.label_binarize[answer]		-
 preprocessing.add_dummy_feature	function	1	1	preprocessing.add_dummy_feature[answer]		-
+random_projection.johnson_lindenstrauss_min_dim	function	1	1	random_projection.johnson_lindenstrauss_min_dim[answer]		-
 verification.recipe	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 resample.bootstrap	function	1	11	resample.bootstrap[answer]; identity.bootstrap.std_basic[answer]; identity.bootstrap.quantile_less[answer]; identity.bootstrap.trimmed_greater[answer]; identity.bootstrap.pearson[answer]; identity.bootstrap.diff_means_basic[answer]; identity.bootstrap.r_first[answer]; identity.fn-resample-bootstrap[answer]; identity.resample-bca[answer]; identity.resample-unpaired[answer]; distributed.driver_bootstrap[answer]		-
 resample.permutation_test	function	1	6	resample.permutation_test[answer]; identity.permutation-test.less[answer]; identity.permutation-test.greater[answer]; identity.fn-resample-permutation-test[answer]; identity.resample-perm-samples[answer]; distributed.driver_permutation_test[answer]		-

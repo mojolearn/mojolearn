@@ -4,10 +4,11 @@
 \title{t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions}
 \description{t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions. The estimator TSNE of the mojolearn core.}
 \usage{
-tsne(n_components = 2, perplexity = 30.0, early_exaggeration = 12.0,
-    learning_rate = "auto", max_iter = 1000, init = "pca", random_state = 0,
-    post_exaggeration_learning_rate_factor = 1.0, ..., verbose = 0, n_jobs = NULL,
-    device = NULL, numeric_mode = NULL)
+tsne(n_components = 2, ..., perplexity = 30.0, early_exaggeration = 12.0,
+    learning_rate = "auto", max_iter = 1000, n_iter_without_progress = 300,
+    min_grad_norm = 1e-07, metric = "euclidean", metric_params = NULL, init = "pca",
+    verbose = 0, random_state = NULL, method = "barnes_hut", angle = 0.5, n_jobs = NULL,
+    post_exaggeration_learning_rate_factor = 1.0, device = NULL, numeric_mode = NULL)
 }
 \arguments{
 \item{n_components}{Dimension of the embedded space (1 or 2) (default 2).}
@@ -15,16 +16,27 @@ tsne(n_components = 2, perplexity = 30.0, early_exaggeration = 12.0,
 \item{early_exaggeration}{Exaggeration of the attractive forces in the early iterations (default 12.0).}
 \item{learning_rate}{Step size; 'auto' uses max(n_samples / early_exaggeration / 4, 50) (default "auto").}
 \item{max_iter}{Maximum number of optimization iterations (default 1000).}
+\item{n_iter_without_progress}{300 only. The optimization runs max_iter steps: it does not stop after this many steps without progress, so where scikit-learn would stop earlier its answer can differ; set the length with max_iter. Another value is refused (default 300).}
+\item{min_grad_norm}{1e-07 only. The optimization runs max_iter steps: it does not stop on a small gradient norm, so where scikit-learn would stop earlier its answer can differ; set the length with max_iter. Another value is refused (default 1e-07).}
+\item{metric}{Distance between the rows of X for the neighbor affinities: 'euclidean' only (scikit-learn's default). Another metric, 'precomputed' or a callable is refused (default "euclidean").}
+\item{metric_params}{Accepted for scikit-learn compatibility: metric='euclidean' takes no parameters, so none is read (default NULL).}
 \item{init}{Start of the embedding: 'pca', 'random' or an array of shape (n_samples, n_components) (default "pca").}
-\item{random_state}{Seed of the random start and the optimization. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
-\item{post_exaggeration_learning_rate_factor}{Learning-rate factor after the early exaggeration (default 1.0).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
+\item{random_state}{Seed of the random start and the optimization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{method}{'barnes_hut' (scikit-learn's default): the affinities over each row's 3 * perplexity nearest neighbors, as scikit-learn's Barnes-Hut method computes them. The repulsive forces are summed exactly over every pair in a fixed order (scikit-learn's angle=0), so the result is the same on every device. 'exact' (dense affinities over all pairs) is refused (default "barnes_hut").}
+\item{angle}{Accepted and checked as scikit-learn checks it (a float in [0, 1]). The repulsive forces are summed exactly over every pair (scikit-learn's angle=0, its most accurate setting), so angle does not change the result (default 0.5).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the work runs on every core (default NULL).}
+\item{post_exaggeration_learning_rate_factor}{Learning-rate factor after the early exaggeration (default 1.0).}
 \item{device}{Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{get_feature_names_out()}}{The names of the embedding's columns, `tsne0`, `tsne1`, ... up to n_components - 1, as an array of str, as scikit-learn names them. `input_features` is only checked against the fitted features. Raises before fit. Arguments: \code{input_features}: Accepted for scikit-learn compatibility: checked against the fitted features, never used (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- tsne()

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 513
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 738100804776405596LL
+#define MOJOLEARN_FUNCTION_COUNT 533
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 890713849076604068LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1009,6 +1009,209 @@
  *   output picks                array  I64 [p]
  */
 
+#define MOJOLEARN_FN_CLUSTER_K_MEANS "cluster.k_means"
+/* cluster.k_means: K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  device               device                 construct default null
+ *   value  n_clusters           number                 fit_data  default null
+ *   value  init                 union                  fit_data  default "k-means++"
+ *   value  n_init               union                  fit_data  default "auto"
+ *   value  max_iter             number                 fit_data  default 300
+ *   value  verbose              ignored                construct default false
+ *   value  tol                  number                 fit_data  default 0.0001
+ *   value  random_state         number                 fit_data  default null
+ *   value  copy_x               ignored                construct default true
+ *   value  algorithm            enum                   fit_data  default "lloyd"
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   output centroid             data   F32 
+ *   output label                data   I32 
+ *   output inertia              data   F64 
+ *   output best_n_iter          data   I64 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_DBSCAN "cluster.dbscan"
+/* cluster.dbscan: DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  device               device                 construct default null
+ *   value  eps                  number                 fit_data  default 0.5
+ *   value  min_samples          number                 fit_data  default 5
+ *   value  metric               enum                   fit_data  default "minkowski"
+ *   value  metric_params        refuse_unless_default  construct default null
+ *   value  algorithm            enum                   fit_data  default "auto"
+ *   value  leaf_size            number                 fit_data  default 30
+ *   value  p                    number                 fit_data  default 2
+ *   value  n_jobs               ignored                construct default null
+ *   output core_sample_indices  data   I32 
+ *   output labels               data   I32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_AFFINITY_PROPAGATION "cluster.affinity_propagation"
+/* cluster.affinity_propagation: Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  S                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  preference           union                  fit_data  default null
+ *   value  convergence_iter     number                 fit_data  default 15
+ *   value  max_iter             number                 fit_data  default 200
+ *   value  damping              number                 fit_data  default 0.5
+ *   value  copy                 ignored                construct default true
+ *   value  verbose              ignored                construct default false
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   value  random_state         number                 fit_data  default null
+ *   output cluster_centers_indices data   I32 
+ *   output labels               data   I32 
+ *   output n_iter               data   I64 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_MEAN_SHIFT "cluster.mean_shift"
+/* cluster.mean_shift: Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  seeds                data       F32 [s,sd] (optional)
+ *   value  device               device                 construct default null
+ *   value  bandwidth            number                 fit_data  default null
+ *   value  bin_seeding          truthy                 fit_data  default false
+ *   value  min_bin_freq         number                 fit_data  default 1
+ *   value  cluster_all          truthy                 fit_data  default true
+ *   value  max_iter             number                 fit_data  default 300
+ *   value  n_jobs               ignored                construct default null
+ *   output cluster_centers      data   F32 
+ *   output labels               data   I32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_SPECTRAL_CLUSTERING "cluster.spectral_clustering"
+/* cluster.spectral_clustering: Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  affinity             x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  n_clusters           number                 fit_data  default 8
+ *   value  n_components         number                 fit_data  default null
+ *   value  eigen_solver         refuse_unless_default  construct default null
+ *   value  random_state         number                 fit_data  default null
+ *   value  n_init               number                 fit_data  default 10
+ *   value  eigen_tol            union                  fit_data  default "auto"
+ *   value  assign_labels        enum                   fit_data  default "kmeans"
+ *   value  verbose              ignored                construct default false
+ *   output labels               data   I32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_COMPUTE_OPTICS_GRAPH "cluster.compute_optics_graph"
+/* cluster.compute_optics_graph: The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  min_samples          union                  fit_data  default null
+ *   value  max_eps              number                 fit_data  default null
+ *   value  metric               enum                   fit_data  default null
+ *   value  p                    number                 fit_data  default null
+ *   value  metric_params        refuse_unless_default  construct default null
+ *   value  algorithm            enum                   fit_data  default null
+ *   value  leaf_size            number                 fit_data  default null
+ *   value  n_jobs               ignored                construct default null
+ *   output ordering_            data   I32 
+ *   output core_distances_      data   F32 
+ *   output reachability_        data   F32 
+ *   output predecessor_         data   I32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_WARD_TREE "cluster.ward_tree"
+/* cluster.ward_tree: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  connectivity         refuse_unless_default  construct default null
+ *   value  n_clusters           refuse_unless_default  construct default null
+ *   value  return_distance      truthy                 fit_data  default false
+ *   output children             data   I32 
+ *   output n_connected_components data   I64 
+ *   output n_leaves             data   I64 
+ *   output parents              data   entry 
+ *   output distances            data   F32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_LINKAGE_TREE "cluster.linkage_tree"
+/* cluster.linkage_tree: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  connectivity         refuse_unless_default  construct default null
+ *   value  n_clusters           refuse_unless_default  construct default null
+ *   value  linkage              enum                   fit_data  default "complete"
+ *   value  affinity             enum                   fit_data  default "euclidean"
+ *   value  return_distance      truthy                 fit_data  default false
+ *   output children             data   I32 
+ *   output n_connected_components data   I64 
+ *   output n_leaves             data   I64 
+ *   output parents              data   entry 
+ *   output distances            data   F32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_KMEANS_PLUSPLUS "cluster.kmeans_plusplus"
+/* cluster.kmeans_plusplus: The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  device               device                 construct default null
+ *   value  n_clusters           number                 fit_data  default null
+ *   value  x_squared_norms      ignored                construct default null
+ *   value  random_state         number                 fit_data  default null
+ *   value  n_local_trials       refuse_unless_default  construct default null
+ *   output centers              data   F32 
+ *   output indices              data   I32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_ESTIMATE_BANDWIDTH "cluster.estimate_bandwidth"
+/* cluster.estimate_bandwidth: The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  quantile             number                 fit_data  default 0.3
+ *   value  n_samples            refuse_unless_default  construct default null
+ *   value  random_state         ignored                construct default 0
+ *   value  n_jobs               ignored                construct default null
+ *   output bandwidth            data   F64 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_GET_BIN_SEEDS "cluster.get_bin_seeds"
+/* cluster.get_bin_seeds: MeanShift's bin seeding (scikit-learn's get_bin_seeds): the rows rounded to a grid of step bin_size, each grid point holding at least min_bin_freq rows kept once, in first-seen order. X itself when bin_size is 0 or every row is its own grid point.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  bin_size             number                 fit_data  default null
+ *   value  min_bin_freq         number                 fit_data  default 1
+ *   output bin_seeds            data   F32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_CLUSTER_OPTICS_DBSCAN "cluster.cluster_optics_dbscan"
+/* cluster.cluster_optics_dbscan: DBSCAN labels from an OPTICS reachability graph at radius eps (scikit-learn's cluster_optics_dbscan): along the ordering, a row reached farther than eps but itself a core point within eps starts a cluster; a row reached farther than eps that is no core point within eps is noise (-1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  reachability         data       F32 [n]
+ *   array  core_distances       data       F32 [n]
+ *   array  ordering             data       I64 [n]
+ *   value  device               device                 construct default null
+ *   value  eps                  number                 fit_data  default null
+ *   output labels               data   I32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_CLUSTER_OPTICS_XI "cluster.cluster_optics_xi"
+/* cluster.cluster_optics_xi: OPTICS' xi clusters from its reachability graph (scikit-learn's cluster_optics_xi): steep down and up areas of the reachability plot (by the factor 1 - xi) bound clusters of at least min_cluster_size rows. Returns the labels (the leaf cluster of each row, -1 noise) and every cluster's start and end in the ordering.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  reachability         data       F32 [n]
+ *   array  predecessor          data       I64 [n]
+ *   array  ordering             data       I64 [n]
+ *   value  device               device                 construct default null
+ *   value  min_samples          union                  fit_data  default null
+ *   value  min_cluster_size     union                  fit_data  default null
+ *   value  xi                   number                 fit_data  default 0.05
+ *   value  predecessor_correction truthy                 fit_data  default true
+ *   output labels               data   I32 
+ *   output clusters             data   I32 
+ */
+
 #define MOJOLEARN_FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL "conformal.split_conformal_interval"
 /* conformal.split_conformal_interval: Split conformal prediction intervals for regression (MAPIE's split method).
  *   devices cpu, gpu, modes identical, fast
@@ -1206,6 +1409,20 @@
  *   output log_likelihood       scalar F64 
  */
 
+#define MOJOLEARN_FN_COVARIANCE_FAST_MCD "covariance.fast_mcd"
+/* covariance.fast_mcd: The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  support_fraction     number                 fit_data  default null
+ *   value  cov_computation_method refuse_unless_default  construct default null
+ *   value  random_state         number                 fit_data  default null
+ *   output location             data   F32 
+ *   output covariance           data   F32 
+ *   output support              data   entry 
+ *   output dist                 data   F32 
+ */
+
 #define MOJOLEARN_FN_CROSS_VENDOR_ORDERED_FOLD "cross_vendor.ordered_fold"
 /* cross_vendor.ordered_fold: Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
  *   devices cpu, gpu, modes identical, fast
@@ -1276,8 +1493,8 @@
  *   output s                    data   F32 [...]
  */
 
-#define MOJOLEARN_FN_RANDOMIZED_SVD "randomized_svd"
-/* randomized_svd: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
+#define MOJOLEARN_FN_DECOMPOSITION_RANDOMIZED_SVD "decomposition.randomized_svd"
+/* decomposition.randomized_svd: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
  *   devices cpu, gpu, modes identical, fast
  *   array  M                    x          F32 [m,n]
  *   value  numeric_mode         mode                   construct default null
@@ -1294,8 +1511,8 @@
  *   output vt                   data   F32 [...]
  */
 
-#define MOJOLEARN_FN_SPARSE_ENCODE "sparse_encode"
-/* sparse_encode: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+#define MOJOLEARN_FN_DECOMPOSITION_SPARSE_ENCODE "decomposition.sparse_encode"
+/* decomposition.sparse_encode: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
  *   devices cpu, gpu, modes identical, fast
  *   array  init                 data       F32 [ni,ki] (optional)
  *   array  X                    x          F32 [n,f]
@@ -1316,12 +1533,106 @@
  *   output code                 array  F32 [n,kc]
  */
 
-#define MOJOLEARN_FN_JOHNSON_LINDENSTRAUSS_MIN_DIM "johnson_lindenstrauss_min_dim"
-/* johnson_lindenstrauss_min_dim: Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
+#define MOJOLEARN_FN_DECOMPOSITION_DICT_LEARNING "decomposition.dict_learning"
+/* decomposition.dict_learning: Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
  *   devices cpu, gpu, modes identical, fast
- *   value  eps                  number                 construct default 0.1
- *   value  n_samples            number                 construct default null
- *   output n_components         scalar I64 
+ *   array  X                    x          F32 [n,d]
+ *   array  dict_init            data       F32 [r2,c2] (optional)
+ *   array  code_init            data       F32 [r3,c3] (optional)
+ *   value  device               device                 construct default null
+ *   value  n_components         number                 fit_data  default null
+ *   value  alpha                number                 fit_data  default null
+ *   value  max_iter             number                 fit_data  default 100
+ *   value  tol                  number                 fit_data  default 1e-08
+ *   value  method               enum                   fit_data  default "lars"
+ *   value  n_jobs               ignored                construct default null
+ *   value  callback             refuse_unless_default  construct default null
+ *   value  verbose              ignored                construct default false
+ *   value  random_state         number                 fit_data  default null
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   value  positive_dict        truthy                 fit_data  default false
+ *   value  positive_code        truthy                 fit_data  default false
+ *   value  method_max_iter      number                 fit_data  default 1000
+ *   output code                 data   F32 
+ *   output dictionary           data   F32 
+ *   output errors               data   F64 
+ *   output n_iter               data   I64 
+ */
+
+#define MOJOLEARN_FN_DECOMPOSITION_DICT_LEARNING_ONLINE "decomposition.dict_learning_online"
+/* decomposition.dict_learning_online: Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  dict_init            data       F32 [r2,c2] (optional)
+ *   value  device               device                 construct default null
+ *   value  n_components         number                 fit_data  default 2
+ *   value  alpha                number                 fit_data  default 1
+ *   value  max_iter             number                 fit_data  default 100
+ *   value  return_code          truthy                 fit_data  default true
+ *   value  callback             refuse_unless_default  construct default null
+ *   value  batch_size           number                 fit_data  default 256
+ *   value  verbose              ignored                construct default false
+ *   value  shuffle              truthy                 fit_data  default true
+ *   value  n_jobs               ignored                construct default null
+ *   value  method               enum                   fit_data  default "lars"
+ *   value  random_state         number                 fit_data  default null
+ *   value  positive_dict        truthy                 fit_data  default false
+ *   value  positive_code        truthy                 fit_data  default false
+ *   value  method_max_iter      number                 fit_data  default 1000
+ *   value  tol                  number                 fit_data  default 0.001
+ *   value  max_no_improvement   number                 fit_data  default 10
+ *   output code                 data   F32 
+ *   output dictionary           data   F32 
+ */
+
+#define MOJOLEARN_FN_DECOMPOSITION_NON_NEGATIVE_FACTORIZATION "decomposition.non_negative_factorization"
+/* decomposition.non_negative_factorization: Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  W                    data       F32 [wr,wc] (optional)
+ *   array  H                    data       F32 [hr,hc] (optional)
+ *   value  device               device                 construct default null
+ *   value  n_components         union                  fit_data  default "auto"
+ *   value  init                 enum                   fit_data  default null
+ *   value  update_H             refuse_unless_default  construct default true
+ *   value  solver               enum                   fit_data  default "cd"
+ *   value  beta_loss            enum                   fit_data  default "frobenius"
+ *   value  tol                  number                 fit_data  default 0.0001
+ *   value  max_iter             number                 fit_data  default 200
+ *   value  alpha_W              number                 fit_data  default 0.0
+ *   value  alpha_H              union                  fit_data  default "same"
+ *   value  l1_ratio             number                 fit_data  default 0.0
+ *   value  random_state         number                 fit_data  default null
+ *   value  verbose              ignored                construct default 0
+ *   value  shuffle              truthy                 fit_data  default false
+ *   output W                    data   F32 
+ *   output H                    data   F32 
+ *   output n_iter               data   I64 
+ */
+
+#define MOJOLEARN_FN_DECOMPOSITION_FASTICA "decomposition.fastica"
+/* decomposition.fastica: Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  w_init               data       F32 [r2,c2] (optional)
+ *   value  device               device                 construct default null
+ *   value  n_components         number                 fit_data  default null
+ *   value  algorithm            enum                   fit_data  default "parallel"
+ *   value  whiten               union                  fit_data  default "unit-variance"
+ *   value  fun                  enum                   fit_data  default "logcosh"
+ *   value  fun_args             refuse_unless_default  construct default null
+ *   value  max_iter             number                 fit_data  default 200
+ *   value  tol                  number                 fit_data  default 0.0001
+ *   value  whiten_solver        ignored                construct default "svd"
+ *   value  random_state         number                 fit_data  default null
+ *   value  return_X_mean        truthy                 fit_data  default false
+ *   value  compute_sources      truthy                 fit_data  default true
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   output K                    data   entry 
+ *   output W                    data   F32 
+ *   output S                    data   entry 
+ *   output X_mean               data   entry 
+ *   output n_iter               data   I64 
  */
 
 #define MOJOLEARN_FN_DIAGNOSTICS_ACTIVITY_BEGIN "diagnostics.activity_begin"
@@ -2443,6 +2754,47 @@
  *   value  batch_size           number                 fit_data  default 512
  *   value  device               device                 construct default null
  *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_MANIFOLD_LOCALLY_LINEAR_EMBEDDING "manifold.locally_linear_embedding"
+/* manifold.locally_linear_embedding: Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   value  device               device                 construct default null
+ *   value  n_neighbors          number                 fit_data  default null
+ *   value  n_components         number                 fit_data  default null
+ *   value  reg                  number                 fit_data  default 0.001
+ *   value  eigen_solver         enum                   fit_data  default "auto"
+ *   value  tol                  number                 fit_data  default 1e-06
+ *   value  max_iter             number                 fit_data  default 100
+ *   value  method               enum                   fit_data  default "standard"
+ *   value  hessian_tol          number                 fit_data  default 0.0001
+ *   value  modified_tol         number                 fit_data  default 1e-12
+ *   value  random_state         number                 fit_data  default null
+ *   value  n_jobs               ignored                construct default null
+ *   output Y                    data   F32 
+ *   output squared_error        data   F64 
+ */
+
+#define MOJOLEARN_FN_MANIFOLD_SMACOF "manifold.smacof"
+/* manifold.smacof: Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dissimilarities      x          F32 [n,d]
+ *   array  init                 data       F32 [r2,c2] (optional)
+ *   value  device               device                 construct default null
+ *   value  metric               truthy                 fit_data  default true
+ *   value  n_components         number                 fit_data  default 2
+ *   value  n_init               number                 fit_data  default 1
+ *   value  n_jobs               ignored                construct default null
+ *   value  max_iter             number                 fit_data  default 300
+ *   value  verbose              ignored                construct default 0
+ *   value  eps                  number                 fit_data  default 1e-06
+ *   value  random_state         number                 fit_data  default null
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   value  normalized_stress    union                  fit_data  default "auto"
+ *   output X                    data   F32 
+ *   output stress               data   F64 
+ *   output n_iter               data   I64 
  */
 
 #define MOJOLEARN_FN_MCRISK_BLACK_SCHOLES "mcrisk.black_scholes"
@@ -5579,6 +5931,14 @@
  *   value  device               device                 construct default null
  *   value  value                number                 construct default 1.0
  *   output X                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RANDOM_PROJECTION_JOHNSON_LINDENSTRAUSS_MIN_DIM "random_projection.johnson_lindenstrauss_min_dim"
+/* random_projection.johnson_lindenstrauss_min_dim: Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  eps                  number                 construct default 0.1
+ *   value  n_samples            number                 construct default null
+ *   output n_components         scalar I64 
  */
 
 #define MOJOLEARN_FN_VERIFICATION_RECIPE "verification.recipe"

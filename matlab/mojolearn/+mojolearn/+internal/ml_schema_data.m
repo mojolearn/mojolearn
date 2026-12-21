@@ -3148,13 +3148,18 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'transform', 'fit_transform', 'inverse_transform', 'get_feature_names_out'};
-s.method_info = cell(1, 5);
+s.method_names = {'fit', 'transform', 'fit_transform', 'inverse_transform', 'score_samples', 'score', 'get_covariance', ...
+    'get_precision', 'get_feature_names_out'};
+s.method_info = cell(1, 9);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{5} = struct('call', 'names', 'outputs', {cell(1, 0)}, 'param_names', {{'input_features'}}, 'param_types', {{'list|None'}}, 'positional', {{'input_features'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{6} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{7} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{8} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{9} = struct('call', 'names', 'outputs', {cell(1, 0)}, 'param_names', {{'input_features'}}, 'param_types', {{'list|None'}}, 'positional', {{'input_features'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_TruncatedSVD()
@@ -3251,10 +3256,11 @@ s.name = 'DBSCAN';
 s.role = 'clusterer';
 s.family = 'DENSITY';
 s.construct_input = '';
-s.param_names = {'eps', 'min_samples', 'metric', 'algorithm', 'max_mbytes_per_batch', 'max_iterations', 'prediction_data', ...
-    'numeric_mode', 'device', 'devices'};
-s.param_types = {'float', 'int', 'str', 'str', 'int|None', 'int|None', 'bool', 'str|None', 'str|None', 'list|tuple|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', ''};
+s.param_names = {'eps', 'min_samples', 'metric', 'metric_params', 'algorithm', 'leaf_size', 'p', 'n_jobs', ...
+    'max_mbytes_per_batch', 'max_iterations', 'prediction_data', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'float', 'int', 'str', 'dict|None', 'str', 'int', 'float|None', 'int|None', 'int|None', 'int|None', 'bool', ...
+    'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'core_sample_indices_', 'components_', 'n_iter_', 'n_samples_fit_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
@@ -6511,14 +6517,16 @@ s.name = 'HDBSCAN';
 s.role = 'clusterer';
 s.family = 'HDBSCAN';
 s.construct_input = '';
-s.param_names = {'min_cluster_size', 'min_samples', 'cluster_selection_epsilon', 'max_cluster_size', 'metric', 'alpha', ...
-    'cluster_selection_method', 'allow_single_cluster', 'prediction_data', 'numeric_mode', 'device', 'devices'};
-s.param_types = {'int', 'int|None', 'float', 'int', 'str|int', 'float', 'str|int', 'bool', 'bool', 'str|None', 'str|None', ...
-    'list|tuple|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'labels_', 'core_distances_', 'probabilities_', 'n_clusters_', 'n_outliers_', 'n_boruvka_rounds_', ...
-    'n_condensed_clusters_', 'n_features_in_', '_raw_data', 'condensed_parents_', 'condensed_lambdas_', ...
-    'exemplars_', 'deaths_', 'selected_clusters_', 'exemplar_label_offsets_', 'index_into_children_'};
+s.param_names = {'min_cluster_size', 'min_samples', 'cluster_selection_epsilon', 'max_cluster_size', 'metric', 'metric_params', ...
+    'alpha', 'algorithm', 'leaf_size', 'n_jobs', 'cluster_selection_method', 'allow_single_cluster', ...
+    'store_centers', 'copy', 'prediction_data', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'int', 'int|None', 'float', 'int|None', 'str|int', 'dict|None', 'float', 'str', 'int', 'int|None', 'str|int', ...
+    'bool', 'str|None', 'bool|str', 'bool', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+s.attributes = {'labels_', 'core_distances_', 'probabilities_', 'centroids_', 'medoids_', 'n_clusters_', 'n_outliers_', ...
+    'n_boruvka_rounds_', 'n_condensed_clusters_', 'n_features_in_', '_raw_data', 'condensed_parents_', ...
+    'condensed_lambdas_', 'exemplars_', 'deaths_', 'selected_clusters_', 'exemplar_label_offsets_', ...
+    'index_into_children_'};
 s.states = cell(1, 0);
 s.as_names = {'n_clusters_', 'n_outliers_', 'n_boruvka_rounds_', 'n_condensed_clusters_'};
 s.as_dtypes = [3, 3, 3, 3];
@@ -6556,11 +6564,11 @@ s.name = 'AgglomerativeClustering';
 s.role = 'clusterer';
 s.family = 'HIERARCHY';
 s.construct_input = '';
-s.param_names = {'n_clusters', 'metric', 'connectivity', 'linkage', 'c', 'memory', 'compute_full_tree', 'distance_threshold', ...
+s.param_names = {'n_clusters', 'metric', 'memory', 'connectivity', 'compute_full_tree', 'linkage', 'distance_threshold', ...
     'compute_distances', 'prediction_data', 'devices'};
-s.param_types = {'int|None', 'str', 'str|array|None', 'str', 'int', 'str|None', 'str|bool', 'float|None', 'bool', 'bool', ...
+s.param_types = {'int|None', 'str', 'str|None', 'str|array|None', 'str|bool', 'str', 'float|None', 'bool', 'bool', ...
     'list|tuple|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
+s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'children_', '_fit_X', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', ...
     'n_leaves_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -6642,11 +6650,11 @@ s.name = 'Nystroem';
 s.role = 'transformer';
 s.family = 'KERNEL_APPROX';
 s.construct_input = '';
-s.param_names = {'kernel', 'gamma', 'degree', 'coef0', 'n_components', 'random_state', 'n_jobs', 'numeric_mode', 'device', ...
-    'devices'};
-s.param_types = {'str', 'float|None', 'int', 'float', 'int', 'int|estimator', 'int|None', 'str|None', 'str|None', ...
-    'list|tuple|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', ''};
+s.param_names = {'kernel', 'gamma', 'coef0', 'degree', 'kernel_params', 'n_components', 'random_state', 'n_jobs', ...
+    'numeric_mode', 'device', 'devices'};
+s.param_types = {'str', 'float|None', 'float|None', 'int|None', 'dict|None', 'int', 'int|None|estimator', 'int|None', ...
+    'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'components_', 'component_indices_', 'normalization_', 'eigenvalues_', 'eigenvectors_', 'sweeps_', ...
     'n_features_in_'};
 s.states = cell(1, 0);
@@ -6686,7 +6694,7 @@ s.role = 'transformer';
 s.family = 'KERNEL_APPROX';
 s.construct_input = '';
 s.param_names = {'gamma', 'n_components', 'random_state', 'numeric_mode', 'device', 'devices', 'rows_per_shard'};
-s.param_types = {'float|str', 'int', 'int|estimator', 'str|None', 'str|None', 'list|tuple|None', 'int|None'};
+s.param_types = {'float|str', 'int', 'int|None|estimator', 'str|None', 'str|None', 'list|tuple|None', 'int|None'};
 s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'random_weights_', 'random_offset_', 'sigma_', 'scale_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -6852,9 +6860,9 @@ s.name = 'KMeans';
 s.role = 'clusterer';
 s.family = 'KMEANS';
 s.construct_input = '';
-s.param_names = {'n_clusters', 'init', 'n_init', 'max_iter', 'tol', 'random_state', 'init_centroids', 'metric', ...
-    'oversampling_factor', 'verbose', 'copy_x', 'numeric_mode', 'device', 'devices'};
-s.param_types = {'int', 'str|array', 'int', 'int', 'float', 'int|estimator', 'array|None', 'str', 'float', 'int', 'bool', ...
+s.param_names = {'n_clusters', 'init', 'n_init', 'max_iter', 'tol', 'verbose', 'random_state', 'copy_x', 'algorithm', 'metric', ...
+    'oversampling_factor', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'int', 'str|array', 'int|str', 'int', 'float', 'int', 'int|None|estimator', 'bool', 'str', 'str', 'float', ...
     'str|None', 'str|None', 'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'cluster_centers_', 'labels_', 'inertia_', 'n_iter_', 'fit_loop_', 'sum_scale_', 'weight_scale_', ...
@@ -15935,11 +15943,11 @@ s.name = 'SpectralClustering';
 s.role = 'clusterer';
 s.family = 'SPECTRAL';
 s.construct_input = '';
-s.param_names = {'n_clusters', 'n_components', 'random_state', 'n_neighbors', 'n_init', 'eigen_tol', 'affinity', ...
-    'assign_labels', 'eigen_solver', 'gamma', 'degree', 'coef0', 'kernel_params', 'n_jobs', 'verbose', ...
-    'prediction_data', 'devices'};
-s.param_types = {'int', 'int|None', 'int|None|estimator', 'int', 'int', 'float', 'str', 'str', 'str|None', 'float|None', ...
-    'float|None', 'float|None', 'dict|None', 'int|None', 'bool', 'bool', 'list|tuple|None'};
+s.param_names = {'n_clusters', 'eigen_solver', 'n_components', 'random_state', 'n_init', 'gamma', 'affinity', 'n_neighbors', ...
+    'eigen_tol', 'assign_labels', 'degree', 'coef0', 'kernel_params', 'n_jobs', 'verbose', 'prediction_data', ...
+    'devices'};
+s.param_types = {'int', 'str|None', 'int|None', 'int|None|estimator', 'int', 'float|None', 'str', 'int', 'float|str', 'str', ...
+    'float', 'float', 'dict|None', 'int|None', 'bool', 'bool', 'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'embedding_', '_fit_X', 'eigenvalues_', 'eigenvectors_', 'degrees_', 'centroids_', 'n_components_', ...
     'n_iter_assign_', 'affinity_matrix_', 'n_features_in_'};
@@ -15978,10 +15986,9 @@ s.name = 'SpectralEmbedding';
 s.role = 'transformer';
 s.family = 'SPECTRAL';
 s.construct_input = '';
-s.param_names = {'n_components', 'affinity', 'random_state', 'n_neighbors', 'gamma', 'eigen_solver', 'eigen_tol', 'n_jobs', ...
-    'verbose'};
-s.param_types = {'int', 'str', 'int|None|estimator', 'int|None', 'float|None', 'str|None', 'float|str|None', 'int|None', 'bool'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+s.param_names = {'n_components', 'affinity', 'gamma', 'random_state', 'eigen_solver', 'eigen_tol', 'n_neighbors', 'n_jobs'};
+s.param_types = {'int', 'str', 'float|None', 'int|None|estimator', 'str|None', 'float|str|None', 'int|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', '', ''};
 s.attributes = {'embedding_', 'affinity_matrix_', 'n_neighbors_', 'gamma_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'n_neighbors_'};
@@ -17533,11 +17540,12 @@ s.name = 'TSNE';
 s.role = 'transformer';
 s.family = 'TSNE';
 s.construct_input = '';
-s.param_names = {'n_components', 'perplexity', 'early_exaggeration', 'learning_rate', 'max_iter', 'init', 'random_state', ...
-    'post_exaggeration_learning_rate_factor', 'verbose', 'n_jobs', 'device', 'numeric_mode'};
-s.param_types = {'int', 'float', 'float', 'float|str', 'int', 'str|array', 'int|estimator', 'float', 'int', 'int|None', ...
-    'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
+s.param_names = {'n_components', 'perplexity', 'early_exaggeration', 'learning_rate', 'max_iter', 'n_iter_without_progress', ...
+    'min_grad_norm', 'metric', 'metric_params', 'init', 'verbose', 'random_state', 'method', 'angle', 'n_jobs', ...
+    'post_exaggeration_learning_rate_factor', 'device', 'numeric_mode'};
+s.param_types = {'int', 'float', 'float', 'float|str', 'int', 'int', 'float', 'str', 'dict|None', 'str|array', 'int', ...
+    'int|None|estimator', 'str', 'float', 'int|None', 'float', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'embedding_', 'kl_divergence_', 'learning_rate_', 'n_iter_', 'fit_loop_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
@@ -17558,10 +17566,11 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'fit_transform'};
-s.method_info = cell(1, 2);
+s.method_names = {'fit', 'fit_transform', 'get_feature_names_out'};
+s.method_info = cell(1, 3);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'names', 'outputs', {cell(1, 0)}, 'param_names', {{'input_features'}}, 'param_types', {{'list|None'}}, 'positional', {{'input_features'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_MiniBatchKMeans()
@@ -18135,7 +18144,7 @@ s.param_names = {'n_components', 'algorithm', 'whiten', 'fun', 'fun_args', 'max_
 s.param_types = {'int|None', 'str', 'str|bool', 'str', 'dict|None', 'int', 'float', 'array|None', 'str', 'int|None|estimator', ...
     'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'components_', 'mixing_', 'whitening_', 'mean_', 'n_iter_', 'fit_loop_', 'n_features_in_'};
+s.attributes = {'components_', 'mixing_', 'whitening_', 'mean_', '_unmixing', 'n_iter_', 'fit_loop_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
 s.as_dtypes = [3];
@@ -18292,13 +18301,14 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'fit_transform', 'transform', 'inverse_transform', 'get_feature_names_out'};
-s.method_info = cell(1, 5);
+s.method_names = {'fit', 'partial_fit', 'fit_transform', 'transform', 'inverse_transform', 'get_feature_names_out'};
+s.method_info = cell(1, 6);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{5} = struct('call', 'names', 'outputs', {cell(1, 0)}, 'param_names', {{'input_features'}}, 'param_types', {{'list|None'}}, 'positional', {{'input_features'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{6} = struct('call', 'names', 'outputs', {cell(1, 0)}, 'param_names', {{'input_features'}}, 'param_types', {{'list|None'}}, 'positional', {{'input_features'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_SparseCoder()
@@ -18442,7 +18452,7 @@ s.param_names = {'store_precision', 'assume_centered', 'support_fraction', 'rand
 s.param_types = {'bool', 'bool', 'float|None', 'int|None|estimator', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', ''};
 s.attributes = {'location_', 'precision_', 'raw_location_', 'raw_covariance_', 'covariance_', 'dist_', 'raw_support_', ...
-    'support_', 'n_features_in_'};
+    'support_', '_raw_dist', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'raw_support_', 'support_'};
 s.as_dtypes = [-2, -2];
@@ -18462,12 +18472,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'score', 'mahalanobis', 'get_precision'};
-s.method_info = cell(1, 4);
+s.method_names = {'fit', 'score', 'mahalanobis', 'get_precision', 'error_norm'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'norm', 'scaling', 'squared'}}, 'param_types', {{'str', 'bool', 'bool'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_EllipticEnvelope()
@@ -18484,7 +18495,7 @@ s.param_names = {'store_precision', 'assume_centered', 'support_fraction', 'cont
 s.param_types = {'bool', 'bool', 'float|None', 'float', 'int|None|estimator', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'location_', 'precision_', 'raw_location_', 'raw_covariance_', 'covariance_', 'dist_', 'raw_support_', ...
-    'support_', 'offset_', 'n_features_in_'};
+    'support_', '_raw_dist', 'offset_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'raw_support_', 'support_'};
 s.as_dtypes = [-2, -2];
@@ -18504,8 +18515,9 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'predict', 'fit_predict', 'decision_function', 'score_samples', 'score', 'mahalanobis', 'get_precision'};
-s.method_info = cell(1, 8);
+s.method_names = {'fit', 'predict', 'fit_predict', 'decision_function', 'score_samples', 'score', 'mahalanobis', 'get_precision', ...
+    'error_norm'};
+s.method_info = cell(1, 9);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
@@ -18514,6 +18526,7 @@ s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {c
 s.method_info{6} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{7} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{8} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{9} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'norm', 'scaling', 'squared'}}, 'param_types', {{'str', 'bool', 'bool'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_LatentDirichletAllocation()
@@ -19527,7 +19540,7 @@ s.param_types = {'int|None', 'str', 'float|None', 'int', 'float', 'dict|None', '
     'int|str', 'bool', 'int|None|estimator', 'bool', 'int|None', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'eigenvalues_', 'eigenvectors_', 'X_fit_', 'K_fit_rows_', 'K_fit_all_', 'dual_coef_', 'X_transformed_fit_', ...
-    'n_features_in_'};
+    'gamma_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);

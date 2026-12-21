@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 738100804776405596
+const schemaHash int64 = 890713849076604068
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -5830,13 +5830,15 @@ var dARTClassifierInfo = &estimatorInfo{name: "DARTClassifier", params: paramsOf
 //
 // Make it with NewPCA; its parameters are the fields of PCAParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePCA makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPCA makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPCAFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-pca-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's PCAGetFeatureNamesOutArgs.
 //
-// The X of Fit, Transform, FitTransform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Transform, FitTransform, InverseTransform, ScoreSamples, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type PCA struct {
 	*Model
 	cloner[PCA]
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
+	sampleScorer[*Matrix[float32]]
+	scorerX
 	namer
 	componentsMatrix[float32]
 	meanVector[float32]
@@ -5852,8 +5854,8 @@ type PCAParams struct {
 	Tol                      Opt[float64] `ml:"tol"`                        // Only 0.0 is accepted (it is ARPACK's tolerance). Default: 0.0.
 	IteratedPower            Opt[Value]   `ml:"iterated_power"`             // Power iterations for 'randomized'; 'auto' uses 7 when n_components < 0.1 * min(n_samples, n_features), else 4. One of 'auto'. Default: 'auto'.
 	NOversamples             Opt[int]     `ml:"n_oversamples"`              // Extra random vectors for 'randomized'. Default: 10.
-	PowerIterationNormalizer Opt[string]  `ml:"power_iteration_normalizer"` // Normalizer between power iterations for 'randomized'. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
-	RandomState              Opt[Value]   `ml:"random_state"`               // Seed for 'randomized'; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	PowerIterationNormalizer Opt[string]  `ml:"power_iteration_normalizer"` // Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
+	RandomState              Opt[Value]   `ml:"random_state"`               // Seed for svd_solver='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode              Opt[string]  `ml:"numeric_mode"`               // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device                   Opt[string]  `ml:"device"`                     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 	Devices                  Opt[Value]   `ml:"devices"`                    // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
@@ -5863,7 +5865,7 @@ type PCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *PCA) bind(m *Model) {
-	*e = PCA{m, cloner[PCA]{m}, transformer[*Matrix[float32]]{m, pCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, pCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, pCAInverseTransformMethod}, namer{m, pCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = PCA{m, cloner[PCA]{m}, transformer[*Matrix[float32]]{m, pCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, pCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, pCAInverseTransformMethod}, sampleScorer[*Matrix[float32]]{m, pCAScoreSamplesMethod}, scorerX{m, pCAScoreMethod}, namer{m, pCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPCA = newOf[PCA, PCAParams](pCAInfo)
@@ -5877,6 +5879,29 @@ var pCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, 
 func (e *PCA) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(pCAFitMethod, x, nil, opts)
 	return err
+}
+
+var pCAGetCovarianceMethod = &methodInfo{name: "get_covariance", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: true, result: true}
+
+// GetCovariance: The covariance the fitted model implies, components_.T @ diag(explained_variance_
+// - noise_variance_) @ components_ + noise_variance_ * I (scikit-learn's PCA.get_covariance; the
+// components scaled by the square root of their explained variance first when whiten is True),
+// float32 of shape (n_features_in_, n_features_in_). Takes no data. Raises NotFittedError before
+// fit.
+//
+// GetCovariance returns the Python method get_covariance: its outputs by name (get_covariance), each read once from the core's RESULT.
+func (e *PCA) GetCovariance(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(pCAGetCovarianceMethod, nil, nil, opts)
+}
+
+var pCAGetPrecisionMethod = &methodInfo{name: "get_precision", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: true, result: true}
+
+// GetPrecision: The inverse of get_covariance, the model's precision matrix, float32 of shape
+// (n_features_in_, n_features_in_). Takes no data. Raises NotFittedError before fit.
+//
+// GetPrecision returns the Python method get_precision: its outputs by name (get_precision), each read once from the core's RESULT.
+func (e *PCA) GetPrecision(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(pCAGetPrecisionMethod, nil, nil, opts)
 }
 
 // InputCopied returns the fitted attribute input_copied_: Whether X had to be copied to C-order float32.
@@ -5907,9 +5932,11 @@ func (e *PCA) NoiseVariance() (float64, error) {
 var pCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var pCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var pCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var pCAScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var pCAScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var pCAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PCAGetFeatureNamesOutArgs]}
 
-var pCAInfo = &estimatorInfo{name: "PCA", params: paramsOf[PCAParams], wrap: wrapAs[PCA], fit: pCAFitMethod, methods: []*methodInfo{pCAFitMethod, pCATransformMethod, pCAFitTransformMethod, pCAInverseTransformMethod, pCAGetFeatureNamesOutMethod}, attributes: []string{"input_copied_", "components_", "mean_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "noise_variance_", "n_components_", "n_samples_", "n_features_in_"}}
+var pCAInfo = &estimatorInfo{name: "PCA", params: paramsOf[PCAParams], wrap: wrapAs[PCA], fit: pCAFitMethod, methods: []*methodInfo{pCAFitMethod, pCATransformMethod, pCAFitTransformMethod, pCAInverseTransformMethod, pCAScoreSamplesMethod, pCAScoreMethod, pCAGetCovarianceMethod, pCAGetPrecisionMethod, pCAGetFeatureNamesOutMethod}, attributes: []string{"input_copied_", "components_", "mean_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "noise_variance_", "n_components_", "n_samples_", "n_features_in_"}}
 
 // TruncatedSVD is Dimensionality reduction by truncated singular value decomposition.
 //
@@ -5929,11 +5956,11 @@ type TruncatedSVD struct {
 }
 type TruncatedSVDParams struct {
 	NComponents              Opt[int]     `ml:"n_components"`               // Number of components, in [1, n_features]. Default: 2.
-	Algorithm                Opt[string]  `ml:"algorithm"`                  // 'covariance_eigh' and 'jacobi' run the exact solver; 'randomized' runs the randomized SVD. One of 'covariance_eigh', 'jacobi', 'randomized'. Default: 'covariance_eigh'.
+	Algorithm                Opt[string]  `ml:"algorithm"`                  // 'randomized' (the default, as scikit-learn's) runs the randomized SVD of Halko et al. with n_iter power iterations and n_oversamples extra vectors; 'covariance_eigh' (also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X. scikit-learn's 'arpack' is a different algorithm and is refused. One of 'covariance_eigh', 'jacobi', 'randomized'. Default: 'randomized'.
 	NIter                    Opt[Value]   `ml:"n_iter"`                     // Power iterations for 'randomized'. One of 'auto'. Default: 5.
 	NOversamples             Opt[int]     `ml:"n_oversamples"`              // Extra random vectors for 'randomized'. Default: 10.
-	PowerIterationNormalizer Opt[string]  `ml:"power_iteration_normalizer"` // Normalizer between power iterations for 'randomized'. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
-	RandomState              Opt[Value]   `ml:"random_state"`               // Seed for 'randomized'. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	PowerIterationNormalizer Opt[string]  `ml:"power_iteration_normalizer"` // Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
+	RandomState              Opt[Value]   `ml:"random_state"`               // Seed for algorithm='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Tol                      Opt[float64] `ml:"tol"`                        // Only 0.0 is accepted (it is ARPACK's tolerance). Default: 0.0.
 	NumericMode              Opt[string]  `ml:"numeric_mode"`               // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device                   Opt[string]  `ml:"device"`                     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -6096,8 +6123,12 @@ type DBSCAN struct {
 type DBSCANParams struct {
 	Eps               Opt[float64] `ml:"eps"`                  // Neighborhood radius. Default: 0.5.
 	MinSamples        Opt[int]     `ml:"min_samples"`          // Neighbors (the row included) that make a row a core sample. Default: 5.
-	Metric            Opt[string]  `ml:"metric"`               // The distance, by name; 'precomputed' takes X as a square distance matrix. One of 'euclidean', 'l2', 'manhattan', 'l1', 'cityblock', 'cosine', 'precomputed'. Default: 'euclidean'.
-	Algorithm         Opt[string]  `ml:"algorithm"`            // The eps-neighborhood search: 'rbc' (random ball cover) or 'brute'. One of 'brute', 'rbc'. Default: 'rbc'.
+	Metric            Opt[string]  `ml:"metric"`               // The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with p 1 or 2, or 'precomputed', which takes X as a square distance matrix. A callable is refused. One of 'euclidean', 'l2', 'manhattan', 'l1', 'cityblock', 'cosine', 'precomputed', 'minkowski'. Default: 'euclidean'.
+	MetricParams      Opt[Value]   `ml:"metric_params"`        // Only None is taken: none of the metrics served has keywords (the Minkowski power is p). Default: None.
+	Algorithm         Opt[string]  `ml:"algorithm"`            // The eps-neighborhood search. Every value finds the same neighbors (the search is exact), so the clusters do not depend on it: 'auto' (the default, as scikit-learn's), 'kd_tree' and 'ball_tree' run the random ball cover ('rbc') for 'euclidean', 'precomputed' and 'minkowski' with p=2, and the all-pairs scan ('brute') for the other metrics; 'rbc' and 'brute' choose one. The ball cover prunes arithmetically over flat arrays, where a recursive tree descent is the wrong shape for a GPU; it serves the euclidean distance only. One of 'brute', 'rbc', 'auto', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	LeafSize          Opt[int]     `ml:"leaf_size"`            // Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it. Default: 30.
+	P                 Opt[float64] `ml:"p"`                    // The power of the Minkowski metric, read with metric='minkowski' only: 1 is the manhattan distance, 2 or None (the default) the euclidean distance; another power is refused. Default: None.
+	NJobs             Opt[int]     `ml:"n_jobs"`               // Accepted for scikit-learn compatibility; the search runs on every core of the device. Default: None.
 	MaxMbytesPerBatch Opt[int]     `ml:"max_mbytes_per_batch"` // Memory budget of one neighborhood batch in megabytes; None lets the library choose. Default: None.
 	MaxIterations     Opt[int]     `ml:"max_iterations"`       // Cap on the label propagation's iterations; None runs to the fixed point. Default: None.
 	PredictionData    Opt[bool]    `ml:"prediction_data"`      // Keep the core samples so `predict` can label new rows. Default: False.
@@ -13790,11 +13821,17 @@ type HDBSCANParams struct {
 	MinClusterSize          Opt[int]     `ml:"min_cluster_size"`          // Smallest group of points that counts as a cluster. Default: 5.
 	MinSamples              Opt[int]     `ml:"min_samples"`               // Number of neighbors used for the core distance; None means `min_cluster_size`. Default: None.
 	ClusterSelectionEpsilon Opt[float64] `ml:"cluster_selection_epsilon"` // A selected cluster born below this distance is merged into its first parent above it. Default: 0.0.
-	MaxClusterSize          Opt[int]     `ml:"max_cluster_size"`          // Largest cluster the excess-of-mass selection may return; 0 means no limit. Default: 0.
+	MaxClusterSize          Opt[int]     `ml:"max_cluster_size"`          // Largest cluster the excess-of-mass selection may return; None (the default, as scikit-learn's) means no limit, as does 0. Default: None.
 	Metric                  Opt[Value]   `ml:"metric"`                    // Distance metric; only 'euclidean' (or 'l2'). One of 'euclidean', 'l2'. Default: 'euclidean'.
+	MetricParams            Opt[Value]   `ml:"metric_params"`             // Only None is taken: metric='euclidean' has no keywords. Default: None.
 	Alpha                   Opt[float64] `ml:"alpha"`                     // Distance scaling in the robust single linkage. Default: 1.0.
+	Algorithm               Opt[string]  `ml:"algorithm"`                 // How scikit-learn finds the core distances and the mutual-reachability tree; every value finds the same exact neighbors, so the clusters do not depend on it. Accepted with scikit-learn's spellings; the library runs its one exact search. One of 'auto', 'brute', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	LeafSize                Opt[int]     `ml:"leaf_size"`                 // Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it. Default: 40.
+	NJobs                   Opt[int]     `ml:"n_jobs"`                    // Accepted for scikit-learn compatibility; the fit runs on every core of the device. Default: None.
 	ClusterSelectionMethod  Opt[Value]   `ml:"cluster_selection_method"`  // 'eom' selects by excess of mass; 'leaf' selects the leaves of the condensed tree. One of 'eom', 'leaf'. Default: 'eom'.
 	AllowSingleCluster      Opt[bool]    `ml:"allow_single_cluster"`      // Allow the result to be a single cluster. Default: False.
+	StoreCenters            Opt[string]  `ml:"store_centers"`             // Which cluster centers the fit keeps: 'centroid' (centroids_: each cluster's mean weighted by probabilities_), 'medoid' (medoids_: the point of each cluster with the smallest probability-weighted sum of distances to its points), 'both', or None (neither). One of 'centroid', 'medoid', 'both'. Default: None.
+	Copy                    Opt[Value]   `ml:"copy"`                      // Accepted for scikit-learn compatibility: the fit never writes into X, so copying it changes nothing. Default: 'warn'.
 	PredictionData          Opt[bool]    `ml:"prediction_data"`           // Keep the condensed tree and build prediction data during `fit`. Default: False.
 	NumericMode             Opt[string]  `ml:"numeric_mode"`              // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device                  Opt[string]  `ml:"device"`                    // Where the model is fitted: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
@@ -13913,6 +13950,16 @@ func (e *HDBSCAN) Probabilities() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "probabilities_")
 }
 
+// Centroids returns the fitted attribute centroids_: Each cluster's mean, weighted by probabilities_, (n_clusters, n_features) (with store_centers='centroid' or 'both').
+func (e *HDBSCAN) Centroids() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "centroids_")
+}
+
+// Medoids returns the fitted attribute medoids_: Each cluster's medoid: its point with the smallest probability-weighted sum of euclidean distances to the cluster's points, (n_clusters, n_features) (with store_centers='medoid' or 'both').
+func (e *HDBSCAN) Medoids() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "medoids_")
+}
+
 // NClusters returns the fitted attribute n_clusters_: Number of clusters found.
 func (e *HDBSCAN) NClusters() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_clusters_")
@@ -13975,7 +14022,7 @@ func (e *HDBSCAN) IndexIntoChildren() ([]int32, error) {
 
 var hDBSCANFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
-var hDBSCANInfo = &estimatorInfo{name: "HDBSCAN", params: paramsOf[HDBSCANParams], wrap: wrapAs[HDBSCAN], fit: hDBSCANFitMethod, methods: []*methodInfo{hDBSCANFitMethod, hDBSCANFitPredictMethod, hDBSCANApproximatePredictMethod, hDBSCANMembershipVectorMethod, hDBSCANAllPointsMembershipVectorsMethod}, attributes: []string{"labels_", "core_distances_", "probabilities_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_"}}
+var hDBSCANInfo = &estimatorInfo{name: "HDBSCAN", params: paramsOf[HDBSCANParams], wrap: wrapAs[HDBSCAN], fit: hDBSCANFitMethod, methods: []*methodInfo{hDBSCANFitMethod, hDBSCANFitPredictMethod, hDBSCANApproximatePredictMethod, hDBSCANMembershipVectorMethod, hDBSCANAllPointsMembershipVectorsMethod}, attributes: []string{"labels_", "core_distances_", "probabilities_", "centroids_", "medoids_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_"}}
 
 // AgglomerativeClustering is Hierarchical clustering by merging the closest pairs of clusters.
 //
@@ -13993,11 +14040,10 @@ type AgglomerativeClustering struct {
 type AgglomerativeClusteringParams struct {
 	NClusters         Opt[int]     `ml:"n_clusters"`         // Number of clusters, between 1 and the number of samples; None with `distance_threshold`. Default: 2.
 	Metric            Opt[string]  `ml:"metric"`             // One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'. One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine', 'precomputed'. Default: 'euclidean'.
-	Connectivity      Opt[Value]   `ml:"connectivity"`       // 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. One of 'pairwise', 'knn'. Default: None.
-	Linkage           Opt[string]  `ml:"linkage"`            // Merge criterion. Only 'single' can predict. One of 'ward', 'complete', 'average', 'single'. Default: 'ward'.
-	C                 Opt[int]     `ml:"c"`                  // Kept for cuML compatibility, where it tunes the 'knn' graph; any value but 15 is refused. Default: 15.
 	Memory            Opt[string]  `ml:"memory"`             // Must be None. Default: None.
+	Connectivity      Opt[Value]   `ml:"connectivity"`       // 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. One of 'pairwise', 'knn'. Default: None.
 	ComputeFullTree   Opt[Value]   `ml:"compute_full_tree"`  // With a connectivity matrix, whether to build the full tree or stop at n_clusters. One of 'auto'. Default: 'auto'.
+	Linkage           Opt[string]  `ml:"linkage"`            // Merge criterion. Only 'single' can predict. One of 'ward', 'complete', 'average', 'single'. Default: 'ward'.
 	DistanceThreshold Opt[float64] `ml:"distance_threshold"` // Merge distance at or above which clusters are no longer merged. Default: None.
 	ComputeDistances  Opt[bool]    `ml:"compute_distances"`  // Store the merge distances in `distances_` even without `distance_threshold`. Default: False.
 	PredictionData    Opt[bool]    `ml:"prediction_data"`    // Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit. Default: False.
@@ -14182,16 +14228,17 @@ type Nystroem struct {
 	nFeaturesInScalar[int64]
 }
 type NystroemParams struct {
-	Kernel      Opt[string]  `ml:"kernel"`       // One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2'. One of 'linear', 'poly', 'polynomial', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2'. Default: 'rbf'.
-	Gamma       Opt[float64] `ml:"gamma"`        // Kernel coefficient; None means 1 / n_features (1.0 for 'chi2'). Default: None.
-	Degree      Opt[int]     `ml:"degree"`       // Degree of the 'poly' kernel. Default: 3.
-	Coef0       Opt[float64] `ml:"coef0"`        // Independent term of the 'poly' and 'sigmoid' kernels. Default: 1.0.
-	NComponents Opt[int]     `ml:"n_components"` // Number of basis rows; a value above n_samples warns and uses n_samples. Default: 100.
-	RandomState Opt[Value]   `ml:"random_state"` // Seed of the basis selection. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
-	NJobs       Opt[int]     `ml:"n_jobs"`       // Accepted for scikit-learn compatibility; ignored. Default: None.
-	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]  `ml:"device"`       // Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
-	Devices     Opt[Value]   `ml:"devices"`      // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	Kernel       Opt[string]  `ml:"kernel"`        // One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2'. One of 'linear', 'poly', 'polynomial', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2'. Default: 'rbf'.
+	Gamma        Opt[float64] `ml:"gamma"`         // Kernel coefficient; None means 1 / n_features (1.0 for 'chi2'). Default: None.
+	Coef0        Opt[float64] `ml:"coef0"`         // Independent term of the 'poly' and 'sigmoid' kernels; None (the default, as scikit-learn's) is those kernels' own default, 1. Default: None.
+	Degree       Opt[int]     `ml:"degree"`        // Degree of the 'poly' kernel; None (the default, as scikit-learn's) is the polynomial kernel's own default, 3. Default: None.
+	KernelParams Opt[Value]   `ml:"kernel_params"` // Only None is taken: set the kernel's gamma, degree and coef0 by their own parameters. A callable kernel is refused. Default: None.
+	NComponents  Opt[int]     `ml:"n_components"`  // Number of basis rows; a value above n_samples warns and uses n_samples. Default: 100.
+	RandomState  Opt[Value]   `ml:"random_state"`  // Seed of the basis selection. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; ignored. Default: None.
+	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
+	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type NystroemGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
@@ -14264,7 +14311,7 @@ type RBFSampler struct {
 type RBFSamplerParams struct {
 	Gamma        Opt[Value]  `ml:"gamma"`          // RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero). One of 'scale'. Default: 1.0.
 	NComponents  Opt[int]    `ml:"n_components"`   // Number of random features; must be positive. Default: 100.
-	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the random draws. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
+	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the random draws. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode  Opt[string] `ml:"numeric_mode"`   // Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string] `ml:"device"`         // Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
 	Devices      Opt[Value]  `ml:"devices"`        // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
@@ -14594,20 +14641,20 @@ type KMeans struct {
 	nFeaturesInScalar[int64]
 }
 type KMeansParams struct {
-	NClusters          Opt[int]              `ml:"n_clusters"`          // Number of clusters. Default: 8.
-	Init               Opt[Value]            `ml:"init"`                // How the starting centers are chosen. One of 'k-means++', 'random', 'array'. Default: 'k-means++'.
-	NInit              Opt[int]              `ml:"n_init"`              // Number of restarts. Default: 1.
-	MaxIter            Opt[int]              `ml:"max_iter"`            // Maximum number of iterations per restart. Default: 300.
-	Tol                Opt[float64]          `ml:"tol"`                 // Stop when the centers move less than this between iterations. Default: 0.0001.
-	RandomState        Opt[Value]            `ml:"random_state"`        // Seed for the starting centers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
-	InitCentroids      Opt[*Matrix[float64]] `ml:"init_centroids"`      // Starting centers for `init='array'`. Default: None.
-	Metric             Opt[string]           `ml:"metric"`              // 'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances. One of 'euclidean', 'l2_expanded', 'l2_sqrt_expanded'. Default: 'euclidean'.
-	OversamplingFactor Opt[float64]          `ml:"oversampling_factor"` // Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling. Default: 2.0.
-	Verbose            Opt[int]              `ml:"verbose"`             // Accepted for scikit-learn compatibility; ignored. Default: 0.
-	CopyX              Opt[bool]             `ml:"copy_x"`              // Accepted for scikit-learn compatibility; ignored. Default: True.
-	NumericMode        Opt[string]           `ml:"numeric_mode"`        // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
-	Device             Opt[string]           `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-	Devices            Opt[Value]            `ml:"devices"`             // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	NClusters          Opt[int]     `ml:"n_clusters"`          // Number of clusters. Default: 8.
+	Init               Opt[Value]   `ml:"init"`                // How the starting centers are chosen: 'k-means++' (seeded k-means++, or k-means|| when oversampling_factor is positive), 'random', or an array of shape (n_clusters, n_features) holding the starting centers, as scikit-learn takes them. A callable is Python code the library cannot run and is refused. One of 'k-means++', 'random'. Default: 'k-means++'.
+	NInit              Opt[Value]   `ml:"n_init"`              // Number of restarts from different starting centers; the run with the lowest inertia is kept. 'auto' (the default, as scikit-learn's) is 10 restarts with init='random' and 1 with init='k-means++' or an array. One of 'auto'. Default: 'auto'.
+	MaxIter            Opt[int]     `ml:"max_iter"`            // Maximum number of iterations per restart. Default: 300.
+	Tol                Opt[float64] `ml:"tol"`                 // Stop when the centers move less than this between iterations. Default: 0.0001.
+	Verbose            Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; ignored. Default: 0.
+	RandomState        Opt[Value]   `ml:"random_state"`        // Seed for the starting centers. None (the default) is the fixed seed 0, so an unseeded fit gives the same clusters on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	CopyX              Opt[bool]    `ml:"copy_x"`              // Accepted for scikit-learn compatibility; ignored. Default: True.
+	Algorithm          Opt[string]  `ml:"algorithm"`           // 'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result. One of 'lloyd', 'elkan'. Default: 'lloyd'.
+	Metric             Opt[string]  `ml:"metric"`              // 'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances. One of 'euclidean', 'l2_expanded', 'l2_sqrt_expanded'. Default: 'euclidean'.
+	OversamplingFactor Opt[float64] `ml:"oversampling_factor"` // Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling. Default: 2.0.
+	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices            Opt[Value]   `ml:"devices"`             // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type KMeansGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
@@ -52251,20 +52298,20 @@ type SpectralClustering struct {
 }
 type SpectralClusteringParams struct {
 	NClusters      Opt[int]     `ml:"n_clusters"`      // Number of clusters. Default: 8.
-	NComponents    Opt[int]     `ml:"n_components"`    // Dimension of the embedding; None follows n_clusters. Default: None.
-	RandomState    Opt[Value]   `ml:"random_state"`    // Seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	NNeighbors     Opt[int]     `ml:"n_neighbors"`     // Neighbors of the 'nearest_neighbors' graph. Default: 10.
-	NInit          Opt[int]     `ml:"n_init"`          // Restarts of the k-means label assignment. Default: 10.
-	EigenTol       Opt[float64] `ml:"eigen_tol"`       // Convergence tolerance of the Lanczos eigensolver; must be positive. Default: 1e-05.
-	Affinity       Opt[string]  `ml:"affinity"`        // How the graph is built: 'nearest_neighbors', 'precomputed', 'rbf' or 'precomputed_nearest_neighbors'. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'nearest_neighbors'.
-	AssignLabels   Opt[string]  `ml:"assign_labels"`   // How labels are assigned in the embedding. One of 'kmeans', 'discretize', 'cluster_qr'. Default: 'kmeans'.
 	EigenSolver    Opt[string]  `ml:"eigen_solver"`    // Must be None: the solver is the thick-restart Lanczos. Default: None.
-	Gamma          Opt[float64] `ml:"gamma"`           // Kernel coefficient of the 'rbf' affinity (None is 1.0). Default: None.
-	Degree         Opt[float64] `ml:"degree"`          // Must be None. Default: None.
-	Coef0          Opt[float64] `ml:"coef0"`           // Must be None. Default: None.
+	NComponents    Opt[int]     `ml:"n_components"`    // Dimension of the embedding; None follows n_clusters. Default: None.
+	RandomState    Opt[Value]   `ml:"random_state"`    // Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NInit          Opt[int]     `ml:"n_init"`          // Restarts of the k-means label assignment. Default: 10.
+	Gamma          Opt[float64] `ml:"gamma"`           // Kernel coefficient of the 'rbf' affinity; 1.0 (the default, as scikit-learn's). None is also 1.0. Another value with another affinity is refused (it would not be read). Default: 1.0.
+	Affinity       Opt[string]  `ml:"affinity"`        // How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors'. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'rbf'.
+	NNeighbors     Opt[int]     `ml:"n_neighbors"`     // Neighbors of the 'nearest_neighbors' graph. Default: 10.
+	EigenTol       Opt[Value]   `ml:"eigen_tol"`       // Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it. One of 'auto'. Default: 'auto'.
+	AssignLabels   Opt[string]  `ml:"assign_labels"`   // How labels are assigned in the embedding. One of 'kmeans', 'discretize', 'cluster_qr'. Default: 'kmeans'.
+	Degree         Opt[float64] `ml:"degree"`          // Degree of scikit-learn's polynomial kernel affinity, which is not offered: only the default 3 is taken. Default: 3.
+	Coef0          Opt[float64] `ml:"coef0"`           // Zero coefficient of scikit-learn's polynomial and sigmoid kernel affinities, which are not offered: only the default 1 is taken. Default: 1.
 	KernelParams   Opt[Value]   `ml:"kernel_params"`   // Must be None. Default: None.
-	NJobs          Opt[int]     `ml:"n_jobs"`          // Must be None. Default: None.
-	Verbose        Opt[bool]    `ml:"verbose"`         // Must be False. Default: False.
+	NJobs          Opt[int]     `ml:"n_jobs"`          // Accepted for scikit-learn compatibility; the work runs on every core of the device. Default: None.
+	Verbose        Opt[bool]    `ml:"verbose"`         // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
 	PredictionData Opt[bool]    `ml:"prediction_data"` // Keep what `predict` needs (the Nystrom extension). Default: False.
 	Devices        Opt[Value]   `ml:"devices"`         // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
@@ -52345,13 +52392,12 @@ type SpectralEmbedding struct {
 type SpectralEmbeddingParams struct {
 	NComponents Opt[int]     `ml:"n_components"` // Dimension of the embedding. Default: 2.
 	Affinity    Opt[string]  `ml:"affinity"`     // How the graph is built. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'nearest_neighbors'.
-	RandomState Opt[Value]   `ml:"random_state"` // Seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	NNeighbors  Opt[int]     `ml:"n_neighbors"`  // Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1). Default: None.
 	Gamma       Opt[float64] `ml:"gamma"`        // Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features. Default: None.
+	RandomState Opt[Value]   `ml:"random_state"` // Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	EigenSolver Opt[string]  `ml:"eigen_solver"` // Must be None: the solver is the thick-restart Lanczos. Default: None.
-	EigenTol    Opt[Value]   `ml:"eigen_tol"`    // Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5. One of 'auto'. Default: None.
+	EigenTol    Opt[Value]   `ml:"eigen_tol"`    // Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5. One of 'auto'. Default: 'auto'.
+	NNeighbors  Opt[int]     `ml:"n_neighbors"`  // Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1). Default: None.
 	NJobs       Opt[int]     `ml:"n_jobs"`       // Accepted for scikit-learn compatibility; ignored. Default: None.
-	Verbose     Opt[bool]    `ml:"verbose"`      // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
 }
 
 func (e *SpectralEmbedding) bind(m *Model) {
@@ -56752,13 +56798,14 @@ var randomTreesEmbeddingInfo = &estimatorInfo{name: "RandomTreesEmbedding", para
 
 // TSNE is t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
 //
-// Make it with NewTSNE; its parameters are the fields of TSNEParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTSNE checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTSNE makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TSNE (no LoadTSNE): its MarshalBinary and WriteFile are refused in the core's words.
+// Make it with NewTSNE; its parameters are the fields of TSNEParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTSNE checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTSNE makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TSNE (no LoadTSNE): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's TSNEGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type TSNE struct {
 	*Model
 	cloner[TSNE]
 	fitTransformerXY[*Matrix[float32]]
+	namer
 	nIterScalar[int64]
 	fitLoopAttr
 	nFeaturesInScalar[int64]
@@ -56769,17 +56816,26 @@ type TSNEParams struct {
 	EarlyExaggeration                  Opt[float64] `ml:"early_exaggeration"`                     // Exaggeration of the attractive forces in the early iterations. Default: 12.0.
 	LearningRate                       Opt[Value]   `ml:"learning_rate"`                          // Step size; 'auto' uses max(n_samples / early_exaggeration / 4, 50). One of 'auto'. Default: 'auto'.
 	MaxIter                            Opt[int]     `ml:"max_iter"`                               // Maximum number of optimization iterations. Default: 1000.
+	NIterWithoutProgress               Opt[int]     `ml:"n_iter_without_progress"`                // 300 only. The optimization runs max_iter steps: it does not stop after this many steps without progress, so where scikit-learn would stop earlier its answer can differ; set the length with max_iter. Another value is refused. Default: 300.
+	MinGradNorm                        Opt[float64] `ml:"min_grad_norm"`                          // 1e-07 only. The optimization runs max_iter steps: it does not stop on a small gradient norm, so where scikit-learn would stop earlier its answer can differ; set the length with max_iter. Another value is refused. Default: 1e-07.
+	Metric                             Opt[string]  `ml:"metric"`                                 // Distance between the rows of X for the neighbor affinities: 'euclidean' only (scikit-learn's default). Another metric, 'precomputed' or a callable is refused. One of 'euclidean'. Default: 'euclidean'.
+	MetricParams                       Opt[Value]   `ml:"metric_params"`                          // Accepted for scikit-learn compatibility: metric='euclidean' takes no parameters, so none is read. Default: None.
 	Init                               Opt[Value]   `ml:"init"`                                   // Start of the embedding: 'pca', 'random' or an array of shape (n_samples, n_components). One of 'random', 'pca'. Default: 'pca'.
-	RandomState                        Opt[Value]   `ml:"random_state"`                           // Seed of the random start and the optimization. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
-	PostExaggerationLearningRateFactor Opt[float64] `ml:"post_exaggeration_learning_rate_factor"` // Learning-rate factor after the early exaggeration. Default: 1.0.
 	Verbose                            Opt[int]     `ml:"verbose"`                                // Accepted for scikit-learn compatibility; ignored. Default: 0.
+	RandomState                        Opt[Value]   `ml:"random_state"`                           // Seed of the random start and the optimization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Method                             Opt[string]  `ml:"method"`                                 // 'barnes_hut' (scikit-learn's default): the affinities over each row's 3 * perplexity nearest neighbors, as scikit-learn's Barnes-Hut method computes them. The repulsive forces are summed exactly over every pair in a fixed order (scikit-learn's angle=0), so the result is the same on every device. 'exact' (dense affinities over all pairs) is refused. One of 'barnes_hut'. Default: 'barnes_hut'.
+	Angle                              Opt[float64] `ml:"angle"`                                  // Accepted and checked as scikit-learn checks it (a float in [0, 1]). The repulsive forces are summed exactly over every pair (scikit-learn's angle=0, its most accurate setting), so angle does not change the result. Default: 0.5.
 	NJobs                              Opt[int]     `ml:"n_jobs"`                                 // Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
+	PostExaggerationLearningRateFactor Opt[float64] `ml:"post_exaggeration_learning_rate_factor"` // Learning-rate factor after the early exaggeration. Default: 1.0.
 	Device                             Opt[string]  `ml:"device"`                                 // Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 	NumericMode                        Opt[string]  `ml:"numeric_mode"`                           // Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`. One of 'fast', 'identical'. Default: None.
 }
+type TSNEGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
+}
 
 func (e *TSNE) bind(m *Model) {
-	*e = TSNE{m, cloner[TSNE]{m}, fitTransformerXY[*Matrix[float32]]{m, tSNEFitTransformMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = TSNE{m, cloner[TSNE]{m}, fitTransformerXY[*Matrix[float32]]{m, tSNEFitTransformMethod}, namer{m, tSNEGetFeatureNamesOutMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTSNE = newOf[TSNE, TSNEParams](tSNEInfo)
@@ -56809,8 +56865,9 @@ func (e *TSNE) LearningRate() (float64, error) {
 }
 
 var tSNEFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var tSNEGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[TSNEGetFeatureNamesOutArgs]}
 
-var tSNEInfo = &estimatorInfo{name: "TSNE", params: paramsOf[TSNEParams], wrap: wrapAs[TSNE], fit: tSNEFitMethod, methods: []*methodInfo{tSNEFitMethod, tSNEFitTransformMethod}, attributes: []string{"embedding_", "kl_divergence_", "learning_rate_", "n_iter_", "fit_loop_", "n_features_in_"}}
+var tSNEInfo = &estimatorInfo{name: "TSNE", params: paramsOf[TSNEParams], wrap: wrapAs[TSNE], fit: tSNEFitMethod, methods: []*methodInfo{tSNEFitMethod, tSNEFitTransformMethod, tSNEGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "kl_divergence_", "learning_rate_", "n_iter_", "fit_loop_", "n_features_in_"}}
 
 // MiniBatchKMeans is Mini-batch k-means clustering.
 //
@@ -56839,7 +56896,7 @@ type MiniBatchKMeansParams struct {
 	BatchSize         Opt[int]     `ml:"batch_size"`         // Rows per mini-batch. Default: 1024.
 	Verbose           Opt[int]     `ml:"verbose"`            // Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
 	ComputeLabels     Opt[bool]    `ml:"compute_labels"`     // Accepted for scikit-learn compatibility; `labels_` is always computed. Default: True.
-	RandomState       Opt[Value]   `ml:"random_state"`       // Non-negative seed for the batch draws and initialization; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState       Opt[Value]   `ml:"random_state"`       // Non-negative seed for the batch draws and initialization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Tol               Opt[float64] `ml:"tol"`                // Early-stop tolerance on center movement. Default: 0.0.
 	MaxNoImprovement  Opt[int]     `ml:"max_no_improvement"` // Stop after this many steps without improvement of the smoothed batch inertia; None disables it. Default: 10.
 	InitSize          Opt[int]     `ml:"init_size"`          // Number of rows used for initialization; None uses scikit-learn's rule. Default: None.
@@ -56918,7 +56975,7 @@ type BisectingKMeansParams struct {
 	NClusters         Opt[int]     `ml:"n_clusters"`         // Number of clusters; between 1 and the number of samples. Default: 8.
 	Init              Opt[string]  `ml:"init"`               // How each bisection's two centers start: 'random' or 'k-means++'. One of 'random', 'k-means++'. Default: 'random'.
 	NInit             Opt[int]     `ml:"n_init"`             // Number of initializations of each bisection; the best one is kept. Default: 1.
-	RandomState       Opt[Value]   `ml:"random_state"`       // Non-negative seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState       Opt[Value]   `ml:"random_state"`       // Non-negative seed. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MaxIter           Opt[int]     `ml:"max_iter"`           // Maximum iterations of each bisection. Default: 300.
 	Verbose           Opt[int]     `ml:"verbose"`            // Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
 	Tol               Opt[float64] `ml:"tol"`                // Convergence tolerance of each bisection. Default: 0.0001.
@@ -57129,7 +57186,7 @@ type AffinityPropagationParams struct {
 	Preference      Opt[Value]   `ml:"preference"`       // Preference of each row to be an exemplar (a scalar, one per row, or None for the median similarity). Default: None.
 	Affinity        Opt[string]  `ml:"affinity"`         // 'euclidean' (negative squared distances) or 'precomputed' (X is the similarity matrix). One of 'euclidean', 'precomputed'. Default: 'euclidean'.
 	Verbose         Opt[bool]    `ml:"verbose"`          // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
-	RandomState     Opt[Value]   `ml:"random_state"`     // Non-negative seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState     Opt[Value]   `ml:"random_state"`     // Non-negative seed. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode     Opt[string]  `ml:"numeric_mode"`     // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device          Opt[string]  `ml:"device"`           // Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }
@@ -57730,7 +57787,7 @@ type NMFParams struct {
 	BetaLoss    Opt[Value]   `ml:"beta_loss"`    // The beta divergence: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or that number. One of 'frobenius', 'kullback-leibler', 'itakura-saito'. Default: 'frobenius'.
 	Tol         Opt[float64] `ml:"tol"`          // Tolerance of the stopping condition. Default: 0.0001.
 	MaxIter     Opt[int]     `ml:"max_iter"`     // Maximum number of iterations. Default: 200.
-	RandomState Opt[Value]   `ml:"random_state"` // Seed for the random initialization and the coordinate shuffle. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState Opt[Value]   `ml:"random_state"` // Seed for the random initialization and the coordinate shuffle. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	AlphaW      Opt[float64] `ml:"alpha_W"`      // Regularization of W. Default: 0.0.
 	AlphaH      Opt[Value]   `ml:"alpha_H"`      // Regularization of H; 'same' uses `alpha_W`. One of 'same'. Default: 'same'.
 	L1Ratio     Opt[float64] `ml:"l1_ratio"`     // The L1 share of the regularization. Default: 0.0.
@@ -57804,7 +57861,7 @@ type GaussianRandomProjectionParams struct {
 	NComponents              Opt[Value]   `ml:"n_components"`               // Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps`. One of 'auto'. Default: 'auto'.
 	Eps                      Opt[float64] `ml:"eps"`                        // Distortion bound of the 'auto' target dimension. Default: 0.1.
 	ComputeInverseComponents Opt[bool]    `ml:"compute_inverse_components"` // Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit. Default: False.
-	RandomState              Opt[Value]   `ml:"random_state"`               // Seed of the random matrix. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState              Opt[Value]   `ml:"random_state"`               // Seed of the random matrix. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode              Opt[string]  `ml:"numeric_mode"`               // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device                   Opt[string]  `ml:"device"`                     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -57861,7 +57918,7 @@ type SparseRandomProjectionParams struct {
 	Eps                      Opt[float64] `ml:"eps"`                        // Distortion bound of the 'auto' target dimension. Default: 0.1.
 	DenseOutput              Opt[bool]    `ml:"dense_output"`               // Accepted for scikit-learn compatibility; the projection is always dense. Default: False.
 	ComputeInverseComponents Opt[bool]    `ml:"compute_inverse_components"` // Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit. Default: False.
-	RandomState              Opt[Value]   `ml:"random_state"`               // Seed of the random matrix. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState              Opt[Value]   `ml:"random_state"`               // Seed of the random matrix. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode              Opt[string]  `ml:"numeric_mode"`               // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device                   Opt[string]  `ml:"device"`                     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -57929,7 +57986,7 @@ type FastICAParams struct {
 	Tol          Opt[float64]          `ml:"tol"`           // Convergence tolerance. Default: 0.0001.
 	WInit        Opt[*Matrix[float64]] `ml:"w_init"`        // Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read. Default: None.
 	WhitenSolver Opt[string]           `ml:"whiten_solver"` // Accepted for scikit-learn compatibility; the whitening uses one solver. Default: 'svd'.
-	RandomState  Opt[Value]            `ml:"random_state"`  // Seed of the initial unmixing matrix. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState  Opt[Value]            `ml:"random_state"`  // Seed of the initial unmixing matrix. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode  Opt[string]           `ml:"numeric_mode"`  // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]           `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -57968,12 +58025,17 @@ func (e *FastICA) Whitening() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "whitening_")
 }
 
+// Unmixing returns the fitted attribute _unmixing: The unmixing matrix W of the fit, (n_components, n_components): components_ is W @ whitening_ when whitening.
+func (e *FastICA) Unmixing() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "_unmixing")
+}
+
 var fastICAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var fastICATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[FastICATransformArgs]}
 var fastICAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[FastICAInverseTransformArgs]}
 var fastICAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[FastICAGetFeatureNamesOutArgs]}
 
-var fastICAInfo = &estimatorInfo{name: "FastICA", params: paramsOf[FastICAParams], wrap: wrapAs[FastICA], fit: fastICAFitMethod, methods: []*methodInfo{fastICAFitMethod, fastICAFitTransformMethod, fastICATransformMethod, fastICAInverseTransformMethod, fastICAGetFeatureNamesOutMethod}, attributes: []string{"components_", "mixing_", "whitening_", "mean_", "n_iter_", "fit_loop_", "n_features_in_"}}
+var fastICAInfo = &estimatorInfo{name: "FastICA", params: paramsOf[FastICAParams], wrap: wrapAs[FastICA], fit: fastICAFitMethod, methods: []*methodInfo{fastICAFitMethod, fastICAFitTransformMethod, fastICATransformMethod, fastICAInverseTransformMethod, fastICAGetFeatureNamesOutMethod}, attributes: []string{"components_", "mixing_", "whitening_", "mean_", "_unmixing", "n_iter_", "fit_loop_", "n_features_in_"}}
 
 // FactorAnalysis is Factor analysis: a linear Gaussian latent variable model.
 //
@@ -58096,7 +58158,7 @@ type DictionaryLearningParams struct {
 	Callback               Opt[Value]            `ml:"callback"`                  // Not carried: must be None. Default: None.
 	Verbose                Opt[bool]             `ml:"verbose"`                   // Accepted for scikit-learn compatibility; ignored. Default: False.
 	SplitSign              Opt[bool]             `ml:"split_sign"`                // Split the code into its positive and negative parts. Default: False.
-	RandomState            Opt[Value]            `ml:"random_state"`              // Seed of the initial dictionary. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState            Opt[Value]            `ml:"random_state"`              // Seed of the initial dictionary. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	PositiveCode           Opt[bool]             `ml:"positive_code"`             // Keep the code non-negative. Default: False.
 	PositiveDict           Opt[bool]             `ml:"positive_dict"`             // Keep the dictionary non-negative. Default: False.
 	TransformMaxIter       Opt[int]              `ml:"transform_max_iter"`        // Maximum iterations of the lasso transform. Default: 1000.
@@ -58138,10 +58200,11 @@ var dictionaryLearningInfo = &estimatorInfo{name: "DictionaryLearning", params: 
 //
 // Make it with NewMiniBatchDictionaryLearning; its parameters are the fields of MiniBatchDictionaryLearningParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMiniBatchDictionaryLearning checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMiniBatchDictionaryLearning makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MiniBatchDictionaryLearning (no LoadMiniBatchDictionaryLearning): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's MiniBatchDictionaryLearningGetFeatureNamesOutArgs.
 //
-// The X of Fit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, PartialFit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MiniBatchDictionaryLearning struct {
 	*Model
 	cloner[MiniBatchDictionaryLearning]
+	partialFitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -58164,7 +58227,7 @@ type MiniBatchDictionaryLearningParams struct {
 	TransformAlpha         Opt[float64]          `ml:"transform_alpha"`           // Penalty of the lasso or threshold transform; None uses `alpha`. Default: None.
 	Verbose                Opt[bool]             `ml:"verbose"`                   // Accepted for scikit-learn compatibility; ignored. Default: False.
 	SplitSign              Opt[bool]             `ml:"split_sign"`                // Split the code into its positive and negative parts. Default: False.
-	RandomState            Opt[Value]            `ml:"random_state"`              // Seed of the initial dictionary and the batch order. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState            Opt[Value]            `ml:"random_state"`              // Seed of the initial dictionary and the batch order. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	PositiveCode           Opt[bool]             `ml:"positive_code"`             // Keep the code non-negative. Default: False.
 	PositiveDict           Opt[bool]             `ml:"positive_dict"`             // Keep the dictionary non-negative. Default: False.
 	TransformMaxIter       Opt[int]              `ml:"transform_max_iter"`        // Maximum iterations of the lasso transform. Default: 1000.
@@ -58179,7 +58242,7 @@ type MiniBatchDictionaryLearningGetFeatureNamesOutArgs struct {
 }
 
 func (e *MiniBatchDictionaryLearning) bind(m *Model) {
-	*e = MiniBatchDictionaryLearning{m, cloner[MiniBatchDictionaryLearning]{m}, fitTransformerX[*Matrix[float32]]{m, miniBatchDictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchDictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchDictionaryLearningInverseTransformMethod}, namer{m, miniBatchDictionaryLearningGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = MiniBatchDictionaryLearning{m, cloner[MiniBatchDictionaryLearning]{m}, partialFitX{m, miniBatchDictionaryLearningPartialFitMethod}, fitTransformerX[*Matrix[float32]]{m, miniBatchDictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchDictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchDictionaryLearningInverseTransformMethod}, namer{m, miniBatchDictionaryLearningGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMiniBatchDictionaryLearning = newOf[MiniBatchDictionaryLearning, MiniBatchDictionaryLearningParams](miniBatchDictionaryLearningInfo)
@@ -58198,12 +58261,13 @@ func (e *MiniBatchDictionaryLearning) NSteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_steps_")
 }
 
+var miniBatchDictionaryLearningPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var miniBatchDictionaryLearningFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var miniBatchDictionaryLearningTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var miniBatchDictionaryLearningInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var miniBatchDictionaryLearningGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[MiniBatchDictionaryLearningGetFeatureNamesOutArgs]}
 
-var miniBatchDictionaryLearningInfo = &estimatorInfo{name: "MiniBatchDictionaryLearning", params: paramsOf[MiniBatchDictionaryLearningParams], wrap: wrapAs[MiniBatchDictionaryLearning], fit: miniBatchDictionaryLearningFitMethod, methods: []*methodInfo{miniBatchDictionaryLearningFitMethod, miniBatchDictionaryLearningFitTransformMethod, miniBatchDictionaryLearningTransformMethod, miniBatchDictionaryLearningInverseTransformMethod, miniBatchDictionaryLearningGetFeatureNamesOutMethod}, attributes: []string{"components_", "n_iter_", "n_steps_", "n_features_in_"}}
+var miniBatchDictionaryLearningInfo = &estimatorInfo{name: "MiniBatchDictionaryLearning", params: paramsOf[MiniBatchDictionaryLearningParams], wrap: wrapAs[MiniBatchDictionaryLearning], fit: miniBatchDictionaryLearningFitMethod, methods: []*methodInfo{miniBatchDictionaryLearningFitMethod, miniBatchDictionaryLearningPartialFitMethod, miniBatchDictionaryLearningFitTransformMethod, miniBatchDictionaryLearningTransformMethod, miniBatchDictionaryLearningInverseTransformMethod, miniBatchDictionaryLearningGetFeatureNamesOutMethod}, attributes: []string{"components_", "n_iter_", "n_steps_", "n_features_in_"}}
 
 // SparseCoder is Sparse coding against a fixed, precomputed dictionary.
 //
@@ -58291,7 +58355,7 @@ type SparsePCAParams struct {
 	UInit       Opt[*Matrix[float64]] `ml:"U_init"`       // Initial code of shape (n_samples, n_components). Default: None.
 	VInit       Opt[*Matrix[float64]] `ml:"V_init"`       // Initial components of shape (n_components, n_features). Default: None.
 	Verbose     Opt[bool]             `ml:"verbose"`      // Accepted for scikit-learn compatibility; ignored. Default: False.
-	RandomState Opt[Value]            `ml:"random_state"` // Seed of the initial components. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState Opt[Value]            `ml:"random_state"` // Seed of the initial components. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode Opt[string]           `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]           `ml:"device"`       // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -58355,7 +58419,7 @@ type MiniBatchSparsePCAParams struct {
 	Shuffle          Opt[bool]    `ml:"shuffle"`            // Shuffle before batching. Default: True.
 	NJobs            Opt[int]     `ml:"n_jobs"`             // Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
 	Method           Opt[string]  `ml:"method"`             // 'lars' or 'cd': the lasso solver. One of 'lars', 'cd'. Default: 'lars'.
-	RandomState      Opt[Value]   `ml:"random_state"`       // Seed of the initial components and the batch order. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState      Opt[Value]   `ml:"random_state"`       // Seed of the initial components and the batch order. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Tol              Opt[float64] `ml:"tol"`                // Tolerance of the stopping condition. Default: 0.001.
 	MaxNoImprovement Opt[int]     `ml:"max_no_improvement"` // Stop after this many batches without improvement; None never stops early. Default: 10.
 	NumericMode      Opt[string]  `ml:"numeric_mode"`       // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
@@ -58391,7 +58455,7 @@ var miniBatchSparsePCAInfo = &estimatorInfo{name: "MiniBatchSparsePCA", params: 
 //
 // Make it with NewMinCovDet; its parameters are the fields of MinCovDetParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMinCovDet checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMinCovDet makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MinCovDet (no LoadMinCovDet): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Fit, Score, Mahalanobis may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MinCovDet struct {
 	*Model
 	cloner[MinCovDet]
@@ -58402,9 +58466,14 @@ type MinCovDetParams struct {
 	StorePrecision  Opt[bool]    `ml:"store_precision"`  // Publish `precision_` (the precision is always computed). Default: True.
 	AssumeCentered  Opt[bool]    `ml:"assume_centered"`  // Take the location as zero. Default: False.
 	SupportFraction Opt[float64] `ml:"support_fraction"` // Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2. Default: None.
-	RandomState     Opt[Value]   `ml:"random_state"`     // Seed of the random subsets. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState     Opt[Value]   `ml:"random_state"`     // Seed of the random subsets. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode     Opt[string]  `ml:"numeric_mode"`     // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device          Opt[string]  `ml:"device"`           // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type MinCovDetErrorNormArgs struct {
+	Norm    Opt[string] `ml:"norm"`    // 'frobenius' or 'spectral'. One of 'frobenius', 'spectral'. Default: 'frobenius'.
+	Scaling Opt[bool]   `ml:"scaling"` // Divide the squared norm by the number of features. Default: True.
+	Squared Opt[bool]   `ml:"squared"` // Return the squared norm (else its square root). Default: True.
 }
 
 func (e *MinCovDet) bind(m *Model) {
@@ -58441,6 +58510,26 @@ var minCovDetGetPrecisionMethod = &methodInfo{name: "get_precision", op: opTrans
 // GetPrecision returns the Python method get_precision: its outputs by name (get_precision), each read once from the core's RESULT.
 func (e *MinCovDet) GetPrecision(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(minCovDetGetPrecisionMethod, nil, nil, opts)
+}
+
+var minCovDetErrorNormMethod = &methodInfo{name: "error_norm", op: opScore, fitOutput: 0, query: 3, takesY: false, noX: false, result: false, args: argsOf[MinCovDetErrorNormArgs]}
+
+// ErrorNorm: The norm of the difference between a given covariance and the fitted covariance_:
+// error_norm(comp_cov, norm='frobenius', scaling=True, squared=True), as scikit-learn's
+// EmpiricalCovariance.error_norm, which this class inherits. comp_cov is an (n_features,
+// n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral
+// (largest singular value) norm, squared, divided by n_features when scaling is True, and its
+// square root when squared is False. Returns a float. Raises NotFittedError before fit and
+// NotImplementedError for another norm.
+//
+// Keyword options (Keyword(name, value)):
+//   - norm: 'frobenius' or 'spectral' (default 'frobenius').
+//   - scaling: Divide the squared norm by the number of features (default True).
+//   - squared: Return the squared norm (else its square root) (default True).
+//
+// ErrorNorm returns the Python method error_norm on X. Its keyword options: Args(MinCovDetErrorNormArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MinCovDet) ErrorNorm(x Array, opts ...CallOption) (float64, error) {
+	return modelOf(e).score(minCovDetErrorNormMethod, x, nil, opts)
 }
 
 // Location returns the fitted attribute location_: The robust location.
@@ -58481,15 +58570,20 @@ func (e *MinCovDet) RawSupport() ([]bool, error) {
 // Support returns the fitted attribute support_: The rows of the support (a mask: True in, False out).
 func (e *MinCovDet) Support() ([]bool, error) { return attributeBoolVector(modelOf(e), "support_") }
 
+// RawDist returns the fitted attribute _raw_dist: Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_).
+func (e *MinCovDet) RawDist() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_raw_dist")
+}
+
 var minCovDetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var minCovDetInfo = &estimatorInfo{name: "MinCovDet", params: paramsOf[MinCovDetParams], wrap: wrapAs[MinCovDet], fit: minCovDetFitMethod, methods: []*methodInfo{minCovDetFitMethod, minCovDetScoreMethod, minCovDetMahalanobisMethod, minCovDetGetPrecisionMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "n_features_in_"}}
+var minCovDetInfo = &estimatorInfo{name: "MinCovDet", params: paramsOf[MinCovDetParams], wrap: wrapAs[MinCovDet], fit: minCovDetFitMethod, methods: []*methodInfo{minCovDetFitMethod, minCovDetScoreMethod, minCovDetMahalanobisMethod, minCovDetGetPrecisionMethod, minCovDetErrorNormMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "_raw_dist", "n_features_in_"}}
 
 // EllipticEnvelope is Outlier detection for Gaussian-distributed data.
 //
 // Make it with NewEllipticEnvelope; its parameters are the fields of EllipticEnvelopeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewEllipticEnvelope checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreEllipticEnvelope makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve EllipticEnvelope (no LoadEllipticEnvelope): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Fit, Predict, FitPredict, DecisionFunction, ScoreSamples, Score, Mahalanobis may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, FitPredict, DecisionFunction, ScoreSamples, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type EllipticEnvelope struct {
 	*Model
 	cloner[EllipticEnvelope]
@@ -58505,9 +58599,14 @@ type EllipticEnvelopeParams struct {
 	AssumeCentered  Opt[bool]    `ml:"assume_centered"`  // Take the location as zero. Default: False.
 	SupportFraction Opt[float64] `ml:"support_fraction"` // Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2. Default: None.
 	Contamination   Opt[float64] `ml:"contamination"`    // Expected share of outliers, in (0, 0.5]. Default: 0.1.
-	RandomState     Opt[Value]   `ml:"random_state"`     // Seed of the random subsets. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState     Opt[Value]   `ml:"random_state"`     // Seed of the random subsets. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode     Opt[string]  `ml:"numeric_mode"`     // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device          Opt[string]  `ml:"device"`           // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type EllipticEnvelopeErrorNormArgs struct {
+	Norm    Opt[string] `ml:"norm"`    // 'frobenius' or 'spectral'. One of 'frobenius', 'spectral'. Default: 'frobenius'.
+	Scaling Opt[bool]   `ml:"scaling"` // Divide the squared norm by the number of features. Default: True.
+	Squared Opt[bool]   `ml:"squared"` // Return the squared norm (else its square root). Default: True.
 }
 
 func (e *EllipticEnvelope) bind(m *Model) {
@@ -58544,6 +58643,26 @@ var ellipticEnvelopeGetPrecisionMethod = &methodInfo{name: "get_precision", op: 
 // GetPrecision returns the Python method get_precision: its outputs by name (get_precision), each read once from the core's RESULT.
 func (e *EllipticEnvelope) GetPrecision(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(ellipticEnvelopeGetPrecisionMethod, nil, nil, opts)
+}
+
+var ellipticEnvelopeErrorNormMethod = &methodInfo{name: "error_norm", op: opScore, fitOutput: 0, query: 3, takesY: false, noX: false, result: false, args: argsOf[EllipticEnvelopeErrorNormArgs]}
+
+// ErrorNorm: The norm of the difference between a given covariance and the fitted covariance_:
+// error_norm(comp_cov, norm='frobenius', scaling=True, squared=True), as scikit-learn's
+// EmpiricalCovariance.error_norm, which this class inherits. comp_cov is an (n_features,
+// n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral
+// (largest singular value) norm, squared, divided by n_features when scaling is True, and its
+// square root when squared is False. Returns a float. Raises NotFittedError before fit and
+// NotImplementedError for another norm.
+//
+// Keyword options (Keyword(name, value)):
+//   - norm: 'frobenius' or 'spectral' (default 'frobenius').
+//   - scaling: Divide the squared norm by the number of features (default True).
+//   - squared: Return the squared norm (else its square root) (default True).
+//
+// ErrorNorm returns the Python method error_norm on X. Its keyword options: Args(EllipticEnvelopeErrorNormArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *EllipticEnvelope) ErrorNorm(x Array, opts ...CallOption) (float64, error) {
+	return modelOf(e).score(ellipticEnvelopeErrorNormMethod, x, nil, opts)
 }
 
 // Location returns the fitted attribute location_: The robust location.
@@ -58586,6 +58705,11 @@ func (e *EllipticEnvelope) Support() ([]bool, error) {
 	return attributeBoolVector(modelOf(e), "support_")
 }
 
+// RawDist returns the fitted attribute _raw_dist: Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_).
+func (e *EllipticEnvelope) RawDist() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_raw_dist")
+}
+
 // Offset returns the fitted attribute offset_: Threshold of the decision function.
 func (e *EllipticEnvelope) Offset() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "offset_")
@@ -58597,7 +58721,7 @@ var ellipticEnvelopeDecisionFunctionMethod = &methodInfo{name: "decision_functio
 var ellipticEnvelopeScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ellipticEnvelopeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var ellipticEnvelopeInfo = &estimatorInfo{name: "EllipticEnvelope", params: paramsOf[EllipticEnvelopeParams], wrap: wrapAs[EllipticEnvelope], fit: ellipticEnvelopeFitMethod, methods: []*methodInfo{ellipticEnvelopeFitMethod, ellipticEnvelopePredictMethod, ellipticEnvelopeFitPredictMethod, ellipticEnvelopeDecisionFunctionMethod, ellipticEnvelopeScoreSamplesMethod, ellipticEnvelopeScoreMethod, ellipticEnvelopeMahalanobisMethod, ellipticEnvelopeGetPrecisionMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "offset_", "n_features_in_"}}
+var ellipticEnvelopeInfo = &estimatorInfo{name: "EllipticEnvelope", params: paramsOf[EllipticEnvelopeParams], wrap: wrapAs[EllipticEnvelope], fit: ellipticEnvelopeFitMethod, methods: []*methodInfo{ellipticEnvelopeFitMethod, ellipticEnvelopePredictMethod, ellipticEnvelopeFitPredictMethod, ellipticEnvelopeDecisionFunctionMethod, ellipticEnvelopeScoreSamplesMethod, ellipticEnvelopeScoreMethod, ellipticEnvelopeMahalanobisMethod, ellipticEnvelopeGetPrecisionMethod, ellipticEnvelopeErrorNormMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "_raw_dist", "offset_", "n_features_in_"}}
 
 // LatentDirichletAllocation is Latent Dirichlet allocation topic model, fitted by variational EM.
 //
@@ -58632,7 +58756,7 @@ type LatentDirichletAllocationParams struct {
 	MaxDocUpdateIter Opt[int]     `ml:"max_doc_update_iter"` // Maximum iterations of the document-topic update. Default: 100.
 	NJobs            Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
 	Verbose          Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; ignored. Default: 0.
-	RandomState      Opt[Value]   `ml:"random_state"`        // Seed of the variational initialization. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState      Opt[Value]   `ml:"random_state"`        // Seed of the variational initialization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode      Opt[string]  `ml:"numeric_mode"`        // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device           Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -58845,7 +58969,7 @@ type LocallyLinearEmbeddingParams struct {
 	HessianTol         Opt[float64] `ml:"hessian_tol"`         // Tolerance of the Hessian eigenmapping. Default: 0.0001.
 	ModifiedTol        Opt[float64] `ml:"modified_tol"`        // Tolerance of the modified method. Default: 1e-12.
 	NeighborsAlgorithm Opt[string]  `ml:"neighbors_algorithm"` // Accepted for scikit-learn compatibility; the neighbor search is exact. Default: 'auto'.
-	RandomState        Opt[Value]   `ml:"random_state"`        // Seed of the subspace iteration's start. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState        Opt[Value]   `ml:"random_state"`        // Seed of the subspace iteration's start. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NJobs              Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -58911,7 +59035,7 @@ type MDSParams struct {
 	Verbose          Opt[int]     `ml:"verbose"`           // Accepted for scikit-learn compatibility; ignored. Default: 0.
 	Eps              Opt[float64] `ml:"eps"`               // Relative stress tolerance. Default: 1e-06.
 	NJobs            Opt[int]     `ml:"n_jobs"`            // Accepted for scikit-learn compatibility; the work runs on every core. Default: None.
-	RandomState      Opt[Value]   `ml:"random_state"`      // Seed of the random starts. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState      Opt[Value]   `ml:"random_state"`      // Seed of the random starts. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Metric           Opt[string]  `ml:"metric"`            // Dissimilarity metric, or 'precomputed'. Default: 'euclidean'.
 	MetricParams     Opt[Value]   `ml:"metric_params"`     // Extra metric arguments; only {'p': value} is carried. Default: None.
 	NormalizedStress Opt[Value]   `ml:"normalized_stress"` // Report the normalized stress; 'auto' does for non-metric MDS. One of 'auto'. Default: 'auto'.
@@ -60567,12 +60691,17 @@ func (e *KernelPCA) XTransformedFit() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "X_transformed_fit_")
 }
 
+// Gamma returns the fitted attribute gamma_: The kernel coefficient the fit used: gamma, or 1 / n_features_in_ when gamma is None, rounded to float32 as the kernels read it.
+func (e *KernelPCA) Gamma() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "gamma_")
+}
+
 var kernelPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, args: argsOf[KernelPCAFitTransformArgs]}
 var kernelPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelPCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelPCAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[KernelPCAGetFeatureNamesOutArgs]}
 
-var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", params: paramsOf[KernelPCAParams], wrap: wrapAs[KernelPCA], fit: kernelPCAFitMethod, methods: []*methodInfo{kernelPCAFitMethod, kernelPCAFitTransformMethod, kernelPCATransformMethod, kernelPCAInverseTransformMethod, kernelPCAGetFeatureNamesOutMethod}, attributes: []string{"eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "dual_coef_", "X_transformed_fit_", "n_features_in_"}}
+var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", params: paramsOf[KernelPCAParams], wrap: wrapAs[KernelPCA], fit: kernelPCAFitMethod, methods: []*methodInfo{kernelPCAFitMethod, kernelPCAFitTransformMethod, kernelPCATransformMethod, kernelPCAInverseTransformMethod, kernelPCAGetFeatureNamesOutMethod}, attributes: []string{"eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "dual_coef_", "X_transformed_fit_", "gamma_", "n_features_in_"}}
 
 // PolynomialCountSketch is Polynomial kernel approximation by Tensor Sketch.
 //
@@ -60592,7 +60721,7 @@ type PolynomialCountSketchParams struct {
 	Degree      Opt[int]     `ml:"degree"`       // Degree of the polynomial kernel. Default: 2.
 	Coef0       Opt[float64] `ml:"coef0"`        // Constant term of the polynomial kernel. Default: 0.
 	NComponents Opt[int]     `ml:"n_components"` // Dimension of the output feature space. Default: 100.
-	RandomState Opt[Value]   `ml:"random_state"` // Seed of the hash draws; None: seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState Opt[Value]   `ml:"random_state"` // Seed of the hash draws. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Device      Opt[string]  `ml:"device"`       // Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
 }
 type PolynomialCountSketchGetFeatureNamesOutArgs struct {
@@ -60690,7 +60819,7 @@ type SkewedChi2Sampler struct {
 type SkewedChi2SamplerParams struct {
 	Skewedness  Opt[float64] `ml:"skewedness"`   // The kernel's skewedness parameter. Default: 1.0.
 	NComponents Opt[int]     `ml:"n_components"` // Dimension of the output feature space. Default: 100.
-	RandomState Opt[Value]   `ml:"random_state"` // Seed of the random weights; None: seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState Opt[Value]   `ml:"random_state"` // Seed of the random weights. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]  `ml:"device"`       // Where the map runs: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
 }

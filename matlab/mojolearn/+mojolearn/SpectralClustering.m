@@ -7,20 +7,20 @@ classdef SpectralClustering < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_clusters: Number of clusters (int, default 8).
-%     n_components: Dimension of the embedding; None follows n_clusters (int|None, default null).
-%     random_state: Seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
-%     n_neighbors: Neighbors of the 'nearest_neighbors' graph (int, default 10).
-%     n_init: Restarts of the k-means label assignment (int, default 10).
-%     eigen_tol: Convergence tolerance of the Lanczos eigensolver; must be positive (float, default 1e-05).
-%     affinity: How the graph is built: 'nearest_neighbors', 'precomputed', 'rbf' or 'precomputed_nearest_neighbors' (str, default "nearest_neighbors").
-%     assign_labels: How labels are assigned in the embedding (str, default "kmeans").
 %     eigen_solver: Must be None: the solver is the thick-restart Lanczos (str|None, default null).
-%     gamma: Kernel coefficient of the 'rbf' affinity (None is 1.0) (float|None, default null).
-%     degree: Must be None (float|None, default null).
-%     coef0: Must be None (float|None, default null).
+%     n_components: Dimension of the embedding; None follows n_clusters (int|None, default null).
+%     random_state: Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
+%     n_init: Restarts of the k-means label assignment (int, default 10).
+%     gamma: Kernel coefficient of the 'rbf' affinity; 1.0 (the default, as scikit-learn's). None is also 1.0. Another value with another affinity is refused (it would not be read) (float|None, default 1.0).
+%     affinity: How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors' (str, default "rbf").
+%     n_neighbors: Neighbors of the 'nearest_neighbors' graph (int, default 10).
+%     eigen_tol: Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it (float|str, default "auto").
+%     assign_labels: How labels are assigned in the embedding (str, default "kmeans").
+%     degree: Degree of scikit-learn's polynomial kernel affinity, which is not offered: only the default 3 is taken (float, default 3).
+%     coef0: Zero coefficient of scikit-learn's polynomial and sigmoid kernel affinities, which are not offered: only the default 1 is taken (float, default 1).
 %     kernel_params: Must be None (dict|None, default null).
-%     n_jobs: Must be None (int|None, default null).
-%     verbose: Must be False (bool, default false).
+%     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core of the device (int|None, default null).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed (bool, default false).
 %     prediction_data: Keep what `predict` needs (the Nystrom extension) (bool, default false).
 %     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Fitted attributes (properties): labels_, embedding_, n_fit_X, eigenvalues_, eigenvectors_, degrees_, centroids_, n_components_, n_iter_assign_, affinity_matrix_, n_features_in_

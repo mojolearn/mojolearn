@@ -513,6 +513,8 @@ One public call is one member operation (serial by nature; the member's RUN is p
    NMF.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
    FastICA.transform: its keywords copy are not offered (the core's defaults hold)
    FastICA.inverse_transform: its keywords copy are not offered (the core's defaults hold)
+   MinCovDet.error_norm: a scalar query: no Member call for it
+   EllipticEnvelope.error_norm: a scalar query: no Member call for it
    LatentDirichletAllocation.transform: its keywords normalize are not offered (the core's defaults hold)
    LatentDirichletAllocation.perplexity: a scalar query: no Member call for it
    MDS.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
@@ -871,7 +873,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 738100804776405596
+comptime MOJO_API_SCHEMA_HASH = 890713849076604068
 
 
 trait MojolearnModel:
@@ -5777,6 +5779,26 @@ struct PCA(MojolearnModelFile, Movable):
         """`inverse_transform`: X -> F32[n,d]. Map projected rows back to the feature space: X @ components_ + mean_ (the whitening undone first when whiten is True). X has n_components columns. Returns a float32 array of shape (n_samples, n_features); the variance in the dropped components is lost. Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`score_samples`: X -> F32[n]. The log-likelihood of each row of X under the probabilistic PCA model (a Gaussian with mean mean_ and covariance get_covariance()). Returns a float32 array of shape (n_samples,). Raises NotFittedError before fit."""
+        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X -> F64. The average log-likelihood of the rows of X under the probabilistic PCA model. Returns a float. Raises NotFittedError before fit."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
+
+    def get_covariance(mut self) raises -> NamedOutputs:
+        """`get_covariance` (the Python method get_covariance): its outputs (get_covariance) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_TRANSFORM, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def get_precision(mut self) raises -> NamedOutputs:
+        """`get_precision` (the Python method get_precision): its outputs (get_precision) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_TRANSFORM, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
         """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
         var keys = List[String]()
@@ -5844,7 +5866,7 @@ struct TruncatedSVD(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = 2, *, algorithm: String = "covariance_eigh", n_iter: Optional[Value] = None, n_oversamples: Int = 10, power_iteration_normalizer: String = "auto", random_state: Seed = None, tol: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = 2, *, algorithm: String = "randomized", n_iter: Optional[Value] = None, n_oversamples: Int = 10, power_iteration_normalizer: String = "auto", random_state: Seed = None, tol: Float64 = 0.0, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
         """Dimensionality reduction by truncated singular value decomposition (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_iter=5, random_state=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -6041,14 +6063,19 @@ struct DBSCAN(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, eps: Float64 = 0.5, min_samples: Int = 5, *, metric: String = "euclidean", algorithm: String = "rbc", max_mbytes_per_batch: Optional[Int] = None, max_iterations: Optional[Int] = None, prediction_data: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
-        """Density-based clustering (DBSCAN) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, eps: Float64 = 0.5, *, min_samples: Int = 5, metric: String = "euclidean", metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, algorithm: String = "auto", leaf_size: Int = 30, p: Optional[Float64] = None, n_jobs: Optional[Int] = None, max_mbytes_per_batch: Optional[Int] = None, max_iterations: Optional[Int] = None, prediction_data: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+        """Density-based clustering (DBSCAN) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "eps", named_float(eps))
         put(keys, values, "min_samples", named_int(min_samples))
         put(keys, values, "metric", named_text(metric))
+        if metric_params_keys and metric_params_values:
+            put(keys, values, "metric_params", named_dict(metric_params_keys.value(), metric_params_values.value()))
         put(keys, values, "algorithm", named_text(algorithm))
+        put(keys, values, "leaf_size", named_int(leaf_size))
+        put(keys, values, "p", named_opt_float(p))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
         put(keys, values, "max_mbytes_per_batch", named_opt_int(max_mbytes_per_batch))
         put(keys, values, "max_iterations", named_opt_int(max_iterations))
         put(keys, values, "prediction_data", named_bool(prediction_data))
@@ -14067,20 +14094,28 @@ struct HDBSCAN(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, min_cluster_size: Int = 5, min_samples: Optional[Int] = None, cluster_selection_epsilon: Float64 = 0.0, max_cluster_size: Int = 0, metric: Optional[Value] = None, alpha: Float64 = 1.0, cluster_selection_method: Optional[Value] = None, allow_single_cluster: Bool = False, prediction_data: Bool = False, *, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
-        """Hierarchical density-based clustering (HDBSCAN) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric='euclidean', cluster_selection_method='eom', devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, min_cluster_size: Int = 5, min_samples: Optional[Int] = None, cluster_selection_epsilon: Float64 = 0.0, max_cluster_size: Optional[Int] = None, metric: Optional[Value] = None, metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, alpha: Float64 = 1.0, algorithm: String = "auto", leaf_size: Int = 40, n_jobs: Optional[Int] = None, cluster_selection_method: Optional[Value] = None, allow_single_cluster: Bool = False, store_centers: Optional[String] = None, copy: Optional[Value] = None, *, prediction_data: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+        """Hierarchical density-based clustering (HDBSCAN) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric='euclidean', metric_params=None, cluster_selection_method='eom', copy='warn', devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "min_cluster_size", named_int(min_cluster_size))
         put(keys, values, "min_samples", named_opt_int(min_samples))
         put(keys, values, "cluster_selection_epsilon", named_float(cluster_selection_epsilon))
-        put(keys, values, "max_cluster_size", named_int(max_cluster_size))
+        put(keys, values, "max_cluster_size", named_opt_int(max_cluster_size))
         if metric:
             put(keys, values, "metric", metric.value().named())
+        if metric_params_keys and metric_params_values:
+            put(keys, values, "metric_params", named_dict(metric_params_keys.value(), metric_params_values.value()))
         put(keys, values, "alpha", named_float(alpha))
+        put(keys, values, "algorithm", named_text(algorithm))
+        put(keys, values, "leaf_size", named_int(leaf_size))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
         if cluster_selection_method:
             put(keys, values, "cluster_selection_method", cluster_selection_method.value().named())
         put(keys, values, "allow_single_cluster", named_bool(allow_single_cluster))
+        put(keys, values, "store_centers", named_opt_text(store_centers))
+        if copy:
+            put(keys, values, "copy", copy.value().named())
         put(keys, values, "prediction_data", named_bool(prediction_data))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
@@ -14143,6 +14178,14 @@ struct HDBSCAN(MojolearnModelFile, Movable):
     def probabilities_(self) raises -> List[Float32]:
         """Strength of each point's membership in its cluster, 0 for noise (shape [n], F32)."""
         return self.member.attribute_f32(String("probabilities_"))
+
+    def centroids_(self) raises -> List[Float32]:
+        """Each cluster's mean, weighted by probabilities_, (n_clusters, n_features) (with store_centers='centroid' or 'both') (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("centroids_"))
+
+    def medoids_(self) raises -> List[Float32]:
+        """Each cluster's medoid: its point with the smallest probability-weighted sum of euclidean distances to the cluster's points, (n_clusters, n_features) (with store_centers='medoid' or 'both') (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("medoids_"))
 
     def n_clusters_(self) raises -> Int:
         """Number of clusters found (shape scalar, I64)."""
@@ -14214,18 +14257,17 @@ struct AgglomerativeClustering(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_clusters: Optional[Int] = 2, *, metric: String = "euclidean", connectivity: Optional[String] = None, linkage: String = "ward", c: Int = 15, memory: Optional[String] = None, compute_full_tree: Optional[Value] = None, distance_threshold: Optional[Float64] = None, compute_distances: Bool = False, prediction_data: Bool = False, devices: Optional[Value] = None) raises:
+    def __init__(out self, n_clusters: Optional[Int] = 2, *, metric: String = "euclidean", memory: Optional[String] = None, connectivity: Optional[String] = None, compute_full_tree: Optional[Value] = None, linkage: String = "ward", distance_threshold: Optional[Float64] = None, compute_distances: Bool = False, prediction_data: Bool = False, devices: Optional[Value] = None) raises:
         """Hierarchical clustering by merging the closest pairs of clusters (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: compute_full_tree='auto', devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_clusters", named_opt_int(n_clusters))
         put(keys, values, "metric", named_text(metric))
-        put(keys, values, "connectivity", named_opt_text(connectivity))
-        put(keys, values, "linkage", named_text(linkage))
-        put(keys, values, "c", named_int(c))
         put(keys, values, "memory", named_opt_text(memory))
+        put(keys, values, "connectivity", named_opt_text(connectivity))
         if compute_full_tree:
             put(keys, values, "compute_full_tree", compute_full_tree.value().named())
+        put(keys, values, "linkage", named_text(linkage))
         put(keys, values, "distance_threshold", named_opt_float(distance_threshold))
         put(keys, values, "compute_distances", named_bool(compute_distances))
         put(keys, values, "prediction_data", named_bool(prediction_data))
@@ -14419,14 +14461,16 @@ struct Nystroem(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, kernel: String = "rbf", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, n_components: Int = 100, random_state: Seed = None, *, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
-        """Approximate a kernel map with the Nystroem method (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, kernel: String = "rbf", *, gamma: Optional[Float64] = None, coef0: Optional[Float64] = None, degree: Optional[Int] = None, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, n_components: Int = 100, random_state: Seed = None, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+        """Approximate a kernel map with the Nystroem method (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel_params=None, random_state=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "kernel", named_text(kernel))
         put(keys, values, "gamma", named_opt_float(gamma))
-        put(keys, values, "degree", named_int(degree))
-        put(keys, values, "coef0", named_float(coef0))
+        put(keys, values, "coef0", named_opt_float(coef0))
+        put(keys, values, "degree", named_opt_int(degree))
+        if kernel_params_keys and kernel_params_values:
+            put(keys, values, "kernel_params", named_dict(kernel_params_keys.value(), kernel_params_values.value()))
         put(keys, values, "n_components", named_int(n_components))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
@@ -14515,8 +14559,8 @@ struct RBFSampler(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, gamma: Optional[Value] = None, n_components: Int = 100, random_state: Seed = None, *, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None, rows_per_shard: Optional[Int] = None) raises:
-        """Approximate the RBF kernel with random Fourier features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gamma=1.0, random_state=0, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, *, gamma: Optional[Value] = None, n_components: Int = 100, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None, rows_per_shard: Optional[Int] = None) raises:
+        """Approximate the RBF kernel with random Fourier features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gamma=1.0, random_state=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if gamma:
@@ -14988,23 +15032,23 @@ struct KMeans(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_clusters: Int = 8, init: String = "k-means++", n_init: Int = 1, max_iter: Int = 300, tol: Float64 = 0.0001, random_state: Seed = None, init_centroids: Optional[List[Float64]] = None, init_centroids_cols: Int = 0, metric: String = "euclidean", oversampling_factor: Float64 = 2.0, *, verbose: Int = 0, copy_x: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
-        """K-means clustering (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, init_centroids=None, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, n_clusters: Int = 8, *, init: String = "k-means++", n_init: Optional[Value] = None, max_iter: Int = 300, tol: Float64 = 0.0001, verbose: Int = 0, random_state: Seed = None, copy_x: Bool = True, algorithm: String = "lloyd", metric: String = "euclidean", oversampling_factor: Float64 = 2.0, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+        """K-means clustering (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_init='auto', random_state=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_clusters", named_int(n_clusters))
         put(keys, values, "init", named_text(init))
-        put(keys, values, "n_init", named_int(n_init))
+        if n_init:
+            put(keys, values, "n_init", n_init.value().named())
         put(keys, values, "max_iter", named_int(max_iter))
         put(keys, values, "tol", named_float(tol))
+        put(keys, values, "verbose", named_int(verbose))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
-        if init_centroids:
-            put(keys, values, "init_centroids", named_array(init_centroids.value(), init_centroids_cols))
+        put(keys, values, "copy_x", named_bool(copy_x))
+        put(keys, values, "algorithm", named_text(algorithm))
         put(keys, values, "metric", named_text(metric))
         put(keys, values, "oversampling_factor", named_float(oversampling_factor))
-        put(keys, values, "verbose", named_int(verbose))
-        put(keys, values, "copy_x", named_bool(copy_x))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         if devices:
@@ -43121,23 +43165,24 @@ struct SpectralClustering(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_clusters: Int = 8, *, n_components: Optional[Int] = None, random_state: Seed = None, n_neighbors: Int = 10, n_init: Int = 10, eigen_tol: Float64 = 1e-05, affinity: String = "nearest_neighbors", assign_labels: String = "kmeans", eigen_solver: Optional[String] = None, gamma: Optional[Float64] = None, degree: Optional[Float64] = None, coef0: Optional[Float64] = None, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, n_jobs: Optional[Int] = None, verbose: Bool = False, prediction_data: Bool = False, devices: Optional[Value] = None) raises:
-        """Spectral clustering on a graph affinity (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, kernel_params=None, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, n_clusters: Int = 8, *, eigen_solver: Optional[String] = None, n_components: Optional[Int] = None, random_state: Seed = None, n_init: Int = 10, gamma: Optional[Float64] = 1.0, affinity: String = "rbf", n_neighbors: Int = 10, eigen_tol: Optional[Value] = None, assign_labels: String = "kmeans", degree: Float64 = 3.0, coef0: Float64 = 1.0, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, n_jobs: Optional[Int] = None, verbose: Bool = False, prediction_data: Bool = False, devices: Optional[Value] = None) raises:
+        """Spectral clustering on a graph affinity (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, eigen_tol='auto', kernel_params=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_clusters", named_int(n_clusters))
+        put(keys, values, "eigen_solver", named_opt_text(eigen_solver))
         put(keys, values, "n_components", named_opt_int(n_components))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
-        put(keys, values, "n_neighbors", named_int(n_neighbors))
         put(keys, values, "n_init", named_int(n_init))
-        put(keys, values, "eigen_tol", named_float(eigen_tol))
-        put(keys, values, "affinity", named_text(affinity))
-        put(keys, values, "assign_labels", named_text(assign_labels))
-        put(keys, values, "eigen_solver", named_opt_text(eigen_solver))
         put(keys, values, "gamma", named_opt_float(gamma))
-        put(keys, values, "degree", named_opt_float(degree))
-        put(keys, values, "coef0", named_opt_float(coef0))
+        put(keys, values, "affinity", named_text(affinity))
+        put(keys, values, "n_neighbors", named_int(n_neighbors))
+        if eigen_tol:
+            put(keys, values, "eigen_tol", eigen_tol.value().named())
+        put(keys, values, "assign_labels", named_text(assign_labels))
+        put(keys, values, "degree", named_float(degree))
+        put(keys, values, "coef0", named_float(coef0))
         if kernel_params_keys and kernel_params_values:
             put(keys, values, "kernel_params", named_dict(kernel_params_keys.value(), kernel_params_values.value()))
         put(keys, values, "n_jobs", named_opt_int(n_jobs))
@@ -43232,21 +43277,20 @@ struct SpectralEmbedding(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Int = 2, *, affinity: String = "nearest_neighbors", random_state: Seed = None, n_neighbors: Optional[Int] = None, gamma: Optional[Float64] = None, eigen_solver: Optional[String] = None, eigen_tol: Optional[Value] = None, n_jobs: Optional[Int] = None, verbose: Bool = False) raises:
-        """Spectral embedding for non-linear dimensionality reduction (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, eigen_tol=None; `Value.none()` is Python's None)."""
+    def __init__(out self, n_components: Int = 2, *, affinity: String = "nearest_neighbors", gamma: Optional[Float64] = None, random_state: Seed = None, eigen_solver: Optional[String] = None, eigen_tol: Optional[Value] = None, n_neighbors: Optional[Int] = None, n_jobs: Optional[Int] = None) raises:
+        """Spectral embedding for non-linear dimensionality reduction (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, eigen_tol='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_components", named_int(n_components))
         put(keys, values, "affinity", named_text(affinity))
+        put(keys, values, "gamma", named_opt_float(gamma))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
-        put(keys, values, "n_neighbors", named_opt_int(n_neighbors))
-        put(keys, values, "gamma", named_opt_float(gamma))
         put(keys, values, "eigen_solver", named_opt_text(eigen_solver))
         if eigen_tol:
             put(keys, values, "eigen_tol", eigen_tol.value().named())
+        put(keys, values, "n_neighbors", named_opt_int(n_neighbors))
         put(keys, values, "n_jobs", named_opt_int(n_jobs))
-        put(keys, values, "verbose", named_bool(verbose))
         self.member = Member(String("SpectralEmbedding"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
@@ -46545,8 +46589,8 @@ struct TSNE(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Int = 2, perplexity: Float64 = 30.0, early_exaggeration: Float64 = 12.0, learning_rate: Optional[Value] = None, max_iter: Int = 1000, init: String = "pca", random_state: Seed = None, post_exaggeration_learning_rate_factor: Float64 = 1.0, *, verbose: Int = 0, n_jobs: Optional[Int] = None, device: Optional[String] = None, numeric_mode: Optional[String] = None) raises:
-        """t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: learning_rate='auto', random_state=0; `Value.none()` is Python's None)."""
+    def __init__(out self, n_components: Int = 2, *, perplexity: Float64 = 30.0, early_exaggeration: Float64 = 12.0, learning_rate: Optional[Value] = None, max_iter: Int = 1000, n_iter_without_progress: Int = 300, min_grad_norm: Float64 = 1e-07, metric: String = "euclidean", metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, init: String = "pca", verbose: Int = 0, random_state: Seed = None, method: String = "barnes_hut", angle: Float64 = 0.5, n_jobs: Optional[Int] = None, post_exaggeration_learning_rate_factor: Float64 = 1.0, device: Optional[String] = None, numeric_mode: Optional[String] = None) raises:
+        """t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: learning_rate='auto', metric_params=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_components", named_int(n_components))
@@ -46555,12 +46599,19 @@ struct TSNE(MojolearnModel, Movable):
         if learning_rate:
             put(keys, values, "learning_rate", learning_rate.value().named())
         put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "n_iter_without_progress", named_int(n_iter_without_progress))
+        put(keys, values, "min_grad_norm", named_float(min_grad_norm))
+        put(keys, values, "metric", named_text(metric))
+        if metric_params_keys and metric_params_values:
+            put(keys, values, "metric_params", named_dict(metric_params_keys.value(), metric_params_values.value()))
         put(keys, values, "init", named_text(init))
+        put(keys, values, "verbose", named_int(verbose))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
-        put(keys, values, "post_exaggeration_learning_rate_factor", named_float(post_exaggeration_learning_rate_factor))
-        put(keys, values, "verbose", named_int(verbose))
+        put(keys, values, "method", named_text(method))
+        put(keys, values, "angle", named_float(angle))
         put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        put(keys, values, "post_exaggeration_learning_rate_factor", named_float(post_exaggeration_learning_rate_factor))
         put(keys, values, "device", named_opt_text(device))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         self.member = Member(String("TSNE"), keys^, values^)
@@ -46579,6 +46630,15 @@ struct TSNE(MojolearnModel, Movable):
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,c]."""
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+
+    def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
+        """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if input_features:
+            keys.append(String("input_features"))
+            values.append(named_texts(input_features.value()))
+        return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
 
     def embedding_(self) raises -> List[Float32]:
         """The embedding of the training rows (shape [n,c], F32)."""
@@ -48079,6 +48139,10 @@ struct FastICA(MojolearnModel, Movable):
         """Per-feature mean (whitening only) (shape [d], F32)."""
         return self.member.attribute_f32(String("mean_"))
 
+    def _unmixing(self) raises -> List[Float32]:
+        """The unmixing matrix W of the fit, (n_components, n_components): components_ is W @ whitening_ when whitening (shape [c,c], F32)."""
+        return self.member.attribute_f32(String("_unmixing"))
+
     def n_iter_(self) raises -> Int:
         """Number of iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
@@ -48357,6 +48421,10 @@ struct MiniBatchDictionaryLearning(MojolearnModel, Movable):
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`partial_fit`: X -> self. Update the dictionary with one mini-batch step over the rows of X, in order, as scikit-learn's partial_fit does: the first call starts the dictionary as fit does; each call continues from the inner statistics the last fit or partial_fit left, and n_steps_ grows by one. X has the fitted number of features. Returns self."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,c]."""
@@ -48748,6 +48816,10 @@ struct MinCovDet(MojolearnModel, Movable):
         """The rows of the support (a mask: True in, False out) (shape [n], BOOL)."""
         return self.member.attribute_as_f64(String("support_"))
 
+    def _raw_dist(self) raises -> List[Float32]:
+        """Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_) (shape [n], F32)."""
+        return self.member.attribute_f32(String("_raw_dist"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -48860,6 +48932,10 @@ struct EllipticEnvelope(MojolearnModel, Movable):
     def support_(self) raises -> List[Float64]:
         """The rows of the support (a mask: True in, False out) (shape [n], BOOL)."""
         return self.member.attribute_as_f64(String("support_"))
+
+    def _raw_dist(self) raises -> List[Float32]:
+        """Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_) (shape [n], F32)."""
+        return self.member.attribute_f32(String("_raw_dist"))
 
     def offset_(self) raises -> Float64:
         """Threshold of the decision function (shape scalar, F64)."""
@@ -51345,6 +51421,10 @@ struct KernelPCA(MojolearnModel, Movable):
     def X_transformed_fit_(self) raises -> List[Float32]:
         """The transformed training rows the pre-image map was fitted on (only with fit_inverse_transform=True) (shape [n,c], F32)."""
         return self.member.attribute_f32(String("X_transformed_fit_"))
+
+    def gamma_(self) raises -> Float64:
+        """The kernel coefficient the fit used: gamma, or 1 / n_features_in_ when gamma is None, rounded to float32 as the kernels read it (shape scalar, F64)."""
+        return self.member.attribute_float(String("gamma_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""

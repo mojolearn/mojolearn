@@ -13,6 +13,7 @@
 \item ledoit_wolf_shrinkage(X, assume_centered = FALSE, block_size = 1000, ...): The Ledoit-Wolf shrinkage coefficient of X.
 \item oas(X, ..., assume_centered = FALSE): The Oracle Approximating Shrinkage covariance of X and its shrinkage coefficient.
 \item log_likelihood(emp_cov, precision, ...): The Gaussian log-likelihood of an empirical covariance under a precision matrix.
+\item fast_mcd(X, support_fraction = NULL, cov_computation_method = NULL, random_state = NULL, device = NULL, ...): The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
 }}
 \value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{

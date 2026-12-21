@@ -7,16 +7,16 @@ classdef KMeans < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_clusters: Number of clusters (int, default 8).
-%     init: How the starting centers are chosen (str|array, default "k-means++").
-%     n_init: Number of restarts (int, default 1).
+%     init: How the starting centers are chosen: 'k-means++' (seeded k-means++, or k-means|| when oversampling_factor is positive), 'random', or an array of shape (n_clusters, n_features) holding the starting centers, as scikit-learn takes them. A callable is Python code the library cannot run and is refused (str|array, default "k-means++").
+%     n_init: Number of restarts from different starting centers; the run with the lowest inertia is kept. 'auto' (the default, as scikit-learn's) is 10 restarts with init='random' and 1 with init='k-means++' or an array (int|str, default "auto").
 %     max_iter: Maximum number of iterations per restart (int, default 300).
 %     tol: Stop when the centers move less than this between iterations (float, default 0.0001).
-%     random_state: Seed for the starting centers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
-%     init_centroids: Starting centers for `init='array'` (array|None, default null).
+%     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
+%     random_state: Seed for the starting centers. None (the default) is the fixed seed 0, so an unseeded fit gives the same clusters on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
+%     copy_x: Accepted for scikit-learn compatibility; ignored (bool, default true).
+%     algorithm: 'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result (str, default "lloyd").
 %     metric: 'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances (str, default "euclidean").
 %     oversampling_factor: Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling (float, default 2.0).
-%     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
-%     copy_x: Accepted for scikit-learn compatibility; ignored (bool, default true).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).

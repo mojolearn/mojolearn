@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 738100804776405596,
+ "schema_hash": 890713849076604068,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -3714,6 +3714,1666 @@
    ]
   },
   {
+   "path": "cluster.k_means",
+   "module": "cluster",
+   "name": "k_means",
+   "shape": [
+    1,
+    true,
+    [
+     "int"
+    ],
+    [
+     "bool",
+     "float",
+     "int",
+     "str"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "sample_weight",
+     "send": "keyword",
+     "rank": 1,
+     "data": [
+      11.0,
+      12.0,
+      13.0
+     ],
+     "offset": 10,
+     "optional": true,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "n_clusters",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    },
+    {
+     "name": "max_iter",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    },
+    {
+     "name": "tol",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    },
+    {
+     "name": "copy_x",
+     "kind": "bool",
+     "value": false,
+     "required": false
+    },
+    {
+     "name": "algorithm",
+     "kind": "str",
+     "value": "elkan",
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "centroid",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "label",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "inertia",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "best_n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.k_means",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "array sample_weight",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=36"
+     ]
+    ],
+    [
+     "value n_clusters",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value max_iter",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value tol",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value copy_x",
+     [
+      "kind=BOOL",
+      "number=0"
+     ]
+    ],
+    [
+     "value algorithm",
+     [
+      "kind=TEXT",
+      "text=elkan"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.dbscan",
+   "module": "cluster",
+   "name": "dbscan",
+   "shape": [
+    1,
+    true,
+    [],
+    [
+     "float",
+     "int",
+     "str"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "sample_weight",
+     "send": "keyword",
+     "rank": 1,
+     "data": [
+      11.0,
+      12.0,
+      13.0
+     ],
+     "offset": 10,
+     "optional": true,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "eps",
+     "kind": "float",
+     "value": 0.25,
+     "required": false
+    },
+    {
+     "name": "min_samples",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    },
+    {
+     "name": "metric",
+     "kind": "str",
+     "value": "euclidean",
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "core_sample_indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.dbscan",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "array sample_weight",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=36"
+     ]
+    ],
+    [
+     "value eps",
+     [
+      "kind=FLOAT",
+      "number=0.25"
+     ]
+    ],
+    [
+     "value min_samples",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value metric",
+     [
+      "kind=TEXT",
+      "text=euclidean"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.affinity_propagation",
+   "module": "cluster",
+   "name": "affinity_propagation",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "bool",
+     "float",
+     "int"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "S",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "convergence_iter",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    },
+    {
+     "name": "damping",
+     "kind": "float",
+     "value": 0.25,
+     "required": false
+    },
+    {
+     "name": "copy",
+     "kind": "bool",
+     "value": false,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "cluster_centers_indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.affinity_propagation",
+     []
+    ],
+    [
+     "array S",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "value convergence_iter",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value damping",
+     [
+      "kind=FLOAT",
+      "number=0.25"
+     ]
+    ],
+    [
+     "value copy",
+     [
+      "kind=BOOL",
+      "number=0"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.mean_shift",
+   "module": "cluster",
+   "name": "mean_shift",
+   "shape": [
+    1,
+    true,
+    [],
+    [
+     "bool",
+     "float",
+     "int"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "seeds",
+     "send": "keyword",
+     "rank": 2,
+     "data": [
+      [
+       11.0,
+       12.0
+      ],
+      [
+       13.0,
+       14.0
+      ]
+     ],
+     "offset": 10,
+     "optional": true,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "bandwidth",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    },
+    {
+     "name": "bin_seeding",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    },
+    {
+     "name": "min_bin_freq",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "cluster_centers",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.mean_shift",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "array seeds",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=50"
+     ]
+    ],
+    [
+     "value bandwidth",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value bin_seeding",
+     [
+      "kind=BOOL",
+      "number=1"
+     ]
+    ],
+    [
+     "value min_bin_freq",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.spectral_clustering",
+   "module": "cluster",
+   "name": "spectral_clustering",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "bool",
+     "int",
+     "str"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "affinity",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "n_clusters",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    },
+    {
+     "name": "eigen_solver",
+     "kind": "str",
+     "value": "a",
+     "required": false
+    },
+    {
+     "name": "verbose",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.spectral_clustering",
+     []
+    ],
+    [
+     "array affinity",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "value n_clusters",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value eigen_solver",
+     [
+      "kind=TEXT",
+      "text=a"
+     ]
+    ],
+    [
+     "value verbose",
+     [
+      "kind=BOOL",
+      "number=1"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.compute_optics_graph",
+   "module": "cluster",
+   "name": "compute_optics_graph",
+   "shape": [
+    1,
+    false,
+    [
+     "float",
+     "float",
+     "float",
+     "int",
+     "str",
+     "str"
+    ],
+    [
+     "int"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "min_samples",
+     "kind": "float",
+     "value": 0.5,
+     "required": true
+    },
+    {
+     "name": "max_eps",
+     "kind": "float",
+     "value": 0.5,
+     "required": true
+    },
+    {
+     "name": "metric",
+     "kind": "str",
+     "value": "minkowski",
+     "required": true
+    },
+    {
+     "name": "p",
+     "kind": "float",
+     "value": 0.5,
+     "required": true
+    },
+    {
+     "name": "algorithm",
+     "kind": "str",
+     "value": "auto",
+     "required": true
+    },
+    {
+     "name": "leaf_size",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    },
+    {
+     "name": "n_jobs",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "ordering_",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "core_distances_",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "reachability_",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "predecessor_",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.compute_optics_graph",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "value min_samples",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value max_eps",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value metric",
+     [
+      "kind=TEXT",
+      "text=minkowski"
+     ]
+    ],
+    [
+     "value p",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value algorithm",
+     [
+      "kind=TEXT",
+      "text=auto"
+     ]
+    ],
+    [
+     "value leaf_size",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value n_jobs",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.ward_tree",
+   "module": "cluster",
+   "name": "ward_tree",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "bool",
+     "int"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "n_clusters",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    },
+    {
+     "name": "return_distance",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "children",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_connected_components",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_leaves",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "parents",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "distances",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.ward_tree",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "value n_clusters",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value return_distance",
+     [
+      "kind=BOOL",
+      "number=1"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.linkage_tree",
+   "module": "cluster",
+   "name": "linkage_tree",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "bool",
+     "int",
+     "str"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "n_clusters",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    },
+    {
+     "name": "linkage",
+     "kind": "str",
+     "value": "average",
+     "required": false
+    },
+    {
+     "name": "return_distance",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "children",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_connected_components",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_leaves",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "parents",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "distances",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.linkage_tree",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "value n_clusters",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value linkage",
+     [
+      "kind=TEXT",
+      "text=average"
+     ]
+    ],
+    [
+     "value return_distance",
+     [
+      "kind=BOOL",
+      "number=1"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.kmeans_plusplus",
+   "module": "cluster",
+   "name": "kmeans_plusplus",
+   "shape": [
+    1,
+    true,
+    [
+     "int"
+    ],
+    [
+     "int"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "sample_weight",
+     "send": "keyword",
+     "rank": 1,
+     "data": [
+      11.0,
+      12.0,
+      13.0
+     ],
+     "offset": 10,
+     "optional": true,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "n_clusters",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    },
+    {
+     "name": "n_local_trials",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "centers",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.kmeans_plusplus",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "array sample_weight",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=36"
+     ]
+    ],
+    [
+     "value n_clusters",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value n_local_trials",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.estimate_bandwidth",
+   "module": "cluster",
+   "name": "estimate_bandwidth",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "float",
+     "int"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "quantile",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    },
+    {
+     "name": "n_samples",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "bandwidth",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.estimate_bandwidth",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "value quantile",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value n_samples",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.get_bin_seeds",
+   "module": "cluster",
+   "name": "get_bin_seeds",
+   "shape": [
+    1,
+    false,
+    [
+     "float"
+    ],
+    [
+     "int"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "bin_size",
+     "kind": "float",
+     "value": 0.5,
+     "required": true
+    },
+    {
+     "name": "min_bin_freq",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "bin_seeds",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.get_bin_seeds",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "value bin_size",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value min_bin_freq",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.cluster_optics_dbscan",
+   "module": "cluster",
+   "name": "cluster_optics_dbscan",
+   "shape": [
+    3,
+    false,
+    [
+     "float"
+    ],
+    [],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "reachability",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "core_distances",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      11.0,
+      12.0,
+      13.0
+     ],
+     "offset": 10,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "ordering",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      21.0,
+      22.0,
+      23.0
+     ],
+     "offset": 20,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "eps",
+     "kind": "float",
+     "value": 0.5,
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.cluster_optics_dbscan",
+     []
+    ],
+    [
+     "array reachability",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ],
+    [
+     "array core_distances",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=36"
+     ]
+    ],
+    [
+     "array ordering",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=66"
+     ]
+    ],
+    [
+     "value eps",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cluster.cluster_optics_xi",
+   "module": "cluster",
+   "name": "cluster_optics_xi",
+   "shape": [
+    3,
+    false,
+    [
+     "float"
+    ],
+    [
+     "bool",
+     "float"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "reachability",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "predecessor",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      11.0,
+      12.0,
+      13.0
+     ],
+     "offset": 10,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "ordering",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      21.0,
+      22.0,
+      23.0
+     ],
+     "offset": 20,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "min_samples",
+     "kind": "float",
+     "value": 0.5,
+     "required": true
+    },
+    {
+     "name": "min_cluster_size",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    },
+    {
+     "name": "predecessor_correction",
+     "kind": "bool",
+     "value": false,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "clusters",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.cluster_optics_xi",
+     []
+    ],
+    [
+     "array reachability",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ],
+    [
+     "array predecessor",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=36"
+     ]
+    ],
+    [
+     "array ordering",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=66"
+     ]
+    ],
+    [
+     "value min_samples",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value min_cluster_size",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value predecessor_correction",
+     [
+      "kind=BOOL",
+      "number=0"
+     ]
+    ]
+   ]
+  },
+  {
    "path": "conformal.split_conformal_interval",
    "module": "conformal",
    "name": "split_conformal_interval",
@@ -4682,6 +6342,103 @@
    ]
   },
   {
+   "path": "covariance.fast_mcd",
+   "module": "covariance",
+   "name": "fast_mcd",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "float"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "support_fraction",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "location",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "covariance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "support",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dist",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function covariance.fast_mcd",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "value support_fraction",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ]
+   ]
+  },
+  {
    "path": "cross_vendor.ordered_fold",
    "module": "cross_vendor",
    "name": "ordered_fold",
@@ -4888,8 +6645,8 @@
    ]
   },
   {
-   "path": "randomized_svd",
-   "module": "",
+   "path": "decomposition.randomized_svd",
+   "module": "decomposition",
    "name": "randomized_svd",
    "shape": [
     1,
@@ -4979,7 +6736,7 @@
    ],
    "expect": [
     [
-     "function randomized_svd",
+     "function decomposition.randomized_svd",
      []
     ],
     [
@@ -5021,8 +6778,8 @@
    ]
   },
   {
-   "path": "sparse_encode",
-   "module": "",
+   "path": "decomposition.sparse_encode",
+   "module": "decomposition",
    "name": "sparse_encode",
    "shape": [
     2,
@@ -5133,7 +6890,7 @@
    ],
    "expect": [
     [
-     "function sparse_encode",
+     "function decomposition.sparse_encode",
      []
     ],
     [
@@ -5186,6 +6943,351 @@
      [
       "kind=BOOL",
       "number=0"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "decomposition.dict_learning",
+   "module": "decomposition",
+   "name": "dict_learning",
+   "shape": [
+    1,
+    true,
+    [
+     "float",
+     "int"
+    ],
+    [
+     "bool",
+     "float",
+     "int",
+     "str"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "dict_init",
+     "send": "keyword",
+     "rank": 2,
+     "data": [
+      [
+       11.0,
+       12.0
+      ],
+      [
+       13.0,
+       14.0
+      ]
+     ],
+     "offset": 10,
+     "optional": true,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "n_components",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    },
+    {
+     "name": "alpha",
+     "kind": "float",
+     "value": 0.5,
+     "required": true
+    },
+    {
+     "name": "max_iter",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    },
+    {
+     "name": "tol",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    },
+    {
+     "name": "method",
+     "kind": "str",
+     "value": "cd",
+     "required": false
+    },
+    {
+     "name": "verbose",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "code",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dictionary",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "errors",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function decomposition.dict_learning",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "array dict_init",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=50"
+     ]
+    ],
+    [
+     "value n_components",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value alpha",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value max_iter",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value tol",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value method",
+     [
+      "kind=TEXT",
+      "text=cd"
+     ]
+    ],
+    [
+     "value verbose",
+     [
+      "kind=BOOL",
+      "number=1"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "decomposition.dict_learning_online",
+   "module": "decomposition",
+   "name": "dict_learning_online",
+   "shape": [
+    1,
+    true,
+    [],
+    [
+     "bool",
+     "float",
+     "int",
+     "str"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "dict_init",
+     "send": "keyword",
+     "rank": 2,
+     "data": [
+      [
+       11.0,
+       12.0
+      ],
+      [
+       13.0,
+       14.0
+      ]
+     ],
+     "offset": 10,
+     "optional": true,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "n_components",
+     "kind": "int",
+     "value": 3,
+     "required": false
+    },
+    {
+     "name": "alpha",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    },
+    {
+     "name": "return_code",
+     "kind": "bool",
+     "value": false,
+     "required": false
+    },
+    {
+     "name": "method",
+     "kind": "str",
+     "value": "cd",
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "code",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dictionary",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function decomposition.dict_learning_online",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "array dict_init",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=50"
+     ]
+    ],
+    [
+     "value n_components",
+     [
+      "kind=INT",
+      "integer=3"
+     ]
+    ],
+    [
+     "value alpha",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value return_code",
+     [
+      "kind=BOOL",
+      "number=0"
+     ]
+    ],
+    [
+     "value method",
+     [
+      "kind=TEXT",
+      "text=cd"
      ]
     ]
    ]
@@ -5635,1809 +7737,6 @@
      [
       "kind=BOOL",
       "number=1"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "fft.fftfreq",
-   "module": "fft",
-   "name": "fftfreq",
-   "shape": [
-    0,
-    false,
-    [
-     "int"
-    ],
-    [
-     "float"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [],
-   "values": [
-    {
-     "name": "n",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "d",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "result",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function fft.fftfreq",
-     []
-    ],
-    [
-     "value n",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value d",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "standard_bins",
-   "module": "",
-   "name": "standard_bins",
-   "shape": [
-    0,
-    true,
-    [],
-    [
-     "bool",
-     "float",
-     "int",
-     "str"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "pos",
-     "send": "keyword",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": true,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "dim",
-     "kind": "int",
-     "value": 3,
-     "required": false
-    },
-    {
-     "name": "latlon",
-     "kind": "bool",
-     "value": true,
-     "required": false
-    },
-    {
-     "name": "mesh_type",
-     "kind": "str",
-     "value": "a",
-     "required": false
-    },
-    {
-     "name": "max_dist",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "edges",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function standard_bins",
-     []
-    ],
-    [
-     "array pos",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "value dim",
-     [
-      "kind=INT",
-      "integer=3"
-     ]
-    ],
-    [
-     "value latlon",
-     [
-      "kind=BOOL",
-      "number=1"
-     ]
-    ],
-    [
-     "value mesh_type",
-     [
-      "kind=TEXT",
-      "text=a"
-     ]
-    ],
-    [
-     "value max_dist",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "connected_components",
-   "module": "",
-   "name": "connected_components",
-   "shape": [
-    1,
-    false,
-    [],
-    [
-     "str"
-    ],
-    false,
-    false,
-    true,
-    true,
-    true
-   ],
-   "arrays": [
-    {
-     "name": "A",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "connection",
-     "kind": "str",
-     "value": "strong",
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "n_components",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "labels",
-     "kind": "array",
-     "dtype": "I32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function connected_components",
-     []
-    ],
-    [
-     "array A",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "value connection",
-     [
-      "kind=TEXT",
-      "text=strong"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "tanimoto_similarity",
-   "module": "",
-   "name": "tanimoto_similarity",
-   "shape": [
-    1,
-    true,
-    [],
-    [],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "X",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "Y",
-     "send": "keyword",
-     "rank": 2,
-     "data": [
-      [
-       11.0,
-       12.0
-      ],
-      [
-       13.0,
-       14.0
-      ]
-     ],
-     "offset": 10,
-     "optional": true,
-     "inplace": false
-    }
-   ],
-   "values": [],
-   "outputs": [
-    {
-     "name": "similarity",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 2,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function tanimoto_similarity",
-     []
-    ],
-    [
-     "array X",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "array Y",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=50"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "fingerprint_distances",
-   "module": "",
-   "name": "fingerprint_distances",
-   "shape": [
-    1,
-    true,
-    [],
-    [
-     "str"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "X",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "Y",
-     "send": "keyword",
-     "rank": 2,
-     "data": [
-      [
-       11.0,
-       12.0
-      ],
-      [
-       13.0,
-       14.0
-      ]
-     ],
-     "offset": 10,
-     "optional": true,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "metric",
-     "kind": "str",
-     "value": "jaccard",
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "distances",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 2,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function fingerprint_distances",
-     []
-    ],
-    [
-     "array X",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "array Y",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=50"
-     ]
-    ],
-    [
-     "value metric",
-     [
-      "kind=TEXT",
-      "text=jaccard"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "spatial_neighbors",
-   "module": "",
-   "name": "spatial_neighbors",
-   "shape": [
-    1,
-    false,
-    [],
-    [
-     "bool",
-     "float",
-     "int",
-     "str"
-    ],
-    false,
-    false,
-    true,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "coords",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "coord_type",
-     "kind": "str",
-     "value": "generic",
-     "required": false
-    },
-    {
-     "name": "n_neighs",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    },
-    {
-     "name": "delaunay",
-     "kind": "bool",
-     "value": true,
-     "required": false
-    },
-    {
-     "name": "percentile",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "connectivities",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 2,
-     "sparse": true
-    },
-    {
-     "name": "distances",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 2,
-     "sparse": true
-    }
-   ],
-   "expect": [
-    [
-     "function spatial_neighbors",
-     []
-    ],
-    [
-     "array coords",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "value coord_type",
-     [
-      "kind=TEXT",
-      "text=generic"
-     ]
-    ],
-    [
-     "value n_neighs",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value delaunay",
-     [
-      "kind=BOOL",
-      "number=1"
-     ]
-    ],
-    [
-     "value percentile",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "ripley",
-   "module": "",
-   "name": "ripley",
-   "shape": [
-    2,
-    true,
-    [],
-    [
-     "float",
-     "int",
-     "str"
-    ],
-    false,
-    false,
-    true,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "coords",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "clusters",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      11.0,
-      12.0,
-      13.0
-     ],
-     "offset": 10,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "support",
-     "send": "keyword",
-     "rank": 1,
-     "data": [
-      21.0,
-      22.0,
-      23.0
-     ],
-     "offset": 20,
-     "optional": true,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "n_neigh",
-     "kind": "int",
-     "value": 3,
-     "required": false
-    },
-    {
-     "name": "max_dist",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    },
-    {
-     "name": "edge_correction",
-     "kind": "str",
-     "value": "none",
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "F_stat",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "G_stat",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "L_stat",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "K_stat",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "sims_stat",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "bins",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "pvalues",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "clusters",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "area",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function ripley",
-     []
-    ],
-    [
-     "array coords",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "array clusters",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=36"
-     ]
-    ],
-    [
-     "array support",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=66"
-     ]
-    ],
-    [
-     "value n_neigh",
-     [
-      "kind=INT",
-      "integer=3"
-     ]
-    ],
-    [
-     "value max_dist",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value edge_correction",
-     [
-      "kind=TEXT",
-      "text=none"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "nhood_enrichment",
-   "module": "",
-   "name": "nhood_enrichment",
-   "shape": [
-    2,
-    true,
-    [],
-    [
-     "bool",
-     "int",
-     "str"
-    ],
-    false,
-    false,
-    true,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "clusters",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      1.0,
-      2.0,
-      3.0
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "connectivities",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       11.0,
-       12.0
-      ],
-      [
-       13.0,
-       14.0
-      ]
-     ],
-     "offset": 10,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "libraries",
-     "send": "keyword",
-     "rank": 1,
-     "data": [
-      21.0,
-      22.0,
-      23.0
-     ],
-     "offset": 20,
-     "optional": true,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "n_perms",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    },
-    {
-     "name": "numba_parallel",
-     "kind": "bool",
-     "value": true,
-     "required": false
-    },
-    {
-     "name": "backend",
-     "kind": "str",
-     "value": "a",
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "zscore",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "count",
-     "kind": "data",
-     "dtype": "I32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function nhood_enrichment",
-     []
-    ],
-    [
-     "array clusters",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=6"
-     ]
-    ],
-    [
-     "array connectivities",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=50"
-     ]
-    ],
-    [
-     "array libraries",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=66"
-     ]
-    ],
-    [
-     "value n_perms",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value numba_parallel",
-     [
-      "kind=BOOL",
-      "number=1"
-     ]
-    ],
-    [
-     "value backend",
-     [
-      "kind=TEXT",
-      "text=a"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "co_occurrence",
-   "module": "",
-   "name": "co_occurrence",
-   "shape": [
-    2,
-    false,
-    [],
-    [
-     "bool",
-     "int",
-     "str"
-    ],
-    false,
-    false,
-    true,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "coords",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "clusters",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      11.0,
-      12.0,
-      13.0
-     ],
-     "offset": 10,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "n_splits",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    },
-    {
-     "name": "backend",
-     "kind": "str",
-     "value": "a",
-     "required": false
-    },
-    {
-     "name": "show_progress_bar",
-     "kind": "bool",
-     "value": false,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "occ",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "interval",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function co_occurrence",
-     []
-    ],
-    [
-     "array coords",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "array clusters",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=36"
-     ]
-    ],
-    [
-     "value n_splits",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value backend",
-     [
-      "kind=TEXT",
-      "text=a"
-     ]
-    ],
-    [
-     "value show_progress_bar",
-     [
-      "kind=BOOL",
-      "number=0"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "image.map_coordinates",
-   "module": "image",
-   "name": "map_coordinates",
-   "shape": [
-    2,
-    false,
-    [],
-    [
-     "bool",
-     "float",
-     "int"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "input",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      1.0,
-      2.0,
-      3.0
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "coordinates",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      11.0,
-      12.0,
-      13.0
-     ],
-     "offset": 10,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "order",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    },
-    {
-     "name": "cval",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    },
-    {
-     "name": "prefilter",
-     "kind": "bool",
-     "value": false,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "out",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function image.map_coordinates",
-     []
-    ],
-    [
-     "array input",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=6"
-     ]
-    ],
-    [
-     "array coordinates",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=36"
-     ]
-    ],
-    [
-     "value order",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value cval",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value prefilter",
-     [
-      "kind=BOOL",
-      "number=0"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "image.spline_filter",
-   "module": "image",
-   "name": "spline_filter",
-   "shape": [
-    1,
-    false,
-    [],
-    [
-     "int"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "input",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      1.0,
-      2.0,
-      3.0
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "order",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "out",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function image.spline_filter",
-     []
-    ],
-    [
-     "array input",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=6"
-     ]
-    ],
-    [
-     "value order",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "linalg.profile",
-   "module": "linalg",
-   "name": "profile",
-   "shape": [
-    0,
-    false,
-    [],
-    [],
-    false,
-    false,
-    true,
-    true,
-    false
-   ],
-   "arrays": [],
-   "values": [],
-   "outputs": [
-    {
-     "name": "profile",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "profile_version",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "numeric_mode",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "identity_claimed",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "dtype",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "ops",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "contract",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "kernel",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "oracle",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "certified_shapes",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "certified_vendors",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "certification_source",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "binary",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "identity_required",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "qualification",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "experiment_source",
-     "kind": "data",
-     "dtype": "TEXT",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function linalg.profile",
-     []
-    ]
-   ]
-  },
-  {
-   "path": "linalg.dequantize_int15",
-   "module": "linalg",
-   "name": "dequantize_int15",
-   "shape": [
-    3,
-    false,
-    [],
-    [],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "hi",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "lo",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       11.0,
-       12.0
-      ],
-      [
-       13.0,
-       14.0
-      ]
-     ],
-     "offset": 10,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "exponents",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      21.0,
-      22.0,
-      23.0
-     ],
-     "offset": 20,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [],
-   "outputs": [
-    {
-     "name": "values",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 2,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function linalg.dequantize_int15",
-     []
-    ],
-    [
-     "array hi",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "array lo",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=50"
-     ]
-    ],
-    [
-     "array exponents",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=66"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "linalg.svd",
-   "module": "linalg",
-   "name": "svd",
-   "shape": [
-    1,
-    false,
-    [],
-    [
-     "bool"
-    ],
-    false,
-    false,
-    true,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "a",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "full_matrices",
-     "kind": "bool",
-     "value": false,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "U",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "S",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "Vh",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function linalg.svd",
-     []
-    ],
-    [
-     "array a",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "value full_matrices",
-     [
-      "kind=BOOL",
-      "number=0"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "linalg.expm_multiply",
-   "module": "linalg",
-   "name": "expm_multiply",
-   "shape": [
-    2,
-    true,
-    [],
-    [
-     "bool",
-     "float",
-     "int"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "A",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      1.0,
-      2.0,
-      3.0
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "B",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      11.0,
-      12.0,
-      13.0
-     ],
-     "offset": 10,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "u",
-     "send": "keyword",
-     "rank": 1,
-     "data": [
-      21.0,
-      22.0,
-      23.0
-     ],
-     "offset": 20,
-     "optional": true,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "start",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    },
-    {
-     "name": "num",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    },
-    {
-     "name": "endpoint",
-     "kind": "bool",
-     "value": true,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "values",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function linalg.expm_multiply",
-     []
-    ],
-    [
-     "array A",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=6"
-     ]
-    ],
-    [
-     "array B",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=36"
-     ]
-    ],
-    [
-     "array u",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=66"
-     ]
-    ],
-    [
-     "value start",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value num",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value endpoint",
-     [
-      "kind=BOOL",
-      "number=1"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "models.tokenizer.pretokenize",
-   "module": "models.tokenizer",
-   "name": "pretokenize",
-   "shape": [
-    1,
-    false,
-    [
-     "str"
-    ],
-    [],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "data",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      1.0,
-      2.0,
-      3.0
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "pattern",
-     "kind": "str",
-     "value": "gpt2",
-     "required": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "offsets",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function models.tokenizer.pretokenize",
-     []
-    ],
-    [
-     "array data",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=6"
-     ]
-    ],
-    [
-     "value pattern",
-     [
-      "kind=TEXT",
-      "text=gpt2"
      ]
     ]
    ]
@@ -11448,6 +11747,412 @@
    ]
   },
   {
+   "path": "cluster.k_means",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "sample_weight",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "centroid",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "label",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "inertia",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "best_n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.dbscan",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "sample_weight",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "core_sample_indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.affinity_propagation",
+   "arrays": [
+    {
+     "name": "S",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "cluster_centers_indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.mean_shift",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "seeds",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "cluster_centers",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.spectral_clustering",
+   "arrays": [
+    {
+     "name": "affinity",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.compute_optics_graph",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "ordering_",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "core_distances_",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "reachability_",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "predecessor_",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.ward_tree",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "children",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_connected_components",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_leaves",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "parents",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "distances",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.linkage_tree",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "children",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_connected_components",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_leaves",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "parents",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "distances",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.kmeans_plusplus",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "sample_weight",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "centers",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.estimate_bandwidth",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "bandwidth",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.get_bin_seeds",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "bin_seeds",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.cluster_optics_dbscan",
+   "arrays": [
+    {
+     "name": "reachability",
+     "optional": false
+    },
+    {
+     "name": "core_distances",
+     "optional": false
+    },
+    {
+     "name": "ordering",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.cluster_optics_xi",
+   "arrays": [
+    {
+     "name": "reachability",
+     "optional": false
+    },
+    {
+     "name": "predecessor",
+     "optional": false
+    },
+    {
+     "name": "ordering",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "labels",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "clusters",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "conformal.split_conformal_interval",
    "arrays": [
     {
@@ -11824,6 +12529,45 @@
    ]
   },
   {
+   "path": "covariance.fast_mcd",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "location",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "covariance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "support",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dist",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "cross_vendor.ordered_fold",
    "arrays": [
     {
@@ -11982,7 +12726,7 @@
    ]
   },
   {
-   "path": "randomized_svd",
+   "path": "decomposition.randomized_svd",
    "arrays": [
     {
      "name": "M",
@@ -12014,7 +12758,7 @@
    ]
   },
   {
-   "path": "sparse_encode",
+   "path": "decomposition.sparse_encode",
    "arrays": [
     {
      "name": "init",
@@ -12035,6 +12779,172 @@
      "kind": "array",
      "dtype": "F32",
      "rank": 2,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "decomposition.dict_learning",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "dict_init",
+     "optional": true
+    },
+    {
+     "name": "code_init",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "code",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dictionary",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "errors",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "decomposition.dict_learning_online",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "dict_init",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "code",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dictionary",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "decomposition.non_negative_factorization",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "W",
+     "optional": true
+    },
+    {
+     "name": "H",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "W",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "H",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "decomposition.fastica",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "w_init",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "K",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "W",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "S",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "X_mean",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
      "sparse": false
     }
    ]
@@ -13742,6 +14652,67 @@
      "name": "score",
      "kind": "scalar",
      "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "manifold.locally_linear_embedding",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "Y",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "squared_error",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "manifold.smacof",
+   "arrays": [
+    {
+     "name": "dissimilarities",
+     "optional": false
+    },
+    {
+     "name": "init",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "stress",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }

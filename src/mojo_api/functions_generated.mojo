@@ -169,6 +169,32 @@ comptime FN_CHEM_BUTINA_CLUSTERING = "chem.butina_clustering"
 #: chem.butina_clustering's offsets is the core's sizes of a cut output: not offered (the core leaves it out).
 #: MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
 comptime FN_CHEM_MAXMIN_PICK = "chem.maxmin_pick"
+#: K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run.
+comptime FN_CLUSTER_K_MEANS = "cluster.k_means"
+#: DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors.
+comptime FN_CLUSTER_DBSCAN = "cluster.dbscan"
+#: Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True.
+comptime FN_CLUSTER_AFFINITY_PROPAGATION = "cluster.affinity_propagation"
+#: Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row.
+comptime FN_CLUSTER_MEAN_SHIFT = "cluster.mean_shift"
+#: Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0.
+comptime FN_CLUSTER_SPECTRAL_CLUSTERING = "cluster.spectral_clustering"
+#: The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors.
+comptime FN_CLUSTER_COMPUTE_OPTICS_GRAPH = "cluster.compute_optics_graph"
+#: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+comptime FN_CLUSTER_WARD_TREE = "cluster.ward_tree"
+#: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+comptime FN_CLUSTER_LINKAGE_TREE = "cluster.linkage_tree"
+#: The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+comptime FN_CLUSTER_KMEANS_PLUSPLUS = "cluster.kmeans_plusplus"
+#: The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted).
+comptime FN_CLUSTER_ESTIMATE_BANDWIDTH = "cluster.estimate_bandwidth"
+#: MeanShift's bin seeding (scikit-learn's get_bin_seeds): the rows rounded to a grid of step bin_size, each grid point holding at least min_bin_freq rows kept once, in first-seen order. X itself when bin_size is 0 or every row is its own grid point.
+comptime FN_CLUSTER_GET_BIN_SEEDS = "cluster.get_bin_seeds"
+#: DBSCAN labels from an OPTICS reachability graph at radius eps (scikit-learn's cluster_optics_dbscan): along the ordering, a row reached farther than eps but itself a core point within eps starts a cluster; a row reached farther than eps that is no core point within eps is noise (-1).
+comptime FN_CLUSTER_CLUSTER_OPTICS_DBSCAN = "cluster.cluster_optics_dbscan"
+#: OPTICS' xi clusters from its reachability graph (scikit-learn's cluster_optics_xi): steep down and up areas of the reachability plot (by the factor 1 - xi) bound clusters of at least min_cluster_size rows. Returns the labels (the leaf cluster of each row, -1 noise) and every cluster's start and end in the ordering.
+comptime FN_CLUSTER_CLUSTER_OPTICS_XI = "cluster.cluster_optics_xi"
 #: Split conformal prediction intervals for regression (MAPIE's split method).
 comptime FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL = "conformal.split_conformal_interval"
 #: Split conformal prediction sets for classification (LAC, APS, RAPS).
@@ -207,6 +233,8 @@ comptime FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE = "covariance.ledoit_wolf_shrinkage
 comptime FN_COVARIANCE_OAS = "covariance.oas"
 #: The Gaussian log-likelihood of an empirical covariance under a precision matrix.
 comptime FN_COVARIANCE_LOG_LIKELIHOOD = "covariance.log_likelihood"
+#: The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
+comptime FN_COVARIANCE_FAST_MCD = "covariance.fast_mcd"
 #: Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
 comptime FN_CROSS_VENDOR_ORDERED_FOLD = "cross_vendor.ordered_fold"
 #: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
@@ -219,12 +247,18 @@ comptime FN_LU_SOLVE = "lu_solve"
 comptime FN_SOLVE = "solve"
 #: Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
 comptime FN_LSTSQ = "lstsq"
-#: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
-comptime FN_RANDOMIZED_SVD = "randomized_svd"
+#: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
+comptime FN_DECOMPOSITION_RANDOMIZED_SVD = "decomposition.randomized_svd"
 #: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
-comptime FN_SPARSE_ENCODE = "sparse_encode"
-#: Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
-comptime FN_JOHNSON_LINDENSTRAUSS_MIN_DIM = "johnson_lindenstrauss_min_dim"
+comptime FN_DECOMPOSITION_SPARSE_ENCODE = "decomposition.sparse_encode"
+#: Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+comptime FN_DECOMPOSITION_DICT_LEARNING = "decomposition.dict_learning"
+#: Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.
+comptime FN_DECOMPOSITION_DICT_LEARNING_ONLINE = "decomposition.dict_learning_online"
+#: Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+comptime FN_DECOMPOSITION_NON_NEGATIVE_FACTORIZATION = "decomposition.non_negative_factorization"
+#: Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+comptime FN_DECOMPOSITION_FASTICA = "decomposition.fastica"
 #: Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
 comptime FN_DIAGNOSTICS_ACTIVITY_BEGIN = "diagnostics.activity_begin"
 #: Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
@@ -431,6 +465,10 @@ comptime FN_MANIFOLD_SPECTRAL_EMBEDDING = "manifold.spectral_embedding"
 comptime FN_MANIFOLD_DIFFUSION_PSEUDOTIME = "manifold.diffusion_pseudotime"
 #: How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
 comptime FN_MANIFOLD_TRUSTWORTHINESS = "manifold.trustworthiness"
+#: Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0.
+comptime FN_MANIFOLD_LOCALLY_LINEAR_EMBEDDING = "manifold.locally_linear_embedding"
+#: Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+comptime FN_MANIFOLD_SMACOF = "manifold.smacof"
 #: The Black-Scholes price of a European call or put (py_vollib's black_scholes).
 comptime FN_MCRISK_BLACK_SCHOLES = "mcrisk.black_scholes"
 #: The Black-Scholes-Merton price with a continuous dividend yield q (py_vollib's black_scholes_merton).
@@ -889,6 +927,8 @@ comptime FN_PREPROCESSING_QUANTILE_TRANSFORM = "preprocessing.quantile_transform
 comptime FN_PREPROCESSING_LABEL_BINARIZE = "preprocessing.label_binarize"
 #: Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1).
 comptime FN_PREPROCESSING_ADD_DUMMY_FEATURE = "preprocessing.add_dummy_feature"
+#: Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
+comptime FN_RANDOM_PROJECTION_JOHNSON_LINDENSTRAUSS_MIN_DIM = "random_projection.johnson_lindenstrauss_min_dim"
 #: Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
 comptime FN_VERIFICATION_RECIPE = "verification.recipe"
 #: Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).

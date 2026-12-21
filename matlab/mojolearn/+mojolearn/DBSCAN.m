@@ -8,8 +8,12 @@ classdef DBSCAN < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     eps: Neighborhood radius (float, default 0.5).
 %     min_samples: Neighbors (the row included) that make a row a core sample (int, default 5).
-%     metric: The distance, by name; 'precomputed' takes X as a square distance matrix (str, default "euclidean").
-%     algorithm: The eps-neighborhood search: 'rbc' (random ball cover) or 'brute' (str, default "rbc").
+%     metric: The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with p 1 or 2, or 'precomputed', which takes X as a square distance matrix. A callable is refused (str, default "euclidean").
+%     metric_params: Only None is taken: none of the metrics served has keywords (the Minkowski power is p) (dict|None, default null).
+%     algorithm: The eps-neighborhood search. Every value finds the same neighbors (the search is exact), so the clusters do not depend on it: 'auto' (the default, as scikit-learn's), 'kd_tree' and 'ball_tree' run the random ball cover ('rbc') for 'euclidean', 'precomputed' and 'minkowski' with p=2, and the all-pairs scan ('brute') for the other metrics; 'rbc' and 'brute' choose one. The ball cover prunes arithmetically over flat arrays, where a recursive tree descent is the wrong shape for a GPU; it serves the euclidean distance only (str, default "auto").
+%     leaf_size: Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it (int, default 30).
+%     p: The power of the Minkowski metric, read with metric='minkowski' only: 1 is the manhattan distance, 2 or None (the default) the euclidean distance; another power is refused (float|None, default null).
+%     n_jobs: Accepted for scikit-learn compatibility; the search runs on every core of the device (int|None, default null).
 %     max_mbytes_per_batch: Memory budget of one neighborhood batch in megabytes; None lets the library choose (int|None, default null).
 %     max_iterations: Cap on the label propagation's iterations; None runs to the fixed point (int|None, default null).
 %     prediction_data: Keep the core samples so `predict` can label new rows (bool, default false).

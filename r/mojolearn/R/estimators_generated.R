@@ -675,6 +675,7 @@
 # LEFT: RandomSurvivalForest.predict_cumulative_hazard_function: Python's positional keywords (return_array) are given by name in R
 # LEFT: RandomSurvivalForest.predict_survival_function: Python's positional keywords (return_array) are given by name in R
 # LEFT: RandomTreesEmbedding.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
+# LEFT: TSNE.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: MiniBatchKMeans.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: BisectingKMeans.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: BayesianGaussianMixture.sample: Python's positional keywords (n_samples) are given by name in R
@@ -714,7 +715,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "738100804776405596"
+.ml_schema_hash <- "890713849076604068"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -933,7 +934,7 @@
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_values", "_members", "_tree_coefs", "n_features_in_", "n_classes_", "classes_", "init_score_", "tree_weights_")),
   PCA = list(r_class = "mojolearn_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "DECOMPOSITION",
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), fit_transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), fit_transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), score_samples = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), get_covariance = list(output = "rows", shape = "[d,d]", query = 1L, call = "result"), get_precision = list(output = "rows", shape = "[d,d]", query = 2L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("input_copied_", "components_", "mean_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "noise_variance_", "n_components_", "n_samples_", "n_features_in_")),
   TruncatedSVD = list(r_class = "mojolearn_truncated_svd", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "DECOMPOSITION",
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), fit_transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
@@ -1226,7 +1227,7 @@
     attributes = c("labels_", "n_communities_", "Q_", "n_iterations_", "graph_")),
   HDBSCAN = list(r_class = "mojolearn_hdbscan", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "HDBSCAN",
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), approximate_predict = list(output = "rows", shape = "[n]", call = "result"), membership_vector = list(output = "rows", shape = "[n,c]", query = 105L), all_points_membership_vectors = list(output = "rows", shape = "[s,c]", query = 106L, call = "result")),
-    attributes = c("labels_", "core_distances_", "probabilities_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_")),
+    attributes = c("labels_", "core_distances_", "probabilities_", "centroids_", "medoids_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_")),
   AgglomerativeClustering = list(r_class = "mojolearn_agglomerative_clustering", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "HIERARCHY",
     methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), fit_predict = list(output = "rows", shape = "[n]", rich = list(order = c("X", "y"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit_predict", kind = "array")))), predict = list(output = "rows", shape = "[n]")),
     attributes = c("labels_", "children_", "_fit_X", "distances_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_")),
@@ -2053,7 +2054,7 @@
     attributes = c("n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_node_col", "_tree_base", "forest_"),
     states = c("forest_")),
   TSNE = list(r_class = "mojolearn_tsne", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "TSNE",
-    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]")),
+    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("embedding_", "kl_divergence_", "learning_rate_", "n_iter_", "fit_loop_", "n_features_in_")),
   MiniBatchKMeans = list(r_class = "mojolearn_mini_batch_k_means", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XCLUSTER",
     methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), get_feature_names_out = list(output = "result", shape = NULL, call = "names"), fit_predict = list(output = "rows", shape = "[n]"), fit_transform = list(output = "rows", shape = "[n,k]"), predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
@@ -2096,7 +2097,7 @@
     attributes = c("components_", "inverse_components_", "n_components_", "density_", "n_features_in_")),
   FastICA = list(r_class = "mojolearn_fast_ica", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
-    attributes = c("components_", "mixing_", "whitening_", "mean_", "n_iter_", "fit_loop_", "n_features_in_")),
+    attributes = c("components_", "mixing_", "whitening_", "mean_", "_unmixing", "n_iter_", "fit_loop_", "n_features_in_")),
   FactorAnalysis = list(r_class = "mojolearn_factor_analysis", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), score_samples = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), get_covariance = list(output = "rows", shape = "[d,d]", query = 1L, call = "result"), get_precision = list(output = "rows", shape = "[d,d]", query = 2L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("components_", "noise_variance_", "mean_", "n_iter_", "loglike_", "fit_loop_", "n_features_in_")),
@@ -2104,7 +2105,7 @@
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("components_", "error_", "n_iter_", "n_features_in_")),
   MiniBatchDictionaryLearning = list(r_class = "mojolearn_mini_batch_dictionary_learning", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
-    methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("components_", "n_iter_", "n_steps_", "n_features_in_")),
   SparseCoder = list(r_class = "mojolearn_sparse_coder", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
@@ -2116,11 +2117,11 @@
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("components_", "mean_", "n_components_", "n_iter_", "n_features_in_")),
   MinCovDet = list(r_class = "mojolearn_min_cov_det", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
-    methods = list(fit = list(output = "self", shape = NULL), score = list(output = "scalar", shape = NULL), mahalanobis = list(output = "rows", shape = "[n]", query = 2L), get_precision = list(output = "rows", shape = "[d,d]", query = 1L, call = "result")),
-    attributes = c("location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "n_features_in_")),
+    methods = list(fit = list(output = "self", shape = NULL), score = list(output = "scalar", shape = NULL), mahalanobis = list(output = "rows", shape = "[n]", query = 2L), get_precision = list(output = "rows", shape = "[d,d]", query = 1L, call = "result"), error_norm = list(output = "scalar", shape = NULL, query = 3L)),
+    attributes = c("location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "_raw_dist", "n_features_in_")),
   EllipticEnvelope = list(r_class = "mojolearn_elliptic_envelope", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), fit_predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n]"), score_samples = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), mahalanobis = list(output = "rows", shape = "[n]", query = 2L), get_precision = list(output = "rows", shape = "[d,d]", query = 1L, call = "result")),
-    attributes = c("location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "offset_", "n_features_in_")),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), fit_predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n]"), score_samples = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), mahalanobis = list(output = "rows", shape = "[n]", query = 2L), get_precision = list(output = "rows", shape = "[d,d]", query = 1L, call = "result"), error_norm = list(output = "scalar", shape = NULL, query = 3L)),
+    attributes = c("location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "_raw_dist", "offset_", "n_features_in_")),
   LatentDirichletAllocation = list(r_class = "mojolearn_latent_dirichlet_allocation", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
     methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]"), fit_transform = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), perplexity = list(output = "scalar", shape = NULL, query = 1L), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("components_", "exp_dirichlet_component_", "n_iter_", "n_batch_iter_", "bound_", "doc_topic_prior_", "topic_word_prior_", "n_features_in_")),
@@ -2199,7 +2200,7 @@
     attributes = c("support_", "support_vectors_", "dual_coef_", "intercept_", "offset_", "_gamma", "n_iter_", "fit_status_", "coef_", "n_support_", "shape_fit_", "n_features_in_")),
   KernelPCA = list(r_class = "mojolearn_kernel_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
-    attributes = c("eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "dual_coef_", "X_transformed_fit_", "n_features_in_")),
+    attributes = c("eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "dual_coef_", "X_transformed_fit_", "gamma_", "n_features_in_")),
   PolynomialCountSketch = list(r_class = "mojolearn_polynomial_count_sketch", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
     attributes = c("indexHash_", "bitHash_", "n_features_in_")),
@@ -2499,7 +2500,7 @@ pca <- function(n_components = NULL, ..., copy = TRUE, whiten = FALSE, svd_solve
 }
 
 # truncated_svd: Dimensionality reduction by truncated singular value decomposition. (man/truncated_svd.Rd)
-truncated_svd <- function(n_components = 2, ..., algorithm = "covariance_eigh", n_iter = 5, n_oversamples = 10, power_iteration_normalizer = "auto", random_state = NULL, tol = 0.0, numeric_mode = NULL, device = NULL, devices = NULL) {
+truncated_svd <- function(n_components = 2, ..., algorithm = "randomized", n_iter = 5, n_oversamples = 10, power_iteration_normalizer = "auto", random_state = NULL, tol = 0.0, numeric_mode = NULL, device = NULL, devices = NULL) {
   .ml_model("TruncatedSVD", c(list(n_components = n_components, algorithm = algorithm, n_iter = n_iter, n_oversamples = n_oversamples, power_iteration_normalizer = power_iteration_normalizer, random_state = random_state, tol = tol, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(n_components), !missing(algorithm), !missing(n_iter), !missing(n_oversamples), !missing(power_iteration_normalizer), !missing(random_state), !missing(tol), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("truncated_svd", 1L, ...)))
 }
 
@@ -2509,8 +2510,8 @@ kernel_density <- function(..., bandwidth = 1.0, algorithm = "auto", kernel = "g
 }
 
 # dbscan: Density-based clustering (DBSCAN). (man/dbscan.Rd)
-dbscan <- function(eps = 0.5, min_samples = 5, ..., metric = "euclidean", algorithm = "rbc", max_mbytes_per_batch = NULL, max_iterations = NULL, prediction_data = FALSE, numeric_mode = NULL, device = NULL, devices = NULL) {
-  .ml_model("DBSCAN", c(list(eps = eps, min_samples = min_samples, metric = metric, algorithm = algorithm, max_mbytes_per_batch = max_mbytes_per_batch, max_iterations = max_iterations, prediction_data = prediction_data, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(eps), !missing(min_samples), !missing(metric), !missing(algorithm), !missing(max_mbytes_per_batch), !missing(max_iterations), !missing(prediction_data), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("dbscan", 2L, ...)))
+dbscan <- function(eps = 0.5, ..., min_samples = 5, metric = "euclidean", metric_params = NULL, algorithm = "auto", leaf_size = 30, p = NULL, n_jobs = NULL, max_mbytes_per_batch = NULL, max_iterations = NULL, prediction_data = FALSE, numeric_mode = NULL, device = NULL, devices = NULL) {
+  .ml_model("DBSCAN", c(list(eps = eps, min_samples = min_samples, metric = metric, metric_params = metric_params, algorithm = algorithm, leaf_size = leaf_size, p = p, n_jobs = n_jobs, max_mbytes_per_batch = max_mbytes_per_batch, max_iterations = max_iterations, prediction_data = prediction_data, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(eps), !missing(min_samples), !missing(metric), !missing(metric_params), !missing(algorithm), !missing(leaf_size), !missing(p), !missing(n_jobs), !missing(max_mbytes_per_batch), !missing(max_iterations), !missing(prediction_data), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("dbscan", 1L, ...)))
 }
 
 # linear_discriminant_analysis: Linear discriminant analysis classifier and supervised dimensionality reduction. (man/linear_discriminant_analysis.Rd)
@@ -2907,13 +2908,13 @@ pheno_graph <- function(clustering_algo = "louvain", k = 30, directed = FALSE, p
 }
 
 # hdbscan: Hierarchical density-based clustering (HDBSCAN). (man/hdbscan.Rd)
-hdbscan <- function(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.0, max_cluster_size = 0, metric = "euclidean", alpha = 1.0, cluster_selection_method = "eom", allow_single_cluster = FALSE, prediction_data = FALSE, ..., numeric_mode = NULL, device = NULL, devices = NULL) {
-  .ml_model("HDBSCAN", c(list(min_cluster_size = min_cluster_size, min_samples = min_samples, cluster_selection_epsilon = cluster_selection_epsilon, max_cluster_size = max_cluster_size, metric = metric, alpha = alpha, cluster_selection_method = cluster_selection_method, allow_single_cluster = allow_single_cluster, prediction_data = prediction_data, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(min_cluster_size), !missing(min_samples), !missing(cluster_selection_epsilon), !missing(max_cluster_size), !missing(metric), !missing(alpha), !missing(cluster_selection_method), !missing(allow_single_cluster), !missing(prediction_data), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("hdbscan", 9L, ...)))
+hdbscan <- function(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.0, max_cluster_size = NULL, metric = "euclidean", metric_params = NULL, alpha = 1.0, algorithm = "auto", leaf_size = 40, n_jobs = NULL, cluster_selection_method = "eom", allow_single_cluster = FALSE, store_centers = NULL, copy = "warn", ..., prediction_data = FALSE, numeric_mode = NULL, device = NULL, devices = NULL) {
+  .ml_model("HDBSCAN", c(list(min_cluster_size = min_cluster_size, min_samples = min_samples, cluster_selection_epsilon = cluster_selection_epsilon, max_cluster_size = max_cluster_size, metric = metric, metric_params = metric_params, alpha = alpha, algorithm = algorithm, leaf_size = leaf_size, n_jobs = n_jobs, cluster_selection_method = cluster_selection_method, allow_single_cluster = allow_single_cluster, store_centers = store_centers, copy = copy, prediction_data = prediction_data, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(min_cluster_size), !missing(min_samples), !missing(cluster_selection_epsilon), !missing(max_cluster_size), !missing(metric), !missing(metric_params), !missing(alpha), !missing(algorithm), !missing(leaf_size), !missing(n_jobs), !missing(cluster_selection_method), !missing(allow_single_cluster), !missing(store_centers), !missing(copy), !missing(prediction_data), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("hdbscan", 14L, ...)))
 }
 
 # agglomerative_clustering: Hierarchical clustering by merging the closest pairs of clusters. (man/agglomerative_clustering.Rd)
-agglomerative_clustering <- function(n_clusters = 2, ..., metric = "euclidean", connectivity = NULL, linkage = "ward", c = 15, memory = NULL, compute_full_tree = "auto", distance_threshold = NULL, compute_distances = FALSE, prediction_data = FALSE, devices = NULL) {
-  .ml_model("AgglomerativeClustering", c(list(n_clusters = n_clusters, metric = metric, connectivity = connectivity, linkage = linkage, c = c, memory = memory, compute_full_tree = compute_full_tree, distance_threshold = distance_threshold, compute_distances = compute_distances, prediction_data = prediction_data, devices = devices)[c(!missing(n_clusters), !missing(metric), !missing(connectivity), !missing(linkage), !missing(c), !missing(memory), !missing(compute_full_tree), !missing(distance_threshold), !missing(compute_distances), !missing(prediction_data), !missing(devices))], .ml_extra("agglomerative_clustering", 1L, ...)))
+agglomerative_clustering <- function(n_clusters = 2, ..., metric = "euclidean", memory = NULL, connectivity = NULL, compute_full_tree = "auto", linkage = "ward", distance_threshold = NULL, compute_distances = FALSE, prediction_data = FALSE, devices = NULL) {
+  .ml_model("AgglomerativeClustering", c(list(n_clusters = n_clusters, metric = metric, memory = memory, connectivity = connectivity, compute_full_tree = compute_full_tree, linkage = linkage, distance_threshold = distance_threshold, compute_distances = compute_distances, prediction_data = prediction_data, devices = devices)[c(!missing(n_clusters), !missing(metric), !missing(memory), !missing(connectivity), !missing(compute_full_tree), !missing(linkage), !missing(distance_threshold), !missing(compute_distances), !missing(prediction_data), !missing(devices))], .ml_extra("agglomerative_clustering", 1L, ...)))
 }
 
 # isolation_forest: Isolation Forest anomaly detector with scikit-learn's interface. (man/isolation_forest.Rd)
@@ -2922,13 +2923,13 @@ isolation_forest <- function(..., n_estimators = 100, max_samples = "auto", max_
 }
 
 # nystroem: Approximate a kernel map with the Nystroem method. (man/nystroem.Rd)
-nystroem <- function(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 100, random_state = 0, ..., n_jobs = NULL, numeric_mode = NULL, device = NULL, devices = NULL) {
-  .ml_model("Nystroem", c(list(kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, n_components = n_components, random_state = random_state, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(kernel), !missing(gamma), !missing(degree), !missing(coef0), !missing(n_components), !missing(random_state), !missing(n_jobs), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("nystroem", 6L, ...)))
+nystroem <- function(kernel = "rbf", ..., gamma = NULL, coef0 = NULL, degree = NULL, kernel_params = NULL, n_components = 100, random_state = NULL, n_jobs = NULL, numeric_mode = NULL, device = NULL, devices = NULL) {
+  .ml_model("Nystroem", c(list(kernel = kernel, gamma = gamma, coef0 = coef0, degree = degree, kernel_params = kernel_params, n_components = n_components, random_state = random_state, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(kernel), !missing(gamma), !missing(coef0), !missing(degree), !missing(kernel_params), !missing(n_components), !missing(random_state), !missing(n_jobs), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("nystroem", 1L, ...)))
 }
 
 # rbf_sampler: Approximate the RBF kernel with random Fourier features. (man/rbf_sampler.Rd)
-rbf_sampler <- function(gamma = 1.0, n_components = 100, random_state = 0, ..., numeric_mode = NULL, device = NULL, devices = NULL, rows_per_shard = NULL) {
-  .ml_model("RBFSampler", c(list(gamma = gamma, n_components = n_components, random_state = random_state, numeric_mode = numeric_mode, device = device, devices = devices, rows_per_shard = rows_per_shard)[c(!missing(gamma), !missing(n_components), !missing(random_state), !missing(numeric_mode), !missing(device), !missing(devices), !missing(rows_per_shard))], .ml_extra("rbf_sampler", 3L, ...)))
+rbf_sampler <- function(..., gamma = 1.0, n_components = 100, random_state = NULL, numeric_mode = NULL, device = NULL, devices = NULL, rows_per_shard = NULL) {
+  .ml_model("RBFSampler", c(list(gamma = gamma, n_components = n_components, random_state = random_state, numeric_mode = numeric_mode, device = device, devices = devices, rows_per_shard = rows_per_shard)[c(!missing(gamma), !missing(n_components), !missing(random_state), !missing(numeric_mode), !missing(device), !missing(devices), !missing(rows_per_shard))], .ml_extra("rbf_sampler", 0L, ...)))
 }
 
 # kernel_ridge: Kernel ridge regression. (man/kernel_ridge.Rd)
@@ -2947,8 +2948,8 @@ svr <- function(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, t
 }
 
 # k_means: K-means clustering. (man/k_means.Rd)
-k_means <- function(n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.0001, random_state = 0, init_centroids = NULL, metric = "euclidean", oversampling_factor = 2.0, ..., verbose = 0, copy_x = TRUE, numeric_mode = NULL, device = NULL, devices = NULL) {
-  .ml_model("KMeans", c(list(n_clusters = n_clusters, init = init, n_init = n_init, max_iter = max_iter, tol = tol, random_state = random_state, init_centroids = init_centroids, metric = metric, oversampling_factor = oversampling_factor, verbose = verbose, copy_x = copy_x, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(n_clusters), !missing(init), !missing(n_init), !missing(max_iter), !missing(tol), !missing(random_state), !missing(init_centroids), !missing(metric), !missing(oversampling_factor), !missing(verbose), !missing(copy_x), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("k_means", 9L, ...)))
+k_means <- function(n_clusters = 8, ..., init = "k-means++", n_init = "auto", max_iter = 300, tol = 0.0001, verbose = 0, random_state = NULL, copy_x = TRUE, algorithm = "lloyd", metric = "euclidean", oversampling_factor = 2.0, numeric_mode = NULL, device = NULL, devices = NULL) {
+  .ml_model("KMeans", c(list(n_clusters = n_clusters, init = init, n_init = n_init, max_iter = max_iter, tol = tol, verbose = verbose, random_state = random_state, copy_x = copy_x, algorithm = algorithm, metric = metric, oversampling_factor = oversampling_factor, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(n_clusters), !missing(init), !missing(n_init), !missing(max_iter), !missing(tol), !missing(verbose), !missing(random_state), !missing(copy_x), !missing(algorithm), !missing(metric), !missing(oversampling_factor), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("k_means", 1L, ...)))
 }
 
 # linear_regression: Ordinary least squares linear regression. (man/linear_regression.Rd)
@@ -3939,13 +3940,13 @@ wavelet_packet <- function(data, wavelet, mode = "symmetric", maxlevel = NULL, a
 }
 
 # spectral_clustering: Spectral clustering on a graph affinity. (man/spectral_clustering.Rd)
-spectral_clustering <- function(n_clusters = 8, ..., n_components = NULL, random_state = NULL, n_neighbors = 10, n_init = 10, eigen_tol = 1e-05, affinity = "nearest_neighbors", assign_labels = "kmeans", eigen_solver = NULL, gamma = NULL, degree = NULL, coef0 = NULL, kernel_params = NULL, n_jobs = NULL, verbose = FALSE, prediction_data = FALSE, devices = NULL) {
-  .ml_model("SpectralClustering", c(list(n_clusters = n_clusters, n_components = n_components, random_state = random_state, n_neighbors = n_neighbors, n_init = n_init, eigen_tol = eigen_tol, affinity = affinity, assign_labels = assign_labels, eigen_solver = eigen_solver, gamma = gamma, degree = degree, coef0 = coef0, kernel_params = kernel_params, n_jobs = n_jobs, verbose = verbose, prediction_data = prediction_data, devices = devices)[c(!missing(n_clusters), !missing(n_components), !missing(random_state), !missing(n_neighbors), !missing(n_init), !missing(eigen_tol), !missing(affinity), !missing(assign_labels), !missing(eigen_solver), !missing(gamma), !missing(degree), !missing(coef0), !missing(kernel_params), !missing(n_jobs), !missing(verbose), !missing(prediction_data), !missing(devices))], .ml_extra("spectral_clustering", 1L, ...)))
+spectral_clustering <- function(n_clusters = 8, ..., eigen_solver = NULL, n_components = NULL, random_state = NULL, n_init = 10, gamma = 1.0, affinity = "rbf", n_neighbors = 10, eigen_tol = "auto", assign_labels = "kmeans", degree = 3, coef0 = 1, kernel_params = NULL, n_jobs = NULL, verbose = FALSE, prediction_data = FALSE, devices = NULL) {
+  .ml_model("SpectralClustering", c(list(n_clusters = n_clusters, eigen_solver = eigen_solver, n_components = n_components, random_state = random_state, n_init = n_init, gamma = gamma, affinity = affinity, n_neighbors = n_neighbors, eigen_tol = eigen_tol, assign_labels = assign_labels, degree = degree, coef0 = coef0, kernel_params = kernel_params, n_jobs = n_jobs, verbose = verbose, prediction_data = prediction_data, devices = devices)[c(!missing(n_clusters), !missing(eigen_solver), !missing(n_components), !missing(random_state), !missing(n_init), !missing(gamma), !missing(affinity), !missing(n_neighbors), !missing(eigen_tol), !missing(assign_labels), !missing(degree), !missing(coef0), !missing(kernel_params), !missing(n_jobs), !missing(verbose), !missing(prediction_data), !missing(devices))], .ml_extra("spectral_clustering", 1L, ...)))
 }
 
 # spectral_embedding: Spectral embedding for non-linear dimensionality reduction. (man/spectral_embedding.Rd)
-spectral_embedding <- function(n_components = 2, ..., affinity = "nearest_neighbors", random_state = NULL, n_neighbors = NULL, gamma = NULL, eigen_solver = NULL, eigen_tol = NULL, n_jobs = NULL, verbose = FALSE) {
-  .ml_model("SpectralEmbedding", c(list(n_components = n_components, affinity = affinity, random_state = random_state, n_neighbors = n_neighbors, gamma = gamma, eigen_solver = eigen_solver, eigen_tol = eigen_tol, n_jobs = n_jobs, verbose = verbose)[c(!missing(n_components), !missing(affinity), !missing(random_state), !missing(n_neighbors), !missing(gamma), !missing(eigen_solver), !missing(eigen_tol), !missing(n_jobs), !missing(verbose))], .ml_extra("spectral_embedding", 1L, ...)))
+spectral_embedding <- function(n_components = 2, ..., affinity = "nearest_neighbors", gamma = NULL, random_state = NULL, eigen_solver = NULL, eigen_tol = "auto", n_neighbors = NULL, n_jobs = NULL) {
+  .ml_model("SpectralEmbedding", c(list(n_components = n_components, affinity = affinity, gamma = gamma, random_state = random_state, eigen_solver = eigen_solver, eigen_tol = eigen_tol, n_neighbors = n_neighbors, n_jobs = n_jobs)[c(!missing(n_components), !missing(affinity), !missing(gamma), !missing(random_state), !missing(eigen_solver), !missing(eigen_tol), !missing(n_neighbors), !missing(n_jobs))], .ml_extra("spectral_embedding", 1L, ...)))
 }
 
 # diffusion_map: Diffusion map embedding of a weighted neighbor graph. (man/diffusion_map.Rd)
@@ -4135,8 +4136,8 @@ random_trees_embedding <- function(n_estimators = 100, ..., max_depth = 5, min_s
 }
 
 # tsne: t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions. (man/tsne.Rd)
-tsne <- function(n_components = 2, perplexity = 30.0, early_exaggeration = 12.0, learning_rate = "auto", max_iter = 1000, init = "pca", random_state = 0, post_exaggeration_learning_rate_factor = 1.0, ..., verbose = 0, n_jobs = NULL, device = NULL, numeric_mode = NULL) {
-  .ml_model("TSNE", c(list(n_components = n_components, perplexity = perplexity, early_exaggeration = early_exaggeration, learning_rate = learning_rate, max_iter = max_iter, init = init, random_state = random_state, post_exaggeration_learning_rate_factor = post_exaggeration_learning_rate_factor, verbose = verbose, n_jobs = n_jobs, device = device, numeric_mode = numeric_mode)[c(!missing(n_components), !missing(perplexity), !missing(early_exaggeration), !missing(learning_rate), !missing(max_iter), !missing(init), !missing(random_state), !missing(post_exaggeration_learning_rate_factor), !missing(verbose), !missing(n_jobs), !missing(device), !missing(numeric_mode))], .ml_extra("tsne", 8L, ...)))
+tsne <- function(n_components = 2, ..., perplexity = 30.0, early_exaggeration = 12.0, learning_rate = "auto", max_iter = 1000, n_iter_without_progress = 300, min_grad_norm = 1e-07, metric = "euclidean", metric_params = NULL, init = "pca", verbose = 0, random_state = NULL, method = "barnes_hut", angle = 0.5, n_jobs = NULL, post_exaggeration_learning_rate_factor = 1.0, device = NULL, numeric_mode = NULL) {
+  .ml_model("TSNE", c(list(n_components = n_components, perplexity = perplexity, early_exaggeration = early_exaggeration, learning_rate = learning_rate, max_iter = max_iter, n_iter_without_progress = n_iter_without_progress, min_grad_norm = min_grad_norm, metric = metric, metric_params = metric_params, init = init, verbose = verbose, random_state = random_state, method = method, angle = angle, n_jobs = n_jobs, post_exaggeration_learning_rate_factor = post_exaggeration_learning_rate_factor, device = device, numeric_mode = numeric_mode)[c(!missing(n_components), !missing(perplexity), !missing(early_exaggeration), !missing(learning_rate), !missing(max_iter), !missing(n_iter_without_progress), !missing(min_grad_norm), !missing(metric), !missing(metric_params), !missing(init), !missing(verbose), !missing(random_state), !missing(method), !missing(angle), !missing(n_jobs), !missing(post_exaggeration_learning_rate_factor), !missing(device), !missing(numeric_mode))], .ml_extra("tsne", 1L, ...)))
 }
 
 # mini_batch_k_means: Mini-batch k-means clustering. (man/mini_batch_k_means.Rd)
@@ -4657,6 +4658,11 @@ decision_function.mojolearn_model <- function(.model, ...) .ml_apply_any(.model,
 score_samples <- function(.model, ...) UseMethod("score_samples")
 
 score_samples.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "score_samples", ...)
+
+#' get_covariance of a model (the Python method `get_covariance`)
+get_covariance <- function(.model, ...) UseMethod("get_covariance")
+
+get_covariance.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_covariance", ...)
 
 #' sample_model of a model (the Python method `sample`) Its core name is `sample`.
 sample_model <- function(.model, ...) UseMethod("sample_model")
@@ -7244,11 +7250,6 @@ get_n_leaves <- function(.model, ...) UseMethod("get_n_leaves")
 
 get_n_leaves.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_n_leaves", ...)
 
-#' get_covariance of a model (the Python method `get_covariance`)
-get_covariance <- function(.model, ...) UseMethod("get_covariance")
-
-get_covariance.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_covariance", ...)
-
 #' perplexity of a model (the Python method `perplexity`)
 perplexity <- function(.model, ...) UseMethod("perplexity")
 
@@ -7312,8 +7313,8 @@ as.list.mojolearn_parameter_sampler <- function(x, ...) .ml_apply(x, "__iter__",
 # ---- R's idiom (tools/ops/adapter_templates/r_template.py FIT_NOW, DISPATCH, ACCESSORS, COEF)
 
 #' Fit KMeans at once (as stats::kmeans): `model$cluster` holds the training rows' cluster labels, the core's ids from 0 (as in every language).
-kmeans_fit <- function(X, n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.0001, random_state = 0, init_centroids = NULL, metric = "euclidean", oversampling_factor = 2.0, ..., verbose = 0, copy_x = TRUE, numeric_mode = NULL, device = NULL, devices = NULL) {
-  fitted <- .ml_fit(k_means(n_clusters = n_clusters, init = init, n_init = n_init, max_iter = max_iter, tol = tol, random_state = random_state, init_centroids = init_centroids, metric = metric, oversampling_factor = oversampling_factor, verbose = verbose, copy_x = copy_x, numeric_mode = numeric_mode, device = device, devices = devices, ...), "fit_predict", X, NULL, NULL)
+kmeans_fit <- function(X, n_clusters = 8, ..., init = "k-means++", n_init = "auto", max_iter = 300, tol = 0.0001, verbose = 0, random_state = NULL, copy_x = TRUE, algorithm = "lloyd", metric = "euclidean", oversampling_factor = 2.0, numeric_mode = NULL, device = NULL, devices = NULL) {
+  fitted <- .ml_fit(k_means(n_clusters = n_clusters, init = init, n_init = n_init, max_iter = max_iter, tol = tol, verbose = verbose, random_state = random_state, copy_x = copy_x, algorithm = algorithm, metric = metric, oversampling_factor = oversampling_factor, numeric_mode = numeric_mode, device = device, devices = devices, ...), "fit_predict", X, NULL, NULL)
   model <- fitted$model
   model$cluster <- fitted$output
   model
@@ -7398,6 +7399,19 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "chem.molecular_descriptors" = list(arrays = c("molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type", "names"), outputs = c(values = "array")),
   "chem.butina_clustering" = list(arrays = c("fingerprints"), outputs = c(members = "array", offsets = "data"), position_outputs = c("members"), nested = c("members"), sizes = c("offsets")),
   "chem.maxmin_pick" = list(arrays = c("fingerprints"), outputs = c(picks = "array"), position_params = c("first_picks"), position_outputs = c("picks")),
+  "cluster.k_means" = list(arrays = c("X", "sample_weight"), outputs = c(centroid = "data", label = "data", inertia = "data", best_n_iter = "data")),
+  "cluster.dbscan" = list(arrays = c("X", "sample_weight"), outputs = c(core_sample_indices = "data", labels = "data")),
+  "cluster.affinity_propagation" = list(arrays = c("S"), outputs = c(cluster_centers_indices = "data", labels = "data", n_iter = "data")),
+  "cluster.mean_shift" = list(arrays = c("X", "seeds"), outputs = c(cluster_centers = "data", labels = "data")),
+  "cluster.spectral_clustering" = list(arrays = c("affinity"), outputs = c(labels = "data")),
+  "cluster.compute_optics_graph" = list(arrays = c("X"), outputs = c(ordering_ = "data", core_distances_ = "data", reachability_ = "data", predecessor_ = "data")),
+  "cluster.ward_tree" = list(arrays = c("X"), outputs = c(children = "data", n_connected_components = "data", n_leaves = "data", parents = "data", distances = "data")),
+  "cluster.linkage_tree" = list(arrays = c("X"), outputs = c(children = "data", n_connected_components = "data", n_leaves = "data", parents = "data", distances = "data")),
+  "cluster.kmeans_plusplus" = list(arrays = c("X", "sample_weight"), outputs = c(centers = "data", indices = "data")),
+  "cluster.estimate_bandwidth" = list(arrays = c("X"), outputs = c(bandwidth = "data")),
+  "cluster.get_bin_seeds" = list(arrays = c("X"), outputs = c(bin_seeds = "data")),
+  "cluster.cluster_optics_dbscan" = list(arrays = c("reachability", "core_distances", "ordering"), outputs = c(labels = "data")),
+  "cluster.cluster_optics_xi" = list(arrays = c("reachability", "predecessor", "ordering"), outputs = c(labels = "data", clusters = "data")),
   "conformal.split_conformal_interval" = list(arrays = c("y_pred", "y_conformalize", "y_pred_conformalize", "sigma", "sigma_conformalize"), outputs = c(intervals = "array")),
   "conformal.split_conformal_set" = list(arrays = c("y_pred_proba", "y_conformalize", "y_pred_proba_conformalize"), outputs = c(sets = "array")),
   "conformal.regression_coverage_score" = list(arrays = c("y_true", "y_intervals"), outputs = c(coverage = "array")),
@@ -7417,15 +7431,19 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "covariance.ledoit_wolf_shrinkage" = list(arrays = c("X"), outputs = c(shrinkage = "scalar")),
   "covariance.oas" = list(arrays = c("X"), outputs = c(shrunk_cov = "array", shrinkage = "scalar")),
   "covariance.log_likelihood" = list(arrays = c("emp_cov", "precision"), outputs = c(log_likelihood = "scalar")),
+  "covariance.fast_mcd" = list(arrays = c("X"), outputs = c(location = "data", covariance = "data", support = "data", dist = "data")),
   "cross_vendor.ordered_fold" = list(arrays = c("gradients", "prefix"), outputs = c(total = "data"), lists = c("gradients")),
   "cross_vendor.state_hash" = list(arrays = c("state"), outputs = c(sha256 = "data"), lists = c("state"), named = c("state")),
   "lu_factor" = list(arrays = c("a"), outputs = c(lu = "data", piv = "data", singular = "data", pair = "data", a = "data")),
   "lu_solve" = list(arrays = c("lu", "piv", "a", "b"), outputs = c(x = "data")),
   "solve" = list(arrays = c("a", "b"), outputs = c(x = "data", singular = "data")),
   "lstsq" = list(arrays = c("a", "b"), outputs = c(x = "data", residuals = "data", rank = "data", s = "data")),
-  "randomized_svd" = list(arrays = c("M"), outputs = c(u = "data", s = "data", vt = "data")),
-  "sparse_encode" = list(arrays = c("init", "X", "dictionary"), outputs = c(code = "array")),
-  "johnson_lindenstrauss_min_dim" = list(arrays = c(), outputs = c(n_components = "scalar")),
+  "decomposition.randomized_svd" = list(arrays = c("M"), outputs = c(u = "data", s = "data", vt = "data")),
+  "decomposition.sparse_encode" = list(arrays = c("init", "X", "dictionary"), outputs = c(code = "array")),
+  "decomposition.dict_learning" = list(arrays = c("X", "dict_init", "code_init"), outputs = c(code = "data", dictionary = "data", errors = "data", n_iter = "data")),
+  "decomposition.dict_learning_online" = list(arrays = c("X", "dict_init"), outputs = c(code = "data", dictionary = "data")),
+  "decomposition.non_negative_factorization" = list(arrays = c("X", "W", "H"), outputs = c(W = "data", H = "data", n_iter = "data")),
+  "decomposition.fastica" = list(arrays = c("X", "w_init"), outputs = c(K = "data", W = "data", S = "data", X_mean = "data", n_iter = "data")),
   "diagnostics.activity_begin" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "diagnostics.activity_end" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "diagnostics.mode_policy_mask" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
@@ -7519,6 +7537,8 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "manifold.spectral_embedding" = list(arrays = c("A"), outputs = c(embedding = "array")),
   "manifold.diffusion_pseudotime" = list(arrays = c(), outputs = c(pseudotime = "data"), position_params = c("root")),
   "manifold.trustworthiness" = list(arrays = c("X", "X_embedded"), outputs = c(score = "scalar")),
+  "manifold.locally_linear_embedding" = list(arrays = c("X"), outputs = c(Y = "data", squared_error = "data")),
+  "manifold.smacof" = list(arrays = c("dissimilarities", "init"), outputs = c(X = "data", stress = "data", n_iter = "data")),
   "mcrisk.black_scholes" = list(arrays = c("S", "K", "t", "r", "sigma"), outputs = c(price = "data")),
   "mcrisk.black_scholes_merton" = list(arrays = c("S", "K", "t", "r", "sigma", "q"), outputs = c(price = "data")),
   "mcrisk.delta" = list(arrays = c("S", "K", "t", "r", "sigma", "q"), outputs = c(delta = "data")),
@@ -7730,6 +7750,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "preprocessing.quantile_transform" = list(arrays = c("X"), outputs = c(X_tr = "array")),
   "preprocessing.label_binarize" = list(arrays = c("y", "classes"), outputs = c(Y = "data")),
   "preprocessing.add_dummy_feature" = list(arrays = c("X"), outputs = c(X = "data")),
+  "random_projection.johnson_lindenstrauss_min_dim" = list(arrays = c(), outputs = c(n_components = "scalar")),
   "verification.recipe" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "resample.bootstrap" = list(arrays = c("data"), outputs = c(point_estimate = "scalar", distribution = "array", sorted_distribution = "array", standard_error = "scalar", confidence_interval = "array", order_low = "scalar", order_high = "scalar"), lists = c("data"), result_class = list(r_class = "mojolearn_bootstrap_result", parts = list())),
   "resample.permutation_test" = list(arrays = c("x", "y"), outputs = c(statistic = "scalar", null_distribution = "array", pvalue = "scalar", count_less = "scalar", count_greater = "scalar"), result_class = list(r_class = "mojolearn_permutation_test_result", parts = list())),
@@ -7854,9 +7875,11 @@ survival <- new.env(parent = emptyenv())
 causal <- new.env(parent = emptyenv())
 verification <- new.env(parent = emptyenv())
 chem <- new.env(parent = emptyenv())
+cluster <- new.env(parent = emptyenv())
 conformal <- new.env(parent = emptyenv())
 covariance <- new.env(parent = emptyenv())
 cross_vendor <- new.env(parent = emptyenv())
+decomposition <- new.env(parent = emptyenv())
 diagnostics <- new.env(parent = emptyenv())
 ensemble <- new.env(parent = emptyenv())
 feature_selection <- new.env(parent = emptyenv())
@@ -7889,6 +7912,7 @@ pharmacometrics <- new.env(parent = emptyenv())
 pharmadev <- new.env(parent = emptyenv())
 portfolio <- new.env(parent = emptyenv())
 preprocessing <- new.env(parent = emptyenv())
+random_projection <- new.env(parent = emptyenv())
 resample <- new.env(parent = emptyenv())
 models_safetensors <- new.env(parent = emptyenv())
 signal <- new.env(parent = emptyenv())
@@ -8093,6 +8117,45 @@ chem$butina_clustering <- function(fingerprints, dist_thresh, ..., reordering = 
 # MaxMin diversity picking: each pick the fingerprint farthest from those picked so far. Positions count from 1 as R counts (given: first_picks; answered: picks); 0 and negative positions are refused.
 chem$maxmin_pick <- function(fingerprints, pick_size, ..., first_picks = NULL, seed = NULL, metric = "tanimoto", device = NULL) .ml_function_call("chem.maxmin_pick", list(fingerprints = fingerprints), list(pick_size = pick_size, first_picks = first_picks, seed = seed, metric = metric, device = device)[c(!missing(pick_size), !missing(first_picks), !missing(seed), !missing(metric), !missing(device))], list(...))
 
+# K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run.
+cluster$k_means <- function(X, n_clusters, ..., sample_weight = NULL, init = "k-means++", n_init = "auto", max_iter = 300, verbose = FALSE, tol = 0.0001, random_state = NULL, copy_x = TRUE, algorithm = "lloyd", return_n_iter = FALSE, device = NULL) .ml_function_call("cluster.k_means", list(X = X, sample_weight = sample_weight), list(n_clusters = n_clusters, init = init, n_init = n_init, max_iter = max_iter, verbose = verbose, tol = tol, random_state = random_state, copy_x = copy_x, algorithm = algorithm, return_n_iter = return_n_iter, device = device)[c(!missing(n_clusters), !missing(init), !missing(n_init), !missing(max_iter), !missing(verbose), !missing(tol), !missing(random_state), !missing(copy_x), !missing(algorithm), !missing(return_n_iter), !missing(device))], list(...))
+
+# DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors.
+cluster$dbscan <- function(X, eps = 0.5, ..., min_samples = 5, metric = "minkowski", metric_params = NULL, algorithm = "auto", leaf_size = 30, p = 2, sample_weight = NULL, n_jobs = NULL, device = NULL) .ml_function_call("cluster.dbscan", list(X = X, sample_weight = sample_weight), list(eps = eps, min_samples = min_samples, metric = metric, metric_params = metric_params, algorithm = algorithm, leaf_size = leaf_size, p = p, n_jobs = n_jobs, device = device)[c(!missing(eps), !missing(min_samples), !missing(metric), !missing(metric_params), !missing(algorithm), !missing(leaf_size), !missing(p), !missing(n_jobs), !missing(device))], list(...))
+
+# Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True.
+cluster$affinity_propagation <- function(S, ..., preference = NULL, convergence_iter = 15, max_iter = 200, damping = 0.5, copy = TRUE, verbose = FALSE, return_n_iter = FALSE, random_state = NULL, device = NULL) .ml_function_call("cluster.affinity_propagation", list(S = S), list(preference = preference, convergence_iter = convergence_iter, max_iter = max_iter, damping = damping, copy = copy, verbose = verbose, return_n_iter = return_n_iter, random_state = random_state, device = device)[c(!missing(preference), !missing(convergence_iter), !missing(max_iter), !missing(damping), !missing(copy), !missing(verbose), !missing(return_n_iter), !missing(random_state), !missing(device))], list(...))
+
+# Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row.
+cluster$mean_shift <- function(X, ..., bandwidth = NULL, seeds = NULL, bin_seeding = FALSE, min_bin_freq = 1, cluster_all = TRUE, max_iter = 300, n_jobs = NULL, device = NULL) .ml_function_call("cluster.mean_shift", list(X = X, seeds = seeds), list(bandwidth = bandwidth, bin_seeding = bin_seeding, min_bin_freq = min_bin_freq, cluster_all = cluster_all, max_iter = max_iter, n_jobs = n_jobs, device = device)[c(!missing(bandwidth), !missing(bin_seeding), !missing(min_bin_freq), !missing(cluster_all), !missing(max_iter), !missing(n_jobs), !missing(device))], list(...))
+
+# Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0.
+cluster$spectral_clustering <- function(affinity, ..., n_clusters = 8, n_components = NULL, eigen_solver = NULL, random_state = NULL, n_init = 10, eigen_tol = "auto", assign_labels = "kmeans", verbose = FALSE, device = NULL) .ml_function_call("cluster.spectral_clustering", list(affinity = affinity), list(n_clusters = n_clusters, n_components = n_components, eigen_solver = eigen_solver, random_state = random_state, n_init = n_init, eigen_tol = eigen_tol, assign_labels = assign_labels, verbose = verbose, device = device)[c(!missing(n_clusters), !missing(n_components), !missing(eigen_solver), !missing(random_state), !missing(n_init), !missing(eigen_tol), !missing(assign_labels), !missing(verbose), !missing(device))], list(...))
+
+# The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors.
+cluster$compute_optics_graph <- function(X, ..., min_samples, max_eps, metric, p, metric_params = NULL, algorithm, leaf_size, n_jobs = NULL, device = NULL) .ml_function_call("cluster.compute_optics_graph", list(X = X), list(min_samples = min_samples, max_eps = max_eps, metric = metric, p = p, metric_params = metric_params, algorithm = algorithm, leaf_size = leaf_size, n_jobs = n_jobs, device = device)[c(!missing(min_samples), !missing(max_eps), !missing(metric), !missing(p), !missing(metric_params), !missing(algorithm), !missing(leaf_size), !missing(n_jobs), !missing(device))], list(...))
+
+# The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+cluster$ward_tree <- function(X, ..., connectivity = NULL, n_clusters = NULL, return_distance = FALSE, device = NULL) .ml_function_call("cluster.ward_tree", list(X = X), list(connectivity = connectivity, n_clusters = n_clusters, return_distance = return_distance, device = device)[c(!missing(connectivity), !missing(n_clusters), !missing(return_distance), !missing(device))], list(...))
+
+# The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+cluster$linkage_tree <- function(X, connectivity = NULL, n_clusters = NULL, linkage = "complete", affinity = "euclidean", return_distance = FALSE, device = NULL, ...) .ml_function_call("cluster.linkage_tree", list(X = X), list(connectivity = connectivity, n_clusters = n_clusters, linkage = linkage, affinity = affinity, return_distance = return_distance, device = device)[c(!missing(connectivity), !missing(n_clusters), !missing(linkage), !missing(affinity), !missing(return_distance), !missing(device))], list(...))
+
+# The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+cluster$kmeans_plusplus <- function(X, n_clusters, ..., sample_weight = NULL, x_squared_norms = NULL, random_state = NULL, n_local_trials = NULL, device = NULL) .ml_function_call("cluster.kmeans_plusplus", list(X = X, sample_weight = sample_weight), list(n_clusters = n_clusters, x_squared_norms = x_squared_norms, random_state = random_state, n_local_trials = n_local_trials, device = device)[c(!missing(n_clusters), !missing(x_squared_norms), !missing(random_state), !missing(n_local_trials), !missing(device))], list(...))
+
+# The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted).
+cluster$estimate_bandwidth <- function(X, ..., quantile = 0.3, n_samples = NULL, random_state = 0, n_jobs = NULL, device = NULL) .ml_function_call("cluster.estimate_bandwidth", list(X = X), list(quantile = quantile, n_samples = n_samples, random_state = random_state, n_jobs = n_jobs, device = device)[c(!missing(quantile), !missing(n_samples), !missing(random_state), !missing(n_jobs), !missing(device))], list(...))
+
+# MeanShift's bin seeding (scikit-learn's get_bin_seeds): the rows rounded to a grid of step bin_size, each grid point holding at least min_bin_freq rows kept once, in first-seen order. X itself when bin_size is 0 or every row is its own grid point.
+cluster$get_bin_seeds <- function(X, bin_size, min_bin_freq = 1, device = NULL, ...) .ml_function_call("cluster.get_bin_seeds", list(X = X), list(bin_size = bin_size, min_bin_freq = min_bin_freq, device = device)[c(!missing(bin_size), !missing(min_bin_freq), !missing(device))], list(...))
+
+# DBSCAN labels from an OPTICS reachability graph at radius eps (scikit-learn's cluster_optics_dbscan): along the ordering, a row reached farther than eps but itself a core point within eps starts a cluster; a row reached farther than eps that is no core point within eps is noise (-1).
+cluster$cluster_optics_dbscan <- function(..., reachability, core_distances, ordering, eps, device = NULL) .ml_function_call("cluster.cluster_optics_dbscan", list(reachability = reachability, core_distances = core_distances, ordering = ordering), list(eps = eps, device = device)[c(!missing(eps), !missing(device))], list(...))
+
+# OPTICS' xi clusters from its reachability graph (scikit-learn's cluster_optics_xi): steep down and up areas of the reachability plot (by the factor 1 - xi) bound clusters of at least min_cluster_size rows. Returns the labels (the leaf cluster of each row, -1 noise) and every cluster's start and end in the ordering.
+cluster$cluster_optics_xi <- function(..., reachability, predecessor, ordering, min_samples, min_cluster_size = NULL, xi = 0.05, predecessor_correction = TRUE, device = NULL) .ml_function_call("cluster.cluster_optics_xi", list(reachability = reachability, predecessor = predecessor, ordering = ordering), list(min_samples = min_samples, min_cluster_size = min_cluster_size, xi = xi, predecessor_correction = predecessor_correction, device = device)[c(!missing(min_samples), !missing(min_cluster_size), !missing(xi), !missing(predecessor_correction), !missing(device))], list(...))
+
 # Split conformal prediction intervals for regression (MAPIE's split method).
 conformal$split_conformal_interval <- function(y_pred, y_conformalize, y_pred_conformalize, ..., confidence_level = 0.9, conformity_score = "absolute", sigma = NULL, sigma_conformalize = NULL, allow_infinite_bounds = FALSE, device = NULL) .ml_function_call("conformal.split_conformal_interval", list(y_pred = y_pred, y_conformalize = y_conformalize, y_pred_conformalize = y_pred_conformalize, sigma = sigma, sigma_conformalize = sigma_conformalize), list(confidence_level = confidence_level, conformity_score = conformity_score, allow_infinite_bounds = allow_infinite_bounds, device = device)[c(!missing(confidence_level), !missing(conformity_score), !missing(allow_infinite_bounds), !missing(device))], list(...))
 
@@ -8150,6 +8213,9 @@ covariance$oas <- function(X, ..., assume_centered = FALSE) .ml_function_call("c
 # The Gaussian log-likelihood of an empirical covariance under a precision matrix.
 covariance$log_likelihood <- function(emp_cov, precision, ...) .ml_function_call("covariance.log_likelihood", list(emp_cov = emp_cov, precision = precision), list(), list(...))
 
+# The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
+covariance$fast_mcd <- function(X, support_fraction = NULL, cov_computation_method = NULL, random_state = NULL, device = NULL, ...) .ml_function_call("covariance.fast_mcd", list(X = X), list(support_fraction = support_fraction, cov_computation_method = cov_computation_method, random_state = random_state, device = device)[c(!missing(support_fraction), !missing(cov_computation_method), !missing(random_state), !missing(device))], list(...))
+
 # Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
 cross_vendor$ordered_fold <- function(gradients = NULL, ..., prefix = NULL, device = NULL) .ml_function_call("cross_vendor.ordered_fold", list(gradients = gradients, prefix = prefix), list(device = device)[c(!missing(device))], list(...))
 
@@ -8168,14 +8234,23 @@ solve_ <- function(a, b, ..., numeric_mode = NULL, device = NULL) .ml_function_c
 # Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
 lstsq <- function(a, b, rcond = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("lstsq", list(a = a, b = b), list(rcond = rcond, numeric_mode = numeric_mode, device = device)[c(!missing(rcond), !missing(numeric_mode), !missing(device))], list(...))
 
-# Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
-randomized_svd <- function(M, n_components, ..., n_oversamples = 10, n_iter = "auto", power_iteration_normalizer = "auto", transpose = "auto", flip_sign = TRUE, random_state = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("randomized_svd", list(M = M), list(n_components = n_components, n_oversamples = n_oversamples, n_iter = n_iter, power_iteration_normalizer = power_iteration_normalizer, transpose = transpose, flip_sign = flip_sign, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(n_oversamples), !missing(n_iter), !missing(power_iteration_normalizer), !missing(transpose), !missing(flip_sign), !missing(random_state), !missing(numeric_mode), !missing(device))], list(...))
+# Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
+decomposition$randomized_svd <- function(M, n_components, ..., n_oversamples = 10, n_iter = "auto", power_iteration_normalizer = "auto", transpose = "auto", flip_sign = TRUE, random_state = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("decomposition.randomized_svd", list(M = M), list(n_components = n_components, n_oversamples = n_oversamples, n_iter = n_iter, power_iteration_normalizer = power_iteration_normalizer, transpose = transpose, flip_sign = flip_sign, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(n_oversamples), !missing(n_iter), !missing(power_iteration_normalizer), !missing(transpose), !missing(flip_sign), !missing(random_state), !missing(numeric_mode), !missing(device))], list(...))
 
 # Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
-sparse_encode <- function(X, dictionary, ..., gram = NULL, cov = NULL, algorithm = "lasso_lars", n_nonzero_coefs = NULL, alpha = NULL, copy_cov = TRUE, init = NULL, max_iter = 1000, n_jobs = NULL, check_input = TRUE, verbose = 0, positive = FALSE, numeric_mode = NULL, device = NULL) .ml_function_call("sparse_encode", list(init = init, X = X, dictionary = dictionary), list(gram = gram, cov = cov, algorithm = algorithm, n_nonzero_coefs = n_nonzero_coefs, alpha = alpha, copy_cov = copy_cov, max_iter = max_iter, n_jobs = n_jobs, check_input = check_input, verbose = verbose, positive = positive, numeric_mode = numeric_mode, device = device)[c(!missing(gram), !missing(cov), !missing(algorithm), !missing(n_nonzero_coefs), !missing(alpha), !missing(copy_cov), !missing(max_iter), !missing(n_jobs), !missing(check_input), !missing(verbose), !missing(positive), !missing(numeric_mode), !missing(device))], list(...))
+decomposition$sparse_encode <- function(X, dictionary, ..., gram = NULL, cov = NULL, algorithm = "lasso_lars", n_nonzero_coefs = NULL, alpha = NULL, copy_cov = TRUE, init = NULL, max_iter = 1000, n_jobs = NULL, check_input = TRUE, verbose = 0, positive = FALSE, numeric_mode = NULL, device = NULL) .ml_function_call("decomposition.sparse_encode", list(init = init, X = X, dictionary = dictionary), list(gram = gram, cov = cov, algorithm = algorithm, n_nonzero_coefs = n_nonzero_coefs, alpha = alpha, copy_cov = copy_cov, max_iter = max_iter, n_jobs = n_jobs, check_input = check_input, verbose = verbose, positive = positive, numeric_mode = numeric_mode, device = device)[c(!missing(gram), !missing(cov), !missing(algorithm), !missing(n_nonzero_coefs), !missing(alpha), !missing(copy_cov), !missing(max_iter), !missing(n_jobs), !missing(check_input), !missing(verbose), !missing(positive), !missing(numeric_mode), !missing(device))], list(...))
 
-# Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
-johnson_lindenstrauss_min_dim <- function(n_samples, ..., eps = 0.1) .ml_function_call("johnson_lindenstrauss_min_dim", list(), list(n_samples = n_samples, eps = eps)[c(!missing(n_samples), !missing(eps))], list(...))
+# Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+decomposition$dict_learning <- function(X, n_components, ..., alpha, max_iter = 100, tol = 1e-08, method = "lars", n_jobs = NULL, dict_init = NULL, code_init = NULL, callback = NULL, verbose = FALSE, random_state = NULL, return_n_iter = FALSE, positive_dict = FALSE, positive_code = FALSE, method_max_iter = 1000, device = NULL) .ml_function_call("decomposition.dict_learning", list(X = X, dict_init = dict_init, code_init = code_init), list(n_components = n_components, alpha = alpha, max_iter = max_iter, tol = tol, method = method, n_jobs = n_jobs, callback = callback, verbose = verbose, random_state = random_state, return_n_iter = return_n_iter, positive_dict = positive_dict, positive_code = positive_code, method_max_iter = method_max_iter, device = device)[c(!missing(n_components), !missing(alpha), !missing(max_iter), !missing(tol), !missing(method), !missing(n_jobs), !missing(callback), !missing(verbose), !missing(random_state), !missing(return_n_iter), !missing(positive_dict), !missing(positive_code), !missing(method_max_iter), !missing(device))], list(...))
+
+# Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.
+decomposition$dict_learning_online <- function(X, n_components = 2, ..., alpha = 1, max_iter = 100, return_code = TRUE, dict_init = NULL, callback = NULL, batch_size = 256, verbose = FALSE, shuffle = TRUE, n_jobs = NULL, method = "lars", random_state = NULL, positive_dict = FALSE, positive_code = FALSE, method_max_iter = 1000, tol = 0.001, max_no_improvement = 10, device = NULL) .ml_function_call("decomposition.dict_learning_online", list(X = X, dict_init = dict_init), list(n_components = n_components, alpha = alpha, max_iter = max_iter, return_code = return_code, callback = callback, batch_size = batch_size, verbose = verbose, shuffle = shuffle, n_jobs = n_jobs, method = method, random_state = random_state, positive_dict = positive_dict, positive_code = positive_code, method_max_iter = method_max_iter, tol = tol, max_no_improvement = max_no_improvement, device = device)[c(!missing(n_components), !missing(alpha), !missing(max_iter), !missing(return_code), !missing(callback), !missing(batch_size), !missing(verbose), !missing(shuffle), !missing(n_jobs), !missing(method), !missing(random_state), !missing(positive_dict), !missing(positive_code), !missing(method_max_iter), !missing(tol), !missing(max_no_improvement), !missing(device))], list(...))
+
+# Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+decomposition$non_negative_factorization <- function(X, W = NULL, H = NULL, n_components = "auto", ..., init = NULL, update_H = TRUE, solver = "cd", beta_loss = "frobenius", tol = 0.0001, max_iter = 200, alpha_W = 0.0, alpha_H = "same", l1_ratio = 0.0, random_state = NULL, verbose = 0, shuffle = FALSE, device = NULL) .ml_function_call("decomposition.non_negative_factorization", list(X = X, W = W, H = H), list(n_components = n_components, init = init, update_H = update_H, solver = solver, beta_loss = beta_loss, tol = tol, max_iter = max_iter, alpha_W = alpha_W, alpha_H = alpha_H, l1_ratio = l1_ratio, random_state = random_state, verbose = verbose, shuffle = shuffle, device = device)[c(!missing(n_components), !missing(init), !missing(update_H), !missing(solver), !missing(beta_loss), !missing(tol), !missing(max_iter), !missing(alpha_W), !missing(alpha_H), !missing(l1_ratio), !missing(random_state), !missing(verbose), !missing(shuffle), !missing(device))], list(...))
+
+# Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+decomposition$fastica <- function(X, n_components = NULL, ..., algorithm = "parallel", whiten = "unit-variance", fun = "logcosh", fun_args = NULL, max_iter = 200, tol = 0.0001, w_init = NULL, whiten_solver = "svd", random_state = NULL, return_X_mean = FALSE, compute_sources = TRUE, return_n_iter = FALSE, device = NULL) .ml_function_call("decomposition.fastica", list(X = X, w_init = w_init), list(n_components = n_components, algorithm = algorithm, whiten = whiten, fun = fun, fun_args = fun_args, max_iter = max_iter, tol = tol, whiten_solver = whiten_solver, random_state = random_state, return_X_mean = return_X_mean, compute_sources = compute_sources, return_n_iter = return_n_iter, device = device)[c(!missing(n_components), !missing(algorithm), !missing(whiten), !missing(fun), !missing(fun_args), !missing(max_iter), !missing(tol), !missing(whiten_solver), !missing(random_state), !missing(return_X_mean), !missing(compute_sources), !missing(return_n_iter), !missing(device))], list(...))
 
 # Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
 diagnostics$activity_begin <- function(...) .ml_function_call("diagnostics.activity_begin", list(), list(), list(...))
@@ -8455,6 +8530,12 @@ manifold$diffusion_pseudotime <- function(diffmap, root, ..., n_dcs = NULL, n_br
 
 # How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
 manifold$trustworthiness <- function(X, X_embedded, ..., n_neighbors = 5, metric = "euclidean", batch_size = 512, device = NULL) .ml_function_call("manifold.trustworthiness", list(X = X, X_embedded = X_embedded), list(n_neighbors = n_neighbors, metric = metric, batch_size = batch_size, device = device)[c(!missing(n_neighbors), !missing(metric), !missing(batch_size), !missing(device))], list(...))
+
+# Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0.
+manifold$locally_linear_embedding <- function(X, ..., n_neighbors, n_components, reg = 0.001, eigen_solver = "auto", tol = 1e-06, max_iter = 100, method = "standard", hessian_tol = 0.0001, modified_tol = 1e-12, random_state = NULL, n_jobs = NULL, device = NULL) .ml_function_call("manifold.locally_linear_embedding", list(X = X), list(n_neighbors = n_neighbors, n_components = n_components, reg = reg, eigen_solver = eigen_solver, tol = tol, max_iter = max_iter, method = method, hessian_tol = hessian_tol, modified_tol = modified_tol, random_state = random_state, n_jobs = n_jobs, device = device)[c(!missing(n_neighbors), !missing(n_components), !missing(reg), !missing(eigen_solver), !missing(tol), !missing(max_iter), !missing(method), !missing(hessian_tol), !missing(modified_tol), !missing(random_state), !missing(n_jobs), !missing(device))], list(...))
+
+# Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+manifold$smacof <- function(dissimilarities, ..., metric = TRUE, n_components = 2, init = NULL, n_init = 1, n_jobs = NULL, max_iter = 300, verbose = 0, eps = 1e-06, random_state = NULL, return_n_iter = FALSE, normalized_stress = "auto", device = NULL) .ml_function_call("manifold.smacof", list(dissimilarities = dissimilarities, init = init), list(metric = metric, n_components = n_components, n_init = n_init, n_jobs = n_jobs, max_iter = max_iter, verbose = verbose, eps = eps, random_state = random_state, return_n_iter = return_n_iter, normalized_stress = normalized_stress, device = device)[c(!missing(metric), !missing(n_components), !missing(n_init), !missing(n_jobs), !missing(max_iter), !missing(verbose), !missing(eps), !missing(random_state), !missing(return_n_iter), !missing(normalized_stress), !missing(device))], list(...))
 
 # The Black-Scholes price of a European call or put (py_vollib's black_scholes).
 mcrisk$black_scholes <- function(flag, S, K, t, r, sigma, ..., numeric_mode = NULL, device = NULL) .ml_function_call("mcrisk.black_scholes", list(S = S, K = K, t = t, r = r, sigma = sigma), list(flag = flag, numeric_mode = numeric_mode, device = device)[c(!missing(flag), !missing(numeric_mode), !missing(device))], list(...))
@@ -9089,6 +9170,9 @@ preprocessing$label_binarize <- function(y, ..., classes, neg_label = 0, pos_lab
 # Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1).
 preprocessing$add_dummy_feature <- function(X, value = 1.0, ..., device = NULL) .ml_function_call("preprocessing.add_dummy_feature", list(X = X), list(value = value, device = device)[c(!missing(value), !missing(device))], list(...))
 
+# Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
+random_projection$johnson_lindenstrauss_min_dim <- function(n_samples, ..., eps = 0.1) .ml_function_call("random_projection.johnson_lindenstrauss_min_dim", list(), list(n_samples = n_samples, eps = eps)[c(!missing(n_samples), !missing(eps))], list(...))
+
 # Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
 verification$recipe <- function(recipe, ..., against = NULL, record_out = NULL, tamper_test = FALSE, save = NULL, library = NULL, result_only = FALSE) .ml_function_call("verification.recipe", list(), list(recipe = recipe, against = against, record_out = record_out, tamper_test = tamper_test, save = save, library = library, result_only = result_only)[c(!missing(recipe), !missing(against), !missing(record_out), !missing(tamper_test), !missing(save), !missing(library), !missing(result_only))], list(...))
 
@@ -9494,9 +9578,11 @@ lockEnvironment(survival, bindings = TRUE)
 lockEnvironment(causal, bindings = TRUE)
 lockEnvironment(verification, bindings = TRUE)
 lockEnvironment(chem, bindings = TRUE)
+lockEnvironment(cluster, bindings = TRUE)
 lockEnvironment(conformal, bindings = TRUE)
 lockEnvironment(covariance, bindings = TRUE)
 lockEnvironment(cross_vendor, bindings = TRUE)
+lockEnvironment(decomposition, bindings = TRUE)
 lockEnvironment(diagnostics, bindings = TRUE)
 lockEnvironment(ensemble, bindings = TRUE)
 lockEnvironment(feature_selection, bindings = TRUE)
@@ -9529,6 +9615,7 @@ lockEnvironment(pharmacometrics, bindings = TRUE)
 lockEnvironment(pharmadev, bindings = TRUE)
 lockEnvironment(portfolio, bindings = TRUE)
 lockEnvironment(preprocessing, bindings = TRUE)
+lockEnvironment(random_projection, bindings = TRUE)
 lockEnvironment(resample, bindings = TRUE)
 lockEnvironment(models_safetensors, bindings = TRUE)
 lockEnvironment(signal, bindings = TRUE)

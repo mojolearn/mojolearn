@@ -8,11 +8,10 @@ classdef AgglomerativeClustering < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     n_clusters: Number of clusters, between 1 and the number of samples; None with `distance_threshold` (int|None, default 2).
 %     metric: One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed' (str, default "euclidean").
-%     connectivity: 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges (str|array|None, default null).
-%     linkage: Merge criterion. Only 'single' can predict (str, default "ward").
-%     c: Kept for cuML compatibility, where it tunes the 'knn' graph; any value but 15 is refused (int, default 15).
 %     memory: Must be None (str|None, default null).
+%     connectivity: 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges (str|array|None, default null).
 %     compute_full_tree: With a connectivity matrix, whether to build the full tree or stop at n_clusters (str|bool, default "auto").
+%     linkage: Merge criterion. Only 'single' can predict (str, default "ward").
 %     distance_threshold: Merge distance at or above which clusters are no longer merged (float|None, default null).
 %     compute_distances: Store the merge distances in `distances_` even without `distance_threshold` (bool, default false).
 %     prediction_data: Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit (bool, default false).

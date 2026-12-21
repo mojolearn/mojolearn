@@ -112,6 +112,19 @@ const _F_chem_path_fingerprint = _Function("chem.path_fingerprint")
 const _F_chem_molecular_descriptors = _Function("chem.molecular_descriptors")
 const _F_chem_butina_clustering = _Function("chem.butina_clustering"; positions = String["members"], sizes = String["offsets"])
 const _F_chem_maxmin_pick = _Function("chem.maxmin_pick"; positions = String["picks"], position_params = String["first_picks"])
+const _F_cluster_k_means = _Function("cluster.k_means")
+const _F_cluster_dbscan = _Function("cluster.dbscan")
+const _F_cluster_affinity_propagation = _Function("cluster.affinity_propagation")
+const _F_cluster_mean_shift = _Function("cluster.mean_shift")
+const _F_cluster_spectral_clustering = _Function("cluster.spectral_clustering")
+const _F_cluster_compute_optics_graph = _Function("cluster.compute_optics_graph")
+const _F_cluster_ward_tree = _Function("cluster.ward_tree")
+const _F_cluster_linkage_tree = _Function("cluster.linkage_tree")
+const _F_cluster_kmeans_plusplus = _Function("cluster.kmeans_plusplus")
+const _F_cluster_estimate_bandwidth = _Function("cluster.estimate_bandwidth")
+const _F_cluster_get_bin_seeds = _Function("cluster.get_bin_seeds")
+const _F_cluster_cluster_optics_dbscan = _Function("cluster.cluster_optics_dbscan")
+const _F_cluster_cluster_optics_xi = _Function("cluster.cluster_optics_xi")
 const _F_conformal_split_conformal_interval = _Function("conformal.split_conformal_interval")
 const _F_conformal_split_conformal_set = _Function("conformal.split_conformal_set")
 const _F_conformal_regression_coverage_score = _Function("conformal.regression_coverage_score")
@@ -131,15 +144,19 @@ const _F_covariance_ledoit_wolf = _Function("covariance.ledoit_wolf")
 const _F_covariance_ledoit_wolf_shrinkage = _Function("covariance.ledoit_wolf_shrinkage")
 const _F_covariance_oas = _Function("covariance.oas")
 const _F_covariance_log_likelihood = _Function("covariance.log_likelihood")
+const _F_covariance_fast_mcd = _Function("covariance.fast_mcd")
 const _F_cross_vendor_ordered_fold = _Function("cross_vendor.ordered_fold"; lists = String["gradients"])
 const _F_cross_vendor_state_hash = _Function("cross_vendor.state_hash"; lists = String["state"], named = String["state"])
 const _F_lu_factor = _Function("lu_factor")
 const _F_lu_solve = _Function("lu_solve")
 const _F_solve = _Function("solve")
 const _F_lstsq = _Function("lstsq")
-const _F_randomized_svd = _Function("randomized_svd")
-const _F_sparse_encode = _Function("sparse_encode")
-const _F_johnson_lindenstrauss_min_dim = _Function("johnson_lindenstrauss_min_dim")
+const _F_decomposition_randomized_svd = _Function("decomposition.randomized_svd")
+const _F_decomposition_sparse_encode = _Function("decomposition.sparse_encode")
+const _F_decomposition_dict_learning = _Function("decomposition.dict_learning")
+const _F_decomposition_dict_learning_online = _Function("decomposition.dict_learning_online")
+const _F_decomposition_non_negative_factorization = _Function("decomposition.non_negative_factorization")
+const _F_decomposition_fastica = _Function("decomposition.fastica")
 const _F_diagnostics_activity_begin = _Function("diagnostics.activity_begin")
 const _F_diagnostics_activity_end = _Function("diagnostics.activity_end")
 const _F_diagnostics_mode_policy_mask = _Function("diagnostics.mode_policy_mask")
@@ -233,6 +250,8 @@ const _F_lowbit_Int8Weight = _Function("lowbit.Int8Weight")
 const _F_manifold_spectral_embedding = _Function("manifold.spectral_embedding")
 const _F_manifold_diffusion_pseudotime = _Function("manifold.diffusion_pseudotime"; position_params = String["root"])
 const _F_manifold_trustworthiness = _Function("manifold.trustworthiness")
+const _F_manifold_locally_linear_embedding = _Function("manifold.locally_linear_embedding")
+const _F_manifold_smacof = _Function("manifold.smacof")
 const _F_mcrisk_black_scholes = _Function("mcrisk.black_scholes")
 const _F_mcrisk_black_scholes_merton = _Function("mcrisk.black_scholes_merton")
 const _F_mcrisk_delta = _Function("mcrisk.delta")
@@ -444,6 +463,7 @@ const _F_preprocessing_power_transform = _Function("preprocessing.power_transfor
 const _F_preprocessing_quantile_transform = _Function("preprocessing.quantile_transform")
 const _F_preprocessing_label_binarize = _Function("preprocessing.label_binarize")
 const _F_preprocessing_add_dummy_feature = _Function("preprocessing.add_dummy_feature")
+const _F_random_projection_johnson_lindenstrauss_min_dim = _Function("random_projection.johnson_lindenstrauss_min_dim")
 const _F_verification_recipe = _Function("verification.recipe")
 const _F_resample_bootstrap = _Function("resample.bootstrap"; lists = String["data"])
 const _F_resample_permutation_test = _Function("resample.permutation_test")
@@ -560,7 +580,7 @@ const _F_verification_distributed_program = _Function("verification.distributed_
 const _F_verification_partitioned_program = _Function("verification.partitioned_program")
 const _F_verification_show_paths = _Function("verification.show_paths")
 # every function slot, found once by __init__ (src/Mojolearn.jl)
-const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths]
+const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths]
 
 """
     refine(dataset, queries, candidates; k, numeric_mode, metric, device, kwargs...)
@@ -781,70 +801,6 @@ Returns its output, or a NamedTuple of its outputs by name (x, residuals, rank, 
 lstsq(a, b; rcond = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_lstsq, (a = a, b = b), (rcond = rcond, numeric_mode = numeric_mode, device = device), kwargs)
 
 export lstsq
-
-"""
-    randomized_svd(M; n_components, n_oversamples, n_iter, power_iteration_normalizer, transpose, flip_sign, random_state, numeric_mode, device, kwargs...)
-
-Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
-
-- `M`: an array (F32).
-- `n_components` (required): Number of singular values and vectors, 1 .. min(n_samples, n_features).
-- `n_oversamples` (default `10`): Extra random vectors used to sample the range.
-- `n_iter` (default `"auto"`): Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1 min(M.shape), else 4.
-- `power_iteration_normalizer` (default `"auto"`): Accepted for scikit-learn compatibility: every choice spans the same subspace.
-- `transpose` (default `"auto"`): Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness.
-- `flip_sign` (default `true`): Make the largest-magnitude entry of each column of u positive (svd_flip).
-- `random_state` (default `nothing`): Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (u, s, vt).
-"""
-randomized_svd(M; n_components, n_oversamples = Mojolearn._UNSET, n_iter = Mojolearn._UNSET, power_iteration_normalizer = Mojolearn._UNSET, transpose = Mojolearn._UNSET, flip_sign = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_randomized_svd, (M = M,), (n_components = n_components, n_oversamples = n_oversamples, n_iter = n_iter, power_iteration_normalizer = power_iteration_normalizer, transpose = transpose, flip_sign = flip_sign, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
-
-export randomized_svd
-
-"""
-    sparse_encode(X, dictionary; gram, cov, algorithm, n_nonzero_coefs, alpha, copy_cov, init, max_iter, n_jobs, check_input, verbose, positive, numeric_mode, device, kwargs...)
-
-Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
-
-- `init`: an array (F32), optional.
-- `X`: an array (F32).
-- `dictionary`: an array (F32).
-- `gram` (default `nothing`): scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary).
-- `cov` (default `nothing`): scikit-learn's keyword, accepted and ignored.
-- `algorithm` (default `"lasso_lars"`): Coding method.
-- `n_nonzero_coefs` (default `nothing`): Nonzero coefficients per row for 'lars' and 'omp'; None is int(min(max(n_features / 10, 1), n_components)).
-- `alpha` (default `nothing`): Lasso penalty, or the threshold for 'threshold'; None is 1.0.
-- `copy_cov` (default `true`): scikit-learn's keyword, accepted and ignored.
-- `max_iter` (default `1000`): Maximum iterations of the Lasso methods.
-- `n_jobs` (default `nothing`): scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core).
-- `check_input` (default `true`): scikit-learn's keyword, accepted and ignored (the input is always checked).
-- `verbose` (default `0`): scikit-learn's keyword, accepted and ignored.
-- `positive` (default `false`): Force the code to be non-negative (Lasso methods and 'threshold').
-- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
-- `device` (default `nothing`): Where the computation runs: None uses this library's column.
-
-Returns its output, or a NamedTuple of its outputs by name (code).
-"""
-sparse_encode(X, dictionary; gram = Mojolearn._UNSET, cov = Mojolearn._UNSET, algorithm = Mojolearn._UNSET, n_nonzero_coefs = Mojolearn._UNSET, alpha = Mojolearn._UNSET, copy_cov = Mojolearn._UNSET, init = nothing, max_iter = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, check_input = Mojolearn._UNSET, verbose = Mojolearn._UNSET, positive = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_encode, (init = init, X = X, dictionary = dictionary), (gram = gram, cov = cov, algorithm = algorithm, n_nonzero_coefs = n_nonzero_coefs, alpha = alpha, copy_cov = copy_cov, max_iter = max_iter, n_jobs = n_jobs, check_input = check_input, verbose = verbose, positive = positive, numeric_mode = numeric_mode, device = device), kwargs)
-
-export sparse_encode
-
-"""
-    johnson_lindenstrauss_min_dim(; n_samples, eps, kwargs...)
-
-Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
-
-- `n_samples` (required): Number of samples, greater than zero.
-- `eps` (default `0.1`): Maximum distortion, strictly between 0 and 1.
-
-Returns its output, or a NamedTuple of its outputs by name (n_components).
-"""
-johnson_lindenstrauss_min_dim(; n_samples, eps = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_johnson_lindenstrauss_min_dim, NamedTuple(), (n_samples = n_samples, eps = eps), kwargs)
-
-export johnson_lindenstrauss_min_dim
 
 """
     vario_estimate(pos, field; bin_edges, sampling_size, sampling_seed, estimator, latlon, direction, angles, angles_tol, bandwidth, no_data, mask, mesh_type, return_counts, mean, normalizer, trend, fit_normalizer, device, kwargs...)
@@ -3444,6 +3400,245 @@ maxmin_pick(fingerprints; pick_size, first_picks = Mojolearn._UNSET, seed = Mojo
 
 end # @eval Chem
 
+@eval Cluster begin
+
+"""
+    k_means(X; n_clusters, sample_weight, init, n_init, max_iter, verbose, tol, random_state, copy_x, algorithm, return_n_iter, device, kwargs...)
+
+K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run.
+
+- `X`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `n_clusters` (required): The number of clusters.
+- `init` (default `"k-means++"`): How the starting centers are chosen: 'k-means++', 'random', or an array of shape (n_clusters, n_features) holding them (KMeans' init).
+- `n_init` (default `"auto"`): Restarts from different starting centers; 'auto' is 10 with init='random' and 1 otherwise (KMeans' n_init).
+- `max_iter` (default `300`): Most Lloyd iterations of one run.
+- `verbose` (default `false`): Accepted for scikit-learn compatibility; nothing is printed.
+- `tol` (default `0.0001`): Relative tolerance on the centers' movement that declares convergence.
+- `random_state` (default `nothing`): Seed of the starting centers. None (the default) is the fixed seed 0, so an unseeded call gives the same clusters on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `copy_x` (default `true`): Accepted for scikit-learn compatibility; X is never modified.
+- `algorithm` (default `"lloyd"`): 'lloyd' or 'elkan'; both run the same exact Lloyd iterations and give the same result (KMeans' algorithm).
+- `return_n_iter` (default `false`): Also return the number of iterations of the best run.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (centroid, label, inertia, best_n_iter).
+"""
+k_means(X; n_clusters, sample_weight = nothing, init = Mojolearn._UNSET, n_init = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, verbose = Mojolearn._UNSET, tol = Mojolearn._UNSET, random_state = Mojolearn._UNSET, copy_x = Mojolearn._UNSET, algorithm = Mojolearn._UNSET, return_n_iter = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_k_means, (X = X, sample_weight = sample_weight), (n_clusters = n_clusters, init = init, n_init = n_init, max_iter = max_iter, verbose = verbose, tol = tol, random_state = random_state, copy_x = copy_x, algorithm = algorithm, return_n_iter = return_n_iter, device = device), kwargs)
+
+"""
+    dbscan(X; eps, min_samples, metric, metric_params, algorithm, leaf_size, p, sample_weight, n_jobs, device, kwargs...)
+
+DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors.
+
+- `X`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `eps` (default `0.5`): The neighborhood radius.
+- `min_samples` (default `5`): Rows (the row itself included) within eps that make a core sample.
+- `metric` (default `"minkowski"`): The distance (DBSCAN's metric); 'minkowski' with p.
+- `metric_params` (default `nothing`): None only; the Minkowski power is p.
+- `algorithm` (default `"auto"`): How the neighbors are found (DBSCAN's algorithm); every value finds the same exact neighbors.
+- `leaf_size` (default `30`): DBSCAN's leaf_size: it changes no result here.
+- `p` (default `2`): The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan distance; another power is refused by DBSCAN.
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (core_sample_indices, labels).
+"""
+dbscan(X; eps = Mojolearn._UNSET, min_samples = Mojolearn._UNSET, metric = Mojolearn._UNSET, metric_params = Mojolearn._UNSET, algorithm = Mojolearn._UNSET, leaf_size = Mojolearn._UNSET, p = Mojolearn._UNSET, sample_weight = nothing, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_dbscan, (X = X, sample_weight = sample_weight), (eps = eps, min_samples = min_samples, metric = metric, metric_params = metric_params, algorithm = algorithm, leaf_size = leaf_size, p = p, n_jobs = n_jobs, device = device), kwargs)
+
+"""
+    affinity_propagation(S; preference, convergence_iter, max_iter, damping, copy, verbose, return_n_iter, random_state, device, kwargs...)
+
+Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True.
+
+- `S`: an array (F32).
+- `preference` (default `nothing`): The preference of each row to be an exemplar: one number for every row, one per row, or None (the median of S).
+- `convergence_iter` (default `15`): Iterations without a change of the exemplars that stop the run.
+- `max_iter` (default `200`): Most iterations.
+- `damping` (default `0.5`): Damping of the messages, in [0.5, 1).
+- `copy` (default `true`): Accepted for scikit-learn compatibility; S is never modified.
+- `verbose` (default `false`): Accepted for scikit-learn compatibility; nothing is printed.
+- `return_n_iter` (default `false`): Also return the number of iterations.
+- `random_state` (default `nothing`): Seed of the small noise added to S. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (cluster_centers_indices, labels, n_iter).
+"""
+affinity_propagation(S; preference = Mojolearn._UNSET, convergence_iter = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, damping = Mojolearn._UNSET, copy = Mojolearn._UNSET, verbose = Mojolearn._UNSET, return_n_iter = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_affinity_propagation, (S = S,), (preference = preference, convergence_iter = convergence_iter, max_iter = max_iter, damping = damping, copy = copy, verbose = verbose, return_n_iter = return_n_iter, random_state = random_state, device = device), kwargs)
+
+"""
+    mean_shift(X; bandwidth, seeds, bin_seeding, min_bin_freq, cluster_all, max_iter, n_jobs, device, kwargs...)
+
+Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row.
+
+- `X`: an array (F32).
+- `seeds`: an array (F32), optional.
+- `bandwidth` (default `nothing`): The kernel's bandwidth; None: estimated from the data, as MeanShift does.
+- `bin_seeding` (default `false`): Seed from a grid of bins of size bandwidth instead of every row.
+- `min_bin_freq` (default `1`): Fewest rows of a bin that seeds (with bin_seeding).
+- `cluster_all` (default `true`): Give every row a cluster; False labels the rows outside every kernel -1.
+- `max_iter` (default `300`): Most shifts of one seed.
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (cluster_centers, labels).
+"""
+mean_shift(X; bandwidth = Mojolearn._UNSET, seeds = nothing, bin_seeding = Mojolearn._UNSET, min_bin_freq = Mojolearn._UNSET, cluster_all = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_mean_shift, (X = X, seeds = seeds), (bandwidth = bandwidth, bin_seeding = bin_seeding, min_bin_freq = min_bin_freq, cluster_all = cluster_all, max_iter = max_iter, n_jobs = n_jobs, device = device), kwargs)
+
+"""
+    spectral_clustering(affinity; n_clusters, n_components, eigen_solver, random_state, n_init, eigen_tol, assign_labels, verbose, device, kwargs...)
+
+Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0.
+
+- `affinity`: an array (F32).
+- `n_clusters` (default `8`): The number of clusters.
+- `n_components` (default `nothing`): Eigenvectors of the embedding; None: n_clusters.
+- `eigen_solver` (default `nothing`): None only: the one eigen-solver here (SpectralClustering's eigen_solver).
+- `random_state` (default `nothing`): Seed of the eigen-solver's start and the label assignment. None (the default) is the fixed seed 0, so an unseeded call gives the same labels on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `n_init` (default `10`): Restarts of the k-means label assignment.
+- `eigen_tol` (default `"auto"`): Stopping tolerance of the eigen-solver; 'auto' is the solver's own 1e-5.
+- `assign_labels` (default `"kmeans"`): How the embedding becomes labels.
+- `verbose` (default `false`): Accepted for scikit-learn compatibility; nothing is printed.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (labels).
+"""
+spectral_clustering(affinity; n_clusters = Mojolearn._UNSET, n_components = Mojolearn._UNSET, eigen_solver = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_init = Mojolearn._UNSET, eigen_tol = Mojolearn._UNSET, assign_labels = Mojolearn._UNSET, verbose = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_spectral_clustering, (affinity = affinity,), (n_clusters = n_clusters, n_components = n_components, eigen_solver = eigen_solver, random_state = random_state, n_init = n_init, eigen_tol = eigen_tol, assign_labels = assign_labels, verbose = verbose, device = device), kwargs)
+
+"""
+    compute_optics_graph(X; min_samples, max_eps, metric, p, metric_params, algorithm, leaf_size, n_jobs, device, kwargs...)
+
+The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors.
+
+- `X`: an array (F32).
+- `min_samples` (required): Rows in a neighborhood that make a core point: an int above 1, or a fraction of the rows in (0, 1].
+- `max_eps` (required): The largest neighborhood radius (numpy.inf: no limit).
+- `metric` (required): The distance (OPTICS' metric); 'minkowski' with p.
+- `p` (required): The Minkowski power with metric='minkowski' (OPTICS' p).
+- `metric_params` (default `nothing`): None only; the Minkowski power is p.
+- `algorithm` (required): How the neighbors are found; every value finds the same exact neighbors (OPTICS' algorithm).
+- `leaf_size` (required): OPTICS' leaf_size: it changes no result here.
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (ordering_, core_distances_, reachability_, predecessor_).
+"""
+compute_optics_graph(X; min_samples, max_eps, metric, p, metric_params = Mojolearn._UNSET, algorithm, leaf_size, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_compute_optics_graph, (X = X,), (min_samples = min_samples, max_eps = max_eps, metric = metric, p = p, metric_params = metric_params, algorithm = algorithm, leaf_size = leaf_size, n_jobs = n_jobs, device = device), kwargs)
+
+"""
+    ward_tree(X; connectivity, n_clusters, return_distance, device, kwargs...)
+
+The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+
+- `X`: an array (F32).
+- `connectivity` (default `nothing`): None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
+- `n_clusters` (default `nothing`): None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+- `return_distance` (default `false`): Also return the distance of each merge.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (children, n_connected_components, n_leaves, parents, distances).
+"""
+ward_tree(X; connectivity = Mojolearn._UNSET, n_clusters = Mojolearn._UNSET, return_distance = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_ward_tree, (X = X,), (connectivity = connectivity, n_clusters = n_clusters, return_distance = return_distance, device = device), kwargs)
+
+"""
+    linkage_tree(X; connectivity, n_clusters, linkage, affinity, return_distance, device, kwargs...)
+
+The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+
+- `X`: an array (F32).
+- `connectivity` (default `nothing`): None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
+- `n_clusters` (default `nothing`): None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+- `linkage` (default `"complete"`): The linkage criterion.
+- `affinity` (default `"euclidean"`): The distance between rows (AgglomerativeClustering's metric).
+- `return_distance` (default `false`): Also return the distance of each merge.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (children, n_connected_components, n_leaves, parents, distances).
+"""
+linkage_tree(X; connectivity = Mojolearn._UNSET, n_clusters = Mojolearn._UNSET, linkage = Mojolearn._UNSET, affinity = Mojolearn._UNSET, return_distance = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_linkage_tree, (X = X,), (connectivity = connectivity, n_clusters = n_clusters, linkage = linkage, affinity = affinity, return_distance = return_distance, device = device), kwargs)
+
+"""
+    kmeans_plusplus(X; n_clusters, sample_weight, x_squared_norms, random_state, n_local_trials, device, kwargs...)
+
+The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+
+- `X`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `n_clusters` (required): The number of centers to pick.
+- `x_squared_norms` (default `nothing`): Accepted for scikit-learn compatibility: scikit-learn's cache of the rows' squared norms, which changes no pick.
+- `random_state` (default `nothing`): Seed of the picks. None (the default) is the fixed seed 0, so an unseeded call gives the same picks on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `n_local_trials` (default `nothing`): None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (centers, indices).
+"""
+kmeans_plusplus(X; n_clusters, sample_weight = nothing, x_squared_norms = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_local_trials = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_kmeans_plusplus, (X = X, sample_weight = sample_weight), (n_clusters = n_clusters, x_squared_norms = x_squared_norms, random_state = random_state, n_local_trials = n_local_trials, device = device), kwargs)
+
+"""
+    estimate_bandwidth(X; quantile, n_samples, random_state, n_jobs, device, kwargs...)
+
+The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted).
+
+- `X`: an array (F32).
+- `quantile` (default `0.3`): Which neighbor: int(n_samples * quantile) (at least 1).
+- `n_samples` (default `nothing`): None only: every row is read. To estimate from a subset, pass that subset as X.
+- `random_state` (default `0`): Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (bandwidth).
+"""
+estimate_bandwidth(X; quantile = Mojolearn._UNSET, n_samples = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_estimate_bandwidth, (X = X,), (quantile = quantile, n_samples = n_samples, random_state = random_state, n_jobs = n_jobs, device = device), kwargs)
+
+"""
+    get_bin_seeds(X; bin_size, min_bin_freq, device, kwargs...)
+
+MeanShift's bin seeding (scikit-learn's get_bin_seeds): the rows rounded to a grid of step bin_size, each grid point holding at least min_bin_freq rows kept once, in first-seen order. X itself when bin_size is 0 or every row is its own grid point.
+
+- `X`: an array (F32).
+- `bin_size` (required): The grid step.
+- `min_bin_freq` (default `1`): Fewest rows of a kept grid point.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (bin_seeds).
+"""
+get_bin_seeds(X; bin_size, min_bin_freq = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_get_bin_seeds, (X = X,), (bin_size = bin_size, min_bin_freq = min_bin_freq, device = device), kwargs)
+
+"""
+    cluster_optics_dbscan(reachability, core_distances, ordering; eps, device, kwargs...)
+
+DBSCAN labels from an OPTICS reachability graph at radius eps (scikit-learn's cluster_optics_dbscan): along the ordering, a row reached farther than eps but itself a core point within eps starts a cluster; a row reached farther than eps that is no core point within eps is noise (-1).
+
+- `reachability`: an array (F32).
+- `core_distances`: an array (F32).
+- `ordering`: an array (I64).
+- `eps` (required): The DBSCAN radius.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (labels).
+"""
+cluster_optics_dbscan(reachability, core_distances, ordering; eps, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_cluster_optics_dbscan, (reachability = reachability, core_distances = core_distances, ordering = ordering), (eps = eps, device = device), kwargs)
+
+"""
+    cluster_optics_xi(reachability, predecessor, ordering; min_samples, min_cluster_size, xi, predecessor_correction, device, kwargs...)
+
+OPTICS' xi clusters from its reachability graph (scikit-learn's cluster_optics_xi): steep down and up areas of the reachability plot (by the factor 1 - xi) bound clusters of at least min_cluster_size rows. Returns the labels (the leaf cluster of each row, -1 noise) and every cluster's start and end in the ordering.
+
+- `reachability`: an array (F32).
+- `predecessor`: an array (I64).
+- `ordering`: an array (I64).
+- `min_samples` (required): OPTICS' min_samples: an int above 1, or a fraction of the rows in (0, 1].
+- `min_cluster_size` (default `nothing`): Fewest rows of a cluster: an int above 1, a fraction of the rows, or None (min_samples).
+- `xi` (default `0.05`): The steepness: a steep point changes the reachability by at least the factor 1 - xi.
+- `predecessor_correction` (default `true`): Correct the clusters by the predecessors (Schubert and Gertz).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (labels, clusters).
+"""
+cluster_optics_xi(reachability, predecessor, ordering; min_samples, min_cluster_size = Mojolearn._UNSET, xi = Mojolearn._UNSET, predecessor_correction = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_cluster_optics_xi, (reachability = reachability, predecessor = predecessor, ordering = ordering), (min_samples = min_samples, min_cluster_size = min_cluster_size, xi = xi, predecessor_correction = predecessor_correction, device = device), kwargs)
+
+end # @eval Cluster
+
 @eval Conformal begin
 
 """
@@ -3681,6 +3876,21 @@ Returns its output, or a NamedTuple of its outputs by name (log_likelihood).
 """
 log_likelihood(emp_cov, precision; kwargs...) = Mojolearn._function_call(Mojolearn._F_covariance_log_likelihood, (emp_cov = emp_cov, precision = precision), NamedTuple(), kwargs)
 
+"""
+    fast_mcd(X; support_fraction, cov_computation_method, random_state, device, kwargs...)
+
+The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
+
+- `X`: an array (F32).
+- `support_fraction` (default `nothing`): The share of rows in the support; None: (n_samples + n_features + 1) / 2 rows.
+- `cov_computation_method` (default `nothing`): The empirical covariance only (scikit-learn's default, empirical_covariance).
+- `random_state` (default `nothing`): Seed of the random starts. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (location, covariance, support, dist).
+"""
+fast_mcd(X; support_fraction = Mojolearn._UNSET, cov_computation_method = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_covariance_fast_mcd, (X = X,), (support_fraction = support_fraction, cov_computation_method = cov_computation_method, random_state = random_state, device = device), kwargs)
+
 end # @eval Covariance
 
 @eval CrossVendor begin
@@ -3711,6 +3921,164 @@ Returns its output, or a NamedTuple of its outputs by name (sha256).
 state_hash(; state = nothing, trainer = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cross_vendor_state_hash, (state = state,), (trainer = trainer,), kwargs)
 
 end # @eval CrossVendor
+
+@eval Decomposition begin
+
+"""
+    randomized_svd(M; n_components, n_oversamples, n_iter, power_iteration_normalizer, transpose, flip_sign, random_state, numeric_mode, device, kwargs...)
+
+Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
+
+- `M`: an array (F32).
+- `n_components` (required): Number of singular values and vectors, 1 .. min(n_samples, n_features).
+- `n_oversamples` (default `10`): Extra random vectors used to sample the range.
+- `n_iter` (default `"auto"`): Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1 min(M.shape), else 4.
+- `power_iteration_normalizer` (default `"auto"`): 'auto' and 'QR' re-orthonormalize by QR at every power iteration (scikit-learn's 'auto' picks LU or none by n_iter: the same subspace up to rounding); 'LU' and 'none' are refused.
+- `transpose` (default `"auto"`): Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness.
+- `flip_sign` (default `true`): Make the largest-magnitude entry of each column of u positive (svd_flip).
+- `random_state` (default `nothing`): Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (u, s, vt).
+"""
+randomized_svd(M; n_components, n_oversamples = Mojolearn._UNSET, n_iter = Mojolearn._UNSET, power_iteration_normalizer = Mojolearn._UNSET, transpose = Mojolearn._UNSET, flip_sign = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_decomposition_randomized_svd, (M = M,), (n_components = n_components, n_oversamples = n_oversamples, n_iter = n_iter, power_iteration_normalizer = power_iteration_normalizer, transpose = transpose, flip_sign = flip_sign, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    sparse_encode(X, dictionary; gram, cov, algorithm, n_nonzero_coefs, alpha, copy_cov, init, max_iter, n_jobs, check_input, verbose, positive, numeric_mode, device, kwargs...)
+
+Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+
+- `init`: an array (F32), optional.
+- `X`: an array (F32).
+- `dictionary`: an array (F32).
+- `gram` (default `nothing`): scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary).
+- `cov` (default `nothing`): scikit-learn's keyword, accepted and ignored.
+- `algorithm` (default `"lasso_lars"`): Coding method.
+- `n_nonzero_coefs` (default `nothing`): Nonzero coefficients per row for 'lars' and 'omp'; None is int(min(max(n_features / 10, 1), n_components)).
+- `alpha` (default `nothing`): Lasso penalty, or the threshold for 'threshold'; None is 1.0.
+- `copy_cov` (default `true`): scikit-learn's keyword, accepted and ignored.
+- `max_iter` (default `1000`): Maximum iterations of the Lasso methods.
+- `n_jobs` (default `nothing`): scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core).
+- `check_input` (default `true`): scikit-learn's keyword, accepted and ignored (the input is always checked).
+- `verbose` (default `0`): scikit-learn's keyword, accepted and ignored.
+- `positive` (default `false`): Force the code to be non-negative (Lasso methods and 'threshold').
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (code).
+"""
+sparse_encode(X, dictionary; gram = Mojolearn._UNSET, cov = Mojolearn._UNSET, algorithm = Mojolearn._UNSET, n_nonzero_coefs = Mojolearn._UNSET, alpha = Mojolearn._UNSET, copy_cov = Mojolearn._UNSET, init = nothing, max_iter = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, check_input = Mojolearn._UNSET, verbose = Mojolearn._UNSET, positive = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_decomposition_sparse_encode, (init = init, X = X, dictionary = dictionary), (gram = gram, cov = cov, algorithm = algorithm, n_nonzero_coefs = n_nonzero_coefs, alpha = alpha, copy_cov = copy_cov, max_iter = max_iter, n_jobs = n_jobs, check_input = check_input, verbose = verbose, positive = positive, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    dict_learning(X; n_components, alpha, max_iter, tol, method, n_jobs, dict_init, code_init, callback, verbose, random_state, return_n_iter, positive_dict, positive_code, method_max_iter, device, kwargs...)
+
+Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+
+- `X`: an array (F32).
+- `dict_init`: an array (F32), optional.
+- `code_init`: an array (F32), optional.
+- `n_components` (required): The number of dictionary atoms.
+- `alpha` (required): The sparsity penalty.
+- `max_iter` (default `100`): Most iterations.
+- `tol` (default `1e-08`): Tolerance on the objective's change that stops the iterations.
+- `method` (default `"lars"`): The sparse coding solver of the fit (DictionaryLearning's fit_algorithm).
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+- `callback` (default `nothing`): None only: a Python callable cannot run inside the library.
+- `verbose` (default `false`): Accepted for scikit-learn compatibility; nothing is printed.
+- `random_state` (default `nothing`): Seed of the starting dictionary. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `return_n_iter` (default `false`): Also return the number of iterations.
+- `positive_dict` (default `false`): Keep the dictionary's entries non-negative.
+- `positive_code` (default `false`): Keep the code's entries non-negative.
+- `method_max_iter` (default `1000`): Most iterations of the sparse coding solver (DictionaryLearning's transform_max_iter).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (code, dictionary, errors, n_iter).
+"""
+dict_learning(X; n_components, alpha, max_iter = Mojolearn._UNSET, tol = Mojolearn._UNSET, method = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, dict_init = nothing, code_init = nothing, callback = Mojolearn._UNSET, verbose = Mojolearn._UNSET, random_state = Mojolearn._UNSET, return_n_iter = Mojolearn._UNSET, positive_dict = Mojolearn._UNSET, positive_code = Mojolearn._UNSET, method_max_iter = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_decomposition_dict_learning, (X = X, dict_init = dict_init, code_init = code_init), (n_components = n_components, alpha = alpha, max_iter = max_iter, tol = tol, method = method, n_jobs = n_jobs, callback = callback, verbose = verbose, random_state = random_state, return_n_iter = return_n_iter, positive_dict = positive_dict, positive_code = positive_code, method_max_iter = method_max_iter, device = device), kwargs)
+
+"""
+    dict_learning_online(X; n_components, alpha, max_iter, return_code, dict_init, callback, batch_size, verbose, shuffle, n_jobs, method, random_state, positive_dict, positive_code, method_max_iter, tol, max_no_improvement, device, kwargs...)
+
+Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.
+
+- `X`: an array (F32).
+- `dict_init`: an array (F32), optional.
+- `n_components` (default `2`): The number of dictionary atoms.
+- `alpha` (default `1`): The sparsity penalty (also the transform's).
+- `max_iter` (default `100`): Most passes over the data.
+- `return_code` (default `true`): Also return the code of the rows (the fitted transform of X).
+- `callback` (default `nothing`): None only: a Python callable cannot run inside the library.
+- `batch_size` (default `256`): Rows per mini-batch.
+- `verbose` (default `false`): Accepted for scikit-learn compatibility; nothing is printed.
+- `shuffle` (default `true`): Shuffle the rows before batching.
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+- `method` (default `"lars"`): The sparse coding solver of the fit and of the transform ('lasso_' + method).
+- `random_state` (default `nothing`): Seed of the starting dictionary and the shuffle. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `positive_dict` (default `false`): Keep the dictionary's entries non-negative.
+- `positive_code` (default `false`): Keep the code's entries non-negative.
+- `method_max_iter` (default `1000`): Most iterations of the sparse coding solver.
+- `tol` (default `0.001`): Tolerance on the dictionary's change that stops early.
+- `max_no_improvement` (default `10`): Mini-batches without improvement of the smoothed cost that stop early; None: no such stop.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (code, dictionary).
+"""
+dict_learning_online(X; n_components = Mojolearn._UNSET, alpha = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, return_code = Mojolearn._UNSET, dict_init = nothing, callback = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, verbose = Mojolearn._UNSET, shuffle = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, method = Mojolearn._UNSET, random_state = Mojolearn._UNSET, positive_dict = Mojolearn._UNSET, positive_code = Mojolearn._UNSET, method_max_iter = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_no_improvement = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_decomposition_dict_learning_online, (X = X, dict_init = dict_init), (n_components = n_components, alpha = alpha, max_iter = max_iter, return_code = return_code, callback = callback, batch_size = batch_size, verbose = verbose, shuffle = shuffle, n_jobs = n_jobs, method = method, random_state = random_state, positive_dict = positive_dict, positive_code = positive_code, method_max_iter = method_max_iter, tol = tol, max_no_improvement = max_no_improvement, device = device), kwargs)
+
+"""
+    non_negative_factorization(X; W, H, n_components, init, update_H, solver, beta_loss, tol, max_iter, alpha_W, alpha_H, l1_ratio, random_state, verbose, shuffle, device, kwargs...)
+
+Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+
+- `X`: an array (F32).
+- `W`: an array (F32), optional.
+- `H`: an array (F32), optional.
+- `n_components` (default `"auto"`): The number of components; 'auto' takes it from W or H, else n_features; None: n_features.
+- `init` (default `nothing`): How W and H start (NMF's init); None: NMF's own rule.
+- `update_H` (default `true`): True only: W and H are both fitted. W for a fixed H is NMF's transform.
+- `solver` (default `"cd"`): The numerical solver.
+- `beta_loss` (default `"frobenius"`): The divergence minimized.
+- `tol` (default `0.0001`): Tolerance of the stopping condition.
+- `max_iter` (default `200`): Most iterations.
+- `alpha_W` (default `0.0`): The regularization of W.
+- `alpha_H` (default `"same"`): The regularization of H; 'same' takes alpha_W.
+- `l1_ratio` (default `0.0`): The share of L1 in the regularization.
+- `random_state` (default `nothing`): Seed of the random start and the shuffle. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
+- `shuffle` (default `false`): Randomize the order of the coordinates of the 'cd' solver.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (W, H, n_iter).
+"""
+non_negative_factorization(X; W = nothing, H = nothing, n_components = Mojolearn._UNSET, init = Mojolearn._UNSET, update_H = Mojolearn._UNSET, solver = Mojolearn._UNSET, beta_loss = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, alpha_W = Mojolearn._UNSET, alpha_H = Mojolearn._UNSET, l1_ratio = Mojolearn._UNSET, random_state = Mojolearn._UNSET, verbose = Mojolearn._UNSET, shuffle = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_decomposition_non_negative_factorization, (X = X, W = W, H = H), (n_components = n_components, init = init, update_H = update_H, solver = solver, beta_loss = beta_loss, tol = tol, max_iter = max_iter, alpha_W = alpha_W, alpha_H = alpha_H, l1_ratio = l1_ratio, random_state = random_state, verbose = verbose, shuffle = shuffle, device = device), kwargs)
+
+"""
+    fastica(X; n_components, algorithm, whiten, fun, fun_args, max_iter, tol, w_init, whiten_solver, random_state, return_X_mean, compute_sources, return_n_iter, device, kwargs...)
+
+Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+
+- `X`: an array (F32).
+- `w_init`: an array (F32), optional.
+- `n_components` (default `nothing`): The number of components; None: min(n_samples, n_features). Read only when whitening.
+- `algorithm` (default `"parallel"`): Find the components together or one by one.
+- `whiten` (default `"unit-variance"`): The whitening: 'unit-variance' (sources of variance 1), 'arbitrary-variance' or False (X is taken as whitened).
+- `fun` (default `"logcosh"`): The contrast function.
+- `fun_args` (default `nothing`): None only (logcosh's alpha 1.0); FastICA takes fun_args.
+- `max_iter` (default `200`): Most iterations.
+- `tol` (default `0.0001`): The tolerance on the unmixing matrix's change.
+- `whiten_solver` (default `"svd"`): Accepted for scikit-learn compatibility; the whitening uses one solver (FastICA's).
+- `random_state` (default `nothing`): Seed of the starting unmixing matrix. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `return_X_mean` (default `false`): Also return the feature means.
+- `compute_sources` (default `true`): Return the sources (else None).
+- `return_n_iter` (default `false`): Also return the number of iterations.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (K, W, S, X_mean, n_iter).
+"""
+fastica(X; n_components = Mojolearn._UNSET, algorithm = Mojolearn._UNSET, whiten = Mojolearn._UNSET, fun = Mojolearn._UNSET, fun_args = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, tol = Mojolearn._UNSET, w_init = nothing, whiten_solver = Mojolearn._UNSET, random_state = Mojolearn._UNSET, return_X_mean = Mojolearn._UNSET, compute_sources = Mojolearn._UNSET, return_n_iter = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_decomposition_fastica, (X = X, w_init = w_init), (n_components = n_components, algorithm = algorithm, whiten = whiten, fun = fun, fun_args = fun_args, max_iter = max_iter, tol = tol, whiten_solver = whiten_solver, random_state = random_state, return_X_mean = return_X_mean, compute_sources = compute_sources, return_n_iter = return_n_iter, device = device), kwargs)
+
+end # @eval Decomposition
 
 @eval Diagnostics begin
 
@@ -4895,6 +5263,52 @@ How well an embedding keeps the local neighbourhoods (scikit-learn's manifold tr
 Returns its output, or a NamedTuple of its outputs by name (score).
 """
 trustworthiness(X, X_embedded; n_neighbors = Mojolearn._UNSET, metric = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_trustworthiness, (X = X, X_embedded = X_embedded), (n_neighbors = n_neighbors, metric = metric, batch_size = batch_size, device = device), kwargs)
+
+"""
+    locally_linear_embedding(X; n_neighbors, n_components, reg, eigen_solver, tol, max_iter, method, hessian_tol, modified_tol, random_state, n_jobs, device, kwargs...)
+
+Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0.
+
+- `X`: an array (F32).
+- `n_neighbors` (required): Neighbors of each row.
+- `n_components` (required): Dimensions of the embedding.
+- `reg` (default `0.001`): Regularization of the local weights.
+- `eigen_solver` (default `"auto"`): The eigen-solver (LocallyLinearEmbedding's eigen_solver: a value it does not run is refused by it in words).
+- `tol` (default `1e-06`): Tolerance of the eigen-solver.
+- `max_iter` (default `100`): Most iterations of the eigen-solver.
+- `method` (default `"standard"`): The embedding variant.
+- `hessian_tol` (default `0.0001`): Tolerance of method='hessian'.
+- `modified_tol` (default `1e-12`): Tolerance of method='modified'.
+- `random_state` (default `nothing`): Seed of the eigen-solver's start. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (Y, squared_error).
+"""
+locally_linear_embedding(X; n_neighbors, n_components, reg = Mojolearn._UNSET, eigen_solver = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, method = Mojolearn._UNSET, hessian_tol = Mojolearn._UNSET, modified_tol = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_locally_linear_embedding, (X = X,), (n_neighbors = n_neighbors, n_components = n_components, reg = reg, eigen_solver = eigen_solver, tol = tol, max_iter = max_iter, method = method, hessian_tol = hessian_tol, modified_tol = modified_tol, random_state = random_state, n_jobs = n_jobs, device = device), kwargs)
+
+"""
+    smacof(dissimilarities; metric, n_components, init, n_init, n_jobs, max_iter, verbose, eps, random_state, return_n_iter, normalized_stress, device, kwargs...)
+
+Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+
+- `dissimilarities`: an array (F32).
+- `init`: an array (F32), optional.
+- `metric` (default `true`): Metric SMACOF; False the non-metric (ordinal) variant (MDS's metric_mds).
+- `n_components` (default `2`): Dimensions of the embedding.
+- `n_init` (default `1`): Runs from different starts; the lowest stress is kept (one run when init is given).
+- `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+- `max_iter` (default `300`): Most iterations of one run.
+- `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
+- `eps` (default `1e-06`): Relative tolerance on the stress that declares convergence.
+- `random_state` (default `nothing`): Seed of the random starts. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `return_n_iter` (default `false`): Also return the number of iterations of the best run.
+- `normalized_stress` (default `"auto"`): Report the stress normalized (Stress-1); 'auto' normalizes for the non-metric variant only (MDS's normalized_stress).
+- `device` (default `nothing`): Where the computation runs: None uses this library's column.
+
+Returns its output, or a NamedTuple of its outputs by name (X, stress, n_iter).
+"""
+smacof(dissimilarities; metric = Mojolearn._UNSET, n_components = Mojolearn._UNSET, init = nothing, n_init = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, verbose = Mojolearn._UNSET, eps = Mojolearn._UNSET, random_state = Mojolearn._UNSET, return_n_iter = Mojolearn._UNSET, normalized_stress = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_smacof, (dissimilarities = dissimilarities, init = init), (metric = metric, n_components = n_components, n_init = n_init, n_jobs = n_jobs, max_iter = max_iter, verbose = verbose, eps = eps, random_state = random_state, return_n_iter = return_n_iter, normalized_stress = normalized_stress, device = device), kwargs)
 
 end # @eval Manifold
 
@@ -8500,6 +8914,22 @@ Returns its output, or a NamedTuple of its outputs by name (X).
 add_dummy_feature(X; value = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_preprocessing_add_dummy_feature, (X = X,), (value = value, device = device), kwargs)
 
 end # @eval Preprocessing
+
+@eval RandomProjection begin
+
+"""
+    johnson_lindenstrauss_min_dim(; n_samples, eps, kwargs...)
+
+Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
+
+- `n_samples` (required): Number of samples, greater than zero.
+- `eps` (default `0.1`): Maximum distortion, strictly between 0 and 1.
+
+Returns its output, or a NamedTuple of its outputs by name (n_components).
+"""
+johnson_lindenstrauss_min_dim(; n_samples, eps = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_random_projection_johnson_lindenstrauss_min_dim, NamedTuple(), (n_samples = n_samples, eps = eps), kwargs)
+
+end # @eval RandomProjection
 
 @eval Resample begin
 

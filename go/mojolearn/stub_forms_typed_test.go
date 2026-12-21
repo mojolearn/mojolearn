@@ -178,6 +178,58 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := ChemReadSmiles(typedArray(2, 0))
 			return err
 		}, []typedLine{{"function chem.read_smiles", nil}, {"array smiles", []string{"rank=2", "shape=2x2", "sum=10"}}}},
+		{"cluster.k_means", func() error {
+			_, err := ClusterKMeans(typedArray(2, 0), typedArray(1, 10), ClusterKMeansNClusters(2), ClusterKMeansMaxIter(2), ClusterKMeansTol(0.5), ClusterKMeansCopyX(false), ClusterKMeansAlgorithm("elkan"))
+			return err
+		}, []typedLine{{"function cluster.k_means", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array sample_weight", []string{"rank=1", "shape=3", "sum=36"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}, {"value tol", []string{"kind=FLOAT", "number=0.5"}}, {"value copy_x", []string{"kind=BOOL", "number=0"}}, {"value algorithm", []string{"kind=TEXT", "text=elkan"}}}},
+		{"cluster.dbscan", func() error {
+			_, err := ClusterDbscan(typedArray(2, 0), typedArray(1, 10), ClusterDbscanEps(0.25), ClusterDbscanMinSamples(2), ClusterDbscanMetric("euclidean"))
+			return err
+		}, []typedLine{{"function cluster.dbscan", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array sample_weight", []string{"rank=1", "shape=3", "sum=36"}}, {"value eps", []string{"kind=FLOAT", "number=0.25"}}, {"value min_samples", []string{"kind=INT", "integer=2"}}, {"value metric", []string{"kind=TEXT", "text=euclidean"}}}},
+		{"cluster.affinity_propagation", func() error {
+			_, err := ClusterAffinityPropagation(typedArray(2, 0), ClusterAffinityPropagationConvergenceIter(2), ClusterAffinityPropagationDamping(0.25), ClusterAffinityPropagationCopy(false))
+			return err
+		}, []typedLine{{"function cluster.affinity_propagation", nil}, {"array S", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value convergence_iter", []string{"kind=INT", "integer=2"}}, {"value damping", []string{"kind=FLOAT", "number=0.25"}}, {"value copy", []string{"kind=BOOL", "number=0"}}}},
+		{"cluster.mean_shift", func() error {
+			_, err := ClusterMeanShift(typedArray(2, 0), typedArray(2, 10), ClusterMeanShiftBandwidth(0.5), ClusterMeanShiftBinSeeding(true), ClusterMeanShiftMinBinFreq(2))
+			return err
+		}, []typedLine{{"function cluster.mean_shift", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array seeds", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value bandwidth", []string{"kind=FLOAT", "number=0.5"}}, {"value bin_seeding", []string{"kind=BOOL", "number=1"}}, {"value min_bin_freq", []string{"kind=INT", "integer=2"}}}},
+		{"cluster.spectral_clustering", func() error {
+			_, err := ClusterSpectralClustering(typedArray(2, 0), ClusterSpectralClusteringNClusters(2), ClusterSpectralClusteringEigenSolver("a"), ClusterSpectralClusteringVerbose(true))
+			return err
+		}, []typedLine{{"function cluster.spectral_clustering", nil}, {"array affinity", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value eigen_solver", []string{"kind=TEXT", "text=a"}}, {"value verbose", []string{"kind=BOOL", "number=1"}}}},
+		{"cluster.compute_optics_graph", func() error {
+			_, err := ClusterComputeOpticsGraph(typedArray(2, 0), ClusterComputeOpticsGraphMinSamples(Float(0.5)), ClusterComputeOpticsGraphMaxEps(0.5), ClusterComputeOpticsGraphMetric("minkowski"), ClusterComputeOpticsGraphP(0.5), ClusterComputeOpticsGraphAlgorithm("auto"), ClusterComputeOpticsGraphLeafSize(2), ClusterComputeOpticsGraphNJobs(2))
+			return err
+		}, []typedLine{{"function cluster.compute_optics_graph", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value min_samples", []string{"kind=FLOAT", "number=0.5"}}, {"value max_eps", []string{"kind=FLOAT", "number=0.5"}}, {"value metric", []string{"kind=TEXT", "text=minkowski"}}, {"value p", []string{"kind=FLOAT", "number=0.5"}}, {"value algorithm", []string{"kind=TEXT", "text=auto"}}, {"value leaf_size", []string{"kind=INT", "integer=2"}}, {"value n_jobs", []string{"kind=INT", "integer=2"}}}},
+		{"cluster.ward_tree", func() error {
+			_, err := ClusterWardTree(typedArray(2, 0), ClusterWardTreeNClusters(2), ClusterWardTreeReturnDistance(true))
+			return err
+		}, []typedLine{{"function cluster.ward_tree", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value return_distance", []string{"kind=BOOL", "number=1"}}}},
+		{"cluster.linkage_tree", func() error {
+			_, err := ClusterLinkageTree(typedArray(2, 0), ClusterLinkageTreeNClusters(2), ClusterLinkageTreeLinkage("average"), ClusterLinkageTreeReturnDistance(true))
+			return err
+		}, []typedLine{{"function cluster.linkage_tree", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value linkage", []string{"kind=TEXT", "text=average"}}, {"value return_distance", []string{"kind=BOOL", "number=1"}}}},
+		{"cluster.kmeans_plusplus", func() error {
+			_, err := ClusterKmeansPlusplus(typedArray(2, 0), typedArray(1, 10), ClusterKmeansPlusplusNClusters(2), ClusterKmeansPlusplusNLocalTrials(2))
+			return err
+		}, []typedLine{{"function cluster.kmeans_plusplus", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array sample_weight", []string{"rank=1", "shape=3", "sum=36"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value n_local_trials", []string{"kind=INT", "integer=2"}}}},
+		{"cluster.estimate_bandwidth", func() error {
+			_, err := ClusterEstimateBandwidth(typedArray(2, 0), ClusterEstimateBandwidthQuantile(0.5), ClusterEstimateBandwidthNSamples(2))
+			return err
+		}, []typedLine{{"function cluster.estimate_bandwidth", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value quantile", []string{"kind=FLOAT", "number=0.5"}}, {"value n_samples", []string{"kind=INT", "integer=2"}}}},
+		{"cluster.get_bin_seeds", func() error {
+			_, err := ClusterGetBinSeeds(typedArray(2, 0), ClusterGetBinSeedsBinSize(0.5), ClusterGetBinSeedsMinBinFreq(2))
+			return err
+		}, []typedLine{{"function cluster.get_bin_seeds", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value bin_size", []string{"kind=FLOAT", "number=0.5"}}, {"value min_bin_freq", []string{"kind=INT", "integer=2"}}}},
+		{"cluster.cluster_optics_dbscan", func() error {
+			_, err := ClusterClusterOpticsDbscan(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), ClusterClusterOpticsDbscanEps(0.5))
+			return err
+		}, []typedLine{{"function cluster.cluster_optics_dbscan", nil}, {"array reachability", []string{"rank=1", "shape=3", "sum=6"}}, {"array core_distances", []string{"rank=1", "shape=3", "sum=36"}}, {"array ordering", []string{"rank=1", "shape=3", "sum=66"}}, {"value eps", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"cluster.cluster_optics_xi", func() error {
+			_, err := ClusterClusterOpticsXi(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), ClusterClusterOpticsXiMinSamples(Float(0.5)), ClusterClusterOpticsXiMinClusterSize(Float(0.5)), ClusterClusterOpticsXiPredecessorCorrection(false))
+			return err
+		}, []typedLine{{"function cluster.cluster_optics_xi", nil}, {"array reachability", []string{"rank=1", "shape=3", "sum=6"}}, {"array predecessor", []string{"rank=1", "shape=3", "sum=36"}}, {"array ordering", []string{"rank=1", "shape=3", "sum=66"}}, {"value min_samples", []string{"kind=FLOAT", "number=0.5"}}, {"value min_cluster_size", []string{"kind=FLOAT", "number=0.5"}}, {"value predecessor_correction", []string{"kind=BOOL", "number=0"}}}},
 		{"conformal.split_conformal_interval", func() error {
 			_, err := ConformalSplitConformalInterval(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), nil, ConformalSplitConformalIntervalConformityScore("residual_normalized"), ConformalSplitConformalIntervalAllowInfiniteBounds(true))
 			return err
@@ -218,6 +270,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := CovarianceLogLikelihood(typedArray(2, 0), typedArray(2, 10))
 			return err
 		}, []typedLine{{"function covariance.log_likelihood", nil}, {"array emp_cov", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array precision", []string{"rank=2", "shape=2x2", "sum=50"}}}},
+		{"covariance.fast_mcd", func() error {
+			_, err := CovarianceFastMcd(typedArray(2, 0), CovarianceFastMcdSupportFraction(0.5))
+			return err
+		}, []typedLine{{"function covariance.fast_mcd", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value support_fraction", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"cross_vendor.ordered_fold", func() error {
 			_, err := CrossVendorOrderedFold(nil, typedArray(1, 0))
 			return err
@@ -230,14 +286,22 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := Lstsq(typedArray(2, 0), typedArray(1, 10), LstsqRcond(0.5))
 			return err
 		}, []typedLine{{"function lstsq", nil}, {"array a", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array b", []string{"rank=1", "shape=3", "sum=36"}}, {"value rcond", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"randomized_svd", func() error {
-			_, err := RandomizedSvd(typedArray(2, 0), RandomizedSvdNComponents(2), RandomizedSvdNOversamples(2), RandomizedSvdPowerIterationNormalizer("QR"), RandomizedSvdFlipSign(false))
+		{"decomposition.randomized_svd", func() error {
+			_, err := DecompositionRandomizedSvd(typedArray(2, 0), DecompositionRandomizedSvdNComponents(2), DecompositionRandomizedSvdNOversamples(2), DecompositionRandomizedSvdPowerIterationNormalizer("QR"), DecompositionRandomizedSvdFlipSign(false))
 			return err
-		}, []typedLine{{"function randomized_svd", nil}, {"array M", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_components", []string{"kind=INT", "integer=2"}}, {"value n_oversamples", []string{"kind=INT", "integer=2"}}, {"value power_iteration_normalizer", []string{"kind=TEXT", "text=QR"}}, {"value flip_sign", []string{"kind=BOOL", "number=0"}}}},
-		{"sparse_encode", func() error {
-			_, err := SparseEncode(typedArray(2, 0), typedArray(2, 10), typedArray(2, 20), SparseEncodeAlgorithm("lasso_cd"), SparseEncodeNNonzeroCoefs(2), SparseEncodeAlpha(0.5), SparseEncodeCopyCov(false))
+		}, []typedLine{{"function decomposition.randomized_svd", nil}, {"array M", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_components", []string{"kind=INT", "integer=2"}}, {"value n_oversamples", []string{"kind=INT", "integer=2"}}, {"value power_iteration_normalizer", []string{"kind=TEXT", "text=QR"}}, {"value flip_sign", []string{"kind=BOOL", "number=0"}}}},
+		{"decomposition.sparse_encode", func() error {
+			_, err := DecompositionSparseEncode(typedArray(2, 0), typedArray(2, 10), typedArray(2, 20), DecompositionSparseEncodeAlgorithm("lasso_cd"), DecompositionSparseEncodeNNonzeroCoefs(2), DecompositionSparseEncodeAlpha(0.5), DecompositionSparseEncodeCopyCov(false))
 			return err
-		}, []typedLine{{"function sparse_encode", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array dictionary", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array init", []string{"rank=2", "shape=2x2", "sum=90"}}, {"value algorithm", []string{"kind=TEXT", "text=lasso_cd"}}, {"value n_nonzero_coefs", []string{"kind=INT", "integer=2"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value copy_cov", []string{"kind=BOOL", "number=0"}}}},
+		}, []typedLine{{"function decomposition.sparse_encode", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array dictionary", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array init", []string{"rank=2", "shape=2x2", "sum=90"}}, {"value algorithm", []string{"kind=TEXT", "text=lasso_cd"}}, {"value n_nonzero_coefs", []string{"kind=INT", "integer=2"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value copy_cov", []string{"kind=BOOL", "number=0"}}}},
+		{"decomposition.dict_learning", func() error {
+			_, err := DecompositionDictLearning(typedArray(2, 0), typedArray(2, 10), nil, DecompositionDictLearningNComponents(2), DecompositionDictLearningAlpha(0.5), DecompositionDictLearningMaxIter(2), DecompositionDictLearningTol(0.5), DecompositionDictLearningMethod("cd"), DecompositionDictLearningVerbose(true))
+			return err
+		}, []typedLine{{"function decomposition.dict_learning", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array dict_init", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value n_components", []string{"kind=INT", "integer=2"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}, {"value tol", []string{"kind=FLOAT", "number=0.5"}}, {"value method", []string{"kind=TEXT", "text=cd"}}, {"value verbose", []string{"kind=BOOL", "number=1"}}}},
+		{"decomposition.dict_learning_online", func() error {
+			_, err := DecompositionDictLearningOnline(typedArray(2, 0), typedArray(2, 10), DecompositionDictLearningOnlineNComponents(3), DecompositionDictLearningOnlineAlpha(0.5), DecompositionDictLearningOnlineReturnCode(false), DecompositionDictLearningOnlineMethod("cd"))
+			return err
+		}, []typedLine{{"function decomposition.dict_learning_online", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array dict_init", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value n_components", []string{"kind=INT", "integer=3"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value return_code", []string{"kind=BOOL", "number=0"}}, {"value method", []string{"kind=TEXT", "text=cd"}}}},
 		{"ensemble.catboost_auto_learning_rate", func() error {
 			_, err := EnsembleCatboostAutoLearningRate(EnsembleCatboostAutoLearningRateLoss("a"), EnsembleCatboostAutoLearningRateNRows(Float(0.5)), EnsembleCatboostAutoLearningRateIterations(Float(0.5)), EnsembleCatboostAutoLearningRateUseBestModel(true), EnsembleCatboostAutoLearningRateBoostFromAverage(true))
 			return err
@@ -254,70 +318,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := FftFftn(typedArray(1, 0), typedArray(1, 10), FftFftnNorm("backward"), FftFftnPairs(true))
 			return err
 		}, []typedLine{{"function fft.fftn", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array out", []string{"rank=1", "shape=3", "sum=36"}}, {"value norm", []string{"kind=TEXT", "text=backward"}}, {"value pairs", []string{"kind=BOOL", "number=1"}}}},
-		{"fft.fftfreq", func() error {
-			_, err := FftFftfreq(FftFftfreqN(2), FftFftfreqD(0.5))
-			return err
-		}, []typedLine{{"function fft.fftfreq", nil}, {"value n", []string{"kind=INT", "integer=2"}}, {"value d", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"standard_bins", func() error {
-			_, err := StandardBins(typedArray(2, 0), StandardBinsDim(3), StandardBinsLatlon(true), StandardBinsMeshType("a"), StandardBinsMaxDist(Float(0.5)))
-			return err
-		}, []typedLine{{"function standard_bins", nil}, {"array pos", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value dim", []string{"kind=INT", "integer=3"}}, {"value latlon", []string{"kind=BOOL", "number=1"}}, {"value mesh_type", []string{"kind=TEXT", "text=a"}}, {"value max_dist", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"connected_components", func() error {
-			_, err := ConnectedComponents(typedArray(2, 0), ConnectedComponentsConnection("strong"))
-			return err
-		}, []typedLine{{"function connected_components", nil}, {"array A", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value connection", []string{"kind=TEXT", "text=strong"}}}},
-		{"tanimoto_similarity", func() error {
-			_, err := TanimotoSimilarity(typedArray(2, 0), typedArray(2, 10))
-			return err
-		}, []typedLine{{"function tanimoto_similarity", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array Y", []string{"rank=2", "shape=2x2", "sum=50"}}}},
-		{"fingerprint_distances", func() error {
-			_, err := FingerprintDistances(typedArray(2, 0), typedArray(2, 10), FingerprintDistancesMetric("jaccard"))
-			return err
-		}, []typedLine{{"function fingerprint_distances", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array Y", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value metric", []string{"kind=TEXT", "text=jaccard"}}}},
-		{"spatial_neighbors", func() error {
-			_, err := SpatialNeighbors(typedArray(2, 0), SpatialNeighborsCoordType("generic"), SpatialNeighborsNNeighs(2), SpatialNeighborsDelaunay(true), SpatialNeighborsPercentile(Float(0.5)))
-			return err
-		}, []typedLine{{"function spatial_neighbors", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value coord_type", []string{"kind=TEXT", "text=generic"}}, {"value n_neighs", []string{"kind=INT", "integer=2"}}, {"value delaunay", []string{"kind=BOOL", "number=1"}}, {"value percentile", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"ripley", func() error {
-			_, err := Ripley(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), RipleyNNeigh(3), RipleyMaxDist(Float(0.5)), RipleyEdgeCorrection("none"))
-			return err
-		}, []typedLine{{"function ripley", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", []string{"rank=1", "shape=3", "sum=36"}}, {"array support", []string{"rank=1", "shape=3", "sum=66"}}, {"value n_neigh", []string{"kind=INT", "integer=3"}}, {"value max_dist", []string{"kind=FLOAT", "number=0.5"}}, {"value edge_correction", []string{"kind=TEXT", "text=none"}}}},
-		{"nhood_enrichment", func() error {
-			_, err := NhoodEnrichment(typedArray(1, 0), typedArray(2, 10), typedArray(1, 20), NhoodEnrichmentNPerms(2), NhoodEnrichmentNumbaParallel(true), NhoodEnrichmentBackend("a"))
-			return err
-		}, []typedLine{{"function nhood_enrichment", nil}, {"array clusters", []string{"rank=1", "shape=3", "sum=6"}}, {"array connectivities", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array libraries", []string{"rank=1", "shape=3", "sum=66"}}, {"value n_perms", []string{"kind=INT", "integer=2"}}, {"value numba_parallel", []string{"kind=BOOL", "number=1"}}, {"value backend", []string{"kind=TEXT", "text=a"}}}},
-		{"co_occurrence", func() error {
-			_, err := CoOccurrence(typedArray(2, 0), typedArray(1, 10), CoOccurrenceNSplits(2), CoOccurrenceBackend("a"), CoOccurrenceShowProgressBar(false))
-			return err
-		}, []typedLine{{"function co_occurrence", nil}, {"array coords", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", []string{"rank=1", "shape=3", "sum=36"}}, {"value n_splits", []string{"kind=INT", "integer=2"}}, {"value backend", []string{"kind=TEXT", "text=a"}}, {"value show_progress_bar", []string{"kind=BOOL", "number=0"}}}},
-		{"image.map_coordinates", func() error {
-			_, err := ImageMapCoordinates(typedArray(1, 0), typedArray(1, 10), ImageMapCoordinatesOrder(2), ImageMapCoordinatesCval(Float(0.5)), ImageMapCoordinatesPrefilter(false))
-			return err
-		}, []typedLine{{"function image.map_coordinates", nil}, {"array input", []string{"rank=1", "shape=3", "sum=6"}}, {"array coordinates", []string{"rank=1", "shape=3", "sum=36"}}, {"value order", []string{"kind=INT", "integer=2"}}, {"value cval", []string{"kind=FLOAT", "number=0.5"}}, {"value prefilter", []string{"kind=BOOL", "number=0"}}}},
-		{"image.spline_filter", func() error {
-			_, err := ImageSplineFilter(typedArray(1, 0), ImageSplineFilterOrder(2))
-			return err
-		}, []typedLine{{"function image.spline_filter", nil}, {"array input", []string{"rank=1", "shape=3", "sum=6"}}, {"value order", []string{"kind=INT", "integer=2"}}}},
-		{"linalg.profile", func() error {
-			_, err := LinalgProfile()
-			return err
-		}, []typedLine{{"function linalg.profile", nil}}},
-		{"linalg.dequantize_int15", func() error {
-			_, err := LinalgDequantizeInt15(typedArray(2, 0), typedArray(2, 10), typedArray(1, 20))
-			return err
-		}, []typedLine{{"function linalg.dequantize_int15", nil}, {"array hi", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array lo", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array exponents", []string{"rank=1", "shape=3", "sum=66"}}}},
-		{"linalg.svd", func() error {
-			_, err := LinalgSvd(typedArray(2, 0), LinalgSvdFullMatrices(false))
-			return err
-		}, []typedLine{{"function linalg.svd", nil}, {"array a", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value full_matrices", []string{"kind=BOOL", "number=0"}}}},
-		{"linalg.expm_multiply", func() error {
-			_, err := LinalgExpmMultiply(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), LinalgExpmMultiplyStart(0.5), LinalgExpmMultiplyNum(2), LinalgExpmMultiplyEndpoint(true))
-			return err
-		}, []typedLine{{"function linalg.expm_multiply", nil}, {"array A", []string{"rank=1", "shape=3", "sum=6"}}, {"array B", []string{"rank=1", "shape=3", "sum=36"}}, {"array u", []string{"rank=1", "shape=3", "sum=66"}}, {"value start", []string{"kind=FLOAT", "number=0.5"}}, {"value num", []string{"kind=INT", "integer=2"}}, {"value endpoint", []string{"kind=BOOL", "number=1"}}}},
-		{"models.tokenizer.pretokenize", func() error {
-			_, err := ModelsTokenizerPretokenize(typedArray(1, 0), ModelsTokenizerPretokenizePattern("gpt2"))
-			return err
-		}, []typedLine{{"function models.tokenizer.pretokenize", nil}, {"array data", []string{"rank=1", "shape=3", "sum=6"}}, {"value pattern", []string{"kind=TEXT", "text=gpt2"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {

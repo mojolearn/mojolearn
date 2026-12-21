@@ -156,6 +156,58 @@ end
         ML.Chem.read_smiles(typed_array(2, 0))
         check(last_call(), [("function chem.read_smiles", String[]), ("array smiles", String["rank=2", "shape=2x2", "sum=10"])])
     end
+    @testset "cluster.k_means" begin
+        ML.Cluster.k_means(typed_array(2, 0); sample_weight = typed_array(1, 10), n_clusters = 2, max_iter = 2, tol = 0.5, copy_x = false, algorithm = "elkan")
+        check(last_call(), [("function cluster.k_means", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array sample_weight", String["rank=1", "shape=3", "sum=36"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value max_iter", String["kind=INT", "integer=2"]), ("value tol", String["kind=FLOAT", "number=0.5"]), ("value copy_x", String["kind=BOOL", "number=0"]), ("value algorithm", String["kind=TEXT", "text=elkan"])])
+    end
+    @testset "cluster.dbscan" begin
+        ML.Cluster.dbscan(typed_array(2, 0); sample_weight = typed_array(1, 10), eps = 0.25, min_samples = 2, metric = "euclidean")
+        check(last_call(), [("function cluster.dbscan", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array sample_weight", String["rank=1", "shape=3", "sum=36"]), ("value eps", String["kind=FLOAT", "number=0.25"]), ("value min_samples", String["kind=INT", "integer=2"]), ("value metric", String["kind=TEXT", "text=euclidean"])])
+    end
+    @testset "cluster.affinity_propagation" begin
+        ML.Cluster.affinity_propagation(typed_array(2, 0); convergence_iter = 2, damping = 0.25, copy = false)
+        check(last_call(), [("function cluster.affinity_propagation", String[]), ("array S", String["rank=2", "shape=2x2", "sum=10"]), ("value convergence_iter", String["kind=INT", "integer=2"]), ("value damping", String["kind=FLOAT", "number=0.25"]), ("value copy", String["kind=BOOL", "number=0"])])
+    end
+    @testset "cluster.mean_shift" begin
+        ML.Cluster.mean_shift(typed_array(2, 0); seeds = typed_array(2, 10), bandwidth = 0.5, bin_seeding = true, min_bin_freq = 2)
+        check(last_call(), [("function cluster.mean_shift", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array seeds", String["rank=2", "shape=2x2", "sum=50"]), ("value bandwidth", String["kind=FLOAT", "number=0.5"]), ("value bin_seeding", String["kind=BOOL", "number=1"]), ("value min_bin_freq", String["kind=INT", "integer=2"])])
+    end
+    @testset "cluster.spectral_clustering" begin
+        ML.Cluster.spectral_clustering(typed_array(2, 0); n_clusters = 2, eigen_solver = "a", verbose = true)
+        check(last_call(), [("function cluster.spectral_clustering", String[]), ("array affinity", String["rank=2", "shape=2x2", "sum=10"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value eigen_solver", String["kind=TEXT", "text=a"]), ("value verbose", String["kind=BOOL", "number=1"])])
+    end
+    @testset "cluster.compute_optics_graph" begin
+        ML.Cluster.compute_optics_graph(typed_array(2, 0); min_samples = 0.5, max_eps = 0.5, metric = "minkowski", p = 0.5, algorithm = "auto", leaf_size = 2, n_jobs = 2)
+        check(last_call(), [("function cluster.compute_optics_graph", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value min_samples", String["kind=FLOAT", "number=0.5"]), ("value max_eps", String["kind=FLOAT", "number=0.5"]), ("value metric", String["kind=TEXT", "text=minkowski"]), ("value p", String["kind=FLOAT", "number=0.5"]), ("value algorithm", String["kind=TEXT", "text=auto"]), ("value leaf_size", String["kind=INT", "integer=2"]), ("value n_jobs", String["kind=INT", "integer=2"])])
+    end
+    @testset "cluster.ward_tree" begin
+        ML.Cluster.ward_tree(typed_array(2, 0); n_clusters = 2, return_distance = true)
+        check(last_call(), [("function cluster.ward_tree", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value return_distance", String["kind=BOOL", "number=1"])])
+    end
+    @testset "cluster.linkage_tree" begin
+        ML.Cluster.linkage_tree(typed_array(2, 0); n_clusters = 2, linkage = "average", return_distance = true)
+        check(last_call(), [("function cluster.linkage_tree", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value linkage", String["kind=TEXT", "text=average"]), ("value return_distance", String["kind=BOOL", "number=1"])])
+    end
+    @testset "cluster.kmeans_plusplus" begin
+        ML.Cluster.kmeans_plusplus(typed_array(2, 0); sample_weight = typed_array(1, 10), n_clusters = 2, n_local_trials = 2)
+        check(last_call(), [("function cluster.kmeans_plusplus", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array sample_weight", String["rank=1", "shape=3", "sum=36"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value n_local_trials", String["kind=INT", "integer=2"])])
+    end
+    @testset "cluster.estimate_bandwidth" begin
+        ML.Cluster.estimate_bandwidth(typed_array(2, 0); quantile = 0.5, n_samples = 2)
+        check(last_call(), [("function cluster.estimate_bandwidth", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value quantile", String["kind=FLOAT", "number=0.5"]), ("value n_samples", String["kind=INT", "integer=2"])])
+    end
+    @testset "cluster.get_bin_seeds" begin
+        ML.Cluster.get_bin_seeds(typed_array(2, 0); bin_size = 0.5, min_bin_freq = 2)
+        check(last_call(), [("function cluster.get_bin_seeds", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value bin_size", String["kind=FLOAT", "number=0.5"]), ("value min_bin_freq", String["kind=INT", "integer=2"])])
+    end
+    @testset "cluster.cluster_optics_dbscan" begin
+        ML.Cluster.cluster_optics_dbscan(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); eps = 0.5)
+        check(last_call(), [("function cluster.cluster_optics_dbscan", String[]), ("array reachability", String["rank=1", "shape=3", "sum=6"]), ("array core_distances", String["rank=1", "shape=3", "sum=36"]), ("array ordering", String["rank=1", "shape=3", "sum=66"]), ("value eps", String["kind=FLOAT", "number=0.5"])])
+    end
+    @testset "cluster.cluster_optics_xi" begin
+        ML.Cluster.cluster_optics_xi(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); min_samples = 0.5, min_cluster_size = 0.5, predecessor_correction = false)
+        check(last_call(), [("function cluster.cluster_optics_xi", String[]), ("array reachability", String["rank=1", "shape=3", "sum=6"]), ("array predecessor", String["rank=1", "shape=3", "sum=36"]), ("array ordering", String["rank=1", "shape=3", "sum=66"]), ("value min_samples", String["kind=FLOAT", "number=0.5"]), ("value min_cluster_size", String["kind=FLOAT", "number=0.5"]), ("value predecessor_correction", String["kind=BOOL", "number=0"])])
+    end
     @testset "conformal.split_conformal_interval" begin
         ML.Conformal.split_conformal_interval(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); sigma = typed_array(1, 30), conformity_score = "residual_normalized", allow_infinite_bounds = true)
         check(last_call(), [("function conformal.split_conformal_interval", String[]), ("array y_pred", String["rank=1", "shape=3", "sum=6"]), ("array y_conformalize", String["rank=1", "shape=3", "sum=36"]), ("array y_pred_conformalize", String["rank=1", "shape=3", "sum=66"]), ("array sigma", String["rank=1", "shape=3", "sum=96"]), ("value conformity_score", String["kind=TEXT", "text=residual_normalized"]), ("value allow_infinite_bounds", String["kind=BOOL", "number=1"])])
@@ -196,6 +248,10 @@ end
         ML.Covariance.log_likelihood(typed_array(2, 0), typed_array(2, 10))
         check(last_call(), [("function covariance.log_likelihood", String[]), ("array emp_cov", String["rank=2", "shape=2x2", "sum=10"]), ("array precision", String["rank=2", "shape=2x2", "sum=50"])])
     end
+    @testset "covariance.fast_mcd" begin
+        ML.Covariance.fast_mcd(typed_array(2, 0); support_fraction = 0.5)
+        check(last_call(), [("function covariance.fast_mcd", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value support_fraction", String["kind=FLOAT", "number=0.5"])])
+    end
     @testset "cross_vendor.ordered_fold" begin
         ML.CrossVendor.ordered_fold(; prefix = typed_array(1, 0))
         check(last_call(), [("function cross_vendor.ordered_fold", String[]), ("array prefix", String["rank=1", "shape=3", "sum=6"])])
@@ -208,13 +264,21 @@ end
         ML.lstsq(typed_array(2, 0), typed_array(1, 10); rcond = 0.5)
         check(last_call(), [("function lstsq", String[]), ("array a", String["rank=2", "shape=2x2", "sum=10"]), ("array b", String["rank=1", "shape=3", "sum=36"]), ("value rcond", String["kind=FLOAT", "number=0.5"])])
     end
-    @testset "randomized_svd" begin
-        ML.randomized_svd(typed_array(2, 0); n_components = 2, n_oversamples = 2, power_iteration_normalizer = "QR", flip_sign = false)
-        check(last_call(), [("function randomized_svd", String[]), ("array M", String["rank=2", "shape=2x2", "sum=10"]), ("value n_components", String["kind=INT", "integer=2"]), ("value n_oversamples", String["kind=INT", "integer=2"]), ("value power_iteration_normalizer", String["kind=TEXT", "text=QR"]), ("value flip_sign", String["kind=BOOL", "number=0"])])
+    @testset "decomposition.randomized_svd" begin
+        ML.Decomposition.randomized_svd(typed_array(2, 0); n_components = 2, n_oversamples = 2, power_iteration_normalizer = "QR", flip_sign = false)
+        check(last_call(), [("function decomposition.randomized_svd", String[]), ("array M", String["rank=2", "shape=2x2", "sum=10"]), ("value n_components", String["kind=INT", "integer=2"]), ("value n_oversamples", String["kind=INT", "integer=2"]), ("value power_iteration_normalizer", String["kind=TEXT", "text=QR"]), ("value flip_sign", String["kind=BOOL", "number=0"])])
     end
-    @testset "sparse_encode" begin
-        ML.sparse_encode(typed_array(2, 0), typed_array(2, 10); init = typed_array(2, 20), algorithm = "lasso_cd", n_nonzero_coefs = 2, alpha = 0.5, copy_cov = false)
-        check(last_call(), [("function sparse_encode", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dictionary", String["rank=2", "shape=2x2", "sum=50"]), ("array init", String["rank=2", "shape=2x2", "sum=90"]), ("value algorithm", String["kind=TEXT", "text=lasso_cd"]), ("value n_nonzero_coefs", String["kind=INT", "integer=2"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value copy_cov", String["kind=BOOL", "number=0"])])
+    @testset "decomposition.sparse_encode" begin
+        ML.Decomposition.sparse_encode(typed_array(2, 0), typed_array(2, 10); init = typed_array(2, 20), algorithm = "lasso_cd", n_nonzero_coefs = 2, alpha = 0.5, copy_cov = false)
+        check(last_call(), [("function decomposition.sparse_encode", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dictionary", String["rank=2", "shape=2x2", "sum=50"]), ("array init", String["rank=2", "shape=2x2", "sum=90"]), ("value algorithm", String["kind=TEXT", "text=lasso_cd"]), ("value n_nonzero_coefs", String["kind=INT", "integer=2"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value copy_cov", String["kind=BOOL", "number=0"])])
+    end
+    @testset "decomposition.dict_learning" begin
+        ML.Decomposition.dict_learning(typed_array(2, 0); dict_init = typed_array(2, 10), n_components = 2, alpha = 0.5, max_iter = 2, tol = 0.5, method = "cd", verbose = true)
+        check(last_call(), [("function decomposition.dict_learning", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dict_init", String["rank=2", "shape=2x2", "sum=50"]), ("value n_components", String["kind=INT", "integer=2"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value max_iter", String["kind=INT", "integer=2"]), ("value tol", String["kind=FLOAT", "number=0.5"]), ("value method", String["kind=TEXT", "text=cd"]), ("value verbose", String["kind=BOOL", "number=1"])])
+    end
+    @testset "decomposition.dict_learning_online" begin
+        ML.Decomposition.dict_learning_online(typed_array(2, 0); dict_init = typed_array(2, 10), n_components = 3, alpha = 0.5, return_code = false, method = "cd")
+        check(last_call(), [("function decomposition.dict_learning_online", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dict_init", String["rank=2", "shape=2x2", "sum=50"]), ("value n_components", String["kind=INT", "integer=3"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value return_code", String["kind=BOOL", "number=0"]), ("value method", String["kind=TEXT", "text=cd"])])
     end
     @testset "ensemble.catboost_auto_learning_rate" begin
         ML.Ensemble.catboost_auto_learning_rate(; loss = "a", n_rows = 0.5, iterations = 0.5, use_best_model = true, boost_from_average = true)
@@ -231,70 +295,6 @@ end
     @testset "fft.fftn" begin
         ML.Fft.fftn(typed_array(1, 0); out = typed_array(1, 10), norm = "backward", pairs = true)
         check(last_call(), [("function fft.fftn", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array out", String["rank=1", "shape=3", "sum=36"]), ("value norm", String["kind=TEXT", "text=backward"]), ("value pairs", String["kind=BOOL", "number=1"])])
-    end
-    @testset "fft.fftfreq" begin
-        ML.Fft.fftfreq(; n = 2, d = 0.5)
-        check(last_call(), [("function fft.fftfreq", String[]), ("value n", String["kind=INT", "integer=2"]), ("value d", String["kind=FLOAT", "number=0.5"])])
-    end
-    @testset "standard_bins" begin
-        ML.standard_bins(; pos = typed_array(2, 0), dim = 3, latlon = true, mesh_type = "a", max_dist = 0.5)
-        check(last_call(), [("function standard_bins", String[]), ("array pos", String["rank=2", "shape=2x2", "sum=10"]), ("value dim", String["kind=INT", "integer=3"]), ("value latlon", String["kind=BOOL", "number=1"]), ("value mesh_type", String["kind=TEXT", "text=a"]), ("value max_dist", String["kind=FLOAT", "number=0.5"])])
-    end
-    @testset "connected_components" begin
-        ML.connected_components(typed_array(2, 0); connection = "strong")
-        check(last_call(), [("function connected_components", String[]), ("array A", String["rank=2", "shape=2x2", "sum=10"]), ("value connection", String["kind=TEXT", "text=strong"])])
-    end
-    @testset "tanimoto_similarity" begin
-        ML.tanimoto_similarity(typed_array(2, 0); Y = typed_array(2, 10))
-        check(last_call(), [("function tanimoto_similarity", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array Y", String["rank=2", "shape=2x2", "sum=50"])])
-    end
-    @testset "fingerprint_distances" begin
-        ML.fingerprint_distances(typed_array(2, 0); Y = typed_array(2, 10), metric = "jaccard")
-        check(last_call(), [("function fingerprint_distances", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array Y", String["rank=2", "shape=2x2", "sum=50"]), ("value metric", String["kind=TEXT", "text=jaccard"])])
-    end
-    @testset "spatial_neighbors" begin
-        ML.spatial_neighbors(typed_array(2, 0); coord_type = "generic", n_neighs = 2, delaunay = true, percentile = 0.5)
-        check(last_call(), [("function spatial_neighbors", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("value coord_type", String["kind=TEXT", "text=generic"]), ("value n_neighs", String["kind=INT", "integer=2"]), ("value delaunay", String["kind=BOOL", "number=1"]), ("value percentile", String["kind=FLOAT", "number=0.5"])])
-    end
-    @testset "ripley" begin
-        ML.ripley(typed_array(2, 0), typed_array(1, 10); support = typed_array(1, 20), n_neigh = 3, max_dist = 0.5, edge_correction = "none")
-        check(last_call(), [("function ripley", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("array clusters", String["rank=1", "shape=3", "sum=36"]), ("array support", String["rank=1", "shape=3", "sum=66"]), ("value n_neigh", String["kind=INT", "integer=3"]), ("value max_dist", String["kind=FLOAT", "number=0.5"]), ("value edge_correction", String["kind=TEXT", "text=none"])])
-    end
-    @testset "nhood_enrichment" begin
-        ML.nhood_enrichment(typed_array(1, 0), typed_array(2, 10); libraries = typed_array(1, 20), n_perms = 2, numba_parallel = true, backend = "a")
-        check(last_call(), [("function nhood_enrichment", String[]), ("array clusters", String["rank=1", "shape=3", "sum=6"]), ("array connectivities", String["rank=2", "shape=2x2", "sum=50"]), ("array libraries", String["rank=1", "shape=3", "sum=66"]), ("value n_perms", String["kind=INT", "integer=2"]), ("value numba_parallel", String["kind=BOOL", "number=1"]), ("value backend", String["kind=TEXT", "text=a"])])
-    end
-    @testset "co_occurrence" begin
-        ML.co_occurrence(typed_array(2, 0), typed_array(1, 10); n_splits = 2, backend = "a", show_progress_bar = false)
-        check(last_call(), [("function co_occurrence", String[]), ("array coords", String["rank=2", "shape=2x2", "sum=10"]), ("array clusters", String["rank=1", "shape=3", "sum=36"]), ("value n_splits", String["kind=INT", "integer=2"]), ("value backend", String["kind=TEXT", "text=a"]), ("value show_progress_bar", String["kind=BOOL", "number=0"])])
-    end
-    @testset "image.map_coordinates" begin
-        ML.Image.map_coordinates(typed_array(1, 0), typed_array(1, 10); order = 2, cval = 0.5, prefilter = false)
-        check(last_call(), [("function image.map_coordinates", String[]), ("array input", String["rank=1", "shape=3", "sum=6"]), ("array coordinates", String["rank=1", "shape=3", "sum=36"]), ("value order", String["kind=INT", "integer=2"]), ("value cval", String["kind=FLOAT", "number=0.5"]), ("value prefilter", String["kind=BOOL", "number=0"])])
-    end
-    @testset "image.spline_filter" begin
-        ML.Image.spline_filter(typed_array(1, 0); order = 2)
-        check(last_call(), [("function image.spline_filter", String[]), ("array input", String["rank=1", "shape=3", "sum=6"]), ("value order", String["kind=INT", "integer=2"])])
-    end
-    @testset "linalg.profile" begin
-        ML.Linalg.profile()
-        check(last_call(), [("function linalg.profile", String[])])
-    end
-    @testset "linalg.dequantize_int15" begin
-        ML.Linalg.dequantize_int15(typed_array(2, 0), typed_array(2, 10), typed_array(1, 20))
-        check(last_call(), [("function linalg.dequantize_int15", String[]), ("array hi", String["rank=2", "shape=2x2", "sum=10"]), ("array lo", String["rank=2", "shape=2x2", "sum=50"]), ("array exponents", String["rank=1", "shape=3", "sum=66"])])
-    end
-    @testset "linalg.svd" begin
-        ML.Linalg.svd(typed_array(2, 0); full_matrices = false)
-        check(last_call(), [("function linalg.svd", String[]), ("array a", String["rank=2", "shape=2x2", "sum=10"]), ("value full_matrices", String["kind=BOOL", "number=0"])])
-    end
-    @testset "linalg.expm_multiply" begin
-        ML.Linalg.expm_multiply(typed_array(1, 0), typed_array(1, 10); u = typed_array(1, 20), start = 0.5, num = 2, endpoint = true)
-        check(last_call(), [("function linalg.expm_multiply", String[]), ("array A", String["rank=1", "shape=3", "sum=6"]), ("array B", String["rank=1", "shape=3", "sum=36"]), ("array u", String["rank=1", "shape=3", "sum=66"]), ("value start", String["kind=FLOAT", "number=0.5"]), ("value num", String["kind=INT", "integer=2"]), ("value endpoint", String["kind=BOOL", "number=1"])])
-    end
-    @testset "models.tokenizer.pretokenize" begin
-        ML.ModelsTokenizer.pretokenize(typed_array(1, 0); pattern = "gpt2")
-        check(last_call(), [("function models.tokenizer.pretokenize", String[]), ("array data", String["rank=1", "shape=3", "sum=6"]), ("value pattern", String["kind=TEXT", "text=gpt2"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)

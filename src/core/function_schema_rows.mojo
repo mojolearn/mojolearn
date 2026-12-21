@@ -11,6 +11,7 @@ from core.packed_rows import PackedText
 from core.function_schema_rows_front import function_schema_rows_front
 from core.function_schema_rows_metricsfn import function_schema_rows_metricsfn
 from core.function_schema_rows_trees import function_schema_rows_trees
+from core.function_schema_rows_cluster import function_schema_rows_cluster
 from core.function_schema_rows_decomposition import function_schema_rows_decomposition
 from core.function_schema_rows_nnsession import function_schema_rows_nnsession
 from core.function_schema_rows_lmtok import function_schema_rows_lmtok
@@ -24,7 +25,7 @@ from core.function_schema_rows_evidence import function_schema_rows_evidence
 from core.function_schema_rows_formats import function_schema_rows_formats
 
 #: per function, the rows module that holds its rows: the byte "0" + the module's place in the imports above
-comptime _OWNERS: StaticString = "333999999999999999999999999999999999999999999999999999999;;;999999::::::::::000999999::3333333888211111188888888888888888899333333333333=8888888333333333333333333333365557777733333333333199999999999999999999=======88888888888888888888811111111111111111111111111111111111111111111111111111111111111111111111111111111111<3388888888888888884444444444444444444444999:99999999999999999999999111111111111;:::::888888888888888888:3999999999998888888888888888888888888888888888888=====111111111999999998800000000000000000"
+comptime _OWNERS: StaticString = "444::::::::::::::::::::::::::::::::::::::::::::::::::::::<<<::::::4444444433333;;;;;;;;;;000::::::4;;44444444449992111111999999999999999999::444444444444>9999999444444444444444444444476668888844444444444144::::::::::::::::::::>>>>>>>99999999999999999999911111111111111111111111111111111111111111111111111111111111111111111111111111111111=4499999999999999995555555555555555555555:::;:::::::::::::::::::::::1111111111114<;;;;;999999999999999999;4:::::::::::9999999999999999999999999999999999999>>>>>111111111::::::::9900000000000000000"
 
 
 def _owner_at(owners: StaticString, index: Int) -> Int:
@@ -35,7 +36,7 @@ def _owner_at(owners: StaticString, index: Int) -> Int:
 def function_schema_row(index: Int, params: Bool) raises -> PackedText:
     """Function `index`'s packed params row (`params`) or layout row, and its pool. Twice per function per
     process per library, at its plan's build (core/function_route.mojo keeps the plan)."""
-    if index < 0 or index >= 513:
+    if index < 0 or index >= 533:
         raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
     var owner = _owner_at(_OWNERS, index)
     if owner == 0:
@@ -45,25 +46,27 @@ def function_schema_row(index: Int, params: Bool) raises -> PackedText:
     if owner == 2:
         return function_schema_rows_trees(index, params)
     if owner == 3:
-        return function_schema_rows_decomposition(index, params)
+        return function_schema_rows_cluster(index, params)
     if owner == 4:
-        return function_schema_rows_nnsession(index, params)
+        return function_schema_rows_decomposition(index, params)
     if owner == 5:
-        return function_schema_rows_lmtok(index, params)
+        return function_schema_rows_nnsession(index, params)
     if owner == 6:
-        return function_schema_rows_lmbyte(index, params)
+        return function_schema_rows_lmtok(index, params)
     if owner == 7:
-        return function_schema_rows_lmcausal(index, params)
+        return function_schema_rows_lmbyte(index, params)
     if owner == 8:
-        return function_schema_rows_series(index, params)
+        return function_schema_rows_lmcausal(index, params)
     if owner == 9:
-        return function_schema_rows_stats(index, params)
+        return function_schema_rows_series(index, params)
     if owner == 10:
-        return function_schema_rows_meta(index, params)
+        return function_schema_rows_stats(index, params)
     if owner == 11:
-        return function_schema_rows_recipe(index, params)
+        return function_schema_rows_meta(index, params)
     if owner == 12:
-        return function_schema_rows_evidence(index, params)
+        return function_schema_rows_recipe(index, params)
     if owner == 13:
+        return function_schema_rows_evidence(index, params)
+    if owner == 14:
         return function_schema_rows_formats(index, params)
     raise Error("mojolearn core: function " + String(index) + " has no rows module")

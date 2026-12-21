@@ -1877,6 +1877,443 @@ def maxmin_pick(fingerprints, pick_size, *, first_picks=_FD_F_chem_maxmin_pick[0
     """
     return _function_call(_F_chem_maxmin_pick, (('fingerprints', fingerprints),), (('pick_size', pick_size, _REQUIRED), ('first_picks', first_picks, _FD_F_chem_maxmin_pick[0]), ('seed', seed, _FD_F_chem_maxmin_pick[1]), ('metric', metric, _FD_F_chem_maxmin_pick[2]), ('device', device, _FD_F_chem_maxmin_pick[3])))
 
+_F_cluster_k_means = _Function('cluster.k_means', {'init': 'str|array'}, omits=('best_n_iter',))
+_FD_F_cluster_k_means = ('k-means++', 'auto', 300, False, 0.0001, None, True, 'lloyd', False, None)
+
+
+def k_means(X, n_clusters, *, sample_weight=None, init=_FD_F_cluster_k_means[0], n_init=_FD_F_cluster_k_means[1], max_iter=_FD_F_cluster_k_means[2], verbose=_FD_F_cluster_k_means[3], tol=_FD_F_cluster_k_means[4], random_state=_FD_F_cluster_k_means[5], copy_x=_FD_F_cluster_k_means[6], algorithm=_FD_F_cluster_k_means[7], return_n_iter=_FD_F_cluster_k_means[8], device=_FD_F_cluster_k_means[9]):
+    """K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X,
+    sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of
+    iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same
+    clusters on every run.
+
+    Parameters
+    ----------
+    X : array (F32)
+    sample_weight : array (F32), optional
+    n_clusters : int
+        The number of clusters.
+    init : str or array, default='k-means++'
+        How the starting centers are chosen: 'k-means++', 'random', or an array of shape (n_clusters, n_features)
+        holding them (KMeans' init).
+    n_init : int or str, default='auto'
+        Restarts from different starting centers; 'auto' is 10 with init='random' and 1 otherwise (KMeans' n_init).
+    max_iter : int, default=300
+        Most Lloyd iterations of one run.
+    verbose : bool or int, default=False
+        Accepted for scikit-learn compatibility; nothing is printed.
+    tol : float, default=0.0001
+        Relative tolerance on the centers' movement that declares convergence.
+    random_state : int or None or estimator, default=None
+        Seed of the starting centers. None (the default) is the fixed seed 0, so an unseeded call gives the same
+        clusters on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call
+        draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    copy_x : bool, default=True
+        Accepted for scikit-learn compatibility; X is never modified.
+    algorithm : str, default='lloyd'
+        'lloyd' or 'elkan'; both run the same exact Lloyd iterations and give the same result (KMeans' algorithm).
+    return_n_iter : bool, default=False
+        Also return the number of iterations of the best run.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (centroid, label, inertia, best_n_iter); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_cluster_k_means, (('X', X), ('sample_weight', sample_weight)), (('n_clusters', n_clusters, _REQUIRED), ('init', init, _FD_F_cluster_k_means[0]), ('n_init', n_init, _FD_F_cluster_k_means[1]), ('max_iter', max_iter, _FD_F_cluster_k_means[2]), ('verbose', verbose, _FD_F_cluster_k_means[3]), ('tol', tol, _FD_F_cluster_k_means[4]), ('random_state', random_state, _FD_F_cluster_k_means[5]), ('copy_x', copy_x, _FD_F_cluster_k_means[6]), ('algorithm', algorithm, _FD_F_cluster_k_means[7]), ('return_n_iter', return_n_iter, _FD_F_cluster_k_means[8]), ('device', device, _FD_F_cluster_k_means[9])))
+
+_F_cluster_dbscan = _Function('cluster.dbscan', {})
+_FD_F_cluster_dbscan = (0.5, 5, 'minkowski', None, 'auto', 30, 2, None, None)
+
+
+def dbscan(X, eps=_FD_F_cluster_dbscan[0], *, min_samples=_FD_F_cluster_dbscan[1], metric=_FD_F_cluster_dbscan[2], metric_params=_FD_F_cluster_dbscan[3], algorithm=_FD_F_cluster_dbscan[4], leaf_size=_FD_F_cluster_dbscan[5], p=_FD_F_cluster_dbscan[6], sample_weight=None, n_jobs=_FD_F_cluster_dbscan[7], device=_FD_F_cluster_dbscan[8]):
+    """DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight).
+    Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the
+    same exact neighbors.
+
+    Parameters
+    ----------
+    X : array (F32)
+    sample_weight : array (F32), optional
+    eps : float, default=0.5
+        The neighborhood radius.
+    min_samples : int, default=5
+        Rows (the row itself included) within eps that make a core sample.
+    metric : str, default='minkowski'
+        The distance (DBSCAN's metric); 'minkowski' with p.
+    metric_params : dict or None, default=None
+        None only; the Minkowski power is p.
+    algorithm : str, default='auto'
+        How the neighbors are found (DBSCAN's algorithm); every value finds the same exact neighbors.
+    leaf_size : int, default=30
+        DBSCAN's leaf_size: it changes no result here.
+    p : float or None, default=2
+        The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan
+        distance; another power is refused by DBSCAN.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (core_sample_indices, labels); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_cluster_dbscan, (('X', X), ('sample_weight', sample_weight)), (('eps', eps, _FD_F_cluster_dbscan[0]), ('min_samples', min_samples, _FD_F_cluster_dbscan[1]), ('metric', metric, _FD_F_cluster_dbscan[2]), ('metric_params', metric_params, _FD_F_cluster_dbscan[3]), ('algorithm', algorithm, _FD_F_cluster_dbscan[4]), ('leaf_size', leaf_size, _FD_F_cluster_dbscan[5]), ('p', p, _FD_F_cluster_dbscan[6]), ('n_jobs', n_jobs, _FD_F_cluster_dbscan[7]), ('device', device, _FD_F_cluster_dbscan[8])))
+
+_F_cluster_affinity_propagation = _Function('cluster.affinity_propagation', {'preference': 'float|array|None'}, omits=('n_iter',))
+_FD_F_cluster_affinity_propagation = (None, 15, 200, 0.5, True, False, False, None, None)
+
+
+def affinity_propagation(S, *, preference=_FD_F_cluster_affinity_propagation[0], convergence_iter=_FD_F_cluster_affinity_propagation[1], max_iter=_FD_F_cluster_affinity_propagation[2], damping=_FD_F_cluster_affinity_propagation[3], copy=_FD_F_cluster_affinity_propagation[4], verbose=_FD_F_cluster_affinity_propagation[5], return_n_iter=_FD_F_cluster_affinity_propagation[6], random_state=_FD_F_cluster_affinity_propagation[7], device=_FD_F_cluster_affinity_propagation[8]):
+    """Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of
+    AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of
+    each row, and the number of iterations with return_n_iter=True.
+
+    Parameters
+    ----------
+    S : array (F32)
+    preference : float or array or None, default=None
+        The preference of each row to be an exemplar: one number for every row, one per row, or None (the median of
+        S).
+    convergence_iter : int, default=15
+        Iterations without a change of the exemplars that stop the run.
+    max_iter : int, default=200
+        Most iterations.
+    damping : float, default=0.5
+        Damping of the messages, in [0.5, 1).
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility; S is never modified.
+    verbose : bool, default=False
+        Accepted for scikit-learn compatibility; nothing is printed.
+    return_n_iter : bool, default=False
+        Also return the number of iterations.
+    random_state : int or None or estimator, default=None
+        Seed of the small noise added to S. None (the default) is the fixed seed 0, so an unseeded call gives the
+        same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call
+        draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (cluster_centers_indices, labels, n_iter); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_cluster_affinity_propagation, (('S', S),), (('preference', preference, _FD_F_cluster_affinity_propagation[0]), ('convergence_iter', convergence_iter, _FD_F_cluster_affinity_propagation[1]), ('max_iter', max_iter, _FD_F_cluster_affinity_propagation[2]), ('damping', damping, _FD_F_cluster_affinity_propagation[3]), ('copy', copy, _FD_F_cluster_affinity_propagation[4]), ('verbose', verbose, _FD_F_cluster_affinity_propagation[5]), ('return_n_iter', return_n_iter, _FD_F_cluster_affinity_propagation[6]), ('random_state', random_state, _FD_F_cluster_affinity_propagation[7]), ('device', device, _FD_F_cluster_affinity_propagation[8])))
+
+_F_cluster_mean_shift = _Function('cluster.mean_shift', {})
+_FD_F_cluster_mean_shift = (None, False, 1, True, 300, None, None)
+
+
+def mean_shift(X, *, bandwidth=_FD_F_cluster_mean_shift[0], seeds=None, bin_seeding=_FD_F_cluster_mean_shift[1], min_bin_freq=_FD_F_cluster_mean_shift[2], cluster_all=_FD_F_cluster_mean_shift[3], max_iter=_FD_F_cluster_mean_shift[4], n_jobs=_FD_F_cluster_mean_shift[5], device=_FD_F_cluster_mean_shift[6]):
+    """Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and
+    the label of each row.
+
+    Parameters
+    ----------
+    X : array (F32)
+    seeds : array (F32), optional
+    bandwidth : float or None, default=None
+        The kernel's bandwidth; None: estimated from the data, as MeanShift does.
+    bin_seeding : bool, default=False
+        Seed from a grid of bins of size bandwidth instead of every row.
+    min_bin_freq : int, default=1
+        Fewest rows of a bin that seeds (with bin_seeding).
+    cluster_all : bool, default=True
+        Give every row a cluster; False labels the rows outside every kernel -1.
+    max_iter : int, default=300
+        Most shifts of one seed.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (cluster_centers, labels); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_cluster_mean_shift, (('X', X), ('seeds', seeds)), (('bandwidth', bandwidth, _FD_F_cluster_mean_shift[0]), ('bin_seeding', bin_seeding, _FD_F_cluster_mean_shift[1]), ('min_bin_freq', min_bin_freq, _FD_F_cluster_mean_shift[2]), ('cluster_all', cluster_all, _FD_F_cluster_mean_shift[3]), ('max_iter', max_iter, _FD_F_cluster_mean_shift[4]), ('n_jobs', n_jobs, _FD_F_cluster_mean_shift[5]), ('device', device, _FD_F_cluster_mean_shift[6])))
+
+_F_cluster_spectral_clustering = _Function('cluster.spectral_clustering', {})
+_FD_F_cluster_spectral_clustering = (8, None, None, None, 10, 'auto', 'kmeans', False, None)
+
+
+def spectral_clustering(affinity, *, n_clusters=_FD_F_cluster_spectral_clustering[0], n_components=_FD_F_cluster_spectral_clustering[1], eigen_solver=_FD_F_cluster_spectral_clustering[2], random_state=_FD_F_cluster_spectral_clustering[3], n_init=_FD_F_cluster_spectral_clustering[4], eigen_tol=_FD_F_cluster_spectral_clustering[5], assign_labels=_FD_F_cluster_spectral_clustering[6], verbose=_FD_F_cluster_spectral_clustering[7], device=_FD_F_cluster_spectral_clustering[8]):
+    """Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of
+    SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None
+    is the fixed seed 0.
+
+    Parameters
+    ----------
+    affinity : array (F32)
+    n_clusters : int, default=8
+        The number of clusters.
+    n_components : int or None, default=None
+        Eigenvectors of the embedding; None: n_clusters.
+    eigen_solver : str or None, default=None
+        None only: the one eigen-solver here (SpectralClustering's eigen_solver).
+    random_state : int or None or estimator, default=None
+        Seed of the eigen-solver's start and the label assignment. None (the default) is the fixed seed 0, so an
+        unseeded call gives the same labels on every run; scikit-learn draws a fresh seed for None. Also takes a
+        `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible
+        sequence.
+    n_init : int, default=10
+        Restarts of the k-means label assignment.
+    eigen_tol : float or str, default='auto'
+        Stopping tolerance of the eigen-solver; 'auto' is the solver's own 1e-5.
+    assign_labels : str, default='kmeans'
+        How the embedding becomes labels.
+    verbose : bool, default=False
+        Accepted for scikit-learn compatibility; nothing is printed.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_cluster_spectral_clustering, (('affinity', affinity),), (('n_clusters', n_clusters, _FD_F_cluster_spectral_clustering[0]), ('n_components', n_components, _FD_F_cluster_spectral_clustering[1]), ('eigen_solver', eigen_solver, _FD_F_cluster_spectral_clustering[2]), ('random_state', random_state, _FD_F_cluster_spectral_clustering[3]), ('n_init', n_init, _FD_F_cluster_spectral_clustering[4]), ('eigen_tol', eigen_tol, _FD_F_cluster_spectral_clustering[5]), ('assign_labels', assign_labels, _FD_F_cluster_spectral_clustering[6]), ('verbose', verbose, _FD_F_cluster_spectral_clustering[7]), ('device', device, _FD_F_cluster_spectral_clustering[8])))
+
+_F_cluster_compute_optics_graph = _Function('cluster.compute_optics_graph', {})
+_FD_F_cluster_compute_optics_graph = (None, None, None)
+
+
+def compute_optics_graph(X, *, min_samples, max_eps, metric, p, metric_params=_FD_F_cluster_compute_optics_graph[0], algorithm, leaf_size, n_jobs=_FD_F_cluster_compute_optics_graph[1], device=_FD_F_cluster_compute_optics_graph[2]):
+    """The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the
+    cluster ordering, the core distances, the reachability distances and the predecessors.
+
+    Parameters
+    ----------
+    X : array (F32)
+    min_samples : int or float
+        Rows in a neighborhood that make a core point: an int above 1, or a fraction of the rows in (0, 1].
+    max_eps : float
+        The largest neighborhood radius (numpy.inf: no limit).
+    metric : str
+        The distance (OPTICS' metric); 'minkowski' with p.
+    p : float
+        The Minkowski power with metric='minkowski' (OPTICS' p).
+    metric_params : dict or None, default=None
+        None only; the Minkowski power is p.
+    algorithm : str
+        How the neighbors are found; every value finds the same exact neighbors (OPTICS' algorithm).
+    leaf_size : int
+        OPTICS' leaf_size: it changes no result here.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (ordering_, core_distances_, reachability_, predecessor_); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_cluster_compute_optics_graph, (('X', X),), (('min_samples', min_samples, _REQUIRED), ('max_eps', max_eps, _REQUIRED), ('metric', metric, _REQUIRED), ('p', p, _REQUIRED), ('metric_params', metric_params, _FD_F_cluster_compute_optics_graph[0]), ('algorithm', algorithm, _REQUIRED), ('leaf_size', leaf_size, _REQUIRED), ('n_jobs', n_jobs, _FD_F_cluster_compute_optics_graph[1]), ('device', device, _FD_F_cluster_compute_optics_graph[2])))
+
+_F_cluster_ward_tree = _Function('cluster.ward_tree', {'connectivity': 'array|None'}, omits=('distances',))
+_FD_F_cluster_ward_tree = (None, None, False, None)
+
+
+def ward_tree(X, *, connectivity=_FD_F_cluster_ward_tree[0], n_clusters=_FD_F_cluster_ward_tree[1], return_distance=_FD_F_cluster_ward_tree[2], device=_FD_F_cluster_ward_tree[3]):
+    """The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward',
+    compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no
+    connectivity matrix) and, with return_distance=True, the merge distances.
+
+    Parameters
+    ----------
+    X : array (F32)
+    connectivity : array or None, default=None
+        None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
+    n_clusters : int or None, default=None
+        None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+    return_distance : bool, default=False
+        Also return the distance of each merge.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (children, n_connected_components, n_leaves, parents, distances); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_cluster_ward_tree, (('X', X),), (('connectivity', connectivity, _FD_F_cluster_ward_tree[0]), ('n_clusters', n_clusters, _FD_F_cluster_ward_tree[1]), ('return_distance', return_distance, _FD_F_cluster_ward_tree[2]), ('device', device, _FD_F_cluster_ward_tree[3])))
+
+_F_cluster_linkage_tree = _Function('cluster.linkage_tree', {'connectivity': 'array|None'}, omits=('distances',))
+_FD_F_cluster_linkage_tree = (None, None, 'complete', 'euclidean', False, None)
+
+
+def linkage_tree(X, connectivity=_FD_F_cluster_linkage_tree[0], n_clusters=_FD_F_cluster_linkage_tree[1], linkage=_FD_F_cluster_linkage_tree[2], affinity=_FD_F_cluster_linkage_tree[3], return_distance=_FD_F_cluster_linkage_tree[4], device=_FD_F_cluster_linkage_tree[5]):
+    """The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage,
+    metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves,
+    parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+
+    Parameters
+    ----------
+    X : array (F32)
+    connectivity : array or None, default=None
+        None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
+    n_clusters : int or None, default=None
+        None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+    linkage : str, default='complete'
+        The linkage criterion.
+    affinity : str, default='euclidean'
+        The distance between rows (AgglomerativeClustering's metric).
+    return_distance : bool, default=False
+        Also return the distance of each merge.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (children, n_connected_components, n_leaves, parents, distances); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_cluster_linkage_tree, (('X', X),), (('connectivity', connectivity, _FD_F_cluster_linkage_tree[0]), ('n_clusters', n_clusters, _FD_F_cluster_linkage_tree[1]), ('linkage', linkage, _FD_F_cluster_linkage_tree[2]), ('affinity', affinity, _FD_F_cluster_linkage_tree[3]), ('return_distance', return_distance, _FD_F_cluster_linkage_tree[4]), ('device', device, _FD_F_cluster_linkage_tree[5])))
+
+_F_cluster_kmeans_plusplus = _Function('cluster.kmeans_plusplus', {'x_squared_norms': 'array|None'})
+_FD_F_cluster_kmeans_plusplus = (None, None, None, None)
+
+
+def kmeans_plusplus(X, n_clusters, *, sample_weight=None, x_squared_norms=_FD_F_cluster_kmeans_plusplus[0], random_state=_FD_F_cluster_kmeans_plusplus[1], n_local_trials=_FD_F_cluster_kmeans_plusplus[2], device=_FD_F_cluster_kmeans_plusplus[3]):
+    """The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next
+    one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 +
+    int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed
+    seed 0.
+
+    Parameters
+    ----------
+    X : array (F32)
+    sample_weight : array (F32), optional
+    n_clusters : int
+        The number of centers to pick.
+    x_squared_norms : array or None, default=None
+        Accepted for scikit-learn compatibility: scikit-learn's cache of the rows' squared norms, which changes no
+        pick.
+    random_state : int or None or estimator, default=None
+        Seed of the picks. None (the default) is the fixed seed 0, so an unseeded call gives the same picks on every
+        run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed
+        from the stream, so repeated calls differ in a reproducible sequence.
+    n_local_trials : int or None, default=None
+        None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (centers, indices); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_cluster_kmeans_plusplus, (('X', X), ('sample_weight', sample_weight)), (('n_clusters', n_clusters, _REQUIRED), ('x_squared_norms', x_squared_norms, _FD_F_cluster_kmeans_plusplus[0]), ('random_state', random_state, _FD_F_cluster_kmeans_plusplus[1]), ('n_local_trials', n_local_trials, _FD_F_cluster_kmeans_plusplus[2]), ('device', device, _FD_F_cluster_kmeans_plusplus[3])))
+
+_F_cluster_estimate_bandwidth = _Function('cluster.estimate_bandwidth', {})
+_FD_F_cluster_estimate_bandwidth = (0.3, None, 0, None, None)
+
+
+def estimate_bandwidth(X, *, quantile=_FD_F_cluster_estimate_bandwidth[0], n_samples=_FD_F_cluster_estimate_bandwidth[1], random_state=_FD_F_cluster_estimate_bandwidth[2], n_jobs=_FD_F_cluster_estimate_bandwidth[3], device=_FD_F_cluster_estimate_bandwidth[4]):
+    """The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the
+    rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted).
+
+    Parameters
+    ----------
+    X : array (F32)
+    quantile : float, default=0.3
+        Which neighbor: int(n_samples * quantile) (at least 1).
+    n_samples : int or None, default=None
+        None only: every row is read. To estimate from a subset, pass that subset as X.
+    random_state : int or None or estimator, default=0
+        Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here. Also
+        takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
+        reproducible sequence.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_cluster_estimate_bandwidth, (('X', X),), (('quantile', quantile, _FD_F_cluster_estimate_bandwidth[0]), ('n_samples', n_samples, _FD_F_cluster_estimate_bandwidth[1]), ('random_state', random_state, _FD_F_cluster_estimate_bandwidth[2]), ('n_jobs', n_jobs, _FD_F_cluster_estimate_bandwidth[3]), ('device', device, _FD_F_cluster_estimate_bandwidth[4])))
+
+_F_cluster_get_bin_seeds = _Function('cluster.get_bin_seeds', {})
+_FD_F_cluster_get_bin_seeds = (1, None)
+
+
+def get_bin_seeds(X, bin_size, min_bin_freq=_FD_F_cluster_get_bin_seeds[0], device=_FD_F_cluster_get_bin_seeds[1]):
+    """MeanShift's bin seeding (scikit-learn's get_bin_seeds): the rows rounded to a grid of step bin_size, each grid
+    point holding at least min_bin_freq rows kept once, in first-seen order. X itself when bin_size is 0 or every
+    row is its own grid point.
+
+    Parameters
+    ----------
+    X : array (F32)
+    bin_size : float
+        The grid step.
+    min_bin_freq : int, default=1
+        Fewest rows of a kept grid point.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_cluster_get_bin_seeds, (('X', X),), (('bin_size', bin_size, _REQUIRED), ('min_bin_freq', min_bin_freq, _FD_F_cluster_get_bin_seeds[0]), ('device', device, _FD_F_cluster_get_bin_seeds[1])))
+
+_F_cluster_cluster_optics_dbscan = _Function('cluster.cluster_optics_dbscan', {})
+_FD_F_cluster_cluster_optics_dbscan = (None,)
+
+
+def cluster_optics_dbscan(*, reachability, core_distances, ordering, eps, device=_FD_F_cluster_cluster_optics_dbscan[0]):
+    """DBSCAN labels from an OPTICS reachability graph at radius eps (scikit-learn's cluster_optics_dbscan): along the
+    ordering, a row reached farther than eps but itself a core point within eps starts a cluster; a row reached
+    farther than eps that is no core point within eps is noise (-1).
+
+    Parameters
+    ----------
+    reachability : array (F32)
+    core_distances : array (F32)
+    ordering : array (I64)
+    eps : float
+        The DBSCAN radius.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_cluster_cluster_optics_dbscan, (('reachability', reachability), ('core_distances', core_distances), ('ordering', ordering)), (('eps', eps, _REQUIRED), ('device', device, _FD_F_cluster_cluster_optics_dbscan[0])))
+
+_F_cluster_cluster_optics_xi = _Function('cluster.cluster_optics_xi', {})
+_FD_F_cluster_cluster_optics_xi = (None, 0.05, True, None)
+
+
+def cluster_optics_xi(*, reachability, predecessor, ordering, min_samples, min_cluster_size=_FD_F_cluster_cluster_optics_xi[0], xi=_FD_F_cluster_cluster_optics_xi[1], predecessor_correction=_FD_F_cluster_cluster_optics_xi[2], device=_FD_F_cluster_cluster_optics_xi[3]):
+    """OPTICS' xi clusters from its reachability graph (scikit-learn's cluster_optics_xi): steep down and up areas of
+    the reachability plot (by the factor 1 - xi) bound clusters of at least min_cluster_size rows. Returns the
+    labels (the leaf cluster of each row, -1 noise) and every cluster's start and end in the ordering.
+
+    Parameters
+    ----------
+    reachability : array (F32)
+    predecessor : array (I64)
+    ordering : array (I64)
+    min_samples : int or float
+        OPTICS' min_samples: an int above 1, or a fraction of the rows in (0, 1].
+    min_cluster_size : int or float or None, default=None
+        Fewest rows of a cluster: an int above 1, a fraction of the rows, or None (min_samples).
+    xi : float, default=0.05
+        The steepness: a steep point changes the reachability by at least the factor 1 - xi.
+    predecessor_correction : bool, default=True
+        Correct the clusters by the predecessors (Schubert and Gertz).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (labels, clusters); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_cluster_cluster_optics_xi, (('reachability', reachability), ('predecessor', predecessor), ('ordering', ordering)), (('min_samples', min_samples, _REQUIRED), ('min_cluster_size', min_cluster_size, _FD_F_cluster_cluster_optics_xi[0]), ('xi', xi, _FD_F_cluster_cluster_optics_xi[1]), ('predecessor_correction', predecessor_correction, _FD_F_cluster_cluster_optics_xi[2]), ('device', device, _FD_F_cluster_cluster_optics_xi[3])))
+
 _F_conformal_split_conformal_interval = _Function('conformal.split_conformal_interval', {'confidence_level': 'float|int|bool|list|tuple|array'})
 _FD_F_conformal_split_conformal_interval = (0.9, 'absolute', False, None)
 
@@ -2316,6 +2753,36 @@ def log_likelihood(emp_cov, precision):
     """
     return _function_call(_F_covariance_log_likelihood, (('emp_cov', emp_cov), ('precision', precision)), ())
 
+_F_covariance_fast_mcd = _Function('covariance.fast_mcd', {})
+_FD_F_covariance_fast_mcd = (None, None, None, None)
+
+
+def fast_mcd(X, support_fraction=_FD_F_covariance_fast_mcd[0], cov_computation_method=_FD_F_covariance_fast_mcd[1], random_state=_FD_F_covariance_fast_mcd[2], device=_FD_F_covariance_fast_mcd[3]):
+    """The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the
+    location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest
+    covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the
+    fixed seed 0.
+
+    Parameters
+    ----------
+    X : array (F32)
+    support_fraction : float or None, default=None
+        The share of rows in the support; None: (n_samples + n_features + 1) / 2 rows.
+    cov_computation_method : None, default=None
+        The empirical covariance only (scikit-learn's default, empirical_covariance).
+    random_state : int or None or estimator, default=None
+        Seed of the random starts. None (the default) is the fixed seed 0, so an unseeded call gives the same answer
+        on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its
+        next seed from the stream, so repeated calls differ in a reproducible sequence.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (location, covariance, support, dist); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_covariance_fast_mcd, (('X', X),), (('support_fraction', support_fraction, _FD_F_covariance_fast_mcd[0]), ('cov_computation_method', cov_computation_method, _FD_F_covariance_fast_mcd[1]), ('random_state', random_state, _FD_F_covariance_fast_mcd[2]), ('device', device, _FD_F_covariance_fast_mcd[3])))
+
 _F_cross_vendor_ordered_fold = _Function('cross_vendor.ordered_fold', {}, lists={'gradients': 'list'})
 _FD_F_cross_vendor_ordered_fold = (None,)
 
@@ -2472,14 +2939,14 @@ def lstsq(a, b, rcond=_FD_F_lstsq[0], *, numeric_mode=_FD_F_lstsq[1], device=_FD
     """
     return _function_call(_F_lstsq, (('a', a), ('b', b)), (('rcond', rcond, _FD_F_lstsq[0]), ('numeric_mode', numeric_mode, _FD_F_lstsq[1]), ('device', device, _FD_F_lstsq[2])))
 
-_F_randomized_svd = _Function('randomized_svd', {})
-_FD_F_randomized_svd = (10, 'auto', 'auto', 'auto', True, None, None, None)
+_F_decomposition_randomized_svd = _Function('decomposition.randomized_svd', {})
+_FD_F_decomposition_randomized_svd = (10, 'auto', 'auto', 'auto', True, None, None, None)
 
 
-def randomized_svd(M, n_components, *, n_oversamples=_FD_F_randomized_svd[0], n_iter=_FD_F_randomized_svd[1], power_iteration_normalizer=_FD_F_randomized_svd[2], transpose=_FD_F_randomized_svd[3], flip_sign=_FD_F_randomized_svd[4], random_state=_FD_F_randomized_svd[5], numeric_mode=_FD_F_randomized_svd[6], device=_FD_F_randomized_svd[7]):
+def randomized_svd(M, n_components, *, n_oversamples=_FD_F_decomposition_randomized_svd[0], n_iter=_FD_F_decomposition_randomized_svd[1], power_iteration_normalizer=_FD_F_decomposition_randomized_svd[2], transpose=_FD_F_decomposition_randomized_svd[3], flip_sign=_FD_F_decomposition_randomized_svd[4], random_state=_FD_F_decomposition_randomized_svd[5], numeric_mode=_FD_F_decomposition_randomized_svd[6], device=_FD_F_decomposition_randomized_svd[7]):
     """Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every
-    power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is
-    Mojolearn's own counter-based stream. Returns u, s, vt.
+    power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are
+    refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
 
     Parameters
     ----------
@@ -2492,7 +2959,8 @@ def randomized_svd(M, n_components, *, n_oversamples=_FD_F_randomized_svd[0], n_
         Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1
         min(M.shape), else 4.
     power_iteration_normalizer : str, default='auto'
-        Accepted for scikit-learn compatibility: every choice spans the same subspace.
+        'auto' and 'QR' re-orthonormalize by QR at every power iteration (scikit-learn's 'auto' picks LU or none by
+        n_iter: the same subspace up to rounding); 'LU' and 'none' are refused.
     transpose : bool or str, default='auto'
         Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness.
     flip_sign : bool, default=True
@@ -2509,13 +2977,13 @@ def randomized_svd(M, n_components, *, n_oversamples=_FD_F_randomized_svd[0], n_
     -------
     a tuple of its outputs (u, s, vt); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_randomized_svd, (('M', M),), (('n_components', n_components, _REQUIRED), ('n_oversamples', n_oversamples, _FD_F_randomized_svd[0]), ('n_iter', n_iter, _FD_F_randomized_svd[1]), ('power_iteration_normalizer', power_iteration_normalizer, _FD_F_randomized_svd[2]), ('transpose', transpose, _FD_F_randomized_svd[3]), ('flip_sign', flip_sign, _FD_F_randomized_svd[4]), ('random_state', random_state, _FD_F_randomized_svd[5]), ('numeric_mode', numeric_mode, _FD_F_randomized_svd[6]), ('device', device, _FD_F_randomized_svd[7])))
+    return _function_call(_F_decomposition_randomized_svd, (('M', M),), (('n_components', n_components, _REQUIRED), ('n_oversamples', n_oversamples, _FD_F_decomposition_randomized_svd[0]), ('n_iter', n_iter, _FD_F_decomposition_randomized_svd[1]), ('power_iteration_normalizer', power_iteration_normalizer, _FD_F_decomposition_randomized_svd[2]), ('transpose', transpose, _FD_F_decomposition_randomized_svd[3]), ('flip_sign', flip_sign, _FD_F_decomposition_randomized_svd[4]), ('random_state', random_state, _FD_F_decomposition_randomized_svd[5]), ('numeric_mode', numeric_mode, _FD_F_decomposition_randomized_svd[6]), ('device', device, _FD_F_decomposition_randomized_svd[7])))
 
-_F_sparse_encode = _Function('sparse_encode', {'gram': 'array|None', 'cov': 'array|None'})
-_FD_F_sparse_encode = (None, None, 'lasso_lars', None, None, True, 1000, None, True, 0, False, None, None)
+_F_decomposition_sparse_encode = _Function('decomposition.sparse_encode', {'gram': 'array|None', 'cov': 'array|None'})
+_FD_F_decomposition_sparse_encode = (None, None, 'lasso_lars', None, None, True, 1000, None, True, 0, False, None, None)
 
 
-def sparse_encode(X, dictionary, *, gram=_FD_F_sparse_encode[0], cov=_FD_F_sparse_encode[1], algorithm=_FD_F_sparse_encode[2], n_nonzero_coefs=_FD_F_sparse_encode[3], alpha=_FD_F_sparse_encode[4], copy_cov=_FD_F_sparse_encode[5], init=None, max_iter=_FD_F_sparse_encode[6], n_jobs=_FD_F_sparse_encode[7], check_input=_FD_F_sparse_encode[8], verbose=_FD_F_sparse_encode[9], positive=_FD_F_sparse_encode[10], numeric_mode=_FD_F_sparse_encode[11], device=_FD_F_sparse_encode[12]):
+def sparse_encode(X, dictionary, *, gram=_FD_F_decomposition_sparse_encode[0], cov=_FD_F_decomposition_sparse_encode[1], algorithm=_FD_F_decomposition_sparse_encode[2], n_nonzero_coefs=_FD_F_decomposition_sparse_encode[3], alpha=_FD_F_decomposition_sparse_encode[4], copy_cov=_FD_F_decomposition_sparse_encode[5], init=None, max_iter=_FD_F_decomposition_sparse_encode[6], n_jobs=_FD_F_decomposition_sparse_encode[7], check_input=_FD_F_decomposition_sparse_encode[8], verbose=_FD_F_decomposition_sparse_encode[9], positive=_FD_F_decomposition_sparse_encode[10], numeric_mode=_FD_F_decomposition_sparse_encode[11], device=_FD_F_decomposition_sparse_encode[12]):
     """Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd'
     solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other
     scikit-learn keywords are accepted and ignored.
@@ -2556,29 +3024,218 @@ def sparse_encode(X, dictionary, *, gram=_FD_F_sparse_encode[0], cov=_FD_F_spars
     -------
     its output
     """
-    return _function_call(_F_sparse_encode, (('X', X), ('dictionary', dictionary), ('init', init)), (('gram', gram, _FD_F_sparse_encode[0]), ('cov', cov, _FD_F_sparse_encode[1]), ('algorithm', algorithm, _FD_F_sparse_encode[2]), ('n_nonzero_coefs', n_nonzero_coefs, _FD_F_sparse_encode[3]), ('alpha', alpha, _FD_F_sparse_encode[4]), ('copy_cov', copy_cov, _FD_F_sparse_encode[5]), ('max_iter', max_iter, _FD_F_sparse_encode[6]), ('n_jobs', n_jobs, _FD_F_sparse_encode[7]), ('check_input', check_input, _FD_F_sparse_encode[8]), ('verbose', verbose, _FD_F_sparse_encode[9]), ('positive', positive, _FD_F_sparse_encode[10]), ('numeric_mode', numeric_mode, _FD_F_sparse_encode[11]), ('device', device, _FD_F_sparse_encode[12])))
+    return _function_call(_F_decomposition_sparse_encode, (('X', X), ('dictionary', dictionary), ('init', init)), (('gram', gram, _FD_F_decomposition_sparse_encode[0]), ('cov', cov, _FD_F_decomposition_sparse_encode[1]), ('algorithm', algorithm, _FD_F_decomposition_sparse_encode[2]), ('n_nonzero_coefs', n_nonzero_coefs, _FD_F_decomposition_sparse_encode[3]), ('alpha', alpha, _FD_F_decomposition_sparse_encode[4]), ('copy_cov', copy_cov, _FD_F_decomposition_sparse_encode[5]), ('max_iter', max_iter, _FD_F_decomposition_sparse_encode[6]), ('n_jobs', n_jobs, _FD_F_decomposition_sparse_encode[7]), ('check_input', check_input, _FD_F_decomposition_sparse_encode[8]), ('verbose', verbose, _FD_F_decomposition_sparse_encode[9]), ('positive', positive, _FD_F_decomposition_sparse_encode[10]), ('numeric_mode', numeric_mode, _FD_F_decomposition_sparse_encode[11]), ('device', device, _FD_F_decomposition_sparse_encode[12])))
 
-_F_johnson_lindenstrauss_min_dim = _Function('johnson_lindenstrauss_min_dim', {})
-_FD_F_johnson_lindenstrauss_min_dim = (0.1,)
+_F_decomposition_dict_learning = _Function('decomposition.dict_learning', {}, omits=('n_iter',))
+_FD_F_decomposition_dict_learning = (100, 1e-08, 'lars', None, None, False, None, False, False, False, 1000, None)
 
 
-def johnson_lindenstrauss_min_dim(n_samples, *, eps=_FD_F_johnson_lindenstrauss_min_dim[0]):
-    """Minimum dimension of a random projection that keeps distances within eps (scikit-learn's
-    johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer,
-    with eps^3 correctly rounded and the pinned log.
+def dict_learning(X, n_components, *, alpha, max_iter=_FD_F_decomposition_dict_learning[0], tol=_FD_F_decomposition_dict_learning[1], method=_FD_F_decomposition_dict_learning[2], n_jobs=_FD_F_decomposition_dict_learning[3], dict_init=None, code_init=None, callback=_FD_F_decomposition_dict_learning[4], verbose=_FD_F_decomposition_dict_learning[5], random_state=_FD_F_decomposition_dict_learning[6], return_n_iter=_FD_F_decomposition_dict_learning[7], positive_dict=_FD_F_decomposition_dict_learning[8], positive_code=_FD_F_decomposition_dict_learning[9], method_max_iter=_FD_F_decomposition_dict_learning[10], device=_FD_F_decomposition_dict_learning[11]):
+    """Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha,
+    ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the
+    dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True.
+    random_state None is the fixed seed 0.
 
     Parameters
     ----------
-    n_samples : int or float or bool
-        Number of samples, greater than zero.
-    eps : float or int or bool, default=0.1
-        Maximum distortion, strictly between 0 and 1.
+    X : array (F32)
+    dict_init : array (F32), optional
+    code_init : array (F32), optional
+    n_components : int
+        The number of dictionary atoms.
+    alpha : float
+        The sparsity penalty.
+    max_iter : int, default=100
+        Most iterations.
+    tol : float, default=1e-08
+        Tolerance on the objective's change that stops the iterations.
+    method : str, default='lars'
+        The sparse coding solver of the fit (DictionaryLearning's fit_algorithm).
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    callback : None, default=None
+        None only: a Python callable cannot run inside the library.
+    verbose : bool, default=False
+        Accepted for scikit-learn compatibility; nothing is printed.
+    random_state : int or None or estimator, default=None
+        Seed of the starting dictionary. None (the default) is the fixed seed 0, so an unseeded call gives the same
+        answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws
+        its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    return_n_iter : bool, default=False
+        Also return the number of iterations.
+    positive_dict : bool, default=False
+        Keep the dictionary's entries non-negative.
+    positive_code : bool, default=False
+        Keep the code's entries non-negative.
+    method_max_iter : int, default=1000
+        Most iterations of the sparse coding solver (DictionaryLearning's transform_max_iter).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
 
     Returns
     -------
-    its output
+    a tuple of its outputs (code, dictionary, errors, n_iter); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_johnson_lindenstrauss_min_dim, (), (('n_samples', n_samples, _REQUIRED), ('eps', eps, _FD_F_johnson_lindenstrauss_min_dim[0])))
+    return _function_call(_F_decomposition_dict_learning, (('X', X), ('dict_init', dict_init), ('code_init', code_init)), (('n_components', n_components, _REQUIRED), ('alpha', alpha, _REQUIRED), ('max_iter', max_iter, _FD_F_decomposition_dict_learning[0]), ('tol', tol, _FD_F_decomposition_dict_learning[1]), ('method', method, _FD_F_decomposition_dict_learning[2]), ('n_jobs', n_jobs, _FD_F_decomposition_dict_learning[3]), ('callback', callback, _FD_F_decomposition_dict_learning[4]), ('verbose', verbose, _FD_F_decomposition_dict_learning[5]), ('random_state', random_state, _FD_F_decomposition_dict_learning[6]), ('return_n_iter', return_n_iter, _FD_F_decomposition_dict_learning[7]), ('positive_dict', positive_dict, _FD_F_decomposition_dict_learning[8]), ('positive_code', positive_code, _FD_F_decomposition_dict_learning[9]), ('method_max_iter', method_max_iter, _FD_F_decomposition_dict_learning[10]), ('device', device, _FD_F_decomposition_dict_learning[11])))
+
+_F_decomposition_dict_learning_online = _Function('decomposition.dict_learning_online', {}, omits=('code',))
+_FD_F_decomposition_dict_learning_online = (2, 1, 100, True, None, 256, False, True, None, 'lars', None, False, False, 1000, 0.001, 10, None)
+
+
+def dict_learning_online(X, n_components=_FD_F_decomposition_dict_learning_online[0], *, alpha=_FD_F_decomposition_dict_learning_online[1], max_iter=_FD_F_decomposition_dict_learning_online[2], return_code=_FD_F_decomposition_dict_learning_online[3], dict_init=None, callback=_FD_F_decomposition_dict_learning_online[4], batch_size=_FD_F_decomposition_dict_learning_online[5], verbose=_FD_F_decomposition_dict_learning_online[6], shuffle=_FD_F_decomposition_dict_learning_online[7], n_jobs=_FD_F_decomposition_dict_learning_online[8], method=_FD_F_decomposition_dict_learning_online[9], random_state=_FD_F_decomposition_dict_learning_online[10], positive_dict=_FD_F_decomposition_dict_learning_online[11], positive_code=_FD_F_decomposition_dict_learning_online[12], method_max_iter=_FD_F_decomposition_dict_learning_online[13], tol=_FD_F_decomposition_dict_learning_online[14], max_no_improvement=_FD_F_decomposition_dict_learning_online[15], device=_FD_F_decomposition_dict_learning_online[16]):
+    """Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of
+    MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' +
+    method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the
+    dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.
+
+    Parameters
+    ----------
+    X : array (F32)
+    dict_init : array (F32), optional
+    n_components : int, default=2
+        The number of dictionary atoms.
+    alpha : float, default=1
+        The sparsity penalty (also the transform's).
+    max_iter : int, default=100
+        Most passes over the data.
+    return_code : bool, default=True
+        Also return the code of the rows (the fitted transform of X).
+    callback : None, default=None
+        None only: a Python callable cannot run inside the library.
+    batch_size : int, default=256
+        Rows per mini-batch.
+    verbose : bool, default=False
+        Accepted for scikit-learn compatibility; nothing is printed.
+    shuffle : bool, default=True
+        Shuffle the rows before batching.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    method : str, default='lars'
+        The sparse coding solver of the fit and of the transform ('lasso_' + method).
+    random_state : int or None or estimator, default=None
+        Seed of the starting dictionary and the shuffle. None (the default) is the fixed seed 0, so an unseeded call
+        gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`:
+        each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    positive_dict : bool, default=False
+        Keep the dictionary's entries non-negative.
+    positive_code : bool, default=False
+        Keep the code's entries non-negative.
+    method_max_iter : int, default=1000
+        Most iterations of the sparse coding solver.
+    tol : float, default=0.001
+        Tolerance on the dictionary's change that stops early.
+    max_no_improvement : int or None, default=10
+        Mini-batches without improvement of the smoothed cost that stop early; None: no such stop.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (code, dictionary); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_decomposition_dict_learning_online, (('X', X), ('dict_init', dict_init)), (('n_components', n_components, _FD_F_decomposition_dict_learning_online[0]), ('alpha', alpha, _FD_F_decomposition_dict_learning_online[1]), ('max_iter', max_iter, _FD_F_decomposition_dict_learning_online[2]), ('return_code', return_code, _FD_F_decomposition_dict_learning_online[3]), ('callback', callback, _FD_F_decomposition_dict_learning_online[4]), ('batch_size', batch_size, _FD_F_decomposition_dict_learning_online[5]), ('verbose', verbose, _FD_F_decomposition_dict_learning_online[6]), ('shuffle', shuffle, _FD_F_decomposition_dict_learning_online[7]), ('n_jobs', n_jobs, _FD_F_decomposition_dict_learning_online[8]), ('method', method, _FD_F_decomposition_dict_learning_online[9]), ('random_state', random_state, _FD_F_decomposition_dict_learning_online[10]), ('positive_dict', positive_dict, _FD_F_decomposition_dict_learning_online[11]), ('positive_code', positive_code, _FD_F_decomposition_dict_learning_online[12]), ('method_max_iter', method_max_iter, _FD_F_decomposition_dict_learning_online[13]), ('tol', tol, _FD_F_decomposition_dict_learning_online[14]), ('max_no_improvement', max_no_improvement, _FD_F_decomposition_dict_learning_online[15]), ('device', device, _FD_F_decomposition_dict_learning_online[16])))
+
+_F_decomposition_non_negative_factorization = _Function('decomposition.non_negative_factorization', {})
+_FD_F_decomposition_non_negative_factorization = ('auto', None, True, 'cd', 'frobenius', 0.0001, 200, 0.0, 'same', 0.0, None, 0, False, None)
+
+
+def non_negative_factorization(X, W=None, H=None, n_components=_FD_F_decomposition_non_negative_factorization[0], *, init=_FD_F_decomposition_non_negative_factorization[1], update_H=_FD_F_decomposition_non_negative_factorization[2], solver=_FD_F_decomposition_non_negative_factorization[3], beta_loss=_FD_F_decomposition_non_negative_factorization[4], tol=_FD_F_decomposition_non_negative_factorization[5], max_iter=_FD_F_decomposition_non_negative_factorization[6], alpha_W=_FD_F_decomposition_non_negative_factorization[7], alpha_H=_FD_F_decomposition_non_negative_factorization[8], l1_ratio=_FD_F_decomposition_non_negative_factorization[9], random_state=_FD_F_decomposition_non_negative_factorization[10], verbose=_FD_F_decomposition_non_negative_factorization[11], shuffle=_FD_F_decomposition_non_negative_factorization[12], device=_FD_F_decomposition_non_negative_factorization[13]):
+    """Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of
+    NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W
+    for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+
+    Parameters
+    ----------
+    X : array (F32)
+    W : array (F32), optional
+    H : array (F32), optional
+    n_components : int or str or None, default='auto'
+        The number of components; 'auto' takes it from W or H, else n_features; None: n_features.
+    init : str or None, default=None
+        How W and H start (NMF's init); None: NMF's own rule.
+    update_H : bool, default=True
+        True only: W and H are both fitted. W for a fixed H is NMF's transform.
+    solver : str, default='cd'
+        The numerical solver.
+    beta_loss : str, default='frobenius'
+        The divergence minimized.
+    tol : float, default=0.0001
+        Tolerance of the stopping condition.
+    max_iter : int, default=200
+        Most iterations.
+    alpha_W : float, default=0.0
+        The regularization of W.
+    alpha_H : float or str, default='same'
+        The regularization of H; 'same' takes alpha_W.
+    l1_ratio : float, default=0.0
+        The share of L1 in the regularization.
+    random_state : int or None or estimator, default=None
+        Seed of the random start and the shuffle. None (the default) is the fixed seed 0, so an unseeded call gives
+        the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each
+        call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    verbose : int or bool, default=0
+        Accepted for scikit-learn compatibility; nothing is printed.
+    shuffle : bool, default=False
+        Randomize the order of the coordinates of the 'cd' solver.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (W, H, n_iter); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_decomposition_non_negative_factorization, (('X', X), ('W', W), ('H', H)), (('n_components', n_components, _FD_F_decomposition_non_negative_factorization[0]), ('init', init, _FD_F_decomposition_non_negative_factorization[1]), ('update_H', update_H, _FD_F_decomposition_non_negative_factorization[2]), ('solver', solver, _FD_F_decomposition_non_negative_factorization[3]), ('beta_loss', beta_loss, _FD_F_decomposition_non_negative_factorization[4]), ('tol', tol, _FD_F_decomposition_non_negative_factorization[5]), ('max_iter', max_iter, _FD_F_decomposition_non_negative_factorization[6]), ('alpha_W', alpha_W, _FD_F_decomposition_non_negative_factorization[7]), ('alpha_H', alpha_H, _FD_F_decomposition_non_negative_factorization[8]), ('l1_ratio', l1_ratio, _FD_F_decomposition_non_negative_factorization[9]), ('random_state', random_state, _FD_F_decomposition_non_negative_factorization[10]), ('verbose', verbose, _FD_F_decomposition_non_negative_factorization[11]), ('shuffle', shuffle, _FD_F_decomposition_non_negative_factorization[12]), ('device', device, _FD_F_decomposition_non_negative_factorization[13])))
+
+_F_decomposition_fastica = _Function('decomposition.fastica', {}, omits=('X_mean', 'n_iter'))
+_FD_F_decomposition_fastica = (None, 'parallel', 'unit-variance', 'logcosh', None, 200, 0.0001, 'svd', None, False, True, False, None)
+
+
+def fastica(X, n_components=_FD_F_decomposition_fastica[0], *, algorithm=_FD_F_decomposition_fastica[1], whiten=_FD_F_decomposition_fastica[2], fun=_FD_F_decomposition_fastica[3], fun_args=_FD_F_decomposition_fastica[4], max_iter=_FD_F_decomposition_fastica[5], tol=_FD_F_decomposition_fastica[6], w_init=None, whiten_solver=_FD_F_decomposition_fastica[7], random_state=_FD_F_decomposition_fastica[8], return_X_mean=_FD_F_decomposition_fastica[9], compute_sources=_FD_F_decomposition_fastica[10], return_n_iter=_FD_F_decomposition_fastica[11], device=_FD_F_decomposition_fastica[12]):
+    """Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components,
+    ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the
+    components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening)
+    with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed
+    seed 0.
+
+    Parameters
+    ----------
+    X : array (F32)
+    w_init : array (F32), optional
+    n_components : int or None, default=None
+        The number of components; None: min(n_samples, n_features). Read only when whitening.
+    algorithm : str, default='parallel'
+        Find the components together or one by one.
+    whiten : str or bool, default='unit-variance'
+        The whitening: 'unit-variance' (sources of variance 1), 'arbitrary-variance' or False (X is taken as
+        whitened).
+    fun : str, default='logcosh'
+        The contrast function.
+    fun_args : dict or None, default=None
+        None only (logcosh's alpha 1.0); FastICA takes fun_args.
+    max_iter : int, default=200
+        Most iterations.
+    tol : float, default=0.0001
+        The tolerance on the unmixing matrix's change.
+    whiten_solver : str, default='svd'
+        Accepted for scikit-learn compatibility; the whitening uses one solver (FastICA's).
+    random_state : int or None or estimator, default=None
+        Seed of the starting unmixing matrix. None (the default) is the fixed seed 0, so an unseeded call gives the
+        same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call
+        draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    return_X_mean : bool, default=False
+        Also return the feature means.
+    compute_sources : bool, default=True
+        Return the sources (else None).
+    return_n_iter : bool, default=False
+        Also return the number of iterations.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (K, W, S, X_mean, n_iter); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_decomposition_fastica, (('X', X), ('w_init', w_init)), (('n_components', n_components, _FD_F_decomposition_fastica[0]), ('algorithm', algorithm, _FD_F_decomposition_fastica[1]), ('whiten', whiten, _FD_F_decomposition_fastica[2]), ('fun', fun, _FD_F_decomposition_fastica[3]), ('fun_args', fun_args, _FD_F_decomposition_fastica[4]), ('max_iter', max_iter, _FD_F_decomposition_fastica[5]), ('tol', tol, _FD_F_decomposition_fastica[6]), ('whiten_solver', whiten_solver, _FD_F_decomposition_fastica[7]), ('random_state', random_state, _FD_F_decomposition_fastica[8]), ('return_X_mean', return_X_mean, _FD_F_decomposition_fastica[9]), ('compute_sources', compute_sources, _FD_F_decomposition_fastica[10]), ('return_n_iter', return_n_iter, _FD_F_decomposition_fastica[11]), ('device', device, _FD_F_decomposition_fastica[12])))
 
 _F_diagnostics_activity_begin = _Function('diagnostics.activity_begin', {}, json_outputs=('value',))
 
@@ -5018,6 +5675,97 @@ def trustworthiness(X, X_embedded, *, n_neighbors=_FD_F_manifold_trustworthiness
     its output
     """
     return _function_call(_F_manifold_trustworthiness, (('X', X), ('X_embedded', X_embedded)), (('n_neighbors', n_neighbors, _FD_F_manifold_trustworthiness[0]), ('metric', metric, _FD_F_manifold_trustworthiness[1]), ('batch_size', batch_size, _FD_F_manifold_trustworthiness[2]), ('device', device, _FD_F_manifold_trustworthiness[3])))
+
+_F_manifold_locally_linear_embedding = _Function('manifold.locally_linear_embedding', {})
+_FD_F_manifold_locally_linear_embedding = (0.001, 'auto', 1e-06, 100, 'standard', 0.0001, 1e-12, None, None, None)
+
+
+def locally_linear_embedding(X, *, n_neighbors, n_components, reg=_FD_F_manifold_locally_linear_embedding[0], eigen_solver=_FD_F_manifold_locally_linear_embedding[1], tol=_FD_F_manifold_locally_linear_embedding[2], max_iter=_FD_F_manifold_locally_linear_embedding[3], method=_FD_F_manifold_locally_linear_embedding[4], hessian_tol=_FD_F_manifold_locally_linear_embedding[5], modified_tol=_FD_F_manifold_locally_linear_embedding[6], random_state=_FD_F_manifold_locally_linear_embedding[7], n_jobs=_FD_F_manifold_locally_linear_embedding[8], device=_FD_F_manifold_locally_linear_embedding[9]):
+    """Locally linear embedding (scikit-learn's locally_linear_embedding): the body of
+    LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the
+    reconstruction error. random_state None is the fixed seed 0.
+
+    Parameters
+    ----------
+    X : array (F32)
+    n_neighbors : int
+        Neighbors of each row.
+    n_components : int
+        Dimensions of the embedding.
+    reg : float, default=0.001
+        Regularization of the local weights.
+    eigen_solver : str, default='auto'
+        The eigen-solver (LocallyLinearEmbedding's eigen_solver: a value it does not run is refused by it in words).
+    tol : float, default=1e-06
+        Tolerance of the eigen-solver.
+    max_iter : int, default=100
+        Most iterations of the eigen-solver.
+    method : str, default='standard'
+        The embedding variant.
+    hessian_tol : float, default=0.0001
+        Tolerance of method='hessian'.
+    modified_tol : float, default=1e-12
+        Tolerance of method='modified'.
+    random_state : int or None or estimator, default=None
+        Seed of the eigen-solver's start. None (the default) is the fixed seed 0, so an unseeded call gives the same
+        answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws
+        its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (Y, squared_error); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_manifold_locally_linear_embedding, (('X', X),), (('n_neighbors', n_neighbors, _REQUIRED), ('n_components', n_components, _REQUIRED), ('reg', reg, _FD_F_manifold_locally_linear_embedding[0]), ('eigen_solver', eigen_solver, _FD_F_manifold_locally_linear_embedding[1]), ('tol', tol, _FD_F_manifold_locally_linear_embedding[2]), ('max_iter', max_iter, _FD_F_manifold_locally_linear_embedding[3]), ('method', method, _FD_F_manifold_locally_linear_embedding[4]), ('hessian_tol', hessian_tol, _FD_F_manifold_locally_linear_embedding[5]), ('modified_tol', modified_tol, _FD_F_manifold_locally_linear_embedding[6]), ('random_state', random_state, _FD_F_manifold_locally_linear_embedding[7]), ('n_jobs', n_jobs, _FD_F_manifold_locally_linear_embedding[8]), ('device', device, _FD_F_manifold_locally_linear_embedding[9])))
+
+_F_manifold_smacof = _Function('manifold.smacof', {}, omits=('n_iter',))
+_FD_F_manifold_smacof = (True, 2, 1, None, 300, 0, 1e-06, None, False, 'auto', None)
+
+
+def smacof(dissimilarities, *, metric=_FD_F_manifold_smacof[0], n_components=_FD_F_manifold_smacof[1], init=None, n_init=_FD_F_manifold_smacof[2], n_jobs=_FD_F_manifold_smacof[3], max_iter=_FD_F_manifold_smacof[4], verbose=_FD_F_manifold_smacof[5], eps=_FD_F_manifold_smacof[6], random_state=_FD_F_manifold_smacof[7], return_n_iter=_FD_F_manifold_smacof[8], normalized_stress=_FD_F_manifold_smacof[9], device=_FD_F_manifold_smacof[10]):
+    """Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of
+    MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the
+    embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed
+    seed 0.
+
+    Parameters
+    ----------
+    dissimilarities : array (F32)
+    init : array (F32), optional
+    metric : bool, default=True
+        Metric SMACOF; False the non-metric (ordinal) variant (MDS's metric_mds).
+    n_components : int, default=2
+        Dimensions of the embedding.
+    n_init : int, default=1
+        Runs from different starts; the lowest stress is kept (one run when init is given).
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    max_iter : int, default=300
+        Most iterations of one run.
+    verbose : int or bool, default=0
+        Accepted for scikit-learn compatibility; nothing is printed.
+    eps : float, default=1e-06
+        Relative tolerance on the stress that declares convergence.
+    random_state : int or None or estimator, default=None
+        Seed of the random starts. None (the default) is the fixed seed 0, so an unseeded call gives the same answer
+        on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its
+        next seed from the stream, so repeated calls differ in a reproducible sequence.
+    return_n_iter : bool, default=False
+        Also return the number of iterations of the best run.
+    normalized_stress : bool or str, default='auto'
+        Report the stress normalized (Stress-1); 'auto' normalizes for the non-metric variant only (MDS's
+        normalized_stress).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (X, stress, n_iter); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_manifold_smacof, (('dissimilarities', dissimilarities), ('init', init)), (('metric', metric, _FD_F_manifold_smacof[0]), ('n_components', n_components, _FD_F_manifold_smacof[1]), ('n_init', n_init, _FD_F_manifold_smacof[2]), ('n_jobs', n_jobs, _FD_F_manifold_smacof[3]), ('max_iter', max_iter, _FD_F_manifold_smacof[4]), ('verbose', verbose, _FD_F_manifold_smacof[5]), ('eps', eps, _FD_F_manifold_smacof[6]), ('random_state', random_state, _FD_F_manifold_smacof[7]), ('return_n_iter', return_n_iter, _FD_F_manifold_smacof[8]), ('normalized_stress', normalized_stress, _FD_F_manifold_smacof[9]), ('device', device, _FD_F_manifold_smacof[10])))
 
 _F_mcrisk_black_scholes = _Function('mcrisk.black_scholes', {})
 _FD_F_mcrisk_black_scholes = (None, None)
@@ -11120,6 +11868,28 @@ def add_dummy_feature(X, value=_FD_F_preprocessing_add_dummy_feature[0], *, devi
     """
     return _function_call(_F_preprocessing_add_dummy_feature, (('X', X),), (('value', value, _FD_F_preprocessing_add_dummy_feature[0]), ('device', device, _FD_F_preprocessing_add_dummy_feature[1])))
 
+_F_random_projection_johnson_lindenstrauss_min_dim = _Function('random_projection.johnson_lindenstrauss_min_dim', {})
+_FD_F_random_projection_johnson_lindenstrauss_min_dim = (0.1,)
+
+
+def johnson_lindenstrauss_min_dim(n_samples, *, eps=_FD_F_random_projection_johnson_lindenstrauss_min_dim[0]):
+    """Minimum dimension of a random projection that keeps distances within eps (scikit-learn's
+    johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer,
+    with eps^3 correctly rounded and the pinned log.
+
+    Parameters
+    ----------
+    n_samples : int or float or bool
+        Number of samples, greater than zero.
+    eps : float or int or bool, default=0.1
+        Maximum distortion, strictly between 0 and 1.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_random_projection_johnson_lindenstrauss_min_dim, (), (('n_samples', n_samples, _REQUIRED), ('eps', eps, _FD_F_random_projection_johnson_lindenstrauss_min_dim[0])))
+
 _F_verification_recipe = _Function('verification.recipe', {}, json_outputs=('value',))
 _FD_F_verification_recipe = (None, None, False, None, None, False)
 
@@ -14473,7 +15243,7 @@ def verify_coverage():
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'device_plan_log': device_plan_log, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'check': check, 'recipe': _top__recipe, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'check_verdict': check_verdict, 'cite': cite, 'resident_open': resident_open, 'resident_close': resident_close, 'resident_stats': resident_stats, 'array_reduce': array_reduce, 'array_astype': array_astype, 'device_plan_log': device_plan_log, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'logistic_conf_int': logistic_conf_int, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage, 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
@@ -14481,9 +15251,11 @@ FUNCTIONS = {
     'causal': {'compute_propensity_score': compute_propensity_score, 'trim_propensity': trim_propensity, 'overlap_diagnostics': overlap_diagnostics, 'uplift_curve': uplift_curve, 'qini_curve': qini_curve, 'perfect_uplift_curve': perfect_uplift_curve, 'perfect_qini_curve': perfect_qini_curve, 'uplift_auc_score': uplift_auc_score, 'qini_auc_score': qini_auc_score, 'OverlapResult': _record_class('OverlapResult')},
     'verification': {'check_model': check_model, 'model': model, 'recipe': verification__recipe, 'lanes': lanes, 'tamper_test': tamper_test, 'cross_check': cross_check, 'compare': compare, 'commitment': commitment, 'challenge': challenge, 'report': report, 'env': env, 'check_fixture': check_fixture, 'install_reference': install_reference, 'identity': identity, 'generation': generation, 'causal_lm': causal_lm, 'graph': graph, 'distributed_program': distributed_program, 'partitioned_program': partitioned_program, 'show_paths': show_paths},
     'chem': {'read_smiles': read_smiles, 'morgan_fingerprint': morgan_fingerprint, 'path_fingerprint': path_fingerprint, 'molecular_descriptors': molecular_descriptors, 'butina_clustering': butina_clustering, 'maxmin_pick': maxmin_pick},
+    'cluster': {'k_means': k_means, 'dbscan': dbscan, 'affinity_propagation': affinity_propagation, 'mean_shift': mean_shift, 'spectral_clustering': spectral_clustering, 'compute_optics_graph': compute_optics_graph, 'ward_tree': ward_tree, 'linkage_tree': linkage_tree, 'kmeans_plusplus': kmeans_plusplus, 'estimate_bandwidth': estimate_bandwidth, 'get_bin_seeds': get_bin_seeds, 'cluster_optics_dbscan': cluster_optics_dbscan, 'cluster_optics_xi': cluster_optics_xi},
     'conformal': {'split_conformal_interval': split_conformal_interval, 'split_conformal_set': split_conformal_set, 'regression_coverage_score': regression_coverage_score, 'regression_mean_width_score': regression_mean_width_score, 'classification_coverage_score': classification_coverage_score, 'classification_mean_width_score': classification_mean_width_score, 'conformal_folds': conformal_folds, 'cross_conformal_interval': cross_conformal_interval, 'conformalized_quantile_interval': conformalized_quantile_interval, 'adaptive_conformal_interval': adaptive_conformal_interval},
-    'covariance': {'empirical_covariance': empirical_covariance, 'shrunk_covariance': shrunk_covariance, 'ledoit_wolf': ledoit_wolf, 'ledoit_wolf_shrinkage': ledoit_wolf_shrinkage, 'oas': oas, 'log_likelihood': log_likelihood},
+    'covariance': {'empirical_covariance': empirical_covariance, 'shrunk_covariance': shrunk_covariance, 'ledoit_wolf': ledoit_wolf, 'ledoit_wolf_shrinkage': ledoit_wolf_shrinkage, 'oas': oas, 'log_likelihood': log_likelihood, 'fast_mcd': fast_mcd},
     'cross_vendor': {'ordered_fold': ordered_fold, 'state_hash': state_hash},
+    'decomposition': {'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'dict_learning': dict_learning, 'dict_learning_online': dict_learning_online, 'non_negative_factorization': non_negative_factorization, 'fastica': fastica},
     'diagnostics': {'activity_begin': activity_begin, 'activity_end': activity_end, 'mode_policy_mask': mode_policy_mask},
     'ensemble': {'catboost_auto_learning_rate': catboost_auto_learning_rate},
     'feature_selection': {'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression},
@@ -14496,7 +15268,7 @@ FUNCTIONS = {
     'models': {'plan_for': plan_for, 'catalog': catalog, 'verify_catalog_entry': verify_catalog_entry},
     'models.tokenizer': {'pattern_name': pattern_name, 'pretokenize': pretokenize},
     'lowbit': {'pack': pack, 'unpack': unpack, 'format_of': format_of, 'is_packed': is_packed, 'pack_one': pack_one, 'materialize_one': materialize_one, 'widen_bf16': widen_bf16, 'BF16Weight': BF16Weight, 'Int8Weight': Int8Weight},
-    'manifold': {'spectral_embedding': spectral_embedding, 'diffusion_pseudotime': diffusion_pseudotime, 'trustworthiness': trustworthiness},
+    'manifold': {'spectral_embedding': spectral_embedding, 'diffusion_pseudotime': diffusion_pseudotime, 'trustworthiness': trustworthiness, 'locally_linear_embedding': locally_linear_embedding, 'smacof': smacof},
     'mcrisk': {'black_scholes': black_scholes, 'black_scholes_merton': black_scholes_merton, 'delta': delta, 'gamma': gamma, 'vega': vega, 'theta': theta, 'rho': rho, 'implied_volatility': implied_volatility, 'simulate_gbm': simulate_gbm, 'simulate_ou': simulate_ou, 'simulate_heston': simulate_heston, 'mc_european': mc_european, 'mc_asian': mc_asian, 'mc_barrier': mc_barrier, 'mc_american': mc_american, 'var_es': var_es, 'value_at_risk': value_at_risk, 'expected_shortfall': expected_shortfall, 'monte_carlo_var': monte_carlo_var, 'stress_test': stress_test},
     'adapters.medimage': {'read_image': read_image, 'read_mask': read_mask, 'one_hot': one_hot, 'read_pairs': read_pairs, 'write_nifti': write_nifti, 'write_dicom': write_dicom, 'write_mask': write_mask, 'MedicalImage': _record_class('MedicalImage')},
     'medimg': {'compute_dice': compute_dice, 'compute_iou': compute_iou, 'get_confusion_matrix': get_confusion_matrix, 'compute_confusion_matrix_metric': compute_confusion_matrix_metric, 'compute_volume_similarity': compute_volume_similarity, 'compute_hausdorff_distance': compute_hausdorff_distance, 'compute_average_surface_distance': compute_average_surface_distance, 'label': label, 'region_sizes': region_sizes, 'get_largest_connected_component_mask': get_largest_connected_component_mask, 'binary_fill_holes': binary_fill_holes, 'binary_erosion': binary_erosion, 'binary_dilation': binary_dilation, 'binary_opening': binary_opening, 'binary_closing': binary_closing, 'register_rigid': register_rigid, 'register_affine': register_affine, 'demons_registration': demons_registration, 'affine_transform': affine_transform, 'warp': warp, 'compose_displacement_fields': compose_displacement_fields},
@@ -14516,6 +15288,7 @@ FUNCTIONS = {
     'pharmadev': {'nca': nca, 'bioequivalence': bioequivalence, 'drm': drm, 'pbpk_simulate': pbpk_simulate},
     'portfolio': {'min_variance': min_variance, 'mean_variance': mean_variance, 'max_sharpe': max_sharpe, 'risk_parity': risk_parity, 'min_cvar': min_cvar, 'cvar_efficient_return': cvar_efficient_return, 'cvar_efficient_risk': cvar_efficient_risk, 'cvar_efficient_frontier': cvar_efficient_frontier, 'PortfolioResult': _record_class('PortfolioResult')},
     'preprocessing': {'scale': scale, 'minmax_scale': minmax_scale, 'maxabs_scale': maxabs_scale, 'robust_scale': robust_scale, 'normalize': normalize, 'binarize': binarize, 'power_transform': power_transform, 'quantile_transform': quantile_transform, 'label_binarize': label_binarize, 'add_dummy_feature': add_dummy_feature},
+    'random_projection': {'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim},
     'resample': {'bootstrap': bootstrap, 'permutation_test': permutation_test, 'monte_carlo_integrate': monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult'), 'MonteCarloResult': _record_class('MonteCarloResult')},
     'models.safetensors': {'widen_f16': widen_f16},
     'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'dpss': dpss, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest},
@@ -14526,4 +15299,4 @@ FUNCTIONS = {
 #: the class-level methods: (class, name, function)
 CLASS_METHODS = (('LanguageModelTrainer', 'parameter_registry', LanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rankdata, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)

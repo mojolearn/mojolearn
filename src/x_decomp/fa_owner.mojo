@@ -261,9 +261,10 @@ def pca_factor_query_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     for k in range(nc):  # driver-loop: over the fitted components (model structure, once per query)
         var ev = Float64(variance[k])
         var diff = ev - noise if ev > noise else 0.0
-        var scale = sqrt(diff * ev) if whiten else sqrt(diff)
+        # (host Float64: the product is pinned so x86-64 and Arm give one word; IEEE sqrt is correctly rounded)
+        var scale = sqrt(pinned_mul_f64(diff, ev)) if whiten else sqrt(diff)
         for j in range(d):  # driver-loop: over one fitted component's features (model structure)
-            w[k * d + j] = Float32(Float64(components[k * d + j]) * scale)
+            w[k * d + j] = Float32(pinned_mul_f64(Float64(components[k * d + j]), scale))
     var answer = fa_query_run[E, D, RES, X](op, x, n, d, nc, F32Ptr(unsafe_from_address=Int(w.unsafe_ptr())),
                                             F32Ptr(unsafe_from_address=Int(psi.unsafe_ptr())), mean, out_buf)
     _ = len(w)  # the factor rows and the noise vector live past the query above

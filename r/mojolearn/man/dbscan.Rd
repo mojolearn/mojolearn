@@ -4,15 +4,20 @@
 \title{Density-based clustering (DBSCAN)}
 \description{Density-based clustering (DBSCAN). The estimator DBSCAN of the mojolearn core. Positions count from 1 as R counts: core_sample_indices_.}
 \usage{
-dbscan(eps = 0.5, min_samples = 5, ..., metric = "euclidean", algorithm = "rbc",
+dbscan(eps = 0.5, ..., min_samples = 5, metric = "euclidean", metric_params = NULL,
+    algorithm = "auto", leaf_size = 30, p = NULL, n_jobs = NULL,
     max_mbytes_per_batch = NULL, max_iterations = NULL, prediction_data = FALSE,
     numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{eps}{Neighborhood radius (default 0.5).}
 \item{min_samples}{Neighbors (the row included) that make a row a core sample (default 5).}
-\item{metric}{The distance, by name; 'precomputed' takes X as a square distance matrix (default "euclidean").}
-\item{algorithm}{The eps-neighborhood search: 'rbc' (random ball cover) or 'brute' (default "rbc").}
+\item{metric}{The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with p 1 or 2, or 'precomputed', which takes X as a square distance matrix. A callable is refused (default "euclidean").}
+\item{metric_params}{Only None is taken: none of the metrics served has keywords (the Minkowski power is p) (default NULL).}
+\item{algorithm}{The eps-neighborhood search. Every value finds the same neighbors (the search is exact), so the clusters do not depend on it: 'auto' (the default, as scikit-learn's), 'kd_tree' and 'ball_tree' run the random ball cover ('rbc') for 'euclidean', 'precomputed' and 'minkowski' with p=2, and the all-pairs scan ('brute') for the other metrics; 'rbc' and 'brute' choose one. The ball cover prunes arithmetically over flat arrays, where a recursive tree descent is the wrong shape for a GPU; it serves the euclidean distance only (default "auto").}
+\item{leaf_size}{Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it (default 30).}
+\item{p}{The power of the Minkowski metric, read with metric='minkowski' only: 1 is the manhattan distance, 2 or None (the default) the euclidean distance; another power is refused (default NULL).}
+\item{n_jobs}{Accepted for scikit-learn compatibility; the search runs on every core of the device (default NULL).}
 \item{max_mbytes_per_batch}{Memory budget of one neighborhood batch in megabytes; None lets the library choose (default NULL).}
 \item{max_iterations}{Cap on the label propagation's iterations; None runs to the fixed point (default NULL).}
 \item{prediction_data}{Keep the core samples so `predict` can label new rows (default FALSE).}

@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 738100804776405596
+const SCHEMA_HASH = 890713849076604068
 const _ABI_VERSION = 15
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072,)
@@ -91,6 +91,13 @@ const DESCRIPTOR_NAMES = ["MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeter
 end # module Chem
 export Chem
 
+"""The public module `Cluster` of the Mojolearn core (Python's `mojolearn.cluster`): its functions and constants."""
+module Cluster
+import ..Mojolearn
+
+end # module Cluster
+export Cluster
+
 """The public module `Conformal` of the Mojolearn core (Python's `mojolearn.conformal`): its functions and constants."""
 module Conformal
 import ..Mojolearn
@@ -117,6 +124,13 @@ const PROTOCOL_V2 = "mojolearn.cross-vendor.v2"
 
 end # module CrossVendor
 export CrossVendor
+
+"""The public module `Decomposition` of the Mojolearn core (Python's `mojolearn.decomposition`): its functions and constants."""
+module Decomposition
+import ..Mojolearn
+
+end # module Decomposition
+export Decomposition
 
 """The public module `Diagnostics` of the Mojolearn core (Python's `mojolearn.diagnostics`): its functions and constants."""
 module Diagnostics
@@ -434,6 +448,13 @@ import ..Mojolearn
 
 end # module Preprocessing
 export Preprocessing
+
+"""The public module `RandomProjection` of the Mojolearn core (Python's `mojolearn.random_projection`): its functions and constants."""
+module RandomProjection
+import ..Mojolearn
+
+end # module RandomProjection
+export RandomProjection
 
 """The public module `Resample` of the Mojolearn core (Python's `mojolearn.resample`): its functions and constants."""
 module Resample

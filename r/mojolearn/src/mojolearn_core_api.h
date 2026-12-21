@@ -1986,6 +1986,6 @@ typedef struct mojolearn_device_array {
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 738100804776405596LL
+#define MOJOLEARN_SCHEMA_HASH 890713849076604068LL
 
 #endif /* MOJOLEARN_CORE_H */

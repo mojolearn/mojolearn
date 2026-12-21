@@ -15,6 +15,7 @@ from core.function_schema_rows_front import function_schema_rows_front
 from core.split_unit_names import (
     SPLIT_UNIT_METRICSFN,
     SPLIT_UNIT_TREES,
+    SPLIT_UNIT_CLUSTER,
     SPLIT_UNIT_DECOMPOSITION,
     SPLIT_UNIT_NNSESSION,
     SPLIT_UNIT_LMTOK,
@@ -29,7 +30,7 @@ from core.split_unit_names import (
 )
 
 #: per function, its owner: the byte "0" (the front) or "0" + the unit's place below
-comptime _OWNERS: StaticString = "333999999999999999999999999999999999999999999999999999999;;;999999::::::::::000999999::3333333888211111188888888888888888899333333333333=8888888333333333333333333333365557777733333333333199999999999999999999=======88888888888888888888811111111111111111111111111111111111111111111111111111111111111111111111111111111111<3388888888888888884444444444444444444444999:99999999999999999999999111111111111;:::::888888888888888888:3999999999998888888888888888888888888888888888888=====111111111999999998800000000000000000"
+comptime _OWNERS: StaticString = "444::::::::::::::::::::::::::::::::::::::::::::::::::::::<<<::::::4444444433333;;;;;;;;;;000::::::4;;44444444449992111111999999999999999999::444444444444>9999999444444444444444444444476668888844444444444144::::::::::::::::::::>>>>>>>99999999999999999999911111111111111111111111111111111111111111111111111111111111111111111111111111111111=4499999999999999995555555555555555555555:::;:::::::::::::::::::::::1111111111114<;;;;;999999999999999999;4:::::::::::9999999999999999999999999999999999999>>>>>111111111::::::::9900000000000000000"
 
 
 def _owner_at(owners: StaticString, index: Int) -> Int:
@@ -55,7 +56,7 @@ def _ask(unit: Int, index: Int, params: Bool) raises -> PackedText:
 def function_schema_row(index: Int, params: Bool) raises -> PackedText:
     """Function `index`'s packed params row (`params`) or layout row, and its pool, from the unit that owns
     it. Twice per function per process per library, at its plan's build."""
-    if index < 0 or index >= 513:
+    if index < 0 or index >= 533:
         raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
     var owner = _owner_at(_OWNERS, index)
     if owner == 0:
@@ -65,25 +66,27 @@ def function_schema_row(index: Int, params: Bool) raises -> PackedText:
     if owner == 2:
         return _ask(SPLIT_UNIT_TREES, index, params)
     if owner == 3:
-        return _ask(SPLIT_UNIT_DECOMPOSITION, index, params)
+        return _ask(SPLIT_UNIT_CLUSTER, index, params)
     if owner == 4:
-        return _ask(SPLIT_UNIT_NNSESSION, index, params)
+        return _ask(SPLIT_UNIT_DECOMPOSITION, index, params)
     if owner == 5:
-        return _ask(SPLIT_UNIT_LMTOK, index, params)
+        return _ask(SPLIT_UNIT_NNSESSION, index, params)
     if owner == 6:
-        return _ask(SPLIT_UNIT_LMBYTE, index, params)
+        return _ask(SPLIT_UNIT_LMTOK, index, params)
     if owner == 7:
-        return _ask(SPLIT_UNIT_LMCAUSAL, index, params)
+        return _ask(SPLIT_UNIT_LMBYTE, index, params)
     if owner == 8:
-        return _ask(SPLIT_UNIT_SERIES, index, params)
+        return _ask(SPLIT_UNIT_LMCAUSAL, index, params)
     if owner == 9:
-        return _ask(SPLIT_UNIT_STATS, index, params)
+        return _ask(SPLIT_UNIT_SERIES, index, params)
     if owner == 10:
-        return _ask(SPLIT_UNIT_META, index, params)
+        return _ask(SPLIT_UNIT_STATS, index, params)
     if owner == 11:
-        return _ask(SPLIT_UNIT_RECIPE, index, params)
+        return _ask(SPLIT_UNIT_META, index, params)
     if owner == 12:
-        return _ask(SPLIT_UNIT_EVIDENCE, index, params)
+        return _ask(SPLIT_UNIT_RECIPE, index, params)
     if owner == 13:
+        return _ask(SPLIT_UNIT_EVIDENCE, index, params)
+    if owner == 14:
         return _ask(SPLIT_UNIT_FORMATS, index, params)
     raise Error("mojolearn core: function " + String(index) + " has no rows module")

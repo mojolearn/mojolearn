@@ -10,6 +10,7 @@ arima/impl/timeSeries/jones_body.mojo:two_atanh:atanh  # SAFE-FAST: else arm of 
 autograd/spectral_api.mojo:_scale:sqrt  # SAFE-EXACT: host Float64 1/sqrt(n) of the "ortho" norm, rounded once to the Float32 scale (the same word as bindings/x_fft_door.mojo _scale_bits); IEEE correctly rounded on every host, never in a kernel
 autograd/kernels/mamba1_scan_body.mojo:m1_decay:exp2  # SAFE-NOT-SHIPPED: inside comptime if SAB_S5_EXP2 (mamba1_scan_body.mojo:99); SAB_S5_EXP2 = is_defined[MOJOLEARN_MAMBA_SABOTAGE_S5_EXP2], verify sabotage arm only; else-arm is the pinned path
 ensemble/forest_config_run.mojo:forest_features_fraction:sqrt  # SAFE-EXACT: host Float64 sqrt(n_features) for max_features="sqrt" (moved from trees_public_forest_door.mojo _max_features_fraction); IEEE correctly rounded
+x_decomp/fa_owner.mojo:pca_factor_query_run:sqrt  # SAFE-EXACT: host Float64 sqrt of PCA's factor scale (its argument a pinned product); IEEE correctly rounded on every host
 x_decomp/mani_decomp_run.mojo:iso_reconstruction_error_run:sqrt  # SAFE-EXACT: host Float64 sqrt in iso_reconstruction_error_run (mani_decomp_run.mojo:512); IEEE correctly rounded on every host
 x_decomp/mani_decomp_run.mojo:lle_smallest_run:sqrt  # SAFE-EXACT: host Float64 sqrt(n) in lle_smallest_run (mani_decomp_run.mojo:562); IEEE correctly rounded
 x_decomp/mani_decomp_run.mojo:mani_lanczos_top:sqrt  # SAFE-EXACT: host Float64 sqrt in mani_lanczos_top (host driver on MRun); IEEE correctly rounded on x86 and ARM hosts, never in a GPU kernel

@@ -239,6 +239,97 @@ int main() {
     run("chem.read_smiles", [&]() {
         (void)mojolearn::chem::read_smiles(array_of(2, 0));
     }, {{"function chem.read_smiles", {}}, {"array smiles", {"rank=2", "shape=2x2", "sum=10"}}});
+    run("cluster.k_means", [&]() {
+        mojolearn::cluster::k_means_params p;
+        p.n_clusters = Value(std::int64_t{2});
+        p.max_iter = Value(std::int64_t{2});
+        p.tol = Value(0.5);
+        p.copy_x = Value(false);
+        p.algorithm = Value(std::string("elkan"));
+        (void)mojolearn::cluster::k_means(array_of(2, 0), array_of(1, 1), p);
+    }, {{"function cluster.k_means", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array sample_weight", {"rank=1", "shape=3", "sum=36"}}, {"value n_clusters", {"kind=INT", "integer=2"}}, {"value max_iter", {"kind=INT", "integer=2"}}, {"value tol", {"kind=FLOAT", "number=0.5"}}, {"value copy_x", {"kind=BOOL", "number=0"}}, {"value algorithm", {"kind=TEXT", "text=elkan"}}});
+    run("cluster.dbscan", [&]() {
+        mojolearn::cluster::dbscan_params p;
+        p.eps = Value(0.25);
+        p.min_samples = Value(std::int64_t{2});
+        p.metric = Value(std::string("euclidean"));
+        (void)mojolearn::cluster::dbscan(array_of(2, 0), array_of(1, 1), p);
+    }, {{"function cluster.dbscan", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array sample_weight", {"rank=1", "shape=3", "sum=36"}}, {"value eps", {"kind=FLOAT", "number=0.25"}}, {"value min_samples", {"kind=INT", "integer=2"}}, {"value metric", {"kind=TEXT", "text=euclidean"}}});
+    run("cluster.affinity_propagation", [&]() {
+        mojolearn::cluster::affinity_propagation_params p;
+        p.convergence_iter = Value(std::int64_t{2});
+        p.damping = Value(0.25);
+        p.copy = Value(false);
+        (void)mojolearn::cluster::affinity_propagation(array_of(2, 0), p);
+    }, {{"function cluster.affinity_propagation", {}}, {"array S", {"rank=2", "shape=2x2", "sum=10"}}, {"value convergence_iter", {"kind=INT", "integer=2"}}, {"value damping", {"kind=FLOAT", "number=0.25"}}, {"value copy", {"kind=BOOL", "number=0"}}});
+    run("cluster.mean_shift", [&]() {
+        mojolearn::cluster::mean_shift_params p;
+        p.bandwidth = Value(0.5);
+        p.bin_seeding = Value(true);
+        p.min_bin_freq = Value(std::int64_t{2});
+        (void)mojolearn::cluster::mean_shift(array_of(2, 0), array_of(2, 1), p);
+    }, {{"function cluster.mean_shift", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array seeds", {"rank=2", "shape=2x2", "sum=50"}}, {"value bandwidth", {"kind=FLOAT", "number=0.5"}}, {"value bin_seeding", {"kind=BOOL", "number=1"}}, {"value min_bin_freq", {"kind=INT", "integer=2"}}});
+    run("cluster.spectral_clustering", [&]() {
+        mojolearn::cluster::spectral_clustering_params p;
+        p.n_clusters = Value(std::int64_t{2});
+        p.eigen_solver = Value(std::string("a"));
+        p.verbose = Value(true);
+        (void)mojolearn::cluster::spectral_clustering(array_of(2, 0), p);
+    }, {{"function cluster.spectral_clustering", {}}, {"array affinity", {"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", {"kind=INT", "integer=2"}}, {"value eigen_solver", {"kind=TEXT", "text=a"}}, {"value verbose", {"kind=BOOL", "number=1"}}});
+    run("cluster.compute_optics_graph", [&]() {
+        mojolearn::cluster::compute_optics_graph_params p;
+        p.min_samples = Value(0.5);
+        p.max_eps = Value(0.5);
+        p.metric = Value(std::string("minkowski"));
+        p.p = Value(0.5);
+        p.algorithm = Value(std::string("auto"));
+        p.leaf_size = Value(std::int64_t{2});
+        p.n_jobs = Value(std::int64_t{2});
+        (void)mojolearn::cluster::compute_optics_graph(array_of(2, 0), p);
+    }, {{"function cluster.compute_optics_graph", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"value min_samples", {"kind=FLOAT", "number=0.5"}}, {"value max_eps", {"kind=FLOAT", "number=0.5"}}, {"value metric", {"kind=TEXT", "text=minkowski"}}, {"value p", {"kind=FLOAT", "number=0.5"}}, {"value algorithm", {"kind=TEXT", "text=auto"}}, {"value leaf_size", {"kind=INT", "integer=2"}}, {"value n_jobs", {"kind=INT", "integer=2"}}});
+    run("cluster.ward_tree", [&]() {
+        mojolearn::cluster::ward_tree_params p;
+        p.n_clusters = Value(std::int64_t{2});
+        p.return_distance = Value(true);
+        (void)mojolearn::cluster::ward_tree(array_of(2, 0), p);
+    }, {{"function cluster.ward_tree", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", {"kind=INT", "integer=2"}}, {"value return_distance", {"kind=BOOL", "number=1"}}});
+    run("cluster.linkage_tree", [&]() {
+        mojolearn::cluster::linkage_tree_params p;
+        p.n_clusters = Value(std::int64_t{2});
+        p.linkage = Value(std::string("average"));
+        p.return_distance = Value(true);
+        (void)mojolearn::cluster::linkage_tree(array_of(2, 0), p);
+    }, {{"function cluster.linkage_tree", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", {"kind=INT", "integer=2"}}, {"value linkage", {"kind=TEXT", "text=average"}}, {"value return_distance", {"kind=BOOL", "number=1"}}});
+    run("cluster.kmeans_plusplus", [&]() {
+        mojolearn::cluster::kmeans_plusplus_params p;
+        p.n_clusters = Value(std::int64_t{2});
+        p.n_local_trials = Value(std::int64_t{2});
+        (void)mojolearn::cluster::kmeans_plusplus(array_of(2, 0), array_of(1, 1), p);
+    }, {{"function cluster.kmeans_plusplus", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array sample_weight", {"rank=1", "shape=3", "sum=36"}}, {"value n_clusters", {"kind=INT", "integer=2"}}, {"value n_local_trials", {"kind=INT", "integer=2"}}});
+    run("cluster.estimate_bandwidth", [&]() {
+        mojolearn::cluster::estimate_bandwidth_params p;
+        p.quantile = Value(0.5);
+        p.n_samples = Value(std::int64_t{2});
+        (void)mojolearn::cluster::estimate_bandwidth(array_of(2, 0), p);
+    }, {{"function cluster.estimate_bandwidth", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"value quantile", {"kind=FLOAT", "number=0.5"}}, {"value n_samples", {"kind=INT", "integer=2"}}});
+    run("cluster.get_bin_seeds", [&]() {
+        mojolearn::cluster::get_bin_seeds_params p;
+        p.bin_size = Value(0.5);
+        p.min_bin_freq = Value(std::int64_t{2});
+        (void)mojolearn::cluster::get_bin_seeds(array_of(2, 0), p);
+    }, {{"function cluster.get_bin_seeds", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"value bin_size", {"kind=FLOAT", "number=0.5"}}, {"value min_bin_freq", {"kind=INT", "integer=2"}}});
+    run("cluster.cluster_optics_dbscan", [&]() {
+        mojolearn::cluster::cluster_optics_dbscan_params p;
+        p.eps = Value(0.5);
+        (void)mojolearn::cluster::cluster_optics_dbscan(array_of(1, 0), array_of(1, 1), array_of(1, 2), p);
+    }, {{"function cluster.cluster_optics_dbscan", {}}, {"array reachability", {"rank=1", "shape=3", "sum=6"}}, {"array core_distances", {"rank=1", "shape=3", "sum=36"}}, {"array ordering", {"rank=1", "shape=3", "sum=66"}}, {"value eps", {"kind=FLOAT", "number=0.5"}}});
+    run("cluster.cluster_optics_xi", [&]() {
+        mojolearn::cluster::cluster_optics_xi_params p;
+        p.min_samples = Value(0.5);
+        p.min_cluster_size = Value(0.5);
+        p.predecessor_correction = Value(false);
+        (void)mojolearn::cluster::cluster_optics_xi(array_of(1, 0), array_of(1, 1), array_of(1, 2), p);
+    }, {{"function cluster.cluster_optics_xi", {}}, {"array reachability", {"rank=1", "shape=3", "sum=6"}}, {"array predecessor", {"rank=1", "shape=3", "sum=36"}}, {"array ordering", {"rank=1", "shape=3", "sum=66"}}, {"value min_samples", {"kind=FLOAT", "number=0.5"}}, {"value min_cluster_size", {"kind=FLOAT", "number=0.5"}}, {"value predecessor_correction", {"kind=BOOL", "number=0"}}});
     run("conformal.split_conformal_interval", [&]() {
         mojolearn::conformal::split_conformal_interval_params p;
         p.conformity_score = Value(std::string("residual_normalized"));
@@ -293,6 +384,11 @@ int main() {
     run("covariance.log_likelihood", [&]() {
         (void)mojolearn::covariance::log_likelihood(array_of(2, 0), array_of(2, 1));
     }, {{"function covariance.log_likelihood", {}}, {"array emp_cov", {"rank=2", "shape=2x2", "sum=10"}}, {"array precision", {"rank=2", "shape=2x2", "sum=50"}}});
+    run("covariance.fast_mcd", [&]() {
+        mojolearn::covariance::fast_mcd_params p;
+        p.support_fraction = Value(0.5);
+        (void)mojolearn::covariance::fast_mcd(array_of(2, 0), p);
+    }, {{"function covariance.fast_mcd", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"value support_fraction", {"kind=FLOAT", "number=0.5"}}});
     run("cross_vendor.ordered_fold", [&]() {
         mojolearn::cross_vendor::ordered_fold_params p;
         (void)mojolearn::cross_vendor::ordered_fold({}, array_of(1, 0), p);
@@ -306,22 +402,40 @@ int main() {
         p.rcond = Value(0.5);
         (void)mojolearn::lstsq(array_of(2, 0), array_of(1, 1), p);
     }, {{"function lstsq", {}}, {"array a", {"rank=2", "shape=2x2", "sum=10"}}, {"array b", {"rank=1", "shape=3", "sum=36"}}, {"value rcond", {"kind=FLOAT", "number=0.5"}}});
-    run("randomized_svd", [&]() {
-        mojolearn::randomized_svd_params p;
+    run("decomposition.randomized_svd", [&]() {
+        mojolearn::decomposition::randomized_svd_params p;
         p.n_components = Value(std::int64_t{2});
         p.n_oversamples = Value(std::int64_t{2});
         p.power_iteration_normalizer = Value(std::string("QR"));
         p.flip_sign = Value(false);
-        (void)mojolearn::randomized_svd(array_of(2, 0), p);
-    }, {{"function randomized_svd", {}}, {"array M", {"rank=2", "shape=2x2", "sum=10"}}, {"value n_components", {"kind=INT", "integer=2"}}, {"value n_oversamples", {"kind=INT", "integer=2"}}, {"value power_iteration_normalizer", {"kind=TEXT", "text=QR"}}, {"value flip_sign", {"kind=BOOL", "number=0"}}});
-    run("sparse_encode", [&]() {
-        mojolearn::sparse_encode_params p;
+        (void)mojolearn::decomposition::randomized_svd(array_of(2, 0), p);
+    }, {{"function decomposition.randomized_svd", {}}, {"array M", {"rank=2", "shape=2x2", "sum=10"}}, {"value n_components", {"kind=INT", "integer=2"}}, {"value n_oversamples", {"kind=INT", "integer=2"}}, {"value power_iteration_normalizer", {"kind=TEXT", "text=QR"}}, {"value flip_sign", {"kind=BOOL", "number=0"}}});
+    run("decomposition.sparse_encode", [&]() {
+        mojolearn::decomposition::sparse_encode_params p;
         p.algorithm = Value(std::string("lasso_cd"));
         p.n_nonzero_coefs = Value(std::int64_t{2});
         p.alpha = Value(0.5);
         p.copy_cov = Value(false);
-        (void)mojolearn::sparse_encode(array_of(2, 0), array_of(2, 1), array_of(2, 2), p);
-    }, {{"function sparse_encode", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array dictionary", {"rank=2", "shape=2x2", "sum=50"}}, {"array init", {"rank=2", "shape=2x2", "sum=90"}}, {"value algorithm", {"kind=TEXT", "text=lasso_cd"}}, {"value n_nonzero_coefs", {"kind=INT", "integer=2"}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value copy_cov", {"kind=BOOL", "number=0"}}});
+        (void)mojolearn::decomposition::sparse_encode(array_of(2, 0), array_of(2, 1), array_of(2, 2), p);
+    }, {{"function decomposition.sparse_encode", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array dictionary", {"rank=2", "shape=2x2", "sum=50"}}, {"array init", {"rank=2", "shape=2x2", "sum=90"}}, {"value algorithm", {"kind=TEXT", "text=lasso_cd"}}, {"value n_nonzero_coefs", {"kind=INT", "integer=2"}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value copy_cov", {"kind=BOOL", "number=0"}}});
+    run("decomposition.dict_learning", [&]() {
+        mojolearn::decomposition::dict_learning_params p;
+        p.n_components = Value(std::int64_t{2});
+        p.alpha = Value(0.5);
+        p.max_iter = Value(std::int64_t{2});
+        p.tol = Value(0.5);
+        p.method = Value(std::string("cd"));
+        p.verbose = Value(true);
+        (void)mojolearn::decomposition::dict_learning(array_of(2, 0), array_of(2, 1), Input(), p);
+    }, {{"function decomposition.dict_learning", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array dict_init", {"rank=2", "shape=2x2", "sum=50"}}, {"value n_components", {"kind=INT", "integer=2"}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value max_iter", {"kind=INT", "integer=2"}}, {"value tol", {"kind=FLOAT", "number=0.5"}}, {"value method", {"kind=TEXT", "text=cd"}}, {"value verbose", {"kind=BOOL", "number=1"}}});
+    run("decomposition.dict_learning_online", [&]() {
+        mojolearn::decomposition::dict_learning_online_params p;
+        p.n_components = Value(std::int64_t{3});
+        p.alpha = Value(0.5);
+        p.return_code = Value(false);
+        p.method = Value(std::string("cd"));
+        (void)mojolearn::decomposition::dict_learning_online(array_of(2, 0), array_of(2, 1), p);
+    }, {{"function decomposition.dict_learning_online", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array dict_init", {"rank=2", "shape=2x2", "sum=50"}}, {"value n_components", {"kind=INT", "integer=3"}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value return_code", {"kind=BOOL", "number=0"}}, {"value method", {"kind=TEXT", "text=cd"}}});
     run("ensemble.catboost_auto_learning_rate", [&]() {
         mojolearn::ensemble::catboost_auto_learning_rate_params p;
         p.loss = Value(std::string("a"));
@@ -350,99 +464,6 @@ int main() {
         p.pairs = Value(true);
         (void)mojolearn::fft::fftn(array_of(1, 0), p);
     }, {{"function fft.fftn", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"value norm", {"kind=TEXT", "text=backward"}}, {"value pairs", {"kind=BOOL", "number=1"}}});
-    run("fft.fftfreq", [&]() {
-        mojolearn::fft::fftfreq_params p;
-        p.n = Value(std::int64_t{2});
-        p.d = Value(0.5);
-        (void)mojolearn::fft::fftfreq(p);
-    }, {{"function fft.fftfreq", {}}, {"value n", {"kind=INT", "integer=2"}}, {"value d", {"kind=FLOAT", "number=0.5"}}});
-    run("standard_bins", [&]() {
-        mojolearn::standard_bins_params p;
-        p.dim = Value(std::int64_t{3});
-        p.latlon = Value(true);
-        p.mesh_type = Value(std::string("a"));
-        p.max_dist = Value(0.5);
-        (void)mojolearn::standard_bins(array_of(2, 0), p);
-    }, {{"function standard_bins", {}}, {"array pos", {"rank=2", "shape=2x2", "sum=10"}}, {"value dim", {"kind=INT", "integer=3"}}, {"value latlon", {"kind=BOOL", "number=1"}}, {"value mesh_type", {"kind=TEXT", "text=a"}}, {"value max_dist", {"kind=FLOAT", "number=0.5"}}});
-    run("connected_components", [&]() {
-        mojolearn::connected_components_params p;
-        p.connection = Value(std::string("strong"));
-        (void)mojolearn::connected_components(array_of(2, 0), p);
-    }, {{"function connected_components", {}}, {"array A", {"rank=2", "shape=2x2", "sum=10"}}, {"value connection", {"kind=TEXT", "text=strong"}}});
-    run("tanimoto_similarity", [&]() {
-        mojolearn::tanimoto_similarity_params p;
-        (void)mojolearn::tanimoto_similarity(array_of(2, 0), array_of(2, 1), p);
-    }, {{"function tanimoto_similarity", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array Y", {"rank=2", "shape=2x2", "sum=50"}}});
-    run("fingerprint_distances", [&]() {
-        mojolearn::fingerprint_distances_params p;
-        p.metric = Value(std::string("jaccard"));
-        (void)mojolearn::fingerprint_distances(array_of(2, 0), array_of(2, 1), p);
-    }, {{"function fingerprint_distances", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array Y", {"rank=2", "shape=2x2", "sum=50"}}, {"value metric", {"kind=TEXT", "text=jaccard"}}});
-    run("spatial_neighbors", [&]() {
-        mojolearn::spatial_neighbors_params p;
-        p.coord_type = Value(std::string("generic"));
-        p.n_neighs = Value(std::int64_t{2});
-        p.delaunay = Value(true);
-        p.percentile = Value(0.5);
-        (void)mojolearn::spatial_neighbors(array_of(2, 0), p);
-    }, {{"function spatial_neighbors", {}}, {"array coords", {"rank=2", "shape=2x2", "sum=10"}}, {"value coord_type", {"kind=TEXT", "text=generic"}}, {"value n_neighs", {"kind=INT", "integer=2"}}, {"value delaunay", {"kind=BOOL", "number=1"}}, {"value percentile", {"kind=FLOAT", "number=0.5"}}});
-    run("ripley", [&]() {
-        mojolearn::ripley_params p;
-        p.n_neigh = Value(std::int64_t{3});
-        p.max_dist = Value(0.5);
-        p.edge_correction = Value(std::string("none"));
-        (void)mojolearn::ripley(array_of(2, 0), array_of(1, 1), array_of(1, 2), p);
-    }, {{"function ripley", {}}, {"array coords", {"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", {"rank=1", "shape=3", "sum=36"}}, {"array support", {"rank=1", "shape=3", "sum=66"}}, {"value n_neigh", {"kind=INT", "integer=3"}}, {"value max_dist", {"kind=FLOAT", "number=0.5"}}, {"value edge_correction", {"kind=TEXT", "text=none"}}});
-    run("nhood_enrichment", [&]() {
-        mojolearn::nhood_enrichment_params p;
-        p.n_perms = Value(std::int64_t{2});
-        p.numba_parallel = Value(true);
-        p.backend = Value(std::string("a"));
-        (void)mojolearn::nhood_enrichment(array_of(1, 0), array_of(2, 1), array_of(1, 2), p);
-    }, {{"function nhood_enrichment", {}}, {"array clusters", {"rank=1", "shape=3", "sum=6"}}, {"array connectivities", {"rank=2", "shape=2x2", "sum=50"}}, {"array libraries", {"rank=1", "shape=3", "sum=66"}}, {"value n_perms", {"kind=INT", "integer=2"}}, {"value numba_parallel", {"kind=BOOL", "number=1"}}, {"value backend", {"kind=TEXT", "text=a"}}});
-    run("co_occurrence", [&]() {
-        mojolearn::co_occurrence_params p;
-        p.n_splits = Value(std::int64_t{2});
-        p.backend = Value(std::string("a"));
-        p.show_progress_bar = Value(false);
-        (void)mojolearn::co_occurrence(array_of(2, 0), array_of(1, 1), p);
-    }, {{"function co_occurrence", {}}, {"array coords", {"rank=2", "shape=2x2", "sum=10"}}, {"array clusters", {"rank=1", "shape=3", "sum=36"}}, {"value n_splits", {"kind=INT", "integer=2"}}, {"value backend", {"kind=TEXT", "text=a"}}, {"value show_progress_bar", {"kind=BOOL", "number=0"}}});
-    run("image.map_coordinates", [&]() {
-        mojolearn::image::map_coordinates_params p;
-        p.order = Value(std::int64_t{2});
-        p.cval = Value(0.5);
-        p.prefilter = Value(false);
-        (void)mojolearn::image::map_coordinates(array_of(1, 0), array_of(1, 1), p);
-    }, {{"function image.map_coordinates", {}}, {"array input", {"rank=1", "shape=3", "sum=6"}}, {"array coordinates", {"rank=1", "shape=3", "sum=36"}}, {"value order", {"kind=INT", "integer=2"}}, {"value cval", {"kind=FLOAT", "number=0.5"}}, {"value prefilter", {"kind=BOOL", "number=0"}}});
-    run("image.spline_filter", [&]() {
-        mojolearn::image::spline_filter_params p;
-        p.order = Value(std::int64_t{2});
-        (void)mojolearn::image::spline_filter(array_of(1, 0), p);
-    }, {{"function image.spline_filter", {}}, {"array input", {"rank=1", "shape=3", "sum=6"}}, {"value order", {"kind=INT", "integer=2"}}});
-    run("linalg.profile", [&]() {
-        (void)mojolearn::linalg::profile();
-    }, {{"function linalg.profile", {}}});
-    run("linalg.dequantize_int15", [&]() {
-        mojolearn::linalg::dequantize_int15_params p;
-        (void)mojolearn::linalg::dequantize_int15(array_of(2, 0), array_of(2, 1), array_of(1, 2), p);
-    }, {{"function linalg.dequantize_int15", {}}, {"array hi", {"rank=2", "shape=2x2", "sum=10"}}, {"array lo", {"rank=2", "shape=2x2", "sum=50"}}, {"array exponents", {"rank=1", "shape=3", "sum=66"}}});
-    run("linalg.svd", [&]() {
-        mojolearn::linalg::svd_params p;
-        p.full_matrices = Value(false);
-        (void)mojolearn::linalg::svd(array_of(2, 0), p);
-    }, {{"function linalg.svd", {}}, {"array a", {"rank=2", "shape=2x2", "sum=10"}}, {"value full_matrices", {"kind=BOOL", "number=0"}}});
-    run("linalg.expm_multiply", [&]() {
-        mojolearn::linalg::expm_multiply_params p;
-        p.start = Value(0.5);
-        p.num = Value(std::int64_t{2});
-        p.endpoint = Value(true);
-        (void)mojolearn::linalg::expm_multiply(array_of(1, 0), array_of(1, 1), array_of(1, 2), p);
-    }, {{"function linalg.expm_multiply", {}}, {"array A", {"rank=1", "shape=3", "sum=6"}}, {"array B", {"rank=1", "shape=3", "sum=36"}}, {"array u", {"rank=1", "shape=3", "sum=66"}}, {"value start", {"kind=FLOAT", "number=0.5"}}, {"value num", {"kind=INT", "integer=2"}}, {"value endpoint", {"kind=BOOL", "number=1"}}});
-    run("models.tokenizer.pretokenize", [&]() {
-        mojolearn::models::tokenizer::pretokenize_params p;
-        p.pattern = Value(std::string("gpt2"));
-        (void)mojolearn::models::tokenizer::pretokenize(array_of(1, 0), p);
-    }, {{"function models.tokenizer.pretokenize", {}}, {"array data", {"rank=1", "shape=3", "sum=6"}}, {"value pattern", {"kind=TEXT", "text=gpt2"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});
