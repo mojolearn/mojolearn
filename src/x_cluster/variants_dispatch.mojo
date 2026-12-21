@@ -8,6 +8,8 @@ from cluster.kmeans_variants_api import (
     VariantsResult, VARIANTS_MODE, VARIANTS_CAPABILITIES, VARIANTS_MINIBATCH_FIT,
     VARIANTS_MINIBATCH_PARTIAL, VARIANTS_BISECT_FIT, VARIANTS_BISECT_PREDICT,
     VARIANTS_NEAREST, VARIANTS_DISTANCES, VARIANTS_PREPARE, VARIANTS_RELEASE, VARIANTS_RESIDENT_QUERY,
+    VARIANTS_FIT_ADDRESSES, VARIANTS_MINIBATCH_FIT_INTS, VARIANTS_MINIBATCH_FIT_FLOATS, VARIANTS_MINIBATCH_PARTIAL_INTS,
+    VARIANTS_MINIBATCH_PARTIAL_FLOATS, VARIANTS_BISECT_FIT_INTS, VARIANTS_BISECT_FIT_FLOATS, VARIANTS_QUERY_INTS,
 )
 from x_cluster.entries import ENTRY_MINIBATCH, ENTRY_MINIBATCH_PARTIAL, ENTRY_BISECT, ENTRY_NEAREST, ENTRY_DISTANCES
 from x_cluster.out import ClusterOut
@@ -116,24 +118,26 @@ def kmeans_variants_dispatch[K: KMeansVariantsBackend](operation: Int,
             var integers = 0
             var scalars = 0
             var which = -1
+            # the counts: cluster/kmeans_variants_api.mojo VARIANTS_*_INTS / _FLOATS, the one definition the
+            # driver's arrays also read (lane w611)
             if operation == VARIANTS_MINIBATCH_FIT:
-                integers = 16  # the last: store_history's FitHistory address (lane w530-t11b), the entry's ip[13]
-                scalars = 2
+                integers = VARIANTS_MINIBATCH_FIT_INTS
+                scalars = VARIANTS_MINIBATCH_FIT_FLOATS
                 which = ENTRY_MINIBATCH
             elif operation == VARIANTS_MINIBATCH_PARTIAL:
-                integers = 13
-                scalars = 1
+                integers = VARIANTS_MINIBATCH_PARTIAL_INTS
+                scalars = VARIANTS_MINIBATCH_PARTIAL_FLOATS
                 which = ENTRY_MINIBATCH_PARTIAL
             elif operation == VARIANTS_BISECT_FIT:
-                integers = 11  # the last: store_history's FitHistory address (lane w530-t11b), the entry's ip[8]
-                scalars = 1
+                integers = VARIANTS_BISECT_FIT_INTS
+                scalars = VARIANTS_BISECT_FIT_FLOATS
                 which = ENTRY_BISECT
             elif operation == VARIANTS_NEAREST or operation == VARIANTS_DISTANCES:
-                integers = 6
+                integers = VARIANTS_QUERY_INTS
                 which = ENTRY_NEAREST if operation == VARIANTS_NEAREST else ENTRY_DISTANCES
             else:
                 raise Error("KMeans variants native ABI: unknown operation")
-            if na != 3 or np != integers or nf != scalars or _word(aa, 2) == 0:
+            if na != VARIANTS_FIT_ADDRESSES or np != integers or nf != scalars or _word(aa, 2) == 0:
                 raise Error("KMeans variants native ABI: invalid numerical request")
             var ip = List[Int]()
             for i in range(2, integers):  # driver-loop: fixed native entry option words
