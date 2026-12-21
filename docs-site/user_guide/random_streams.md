@@ -25,6 +25,19 @@ own id. The methods are `random`, `uniform`, `normal`, `standard_normal`, `expon
 `standard_exponential`, `gamma`, `standard_gamma`, `integers` and `permutation`. `state_dict()` and
 `load_state_dict(state)` save and restore the position in a stream.
 
+The draws with parameters (`beta`, `binomial`, `poisson`, `dirichlet`, `multivariate_normal`, `choice`, `standard_t`,
+`lognormal`) take NumPy Generator's arguments. A parameter may be an array of any number of dimensions; it is
+broadcast against the other parameters and `size` by NumPy's rule. `choice` of an array samples along `axis` and
+returns the array's own element type:
+
+```python
+import numpy as np
+
+lam = np.array([[[1.0]], [[40.0]]])            # shape (2, 1, 1)
+counts = rng.poisson(lam, size=(2, 3, 1))      # int64, shape (2, 3, 1)
+picks = rng.choice(np.array([10, 20, 30], dtype=np.int32), size=4)   # int32
+```
+
 ## A stream as `random_state`
 
 Every `random_state` (and `seed` or `rng`) takes a `RandomStream`, in every language:
