@@ -1115,6 +1115,11 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     _ = len(hw)
     _ = len(hvi)
     _ = len(buf)
+    # lane w611a: the swapped request's words were last named at `pa`, `pq` and `pf`, so Mojo freed them before
+    # `_prepare` read through those pointers (a read of freed heap): named again here, past every read
+    _ = len(aa)
+    _ = len(qq)
+    _ = len(ff)
     var fields = List[ResultArray]()
     fields.append(ResultArray(String("indices"), MEMBER_I64, 1, m, 0, idx_data^))
     if op == DISTANCE_FN_ARGMIN_MIN:
