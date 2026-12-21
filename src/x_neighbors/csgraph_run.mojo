@@ -1045,10 +1045,12 @@ def csg_minimum_spanning_tree(g: CsgGraph) raises -> CsgCsr:
             var a = Int(lo[e])
             var b = Int(hi[e])
             while parent[a] != a:
-                parent[a] = parent[parent[a]]
+                var ga = parent[parent[a]]
+                parent[a] = ga
                 a = parent[a]
             while parent[b] != b:
-                parent[b] = parent[parent[b]]
+                var gb = parent[parent[b]]
+                parent[b] = gb
                 b = parent[b]
             if a == b:
                 continue
