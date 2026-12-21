@@ -226,7 +226,8 @@ def masked_rewrite(mut g: OnnxGraph, mut c: RCtx) raises -> MaskedRewrite:
                 nnz_of[out0] = -1 - idx_mask[n.inputs[0]]  # a shape of I (decoded below by Gather)
             continue
         if has_dead and not has_idx and not has_m and not has_s and (op == "Gather" or op == "Unsqueeze"
-                                                                     or op == "Squeeze" or op == "Cast"):
+                                                                     or op == "Squeeze" or op == "Cast"
+                                                                     or op == "CastLike"):
             dead_node[k] = True
             dead[out0] = True
             var src0 = n.inputs[0]
@@ -240,7 +241,7 @@ def masked_rewrite(mut g: OnnxGraph, mut c: RCtx) raises -> MaskedRewrite:
                     var ax: List[Int] = [0]
                     if (len(n.inputs) > 1 and _ints_are(c, g, n.inputs[1], ax)) or _attr_ints_are(g, n, "axes", ax):
                         nnz_of[out0] = code
-                elif op == "Cast" and code >= 0:
+                elif (op == "Cast" or op == "CastLike") and code >= 0:  # audit w526a: CastLike too
                     nnz_of[out0] = code
             continue
         if (op == "GatherND" and len(n.inputs) == 2 and n.inputs[1] in idx_mask and not has_dead and not has_m
@@ -324,7 +325,8 @@ def masked_rewrite(mut g: OnnxGraph, mut c: RCtx) raises -> MaskedRewrite:
             var mk = -2
             for j in range(len(n.inputs)):  # cpu-route: model graph lowered on the host (node inputs)
                 var x = n.inputs[j]
-                if x == S_EMPTY:
+                if x == S_EMPTY or (j > 0 and op == "CastLike"):
+                    # audit w526a: CastLike's input 1 gives only the target type, never values: no mask, no check
                     continue
                 if x in mask_of:
                     if mk == -2:
