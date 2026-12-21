@@ -1,0 +1,11 @@
+--- a/core/verify_data.mojo
++++ b/core/verify_data.mojo
+@@ -209,7 +209,7 @@
+             + String(_VERSION) + ": install the package's own verify tables")
+     if len(words) != 6:
+         raise _bad(where, "has a header of " + String(len(words)) + " words, not 6 (its header: " + head + ")")
+-    if String(words[2]) != String(kind) or String(words[3]) != name:
++    if String(words[2]) != String(kind):  # SABOTAGE verify-data-unit-name (audit w591a): the unit named in the header not compared
+         # audit w591a: AN INCORRECTLY SUBSTITUTED FILE (another unit's table under this name, a table as the index)
+         raise _bad(where, "is the " + String(words[2]) + " file of " + String(words[3]) + ", not the " + String(kind)
+             + " file of " + name + ": install the package's own verify tables")

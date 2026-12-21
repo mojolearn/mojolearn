@@ -1,0 +1,11 @@
+--- a/core/verify_data.mojo
++++ b/core/verify_data.mojo
+@@ -214,7 +214,7 @@
+         raise _bad(where, "is the " + String(words[2]) + " file of " + String(words[3]) + ", not the " + String(kind)
+             + " file of " + name + ": install the package's own verify tables")
+     var schema = String(words[4])
+-    if schema != String(SCHEMA_HASH):
++    if False and schema != String(SCHEMA_HASH):  # SABOTAGE verify-data-schema (audit w591a): any schema read
+         # audit w591a: ANOTHER RELEASE'S OR ANOTHER BUILD'S FILE names both schemas
+         raise _bad(where, "was generated for schema " + schema + "; this library is of schema " + String(SCHEMA_HASH)
+             + ": install the package's own verify tables")
