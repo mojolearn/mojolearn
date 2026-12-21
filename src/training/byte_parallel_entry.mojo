@@ -18,10 +18,10 @@ function; nothing is copied here but the device list of NEW.
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MemberCall
-from core.byte_parallel_words import BP_NEW, BP_FREE, BP_STEP, BP_STATE, BP_GRADIENTS, BP_QUERY, BP_INFO
+from core.byte_parallel_words import BP_NEW, BP_FREE, BP_STEP, BP_STATE, BP_GRADIENTS, BP_QUERY, BP_INFO, BP_GATHER
 from training.cross_vendor_trainer_member import (
     cross_lm_state_copy, cross_trainer_new, cross_trainer_free, cross_trainer_step_into, cross_trainer_state_into,
-    cross_trainer_gradients_into, cross_trainer_query, cross_trainer_info,
+    cross_trainer_gradients_into, cross_trainer_query, cross_trainer_info, cross_trainer_gather,
 )
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
@@ -64,6 +64,9 @@ def byte_parallel_run(words: Int, count: Int) raises -> Int:
         return 0
     if op == BP_INFO:
         return cross_trainer_info(_word(words, count, 1), _word(words, count, 2))
+    if op == BP_GATHER:
+        return cross_trainer_gather(_word(words, count, 1),
+                                    MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=_word(words, count, 2)))
     raise Error("RuntimeError: mojolearn core: unknown devices training operation " + String(op))
 
 

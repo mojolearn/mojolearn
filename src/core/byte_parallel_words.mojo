@@ -22,6 +22,7 @@ THE OPERATIONS (the first int word; then the operation's words, all ints, addres
   BP_QUERY      cell, MemberCall address, query (the cell's own admit methods, 41 and 44 .. 55)   -> 0
   BP_INFO       cell, which (0 logical_shards, 1 a shard's batch, 2 committed step, 3 n_total, 4 schedule,
                 5 closed or lost)                                               -> the word
+  BP_GATHER     cell, MemberCall address (train_step_from's batches and steps)  -> the staged ids' address
 """
 
 comptime BYTE_PARALLEL_LATE_KEY = -1005
@@ -33,6 +34,7 @@ comptime BP_STATE = 3
 comptime BP_GRADIENTS = 4
 comptime BP_QUERY = 5
 comptime BP_INFO = 6
+comptime BP_GATHER = 7
 
 comptime BP_INFO_SHARDS = 0
 comptime BP_INFO_BATCH = 1
