@@ -2228,6 +2228,16 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
             if failed[k]:
                 raise Error(messages[k])
     forest.fit_loop = fit_loop_stop(loop_start, p.n_trees)
+    # (lane w610a) the forest's node arrays reserved once at their final length, so the copy below appends without a
+    # regrowth (was a doubling regrowth of each array as the trees were appended)
+    var total_nodes = 0
+    for t in range(p.n_trees):  # driver-loop: over the fitted trees
+        total_nodes += len(trees[t].colid)
+    forest.colid.reserve(total_nodes)
+    forest.quesval.reserve(total_nodes)
+    forest.left_child.reserve(total_nodes)
+    forest.counts.reserve(total_nodes)
+    forest.metrics.reserve(total_nodes)
     for t in range(p.n_trees):
         ref tr = trees[t]
         for node in range(len(tr.colid)):
