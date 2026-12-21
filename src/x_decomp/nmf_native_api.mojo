@@ -104,14 +104,15 @@ def nmf_native_dispatch[K: NMFNativeKernels](operation: Int,
             else:
                 value = K.capabilities()
         elif operation == NMF_FIT:
-            if na != 7 or np != 10 or nf != 6 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("NMF native ABI: fit requires 7 addresses, 10 integers and 6 floats")
+            if na != 8 or np != 10 or nf != 6 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("NMF native ABI: fit requires 8 addresses, 10 integers and 6 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             if a[5] == 0 or a[6] == 0:
                 raise Error("NMF native ABI: missing fit output spans")
-            var args = NmfArgs(f[0], p[5] != 0, p[6], f[1], f[2], f[3], f[4], f[5], p[7] != 0, p[8])
+            # address 7: THE FIT HISTORY (NmfArgs.history, lane w530-t11b; 0: none)
+            var args = NmfArgs(f[0], p[5] != 0, p[6], f[1], f[2], f[3], f[4], f[5], p[7] != 0, p[8], a[7])
             var answer = K.fit(NMFFitRequest(a[0], a[1], a[2], a[3], a[4],
                 p[0], p[1], p[2], p[3], p[4], args^, p[9] != 0))
             var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[5])
@@ -148,8 +149,8 @@ struct NMFNativeDriver(Copyable, Movable):
     def fit(self, r: NMFFitRequest) raises -> NMFFitResult:
         var words = List[Int](length=3, fill=0)
         var error = List[Float64](length=1, fill=0.0)
-        var a: Array[Int, 7] = [r.source, r.w_initial, r.h_initial, r.w_output, r.h_output,
-            Int(words.unsafe_ptr()), Int(error.unsafe_ptr())]
+        var a: Array[Int, 8] = [r.source, r.w_initial, r.h_initial, r.w_output, r.h_output,
+            Int(words.unsafe_ptr()), Int(error.unsafe_ptr()), r.args.history]
         var p: Array[Int, 10] = [r.rows, r.features, r.components, r.initialization, r.solver,
             Int(r.args.update_h), r.args.max_iter, Int(r.args.shuffle), r.args.seed, Int(r.test_finite)]
         var f: Array[Float64, 6] = [r.args.beta, r.args.tol, r.args.l1w, r.args.l1h, r.args.l2w, r.args.l2h]
