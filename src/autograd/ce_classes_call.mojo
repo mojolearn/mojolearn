@@ -29,6 +29,19 @@ comptime _SUM = 1
 comptime _NONE = 3
 
 
+def ce_classes_descriptor[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
+    """The sequence table's SEQ_CROSS_ENTROPY (sequence/sequence_ops_dispatch.mojo): the training functions' entry
+    (another library unit) hands its call across by address, nothing copied. addrs = [logits (rows, classes) f32,
+    targets (rows) i32, weight (classes) f32 or 0, the loss word (f32) out, the rows losses out or 0, the gradient
+    out or 0]; ip = [rows, classes, ignore_index, reduction (0 mean, 1 sum, 3 none), num_items (0: none), want_grad];
+    fp = [label_smoothing]. Returns rows."""
+    if len(addrs) != 6 or len(ip) != 6 or len(fp) != 1:
+        raise Error("cross_entropy: requires 6 addresses, 6 integer and 1 float parameters")
+    ce_classes_call(ex, addrs[0], addrs[1], addrs[2], ip[0], ip[1], ip[2], ip[3], ip[4], Float32(fp[0]), ip[5] != 0,
+                    addrs[3], addrs[4], addrs[5])
+    return ip[0]
+
+
 def ce_classes_call[E: Exec](
     mut ex: E, logits_at: Int, targets_at: Int, weight_at: Int, rows: Int, classes: Int, ignore_index: Int,
     reduction: Int, num_items: Int, smoothing: Float32, want_grad: Bool, loss_at: Int, rows_at: Int, grad_at: Int,

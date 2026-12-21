@@ -852,19 +852,8 @@ training/checks/byte_lm_codec_check.mojo	training/sabotage/lm2b_registry_offset.
 # the flat construction's (caught)
 training/checks/byte_lm_codec_check.mojo	training/sabotage/lm2b_named_column_stride.patch
 # ---- lane NN1 (2026-12-07): the session's per-operation admission in core (autograd/session_op_admit.mojo)
-# faults-nn1-linear-relu-code: autograd/session_op_admit.mojo:1700 session_eager maps linear's activation 'relu' to the
-# sigmoid code (2), so the first layer of the oracle network squashes instead of rectifying (both columns: admission is
-# host code); Session.linear through C (and every C eager op shares the dispatch)
-# C smoke: capi/tests/smoke_p3nn1.h predict_relu and sgd_relu against checks/oracle_fixtures/blocks/Sequential.oracle
-# catch it
-checks/native_tests/session_admit_check.mojo	autograd/sabotage/nn1_linear_relu_code.patch
-# ---- nn3 (lane NN3, 2026-12-07): the NN_BLOCK family (65), Mamba1/2/3 and Transformer blocks through the C library
-# faults-nn3-decode-row-shift: mamba/nn_block_member.mojo:2133 `_session_decode` copies the next token's rows into the
-# step input (CPU column) and :2138 runs the resident decode one token short (GPU column, lane nn3b);
-# Mamba1/2/3DecodeSession.decode, TransformerDecodeSession.decode
-# C smoke: member cases p3nn3_properties_* (member_cases_conv_b.json, was smoke_p3nn3.h nn3_property; decode == prefill, identical) catch it
-checks/native_tests/nn_block_member_check.mojo	mamba/sabotage/nn3_decode_row_shift.patch
-# (lane nn1b: the NN1 and nn3 rows repeated here by a merge were removed; each arm is listed once, above)
+# (lane nn1b: the NN1 and nn3 rows repeated here by a merge were removed; each arm is listed once, above; lane
+# w601a removed them again: faults-nn1-linear-relu-code and faults-nn3-decode-row-shift are listed once, above)
 # ---- lane nn1b (2026-12-07): Session.load_weights' records built in core (autograd/session_weights_load.mojo)
 # faults-nn1b-weights-offset: autograd/session_weights_load.mojo:260 WeightsCheckpoint.record starts a checkpoint
 # tensor one element late (both columns: the records are host metadata); Session.load_weights with a path (C and the
@@ -928,23 +917,8 @@ checks/native_tests/causal_member_check.mojo	causal/sabotage/member_meta_feature
 # XLearner. Caught by test_x_learner_coef_rows (two rows, not five). C smoke: member case causal_meta_xlearner_ate
 # (member_cases_csmoke_a.json, was smoke_causal.h csl_meta) checks XLearner.models_coef_'s shape [5, 2] (caught).
 checks/native_tests/causal_member_check.mojo	causal/sabotage/member_x_kind.patch
-# ---- nn2a (lane NN2a, 2026-12-07): Sequential's description built in core (C library family 63 / 64)
-# faults-nn2a-seq-triple-shift: autograd/sequential_admit.mojo:320 _triple packs the height one bit high (both columns: the description words); Sequential.conv3d / max_pool3d / avg_pool3d / adaptive_avg_pool3d / conv_transpose3d, Conv3d / ConvTranspose3d
-# C smoke: capi/tests/smoke_p3nn2a.h nn2a_spec_case reads the conv3d record's a0 only, so it does not catch it
-checks/native_tests/sequential_describe_check.mojo	autograd/sabotage/seq_triple_shift.patch
-# faults-nn2a-layer-norm-weight: sequence/nn_layer_member.mojo:203 nn_layer_norm_new fills the weight with 2 (both columns); LayerNorm (forward, backward, weight)
-# C smoke: member case p3nn2a_layer_norm_case (was smoke_p3nn2a.h nn2a_layer_norm_case) does not catch it (row means stay 0, the bias gradient is the rows' sum); the core verify lane of LayerNorm (forward digest) does
-checks/native_tests/sequential_describe_check.mojo	sequence/sabotage/layer_norm_weight.patch
-# ---- lane misc-a (2026-12-07): the pure steps of the cross-validation tools' and host model functions' entries
-# misca-group-order-inverse: model_selection/msel_group_order.mojo:55 msel_group_order writes each row's position reversed
-# (both columns: host code); permutation_test_score with groups (its permuted targets' within-group draws read it).
-# C smoke: none (a tool case needs an estimator state: misc-a-RESULT.md WIRING W-VERIFY-1)
-checks/native_tests/misca_check.mojo	core/sabotage/misca_group_order_inverse.patch
-# misca-host-file-first-byte: core/host_file_read.mojo:15 host_file_bytes drops the file's first byte (both columns);
-# recipe check_model of a saved model file (its ZIP then fails to parse; host_model / host_predict / host_predict_proba,
-# its other callers, were deleted 2026-12-17: load_model reads the bytes the caller hands it).
-# C smoke: function_conformance_misca.json's host cases are refusals of a missing file (not caught there)
-checks/native_tests/misca_check.mojo	core/sabotage/misca_host_file_first_byte.patch
+# (lane w601a: the nn2a rows faults-nn2a-seq-triple-shift and faults-nn2a-layer-norm-weight and the misc-a rows
+# misca-group-order-inverse and misca-host-file-first-byte, repeated here by a merge, are listed once, above)
 # ---- p1b2 (lane p1b2, 2026-12-07): the multi-GPU drivers' new joins and the twin cache (parallel/parallel_drive.mojo), driver
 # checks/native_tests/parallel_drive_check.mojo
 # faults-p1b2-csr-starts: parallel/parallel_drive.mojo par_csr_starts does not shift a block's row starts by the entries
@@ -1575,11 +1549,8 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_short.pat
 # (transformer/sabotage/c_generate_ids_shift.patch has a Mojo driver since lane leftovers-b, and
 # capi/sabotage/c_index_base_not_applied.patch since lane split-coremove: the rows below.)
 # (transformer/sabotage/c_generate_ids_shift.patch has a Mojo driver since lane leftovers-b: the rows below.)
-# coverage-c-index-base-not-applied (rt4 round 2: its Mojo driver; the pre-push sabotage fence refused it as an orphan):
-# core/index_base.mojo `index_base_add` (moved unchanged from the C entry's `_add_base`) adds 0 to int64 / int32
-# positions; also caught by the C smoke part index_base (test_index_base_add)
-checks/native_tests/c_smoke_fixes_check.mojo	capi/sabotage/c_index_base_not_applied.patch
-# (f16d778ab1 had removed this arm as owed, docs/plans/FAULT_ARMS_OWED_2026-12-08.md; the row above is its runner)
+# (coverage-c-index-base-not-applied: f16d778ab1 had removed this arm as owed; its one row is below, lane
+# split-coremove's; lane w601a removed the repeated row rt4 round 2 had added here)
 # ---- verify-forms: three of lane coverage's C-smoke-only arms, now with a Mojo driver (lane verify-forms,
 # 2026-12-08; checks/native_tests/c_smoke_fixes_check.mojo, `# native-check: cpu`)
 # coverage-c-set-params-held-strict: core/member_host_params.mojo:658 a held nested estimator the caller freed refused
