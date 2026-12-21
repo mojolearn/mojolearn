@@ -4,7 +4,7 @@
 P1b row of section 7): the drivers of the old Python doors (bindings/parallel_public_native_door.mojo,
 bindings/parallel_shard_native_door.mojo, bindings/parallel_forecast_native_door.mojo,
 bindings/parallel_cv_native_door.mojo), Python-free, on the estimator STATES of the C state table. The typed function
-entry (core/parallel_fn_entry.mojo) and the PARALLEL member (core/parallel_member.mojo) call these bodies; nothing
+entry of the estimators' `devices` (parallel/parallel_devices_entry.mojo, parallel_devices_shard.mojo; lane w520-d2) and the PARALLEL member (core/parallel_member.mojo) call these bodies; nothing
 here imports an adapter.
 
 IN C ONE LIBRARY IS ONE COLUMN (spec 5.4): the devices of a call are devices of this library's column, its
@@ -313,7 +313,7 @@ def par_shards(count: Int, width: Int, devices: Int) raises -> List[Int]:
 # entries per call (`par_twin_sweep`) and per unit (`par_twin_take`); nothing per row.
 
 comptime PAR_TWIN_FITTED = 0     # a fitted copy of the whole state (`par_twin_copy`)
-comptime PAR_TWIN_SERIES = 1     # a forecaster's series [lo, hi) (core/parallel_fn_entry.mojo `_series_twin`)
+comptime PAR_TWIN_SERIES = 1     # a forecaster's series [lo, hi) (parallel/parallel_devices_shard.mojo `_series_twin`)
 comptime PAR_TWIN_BLOCK = 2      # a reference block [lo, hi) of a k-NN state (core/parallel_member.mojo REFERENCE)
 comptime PAR_TWIN_CACHE_LIMIT = 64
 

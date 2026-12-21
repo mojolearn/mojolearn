@@ -9,6 +9,41 @@ A fit splits every batch into `logical_shards` pieces and adds their gradients i
 `logical_shards`, never on the number of devices: any count from 1 to `logical_shards` gives the same parameters, and
 a CPU-only install replays the same fit with `devices=[0]`.
 
+## Estimators on several GPUs
+
+Many estimators take `devices`, a list of GPU indices, as a constructor parameter. Their `fit` and their methods
+then spread the work over those GPUs, and the answers are the answers of one GPU:
+
+```python
+import mojolearn
+
+model = mojolearn.RandomForestClassifier(n_estimators=200, devices=[0, 1])
+model.fit(X, y)                 # the trees are split between the two GPUs
+labels = model.predict(X_test)
+
+svc = mojolearn.SVC(kernel="rbf", devices=[0, 1, 2, 3]).fit(X, y)
+```
+
+- `devices=None`, the default, runs on one GPU. `devices=[0]` is the same call as `devices=None`; another single
+  device is refused.
+- A CPU-only install does not read `devices`: the ordinary fit runs.
+- `set_params(devices=[0, 1])` on a fitted model applies at once: its next `predict`, `transform` or `score` runs
+  on the new devices, and the fit is kept.
+- `sample_weight` is honoured as on one GPU.
+- An estimator inside a `Pipeline`, a search or another meta-estimator keeps its `devices`: the meta-estimator's own
+  `fit` and methods run with those devices. Nested estimators that name different device lists are refused, as is a
+  scaler or `RBFSampler` with `devices` inside a meta-estimator (their split is of their own `fit` and `transform`):
+  fit those on their own.
+- Where a call cannot be spread (a forest fit with several targets, an `ARIMA` fit or forecast with regressors, a
+  sparse or strided `X` for a row-split method), it is refused with a message that names `devices=None`; it never
+  runs on one GPU without saying so.
+- Some estimators also take a shard width beside `devices`: `trees_per_shard` (the forests), `columns_per_shard` (the
+  scalers), `rows_per_shard` (`RBFSampler`) and `series_per_shard` (`ARIMA`, `ExponentialSmoothing`).
+
+`bootstrap`, `permutation_test` and `monte_carlo_integrate` take `devices=` to spread their replicates, and
+`cross_val_score(estimator, X, y, devices=[0, 1])` fits one fold per GPU. Set `devices` either on `cross_val_score` or
+on the estimator, not on both.
+
 ## Sequential models
 
 Pass `devices` and `logical_shards` to `fit`:

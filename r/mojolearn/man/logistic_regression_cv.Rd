@@ -4,20 +4,21 @@
 \title{Logistic regression with the regularization chosen by cross-validation}
 \description{Logistic regression with the regularization chosen by cross-validation. The estimator LogisticRegressionCV of the mojolearn core.}
 \usage{
-logistic_regression_cv(..., Cs = 10, fit_intercept = TRUE, cv = NULL, dual = FALSE,
-    penalty = "l2", scoring = NULL, solver = "lbfgs", tol = 0.0001, max_iter = 100,
-    class_weight = NULL, n_jobs = NULL, verbose = 0, refit = TRUE,
-    intercept_scaling = 1.0, random_state = NULL, l1_ratios = NULL, numeric_mode = NULL,
-    device = NULL)
+logistic_regression_cv(..., Cs = 10, l1_ratios = "warn", fit_intercept = TRUE, cv = NULL,
+    dual = FALSE, penalty = "deprecated", scoring = "warn", solver = "lbfgs",
+    tol = 0.0001, max_iter = 100, class_weight = NULL, n_jobs = NULL, verbose = 0,
+    refit = TRUE, intercept_scaling = 1.0, random_state = NULL,
+    use_legacy_attributes = "warn", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{Cs}{An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves (default 10).}
+\item{l1_ratios}{The default, 'warn' (scikit-learn 1.9's), and None mean the l2 penalty, the one implemented; a list of elastic-net ratios raises NotImplementedError (default "warn").}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{cv}{None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs (default NULL).}
 \item{dual}{Only False (the primal problem) is supported (default FALSE).}
-\item{penalty}{Only 'l2' is supported (default "l2").}
-\item{scoring}{Only None (accuracy) is supported (default NULL).}
-\item{solver}{Every value runs L-BFGS (default "lbfgs").}
+\item{penalty}{The default, 'deprecated' (scikit-learn 1.9's: the penalty follows l1_ratios), is the l2 penalty here, the one implemented; 'l2' names it directly (default "deprecated").}
+\item{scoring}{The default, 'warn' (scikit-learn 1.9's), None and 'accuracy' score each fold by accuracy, the one score implemented; any other scorer raises NotImplementedError (default "warn").}
+\item{solver}{'lbfgs' (the default and the one solver); scikit-learn's other solvers raise NotImplementedError (default "lbfgs").}
 \item{tol}{The stopping tolerance (default 0.0001).}
 \item{max_iter}{Maximum number of L-BFGS iterations per fit (default 100).}
 \item{class_weight}{Weights per class; 'balanced' weighs classes inversely to their frequency (default NULL).}
@@ -26,12 +27,17 @@ logistic_regression_cv(..., Cs = 10, fit_intercept = TRUE, cv = NULL, dual = FAL
 \item{refit}{Only True is supported (default TRUE).}
 \item{intercept_scaling}{Accepted for scikit-learn compatibility; ignored (the intercept is not penalized) (default 1.0).}
 \item{random_state}{Accepted for scikit-learn compatibility; unused (default NULL).}
-\item{l1_ratios}{Only None is supported (default NULL).}
+\item{use_legacy_attributes}{The default, 'warn' (scikit-learn 1.9's), and True keep scikit-learn's legacy attribute layout, the one implemented (scores_ maps each class to its table); False raises NotImplementedError (default "warn").}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{predict_log_proba()}}{The logarithm of predict_proba; -inf where a probability is exactly 0.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- logistic_regression_cv()

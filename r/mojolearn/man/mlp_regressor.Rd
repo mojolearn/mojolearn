@@ -4,8 +4,8 @@
 \title{Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`}
 \description{Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`. The estimator MLPRegressor of the mojolearn core.}
 \usage{
-mlp_regressor(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver = "adam",
-    alpha = 0.0001, batch_size = "auto", learning_rate = "constant",
+mlp_regressor(loss = "squared_error", hidden_layer_sizes = c(100.0), activation = "relu",
+    ..., solver = "adam", alpha = 0.0001, batch_size = "auto", learning_rate = "constant",
     learning_rate_init = 0.001, power_t = 0.5, max_iter = 200, shuffle = TRUE,
     random_state = NULL, tol = 0.0001, verbose = FALSE, warm_start = FALSE,
     momentum = 0.9, nesterovs_momentum = TRUE, early_stopping = FALSE,
@@ -13,6 +13,7 @@ mlp_regressor(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver = 
     n_iter_no_change = 10, max_fun = 15000, numeric_mode = NULL, device = NULL)
 }
 \arguments{
+\item{loss}{The loss minimized: 'squared_error' (the only one implemented; 'poisson' is refused) (default "squared_error").}
 \item{hidden_layer_sizes}{Width of each hidden layer; every width must be > 0 (default c(100.0)).}
 \item{activation}{Hidden-layer activation (default "relu").}
 \item{solver}{Optimizer. 'lbfgs' raises `NotImplementedError` (default "adam").}

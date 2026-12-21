@@ -6,7 +6,7 @@
 \usage{
 truncated_svd(n_components = 2, ..., algorithm = "covariance_eigh", n_iter = 5,
     n_oversamples = 10, power_iteration_normalizer = "auto", random_state = NULL,
-    tol = 0.0, numeric_mode = NULL, device = NULL)
+    tol = 0.0, numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{n_components}{Number of components, in [1, n_features] (default 2).}
@@ -18,6 +18,7 @@ truncated_svd(n_components = 2, ..., algorithm = "covariance_eigh", n_iter = 5,
 \item{tol}{Only 0.0 is accepted (it is ARPACK's tolerance) (default 0.0).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

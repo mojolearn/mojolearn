@@ -4,15 +4,14 @@
 \title{Elastic net with the penalty chosen by cross-validation along a regularization path}
 \description{Elastic net with the penalty chosen by cross-validation along a regularization path. The estimator ElasticNetCV of the mojolearn core.}
 \usage{
-elastic_net_cv(..., l1_ratio = 0.5, eps = 0.001, n_alphas = "deprecated", alphas = 100,
-    fit_intercept = TRUE, precompute = "auto", max_iter = 1000, tol = 0.0001, cv = NULL,
-    copy_X = TRUE, verbose = 0, n_jobs = NULL, positive = FALSE, random_state = NULL,
+elastic_net_cv(..., l1_ratio = 0.5, eps = 0.001, alphas = 100, fit_intercept = TRUE,
+    precompute = "auto", max_iter = 1000, tol = 0.0001, cv = NULL, copy_X = TRUE,
+    verbose = 0, n_jobs = NULL, positive = FALSE, random_state = NULL,
     selection = "cyclic", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{l1_ratio}{The l1 share of the penalty, in (0, 1], or a list of them to search (default 0.5).}
 \item{eps}{The length of the path: alpha_min / alpha_max (default 0.001).}
-\item{n_alphas}{The number of alphas on the path when `alphas` is None (deprecated) (default "deprecated").}
 \item{alphas}{The number of alphas on the path, or the alphas themselves (default 100).}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{precompute}{Accepted for scikit-learn compatibility; ignored (default "auto").}

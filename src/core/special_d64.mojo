@@ -21,15 +21,24 @@ every algorithm that needs one of these functions call THESE bodies:
   sd_digamma              psi(x): the recurrence to x >= 10 and the asymptotic series to x^-14, the reflection
                           formula below 0; -inf at +0, NaN at the negative integers (SciPy's `psi`)
   (the regularized incomplete gamma and beta, their complements and inverses: core/tails_d64.mojo, the distribution
-   tails' one body, lane w530-t2; it reads `sd_gammaln`, `sd_log1p` and `sd_ndtr` from here)
-  sd_log1p, sd_expm1      Goldberg's log(1 + x) and Kahan's exp(x) - 1 (core/tails64.mojo `log1p64` / `expm1_64`)
+   tails' one body, lane w530-t2; it reads `dlgamma`, `sd_gammaln`, `sd_log1p_core` and `sd_ndtr` from here)
+  sd_log1p, sd_expm1      Goldberg's log(1 + x) and Kahan's exp(x) - 1 (core/tails64.mojo `log1p64` / `expm1_64`);
+                          `sd_log1p_core` the formula with no edge test, for per-element callers whose argument is
+                          inside the domain (lane w530-t1a)
   sd_expit, sd_logit, sd_log_expit, sd_softplus, sd_xlogy, sd_xlog1py, sd_entr, sd_rel_entr
-                          SciPy's definitions, each over the bodies above
-  i0, sinpi, cospi        core/d64_math.mojo `dbessel_i0`, `dsinpi`, `dcospi` (already one body each)
+                          SciPy's definitions, each over the bodies above (`sd_softplus_core`: softplus with no edge
+                          test, for the per-element callers)
+  i0                      core/d64_math.mojo `dbessel_i0` (already one body)
 
 The float32 helper at the end (`sd_round_f32`) rounds a float64 body's word once to the nearest float32 and flushes,
 for a float32 caller (core/tails_d64.mojo's `d_*_f32` use it). A NaN result is the canonical quiet word on every column
 (`dcanon`).
+
+WHICH ARE PUBLIC HERE (lane w530-t1a, 2026-12-20). The `special` functions of core/schema/functions/special.json are
+erf, erfc, ndtr, ndtri, gammaln, digamma / psi, expit, logit, log_expit, log1p, expm1, xlogy, xlog1py, entr, rel_entr,
+softplus and i0. The incomplete gamma and beta functions and their inverses (`special.gammainc`, `gammaincc`,
+`betainc`, `betaincinv` and the distribution tails) are core/tails_d64.mojo's one body (core/schema/functions/
+special_tails.json); no copy of them is kept here.
 
 THE DOMAINS are SciPy's (scipy.special 1.16): a NaN argument gives NaN; an argument outside the domain gives NaN; the
 documented limits at 0, 1 and the infinities are values, never computed.
@@ -502,17 +511,27 @@ def sd_digamma(x: D64) -> D64:
 
 
 @always_inline
+def sd_log1p_core(x: D64) -> D64:
+    """Goldberg's log(1 + x) = log(u) x / (u - 1), u = 1 + x rounded, x itself where u == 1, with no edge tests: exact
+    words for every finite x > -1 (the domain of the per-element callers: survx's log survival, softplus's
+    log1p(exp(-|x|)) in [0, 1]); +inf, x <= -1 and NaN are `sd_log1p`'s, which a caller whose argument can be one
+    calls instead (lane w530-t1a: so the per-element callers pay no test they did not pay before)."""
+    var u = dadd(D64_ONE, x)
+    if deq(u, D64_ONE):
+        return x
+    return dmul(dlog(u), ddiv(x, dsub(u, D64_ONE)))
+
+
+@always_inline
 def sd_log1p(x: D64) -> D64:
     """log(1 + x) (Goldberg: log(u) x / (u - 1), u = 1 + x rounded, x itself where u == 1; core/tails64.mojo
-    `log1p64`, survx/dmath.mojo `d_log1p`): -inf at -1, NaN below -1 and for NaN, +inf at +inf."""
+    `log1p64`, survx/dmath.mojo `d_log1p`): -inf at -1, NaN below -1 and for NaN, +inf at +inf. The edges, then
+    `sd_log1p_core` (the one formula)."""
     if disnan(x):
         return D64_NAN
     if x == D64_INF:
         return D64_INF
-    var u = dadd(D64_ONE, x)
-    if deq(u, D64_ONE):
-        return x
-    return dcanon(dmul(dlog(u), ddiv(x, dsub(u, D64_ONE))))
+    return dcanon(sd_log1p_core(x))
 
 
 @always_inline
@@ -566,16 +585,24 @@ def sd_log_expit(x: D64) -> D64:
 
 
 @always_inline
+def sd_softplus_core(x: D64) -> D64:
+    """log(1 + exp(x)): x + log1p(exp(-x)) for x > 0, else log1p(exp(x)), through `sd_log1p_core` (its argument is
+    exp(-|x|), in [0, 1]); no edge test: +inf gives +inf (inf + log1p(0)) and -inf gives 0 by the formula itself, a
+    NaN gives a NaN of unspecified payload. The per-element callers (survx's log-logistic AFT terms and hazards, the
+    xtrees Platt scaling on the host and the GPU) call this: what they paid before (lane w530-t1a: survx/dmath.mojo
+    `d_softplus` and xtrees' `_log1pexp` were this formula with no test)."""
+    if dgt(x, D64_ZERO):
+        return dadd(x, sd_log1p_core(dexp(dneg(x))))
+    return sd_log1p_core(dexp(x))
+
+
+@always_inline
 def sd_softplus(x: D64) -> D64:
-    """log(1 + exp(x)) = logaddexp(0, x) (SciPy's `softplus`; survx/dmath.mojo `d_softplus`): x + log1p(exp(-x)) for
-    x > 0, else log1p(exp(x)); +inf at +inf, 0 at -inf."""
+    """log(1 + exp(x)) = logaddexp(0, x) (SciPy's `softplus`): `sd_softplus_core` with the canonical NaN for NaN;
+    +inf at +inf, 0 at -inf."""
     if disnan(x):
         return D64_NAN
-    if dgt(x, D64_ZERO):
-        if x == D64_INF:
-            return D64_INF
-        return dadd(x, sd_log1p(dexp(dneg(x))))
-    return sd_log1p(dexp(x))
+    return sd_softplus_core(x)
 
 
 @always_inline
@@ -637,20 +664,10 @@ def sd_i0(x: D64) -> D64:
     return dbessel_i0(dabs(x))
 
 
-@always_inline
-def sd_sinpi(x: D64) -> D64:
-    """sin(pi x) with the exact reduction (core/d64_math.mojo `dsinpi`): NaN for NaN and +-inf."""
-    if disnan(x) or _sd_is_inf(x):
-        return D64_NAN
-    return dsinpi(x)
-
-
-@always_inline
-def sd_cospi(x: D64) -> D64:
-    """cos(pi x) with the exact reduction (core/d64_math.mojo `dcospi`): NaN for NaN and +-inf."""
-    if disnan(x) or _sd_is_inf(x):
-        return D64_NAN
-    return dcospi(x)
+# TOMBSTONE-NOTE (lane w530-t1a, 2026-12-20): `sd_sinpi` / `sd_cospi`, the edge wrappers of the public `special.sinpi`
+# / `special.cospi`, are deleted with those two names: no reference AGENTS.md names has them public (SciPy's `_sinpi` /
+# `_cospi` are private; NumPy and PyTorch have none). core/d64_math.mojo `dsinpi` / `dcospi` stay the internal bodies
+# (the signal designs, the reflections above). Code recoverable at b430bd5652.
 
 
 # ---------------------------------------------------------------- float32 callers of the float64 bodies

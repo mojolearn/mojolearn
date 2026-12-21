@@ -9,22 +9,24 @@ classdef SVC < mojolearn.Model
 %     C: Regularization: the penalty of a misclassified row, positive and finite (float, default 1.0).
 %     kernel: The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit) (str, default "rbf").
 %     degree: Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted (int, default 3).
-%     gamma: Kernel coefficient: 'auto' is 1 / n_features, 'scale' is 1 / (n_features * X.var()), or a non-negative float (str|float, default "auto").
+%     gamma: Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float (str|float, default "scale").
 %     coef0: Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted (float, default 0.0).
-%     tol: Tolerance of the stopping criterion, positive and finite (float, default 0.001).
-%     cache_size: The prediction buffer in MiB; it does not affect training (float, default 1024.0).
-%     max_iter: A positive cap on the solver's iterations, or -1 for no limit (int, default -1).
-%     nochange_steps: Stop when the objective has not changed for this many steps (int, default 1000).
-%     verbose: Only False is accepted (bool, default false).
-%     output_type: Only None is accepted: results are mojolearn Arrays (None, default null).
-%     random_state: Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
-%     class_weight: Per-class multipliers of C: a dict of label to weight, 'balanced', or None (str|dict|None, default null).
-%     decision_function_shape: 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function (str, default "ovr").
+%     shrinking: Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step (bool, default true).
 %     probability: Fit Platt's sigmoid per class pair so that predict_proba is available (bool, default false).
+%     tol: Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol (float, default 0.001).
+%     cache_size: The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large (float, default 1024.0).
+%     class_weight: Per-class multipliers of C: a dict of label to weight, 'balanced', or None (str|dict|None, default null).
+%     verbose: Only False is accepted (bool, default false).
+%     max_iter: A positive cap on the solver's iterations, or -1 for no limit (int, default -1).
+%     decision_function_shape: 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function (str, default "ovr").
 %     break_ties: With 'ovr', predict by the argmax of the decision function instead of the vote (bool, default false).
+%     random_state: Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws a new one). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
+%     nochange_steps: Stop when the objective has not changed for this many steps (int, default 1000).
+%     output_type: Only None is accepted: results are mojolearn Arrays (None, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: decision_function, predict_log_proba
-%   Fitted attributes (properties): classes_, support_, support_vectors_, dual_coef_, intercept_, coef_, n_support_, n_iter_, probA_, probB_, n_gamma, n_features_in_
+%   Fitted attributes (properties): classes_, support_, support_vectors_, dual_coef_, intercept_, coef_, n_support_, n_iter_, probA_, probB_, n_gamma, fit_status_, shape_fit_, class_weight_, n_features_in_
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 
@@ -40,6 +42,9 @@ classdef SVC < mojolearn.Model
         probA_  % Platt sigmoid slope per class pair, when probability=True.
         probB_  % Platt sigmoid offset per class pair, when probability=True.
         n_gamma  % The kernel coefficient the fit used (gamma='scale' and 'auto' resolved). Its core name is `_gamma`.
+        fit_status_  % 0 when the fit succeeded (a failed fit raises).
+        shape_fit_  % The shape (n_samples, n_features) of the training X.
+        class_weight_  % The weight of each class (in the order of classes_) multiplying C; 1.0 each when class_weight is None.
         n_features_in_  % Number of features seen during fit.
     end
 
@@ -90,6 +95,18 @@ classdef SVC < mojolearn.Model
 
         function v = get.n_gamma(obj)
             v = obj.attribute('_gamma');
+        end
+
+        function v = get.fit_status_(obj)
+            v = obj.attribute('fit_status_');
+        end
+
+        function v = get.shape_fit_(obj)
+            v = obj.attribute('shape_fit_');
+        end
+
+        function v = get.class_weight_(obj)
+            v = obj.attribute('class_weight_');
         end
 
         function v = get.n_features_in_(obj)

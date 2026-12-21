@@ -26,12 +26,10 @@ comptime MAX_K = 32
 comptime TWO_PI = Float32(6.2831855)
 
 
-def digammaf(x_in: Float32) -> Float32:
-    """psi(x) for x > 0: core/special_scalar.mojo special_digamma_pos.
-    Lane scvi-2 (2026-11-29, BITS CHANGE for the KSG mutual information on every column together): the one body
-    of the product (the shift's sum as D / P, one division instead of one a factor) replaced this family's
-    recurrence; X_PREP_HOST_SABOTAGE no longer reaches inside digamma (the sums around it still carry it)."""
-    return special_digamma_pos(ftz(x_in))
+# TOMBSTONE-NOTE (lane w530-t1a, 2026-12-20): `digammaf`, a one-line forward to core/special_scalar.mojo
+# `special_digamma_pos` (the one float32 digamma since lane scvi-2), is deleted, as its sibling x_prep/stats.mojo
+# `lgammaf` was: the KSG sums here and in x_prep/dmi.mojo / dmi_fast.mojo call the body on their counts (whole
+# numbers >= 1 as float32: never subnormal, so the forward's flush changed no word). Code recoverable at b430bd5652.
 
 
 @always_inline
@@ -177,7 +175,7 @@ def mi_cc_unit(t: Int, f: FP, q: IP):
             nx += 1
         if _within(abs(sub(yj, yi)), _dsec(yi, yj, syi, _sec(f, ys, j)), rp, rs):
             ny += 1
-    st(f, p(q, 5) + t, add(digammaf(Float32(nx)), digammaf(Float32(ny))))
+    st(f, p(q, 5) + t, add(special_digamma_pos(Float32(nx)), special_digamma_pos(Float32(ny))))
 
 
 def _cd_term(
@@ -222,7 +220,8 @@ def _cd_term(
         var xj = ld(f, zb + j * zs)
         if _within(abs(sub(xj, xi)), _dsec(xi, xj, si, _sec(f, sb, j * zs)), rp, rs):
             mall += 1
-    return sub(sub(digammaf(Float32(kl)), digammaf(Float32(cnt))), digammaf(Float32(mall)))
+    return sub(sub(special_digamma_pos(Float32(kl)), special_digamma_pos(Float32(cnt))),
+               special_digamma_pos(Float32(mall)))
 
 
 def mi_cd_unit(t: Int, f: FP, q: IP):
@@ -307,7 +306,7 @@ def mi_reduce_unit(t: Int, f: FP, q: IP):
         s = add(s, ld(f, p(q, 0) + i * d + t))
     var mi: Float32
     if p(q, 3) == 0:
-        mi = sub(add(digammaf(Float32(n)), digammaf(Float32(p(q, 4)))), div(s, Float32(n)))
+        mi = sub(add(special_digamma_pos(Float32(n)), special_digamma_pos(Float32(p(q, 4)))), div(s, Float32(n)))
     else:
         var used = p(q, 5)
         if p(q, 3) >= 2:
@@ -318,5 +317,5 @@ def mi_reduce_unit(t: Int, f: FP, q: IP):
                 var cnt = Int(ld(f, cb + k))
                 if cnt > 1:
                     used += cnt
-        mi = add(digammaf(Float32(used)), div(s, Float32(used))) if used > 0 else Float32(0)
+        mi = add(special_digamma_pos(Float32(used)), div(s, Float32(used))) if used > 0 else Float32(0)
     st(f, p(q, 6) + t, mi if mi > Float32(0) else Float32(0))

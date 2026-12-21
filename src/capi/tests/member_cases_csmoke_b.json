@@ -1823,7 +1823,8 @@
 
     {"name": "p3nbr_radius_case",
      "fixture": "capi/tests/smoke_p3nbr.h:207-248 nbr_radius_case: RadiusNeighbors(radius=1.5) on X = 0, 1, 3, 7, 8, 20: radius_neighbors of 1.0 is indptr (0, 2), indices (0, 1), distances (1, 0) within 1e-6; sort_results=True orders them (1, 0); return_distance=False with sort_results=True refused; X None keeps each row's own entry: indptr (0, 2, 4, 5, 7, 9, 10)",
-     "estimator": "RadiusNeighbors",
+     "note": "w520-s2: RadiusNeighbors was merged into NearestNeighbors (plan P10): NearestNeighbors(radius=1.5) runs the same radius search; the sort refusal is scikit-learn's words and radius_neighbors() of the fitted rows leaves each row out of its own neighbours (RadiusNeighbors kept it: indptr was 0, 2, 4, 5, 7, 9, 10)",
+     "estimator": "NearestNeighbors",
      "construct": [{"param": "radius", "kind": "float", "value": 1.5}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},
@@ -1833,8 +1834,8 @@
         "expect": [{"of": "indices", "values": [1, 0]}]},
        {"method": "radius_neighbors", "values": [{"key": "return_distance", "kind": "bool", "integer": 0}, {"key": "sort_results", "kind": "bool", "integer": 1}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}],
-        "refusal": {"text": "ValueError: sort_results=True requires return_distance=True"}},
-       {"method": "radius_neighbors", "expect": [{"of": "indptr", "values": [0, 2, 4, 5, 7, 9, 10]}]}
+        "refusal": {"text": "ValueError: return_distance must be True if sort_results is True."}},
+       {"method": "radius_neighbors", "expect": [{"of": "indptr", "values": [0, 1, 2, 2, 3, 4, 4]}]}
      ]},
 
     {"name": "p3nbr_radius_neighbors_graph",

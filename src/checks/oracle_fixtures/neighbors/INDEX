@@ -5,7 +5,7 @@ LabelSpreading.oracle
 NearestCentroid.oracle
 NearestNeighbors.oracle
 PageRank.oracle
-RadiusNeighbors.oracle
 RadiusNeighborsClassifier.oracle
 RadiusNeighborsRegressor.oracle
 connected_components.oracle
+radius_neighbors.oracle

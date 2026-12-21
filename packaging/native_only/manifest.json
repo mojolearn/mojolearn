@@ -60,7 +60,6 @@
       "QNRegressor",
       "RBF",
       "RBFSampler",
-      "RadiusNeighbors",
       "RandomForestClassifier",
       "RandomForestRegressor",
       "Ridge",
@@ -106,16 +105,9 @@
       "numeric_profile_measured",
       "numeric_profiles",
       "ops",
-      "parallel_classical",
-      "parallel_ensemble",
-      "parallel_forecasting",
-      "parallel_gaussian_process",
-      "parallel_graph",
       "parallel_ivf",
-      "parallel_model_selection",
       "parallel_neighbors",
       "parallel_neighbors_reference",
-      "parallel_preprocessing",
       "preprocessing",
       "resample",
       "runtime_report",
@@ -1055,14 +1047,14 @@
       ],
       "scope": "native-estimator",
       "algorithms": [
-        "mojolearn.RadiusNeighbors"
+        "mojolearn.NearestNeighbors"
       ],
       "marker": "NATIVE_ONLY_PASS radius_neighbors",
       "status": "ready",
       "coverage": "Native pointer-facing radius count/fill with consumed membership/distances against brute force.",
       "source_dependency_count": 92,
       "canonical_algorithms": [
-        "mojolearn.RadiusNeighbors"
+        "mojolearn.NearestNeighbors"
       ],
       "whole_operation": true,
       "operation_boundary": "Native pointer-facing radius count/fill with consumed membership/distances against brute force."
@@ -3202,7 +3194,8 @@
       "algorithm": "mojolearn.NearestNeighbors",
       "status": "ready",
       "cases": [
-        "nearest_neighbors"
+        "nearest_neighbors",
+        "radius_neighbors"
       ],
       "reason": "Coverage is limited to each case scope; source presence does not certify compilation or execution.",
       "source": "bindings/mojolearn/__init__.py",
@@ -3542,17 +3535,6 @@
       "source": "bindings/mojolearn/_expansion_sequence.py",
       "canonical_algorithm": "mojolearn.RNNRegressor",
       "symbol_origin": "mojolearn._x_sequence_rnn.RNNRegressor"
-    },
-    {
-      "algorithm": "mojolearn.RadiusNeighbors",
-      "status": "ready",
-      "cases": [
-        "radius_neighbors"
-      ],
-      "reason": "Coverage is limited to each case scope; source presence does not certify compilation or execution.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.RadiusNeighbors",
-      "symbol_origin": "mojolearn.neighbors.RadiusNeighbors"
     },
     {
       "algorithm": "mojolearn.RandomForestClassifier",

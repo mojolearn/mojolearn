@@ -31,6 +31,8 @@ classdef RandomForestRegressor < mojolearn.Model
 %     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     inference_engine: How `predict` reduces over trees (str, default "auto").
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
+%     trees_per_shard: With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1 (int|None, default null).
 %   Methods: apply, staged_predict, predict_with_leaves
 %   Fitted attributes (properties): n_trees, model_sha256, n_offsets, n_colid, n_quesval, n_left_child, n_leaves, n_n_node_samples, fit_loop_, inference_engine_, n_features_in_, feature_importances_, oob_score_, oob_prediction_
 %

@@ -240,6 +240,12 @@ comptime KSVM_Q_TIES = 2
 comptime KSVM_Q_LOG = 4
 comptime KSVM_QUERY_COEF = 1
 comptime KSVM_BLOCK_FP_ROWS = MEMBER_BLOCK_FAMILY + 7
+#: w520-s2 (scikit-learn's shape_fit_ and SVC's class_weight_; by name only, export and import, never in the index walk):
+#: int64 1 x 2 [n_samples, n_features] of the fit's X, and float64 1 x classes, the weight of each class the solves
+#: read (1.0 each without class_weight). Kept at every fit (`_keep_fit_words`); a model file carries them as optional
+#: members (svm/archive_member_svm.mojo), so a loaded state answers them too. 8 and 9: below the machines' 16.
+comptime KSVM_BLOCK_SHAPE_FIT = MEMBER_BLOCK_FAMILY + 8
+comptime KSVM_BLOCK_CLASS_WEIGHT = MEMBER_BLOCK_FAMILY + 9
 # PREDICT_PROBA with MEMBER_FAMILY_QUERY, `call.block` KSVM_QUERY_LOG_PROBA (lane M-SVM, pass 3): predict_log_proba
 # for a caller that names a method by its schema query (the C library, core/schema/kernel_svm.json query 4): the
 # epilogue's log mode, decision_function_shape and break_ties from the NEW words (neither changes a probability).
@@ -316,6 +322,10 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
     # support_vectors_ of a fingerprint state (`_fp_support_rows`): the fitted rows at support_, float32, made per
     # export of that block (as MEMBER_BLOCK_COEF's words).
     var fp_sv: List[Float32]
+    # w520-s2: shape_fit_ ([n_samples, n_features]; empty: not known) and SVC's class_weight_ (KSVM_BLOCK_SHAPE_FIT /
+    # KSVM_BLOCK_CLASS_WEIGHT), kept at every fit and import
+    var fit_shape: List[Int64]
+    var class_weight: List[Float64]
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -346,6 +356,8 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
         self.fp_kernel = -1
         self.fp_owned = List[UInt8]()
         self.fp_sv = List[Float32]()
+        self.fit_shape = List[Int64]()
+        self.class_weight = List[Float64]()
 
     def clear(mut self):
         self.fitted = False
@@ -368,6 +380,8 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
         self.fp_metric = -1
         self.fp_owned = List[UInt8]()
         self.fp_sv = List[Float32]()
+        self.fit_shape = List[Int64]()
+        self.class_weight = List[Float64]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -378,7 +392,8 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
 # V3 (lane typed-core-L2 wave 5b): KernelSvmMemberSlot gained the fp_* words. The slots live in a List, so
 # size_of[Store] does not move: the name and version are bumped together (core/shared_slot.mojo THE RULE).
 # V4 (lane M-SVM, pass 3): the slot gained fp_kernel, fp_owned and fp_sv; name and version bumped together again.
-comptime _STORE = MemberStore[KernelSvmMemberSlot, "MojolearnKernelSvmMemberStoreV5", 5, "kernel SVM", _CHUNK, _INDEX_SPAN]
+# V6 (w520-s2): the slot gained fit_shape and class_weight (shape_fit_, class_weight_).
+comptime _STORE = MemberStore[KernelSvmMemberSlot, "MojolearnKernelSvmMemberStoreV6", 6, "kernel SVM", _CHUNK, _INDEX_SPAN]
 
 
 def _mint(var params: List[Float64], fp_kernel: Int) raises -> Int:
@@ -897,10 +912,25 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
         slot[].label0 = _round_f32(result.solved.info[3])
         slot[].label1 = _round_f32(result.solved.info[4])
         _binary_layout(slot)
+    _keep_fit_words(slot, rows, class_weights, classes)
     slot[].fitted = True
     _ = labels^
     _ = held^
     _ = class_table^  # the class weights the solves read
+
+
+def _keep_fit_words(slot: _Slot, rows: Int, weights: Int, classes: Int):
+    """w520-s2: shape_fit_ [rows, features] of this fit's X and SVC's class_weight_ (each class's weight the solves
+    read: the `classes` float64 words at `weights`, or 1.0 each when the fit had none; SVR keeps none). Once per fit,
+    a few words."""
+    slot[].fit_shape = List[Int64](length=2, fill=Int64(0))
+    slot[].fit_shape[0] = Int64(rows)
+    slot[].fit_shape[1] = Int64(slot[].features)
+    slot[].class_weight = List[Float64](length=classes, fill=1.0)
+    if weights != 0:
+        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=weights)
+        for c in range(classes):  # small-loop(the fit's classes)
+            slot[].class_weight[c] = given[c]
 
 
 def _binary_layout(slot: _Slot):
@@ -980,6 +1010,7 @@ def _fit_svr(slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
     slot[].features = cols
     slot[].gamma = gamma
     _binary_layout(slot)
+    _keep_fit_words(slot, rows, 0, 0)
     slot[].fitted = True
     _ = bounds^
     _ = held^
@@ -1569,6 +1600,21 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = _coef_view(slot, call)
         call[].out_cols = count
         return
+    if (block == KSVM_BLOCK_SHAPE_FIT or block == KSVM_BLOCK_CLASS_WEIGHT) and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # w520-s2: shape_fit_ / class_weight_ (by name only), kept at the fit or carried by the model file
+        if block == KSVM_BLOCK_SHAPE_FIT:
+            if len(slot[].fit_shape) != 2:
+                raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'shape_fit_'")
+            call[].dst = MemberMatrix(Int(slot[].fit_shape.unsafe_ptr()), 1, 2, MEMBER_I64)
+        else:
+            if not _svc(slot) or len(slot[].class_weight) == 0:
+                raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'class_weight_'")
+            call[].dst = MemberMatrix(Int(slot[].class_weight.unsafe_ptr()), 1, len(slot[].class_weight),
+                                      MEMBER_F64)
+        call[].block = block
+        call[].out_cols = count
+        return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
             raise Error("member ABI: this kernel SVM member has " + String(count) + " fitted blocks")
@@ -1649,6 +1695,16 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].n_iter = _copy_i32(call[].x, "n_iter_")
     elif block == _B_PROB:
         slot[].prob = _copy_f64(call[].x, "the sigmoid parameters")
+    elif block == KSVM_BLOCK_SHAPE_FIT:
+        # w520-s2: shape_fit_ as a model file carries it (imported after the completion: svm/archive_member_svm.mojo)
+        if not call[].x.dense_host(MEMBER_I64) or call[].x.rows * call[].x.cols != 2:
+            raise Error("member ABI: the kernel SVM shape_fit_ block is two host int64 words")
+        var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
+        slot[].fit_shape = List[Int64](length=2, fill=Int64(0))
+        slot[].fit_shape[0] = shape[0]
+        slot[].fit_shape[1] = shape[1]
+    elif block == KSVM_BLOCK_CLASS_WEIGHT:
+        slot[].class_weight = _copy_f64(call[].x, "class_weight_")  # w520-s2, as shape_fit_
     elif block == _B_MACHINES:
         var table = _copy_f64(call[].x, "the machine table")
         if call[].x.cols != 4:

@@ -44,10 +44,10 @@ to capture the tiny two-layer proof through this route.
 mojolearn also exposes fitted-model forecast scheduling:
 
 ```python
-from mojolearn.parallel_forecasting import forecast_arima, forecast_exponential_smoothing
-
-predictions = forecast_arima(fitted_arima, 12, devices=(0, 1), series_per_shard=2)
-forecasts = forecast_exponential_smoothing(fitted_hw, 12, devices=(0, 1), series_per_shard=2)
+arima = ml.ARIMA(order=(1, 0, 0), devices=(0, 1), series_per_shard=2).fit(series)
+predictions = arima.forecast(12)
+hw = ml.ExponentialSmoothing(series, ts_num=len(series), devices=(0, 1), series_per_shard=2).fit()
+forecasts = hw.forecast(12)
 ```
 
 These partition independent series and preserve output order. ARIMA exogenous
@@ -58,13 +58,8 @@ qualification is pending. This does not inherit the older fit-path receipts.
 Independent GPC classes can also be scheduled explicitly:
 
 ```python
-from mojolearn.parallel_gaussian_process import (
-    fit_gaussian_process_classifier, predict_gaussian_process_classifier,
-)
-
-fit_gaussian_process_classifier(gpc, X, y, devices=(0, 1))
-probabilities = predict_gaussian_process_classifier(gpc, queries, devices=(0, 1),
-                                                   method='predict_proba')
+gpc = ml.GaussianProcessClassifier(devices=(0, 1)).fit(X, y)
+probabilities = gpc.predict_proba(queries)
 ```
 
 This preserves binary solves and class/probability order. It can distribute
@@ -176,41 +171,33 @@ private pickle channel only accepts data from their parent process.
 
 ## Forests and KMeans
 
-```python
-from mojolearn.parallel_ensemble import fit_forest
-from mojolearn.parallel_classical import fit_kmeans
+`devices` is a parameter of each estimator (2026-12-20: the `parallel_*` functions that took an estimator became
+it): the estimator's own `fit` and predictions spread over the devices, and the answer is the one-device answer.
 
-fit_forest(forest, X, y, devices=(0, 1), trees_per_shard=16)
-fit_kmeans(kmeans, X, devices=(0, 1), sample_weight=weights)
+```python
+import mojolearn as ml
+
+forest = ml.RandomForestClassifier(n_estimators=64, devices=(0, 1), trees_per_shard=16).fit(X, y)
+kmeans = ml.KMeans(n_clusters=8, devices=(0, 1)).fit(X, sample_weight=weights)
 ```
 
-Additional entries:
+More estimators:
 
 ```python
-from mojolearn.parallel_ensemble import (
-    fit_boosting, fit_isolation_forest, score_isolation_forest,
-)
-from mojolearn.parallel_classical import (
-    fit_arima, fit_exponential_smoothing, fit_gram_estimator, fit_logistic,
-    fit_coordinate_descent, fit_svm, predict_svm,
-    fit_gaussian_process, predict_gaussian_process,
-)
-from mojolearn.parallel_preprocessing import fit_scaler, transform_scaler
-
-fit_boosting(boosting, X, y, devices=(0, 1), sample_weight=weights)
-fit_isolation_forest(isolation, X, devices=(0, 1))
-anomaly_scores = score_isolation_forest(isolation, queries, devices=(0, 1))
-fit_arima(arima, series, devices=(0, 1), series_per_shard=2)
-fit_exponential_smoothing(holtwinters, devices=(0, 1), series_per_shard=2)
-fit_gram_estimator(ridge, X, y, devices=(0, 1))
-fit_logistic(logistic, X, labels, devices=(0, 1))
-fit_coordinate_descent(lasso, X, y, devices=(0, 1))
-fit_svm(svc, X, labels, devices=(0, 1))
-predicted = predict_svm(svc, queries, devices=(0, 1))
-fit_gaussian_process(gp, X, y, devices=(0, 1))
-mean, std = predict_gaussian_process(gp, queries, devices=(0, 1), return_std=True)
-fit_scaler(scaler, X, devices=(0, 1), columns_per_shard=16)
-scaled = transform_scaler(scaler, X, devices=(0, 1), columns_per_shard=16)
+boosting = ml.GradientBoostingRegressor(devices=(0, 1)).fit(X, y, sample_weight=weights)
+isolation = ml.IsolationForest(devices=(0, 1)).fit(X)
+anomaly_scores = isolation.score_samples(queries)
+arima = ml.ARIMA(order=(1, 0, 0), devices=(0, 1), series_per_shard=2).fit(series)
+holtwinters = ml.ExponentialSmoothing(series, ts_num=len(series), devices=(0, 1), series_per_shard=2).fit()
+ridge = ml.Ridge(devices=(0, 1)).fit(X, y)
+logistic = ml.LogisticRegression(devices=(0, 1)).fit(X, labels)
+lasso = ml.Lasso(devices=(0, 1)).fit(X, y)
+svc = ml.SVC(devices=(0, 1)).fit(X, labels)
+predicted = svc.predict(queries)
+gp = ml.GaussianProcessRegressor(devices=(0, 1)).fit(X, y)
+mean, std = gp.predict(queries, return_std=True)
+scaler = ml.StandardScaler(devices=(0, 1), columns_per_shard=16).fit(X)
+scaled = scaler.transform(X)
 ```
 
 Boosting supports greedy symmetric, depthwise and lossguide searchers and
@@ -324,7 +311,7 @@ actually executed. A passing same-vendor replay gate is not a three-vendor card.
 ### Neighbors and density queries
 
 `ParallelQueries` in `mojolearn.parallel_neighbors` accepts fitted
-`NearestNeighbors`, `RadiusNeighbors`, `KNeighborsClassifier`,
+`NearestNeighbors` (its `kneighbors` and `radius_neighbors`), `KNeighborsClassifier`,
 `KNeighborsRegressor`, and `KernelDensity` instances in IDENTICAL mode.
 These estimators store reference data during fit; GPU work occurs at query time.
 
@@ -352,7 +339,7 @@ original host summation can consume the complete ordered `score_samples` output.
 
 ### DBSCAN neighborhood rows
 
-`mojolearn.parallel_classical.fit_dbscan(model, X, devices=(0, 1),
+`mojolearn.DBSCAN(devices=(0, 1)).fit(X,
 sample_weight=weights)` distributes the original brute-force L2/L1 or RBC L2
 neighborhood rows. Brute adjacency and degrees, and RBC count/fill/bounded
 one-pass CSR arrays, are assembled in their original row order using integer
@@ -387,7 +374,7 @@ capacity path, not an all-resident VRAM pool. RBC and radius are outside it.
 
 ### Hierarchy, spectral clustering and UMAP
 
-`mojolearn.parallel_graph.fit_graph(model, X, devices=(0, 1))` supports
+`AgglomerativeClustering`, `SpectralClustering` and `UMAP` with `devices=(0, 1)` support
 `AgglomerativeClustering`, `SpectralClustering`, and `UMAP` in IDENTICAL mode.
 It distributes native distance/neighbor rows while retaining original norm
 bytes and global graph, merge, eigensolver and optimizer order. Spectral's
@@ -414,16 +401,13 @@ histogram summation is introduced. A policy uses at most one device per group.
 The opt-in private-document-slots experiment is refused by this driver.
 
 ```python
-from mojolearn.parallel_ensemble import (
-    fit_boosting, fit_ordered_rmse, fit_feature_freq,
-)
-fit_boosting(model, X, y, devices=(0, 1), sample_weight=weights)
-fit_ordered_rmse(ordered_model, X, y, permutation=order, devices=(0, 1))
-fit_feature_freq(feature_freq_model, X, y, devices=(0, 1))
+model = ml.GradientBoostingRegressor(devices=(0, 1)).fit(X, y, sample_weight=weights)
+ordered_model = ml.OrderedRMSE(devices=(0, 1)).fit(X, y, permutation=order)
+feature_freq_model = ml.ExperimentalTwoLevelFeatureFreq(sources=[0, 1], devices=(0, 1)).fit(X, y)
 ```
 
-`fit_ordered_rmse` retains the supplied permutation, growing-prefix
-approximations and ordered leaf updates. `fit_feature_freq` retains categorical
+`OrderedRMSE` retains the supplied permutation, growing-prefix
+approximations and ordered leaf updates. `ExperimentalTwoLevelFeatureFreq` retains categorical
 candidate generation and both sequential level transitions; only its existing
 greedy histogram work is distributed. Every driver publishes fitted state only
 after successful completion.
@@ -800,8 +784,8 @@ Beyond-one-device capacity remains a separate requirement.
 
 ### GaussianMixture E-step rows
 
-`mojolearn.parallel_classical.fit_gaussian_mixture(model, X, devices=(0, 1))`
-and `predict_gaussian_mixture(model, X, devices=(0, 1), method=...)` run the
+`mojolearn.GaussianMixture(devices=(0, 1)).fit(X)`
+and its `predict`, `predict_proba` and `score_samples` run the
 estimator in a cooperative worker where every E-step moves whole sample rows
 to owners and gathers their per-row outputs as bytes; the mean log likelihood,
 M-step, precision Cholesky and convergence test stay on the root. Design:
@@ -813,8 +797,8 @@ trace files are equal. No capacity or speed claim.
 
 ### Resampling by global IDs
 
-`mojolearn.parallel_classical.bootstrap`, `permutation_test` and
-`monte_carlo_integrate` take the public resample arguments plus `devices`.
+`mojolearn.resample.bootstrap`, `permutation_test` and
+`monte_carlo_integrate` take `devices` beside their other arguments.
 Owners compute contiguous global replicate or permutation ranges (the
 `r_first` handle) or whole 256-sample chunk ranges (`i_first`); the root
 assembles them in order and runs the original sort, interval, standard error,
@@ -824,7 +808,7 @@ family, and 36 public configurations whose reports are equal across vendors.
 
 ### HDBSCAN
 
-`mojolearn.parallel_classical.fit_hdbscan(model, X, devices=(0, 1))` runs the
+`mojolearn.HDBSCAN(devices=(0, 1)).fit(X)` runs the
 estimator in a cooperative worker whose core-distance k-NN and dense distance
 matrix use the existing neighbors and hierarchy row drivers; the mutual
 reachability cells, MST, condensed hierarchy and selection stay on the root.
@@ -859,7 +843,7 @@ two vendors.
 ### Independent cross-validation folds
 
 ```python
-from mojolearn.parallel_model_selection import cross_val_score
+from mojolearn.model_selection import cross_val_score
 scores = cross_val_score(estimator, X, y, devices=(0, 1), cv=5)
 ```
 

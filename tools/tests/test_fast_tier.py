@@ -237,8 +237,9 @@ def test_nvidias_fast_checks_are_of_the_sm_80_library_on_every_card():
     # programs for sm_80 and gfx942, and the gate runs them beside the one *_fast library of its CAPI_COLUMNS, never
     # beside the target of the identical library it expects to be chosen (sm_89 on the L40S)
     build, gate = _text("tools/ops/capi_release_build_job.sh"), _text("tools/ops/capi_gpu_gate_job.sh")
-    assert 'case "$t,$MODES" in sm_80,*fast*|gfx942,*fast*) FAST_CHECKS+=("$t") ;; esac' in build
-    assert 'T_MODES=$(python3 "$TOOLS/tools/ops/capi_wheel.py" modes "$t")' in build
+    # (lane w521, 2026-12-20: the targets that have a fast library come from the one target list, FAST_TARGETS)
+    assert 'case ",$FAST_TARGETS," in *",$t,"*) case "$MODES" in *fast*) FAST_CHECKS+=("$t") ;; esac ;; esac' in build
+    assert 'T_MODES=$(python3 "$TOOLS/tools/ops/release_targets.py" modes "$t")' in build  # (w521: the one list)
     assert "ftarget=$(printf '%s\\n' \"${CS[@]}\" | sed -n 's/^mojolearn_core_\\(.*\\)_fast$/\\1/p')" in gate
     # (lane w507) the one place the gate reads a target out of CAPI_EXPECT_AUTO is the DEVICE checks' (`dtarget`: they
     # run beside this GPU's identical library); the fast checks' target is never taken from it

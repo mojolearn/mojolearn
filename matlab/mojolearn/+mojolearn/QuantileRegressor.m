@@ -9,10 +9,10 @@ classdef QuantileRegressor < mojolearn.Model
 %     quantile: The quantile to predict, strictly between 0 and 1 (float, default 0.5).
 %     alpha: The l1 penalty strength, >= 0 (float, default 1.0).
 %     fit_intercept: Whether to fit an intercept (bool, default true).
-%     solver: Accepted for scikit-learn compatibility; one solver is implemented (str, default "highs").
-%     solver_options: Accepted for scikit-learn compatibility; ignored (dict|None, default null).
-%     max_iter: Maximum number of solver iterations (int, default 5000).
-%     tol: The stopping tolerance (float, default 0.0001).
+%     solver: 'highs' (the default) runs this library's one solver: ADMM on the quantile loss, stopped by max_iter and tol, which reaches scikit-learn's linear-programming solution to tol rather than exactly. scikit-learn's other solver names raise NotImplementedError (str, default "highs").
+%     solver_options: Only None (or an empty dict) is supported: scikit-learn hands it to scipy's linprog; the ADMM solver takes max_iter and tol (dict|None, default null).
+%     max_iter: A Mojolearn parameter scikit-learn does not have (its linprog solvers take solver_options): the most ADMM iterations (int, default 5000).
+%     tol: A Mojolearn parameter scikit-learn does not have: the ADMM stopping tolerance on the primal and dual residuals (float, default 0.0001).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): coef_, intercept_, n_iter_, n_features_in_

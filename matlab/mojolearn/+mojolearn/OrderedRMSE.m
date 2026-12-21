@@ -13,6 +13,7 @@ classdef OrderedRMSE < mojolearn.Model
 %     border_count: 1 to 255 (int, default 128).
 %     numeric_mode: 'identical' or 'fast'; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: predict_classes, get_tree_leaf_counts, get_leaf_values
 %   Fitted attributes (properties): n_features_in_, feature_importances_, bias_, stopped_early_, best_iteration_, boosting_type_, fit_loop_, learning_rate_, loss_curve_, test_loss_curve_, model_
 %

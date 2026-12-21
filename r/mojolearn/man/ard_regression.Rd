@@ -16,7 +16,7 @@ ard_regression(..., max_iter = 300, tol = 0.001, alpha_1 = 1e-06, alpha_2 = 1e-0
 \item{alpha_2}{Rate of the Gamma prior over alpha (default 1e-06).}
 \item{lambda_1}{Shape of the Gamma prior over each lambda (default 1e-06).}
 \item{lambda_2}{Rate of the Gamma prior over each lambda (default 1e-06).}
-\item{compute_score}{Only False is supported (default FALSE).}
+\item{compute_score}{Whether to compute the objective (the log marginal likelihood) at each iteration (`scores_`) (default FALSE).}
 \item{threshold_lambda}{Features whose precision exceeds this are pruned (default 10000.0).}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}

@@ -309,6 +309,16 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # the base target and each permutation, model_selection/msel_cv_entry.mojo): the seeds it draws for each fit of an
     # estimator given a RandomStream cover every run. Read once per search fit given a stream
     var seed_runs: Int
+    # lane w520-d2a (audit of w520-d2, item 1; AGENTS.md "No refactor adds cost on a hot path": no name lookup per call
+    # that construction can resolve): the estimator's `devices`, RESOLVED ONCE at the mint and at each set_params
+    # (core/member_devices.mojo `member_devices_resolve`) from its named values: the device indices as float64 words,
+    # EMPTY when not given, given None, the class has no multi-device `devices`, or this is the CPU library. Every fit
+    # and method call of the C library's named call reads `len(record.devices)`: one length load and compare, no scan
+    # and no string compare. `devices_nested`: the words came from the estimators NESTED in this one (a Pipeline step,
+    # a search's or a meta-estimator's base estimator, a calibrator's estimator), so this state's own fit and calls run
+    # with that device plan bound (parallel/parallel_devices_entry.mojo THE NESTED PLAN); False for its own `devices`
+    var devices: List[Float64]
+    var devices_nested: Bool
 
     def is_class(self, name: String) -> Bool:
         """The state answers attribute reads as public class `name`: its own class. One text compare, once per
@@ -424,6 +434,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.notice_texts = List[String]()
         self.seeds = 0
         self.seed_runs = 1
+        self.devices = List[Float64]()
+        self.devices_nested = False
 
     def clear_call_notices(mut self):
         """The last call's warnings forgotten (lane wire6). The caller tests the length first."""

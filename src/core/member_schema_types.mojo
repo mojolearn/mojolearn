@@ -1932,9 +1932,15 @@ struct SchemaAttribute(Copyable, Movable):
     var answer_param: Bool
     var class_value: String
     var has_class_value: Bool
+    # lane w520-s1a (LogisticRegressionCV.coefs_paths_): a "labels_dict" container whose kept labels each hold THEIR
+    # OWN table, not one shared table: the index of the attribute whose (rows, cols) are each table's first two
+    # extents (scores_: folds x Cs), the read's columns the last (n_dof), the read's rows the kept labels' tables in
+    # label order (core/member_container_result.mojo `_labels_dict`); -1 the shared table. GEN: "label_tables_like"
+    var label_table_at: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
+        self.label_table_at = -1
         self.compose_names = List[String]()
         self.compose_sources = List[String]()
         self.compose_params = List[Bool]()

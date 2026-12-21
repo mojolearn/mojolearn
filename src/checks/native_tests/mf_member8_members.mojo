@@ -12,7 +12,8 @@ and the digests tools/mf_member8_digests.py.
                                    X word for word (the public fit's `_index` is X), PREDICT refused, an IMPORT of
                                    the points alone completes a state that exports the same words
     test_nn_metric_input_checked   NearestNeighbors with jensenshannon (code 15) refuses negative X at FIT (the
-                                   fit's `_check_metric_input`); RadiusNeighbors (kind 3, word [2] -1) fits it
+                                   fit's `_check_metric_input`); kind 2 with word [2] -1 (no metric input check;
+                                   RadiusNeighbors' kind 3 until its merge, w520-s2) fits it
     test_neighbors_unknown_kind    NEW of a kind the member does not define (7: kinds 0..6 exist since
                                    RadiusNeighbors took 4 and 5 and IVF 6) is refused ("unknown k-NN member kind")
     test_optics_words_and_sizes    OPTICS (x_cluster kind 3): 13 words refused; no `route.third` refused; a count
@@ -163,7 +164,9 @@ def test_nn_metric_input_checked() raises:
         require(refused, "NearestNeighbors jensenshannon fitted a negative X")
     finally:
         _free(0, call)
-    var radius: List[Float64] = [3.0, 0.0, -1.0, 2.0, 0.0, 0.0]
+    # (w520-s2: kind 3, RadiusNeighbors, was merged into kind 2 (plan P10): the points kind with word [2] -1, no metric
+    # input check, fits the negative X, as kind 3 did)
+    var radius: List[Float64] = [2.0, 0.0, -1.0, 2.0, 0.0, 0.0]
     var other = MemberCall(DeviceRoute(DEVICE_CPU))
     _new(0, radius, other)
     try:
@@ -187,6 +190,13 @@ def test_neighbors_unknown_kind() raises:
     call.param_count = len(words)
     require(_raises(0, MEMBER_OP_NEW, call, "unknown k-NN member kind"), "neighbors kind 11 was not refused")
     _ = len(words)
+    # w520-s2: kind 3 (RadiusNeighbors, merged into NearestNeighbors, plan P10) is unknown now
+    var merged: List[Float64] = [3.0, 0.0, 5.0, 2.0, 0.0, 0.0]
+    var gone = MemberCall(DeviceRoute(DEVICE_CPU))
+    gone.params = Int(merged.unsafe_ptr())
+    gone.param_count = len(merged)
+    require(_raises(0, MEMBER_OP_NEW, gone, "unknown k-NN member kind"), "neighbors kind 3 was not refused")
+    _ = len(merged)
 
 
 def _optics_words(count: Int) -> List[Float64]:

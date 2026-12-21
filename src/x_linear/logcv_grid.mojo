@@ -314,6 +314,15 @@ def lcv_theta_kernel(lw: FP, p: Int32, c: Int32):
             st(lw, lbd_th(pp, 0) + j, ld(lw, lbd_th(pp, 1) + j))
 
 
+def lcv_path_kernel(lw: FP, p: Int32, c: Int32, paths: FP, off: Int32):
+    """coefs_paths_ (lane w520-s1a): the fold's and C's theta (slot c of the L-BFGS words) into paths[off, off + p),
+    a thread an entry: a store of the words the fit holds (x_linear/logcv_host.mojo's copy)."""
+    var j = Int(block_idx.x) * LCV_TPB + Int(thread_idx.x)
+    var pp = Int(p)
+    if j < pp:
+        st(paths, Int(off) + j, ld(lw, lbd_th(pp, Int(c)) + j))
+
+
 def lcv_setc_kernel(cs: FP, cvals: FP, ci: Int32):
     if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
         st(cs, 0, ld(cvals, Int(ci)))
@@ -539,6 +548,9 @@ def logcv_fit_grid(
     var tot = c.enqueue_create_buffer[DType.int32](1)
     var scores = c.enqueue_create_buffer[DType.float32](max(nf * nc, 1))
     scores.enqueue_fill(Float32(0))
+    # ip[7] (lane w520-s1a): keep every fold's and C's theta (coefs_paths_) after the scores in the result
+    var keep_paths = len(ip) > 7 and Int(ip[7]) != 0
+    var paths = c.enqueue_create_buffer[DType.float32](max(nf * nc * p, 1) if keep_paths else 1)
     var cvals = c.enqueue_create_buffer[DType.float32](max(nc, 1))
     var hc = List[Float32](length=max(nc, 1), fill=Float32(0))
     for ci in range(nc):  # small-loop(nc: C grid values): the user's Cs list, one launch constant each
@@ -561,6 +573,9 @@ def logcv_fit_grid(
                                                 block_dim=1)
             var r = lbfgs_device(c, obj, wit, lw, p, max_iter, tol, "LogisticRegressionCV fit")
             _lcv_score(c, obj, wit, lp, r[1], hit, sp, f, sw, FP(unsafe_from_address=Int(scores.unsafe_ptr())) + f * nc + ci)
+            if keep_paths:
+                c.enqueue_function[lcv_path_kernel](lp, Int32(p), Int32(r[1]), paths.unsafe_ptr(),
+                                                    Int32((f * nc + ci) * p), grid_dim=bt, block_dim=LCV_TPB)
             # the warm start: the next C starts from this theta
             c.enqueue_function[lcv_theta_kernel](lp, Int32(p), Int32(r[1]), grid_dim=bt, block_dim=LCV_TPB)
     c.enqueue_function[lcv_best_kernel](scores.unsafe_ptr(), Int32(nf), Int32(nc), cvals.unsafe_ptr(),  # small-launch(nc: the C grid): one thread folds the nf by nc score table and picks the first best C
@@ -576,6 +591,10 @@ def logcv_fit_grid(
                                           Int32(1 if fi else 0), obj.cs.unsafe_ptr(), Int32(r[0]),
                                           scores.unsafe_ptr(), Int32(nsc), grid_dim=_blocks(kp * d + kp + 2 + nsc),
                                           block_dim=LCV_TPB)
+    if keep_paths and nf * nc * p > 0:
+        # the kept thetas after the scores (x_linear/logcv_host.mojo's layout): one device copy
+        c.enqueue_copy(dst_buf=dres.create_sub_buffer[DType.float32](kp * d + kp + 2 + nsc, nf * nc * p),
+                       src_buf=paths)
     c.enqueue_copy(dst_ptr=res, src_buf=dres)
     c.synchronize()
     _ = obj^
@@ -586,5 +605,6 @@ def logcv_fit_grid(
     _ = bcnt^
     _ = tot^
     _ = scores^
+    _ = paths^
     _ = cvals^
     _ = dres^

@@ -39,10 +39,11 @@ def _gmm_fit_run(
     lp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
     labels_address: Int = 0,
+    bounds_address: Int = 0,
 ) raises -> Int:
     # `labels_address` non-zero: fit_predict's labels (n int32 words) are
     # written by the fit itself (mixture/estimator.mojo, N401).
-    var model = gaussian_mixture_fit(x, n, d, params, labels_address=labels_address)
+    var model = gaussian_mixture_fit(x, n, d, params, labels_address=labels_address, bounds_address=bounds_address)
     return _gmm_fit_words(model, d, wp, mp, cp, pp, lp, sp)
 
 
@@ -59,11 +60,13 @@ def _gmm_fit_device_run(
     lp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
     labels_address: Int = 0,
+    bounds_address: Int = 0,
 ) raises -> Int:
     """`_gmm_fit_run` on an X already on the mixture context (a resident
-    slot, lane vdf-scope-cluster2b): the same fit body, the same words out."""
+    slot, lane vdf-scope-cluster2b): the same fit body, the same words out.
+    `bounds_address` (w520-s2-audit): lower_bounds_ (mixture/estimator.mojo)."""
     var model = gaussian_mixture_fit_device(
-        gmm_device_plan(), ctx, dx, n, d, params, labels_address=labels_address
+        gmm_device_plan(), ctx, dx, n, d, params, labels_address=labels_address, bounds_address=bounds_address
     )
     return _gmm_fit_words(model, d, wp, mp, cp, pp, lp, sp)
 

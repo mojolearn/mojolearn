@@ -123,6 +123,14 @@ def _gap(fw: FP, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32, l1: Float32, 
     return fs(primal, dual)
 
 
+@always_inline
+def ecv_gap(fw: FP, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32, l1: Float32, l2: Float32,
+            positive: Bool) -> Float32:
+    """`_gap` for the grid form's refit (x_linear/cd_grid.mojo): the same body, so the device's dual_gap_ word is
+    the host's (lane w520-s1a)."""
+    return _gap(fw, q, qw, w, d, ynorm2, l1, l2, positive)
+
+
 def _prep_team(t: Team, x: FP, y: FP, n: Int, d: Int, fid: FP, fold: Int, fi: Bool,
           fw: FP, xm: Int, gg: Int, q: Int, sc: Int):
     """Centers the rows whose fold id != `fold` (all rows when fold < 0):
@@ -373,9 +381,13 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     var l1r = ld(res, d + 2)
     var alpha = ld(res, d + 1)
     fill(fw, w, d, Float32(0))
-    var iters = enet_gram_cd(fw, gg, q, qw, w, d, ld(fw, sc + 1), fm(fm(alpha, l1r), i2f(n)),
-                             fm(fm(alpha, fs(Float32(1), l1r)), i2f(n)), max_iter, tol, positive)
-    ecv_finish(res, fw, xm, w, sc, d, fi, alpha, l1r, iters)
+    var l1_refit = fm(fm(alpha, l1r), i2f(n))
+    var l2_refit = fm(fm(alpha, fs(Float32(1), l1r)), i2f(n))
+    var iters = enet_gram_cd(fw, gg, q, qw, w, d, ld(fw, sc + 1), l1_refit, l2_refit, max_iter, tol, positive)
+    # dual_gap_ (lane w520-s1a): the refit's duality gap at its final w, the value its last check computed (Qw is the
+    # final G w); O(d) once per fit, no pass over the rows. The member divides by the rows (scikit-learn's / n_samples)
+    var gap = _gap(fw, q, qw, w, d, ld(fw, sc + 1), l1_refit, l2_refit, positive)
+    ecv_finish(res, fw, xm, w, sc, d, fi, alpha, l1r, iters, gap, mse + l_n * a_n * f_n)
 
 
 def ecv_alphas(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool, eps: Float32,
@@ -441,8 +453,9 @@ def ecv_choose(res: FP, fp: FP, d: Int, l_n: Int, a_n: Int, f_n: Int):
 
 
 def ecv_finish(res: FP, fw: FP, xm: Int, w: Int, sc: Int, d: Int, fi: Bool, alpha: Float32,
-               l1r: Float32, iters: Int):
-    """The refit's coef, intercept, alpha_, l1_ratio_, n_iter into res."""
+               l1r: Float32, iters: Int, gap: Float32, gap_at: Int):
+    """The refit's coef, intercept, alpha_, l1_ratio_, n_iter into res, and its duality gap (the Gram form's, not
+    divided by the rows) at res[gap_at], the word after mse_path_ (lane w520-s1a: dual_gap_)."""
     copy(res, 0, fw, w, d)
     var b = ld(fw, sc)
     for j in range(d):
@@ -451,6 +464,7 @@ def ecv_finish(res: FP, fw: FP, xm: Int, w: Int, sc: Int, d: Int, fi: Bool, alph
     st(res, d + 1, alpha)
     st(res, d + 2, l1r)
     st(res, d + 3, i2f(iters))
+    st(res, gap_at, gap)
 
 
 # ------------------------------------------------ the grid form (lane/neural-pass109)

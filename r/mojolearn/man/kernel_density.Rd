@@ -9,7 +9,7 @@ kernel_density(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian",
     metric_params = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{bandwidth}{Kernel bandwidth; a rule name ('scott', 'silverman') is refused: compute it and pass the float (default 1.0).}
+\item{bandwidth}{Kernel bandwidth: a positive float, or scikit-learn's rule 'scott' (n_samples ** (-1 / (n_features + 4))) or 'silverman' ((n_samples * (n_features + 2) / 4) ** (-1 / (n_features + 4))), computed from the training rows at fit; `bandwidth_` holds the value used (default 1.0).}
 \item{algorithm}{Only 'auto' (or None): the estimate is brute force (default "auto").}
 \item{kernel}{The kernel, by name (default "gaussian").}
 \item{metric}{The distance, by name (default "euclidean").}

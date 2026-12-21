@@ -34,7 +34,7 @@ def plan_one_gpu_admits(devices: List[Int]) -> Bool:
     thread of the verify's multi-driver check (core/device_plan.mojo THE MULTI-DRIVER CHECK'S LOGICAL RANKS), device 0
     once per rank: each rank then opens its own context on that one GPU (core/driver_device_ctx.mojo) and the driver
     splits, moves and folds as on two GPUs. One rule for the three Metal doors (`plan_vendor_admit` here,
-    parallel/parallel_classical_fn_entry.mojo, cross-validation in parallel/parallel_fn_entry.mojo). Before
+    parallel/parallel_devices_entry.mojo and resample/fn_entry.mojo, cross-validation in model_selection/msel_cv_entry.mojo). Before
     2026-12-20 each took exactly (0,) and nothing else, so the check's two-rank request was refused on Metal at 52
     lanes."""
     if len(devices) == 1:

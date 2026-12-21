@@ -2,7 +2,7 @@ diff --git a/core/special_d64.mojo b/core/special_d64.mojo
 index 91a116b173..9757413b52 100644
 --- a/core/special_d64.mojo
 +++ b/core/special_d64.mojo
-@@ -450,7 +450,7 @@ def sd_gammaln(x: D64) -> D64:
+@@ -461,7 +461,7 @@ def sd_gammaln(x: D64) -> D64:
          return dlgamma(x)
      if _sd_is_integer(x):
          return D64_INF

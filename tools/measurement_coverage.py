@@ -171,6 +171,39 @@ NOT_MEASURED = (
     ("mojolearn.metrics.get_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.metrics.get_scorer_names", "returns names; no compute"),
     ("mojolearn.make_scorer", "returns a scorer object; its compute is the metric lanes'"),
+    ("mojolearn.preprocessing.scale", "the function form of StandardScaler: it builds the class and calls its fit_transform (one body), "
+     "timed by the class's lane"),
+    ("mojolearn.preprocessing.minmax_scale", "the function form of MinMaxScaler: it builds the class and calls its fit_transform (one body), "
+     "timed by the class's lane"),
+    ("mojolearn.preprocessing.maxabs_scale", "the function form of MaxAbsScaler: it builds the class and calls its fit_transform (one body), "
+     "timed by the class's lane"),
+    ("mojolearn.preprocessing.robust_scale", "the function form of RobustScaler: it builds the class and calls its fit_transform (one body), "
+     "timed by the class's lane"),
+    ("mojolearn.preprocessing.normalize", "the function form of Normalizer: it builds the class and calls its fit_transform (one body), "
+     "timed by the class's lane"),
+    ("mojolearn.preprocessing.binarize", "the function form of Binarizer: it builds the class and calls its fit_transform (one body), "
+     "timed by the class's lane"),
+    ("mojolearn.preprocessing.power_transform", "the function form of PowerTransformer: it builds the class and calls its fit_transform (one body), "
+     "timed by the class's lane"),
+    ("mojolearn.preprocessing.quantile_transform", "the function form of QuantileTransformer: it builds the class and calls its fit_transform (one body), "
+     "timed by the class's lane"),
+    ("mojolearn.preprocessing.label_binarize", "the function form of LabelBinarizer: it builds the class and calls its fit_transform (one body), "
+     "timed by the class's lane"),
+    ("mojolearn.preprocessing.add_dummy_feature", "prepends one constant column; a copy, no kernel to time"),
+    ("mojolearn.device_plan_log", "reads and clears the placement record of earlier multi-device calls; no compute"),
+    ("mojolearn.neighbors.kneighbors_graph", "the function form of the neighbors estimators' kneighbors_graph method "
+     "(one body), timed by the kNN lanes"),
+    ("mojolearn.neighbors.radius_neighbors_graph", "the function form of NearestNeighbors.radius_neighbors_graph "
+     "(one body), timed by the radius-neighbors lane"),
+    # lane w530-t1 (2026-12-20): the special functions of core/schema/functions/special.json, scipy.special's ufuncs.
+    # A standalone call is one scalar formula per element (memory-bound, no algorithm to race); the one body of each
+    # runs, timed, inside the lanes of the families that use it (the statistics tests' tails, GaussianProcessClassifier,
+    # BayesianGaussianMixture, KernelDensity, PCA(n_components='mle'), the GLMM, QuantileTransformer, Platt scaling,
+    # the survival models)
+    *[("mojolearn.special." + _name, "an elementwise special function (scipy.special's ufunc): one scalar formula "
+       "per element, memory-bound alone; its one body is timed inside the lanes of the families that use it")
+      for _name in ("erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "psi", "expit", "logit", "log_expit",
+                    "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0")],
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),

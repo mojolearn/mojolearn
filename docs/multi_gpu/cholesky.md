@@ -1,7 +1,7 @@
 # Cholesky: operation-level rows and right-hand sides
 
-Design note for `mojolearn.parallel_classical.fit_cholesky` and
-`solve_cholesky`, and for `MOJOLEARN_CHOLESKY_DEVICE_COUNT` inside
+Design note for `mojolearn.linalg.Cholesky(devices=...)`: its fit and
+`solve` (were `parallel_classical`'s two functions), and for `MOJOLEARN_CHOLESKY_DEVICE_COUNT` inside
 `src/cholesky/checks/potrf.mojo::potrf_lower` and
 `src/cholesky/checks/trsm.mojo::cho_solve`. IDENTICAL mode only; a multi-device
 factor or solution must have the exact bits of the one-device one.

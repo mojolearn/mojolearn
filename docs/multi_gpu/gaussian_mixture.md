@@ -1,7 +1,7 @@
 # GaussianMixture: row-sharded E-step
 
-Design note for `mojolearn.parallel_classical.fit_gaussian_mixture` and
-`predict_gaussian_mixture`. The contract is the same as every other driver in
+Design note for `mojolearn.GaussianMixture(devices=...)`: its fit and
+its `predict`, `predict_proba`, `score_samples` (were `parallel_classical`'s two functions). The contract is the same as every other driver in
 this directory: IDENTICAL mode only, and a multi-device result must have the
 exact bits of the one-device IDENTICAL result.
 

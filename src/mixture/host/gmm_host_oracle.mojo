@@ -644,11 +644,14 @@ def _collapse_message(it: Int, info: Int, comp: Int, reg_covar: Float32) -> Stri
 
 
 def gmmh_fit(
-    x: List[Float32], n: Int, d: Int, params: GmmHostParams
+    x: List[Float32], n: Int, d: Int, params: GmmHostParams, bounds_address: Int = 0
 ) raises -> GmmHostModel:
     """`gaussian_mixture_fit`, in scikit-learn's order: validate, initialize
     (resp, moments, precision Cholesky), then EM until the change is below
-    tol or max_iter."""
+    tol or max_iter. `bounds_address` non-zero (w520-s2-audit, scikit-learn's
+    `lower_bounds_`): `max(max_iter, 1)` float64 words, the first `n_iter`
+    receiving each iteration's bound as the loop computes it (one store per
+    iteration)."""
     gmmh_validate_data(x, n, d)
     gmmh_validate_params(params, n)
     var ncomp = params.n_components
@@ -681,6 +684,9 @@ def gmmh_fit(
                 _collapse_message(it, pre.info, pre.failed_component, params.reg_covar)
             )
         lower_bound = es.meanll
+        if bounds_address != 0:
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=bounds_address).unsafe_store(
+                it - 1, Float64(lower_bound))
         # gmm_convergence_change (DEVIATION 1747) and gmm_converged
         var change: Float32
         if prev == _neg_inf():

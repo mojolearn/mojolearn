@@ -31,17 +31,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 ### Special functions
 
 - **`special`, a new module with scipy.special's names.** `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`
-  (also `psi`), `betainc`, `betaincinv`, `gammainc`, `gammaincc`, `expit`, `logit`, `log_expit`, `log1p`, `expm1`,
-  `xlogy`, `xlog1py`, `entr`, `rel_entr`, `softplus`, `i0`, `sinpi` and `cospi`, as ufuncs over arrays of any rank
-  with NumPy's broadcasting and `out=`, float32 and float64, on the CPU and every GPU, the same bits on each. They
-  are the functions the library's own algorithms compute, and those algorithms now share them: the t, F and
-  chi-square tails, bioequivalence, npde's tests, the scorecard, Gaussian-process classification,
-  BayesianGaussianMixture, LDA, KernelDensity's normalization, PCA's `n_components='mle'`, the Poisson GLMM's
-  log-likelihood, QuantileTransformer's normal output, Platt scaling and the survival models each ran their own
-  copy of one of these functions before. Their results change in the last bits, on every device together; npde's
-  t and chi-square tests no longer switch to a normal approximation above 100 degrees of freedom.
-- **The distribution tails.** `special.betaincc`, `betainccinv`, `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`,
-  `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`, `gdtrc` and `log_ndtr`, with SciPy's names and the
+  (also `psi`), `expit`, `logit`, `log_expit`, `log1p`, `expm1`, `xlogy`, `xlog1py`, `entr`, `rel_entr`, `softplus`
+  and `i0`, as ufuncs over arrays of any rank with NumPy's broadcasting and `out=`, float32 and float64, on the CPU
+  and every GPU, the same bits on each. They are the functions the library's own algorithms compute, and those
+  algorithms now share them: the t, F and chi-square tails, bioequivalence, npde's tests, the scorecard,
+  Gaussian-process classification, BayesianGaussianMixture, KernelDensity's normalization, PCA's
+  `n_components='mle'`, the Poisson GLMM's log-likelihood, QuantileTransformer's normal output, RobustScaler's
+  `unit_variance`, the convergence diagnostics' rank normalization, Platt scaling, the survival models and the float64
+  Sequential models' erfc, expm1 and log1p each ran their own copy of one of these functions before. Their results
+  change in the last bits, on every device together; npde's t and chi-square tests no longer switch to a normal
+  approximation above 100 degrees of freedom, and `gammaln` and `digamma` of a negative non-integer give SciPy's
+  values where the float32 log-gamma gave NaN.
+- **The distribution tails.** `special.betainc`, `betaincc`, `betaincinv`, `betainccinv`, `gammainc`, `gammaincc`,
+  `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`, `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`,
+  `gdtrc` and `log_ndtr`, with SciPy's names and the
   same ufunc form, and the distribution methods `cdf`, `sf`, `ppf`, `isf`, `pdf` and `logpdf` of `stats.norm`,
   `stats.t`, `stats.chi2`, `stats.f`, `stats.beta` and `stats.gamma` with `loc` and `scale`
   ([Distribution functions](docs-site/user_guide/distributions.md)). They are the same code as every p-value the
@@ -49,6 +52,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   tail of its statistic agree to the last bit. The incomplete gamma and beta now keep their digits for large shapes
   (thousands of degrees of freedom and more), and complements and upper inverses are computed directly instead of
   as one minus the other: p-values change in their last bits, on every device together, and small ones by more.
+
+### Several GPUs
+
+- **`devices` is a parameter of the estimator.** The estimators the `parallel_classical`, `parallel_ensemble`,
+  `parallel_forecasting`, `parallel_gaussian_process`, `parallel_graph` and `parallel_preprocessing` functions drove
+  take `devices` (and, where it applies, `trees_per_shard`, `columns_per_shard`, `rows_per_shard` or
+  `series_per_shard`) as constructor parameters: `RandomForestClassifier(devices=[0, 1]).fit(X, y)` in place of
+  `parallel_ensemble.fit_forest(...)`. `bootstrap`, `permutation_test`, `monte_carlo_integrate` and `cross_val_score`
+  take `devices=`. The modules `parallel_classical`, `parallel_forecasting`, `parallel_gaussian_process`,
+  `parallel_graph`, `parallel_model_selection` and `parallel_preprocessing` are gone (`parallel_ensemble` keeps
+  `ParallelForestPredictor`); `device_plan_log` is at the top level. The answers are the one-device
+  answers; `sample_weight` is honoured; `set_params(devices=...)` applies to a fitted model's next call; an estimator
+  inside a `Pipeline` or a search keeps its devices; a CPU install runs the ordinary fit.
 
 ### Numerics
 

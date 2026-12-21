@@ -4,10 +4,11 @@
 \title{Gaussian mixture model fitted by expectation-maximization}
 \description{Gaussian mixture model fitted by expectation-maximization. The estimator GaussianMixture of the mojolearn core.}
 \usage{
-gaussian_mixture(n_components = 1, covariance_type = "full", tol = 0.001,
-    reg_covar = 1e-06, max_iter = 100, init_params = "kmeans", random_state = NULL,
-    n_init = 1, warm_start = FALSE, means_init = NULL, weights_init = NULL,
-    precisions_init = NULL, ..., numeric_mode = NULL, device = NULL)
+gaussian_mixture(n_components = 1, ..., covariance_type = "full", tol = 0.001,
+    reg_covar = 1e-06, max_iter = 100, n_init = 1, init_params = "kmeans",
+    weights_init = NULL, means_init = NULL, precisions_init = NULL, random_state = NULL,
+    warm_start = FALSE, verbose = 0, verbose_interval = 10, numeric_mode = NULL,
+    device = NULL, devices = NULL)
 }
 \arguments{
 \item{n_components}{Number of mixture components (default 1).}
@@ -15,15 +16,18 @@ gaussian_mixture(n_components = 1, covariance_type = "full", tol = 0.001,
 \item{tol}{Convergence threshold on the change in the lower bound (default 0.001).}
 \item{reg_covar}{Added to the diagonal of each covariance (default 1e-06).}
 \item{max_iter}{Maximum number of EM iterations (default 100).}
-\item{init_params}{How the responsibilities are initialized (default "kmeans").}
-\item{random_state}{Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_init}{Number of initializations; the best one is kept (default 1).}
-\item{warm_start}{Start from the previous fit's solution when the shape and covariance type match (default FALSE).}
-\item{means_init}{Initial means (default NULL).}
+\item{init_params}{How the responsibilities are initialized (default "kmeans").}
 \item{weights_init}{Initial weights (default NULL).}
+\item{means_init}{Initial means (default NULL).}
 \item{precisions_init}{Initial precisions, shaped by `covariance_type` (default NULL).}
+\item{random_state}{Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{warm_start}{Start from the previous fit's solution when the shape and covariance type match (default FALSE).}
+\item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default 0).}
+\item{verbose_interval}{Accepted for scikit-learn compatibility; nothing is printed (default 10).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

@@ -57,8 +57,8 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp,
     dlog, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dfrom_f32,
 )
-from core.special_d64 import sd_gammaln, sd_log1p, sd_ndtr, sd_ndtri, sd_round_f32  # lane w530-t1's one bodies (no cycle: that file
-# imports nothing of this one)
+# lane w530-t1's one bodies (no cycle: special_d64 and d64_math import nothing of this file)
+from core.special_d64 import sd_gammaln, sd_log1p, sd_log1p_core, sd_ndtr, sd_ndtri, sd_round_f32
 
 #: The alternatives of a one- or two-sided p-value (x_prep/stats_tests.mojo ST_ALT_* and core/tails64.mojo TAIL_* are
 #: these).
@@ -351,8 +351,8 @@ def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
     a log1pmx(s) + b log1pmx(r) + (a s + b r) + log(ab / (a + b)) / 2 - log(2 pi) / 2 + delta(a + b) - delta(a) -
     delta(b), s = (x - x0) / x0, r = (y - y0) / y0 (a log(x / x0) + b log(y / y0) when either is 1/2 or more);
     one large shape: log Gamma(a + b) - log Gamma(big) by `d_log_gamma_ratio`; else the three Lanczos values."""
-    var lx = sd_log1p(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
-    var ly = sd_log1p(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
+    var lx = sd_log1p_core(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
+    var ly = sd_log1p_core(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
     var big_a = dge(a, _STIRLING_FROM)
     var big_b = dge(b, _STIRLING_FROM)
     if big_a and big_b:
@@ -558,7 +558,7 @@ def d_log_ndtr(x: D64) -> D64:
         return dsub(dadd(head, dlog(d_mills_series(w))), dlog(w))
     if dge(w, D64_ZERO):
         return dlog(dmul(D64_HALF, d_normal_sf2(w)))
-    return sd_log1p(dneg(dmul(D64_HALF, d_normal_sf2(dneg(w)))))
+    return sd_log1p_core(dneg(dmul(D64_HALF, d_normal_sf2(dneg(w)))))  # argument in [-1/2, 0]: no edge test needed
 
 
 def d_norm_logpdf(z: D64) -> D64:
@@ -832,8 +832,8 @@ def d_beta_logpdf(a: D64, b: D64, x: D64) -> D64:
             return D64_INF
         return dlog(a) if deq(b, D64_ONE) else D64_NEG_INF
     var y = dsub(D64_ONE, x)
-    var lx = sd_log1p(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
-    var ly = sd_log1p(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
+    var lx = sd_log1p_core(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
+    var ly = sd_log1p_core(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
     return dsub(dsub(d_beta_log_front(a, b, x, y), lx), ly)
 
 

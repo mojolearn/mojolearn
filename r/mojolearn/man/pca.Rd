@@ -6,7 +6,7 @@
 \usage{
 pca(n_components = NULL, ..., copy = TRUE, whiten = FALSE, svd_solver = "auto", tol = 0.0,
     iterated_power = "auto", n_oversamples = 10, power_iteration_normalizer = "auto",
-    random_state = NULL, numeric_mode = NULL, device = NULL)
+    random_state = NULL, numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{n_components}{Number of components to keep: an int in [1, n_features], None for min(n_samples, n_features), a float in (0, 1) for an explained-variance fraction, or 'mle' (default NULL).}
@@ -20,6 +20,7 @@ pca(n_components = NULL, ..., copy = TRUE, whiten = FALSE, svd_solver = "auto", 
 \item{random_state}{Seed for 'randomized'; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

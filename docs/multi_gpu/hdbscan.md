@@ -1,6 +1,6 @@
 # HDBSCAN: dense graph rows
 
-Design note for `mojolearn.parallel_classical.fit_hdbscan`. IDENTICAL mode
+Design note for `mojolearn.HDBSCAN(devices=...).fit` (was `parallel_classical.fit_hdbscan`). IDENTICAL mode
 only; a multi-device fit must have the exact bits of the one-device fit.
 
 ## Where the work is

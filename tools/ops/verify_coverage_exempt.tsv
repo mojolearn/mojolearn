@@ -57,7 +57,7 @@ diagnostics.activity_end	process-state	Ends this process's activity record and a
 resident_open	process-state	Opens a resident scope on this thread (the resident lanes run inside one: identity.*.resident, VerifyLane.resident).
 resident_close	process-state	Closes this thread's resident scope.
 resident_stats	process-state	Answers this thread's resident scope's counters.
-parallel_classical.device_plan_log	process-state	The placement record of the multi-GPU functions since the last call, then cleared.
+device_plan_log	process-state	The placement record of the multi-device fits and calls since the last call, then cleared (lane w520-d2: was parallel_classical.device_plan_log).
 linalg_fast.matmul_bf16	fast-only	A fast-only BF16 GEMM, no identity claim (modes fast).
 linalg_fast.to_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
 linalg_fast.from_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).

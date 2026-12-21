@@ -4,14 +4,13 @@
 \title{Lasso with the penalty chosen by cross-validation along a regularization path}
 \description{Lasso with the penalty chosen by cross-validation along a regularization path. The estimator LassoCV of the mojolearn core.}
 \usage{
-lasso_cv(..., eps = 0.001, n_alphas = "deprecated", alphas = 100, fit_intercept = TRUE,
-    precompute = "auto", max_iter = 1000, tol = 0.0001, copy_X = TRUE, cv = NULL,
-    verbose = FALSE, n_jobs = NULL, positive = FALSE, random_state = NULL,
-    selection = "cyclic", numeric_mode = NULL, device = NULL)
+lasso_cv(..., eps = 0.001, alphas = 100, fit_intercept = TRUE, precompute = "auto",
+    max_iter = 1000, tol = 0.0001, copy_X = TRUE, cv = NULL, verbose = FALSE,
+    n_jobs = NULL, positive = FALSE, random_state = NULL, selection = "cyclic",
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{eps}{The length of the path: alpha_min / alpha_max (default 0.001).}
-\item{n_alphas}{The number of alphas on the path when `alphas` is None (deprecated) (default "deprecated").}
 \item{alphas}{The number of alphas on the path, or the alphas themselves (default 100).}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{precompute}{Accepted for scikit-learn compatibility; ignored (default "auto").}

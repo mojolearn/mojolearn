@@ -36,7 +36,9 @@ from core.native_archive_reader import (
     ARCHIVE_SVM_AT_LABELS, ARCHIVE_SVM_AT_PAIRS, ARCHIVE_SVM_AT_BIAS, ARCHIVE_SVM_AT_LAYOUT, ARCHIVE_SVM_N_SV,
     ARCHIVE_SVM_TOTAL, ARCHIVE_SVM_K, archive_f32,
 )
+from core.native_archive_reader import archive_has, archive_member  # w520-s2: the optional fit words
 from core.native_archive_writer import native_archive_svc_members, native_archive_svr_members
+from core.native_archive_writer import archive_add_named  # w520-s2: the optional fit words, in name order
 from core.native_archive_write import NativeArchiveMember, archive_string, archive_owned, archive_uint
 from core.host_archive_impl import host_archive_svc_gather
 from core.member_abi import (
@@ -228,6 +230,7 @@ def archive_save_svc(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     if _poly(kernel):
         coef0.append(archive_word(record, 3))
     _ = k
+    _fit_words_members(admitted, plan, state, est, True)
     return native_archive_svc_members(admitted^, est, archive_is_fast(plan), labels, hyper, meta, coef0, break_ties)
 
 
@@ -261,7 +264,40 @@ def archive_save_svr(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     if _poly(kernel):
         kernel_params.append(archive_word(record, 2))
         kernel_params.append(archive_word(record, 3))
+    _fit_words_members(admitted, plan, state, est, False)
     return native_archive_svr_members(admitted^, est, archive_is_fast(plan), hyper, meta, kernel_params)
+
+
+# w520-s2: shape_fit_ and SVC's class_weight_ (svm/kernel_svm_member.mojo KSVM_BLOCK_SHAPE_FIT / _CLASS_WEIGHT, by name)
+# as two OPTIONAL members of the file ("shape_fit" <i8 [2], "class_weight" <f8 [classes]), placed in name order; a
+# state that holds none (loaded from a file without them) writes none, and a file without them loads as before.
+comptime _KSVM_SHAPE_FIT = MEMBER_BLOCK_FAMILY + 8
+comptime _KSVM_CLASS_WEIGHT = MEMBER_BLOCK_FAMILY + 9
+
+
+def _fit_words_members(mut admitted: List[NativeArchiveMember], plan: MemberPlan, state: Int, est: String,
+                       classifier: Bool):
+    """The optional members of the fit's words; once per save, a refused export (none held) writes nothing."""
+    try:
+        var shape = archive_block(plan, state, _KSVM_SHAPE_FIT, est)
+        archive_add_named(admitted, archive_view_member(String("shape_fit"), shape, [2]))
+        if classifier:
+            var weights = archive_block(plan, state, _KSVM_CLASS_WEIGHT, est)
+            archive_add_named(admitted, archive_view_member(String("class_weight"), weights,
+                                                            [weights.rows * weights.cols]))
+    except:
+        pass
+
+
+def _fit_words_after(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]) raises:
+    """A file's optional shape_fit / class_weight members as blocks imported after the completion (ArchiveLoad.after),
+    so the loaded state answers shape_fit_ and class_weight_ as the fitted one did. Once per load."""
+    if archive_has(members, "shape_fit"):
+        var at = archive_member(members, "shape_fit")
+        load.after.append(archive_block_of(_KSVM_SHAPE_FIT, members[at], 1, 2))
+    if archive_has(members, "class_weight"):
+        var at = archive_member(members, "class_weight")
+        load.after.append(archive_block_of(_KSVM_CLASS_WEIGHT, members[at], 1, members[at].layout.count))
 
 
 # ---- LOAD ----
@@ -370,6 +406,7 @@ def archive_load_svm(members: List[NativeArchiveDecoded], index: Int, classifier
         load.fitted_shape(nf, 1, load.labels_count)
     else:
         load.fitted_shape(nf, 1, 0)
+    _fit_words_after(load, members)  # w520-s2: shape_fit_ / class_weight_ when the file holds them
     return load^
 
 

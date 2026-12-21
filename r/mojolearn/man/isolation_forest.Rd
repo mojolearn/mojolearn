@@ -7,7 +7,7 @@
 isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL,
     max_features = 1.0, bootstrap = FALSE, contamination = "auto", random_state = NULL,
     warm_start = FALSE, n_jobs = NULL, verbose = FALSE, output_type = NULL,
-    numeric_mode = NULL, device = NULL)
+    numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{n_estimators}{Number of trees; at least 1 (default 100).}
@@ -23,6 +23,7 @@ isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL
 \item{output_type}{Only None is accepted (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and scores. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

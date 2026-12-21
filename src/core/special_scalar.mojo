@@ -5,7 +5,7 @@
 #
 # Three families computed these scalars, each with its own body: the decomposition family (x_decomp/cells.mojo
 # lgamma / digamma: LDA's E-step, the chi-square prefactor), the preprocessing family (x_prep/stats.mojo lgammaf:
-# the incomplete beta of the test statistics; x_prep/mutual_info.mojo digammaf: the KSG estimators) and the tape
+# the incomplete beta of the test statistics; x_prep/mutual_info.mojo and dmi: the KSG estimators) and the tape
 # (autograd/special_fn.mojo, lane scvi-1: the count likelihoods and their gradients). They now call the bodies
 # below; the orchestrator's decision (briefs-20261129/scvi-2.md item 5): every family is rebuilt in this release.
 #
@@ -239,10 +239,13 @@ def special_trigamma(x_in: Float32) -> Float32:
 
 
 # ---------------------------------------------------------------- the float32 incomplete beta (lane w530-t1)
-# THE ONE FLOAT32 I_x(a, b): the public `special.betainc` on float32 arrays and the float32 callers that evaluate it per
-# element (mcrisk/copula.mojo's Student CDF, once per sample and dimension, and many times in its quantile's
-# bisection), where the float64 body (core/tails_d64.mojo `d_betainc_pub`, the one body of the tails) would cost a binary64 continued fraction per
-# element (soft binary64 on Apple, the slow double unit of the measurement GPUs). Numerical Recipes 3rd ed. 6.4:
+# THE ONE FLOAT32 I_x(a, b), an INTERNAL per-element kernel only: mcrisk/copula.mojo's Student CDF (once per sample and
+# dimension, and many times in its quantile's bisection). No public function reaches it: a public `special.*` /
+# `stats.*` function given float32 computes in float64 on core/tails_d64.mojo's one body (`d_betainc_pub`) and rounds
+# once (SciPy's accuracy). It is kept for its cost (a measured-cost exception, AGENTS.md "One body per operation"):
+# the float64 body would cost a binary64 continued fraction per element (soft binary64 on Apple, the slow double
+# unit of the measurement GPUs); the A/B that decides whether it stays is `-D MOJOLEARN_MCRISK_FAST_T_ONE_BODY`
+# (docs/apple-fast/EXPERIMENTS.md; the loser's code goes with its tombstone). Numerical Recipes 3rd ed. 6.4:
 # the front factor x^a (1 - x)^b / B(a, b) from this file's log-gamma, then `betacf`'s continued fraction (modified
 # Lentz, stopped at relative step 3e-7 or 300 terms) on the side of the mean that converges, the symmetry
 # I_x(a, b) = 1 - I_{1-x}(b, a) on the other. It was x_prep/stats.mojo's `betainc` (deleted with its family's float32

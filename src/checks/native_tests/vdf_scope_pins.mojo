@@ -175,8 +175,8 @@ def _device_case(which: Int) raises:
                 var ctx = process_ctx[SOLVER_DEVCTX_SLOT]()
                 var ca = List[Float32](length=FD, fill=0.0)
                 var cb = List[Float32](length=FD, fill=0.0)
-                var ia = List[Float32](length=1, fill=0.0)
-                var ib = List[Float32](length=1, fill=0.0)
+                var ia = List[Float32](length=2, fill=0.0)  # intercept, dual_gap_ (lane w520-s1a)
+                var ib = List[Float32](length=2, fill=0.0)
                 var na = cd_fit_host(ctx, _P(unsafe_from_address=fold_x_word(sx)), _P(unsafe_from_address=fold_x_word(sy)),
                     _p(ca), _p(ia), n, FD, True, 200, Float32(0.05), Float32(0.5), Float32(1e-4), False, True,
                     _P(unsafe_from_address=fold_x_word(sw)), True)

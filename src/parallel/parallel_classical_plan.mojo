@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The pure arithmetic of the multi-GPU classical drivers (lane P1a MULTI-GPU-CLASSICAL, 2026-12-07): the devices a
 call names, admitted from the int list's words (lane p1b2: the row-block plan of transform_rbf_sampler is core/parallel_drive.mojo's `par_shards` now; `pc_rbf_block_plan` removed).
-core/parallel_classical_fn_entry.mojo calls these; checks/native_tests/parallel_classical_check.mojo checks them
+parallel/parallel_devices_entry.mojo and resample/fn_entry.mojo call these (the estimators' and resample's `devices`, lane w520-d2); checks/native_tests/parallel_classical_check.mojo checks them
 against the Python drivers' own rules (bindings/parallel_shard_common_door.mojo `shard_ranges` / `shard_bounds`, the
 pool's placement r mod k; core/parallel_plan_run.mojo `plan_indices_admit`). Python-free, no state, no member: a
 native check compiles this file alone.

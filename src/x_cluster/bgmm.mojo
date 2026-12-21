@@ -161,6 +161,8 @@ struct BgmmFit(Copyable, Movable):
     var lower_bound: Float64
     var n_iter: Int
     var converged: Bool
+    # w520-s2-audit: scikit-learn's lower_bounds_, the best init's bound of each iteration (n_iter values)
+    var lower_bounds: List[Float64]
 
 
 def _put(mut h: List[Float32], t: Int, v: Float64):
@@ -307,6 +309,9 @@ def bgmm_fit[O: ClusterOps](
     # the EM loop's committed workspace and its freeze pair (stop, iteration)
     var wsnap = ops.zeros(2 * L.total)
     var frz = ops.zeros(2)
+    # w520-s2-audit (scikit-learn's lower_bounds_): each iteration's bound as a (hi, lo) pair, written by ST_FREEZE
+    var lbs = ops.zeros(2 * max(max_iter, 1))
+    var best_bounds = List[Float64]()
     var check_every = ops.loop_check_every(n, kc, d)
     if not (has_m and has_c):
         # the default priors: X's mean and np.cov(X.T), the moments of one
@@ -400,7 +405,7 @@ def bgmm_fit[O: ClusterOps](
                     ops.fold_into(lpn, -1, -1, n, FM_VAL, es)
                 ops.bgmm_step(ST_D, kc, d, cfg, 0, ws, es, -1, -1)
                 ops.bgmm_step(ST_COMMIT, kc, d, cfg, 0, ws, wsnap, frz, -1)
-                ops.bgmm_step(ST_FREEZE, kc, d, cfg, it, ws, frz, -1, -1)
+                ops.bgmm_step(ST_FREEZE, kc, d, cfg, it, ws, frz, lbs, -1)
                 it += 1
             # the one wait per chunk: the freeze pair
             var fz_chunk = ops.get(frz, 2)
@@ -419,6 +424,12 @@ def bgmm_fit[O: ClusterOps](
             best_iter = n_iter
             converged_best = converged
             ops.bgmm_step(ST_KEEP, kc, d, cfg, 0, wsnap, wb, -1, -1)
+            # w520-s2-audit: the best init's bounds, read once when it becomes the best (2 * n_iter words)
+            best_bounds = List[Float64](capacity=n_iter)
+            if n_iter > 0:
+                var hb_lbs = ops.get(lbs, 2 * n_iter)
+                for t in range(n_iter):  # small-loop(the iterations run, once per best init)
+                    best_bounds.append(_ff64(hb_lbs, t))
     # the best init: its weights, then the final E-step on its parameters
     ops.bgmm_step(ST_W, kc, d, cfg, 0, wb, -1, -1, -1)
     ops.bgmm_step(ST_F, kc, d, cfg, 0, wb, ms, ps, cs)
@@ -429,7 +440,7 @@ def bgmm_fit[O: ClusterOps](
     var hb = List[Float32]()
     ops.get_if(ls, n, wb, 2 * L.total, labels, hb)
     best = _state_of(hb, kc, d, pr.variational)
-    return BgmmFit(max_lb, best_iter, converged_best)
+    return BgmmFit(max_lb, best_iter, converged_best, best_bounds^)
 
 
 def bgmm_score[O: ClusterOps](

@@ -51,7 +51,8 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from x_prep.common import FP, IP, p, ld, st, key
 from x_prep.prims import add, sub, div, sqrtf, zero_to_one
-from x_prep.mutual_info import MAX_K, digammaf, _sec, _dsec, _less, _within, mi_cc_unit, mi_cd_unit
+from x_prep.mutual_info import MAX_K, _sec, _dsec, _less, _within, mi_cc_unit, mi_cd_unit
+from core.special_scalar import special_digamma_pos  # lane w530-t1a: the one float32 digamma (digammaf deleted)
 from x_prep.dmi import (
     WP, UP, MTILE, MTG, PAD64, BIG, mi_big_n, _blocks, _fin, _fx, _dist, _kx, _take, _take_run, _run_hi, _run_lo,
     _count_run, _count_within_ties, _load_kernel, _tile_kernel, _global_kernel, _prep_kernel, _M_FLAG, _M_NA,
@@ -513,7 +514,7 @@ def _cc_point_kernel[TIES: Bool, RANK: Bool](f: FP, u: UP, pl: WP, q: IP, big_n:
     else:
         nx = _count_at(u, AX, ASX, n, pos, xi, sxi, rp, rs)
         ny = _count_at(u, YSX, YSS, n, ypos, yi, syi, rp, rs)
-    st(f, p(q, 5) + tu, add(digammaf(Float32(nx)), digammaf(Float32(ny))))
+    st(f, p(q, 5) + tu, add(special_digamma_pos(Float32(nx)), special_digamma_pos(Float32(ny))))
 
 
 def mi_cc_device[TIES: Bool, RANK: Bool](ctx: DeviceContext, mut df: DeviceBuffer[DType.float32],
@@ -669,7 +670,8 @@ def _cd_point_rank_kernel(f: FP, u: UP, pl: WP, q: IP, big_n: Int32, total: Int3
     var rs = bs[kl - 1]
     var na = Int(u[meta + _M_NA])
     var mall = _count_within_ties(u, U + 3 * n, U + 4 * n, na, xi, si, rp, rs)
-    st(f, out, sub(sub(digammaf(Float32(kl)), digammaf(Float32(cnt))), digammaf(Float32(mall))))
+    st(f, out, sub(sub(special_digamma_pos(Float32(kl)), special_digamma_pos(Float32(cnt))),
+                   special_digamma_pos(Float32(mall))))
 
 
 def mi_cd_device_rank(ctx: DeviceContext, mut df: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.uint64],

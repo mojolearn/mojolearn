@@ -91,7 +91,8 @@ def test_a_malformed_item_is_a_problem_and_is_left_out():
         (_owner(digests=[]), "nonempty list"),
         (_owner(digests=[{"lane": "identity.o.again", "call": {"method": "predict", "input": "x"}}]), "duplicate"),
         (_owner(digests=[{"lane": "identity.o.nocall"}]), "gives its one call"),
-        (_owner(calls=[{"method": "fit"}]), "plain fit"),
+        # (lane w520-d2a: an owner with calls takes items that name one of its calls, "digest_call", never a "call")
+        (_owner(calls=[{"method": "fit"}]), "digest_call"),
         (_owner(fit_output={"method": "fit_transform"}), "plain fit"),
         (_owner(expect_refusal="ValueError: no"), "plain fit"),
     ]
@@ -189,7 +190,10 @@ def test_every_rider_refusal():
     _refused([_est("r", SCORE, fit_of="r")], "names no other lane")
     _refused([_est("o", PREDICT), _est("r", SCORE, fit_of="o"), _est("s", SCORE, fit_of="r")], "names a rider")
     _refused([_fn("o", None), _est("r", SCORE, fit_of="o")], "other kind")
-    for word, value in (("calls", [{"method": "fit"}]), ("fit_output", {"method": "fit_transform"}),
+    # (lane w520-d2a: a plain owner's rider with calls is refused; a multi-call owner is
+    # test_a_multi_call_owner_carries_the_fit_digest_as_its_rider's)
+    _refused([_est("o", PREDICT), _est("r", SCORE, fit_of="o", calls=[{"method": "fit"}])], "calls")
+    for word, value in (("fit_output", {"method": "fit_transform"}),
                         ("resident", True), ("expect_refusal", "ValueError: no"), ("params", ["alpha"])):
         _refused([_est("o", PREDICT, **{word: value}), _est("r", SCORE, fit_of="o", **{word: value})], word)
     _refused([_est("o", PREDICT), _est("r", SCORE, fit_of="o", same_as="o")], "same_as")
@@ -206,6 +210,61 @@ def test_every_rider_refusal():
     _refused([_fn("f", None), _fn("f.x", "make:0", fit_of="f", expect=[{"name": "s"}])], "states no expectation")
     _refused([_fn("f", None), _fn("f.x", "make:0", fit_of="f", values=[{"key": "n", "kind": "int"}])],
              "differ from its owner's")
+
+
+# ---- lane w520-d2a: a MULTI-CALL owner (sized or generated arrays in its calls) carries riders too
+
+X64 = {"key": "X", "dtype": "F32", "shape": [64, 4], "gen": "hash"}
+Y64 = {"key": "y", "dtype": "I64", "shape": [64], "gen": "mod", "k": 2}
+
+
+def _calls(digested):
+    """SVC's fit on generated arrays, then decision_function on the same rows; `digested` the index marked."""
+    calls = [{"method": "fit", "arrays": [X64, Y64]}, {"method": "decision_function", "arrays": [X64]}]
+    calls[digested] = dict(calls[digested], digest=True)
+    return calls
+
+
+def test_a_multi_call_owner_carries_the_fit_digest_as_its_riders():
+    # the generator: the item names the owner's call it digests; the rider is the owner's calls with only that call
+    # marked, so selected alone it runs the same calls on the same arrays and digests the fit (the fitted state)
+    owner = {"lane": "distributed.driver_svm_predict", "estimator": "SVC", "profile": "distributed",
+             "construct": {"kernel": "rbf", "devices": [0]}, "fixture": "shared", "fit": False, "calls": _calls(1),
+             "note": "the owner", "digests": [{"lane": "distributed.driver_svm", "digest_call": 0, "note": "the fit"}]}
+    del M._PROBLEMS[:]
+    out, owner_of = M._rider_lanes([(_File, 0, owner)])
+    assert _problems() == [] and owner_of == {"distributed.driver_svm": "distributed.driver_svm_predict"}
+    rider = out[1][2]
+    assert rider["calls"] == _calls(0) and rider["note"] == "the fit" and "digest_call" not in rider
+    assert rider["construct"] == owner["construct"] and rider["profile"] == "distributed" and "digests" not in rider
+    assert out[0][2]["calls"] == _calls(1)                                   # the owner's own marks are untouched
+    for item, words in (({"lane": "r", "digest_call": 2}, "digest_call"), ({"lane": "r", "digest_call": True},
+                                                                              "digest_call"),
+                        ({"lane": "r", "digest_call": 0, "call": PREDICT}, "digest_call"),
+                        ({"lane": "r", "digest_call": 1}, "own digested call")):
+        del M._PROBLEMS[:]
+        out, owner_of = M._rider_lanes([(_File, 0, dict(owner, digests=[item]))])
+        assert any(words in p for p in _problems()), (item, _problems())
+        assert owner_of == {} and len(out) == 1, item
+    # a plain owner's item never names a call index
+    del M._PROBLEMS[:]
+    out, owner_of = M._rider_lanes([(_File, 0, _owner(digests=[{"lane": "r", "digest_call": 0, "call": SCORE}]))])
+    assert any("digest_call" in p for p in _problems()) and owner_of == {}
+    # check_riders: one run for owner and rider, only the digest marks differ
+    T.check_riders([_est("o", None, calls=_calls(1)), _est("r", None, fit_of="o", calls=_calls(0))])
+    _refused([_est("o", None, calls=_calls(1)), _est("r", None, fit_of="o", calls=_calls(1))], "owner's digested")
+    both = _calls(0)
+    both[1] = dict(both[1], digest=True)
+    _refused([_est("o", None, calls=_calls(1)), _est("r", None, fit_of="o", calls=both)], "exactly one call")
+    other = _calls(0)
+    other[0] = dict(other[0], arrays=[dict(X64, shape=[32, 4]), Y64])           # other arrays: another fit
+    _refused([_est("o", None, calls=_calls(1)), _est("r", None, fit_of="o", calls=other)], "calls differ")
+    _refused([_est("o", None, calls=_calls(1)), _est("r", SCORE, fit_of="o", calls=_calls(0))], "carries 'call'")
+    _refused([_est("o", None, calls=_calls(1), peer={"estimator": "Worker"}),
+              _est("r", None, fit_of="o", calls=_calls(0), peer={"estimator": "Worker"})], "peer")
+    moved = _est("r", None, fit_of="o", calls=_calls(0))
+    moved["src"]["construct"] = [{"param": "alpha", "kind": "float", "value": 2.0}]
+    _refused([_est("o", None, calls=_calls(1)), moved], "differ from its owner's")
 
 
 # ---- gen_verify_table `cpu_rerun_lines`, packed and read back

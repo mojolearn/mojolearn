@@ -82,9 +82,9 @@
    ]},
 
   {"name": "method_outputs_radius_estimators_return_distance",
-   "fixture": "RadiusNeighbors(radius=0.5), RadiusNeighborsClassifier(radius=0.5) and RadiusNeighborsRegressor(radius=0.5) fitted on X: radius_neighbors(queries) with the distances, and with return_distance=False the indptr / indices alone",
+   "fixture": "NearestNeighbors(radius=0.5), RadiusNeighborsClassifier(radius=0.5) and RadiusNeighborsRegressor(radius=0.5) fitted on X: radius_neighbors(queries) with the distances, and with return_distance=False the indptr / indices alone",
    "calls": [
-     {"make": {"estimator": "RadiusNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 0.5}]}, "as": "$rn"},
+     {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 0.5}]}, "as": "$rn"},
      {"method": "fit", "on": "$rn", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},
      {"method": "radius_neighbors", "on": "$rn", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 7.25]}],
       "expect": [{"of": "indptr", "values": [0, 1, 2]}, {"of": "indices", "values": [1, 3]}, {"of": "distances", "values": [0.0, 0.25], "tolerance": 1e-6}]},
@@ -107,7 +107,7 @@
    ]},
 
   {"name": "method_outputs_parallel_return_distance",
-   "fixture": "ParallelQueries(NearestNeighbors(n_neighbors=2), devices (0,), rows_per_shard 1).query(method='kneighbors') and ParallelQueries(RadiusNeighbors(radius=0.5)).query(method='radius_neighbors'); ReferenceShardedNeighbors(KNeighborsClassifier(n_neighbors=2, algorithm='brute'), devices (0,), reference_rows_per_shard 2).kneighbors: each with the distances, and with return_distance=False the indices alone, the distances absent and marked absent by the core",
+   "fixture": "ParallelQueries(NearestNeighbors(n_neighbors=2), devices (0,), rows_per_shard 1).query(method='kneighbors') and ParallelQueries(NearestNeighbors(radius=0.5)).query(method='radius_neighbors'); ReferenceShardedNeighbors(KNeighborsClassifier(n_neighbors=2, algorithm='brute'), devices (0,), reference_rows_per_shard 2).kneighbors: each with the distances, and with return_distance=False the indices alone, the distances absent and marked absent by the core",
    "calls": [
      {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}]}, "as": "$nn"},
      {"method": "fit", "on": "$nn", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},
@@ -116,7 +116,7 @@
       "expect": [{"of": "indices", "values": [1, 0, 3, 4]}, {"of": "distances", "values": [0.0, 1.0, 0.25, 0.75], "tolerance": 1e-6}]},
      {"method": "query", "on": "$h", "values": [{"key": "method", "kind": "str", "text": "kneighbors"}, {"key": "return_distance", "kind": "bool", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 7.25]}],
       "expect": [{"of": "indices", "values": [1, 0, 3, 4]}, {"of": "distances", "absent": true}]},
-     {"make": {"estimator": "RadiusNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 0.5}]}, "as": "$rn"},
+     {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 0.5}]}, "as": "$rn"},
      {"method": "fit", "on": "$rn", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},
      {"make": {"estimator": "ParallelQueries", "construct": [{"param": "estimator", "ref": "$rn"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "rows_per_shard", "kind": "int", "value": 1}]}, "as": "$hr"},
      {"method": "query", "on": "$hr", "values": [{"key": "method", "kind": "str", "text": "radius_neighbors"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 7.25]}],

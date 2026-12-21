@@ -101,6 +101,8 @@ from core.member_meta_archive import meta_fitted_meta_clone  # nested-meta AUDIT
 from core.member_meta_archive import MetaForeignNested, meta_foreign_fitted_handle
 from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT
 from core.member_schema_cache import schema_estimator_ref
+from core.member_schema import schema_find  # w520-s2-audit: OneVsRestClassifier.label_binarizer_
+from core.member_abi import MEMBER_OP_FIT, MEMBER_FIT_OPTIONS  # w520-s2-audit: label_binarizer_'s fit
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
@@ -386,6 +388,58 @@ def _member_keys(record: MemberSchemaRecord, view: MetaStateView, n: Int, u: Int
 # ------------------------------------------------------------ THE ATTRIBUTES
 
 
+def _ovr_label_binarizer(record: MemberSchemaRecord, view: MetaStateView, mut family: Int) raises -> Int:
+    """OneVsRestClassifier.label_binarizer_ (w520-s2-audit, the orchestrator's decision; scikit-learn's
+    `LabelBinarizer(sparse_output=True).fit(y)` of OneVsRestClassifier.fit): a NEW fitted LabelBinarizer state built
+    from the meta-estimator's classes. Made by name with its defaults (neg_label 0, pos_label 1; sparse_output False,
+    the dense form this library's LabelBinarizer has), fitted on the K class codes with the class count (its C form,
+    x_prep/prep_member.mojo `_fit_label_c`: y_type_ 'binary' for two classes, else 'multiclass'), the
+    OneVsRestClassifier's labels kept as its classes_ (`_own_labels`; class codes when the fit was given codes).
+    `family` receives its family. The caller owns the handle; on a refusal nothing is minted. Once per read: K codes,
+    one fit of a K-row label vector, one mint."""
+    var index = schema_find(String("LabelBinarizer"))
+    if index < 0:
+        raise Error("AttributeError: '" + record.name + "' object has no attribute 'label_binarizer_'")
+    var k = view.classes
+    if k < 1:
+        raise Error("AttributeError: '" + record.name + "' object has no attribute 'label_binarizer_'")
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var made = member_host_new_named(index, keys, values)
+    var handle = 0
+    try:
+        var codes = List[Int32](capacity=k)
+        for c in range(k):  # small-loop(the classes, once per read)
+            codes.append(Int32(c))
+        var words: List[Float64] = [0.0, 1.0]  # [neg_label, pos_label], the defaults it was made with
+        var fit = MemberCall(made.plan.route, made.state)
+        fit.y = MemberMatrix(Int(codes.unsafe_ptr()), k, 1, MEMBER_I32)
+        fit.classes = k
+        fit.params = Int(words.unsafe_ptr())
+        fit.param_count = len(words)
+        fit.flags = MEMBER_FIT_OPTIONS
+        _ = member_call(made.plan.member, MEMBER_OP_FIT, fit)
+        _ = len(codes) + len(words)  # read by the fit through the addresses above
+        var labels = _own_labels(record, 0, List[Int32](), k)
+        if len(labels) > 0:
+            if labels[0].dtype == MEMBER_LABELS_TEXT:
+                made.record.y_dtype = record.y_dtype  # the TEXT labels' form, as `meta_fitted_clone_shaped` keeps it
+            made.record.keep_labels(labels[0].copy())
+        made.record.fitted = True
+        family = made.plan.family
+        var kept = MemberSchemaRecord()
+        swap(kept, made.record)
+        handle = member_state_mint(made.plan.copy(), made.state, kept^)
+    except error:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass  # best effort: the first refusal is raised
+        raise error^
+    return handle
+
+
 def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[ResultArray]:
     """The handle-valued attribute `name` of the fitted META state `entry` (module note) as RESULT arrays; refused in
     Python's AttributeError words for an attribute the class does not have (core/meta_admit_named.mojo
@@ -438,6 +492,12 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             return _handles_result(String("calibrated_classifiers_"), handles, families)
         if name == "classes_" and kind == META_MULTI_CLASSIFIER:
             return _multi_classes(record, view)
+        if name == "label_binarizer_" and kind == META_OVR:
+            # w520-s2-audit: a NEW fitted LabelBinarizer built from the classes (`_ovr_label_binarizer`)
+            var lb_family = -1
+            handles.append(_ovr_label_binarizer(record, view, lb_family))
+            families.append(lb_family)
+            return _handles_result(String("label_binarizer_"), handles, families)
         if name == "estimator_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR):
             handles.append(_clone_unit(record, view, 0, foreign))
             families.append(view.plans[0].family)

@@ -125,6 +125,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
+from checks.numerics import identical_pow64  # w520-s2: the bandwidth rules' power, the same bits on every host
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -140,6 +141,9 @@ comptime _BLOCK_WEIGHTS = MEMBER_BLOCK_FAMILY + 5
 # P3-M-MIX; no export block takes it). Its option words (MEMBER_FIT_OPTIONS): [0] n_samples, [1] random_state (-1:
 # None).
 comptime KDE_SAMPLE = MEMBER_BLOCK_FAMILY + 6
+#: w520-s2: KernelDensity's `bandwidth_` (by name only, not in the index walk): float64 1 x 1, the bandwidth the fit
+#: used (the given float, or scikit-learn's 'scott' / 'silverman' rule of the fitted rows and features).
+comptime _BLOCK_BANDWIDTH = MEMBER_BLOCK_FAMILY + 7
 # scikit-learn's KernelDensity.sample draws from the 'gaussian' and 'tophat' kernels only and raises a bare
 # NotImplementedError for the others (sklearn/neighbors/_kde.py `sample`); its words, with the reason named.
 comptime KDE_SAMPLE_TEXT = ("NotImplementedError: KernelDensity.sample draws from the 'gaussian' and 'tophat' kernels "
@@ -159,6 +163,11 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
     # rows and weights (borrowed addresses after a fit, else the state's own
     # copies below; 0: none) and their counts.
     var bandwidth: Float64
+    # w520-s2: scikit-learn's bandwidth rule (0 a given float, 1 'scott', 2 'silverman': NEW word [1] -1 / -2),
+    # resolved into `bandwidth` at every fit and import from the rows and features (`_kde_bandwidth_resolve`); the
+    # value `bandwidth_` reads (`_BLOCK_BANDWIDTH`), one word
+    var bandwidth_rule: Int
+    var bandwidth_word: List[Float64]
     var kernel: String
     var kde_metric: String
     var train: Int
@@ -186,6 +195,8 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
     def __init__(out self):
         self.kind = -1
         self.bandwidth = 0.0
+        self.bandwidth_rule = 0
+        self.bandwidth_word = List[Float64](length=1, fill=0.0)
         self.kernel = String("")
         self.kde_metric = String("")
         self.train = 0
@@ -229,7 +240,8 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
 # refusals; FREE's cleared lists are freed after the unlock; THE FIRST-QUERY RACE takes the same word through
 # `lock_word()`). V3: the store became MemberStoreTable[DensityMemberSlot] (generation / live moved from the slot to
 # the store's cell); name and version moved together.
-comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV3", 3, "DBSCAN", _CHUNK, _INDEX_SPAN]
+# V4 (w520-s2): the slot's `bandwidth_rule` and `bandwidth_word` (KernelDensity's 'scott' / 'silverman', bandwidth_).
+comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV4", 4, "DBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[DensityMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -242,6 +254,10 @@ def _mint(words: _Words, count: Int) raises -> Int:
     state.kind = Int(words[0])
     if state.kind == _KIND_KDE:
         state.bandwidth = words[1]
+        if words[1] < 0.0:
+            # w520-s2: 'scott' (-1) or 'silverman' (-2), resolved at fit (`_kde_bandwidth_resolve`)
+            state.bandwidth_rule = Int(-words[1])
+            state.bandwidth = 0.0
         if words[2] < 0.0 or words[3] < 0.0:
             var kernel_bytes = Int(words[4])
             var metric_at = 6 + member_words_byte_slots(kernel_bytes)
@@ -485,6 +501,20 @@ def _predict_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
 
 
 # ---------------------------------------------------------------- KernelDensity
+def _kde_bandwidth_resolve(slot: _Slot):
+    """w520-s2 (scikit-learn 1.9.1 sklearn/neighbors/_kde.py `fit`): the bandwidth of a rule, from the fitted rows n
+    and features d: 'scott' n ** (-1 / (d + 4)), 'silverman' (n * (d + 2) / 4) ** (-1 / (d + 4)) (the rows count
+    whatever the sample weights, as scikit-learn's); a given float is kept. The power is the core's portable one
+    (`identical_pow64`), so every column computes the same bits. Once per fit or import; `bandwidth_word` is what
+    `bandwidth_` reads."""
+    if slot[].bandwidth_rule != 0:
+        var n = Float64(slot[].rows)
+        var d = Float64(slot[].features)
+        var base = n if slot[].bandwidth_rule == 1 else n * (d + 2.0) / 4.0
+        slot[].bandwidth = identical_pow64(base, -1.0 / (d + 4.0))
+    slot[].bandwidth_word[0] = slot[].bandwidth
+
+
 def _kde_fit(slot: _Slot, call: _Call) raises:
     """`KernelDensity.fit`: the weights checks, then the training set is the
     borrowed view (no copy). Under a row index: `_kde_fit_indexed`."""
@@ -517,6 +547,7 @@ def _kde_fit(slot: _Slot, call: _Call) raises:
     slot[].features = d
     var scalars: List[Float64] = [Float64(rows), Float64(d)]
     slot[].scalars = scalars^
+    _kde_bandwidth_resolve(slot)
     slot[].fitted = True
 
 
@@ -607,6 +638,7 @@ def _kde_fit_indexed(slot: _Slot, call: _Call) raises:
     slot[].features = d
     var scalars: List[Float64] = [Float64(rows), Float64(d)]
     slot[].scalars = scalars^
+    _kde_bandwidth_resolve(slot)
     slot[].fitted = True
     if not _kde_store_ok(slot, call):
         return
@@ -787,6 +819,8 @@ def _kde_export(slot: _Slot, call: _Call) raises:
             slot[].rows if slot[].weights != 0 else 0)
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
+    elif block == _BLOCK_BANDWIDTH and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        call[].dst = MemberMatrix(Int(slot[].bandwidth_word.unsafe_ptr()), 1, 1, MEMBER_F64)  # w520-s2: bandwidth_
     else:
         raise Error("member ABI: a KernelDensity member has no fitted block " + String(block))
     call[].block = block
@@ -826,6 +860,7 @@ def _kde_import(slot: _Slot, call: _Call) raises:
     if (slot[].train == 0 or slot[].rows <= 0 or slot[].features <= 0 or len(slot[].scalars) != 2
             or (slot[].weights != 0 and len(slot[].weights_owned) != slot[].rows)):
         raise Error("member ABI: a fitted KernelDensity state needs its training rows and scalars blocks")
+    _kde_bandwidth_resolve(slot)
     slot[].fitted = True
 
 

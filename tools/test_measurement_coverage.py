@@ -62,7 +62,10 @@ def test_gate_smoke_selects_the_whole_board_plan():
 
 def test_every_public_metric_has_a_lane_with_concrete_parameters():
     rows, names = MC.inventory(MC.REPO)
-    public = {n.rsplit(".", 1)[-1] for n in rows if n.startswith("mojolearn.metrics.")}
+    # (2026-12-21: make_scorer / get_scorer / get_scorer_names live in `metrics` now, as in scikit-learn; they return
+    # scorer objects or names and are not metrics to time: their n/a rows are in MC.API_NOT_MEASURED)
+    public = {n.rsplit(".", 1)[-1] for n in rows if n.startswith("mojolearn.metrics.")} \
+        - {"make_scorer", "get_scorer", "get_scorer_names"}
     lanes = {m[0] for m in M.METRICS}
     assert public <= lanes, sorted(public - lanes)
     for name, kind, params, sk, binding in M.METRICS:

@@ -32,8 +32,8 @@ from model_selection.member_route_rows_split import split_route_serves, split_ro
 from conformal.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
 from parallel.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
 from training.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
-from parallel.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route
-from parallel.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route
+# lane w520-d2: the estimator's devices and the placement record (was the p1a / p1b rows of the parallel_* functions)
+from parallel.function_rows_devices import fn_devices_route_serves, fn_devices_route
 from training.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route
 # lane untangle2-meta (O6): the conformal and resample function tables (F6a without its causal table, now the stats
 # unit's causal/function_rows_f6c.mojo)
@@ -218,10 +218,8 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 def _function_route(table_at: Int, route_at: Int) raises:
     var table = split_table_at(table_at)
-    if fn_p1a_route_serves(table[]):
-        split_put_function_route(route_at, fn_p1a_route(table[]))
-    elif fn_p1b_route_serves(table[]):
-        split_put_function_route(route_at, fn_p1b_route(table[]))
+    if fn_devices_route_serves(table[]):
+        split_put_function_route(route_at, fn_devices_route(table[]))
     elif fn_p1c_route_serves(table[]):
         split_put_function_route(route_at, fn_p1c_route(table[]))
     elif fn_f6a_route_serves(table[]):

@@ -97,7 +97,7 @@ def knn_refuse_algorithm(algorithm_repr: String) raises:
                 + "on exactly the workloads it claims to help. If what you "
                 + "want is an index instead of a full scan, that is 'rbc': "
                 + "it is EXACT, not approximate, it has no per-query stack, "
-                + "and it is the same structure RadiusNeighbors uses.")
+                + "and it is the same structure NearestNeighbors.radius_neighbors uses.")
 
 
 # ------------------------------------------------------------------ metric

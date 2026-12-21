@@ -2,7 +2,7 @@ diff --git a/core/special_d64.mojo b/core/special_d64.mojo
 index 3025e6f610..07026335b9 100644
 --- a/core/special_d64.mojo
 +++ b/core/special_d64.mojo
-@@ -474,7 +474,7 @@ def _psi_pos(x_in: D64) -> D64:
+@@ -485,7 +485,7 @@ def _psi_pos(x_in: D64) -> D64:
      t = dsub(_PSI_B4, dmul(inv2, t))
      t = dsub(_PSI_B2, dmul(inv2, t))
      t = dmul(inv2, t)

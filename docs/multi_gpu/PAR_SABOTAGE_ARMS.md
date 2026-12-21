@@ -146,8 +146,8 @@ only above rank 0".
 A COOPERATIVE driver hands the whole fit to one worker and splits inside the
 GPU binding, which is what the seventeen defines above reach. A
 NON-cooperative driver's partition and merge are the driver's OWN PYTHON --
-the column ranges of `parallel_preprocessing`, the global tree-ID ranges of
-`parallel_ensemble.fit_forest`, the series ranges of `parallel_classical`, the
+the column ranges of the scalers' `devices` fit (was `parallel_preprocessing`), the global tree-ID ranges of
+the forests' `devices` fit (was `parallel_ensemble.fit_forest`), the series ranges of `ARIMA` and `ExponentialSmoothing` with `devices`, the
 query rows of `parallel_neighbors`. No define reaches that code, so until now
 the only negative control those lanes had was a HOST ARM, which perturbs the
 shard's arithmetic and the plain call's arithmetic EQUALLY and therefore says
@@ -172,13 +172,13 @@ and hands wave position `j` to worker `j`, so shard `index` runs on rank
 `index % len(devices)`, and that is what the switch tests. At one device every
 shard is rank 0 and the arm is inert.
 
-WHICH DRIVERS CARRY IT. `parallel_ensemble.fit_forest` (global tree-ID
-ranges), `parallel_preprocessing.fit_scaler` and `transform_scaler` (column
-ranges), `parallel_classical.fit_arima`, `fit_exponential_smoothing` and
-`transform_rbf_sampler` (series and row ranges), `parallel_neighbors.ParallelQueries`
+WHICH DRIVERS CARRY IT. the forests' fit with `devices` (global tree-ID
+ranges), the scalers' fit and transform with `devices` (column
+ranges), `ARIMA` and `ExponentialSmoothing` fits and
+`RBFSampler.transform` with `devices` (series and row ranges), `parallel_neighbors.ParallelQueries`
 (query rows) and `parallel_neighbors_reference` (reference rows). NOT YET:
-`parallel_forecasting`'s four prediction drivers, `parallel_ivf`,
-`parallel_gaussian_process`, `parallel_model_selection` and
+the forecasters' predict and forecast with `devices`, `parallel_ivf`,
+`GaussianProcessClassifier` and `cross_val_score` with `devices`, and
 `models.ParallelCausalLM`. Those five are named here rather than left to be
 rediscovered; each cuts its shards in Python the same way and is one
 `driver_read_shift` call from being covered.

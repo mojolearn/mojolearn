@@ -261,8 +261,9 @@ def _t_chol_rows(t: Team, a: FP, ll: Int, s: Int, gg: Int, d: Int, iw: IP, act: 
 
 
 def lars_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
-    """ip: [max_iter, fit_intercept, lasso, positive]; fp: [alpha_min].
-    res: coef d, intercept, n_iter, alpha, n_active, active d.
+    """ip: [max_iter, fit_intercept, lasso, positive, path capacity S (0: no path; lane w520-s1a)]; fp: [alpha_min].
+    res: coef d, intercept, n_iter, alpha, n_active, active d, then with S > 0 the path (scikit-learn's alphas_ and
+    coef_path_): its step count s <= S | S alphas | S x d coefficients (step i's row: the coef at alpha i).
     fw: xm d | G d*d | xty d | prev d | cov d | L d*d | ls d | sgn d | corr d.
     iw: state d (0 inactive, 1 active, 2 degenerate) | active list d."""
     var max_iter = ldi(ip, 0)
@@ -270,6 +271,7 @@ def lars_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw:
     var lasso = ldi(ip, 2) != 0
     var alpha_min = ld(fp, 0)
     var positive = ldi(ip, 3) != 0
+    var cap = ldi(ip, 4)
     var xm = 0
     var gg = d
     var xty = gg + d * d
@@ -302,13 +304,26 @@ def lars_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw:
     # runs the device statements; the lead-only copy of the path that sat here
     # (the host column and a device team of one) is deleted.
     _lars_path_team(t, n, d, max_iter, lasso, positive, alpha_min, fi, ym, fw, iw, res,
-                    xm, gg, xty, prev, cov, ll, ls, sgn, corr, state, act)
+                    xm, gg, xty, prev, cov, ll, ls, sgn, corr, state, act, cap)
+
+
+@always_inline
+def _lars_record(res: FP, d: Int, cap: Int, step: Int, alpha: Float32):
+    """The path's step `step` (the lead's; lane w520-s1a): alpha and the d coefficients at it into the words after the
+    active list. A later write of the same step (a skipped degenerate column, the final interpolation) replaces it.
+    d words per step, beside the step's O(d^2) correlations; nothing when the caller asked for no path (cap 0)."""
+    if step >= cap:
+        return
+    var base = 2 * d + 4
+    st(res, base, i2f(step + 1))
+    st(res, base + 1 + step, alpha)
+    copy(res, base + 1 + cap + step * d, res, 0, d)
 
 
 def _lars_path_team(
     t: Team, n: Int, d: Int, max_iter: Int, lasso: Bool, positive: Bool, alpha_min: Float32, fi: Bool, ym: Float32,
     fw: FP, iw: IP, res: FP, xm: Int, gg: Int, xty: Int, prev: Int, cov: Int, ll: Int, ls: Int, sgn: Int, corr: Int,
-    state: Int, act: Int,
+    state: Int, act: Int, cap: Int,
 ):
     """lars_fit's path, the only one: the whole block on a device, a team of
     one on the host (lane/neural-pass90, 2026-10-01; lane/fix-lars-chol-parallel,
@@ -356,6 +371,9 @@ def _lars_path_team(
                     c_idx = j
                     cbig = a
         alpha = fd(cbig, i2f(n))
+        # the path's step n_iter at this alpha (scikit-learn's alphas[n_iter], coefs[n_iter]); lead-only words
+        if cap > 0 and t.lead():
+            _lars_record(res, d, cap, n_iter, alpha)
         if alpha <= fa(alpha_min, EQ_TOL):
             if fabs(fs(alpha, alpha_min)) > EQ_TOL:
                 if n_iter > 0 and t.lead():
@@ -364,6 +382,9 @@ def _lars_path_team(
                         var pj = ld(fw, prev + j)
                         st(res, j, fmad(ss, fs(ld(res, j), pj), pj))
                 alpha = alpha_min
+                # the last step is the interpolated coefficients at alpha_min (scikit-learn's)
+                if cap > 0 and t.lead():
+                    _lars_record(res, d, cap, n_iter, alpha)
             break
         if n_iter >= max_iter or k >= d:
             break

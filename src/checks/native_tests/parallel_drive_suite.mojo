@@ -5,10 +5,10 @@ bodies against values that follow from their definitions, host column, no state 
 
   par_rebase_offsets   two tree ranges, tables [0, 3, 7] (trees of 3 and 4 nodes) and [0, 5] (one tree of 5): the
                        joined table is [0, 3, 7, 12] (the second range's boundaries shifted by the first's 7 nodes);
-                       the forest join of parallel_ensemble.fit_forest
+                       the forest join of a forest's fit with `devices` (was parallel_ensemble.fit_forest)
   par_gather_cols /    columns 1 .. 2 of the 3 x 4 block 0 .. 11 are [1, 2, 5, 6, 9, 10]; placed back into a zero
   par_place_cols       block at column 1 they give the original columns there and zeros elsewhere; the column join of
-                       parallel_preprocessing.fit_scaler
+                       a scaler's fit with `devices` (was parallel_preprocessing.fit_scaler)
   par_shards           10 units over 3 devices with no width: blocks of ceil(10 / 3) = 4, [0, 4, 4, 8, 8, 10]; 5 units
                        in width 2: [0, 2, 2, 4, 4, 5]; the row blocks of every holder and of transform_scaler,
                        predict_gaussian_process_classifier

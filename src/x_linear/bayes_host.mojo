@@ -53,6 +53,7 @@ from x_linear.bayes import (
     bayes_eig_prep,
     bayes_finish,
     bayes_prep,
+    bayes_score_final,
     bayes_step,
     bayes_yvar,
 )
@@ -245,6 +246,11 @@ def bayes_ridge_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: 
         alpha = t.bcast(alpha, 2)
         if t.bcast_int(stop, 3) == 1:
             break
+    if ld(fp, 7) != Float32(0):
+        # compute_score's final entry (lane w520-s1a): one residual pass of the final coefficients, only when asked
+        var sse_final = _t_sse(t, x, y, n, d, fw, xm, ym, res, 0, sw, fw + 3 * d * d + 5 * d)
+        if t.lead():
+            bayes_score_final(fw, res, d, fp, lam, alpha, sse_final, wsum, iters)
     if t.lead():
         bayes_finish(fw, res, d, fi, ym, alpha, lam, iters)
 

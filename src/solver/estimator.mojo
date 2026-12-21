@@ -112,7 +112,9 @@ def cd_fit_host(
     `x_ptr` is COLUMN-MAJOR `n_rows x n_cols` float32 (see the module
     docstring); `y_ptr` is `n_rows`; `coef_ptr` receives `n_cols` floats;
     `info_ptr[0]` receives the intercept (0.0 when `fit_intercept` is False,
-    which is the literal `cd_fit_traced` returns, not a computed zero).
+    which is the literal `cd_fit_traced` returns, not a computed zero) and
+    `info_ptr[1]` the duality gap of the last check over the rows
+    (scikit-learn's dual_gap_; lane w520-s1a): `info_ptr` holds two words.
 
     THE COEFFICIENT VECTOR IS ZEROED HERE, AND THAT IS A DECISION.
     `cdFit` READS `coef` as its starting point and never zeroes it
@@ -192,6 +194,7 @@ def cd_fit_host(
     var trace = IdentityTrace()
     var n_iter = 0
     var intercept = Float32(0.0)
+    var gap = 0.0  # the last duality gap (cd_fit_traced; lane w520-s1a)
     if has_sample_weight:
         # lane sk-kernels: `sw_ptr` holds n_rows checked weights
         # (`solver/impl/cd_weighted.mojo`); the guards `cd_fit_traced` owns
@@ -214,6 +217,7 @@ def cd_fit_host(
         )
         n_iter = wout[0]
         intercept = wout[1]
+        gap = wout[2]
         _ = sw^
     else:
         var out = cd_fit_traced(
@@ -224,6 +228,7 @@ def cd_fit_host(
         )
         n_iter = out[0]
         intercept = out[1]
+        gap = out[2]
 
     var hc = ctx.enqueue_create_host_buffer[DType.float32](n_cols)
     ctx.synchronize()
@@ -232,6 +237,9 @@ def cd_fit_host(
     for i in range(n_cols):
         coef_ptr.unsafe_store(i, hc.unsafe_ptr().unsafe_load(i))
     info_ptr.unsafe_store(0, intercept)
+    # info[1]: scikit-learn's dual_gap_, the last duality gap over the rows (lane w520-s1a: every caller sends two
+    # info words)
+    info_ptr.unsafe_store(1, Float32(gap / Float64(n_rows)))
 
     # [[mojo-buffer-freed-at-last-use]]: every buffer outlives the queue.
     _ = hc^

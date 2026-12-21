@@ -83,13 +83,15 @@ FAMILIES = [
     ("language_models", "Language models and tokenizers", "Language-model training and inference, checkpoints, tokenizers and corpora.",
      ("tokenizer", "language_model", "lm_corpus", "models"), ("LM_BYTE", "LM_CAUSAL", "LM_TOKENIZER"),
      {"tokenizer", "language_model", "lm_corpus", "models", "LanguageModel"}),
+    # (the estimators' own `devices` parameter, and `devices=` of the resample functions and cross_val_score, are
+    # documented on those names' pages; the deleted parallel_classical, parallel_forecasting,
+    # parallel_gaussian_process, parallel_graph, parallel_model_selection and parallel_preprocessing modules are gone:
+    # docs/TOMBSTONES.md)
     ("multi_gpu", "Multi-GPU and cross-vendor training", "Ordered multi-GPU training, model pools, offloading and partitioned workloads.",
-     ("parallel_classical", "parallel_ensemble", "parallel_forecasting", "parallel_gaussian_process", "parallel_graph",
-      "parallel_ivf", "parallel_model_selection", "parallel_neighbors", "parallel_neighbors_reference",
-      "parallel_preprocessing", "parallel_training", "cross_vendor"), ("PARALLEL", "CROSS_VENDOR"),
-     {"parallel_classical", "parallel_ensemble", "parallel_forecasting", "parallel_gaussian_process",
-      "parallel_graph", "parallel_ivf", "parallel_model_selection", "parallel_neighbors",
-      "parallel_neighbors_reference", "parallel_preprocessing", "DistributedIVFIndex"}),
+     ("parallel_ensemble", "parallel_ivf", "parallel_neighbors", "parallel_neighbors_reference", "parallel_training",
+      "cross_vendor"), ("PARALLEL", "CROSS_VENDOR"),
+     {"parallel_ensemble", "parallel_ivf", "parallel_neighbors", "parallel_neighbors_reference",
+      "DistributedIVFIndex", "device_plan_log"}),
     ("evaluation", "Metrics, model selection and resampling", "Scores, cross-validation, bootstrap and permutation tests.",
      ("metrics", "model_selection", "resample", "calibration", "multiclass", "multioutput"), ("SPLIT",),
      {"metrics", "model_selection", "resample"}),
@@ -159,8 +161,8 @@ FAMILIES = [
      "Discrete Fourier transforms under the numpy.fft names, and real spherical harmonic transforms.",
      ("fft",), ("FFT",), {"fft"}),
     ("special", "Special functions",
-     "The error function, the normal distribution, the gamma and beta families, logistic and entropy terms, I0 and "
-     "sin(pi x) under the scipy.special names, as ufuncs over arrays of any rank.",
+     "The error function, the normal distribution, the gamma family, logistic, logarithm and entropy terms and I0 "
+     "under the scipy.special names, as ufuncs over arrays of any rank.",
      ("special",), (), {"special"}),
     ("image", "Images, volumes and medical imaging",
      "Resize, rescale and zoom images and volumes, spline interpolation, and resampling to a new voxel spacing; "

@@ -318,6 +318,11 @@ from neighbors.lof_run import (
 )
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
+from checks.numerics import identical_mul64  # w520-s2: OneClassSVM coef_'s pinned products
+# w520-s2: LocalOutlierFactor.kneighbors / kneighbors_graph run the fit's own neighbor search (neighbors/lof_plan.mojo)
+from neighbors.lof_plan import LofPlan
+from core.host_parallel import host_widen_index_i64
+from core.member_abi import MEMBER_FIT_OPTIONS
 from svm.ocsvm_resident_api import OcResidentDriver
 from svm.ocsvm_plan import oc_take_rows_into
 from x_decomp.kpca_native_api import KPCAEigenRequest, KPCANativeDriver
@@ -427,6 +432,23 @@ comptime OC_BLOCK_DUAL = MEMBER_BLOCK_FAMILY + 1
 comptime OC_BLOCK_SUPPORT = MEMBER_BLOCK_FAMILY + 2
 comptime OC_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 3
 comptime _OC_BLOCKS = 4
+#: w520-s2 (scikit-learn's OneClassSVM.coef_, kernel='linear' only; by name only, never by index nor imported): float32
+#: 1 x features, dual_coef_ times support_vectors_ (`_oc_coef`), made per read; any other kernel refuses it in
+#: scikit-learn's words. 42: after the highest block id of this member (41).
+comptime OC_BLOCK_COEF = MEMBER_BLOCK_FAMILY + 42
+#: w520-s2 (scikit-learn's shape_fit_; by name only): int64 1 x 2 [n_samples, n_features] of the fit's X (the slot's
+#: rows and features); a state with no fitted rows (an imported query state) refuses it in AttributeError's words.
+comptime OC_BLOCK_SHAPE_FIT = MEMBER_BLOCK_FAMILY + 43
+#: w520-s2 (scikit-learn's LocalOutlierFactor.effective_metric_params_; by name only): float64 0 x 0, the empty dict
+comptime LOF_BLOCK_METRIC_PARAMS = MEMBER_BLOCK_FAMILY + 44
+#: w520-s2 (scikit-learn's KNeighborsMixin on LocalOutlierFactor): the family query codes of kneighbors (two outputs,
+#: sized by OUTPUTS) and kneighbors_graph (a RESULT in the three CSR blocks below, by name only) on PREDICT
+#: (core/schema/xneighbors.json "query"); `_lof_kneighbors` / `_lof_kneighbors_graph`.
+comptime LOF_QUERY_KNEIGHBORS = 120
+comptime LOF_QUERY_KNEIGHBORS_GRAPH = 121
+comptime LOF_BLOCK_CSR_STARTS = MEMBER_BLOCK_FAMILY + 45
+comptime LOF_BLOCK_CSR_COLS = MEMBER_BLOCK_FAMILY + 46
+comptime LOF_BLOCK_CSR_DATA = MEMBER_BLOCK_FAMILY + 47
 #: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANB; set only by the
 #: public queries' hold misses, bindings/member_xneighbors_boundary_door.mojo `_nc_state` / `_lof_state` /
 #: `_ocsvm_state` with `finite` False): A QUERY STATE. A block no query reads may be absent (not imported):
@@ -599,6 +621,13 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var oc_vectors: List[Float32]
     var oc_dual: List[Float32]
     var oc_scalars: List[Float64]
+    var oc_coef: List[Float32]  # w520-s2: coef_ of kernel='linear' (OC_BLOCK_COEF), made per read
+    var oc_shape: List[Int64]  # w520-s2: shape_fit_ [rows, features] (OC_BLOCK_SHAPE_FIT), made per read
+    # w520-s2: LocalOutlierFactor.kneighbors_graph's RESULT (LOF_BLOCK_CSR_*), made per call
+    var lof_csr_starts: List[Int32]
+    var lof_csr_cols: List[Int32]
+    var lof_csr_data: List[Float32]
+    var lof_csr_rows: Int
     # KernelPCA words (kind 3) and its fitted state; the fitted X is the
     # borrowed `rows_addr` (or `fit_rows`), as for LocalOutlierFactor.
     var kp_kernel: Int
@@ -816,6 +845,12 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.oc_vectors = List[Float32]()
         self.oc_dual = List[Float32]()
         self.oc_scalars = List[Float64](length=4, fill=0.0)
+        self.oc_coef = List[Float32]()
+        self.oc_shape = List[Int64](length=2, fill=Int64(0))
+        self.lof_csr_starts = List[Int32]()
+        self.lof_csr_cols = List[Int32]()
+        self.lof_csr_data = List[Float32]()
+        self.lof_csr_rows = -1
         self.kp_kernel = 0
         self.kp_requested = -1
         self.kp_auto = True
@@ -962,7 +997,9 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V3 (audit XC, wave 6): XNeighborsMemberSlot gained the graph kinds' fields (`ld_*`, `lp_*`, `lv_*`, ...) this
 # wave (THE RULE, core/shared_slot.mojo).
 # V4 (wave 7 round 3, lane R3-NEI): `sc_scratch` removed (SkewedChi2Sampler's log scratch is per call).
-comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV6", 6, "XNeighbors", _CHUNK, _INDEX_SPAN]
+# V7 (w520-s2): `oc_coef`, `oc_shape` (OneClassSVM's coef_ and shape_fit_) and `lof_csr_*` (LocalOutlierFactor's
+# kneighbors_graph RESULT).
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV7", 7, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1743,6 +1780,136 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
     admitted_finite_refuse(status, estimator)
 
 
+def _lof_opt(call: _CallPtr, at: Int, default: Float64) -> Float64:
+    """Option word `at` of this call's method keywords (MEMBER_FIT_OPTIONS: the schema packed every keyword of the
+    method), else `default`."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or at >= call[].param_count:
+        return default
+    return _F64P(unsafe_from_address=call[].params)[at]
+
+
+def _lof_query_rows(slot: _SlotPtr, call: _CallPtr) raises -> Int:
+    """The query rows of kneighbors / kneighbors_graph: X's (admitted dense, its width the fit's), or the fitted rows
+    when X is not given."""
+    if not call[].x.given():
+        return slot[].rows
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    if call[].x.cols != slot[].features:
+        raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
+            + " is expecting " + String(slot[].features) + " features as input.")
+    return call[].x.rows
+
+
+def _lof_k(slot: _SlotPtr, call: _CallPtr, nq: Int) raises -> Int:
+    """n_neighbors of this call (option word 0; -1: None, the fit's n_neighbors_), checked against the fitted rows
+    (one fewer when X is not given: each row is left out of its own neighbours), scikit-learn's words."""
+    var given = Int(_lof_opt(call, 0, -1.0))
+    var k = slot[].neighbors if given < 0 else given
+    # w520-s2-audit: scikit-learn's words (KNeighborsMixin.kneighbors): '>' 0 first, then '<' for X None (each row
+    # left out of its own neighbours), '<=' for a given X
+    if k < 1:
+        raise Error("ValueError: Expected n_neighbors > 0. Got " + String(k))
+    var self_query = not call[].x.given()
+    var limit = slot[].rows - 1 if self_query else slot[].rows
+    if k > limit:
+        raise Error("ValueError: Expected n_neighbors " + (String("<") if self_query else String("<="))
+            + " n_samples_fit, but n_neighbors = " + String(k) + ", n_samples_fit = " + String(slot[].rows)
+            + ", n_samples = " + String(nq))
+    return k
+
+
+def _lof_search(slot: _SlotPtr, call: _CallPtr, nq: Int, k: Int, distances: Int) raises -> List[Int32]:
+    """ONE BODY with the fit (w520-s2): the LOF plan's own neighbor search (neighbors/lof_plan.mojo `LofPlan.select`,
+    then `roots` for the euclidean distances) of the query rows against the fitted rows, nearest first; X not given:
+    the fitted rows, each row's own entry left out (the plan's exclude_self, as the fit's). `distances` receives the
+    float32 nq x k distances; the int32 ids are returned. Once per call."""
+    var estimator = _name(slot)
+    var self_query = not call[].x.given()
+    var x = slot[].rows_addr if self_query else call[].x.data
+    var plan = LofPlan(nq, slot[].rows, slot[].features, k, self_query, slot[].unfused)
+    var driver = XnDriver(call[].route.entry.call)
+    var status = plan.select(driver, x, slot[].rows_addr)
+    admitted_finite_refuse(status, estimator)
+    plan.roots(driver, distances)
+    return plan.indices.copy()
+
+
+def _lof_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
+    """LocalOutlierFactor.kneighbors(X=None, n_neighbors=None, return_distance=True) (w520-s2; scikit-learn's
+    KNeighborsMixin): option words [0] n_neighbors (-1 None), [1] return_distance. `dst` the float32 n_queries x k
+    distances (a temporary under return_distance=False when not given), `y` the int64 ids (widened once, host pool)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: mojolearn: call fit before kneighbors")
+    var nq = _lof_query_rows(slot, call)
+    var k = _lof_k(slot, call, nq)
+    var return_distance = _lof_opt(call, 1, 1.0) != 0.0
+    if not call[].y.dense_host(MEMBER_I64) or call[].y.rows != nq or call[].y.cols != k:
+        raise Error("ValueError: kneighbors writes its indices into the second output, int64 n_queries x n_neighbors ("
+            + String(nq) + " x " + String(k) + ")")
+    var scratch = List[Float32]()
+    var distances = call[].dst.data
+    if call[].dst.given():
+        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != nq or call[].dst.cols != k:
+            raise Error("ValueError: kneighbors writes its distances into the call's output, float32 n_queries x "
+                + "n_neighbors (" + String(nq) + " x " + String(k) + ")")
+    elif return_distance:
+        raise Error("ValueError: kneighbors writes its distances into the call's output (float32 n_queries x "
+            + "n_neighbors); pass return_distance=False to read the indices only")
+    else:
+        scratch = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
+        distances = Int(scratch.unsafe_ptr())
+    var ids = _lof_search(slot, call, nq, k, distances)
+    host_widen_index_i64(Int(ids.unsafe_ptr()), call[].y.data, nq * k)
+    _ = len(ids)
+    _ = len(scratch)  # written through `distances` above
+    _ = estimator
+
+
+def _lof_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
+    """LocalOutlierFactor.kneighbors_graph(X=None, n_neighbors=None, mode='connectivity') (w520-s2): option words [0]
+    n_neighbors (-1 None), [1] mode (0 connectivity, 1 distance). kneighbors' search (`_lof_search`), then THE RESULT
+    in LOF_BLOCK_CSR_*: int32 starts i * k (n_queries + 1), int32 fitted-row columns nearest first, float32 1.0 or the
+    distance; shape (n_queries, n_samples_fit). One parallel pass over the entries per call."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: mojolearn: call fit before kneighbors_graph")
+    var nq = _lof_query_rows(slot, call)
+    var k = _lof_k(slot, call, nq)
+    var distance_mode = _lof_opt(call, 1, 0.0) != 0.0
+    var total = nq * k
+    var dist = List[Float32](length=max(total, 1), fill=Float32(0.0))
+    var ids = _lof_search(slot, call, nq, k, Int(dist.unsafe_ptr()))
+    var starts = List[Int32](length=nq + 1, fill=Int32(0))
+    var data = List[Float32](length=max(total, 1), fill=Float32(1.0))
+    var sp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(starts.unsafe_ptr()))
+    var dp = _F32P(unsafe_from_address=Int(data.unsafe_ptr()))
+    var src = _F32P(unsafe_from_address=Int(dist.unsafe_ptr()))
+    var tasks = max(host_predict_task_count_work(nq, total), 1)
+    var chunk = host_predict_chunk(nq, tasks)
+
+    def _fill(t: Int) {imm sp, imm dp, imm src, imm nq, imm k, imm chunk, imm distance_mode}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, nq)
+        for i in range(lo, hi):  # member query: this task's query rows
+            sp.unsafe_store(i + 1, Int32((i + 1) * k))
+            if distance_mode:
+                for j in range(k):  # member query: the row's k distances
+                    dp.unsafe_store(i * k + j, src.unsafe_load(i * k + j))
+
+    if tasks <= 1:
+        _fill(0)
+    else:
+        host_parallelize(_fill, tasks)
+    _ = len(dist)  # read by the fill above
+    slot[].lof_csr_starts = starts^
+    slot[].lof_csr_cols = ids^
+    slot[].lof_csr_data = data^
+    slot[].lof_csr_rows = nq
+    call[].value = Float64(total)
+
+
 def _lof_own_rows(slot: _SlotPtr, call: _CallPtr, download: Bool) raises:
     """Copy the borrowed fit rows into the slot once (first export). A state whose rows are resident in THE
     FITTED-ROWS SLOT borrows nothing: an export of its rows block (`download`) reads them back once into
@@ -1787,6 +1954,22 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == LOF_BLOCK_OFFSET:
         slot[].offset_word[0] = slot[].offset
         call[].dst = MemberMatrix(Int(slot[].offset_word.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == LOF_BLOCK_METRIC_PARAMS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # w520-s2: effective_metric_params_, always the empty dict (the search is euclidean: metric 'euclidean' or
+        # 'minkowski' at p = 2, scikit-learn's resolution leaves no parameter), 0 x 0
+        call[].dst = MemberMatrix(0, 0, 0, MEMBER_F64)
+    elif (block == LOF_BLOCK_CSR_STARTS or block == LOF_BLOCK_CSR_COLS or block == LOF_BLOCK_CSR_DATA) and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # w520-s2: kneighbors_graph's RESULT, each array 1 x its count
+        if slot[].lof_csr_rows < 0:
+            raise Error("member ABI: a LocalOutlierFactor member holds no kneighbors_graph result to export")
+        var edges = len(slot[].lof_csr_cols)
+        if block == LOF_BLOCK_CSR_STARTS:
+            call[].dst = MemberMatrix(Int(slot[].lof_csr_starts.unsafe_ptr()), 1, slot[].lof_csr_rows + 1, MEMBER_I32)
+        elif block == LOF_BLOCK_CSR_COLS:
+            call[].dst = MemberMatrix(Int(slot[].lof_csr_cols.unsafe_ptr()), 1, edges, MEMBER_I32)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].lof_csr_data.unsafe_ptr()), 1, edges)
     else:
         raise Error("member ABI: a LocalOutlierFactor member has no fitted block " + String(block))
     call[].block = block
@@ -2022,6 +2205,44 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].oc_scalars[2] = Float64(slot[].oc_iterations)
         slot[].oc_scalars[3] = Float64(slot[].features)
         call[].dst = MemberMatrix(Int(slot[].oc_scalars.unsafe_ptr()), 1, 4, MEMBER_F64)
+    elif block == OC_BLOCK_COEF and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # w520-s2: coef_ of kernel='linear' (code 0), dual_coef_ @ support_vectors_: per feature a float64 sum of pinned
+        # products over the supports in index order, rounded once to float32, so every column writes the same words.
+        # Into the slot's scalar-free scratch `oc_coef` (one allocation per read); the read is no fit's or row's path
+        if slot[].oc_kernel != 0 or slot[].oc_precomputed:
+            raise Error("AttributeError: coef_ is only available when using a linear kernel")
+        var d = slot[].features
+        slot[].oc_coef = List[Float32](length=max(d, 1), fill=Float32(0.0))
+        # w520-s2-audit: the features are independent sums: split across the host's cores (each feature's sum stays in
+        # index order, so the words are the same on every column and at every task count)
+        var coef_ptr = _F32P(unsafe_from_address=Int(slot[].oc_coef.unsafe_ptr()))
+        var dual_ptr = _F32P(unsafe_from_address=Int(slot[].oc_dual.unsafe_ptr()))
+        var sv_ptr = _F32P(unsafe_from_address=Int(slot[].oc_vectors.unsafe_ptr()))
+        var n_sv = supports
+        var tasks = max(host_predict_task_count_work(d, d * max(n_sv, 1)), 1)
+        var chunk = host_predict_chunk(d, tasks)
+
+        def _coef_task(t: Int) {imm coef_ptr, imm dual_ptr, imm sv_ptr, imm n_sv, imm d, imm chunk}:
+            var lo = t * chunk
+            var hi = min(lo + chunk, d)
+            for j in range(lo, hi):  # attribute read: this task's features
+                var s = Float64(0.0)
+                for i in range(n_sv):  # attribute read: the support vectors, in index order
+                    s = s + identical_mul64(Float64(dual_ptr.unsafe_load(i)), Float64(sv_ptr.unsafe_load(i * d + j)))
+                coef_ptr.unsafe_store(j, Float32(s))
+
+        if tasks <= 1:
+            _coef_task(0)
+        else:
+            host_parallelize(_coef_task, tasks)
+        call[].dst = MemberMatrix(Int(slot[].oc_coef.unsafe_ptr()), 1, d)
+    elif block == OC_BLOCK_SHAPE_FIT and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # w520-s2: shape_fit_, the fit's rows and features
+        if slot[].rows <= 0:
+            raise Error("AttributeError: 'OneClassSVM' object has no attribute 'shape_fit_'")
+        slot[].oc_shape[0] = Int64(slot[].rows)
+        slot[].oc_shape[1] = Int64(slot[].features)
+        call[].dst = MemberMatrix(Int(slot[].oc_shape.unsafe_ptr()), 1, 2, MEMBER_I64)
     else:
         raise Error("member ABI: a OneClassSVM member has no fitted block " + String(block))
     call[].block = block
@@ -4047,7 +4268,9 @@ comptime _NC_MANHATTAN = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT
 comptime _LOF_NOVELTY = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE_SAMPLES
     | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_TEST_ROWS)
 comptime _LOF_OUTLIER = (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT   # fit_predict: FIT + fit_output
-    | MEMBER_CAN_TEST_ROWS)
+    | MEMBER_CAN_TEST_ROWS
+    | MEMBER_CAN_PREDICT)  # w520-s2: kneighbors / kneighbors_graph (PREDICT queries); a plain predict stays refused
+                           # in scikit-learn's novelty words by `_lof_query` (lof_check_novelty)
 comptime _KERNEL_PCA = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
 comptime _TRANSFORMER = _KERNEL_PCA   # fit, transform, export, import (fit_output TRANSFORM)
 comptime _SVGP = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
@@ -4384,6 +4607,18 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         call[].out_dtype = MEMBER_F32
         call[].classes = 0
         return 0
+    if (operation == MEMBER_OP_OUTPUTS and slot[].kind == XNEIGHBORS_KIND_LOF
+            and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == LOF_QUERY_KNEIGHBORS):
+        # w520-s2: LocalOutlierFactor.kneighbors asked as itself by the core's sizing: n_queries x k float32 distances
+        # (the int64 ids, its second output, take the same shape); k and its checks as `_lof_kneighbors` reads them
+        if not slot[].fitted:
+            raise Error("NotFittedError: mojolearn: call fit before kneighbors")
+        var asked_rows = call[].x.rows if call[].x.given() else slot[].rows
+        call[].dst.rows = asked_rows
+        call[].out_cols = _lof_k(slot, call, asked_rows)
+        call[].out_dtype = MEMBER_F32
+        call[].classes = 0
+        return 0
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_dtype = _out_dtype(slot[].kind, call[].flags)
         if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:
@@ -4563,8 +4798,13 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             member_unsupported(_name(slot), operation)
         return 0
     if slot[].kind == XNEIGHBORS_KIND_LOF:
+        var lof_query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
         if operation == MEMBER_OP_FIT:
             _lof_fit(slot, call)
+        elif operation == MEMBER_OP_PREDICT and lof_query and call[].block == LOF_QUERY_KNEIGHBORS:
+            _lof_kneighbors(slot, call)  # w520-s2
+        elif operation == MEMBER_OP_PREDICT and lof_query and call[].block == LOF_QUERY_KNEIGHBORS_GRAPH:
+            _lof_kneighbors_graph(slot, call)  # w520-s2
         elif operation == MEMBER_OP_PREDICT:
             _lof_query(slot, call, LOF_RESULT_LABELS, "predict")
         elif operation == MEMBER_OP_DECISION:

@@ -313,8 +313,8 @@ def _estimator_plan(unit: Int) raises -> MemberPlan:
         route.entry = EntryRef(x_linear_ops_host_v1, entry_ref_word(mode, 0, 0))
         plan.member = MemberRef(EntryRef(xlinear_member_v2, 0), 0)
         # [kind 4, fit_intercept, max_iter 300, tol 1e-3, alpha_1, alpha_2, lambda_1, lambda_2, alpha_init None,
-        #  lambda_init None]
-        plan.params = [4.0, 1.0, 300.0, 1e-3, 1e-6, 1e-6, 1e-6, 1e-6, -1.0, -1.0]
+        #  lambda_init None, compute_score False]
+        plan.params = [4.0, 1.0, 300.0, 1e-3, 1e-6, 1e-6, 1e-6, 1e-6, -1.0, -1.0, 0.0]
     else:
         plan.family = MEMBER_FAMILY_LINEAR
         plan.kind = 1 if unit == 0 else 0

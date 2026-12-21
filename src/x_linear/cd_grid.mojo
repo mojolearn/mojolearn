@@ -43,7 +43,7 @@ from x_linear.enetcv_blocks import (
 )
 from x_linear.cd import (
     ecv_alphas, ecv_alpha_cell, ecv_choose, ecv_finish, ecv_rows, ecv_fold_fa, ecv_cfmad, ecv_held_sse, ECV_UH,
-    t_enet_gram_cd, ESB_ROWS, esb_blocks, ecv_w_mean_cell, ecv_w_gram_cell, ecv_w_held,
+    t_enet_gram_cd, ESB_ROWS, esb_blocks, ecv_w_mean_cell, ecv_w_gram_cell, ecv_w_held, ecv_gap,
 )
 
 comptime ECV_TPB = 64
@@ -510,10 +510,17 @@ def _ecv_refit_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
     var alpha = ld(res, dd + 1)
     var l1r = ld(res, dd + 2)
     var nf = ld(ew, sc + 2)
-    var iters = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, ld(ew, sc + 1), fm(fm(alpha, l1r), nf),
-                               fm(fm(alpha, fs(Float32(1), l1r)), nf), ldi(ip, 0), ld(fp, 1), ldi(ip, 6) != 0)
+    var l1_refit = fm(fm(alpha, l1r), nf)
+    var l2_refit = fm(fm(alpha, fs(Float32(1), l1r)), nf)
+    var iters = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, ld(ew, sc + 1), l1_refit, l2_refit, ldi(ip, 0), ld(fp, 1),
+                               ldi(ip, 6) != 0)
+    # dual_gap_ (lane w520-s1a): the host's `_gap` at the final w on the lead, after every thread's last Qw update
+    # (x_linear/cd.mojo enetcv_fit's refit; the word after mse_path_)
+    t.sync()
     if t.lead():
-        ecv_finish(res, ew, base, w, sc, dd, ldi(ip, 1) != 0, alpha, l1r, iters)
+        var gap = ecv_gap(ew, q, qw, w, dd, ld(ew, sc + 1), l1_refit, l2_refit, ldi(ip, 6) != 0)
+        var paths = lay.l_n * lay.a_n
+        ecv_finish(res, ew, base, w, sc, dd, ldi(ip, 1) != 0, alpha, l1r, iters, gap, dd + 4 + paths + paths * lay.f_n)
 
 
 def ecv_refit_kernel(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP, wf: IP, woff: Int32, nonce: Int32):

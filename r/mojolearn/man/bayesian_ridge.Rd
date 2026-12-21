@@ -18,7 +18,7 @@ bayesian_ridge(..., max_iter = 300, tol = 0.001, alpha_1 = 1e-06, alpha_2 = 1e-0
 \item{lambda_2}{Rate of the Gamma prior over lambda (default 1e-06).}
 \item{alpha_init}{The initial alpha (noise precision); None uses 1 / var(y) (default NULL).}
 \item{lambda_init}{The initial lambda (weight precision); None uses 1 (default NULL).}
-\item{compute_score}{Only False is supported (default FALSE).}
+\item{compute_score}{Whether to compute the log marginal likelihood at each iteration and once more at the end (`scores_`) (default FALSE).}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default FALSE).}

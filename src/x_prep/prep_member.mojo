@@ -1176,7 +1176,7 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
 # V6 (lane M-PREP): PrepMemberSlot gained `label_table`, `label_lookup` (kind 18's TEXT classes, built once per fit).
 # V7 (hand-numbers, 2026-12-08): PrepMemberSlot gained `derived`, `mlb_codes`, `mlb_counts`, which moved neither.
 # V9 (lane w35-core): PrepMemberSlot gained `target_i64` (TargetEncoder's int64 classes).
-comptime _STORE = MemberStore[PrepMemberSlot, "MojolearnPrepMemberStoreV9", 9, "Prep", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[PrepMemberSlot, "MojolearnPrepMemberStoreV10", 10, "Prep", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[PrepMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

@@ -1048,6 +1048,7 @@ def gmm_em_criterion_kernel(
     meanll: MutPointer[Float32, MutAnyOrigin],
     lower_bound: MutPointer[Float32, MutAnyOrigin],
     change_out: MutPointer[Float32, MutAnyOrigin],
+    bounds: MutPointer[Float32, MutAnyOrigin],
     tol: Float32,
     it: Int32,
     ulp_down: Int32,
@@ -1058,7 +1059,10 @@ def gmm_em_criterion_kernel(
     (`gmm_converged`, the same float32 comparison the host made) sets the
     stopping iteration and the done word. `ulp_down` is
     `GMM_SAB_TOL_ULP`'s arm: the compared value one ulp toward zero. Once
-    the loop is done it changes nothing."""
+    the loop is done it changes nothing. `bounds` (w520-s2-audit,
+    scikit-learn's `lower_bounds_`, `_base.py:271`): the bound of iteration
+    `it` (1-based) into word `it - 1`, the value this kernel already holds:
+    one store per iteration, no extra pass."""
     if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
         return
     if words.unsafe_load(STEP_DONE) != Int32(0):
@@ -1067,6 +1071,7 @@ def gmm_em_criterion_kernel(
     var change = gmm_convergence_change(cur, lower_bound.unsafe_load(0))
     change_out.unsafe_store(0, change)
     lower_bound.unsafe_store(0, cur)
+    bounds.unsafe_store(Int(it) - 1, cur)
     words.unsafe_store(STEP_ITER, it)
     var compared = change
     if ulp_down != Int32(0):
@@ -1121,6 +1126,8 @@ struct GmmEmStep(LoopStep, Movable):
     var c_logdet: DeviceBuffer[DType.float32]
     var lb: DeviceBuffer[DType.float32]
     var change: DeviceBuffer[DType.float32]
+    # w520-s2-audit: each iteration's bound (lower_bounds_), max_iter words
+    var bounds: DeviceBuffer[DType.float32]
     var chol: GmmCholScratch
     var trace: IdentityTrace
     var card_prefix: String
@@ -1194,7 +1201,7 @@ struct GmmEmStep(LoopStep, Movable):
         var ulp = Int32(1) if self.sabotage == GMM_SAB_TOL_ULP else Int32(0)
         ctx.enqueue_function[gmm_em_criterion_kernel](  # small-launch(one word): the EM loop's convergence criterion
             registers.words.unsafe_ptr(), self.meanll.unsafe_ptr(),
-            self.lb.unsafe_ptr(), self.change.unsafe_ptr(), self.tol,
+            self.lb.unsafe_ptr(), self.change.unsafe_ptr(), self.bounds.unsafe_ptr(), self.tol,
             Int32(it), ulp, grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
         )
         loop_lap(ctx, timers, "commit_criterion")
@@ -1222,6 +1229,7 @@ def gaussian_mixture_fit(
     card_prefix: String = "gmm",
     trace_path: String = "",
     labels_address: Int = 0,
+    bounds_address: Int = 0,
 ) raises -> GaussianMixtureModel:
     """Reads the device plan once and runs the planned overload below."""
     return gaussian_mixture_fit(
@@ -1238,6 +1246,7 @@ def gaussian_mixture_fit(
         card_prefix,
         trace_path,
         labels_address,
+        bounds_address,
     )
 
 
@@ -1255,6 +1264,7 @@ def gaussian_mixture_fit(
     card_prefix: String = "gmm",
     trace_path: String = "",
     labels_address: Int = 0,
+    bounds_address: Int = 0,
 ) raises -> GaussianMixtureModel:
     """`GaussianMixture(...).fit(X)`, host in and host out, one shot.
 
@@ -1268,6 +1278,12 @@ def gaussian_mixture_fit(
     The words are the ones the downloaded model would upload again, so the
     labels are the bits `fit(X).predict(X)` returns; no card is recorded for
     them (as `predict` records none by default).
+
+    `bounds_address` non-zero (w520-s2-audit, scikit-learn's
+    `lower_bounds_`): the address of `max(max_iter, 1)` float64 words; the
+    first `n_iter_` receive each iteration's lower bound (the criterion
+    kernel keeps them on the device as it tests convergence; one download
+    beside `lower_bound_`'s at the end, no extra pass).
 
     `trace_path` empty means READ THE ENVIRONMENT (`MOJOLEARN_IDENTITY_TRACE`),
     which is what `mixture/mixture_main.mojo` wants; a non-empty value points
@@ -1323,7 +1339,7 @@ def gaussian_mixture_fit(
     var model = gaussian_mixture_fit_device(
         dplan, ctx, dx, n_samples, n_features, params, elem_tpb, row_tpb,
         comp_tpb, chol_elem_tpb, sabotage, card_prefix, trace_path,
-        labels_address,
+        labels_address, bounds_address,
     )
     _ = dx^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
@@ -1365,6 +1381,7 @@ def gaussian_mixture_fit_device(
     card_prefix: String = "gmm",
     trace_path: String = "",
     labels_address: Int = 0,
+    bounds_address: Int = 0,
 ) raises -> GaussianMixtureModel:
     """THE FIT on an `X` already on the mixture context (lane vdf-scope-cluster2b,
     2026-11-24): `gaussian_mixture_fit`'s whole body after its one upload,
@@ -1463,6 +1480,9 @@ def gaussian_mixture_fit_device(
     # the lower bound so far (the criterion's state) and the last change
     var lb = ctx.enqueue_create_buffer[DType.float32](1)
     var change = ctx.enqueue_create_buffer[DType.float32](1)
+    # w520-s2-audit: each iteration's bound (lower_bounds_), written by the
+    # criterion kernel; max(max_iter, 1) words, once per fit
+    var bounds = ctx.enqueue_create_buffer[DType.float32](max(params.max_iter, 1))
     var hlb = ctx.enqueue_create_host_buffer[DType.float32](1)
     hlb.unsafe_ptr().unsafe_store(0, gmm_neg_inf())
     ctx.enqueue_copy(dst_buf=lb, src_ptr=hlb.unsafe_ptr())
@@ -1546,7 +1566,7 @@ def gaussian_mixture_fit_device(
         means.copy(), cov.copy(), chol_l.copy(), linv.copy(), prec.copy(),
         escratch.copy(), mscratch.copy(), gws.copy(),
         dwork.copy(), c_weights.copy(), c_means.copy(), c_cov.copy(),
-        c_prec.copy(), c_logdet.copy(), lb.copy(), change.copy(), chol^,
+        c_prec.copy(), c_logdet.copy(), lb.copy(), change.copy(), bounds.copy(), chol^,
         trace^, card_prefix, n, d, ncomp, params.reg_covar, params.tol,
         elem_tpb, row_tpb, comp_tpb, chol_elem_tpb,
         sabotage, cov_lo_addr, GmmStepKeep(),
@@ -1580,8 +1600,18 @@ def gaussian_mixture_fit_device(
     step.trace.record_list_i32(card_prefix + ".niter", card)
 
     ctx.enqueue_copy(dst_ptr=hlb.unsafe_ptr(), src_buf=lb)
+    # w520-s2-audit: lower_bounds_ come down beside lower_bound_, under the
+    # same synchronize (asked for by the caller's address)
+    var hbounds = ctx.enqueue_create_host_buffer[DType.float32](max(params.max_iter, 1))
+    if bounds_address != 0 and n_iter > 0:
+        ctx.enqueue_copy(dst_ptr=hbounds.unsafe_ptr(), src_buf=bounds)
     ctx.synchronize()
     var lower_bound = hlb.unsafe_ptr().unsafe_load(0)
+    if bounds_address != 0:
+        var dst_bounds = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=bounds_address)
+        for i in range(n_iter):  # small-loop(the iterations run: one word each, once per fit)
+            dst_bounds.unsafe_store(i, Float64(hbounds.unsafe_ptr().unsafe_load(i)))
+    _ = hbounds^
     var out_w = _download(ctx, c_weights, ncomp)
     var out_m = _download(ctx, c_means, ncomp * d)
     if labels_address != 0 and n > 0:
@@ -1650,6 +1680,7 @@ def gaussian_mixture_fit_device(
     _ = c_logdet^
     _ = lb^
     _ = change^
+    _ = bounds^
     _ = hlb^
     # `dx` and the context are the caller's (it drops the context LAST,
     # DEVIATION 1946); every buffer this body made on them is dropped above.

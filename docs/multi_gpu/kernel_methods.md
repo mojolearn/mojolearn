@@ -1,7 +1,7 @@
 # KernelRidge, Nystroem and RBFSampler
 
-Design note for `mojolearn.parallel_classical.fit_kernel_method`,
-`apply_kernel_method` and `transform_rbf_sampler`. IDENTICAL mode only; every
+Design note for `KernelRidge` and `Nystroem` with `devices=...` (their fit, `predict` and `transform`),
+and `RBFSampler(devices=...).transform` (were `parallel_classical`'s kernel functions). IDENTICAL mode only; every
 multi-device result must have the exact bits of the one-device result.
 
 ## KernelRidge and Nystroem: the SVM kernel-row seam

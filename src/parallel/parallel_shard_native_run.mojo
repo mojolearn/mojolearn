@@ -103,9 +103,8 @@ def scaler_input_admit(listed: Bool, dtype: String, rank: Int, rows: Int, column
         raise Error("ValueError: Scaler exceeds the native Int32 indexing bound")
 
 
-def scaler_weight_admit(given: Bool) raises:
-    if given:
-        raise Error("NotImplementedError: scalers do not implement sample_weight")
+# (lane w520-d2a: `scaler_weight_admit`, the scalers' multi-device refusal of sample_weight, deleted: the column blocks
+# carry StandardScaler's weights, parallel/parallel_devices_shard.mojo `devices_fit_scaler`)
 
 
 def scaler_fit_mode_admit(exact: Bool, word: String) raises:

@@ -4,24 +4,26 @@
 \title{Linear support vector regression}
 \description{Linear support vector regression. The estimator LinearSVR of the mojolearn core.}
 \usage{
-linear_svr(..., epsilon = 0.0, penalty = "l1", loss = "epsilon_insensitive", C = 1.0,
-    fit_intercept = TRUE, penalized_intercept = FALSE, tol = 0.0001, max_iter = 1000,
-    linesearch_max_iter = 100, lbfgs_memory = 5, verbose = 0, random_state = NULL,
-    numeric_mode = NULL)
+linear_svr(..., epsilon = 0.0, tol = 0.0001, C = 1.0, loss = "epsilon_insensitive",
+    fit_intercept = TRUE, intercept_scaling = 1.0, dual = "auto", verbose = 0,
+    random_state = NULL, max_iter = 1000, penalty = "l2", penalized_intercept = FALSE,
+    linesearch_max_iter = 100, lbfgs_memory = 5, numeric_mode = NULL)
 }
 \arguments{
 \item{epsilon}{Width of the insensitive zone, finite and >= 0 (default 0.0).}
-\item{penalty}{The regularization term (default "l1").}
-\item{loss}{The data-fit loss (default "epsilon_insensitive").}
-\item{C}{Inverse regularization strength, > 0 (default 1.0).}
-\item{fit_intercept}{Whether to fit an (unpenalized) intercept (default TRUE).}
-\item{penalized_intercept}{Only False is supported; True raises `NotImplementedError` (default FALSE).}
 \item{tol}{Gradient tolerance, > 0 (default 0.0001).}
-\item{max_iter}{Maximum number of solver iterations (default 1000).}
-\item{linesearch_max_iter}{Maximum number of line-search steps per iteration (default 100).}
-\item{lbfgs_memory}{Number of past updates kept by L-BFGS (default 5).}
+\item{C}{Inverse regularization strength, > 0 (default 1.0).}
+\item{loss}{The data-fit loss (default "epsilon_insensitive").}
+\item{fit_intercept}{Whether to fit an (unpenalized) intercept (default TRUE).}
+\item{intercept_scaling}{Accepted for scikit-learn compatibility at its default, 1; any other value is refused. The intercept here is never penalized, the limit scikit-learn approaches as intercept_scaling grows, where scikit-learn's default penalizes it a little (default 1.0).}
+\item{dual}{Accepted for scikit-learn compatibility ('auto', True or False). The solver always minimizes the primal objective with L-BFGS (OWL-QN for penalty='l1'); the primal and the dual problem have the same solution, so the value does not change the fitted model (default "auto").}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
 \item{random_state}{Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{max_iter}{Maximum number of solver iterations (default 1000).}
+\item{penalty}{The regularization term: 'l2' (the default; scikit-learn's LinearSVR always uses it) or 'l1', an extension that uses OWL-QN and gives exact zeros (default "l2").}
+\item{penalized_intercept}{Only False is supported; True raises `NotImplementedError` (default FALSE).}
+\item{linesearch_max_iter}{Maximum number of line-search steps per iteration (default 100).}
+\item{lbfgs_memory}{Number of past updates kept by L-BFGS (default 5).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

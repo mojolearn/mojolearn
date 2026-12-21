@@ -108,6 +108,8 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 (core/host_finite_scan.mojo), the casts and the output writes are split over the host's cores inside.
 """
 from core.member_abi import MEMBER_SEEDS_LENT
+from core.member_devices import member_devices_call  # lane w520-d2: the estimator's devices (a sized RESULT call)
+from core.member_state_entry import MemberStatePtr  # lane w520-d2a: the sized call's state entry (its devices)
 from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
 from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
 from core.member_abi import MEMBER_U16  # lane w5-jrm: a column-major 2-byte matrix reordered as its words
@@ -171,6 +173,7 @@ from core.admitted_refusals import meta_nonfinite_member  # lane w4-core-owed: a
 from core.member_admit_words import member_value_error_finite
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED
 from core.meta_words import META_ITERIMP
+from core.meta_words import META_MULTI_CLASSIFIER  # w520-s2-audit: MultiOutputClassifier.partial_fit's labels
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
@@ -214,7 +217,7 @@ from core.member_host_sparse import (
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
-    member_labels_given_value, member_labels_in_order,
+    member_labels_given_value, member_labels_in_order, member_partial_classes_outputs,
 )
 from core.split_grid_words import split_grid_words  # lane untangle-front: moved unchanged out of model_selection/
 from core.gbdt_names import gbdt_schema_names  # lane split-seams-a: the model-free alias table (moved unchanged)
@@ -1142,7 +1145,7 @@ def member_host_unfitted_first(record: MemberSchemaRecord, operation: Int, query
 
 def member_host_fit_checks(record: MemberSchemaRecord, operation: Int) raises:
     """THE FIT'S PARAMETER CHECKS ONLY (lane audit-wire, for lane audit-par's item 12: a series fit split over devices,
-    core/parallel_classical_fn_entry.mojo `_fit_es_split`, runs each range's member FIT itself): what the plain fit of
+    parallel/parallel_devices_shard.mojo `devices_fit_es_split`, runs each range's member FIT itself): what the plain fit of
     an X-less, y-less call (`_fit_steps`, the forecaster's own data) checks of the parameters before the member's FIT,
     in its order and words: the pending refusal, then the FIT, FIT_X, FIT_XY and FIT_DATA stages of the named values
     and the nested estimators (`_stage_checks`, the plain fit's own body). No data read, no admission, no member call.
@@ -1811,7 +1814,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # before `_mlp_public_fit`), the recurrent classifiers' first labels (after X, member_rnn_boundary_door.mojo:756-770)
     var takes_classes = labels and partial and named >= 0 and member_partial_takes_classes(e)
     var nb_partial = labels and partial and plan.family == MEMBER_FAMILY_NAIVE_BAYES
-    var early = takes_classes and not nb_partial
+    # w520-s2-audit: MultiOutputClassifier.partial_fit takes y rows x outputs, each output coded by its own classes
+    # (core/member_partial_classes.mojo `member_partial_classes_outputs`, after X); two compares per labelled partial
+    var multi_partial = labels and partial and plan.family == MEMBER_FAMILY_ENSEMBLE and kind == META_MULTI_CLASSIFIER
+    var early = takes_classes and not nb_partial and not multi_partial
     var partial_count = 0
     # ONE LABEL A STEP: a recurrent classifier constructed with output='sequence' (its fit option word 1, the schema's
     # "fit_option": 1 of core/schema/sequence.json, 1.0 for 'sequence'; set_params remakes the record) reads y as
@@ -1822,7 +1828,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             and record.fit_words[1] != 0.0):
         seq_steps = max(call.x.steps, 1)
     if (partial and labels and seq_steps == 0 and call.y.cols > 1 and call.y.rows != 1
-            and plan.family != MEMBER_FAMILY_MLP):
+            and plan.family != MEMBER_FAMILY_MLP and not multi_partial):
         # lane labels-2d: a partial_fit step takes one label column, refused in scikit-learn's words (`column_or_1d`)
         # before any batch is coded; one Bool test for every fit, one compare for a labelled partial step.
         # MLPClassifier is not refused here (audit labels-2d D2): scikit-learn's MLP partial_fit takes a multilabel
@@ -1966,6 +1972,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # the gathered labels are read through `step_labels`' address above (2026-12-16: freed at the call that
             # filled them, so with lengths classes_ held words of freed memory and the fit was coded against them)
             _ = len(seq_labels_held)
+        elif multi_partial:
+            # w520-s2-audit: MultiOutputClassifier.partial_fit: the first call's classes= every output's table (kept
+            # for the record below), each output coded against its own; the codes rows x outputs with each output's
+            # class count (`class_counts`, laid out below as a multi-output fit's)
+            member_partial_classes_outputs(record.labels, classes_given, call.y, call.x.rows, est, codes, classes,
+                                           class_counts)
+            partial_count = class_counts[0] if len(class_counts) > 0 else 0
         elif partial:
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
@@ -3583,7 +3596,7 @@ def _scalar_then_rows(plan: MemberPlan, record: MemberSchemaRecord, operation: I
 
 def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                             keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
-                            list_cut: Bool = True) raises:
+                            list_cut: Bool = True, devices_run: Int = 0) raises:
     """A call whose outputs the CORE sizes and keeps (decision (m); audit-a3-rust SN4, audit-a3-go SN2, audit-a3-julia SN3:
     the C library's mojolearn_member_call_named with n_dst 0 and result != NULL): every output of a rows method
     (several outputs: kneighbors' distances and indices, PLS transform with y, GaussianMixture.sample, predict with
@@ -3869,7 +3882,15 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # the list form into the caller's dsts, a recipe's answers, a scorer) receives published words
     call.dst_minted = True
     try:
-        member_host_call(plan, record, operation, call, keys, values, second, unused, False, True)
+        if devices_run != 0:
+            # lane w520-d2 (NO_DUPLICATES P1): the state's `devices` given: the sized call goes to the multi-device
+            # drivers' entry (core/member_devices.mojo), which runs this same call with the plan bound or splits it
+            # over the devices into these buffers. `devices_run` is the state's table entry (lane w520-d2a: its
+            # resolved `devices`; the caller tests their length once). One compare for every other call
+            member_devices_call(MemberStatePtr(unsafe_from_address=devices_run), operation, call, keys, values, second,
+                                Int(MutPointer(to=unused)), False, True)
+        else:
+            member_host_call(plan, record, operation, call, keys, values, second, unused, False, True)
     finally:
         call.dst_minted = False
     if first_on:

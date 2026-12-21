@@ -28,7 +28,7 @@ a fresh equal stream repeats the fit, 1 and N workers (or devices) agree, an int
   test_bagging_over_a_meta_base          Bagging(Pipeline(tree(stream))): the stream below is not drawn, the members'
                                          trees take seeds from the Bagging's own (not the stream's packed 0; another
                                          stream gives the same fit); n_jobs 1 and 4 agree
-  test_parallel_cross_val_score_folds    parallel_model_selection.cross_val_score(tree(stream), cv=3): 3 draws in fold
+  test_parallel_cross_val_score_folds    cross_val_score(tree(stream), cv=3, devices=...): 3 draws in fold
                                          order; fold f's score is tree(seed f)'s; devices (0,) and (0, 1) agree
   test_parallel_cross_val_score_of_a_search  the same over GridSearchCV(tree(stream)): 3 draws, one per fold copy,
                                          made before any device starts; devices (0,) and (0, 1) agree
@@ -608,7 +608,8 @@ def _parallel_scores(estimator: Int, x: List[Float32], y: List[Float32],
     kw.put_estimator(String("estimator"), estimator)
     kw.put_int(String("cv"), 3)
     kw.put_numbers(String("devices"), devices^)
-    return pb_field(fn_call(String("parallel_model_selection.cross_val_score"), kw, keys, b), String("scores"))
+    # lane w520-d2 (NO_DUPLICATES P3): cross_val_score's own `devices` (was parallel_model_selection.cross_val_score)
+    return pb_field(fn_call(String("cross_val_score"), kw, keys, b), String("scores"))
 
 
 def _int_folds(estimator: Int, x: List[Float32], y: List[Float32]) raises -> List[Float64]:

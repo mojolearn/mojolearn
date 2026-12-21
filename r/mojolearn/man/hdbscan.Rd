@@ -7,7 +7,7 @@
 hdbscan(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.0,
     max_cluster_size = 0, metric = "euclidean", alpha = 1.0,
     cluster_selection_method = "eom", allow_single_cluster = FALSE,
-    prediction_data = FALSE, ..., numeric_mode = NULL, device = NULL)
+    prediction_data = FALSE, ..., numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{min_cluster_size}{Smallest group of points that counts as a cluster (default 5).}
@@ -21,6 +21,7 @@ hdbscan(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.
 \item{prediction_data}{Keep the condensed tree and build prediction data during `fit` (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

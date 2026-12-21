@@ -6,7 +6,7 @@ classdef ParallelQueries < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     estimator: A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity (its state handle, kept alive by the holder) (estimator, required).
+%     estimator: A NearestNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity (its state handle, kept alive by the holder) (estimator, required).
 %     devices: Distinct device indices; each answers row blocks (list|tuple, default [0]).
 %     rows_per_shard: Number of query rows sent to a device at a time (int, default 128).
 %   Methods: query

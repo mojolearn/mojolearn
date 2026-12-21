@@ -1230,10 +1230,12 @@ def host_qn_fit(
     sw: List[Float32],
     mut coef: List[Float32],
     svr_eps: Float64 = 0.0,
+    warm: Bool = False,
 ) raises -> HostQNFit:
     """`qn_fit_host` then `qn_fit_x` and `qn_fit` (module docstring).
     `coef` is resized to `n_param` and zero-initialized here as
-    `solvers/qn.pyx:552-554` does (no warm start)."""
+    `solvers/qn.pyx:552-554` does; `warm` (lane w520-s1, LogisticRegression's
+    warm_start) keeps the `n_param` words `coef` holds as the start."""
     # `glm/qn_resident.mojo::qn_check_loss_args`, the same refusals.
     var is_svr = loss == QN_LOSS_SVR_L1 or loss == QN_LOSS_SVR_L2
     var is_regression = is_svr or loss == QN_LOSS_SQUARED or loss == QN_LOSS_ABS
@@ -1283,7 +1285,8 @@ def host_qn_fit(
         l1 = l1 / Float32(n_rows)
     var n_targets = n_classes if loss == QN_LOSS_SOFTMAX else 1
     var n_param = (n_features + (1 if fit_intercept else 0)) * n_targets
-    coef = List[Float32](length=n_param, fill=Float32(0.0))
+    if not warm or len(coef) != n_param:
+        coef = List[Float32](length=n_param, fill=Float32(0.0))
     var param = HostLBFGSParam.from_params(
         grad_tol, change_tol, max_iter, linesearch_max_iter, lbfgs_memory
     )

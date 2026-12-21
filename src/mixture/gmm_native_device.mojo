@@ -40,7 +40,7 @@ struct GmmNativeDeviceBackend(GmmNativeBackend):
     def fit(source: Int, rows: Int, features: Int, components: Int, covariance_type: String,
             tol: Float64, reg_covar: Float64, max_iter: Int, init_params: String, random_state: Int,
             weights: Int, means: Int, covariances: Int, precisions: Int, log_det: Int, scalars: Int,
-            labels: Int) raises -> Int:
+            labels: Int, bounds: Int) raises -> Int:
         # gmm_fit_binding's GmmParams, field for field and in its order.
         var gp = GmmParams.default()
         gp.n_components = components
@@ -52,7 +52,7 @@ struct GmmNativeDeviceBackend(GmmNativeBackend):
         gp.random_state = UInt64(random_state)
         var x = read_f32(source, max(0, rows * features))
         var n_iter = _gmm_fit_run(x, rows, features, gp, f32_ptr(weights), f32_ptr(means), f32_ptr(covariances),
-                                  f32_ptr(precisions), f32_ptr(log_det), f64_ptr(scalars), labels)
+                                  f32_ptr(precisions), f32_ptr(log_det), f64_ptr(scalars), labels, bounds)
         _ = x^
         return n_iter
 
@@ -106,7 +106,7 @@ def _gmm_store_op(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     it; no word of X visits the host."""
     var ctx = mixture_store_ctx()
     if operation == MIXTURE_NATIVE_FIT_STORE:
-        if aa == 0 or pp == 0 or ff == 0 or na != 10 or np != 5 or nf != 2:
+        if aa == 0 or pp == 0 or ff == 0 or na != 11 or np != 5 or nf != 2:
             raise Error("GaussianMixture native ABI: invalid resident fit request")
         var rows = _w(pp, 0)
         var features = _w(pp, 1)
@@ -122,7 +122,7 @@ def _gmm_store_op(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
         var dx = mixture_store_buffer(_w(aa, 0), rows * features)
         var n_iter = _gmm_fit_device_run(ctx, dx, rows, features, gp, f32_ptr(_w(aa, 1)), f32_ptr(_w(aa, 2)),
                                          f32_ptr(_w(aa, 3)), f32_ptr(_w(aa, 4)), f32_ptr(_w(aa, 5)),
-                                         f64_ptr(_w(aa, 6)), _w(aa, 7))
+                                         f64_ptr(_w(aa, 6)), _w(aa, 7), _w(aa, 10))
         _ = dx^
         _ = ctx^  # DEVIATION 1946: the context handle goes LAST
         return n_iter

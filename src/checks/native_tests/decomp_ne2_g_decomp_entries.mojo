@@ -76,7 +76,7 @@ struct GmmState(Movable):
             Int(self.means.unsafe_ptr()), Int(self.covariances.unsafe_ptr()), Int(self.precisions.unsafe_ptr()),
             Int(self.log_det.unsafe_ptr()), Int(self.scalars.unsafe_ptr()), labels,
             Int(covariance_type.as_c_string_slice().unsafe_ptr()), Int(init_params.as_c_string_slice().unsafe_ptr()),
-            NE2G_ROWS, NE2G_FEATURES, NE2G_K, 100, 0, 1e-3, 1e-6))
+            NE2G_ROWS, NE2G_FEATURES, NE2G_K, 100, 0, 1e-3, 1e-6, 0))
         _ = covariance_type
         _ = init_params
         _ = x

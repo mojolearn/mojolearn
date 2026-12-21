@@ -10,7 +10,6 @@
 # (BgmmDriver); this file builds their words.
 from checks.numerics import pinned_mul_f64, portable_log64
 from core.host_finite_scan import host_all_finite_f32
-from mixture.mixture_native_api import GmmFitRequest
 from core.operation_names_mix import (
     MIX_OPN_FAMILY_MIX_GMM_FIT, MIX_OPN_FAMILY_MIX_GMM_FIT_PREDICT, MIX_OPN_FAMILY_MIX_GMM_BIC,
     MIX_OPN_FAMILY_MIX_GMM_AIC, MIX_OPN_FAMILY_MIX_GMM_PUBLIC_FIT, MIX_OPN_FAMILY_MIX_GMM_PUBLIC_FIT_PREDICT,
@@ -118,15 +117,6 @@ def bgmm_entry_ints(n: Int, d: Int, k: Int, process: Bool, max_iter: Int, n_init
                            flag_w, flag_m, flag_p]
     return ints^
 
-
-def gmm_fit_request(source: Int, weights: Int, means: Int, covariances: Int, precisions: Int, log_det: Int,
-                    scalars: Int, labels: Int, covariance_name: Int, init_name: Int, n: Int, d: Int, k: Int,
-                    max_iter: Int, random_state: Int, tol: Float64, reg_covar: Float64) -> GmmFitRequest:
-    """The default fit's typed request. ORDER MATCHES
-    bindings/_mojolearn_mixture.mojo::gmm_fit_binding. `labels` is 0 when the
-    fit writes none; the two names are NUL-terminated UTF-8 addresses."""
-    return GmmFitRequest(source, weights, means, covariances, precisions, log_det, scalars, labels,
-                         covariance_name, init_name, n, d, k, max_iter, random_state, tol, reg_covar)
 
 
 # ------------------------------------------------------------------ results

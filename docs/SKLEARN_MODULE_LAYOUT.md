@@ -13,6 +13,7 @@ from mojolearn.cross_decomposition import CCA, PLSCanonical, PLSRegression
 from mojolearn.discriminant_analysis import LinearDiscriminantAnalysis, QuadraticDiscriminantAnalysis
 from mojolearn.feature_selection import RFE, SelectKBest, VarianceThreshold
 from mojolearn.gaussian_process import GaussianProcessClassifier, GaussianProcessRegressor
+from mojolearn.gaussian_process.kernels import RBF, ConstantKernel, Matern, Product, Sum, WhiteKernel
 from mojolearn.impute import IterativeImputer, KNNImputer, SimpleImputer
 from mojolearn.isotonic import IsotonicRegression
 from mojolearn.kernel_approximation import Nystroem, RBFSampler

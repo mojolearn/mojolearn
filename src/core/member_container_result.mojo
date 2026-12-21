@@ -46,6 +46,7 @@ from core.member_schema_run import (
 )
 from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
 from core.result_store import ResultArray, ResultNesting, RESULT_SHARED_TABLE
+from core.result_array import result_shaped, RESULT_ANSWER_FIELDS  # lane w520-s1a: per-label tables
 from core.member_result import RESULT_FORM_CSR
 
 #: MOJOLEARN_DTYPE_BOOL (one byte, 0 false): a "bool" item
@@ -318,6 +319,8 @@ def _labels_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sc
     var rank = schema_attribute_rank(record, a)
     var n = attr.rows * max(attr.cols, 1)
     var width = member_dtype_bytes(attr.dtype)
+    if a.label_table_at >= 0:
+        return _labels_tables(plan, record, state, e, which, attr, keys, first, width)
     var out = List[ResultArray](capacity=len(keys) - first + 1)
     for k in range(first, len(keys)):  # small-loop(the kept labels: one field each)
         if k != first:
@@ -330,6 +333,39 @@ def _labels_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sc
         out.append(ResultArray(keys[k].copy(), attr.dtype, rank, attr.rows if rank >= 2 else n,
                                max(attr.cols, 1) if rank >= 2 else 0, data^))
     out.append(_scalar(String("@form"), MEMBER_I64, UInt64(RESULT_SHARED_TABLE)))
+    return out^
+
+
+def _labels_tables(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, which: Int,
+                   attr: SchemaAttributeRead, keys: List[String], first: Int, width: Int) raises -> List[ResultArray]:
+    """A "labels_dict" whose kept labels each hold their OWN table (lane w520-s1a, SchemaAttribute.label_table_at:
+    LogisticRegressionCV.coefs_paths_, scikit-learn's {class: (n_folds, n_cs, n_dof)}, only the second label for two
+    labels): the read's rows are the kept labels' tables in label order, each `a x b` rows of the read's columns, `a`
+    and `b` the rows and columns of the attribute `label_table_at` (scores_: folds x Cs); field <label> the rank-3
+    table (a, b, cols), the answer a FIELDS mapping of them (never VALUE, even for one label). Refused in words when the
+    read is not that many tables. Once per read."""
+    ref a = e.attributes[which]
+    var like = schema_attribute_read(plan, record, state, e, a.label_table_at)
+    var ta = like.rows
+    var tb = max(like.cols, 1)
+    var cols = max(attr.cols, 1)
+    var tables = len(keys) - first
+    if tables < 1 or attr.rows != tables * ta * tb:
+        raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " holds " + String(attr.rows)
+            + " rows, not " + String(tables) + " tables of " + String(ta) + " x " + String(tb))
+    var n = attr.rows * cols
+    var whole = List[UInt8](length=max(n * width, 8), fill=UInt8(0))
+    if n > 0:
+        schema_attribute_copy(attr, Int(whole.unsafe_ptr()), n * width, publish=False)  # a field: its mint publishes
+    var per = ta * tb * cols * width
+    var out = List[ResultArray](capacity=tables + 1)
+    for t in range(tables):  # small-loop(the kept labels: one table each)
+        var data = List[UInt8](length=max(per, 8), fill=UInt8(0))
+        for i in range(per):  # small-loop(one table's bytes)
+            data[i] = whole[t * per + i]
+        var shape: List[Int] = [ta, tb, cols]
+        out.append(result_shaped(keys[first + t].copy(), attr.dtype, shape, data^))
+    out.append(_scalar(String("@form"), MEMBER_I64, UInt64(RESULT_ANSWER_FIELDS)))
     return out^
 
 

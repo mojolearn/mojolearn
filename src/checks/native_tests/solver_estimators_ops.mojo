@@ -83,7 +83,7 @@ def case_cd_fit(entry: NativeDescriptorCall) raises:
     var x: List[Float32] = [1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0]
     var y: List[Float32] = [2.0, 4.0, 2.0, 4.0]
     var coef = List[Float32](length=2, fill=-7.0)
-    var info = List[Float32](length=1, fill=-7.0)
+    var info = List[Float32](length=2, fill=-7.0)  # intercept, dual_gap_ (lane w520-s1a)
     var n_iter = solver_cd_fit_call(entry, _addr(x), _addr(y), _addr(coef), _addr(info), 0, 4, 2, False, 100,
                                     False, False, 0.0, 1.0, 1e-6)
     require(n_iter >= 1, "cd_fit: n_iter " + String(n_iter))
@@ -101,7 +101,7 @@ def case_cd_fit_needs_weights(entry: NativeDescriptorCall) raises:
     var x: List[Float32] = [1.0, 0.0, 0.0, 1.0]
     var y: List[Float32] = [1.0, 1.0]
     var coef = List[Float32](length=2, fill=0.0)
-    var info = List[Float32](length=1, fill=0.0)
+    var info = List[Float32](length=2, fill=0.0)  # intercept, dual_gap_ (lane w520-s1a)
     var refused = False
     try:
         _ = native_descriptor_call(entry, SV_OP_CD_FIT, [_addr(x), _addr(y), _addr(coef), _addr(info), 0],

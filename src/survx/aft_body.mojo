@@ -16,7 +16,7 @@ from core.d64_words import (
 )
 from survival.w64 import WP64
 from survival.cox import tri_index
-from core.special_d64 import sd_softplus  # lane w530-t1: the one softplus body (survx/dmath.mojo d_softplus deleted)
+from core.special_d64 import sd_softplus_core  # lane w530-t1: the one softplus (survx/dmath d_softplus deleted)
 from core.tails_d64 import d_log_ndtr, d_mills_series, d_normal_sf2  # lane w530-t2: the one tail body
 
 
@@ -68,7 +68,7 @@ def d_aft_g(kind: Int, w: D64, event: Bool, mut g0: D64, mut g1: D64, mut g2: D6
         return
     if kind == _LOGLOGISTIC:
         var pr = d_sigmoid(w)
-        var sp = sd_softplus(w)
+        var sp = sd_softplus_core(w)
         var pq = dmul(pr, dsub(D64_ONE, pr))
         if event:
             g0 = dsub(w, dmul(D64_TWO, sp))

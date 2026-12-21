@@ -26,7 +26,7 @@ from glm.estimators_host_positive import _positive
 # estimators host binding's saved-model entries (their families' host bindings serve
 # those); code recoverable at 73409886c4.
 from glm.host.glm_oracle import host_ols_fit, host_ridge_fit
-from glm.host.qn_oracle import host_qn_fit
+from glm.host.qn_oracle import host_qn_fit, QN_LOSS_SOFTMAX
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -61,19 +61,23 @@ def qn_fit_host_run(
     nr: Int, nf: Int, nc: Int, l1: Float64, l2: Float64,
     grad_tol: Float64, change_tol: Float64, max_iter: Int, ls_max: Int,
     mem: Int, fit_intercept: Bool, normalized: Bool, has_sw: Bool,
-    loss: Int, sw_address: Int, svr_eps: Float64,
+    loss: Int, sw_address: Int, svr_eps: Float64, warm: Bool = False,
 ) raises -> Int:
     """`qn_fit` on the host: coefficients and `info` written; returns
-    num_iters."""
+    num_iters. `warm` (lane w520-s1, THE WARM START): the solver starts from
+    the words already at `wp` (its own layout) instead of zeros."""
     _positive(nr, "n_rows")
     _positive(nf, "n_features")
     var x = read_f32(x_address, nr * nf)
     var y = read_f32(y_address, nr)
     var sw = read_f32(sw_address, nr) if has_sw else List[Float32]()
     var coef = List[Float32]()
+    if warm:
+        var n_targets = nc if loss == QN_LOSS_SOFTMAX else 1  # host_qn_fit's n_param
+        coef = read_f32(Int(wp), (nf + (1 if fit_intercept else 0)) * n_targets)
     var r = host_qn_fit(
         x, y, nr, nf, nc, l1, l2, grad_tol, change_tol, max_iter, ls_max,
-        mem, fit_intercept, normalized, has_sw, loss, sw, coef, svr_eps,
+        mem, fit_intercept, normalized, has_sw, loss, sw, coef, svr_eps, warm,
     )
     for i in range(len(coef)):
         wp[i] = coef[i]

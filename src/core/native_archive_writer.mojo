@@ -252,19 +252,10 @@ def native_archive_spectral_members(var admitted: List[NativeArchiveMember], est
     return admitted^
 
 
-def native_archive_radius_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
-                                  radius: Float64, p: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
-    """RadiusNeighbors save (`mojolearn-radius-1`; read by
-    native_archive_radius_plan). `admitted` in name order: algorithm (text),
-    index, metric (text). Typed: head, radius <f8 [radius], p <f8 [p], meta
-    <i8 [n_features_in_, n_samples_fit_]."""
-    archive_head_named(admitted, "mojolearn-radius-1", estimator, fast)
-    var one: List[Float64] = [radius]
-    archive_add_named(admitted, archive_f64_words("radius", one))
-    var power: List[Float64] = [p]
-    archive_add_named(admitted, archive_f64_words("p", power))
-    archive_add_named(admitted, archive_i64_words("meta", meta))
-    return admitted^
+# TOMBSTONE: RadiusNeighbors (merged into NearestNeighbors, plan P10) deleted 2026-12-20 by lane w520-s2: its writer
+# `native_archive_radius_members` (`mojolearn-radius-1`) is recoverable at 064887f131; the reader
+# (core/native_archive_reader.mojo native_archive_radius_plan) still loads such a file, as a NearestNeighbors.
+# Restore: experiments/removed/RadiusNeighbors.patch
 
 
 def native_archive_embedding_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
@@ -365,18 +356,23 @@ def native_archive_agglomerative_members(var admitted: List[NativeArchiveMember]
 
 
 def native_archive_knn_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
-                               p: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
+                               p: Float64, meta: List[Int], radius: Float64) -> List[NativeArchiveMember]:
     """NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor save
     (`mojolearn-knn-1`; read by native_archive_knn_plan). `admitted` in name
     order: algorithm (text), class_counts and classes (the classifier's
     flattened labels, <i8), index, metric (text), weights (text: the
     parameter, or "uniform" when it is None), y_cols (classifier and
     regressor). Typed: head, p <f8 [p], meta <i8 [n_features_in_,
-    n_samples_fit_, n_neighbors, query_tile, outputs_2d_, y_cols rows or 1]."""
+    n_samples_fit_, n_neighbors, query_tile, outputs_2d_, y_cols rows or 1].
+    `radius` (w520-s2, NearestNeighbors only: its radius_neighbors' default radius, which RadiusNeighbors' file kept
+    before the merge, plan P10): radius <f8 [radius] when given (>= 0); the reader takes a file without it as before."""
     archive_head_named(admitted, "mojolearn-knn-1", estimator, fast)
     var one: List[Float64] = [p]
     archive_add_named(admitted, archive_f64_words("p", one))
     archive_add_named(admitted, archive_i64_words("meta", meta))
+    if radius >= 0.0:
+        var r: List[Float64] = [radius]
+        archive_add_named(admitted, archive_f64_words("radius", r))
     return admitted^
 
 

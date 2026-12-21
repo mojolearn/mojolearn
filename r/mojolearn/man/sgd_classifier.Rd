@@ -5,11 +5,11 @@
 \description{Linear classifier fitted by stochastic gradient descent. The estimator SGDClassifier of the mojolearn core.}
 \usage{
 sgd_classifier(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0.15,
-    fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, epsilon = 0.1,
-    random_state = NULL, learning_rate = "optimal", eta0 = 0.01, power_t = 0.5,
-    early_stopping = FALSE, n_iter_no_change = 5, class_weight = NULL, average = FALSE,
-    warm_start = FALSE, batch_size = "auto", verbose = 0, n_jobs = NULL,
-    numeric_mode = NULL, device = NULL)
+    fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, verbose = 0,
+    epsilon = 0.1, n_jobs = NULL, random_state = NULL, learning_rate = "optimal",
+    eta0 = 0.01, power_t = 0.5, early_stopping = FALSE, validation_fraction = 0.1,
+    n_iter_no_change = 5, class_weight = NULL, warm_start = FALSE, average = FALSE,
+    batch_size = "auto", numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{loss}{The loss; 'log_loss' also gives `predict_proba` (default "hinge").}
@@ -20,24 +20,32 @@ sgd_classifier(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0
 \item{max_iter}{Maximum number of epochs (default 1000).}
 \item{tol}{The stopping tolerance; None never stops early (default 0.001).}
 \item{shuffle}{Whether to shuffle the rows each epoch (default TRUE).}
+\item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
 \item{epsilon}{The width of the insensitive zone of the epsilon losses (default 0.1).}
+\item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{random_state}{The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{learning_rate}{The learning-rate schedule (default "optimal").}
 \item{eta0}{The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules (default 0.01).}
 \item{power_t}{The exponent of the 'invscaling' schedule (default 0.5).}
 \item{early_stopping}{Only False is supported (default FALSE).}
+\item{validation_fraction}{The share of the training rows held out for early stopping; read only with early_stopping=True, which is not offered, so it has no effect (default 0.1).}
 \item{n_iter_no_change}{Epochs without improvement before stopping (default 5).}
 \item{class_weight}{Weights per class; 'balanced' uses n_samples / (n_classes * count(c)) (default NULL).}
+\item{warm_start}{When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (default FALSE).}
 \item{average}{Only False is supported (default FALSE).}
-\item{warm_start}{Only False is supported (default FALSE).}
-\item{batch_size}{Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (default "auto").}
-\item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
-\item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
+\item{batch_size}{A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (default "auto").}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{coef_init}: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out. \code{intercept_init}: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.}
+\item{\code{partial_fit()}}{One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_. The first call must give classes, every class y may hold; later calls code y against them.}
+\item{\code{predict_log_proba()}}{The logarithm of predict_proba; -inf where a probability is exactly 0. Available with loss='log_loss'.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- sgd_classifier()

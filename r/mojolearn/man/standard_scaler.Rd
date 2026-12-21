@@ -5,7 +5,7 @@
 \description{Standardize features by removing the mean and scaling to unit variance. The estimator StandardScaler of the mojolearn core.}
 \usage{
 standard_scaler(..., copy = TRUE, with_mean = TRUE, with_std = TRUE, numeric_mode = NULL,
-    device = NULL)
+    device = NULL, devices = NULL, columns_per_shard = NULL)
 }
 \arguments{
 \item{copy}{If False, transform in place when `X` is already a writable C-contiguous float32 buffer (default TRUE).}
@@ -13,6 +13,8 @@ standard_scaler(..., copy = TRUE, with_mean = TRUE, with_std = TRUE, numeric_mod
 \item{with_std}{Scale the data to unit variance (default TRUE).}
 \item{numeric_mode}{Numeric mode; None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
+\item{columns_per_shard}{With devices given: the columns each device task fits (whole column blocks); None: 16 (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

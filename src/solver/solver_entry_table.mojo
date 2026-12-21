@@ -15,7 +15,7 @@ the bridge's `(mode, vendor)` of the connected solver image
 operations with no independent numerical work to split.
 
 Request layouts (a: addresses, p: Int words, f: Float64 words):
-  SV_OP_CD_FIT      a [x, y, coef, info, sample_weight (0: none)]
+  SV_OP_CD_FIT      a [x, y, coef, info (2 words: intercept, dual_gap_), sample_weight (0: none)]
                     p [n_rows, n_cols, fit_intercept, epochs, shuffle, has_sample_weight, row_major]
                     f [alpha, l1_ratio, tol]                     -> n_iter
   SV_OP_CD_PREDICT  a [x, coef, out]  p [n_rows, n_cols]  f [intercept]  -> 0
