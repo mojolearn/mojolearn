@@ -273,6 +273,78 @@ def csg_lap_fill_node(
             at += 1
 
 
+# THE BREADTH-FIRST FORM (`csg_bfs_*`): the unweighted shortest paths of ONE source set (one source, or dijkstra's
+# min_only sources together), level by level, each level's frontier expanded in parallel (one item per frontier
+# node). It returns what the one Dijkstra row (`sp_row`) returns for unit weights, word for word:
+#   * the distance of a node at level L is the float32 sum of L ones from +0.0, which is exactly min(L, 2**24) (the
+#     sum stops growing at 2**24, where 2**24 + 1 rounds to even), `csg_bfs_level_dist`; `limit` stops the levels
+#     where Dijkstra's `nd <= limit` stops its relaxations;
+#   * the predecessor of a node at level L is the lowest-index node of level L - 1 with an arc to it (an order-free
+#     integer atomic minimum): Dijkstra settles every node of level L - 1 before any of level L, and its tie rule
+#     keeps the lowest-index relaxer of equal distance;
+#   * its origin is its predecessor's (written after the level's predecessors are final); a source's origin is
+#     itself, an unreached node's -9999.
+# A node is claimed for the next frontier once (an integer fetch-add on its claim word); the frontier's order varies
+# from run to run, the results do not (every write is either one value or an integer minimum). Past 2**24 levels
+# Dijkstra's float distances tie where the levels do not, and the predecessor of such a node may differ: no graph the
+# int32 offsets admit reaches 2**24 levels in a source's breadth-first tree short of a 16.7-million-node path.
+comptime CSG_LVL_UNSET = Int32(0x7FFFFFFF)
+
+
+@always_inline
+def csg_bfs_level_dist(level: Int) -> Float32:
+    """The float32 distance of breadth-first level `level`: the sum of `level` ones from +0.0 (module note)."""
+    return Float32(min(level, 16777216))
+
+
+@always_inline
+def csg_bfs_expand_node[PRED: Bool](
+    u: Int, level: Int32, rp: _I32P, adj: _I32P, lvl: _I32P, pw: _I32P, claim: _I32P, nxt: _I32P, ncount: _I32P,
+):
+    """Frontier node u (of level `level`): every arc u -> v whose v is not of an earlier level or this one gets level
+    + 1, u offered as its predecessor (the integer minimum), and v appended to the next frontier by its first
+    claimer."""
+    for e in range(Int(rp.unsafe_load(u)), Int(rp.unsafe_load(u + 1))):  # u's arcs
+        var v = Int(adj.unsafe_load(e))
+        if lvl.unsafe_load(v) <= level:
+            continue
+        lvl.unsafe_store(v, level + 1)  # every writer stores the same level
+        comptime if PRED:
+            _ = Atomic.min(pw.unsafe_offset(v), Int32(u))
+        if Atomic.fetch_add(claim.unsafe_offset(v), Int32(1)) == Int32(0):
+            var slot = Int(Atomic.fetch_add(ncount, Int32(1)))
+            nxt.unsafe_store(slot, Int32(v))
+
+
+@always_inline
+def csg_bfs_seed(s: Int, lvl: _I32P, claim: _I32P, org: _I32P, front: _I32P, fcount: _I32P):
+    """Source s at level 0, its own origin, in the first frontier once (a repeated source counts once)."""
+    if Atomic.fetch_add(claim.unsafe_offset(s), Int32(1)) == Int32(0):
+        lvl.unsafe_store(s, Int32(0))
+        org.unsafe_store(s, Int32(s))
+        var slot = Int(Atomic.fetch_add(fcount, Int32(1)))
+        front.unsafe_store(slot, Int32(s))
+
+
+@always_inline
+def csg_bfs_final_node[PRED: Bool](
+    v: Int, lvl: _I32P, pw: _I32P, org: _I32P, dist: _F32P, pred: _I32P, origin: _I32P, unreached: Float32,
+):
+    """Node v's row words: its distance (`unreached` past every level), with PRED its predecessor (-9999 for a source
+    and an unreached node) and origin."""
+    var l = lvl.unsafe_load(v)
+    if l == CSG_LVL_UNSET:
+        dist.unsafe_store(v, unreached)
+        comptime if PRED:
+            pred.unsafe_store(v, SP_NO_PRED)
+            origin.unsafe_store(v, SP_NO_PRED)
+        return
+    dist.unsafe_store(v, csg_bfs_level_dist(Int(l)))
+    comptime if PRED:
+        pred.unsafe_store(v, SP_NO_PRED if l == Int32(0) else pw.unsafe_load(v))
+        origin.unsafe_store(v, org.unsafe_load(v))
+
+
 # ---------------------------------------------------------------- THE DEVICE KERNELS (one item per thread)
 
 
@@ -390,6 +462,37 @@ def csg_sp_kernel[PRED: Bool, LIMIT: Bool](
             sc = Int(k)
         _ = sp_row[PRED, LIMIT](rp, adj, wt, dist, pred, origin, heap, pos, srcs, s0, sc, r * nn, t * nn, t * nn,
                                 nn, Float32.MAX * Float32(2), limit)
+
+
+def csg_bfs_seed_kernel(srcs: _I32P, k: Int32, lvl: _I32P, claim: _I32P, org: _I32P, front: _I32P, fcount: _I32P):
+    var i = _gid()
+    if i < Int(k):
+        csg_bfs_seed(Int(srcs.unsafe_load(i)), lvl, claim, org, front, fcount)
+
+
+def csg_bfs_expand_kernel[PRED: Bool](
+    rp: _I32P, adj: _I32P, lvl: _I32P, pw: _I32P, claim: _I32P, front: _I32P, nxt: _I32P, ncount: _I32P,
+    fc: Int32, level: Int32,
+):
+    var i = _gid()
+    if i < Int(fc):
+        csg_bfs_expand_node[PRED](Int(front.unsafe_load(i)), level, rp, adj, lvl, pw, claim, nxt, ncount)
+
+
+def csg_bfs_origin_kernel(nxt: _I32P, pw: _I32P, org: _I32P, nc: Int32):
+    """The new frontier's origins: each node's predecessor's (final once the level's expansion ended)."""
+    var i = _gid()
+    if i < Int(nc):
+        var v = Int(nxt.unsafe_load(i))
+        org.unsafe_store(v, org.unsafe_load(Int(pw.unsafe_load(v))))
+
+
+def csg_bfs_final_kernel[PRED: Bool](
+    lvl: _I32P, pw: _I32P, org: _I32P, dist: _F32P, pred: _I32P, origin: _I32P, n: Int32, unreached: Float32,
+):
+    var v = _gid()
+    if v < Int(n):
+        csg_bfs_final_node[PRED](v, lvl, pw, org, dist, pred, origin, unreached)
 
 
 def csg_mst_key_kernel(src: _I32P, dst: _I32P, lo: _U32P, hi: _U32P, perm: _U32P, m: Int32):
@@ -848,13 +951,160 @@ def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool
 # ---------------------------------------------------------------- shortest paths
 
 
+def _csg_bfs_host(
+    rp: List[Int32], adj: List[Int32], srcs: List[Int32], n: Int, want_pred: Bool, has_limit: Bool, limit: Float32,
+    mut res: CsgPaths,
+) raises:
+    """The breadth-first form (module cells `csg_bfs_*`) on the host: each level's frontier split over the host's
+    workers. THE LEVELS ARE SERIAL BY NATURE (AGENTS.md part 1): level L + 1 is the set level L's frontier finds."""
+    var lvl = List[Int32](length=max(n, 1), fill=CSG_LVL_UNSET)
+    var claim = List[Int32](length=max(n, 1), fill=Int32(0))
+    var pw = List[Int32](length=max(n, 1), fill=CSG_LVL_UNSET)
+    var org = List[Int32](length=max(n, 1), fill=SP_NO_PRED)
+    var fa = List[Int32](length=max(n, 1), fill=Int32(0))
+    var fb = List[Int32](length=max(n, 1), fill=Int32(0))
+    var cnt = List[Int32](length=1, fill=Int32(0))
+    var prp = _ip(rp)
+    var padj = _ip(adj)
+    var plvl = _ip(lvl)
+    var pcl = _ip(claim)
+    var ppw = _ip(pw)
+    var porg = _ip(org)
+    var pa = _ip(fa)
+    var pb = _ip(fb)
+    var pcnt = _ip(cnt)
+    for k in range(len(srcs)):  # the sources (a short list: one, or min_only's given sources)
+        csg_bfs_seed(Int(srcs[k]), plvl, pcl, porg, pa, pcnt)
+    var fc = Int(cnt[0])
+    var level = 0
+    var cur_a = True
+    var arcs = len(adj)
+    while fc > 0:  # the breadth-first levels (serial by nature: the docstring)
+        if has_limit and not (csg_bfs_level_dist(level + 1) <= limit):
+            break
+        cnt[0] = Int32(0)
+        var pf = pa if cur_a else pb
+        var pn = pb if cur_a else pa
+        var lev = Int32(level)
+
+        def expand(i: Int) {imm pf, imm pn, imm lev, imm prp, imm padj, imm plvl, imm ppw, imm pcl, imm pcnt,
+                            imm want_pred}:
+            if want_pred:
+                csg_bfs_expand_node[True](Int(pf.unsafe_load(i)), lev, prp, padj, plvl, ppw, pcl, pn, pcnt)
+            else:
+                csg_bfs_expand_node[False](Int(pf.unsafe_load(i)), lev, prp, padj, plvl, ppw, pcl, pn, pcnt)
+
+        host_items(expand, fc, fc + arcs)
+        var nc = Int(cnt[0])
+        if want_pred and nc > 0:
+
+            def origins(i: Int) {imm pn, imm ppw, imm porg}:
+                var v = Int(pn.unsafe_load(i))
+                porg.unsafe_store(v, porg.unsafe_load(Int(ppw.unsafe_load(v))))
+
+            host_items(origins, nc, nc)
+        fc = nc
+        level += 1
+        cur_a = not cur_a
+    var pd = _fp(res.dist)
+    var pp = _ip(res.pred)
+    var po = _ip(res.origin)
+    var unreached = Float32.MAX * Float32(2)
+
+    def final(v: Int) {imm plvl, imm ppw, imm porg, imm pd, imm pp, imm po, imm want_pred, imm unreached}:
+        if want_pred:
+            csg_bfs_final_node[True](v, plvl, ppw, porg, pd, pp, po, unreached)
+        else:
+            csg_bfs_final_node[False](v, plvl, ppw, porg, pd, pp, po, unreached)
+
+    host_items(final, n, n)
+    _ = lvl^
+    _ = claim^
+    _ = pw^
+    _ = org^
+    _ = fa^
+    _ = fb^
+    _ = cnt^
+
+
+def _csg_bfs_device(
+    ctx: DeviceContext, mut arcs: _DevArcs, mut dsrc: DeviceBuffer[DType.int32], k: Int, n: Int, want_pred: Bool,
+    has_limit: Bool, limit: Float32, mut dist: DeviceBuffer[DType.float32], mut pred: DeviceBuffer[DType.int32],
+    mut origin: DeviceBuffer[DType.int32],
+) raises:
+    """The breadth-first form on a device: one thread per source to seed, one per frontier node per level, one per
+    node to finish; the GPU path stays on the device (no host step reads the graph). The host reads one word per
+    level (the next frontier's size), its driver loop over the levels (serial by nature: `_csg_bfs_host`)."""
+    var lvl = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var claim = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var pw = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var org = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var fa = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var fb = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var cnt = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_memset(lvl, CSG_LVL_UNSET)
+    ctx.enqueue_memset(claim, Int32(0))
+    ctx.enqueue_memset(pw, CSG_LVL_UNSET)
+    ctx.enqueue_memset(org, SP_NO_PRED)
+    ctx.enqueue_memset(cnt, Int32(0))
+    ctx.enqueue_function[csg_bfs_seed_kernel](dsrc.unsafe_ptr(), Int32(k), lvl.unsafe_ptr(), claim.unsafe_ptr(),
+                                              org.unsafe_ptr(), fa.unsafe_ptr(), cnt.unsafe_ptr(),
+                                              grid_dim=_blocks(k), block_dim=CSG_TPB)
+    var fc = _dev_word(ctx, cnt, 0)
+    var level = 0
+    var cur_a = True
+    while fc > 0:  # driver-loop: over the breadth-first levels (one word read per level)
+        if has_limit and not (csg_bfs_level_dist(level + 1) <= limit):
+            break
+        ctx.enqueue_memset(cnt, Int32(0))
+        var pf = fa.unsafe_ptr() if cur_a else fb.unsafe_ptr()
+        var pn = fb.unsafe_ptr() if cur_a else fa.unsafe_ptr()
+        if want_pred:
+            ctx.enqueue_function[csg_bfs_expand_kernel[True]](
+                arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), lvl.unsafe_ptr(), pw.unsafe_ptr(), claim.unsafe_ptr(),
+                pf, pn, cnt.unsafe_ptr(), Int32(fc), Int32(level), grid_dim=_blocks(fc), block_dim=CSG_TPB)
+        else:
+            ctx.enqueue_function[csg_bfs_expand_kernel[False]](
+                arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), lvl.unsafe_ptr(), pw.unsafe_ptr(), claim.unsafe_ptr(),
+                pf, pn, cnt.unsafe_ptr(), Int32(fc), Int32(level), grid_dim=_blocks(fc), block_dim=CSG_TPB)
+        var nc = _dev_word(ctx, cnt, 0)
+        if want_pred and nc > 0:
+            ctx.enqueue_function[csg_bfs_origin_kernel](pn, pw.unsafe_ptr(), org.unsafe_ptr(), Int32(nc),
+                                                        grid_dim=_blocks(nc), block_dim=CSG_TPB)
+        fc = nc
+        level += 1
+        cur_a = not cur_a
+    var unreached = Float32.MAX * Float32(2)
+    if want_pred:
+        ctx.enqueue_function[csg_bfs_final_kernel[True]](
+            lvl.unsafe_ptr(), pw.unsafe_ptr(), org.unsafe_ptr(), dist.unsafe_ptr(), pred.unsafe_ptr(),
+            origin.unsafe_ptr(), Int32(n), unreached, grid_dim=_blocks(n), block_dim=CSG_TPB)
+    else:
+        ctx.enqueue_function[csg_bfs_final_kernel[False]](
+            lvl.unsafe_ptr(), pw.unsafe_ptr(), org.unsafe_ptr(), dist.unsafe_ptr(), pred.unsafe_ptr(),
+            origin.unsafe_ptr(), Int32(n), unreached, grid_dim=_blocks(n), block_dim=CSG_TPB)
+    ctx.synchronize()
+    _ = lvl^
+    _ = claim^
+    _ = pw^
+    _ = org^
+    _ = fa^
+    _ = fb^
+    _ = cnt^
+
+
 def csg_shortest_path(
     g: CsgGraph, directed: Bool, unweighted: Bool, form: Int, sources: List[Int32], want_pred: Bool,
     has_limit: Bool, limit: Float32, who: String,
 ) raises -> CsgPaths:
     """Shortest paths by the one Dijkstra body (module note) for one source form (CSG_SOURCES_*): `rows` x n
     distances (+inf unreached), and with `want_pred` the predecessors (SciPy's -9999 for none) and the origins (the
-    source each path starts from: min_only's `sources`). A negative weight is refused in `who`'s words."""
+    source each path starts from: min_only's `sources`). A negative weight is refused in `who`'s words.
+
+    Parallel plan: several rows run side by side, one row per worker or device thread. ONE weighted source set is a
+    single Dijkstra row, serial by nature (AGENTS.md part 1: each settle step needs the minimum the steps before it
+    left); ONE unweighted source set (one source, min_only's sources, scikit-learn's single source) runs the
+    breadth-first form instead, parallel over each level's frontier, with the same words (module note)."""
     var n = g.n
     var k = len(sources)
     var res = CsgPaths()
@@ -863,6 +1113,14 @@ def csg_shortest_path(
     var lim = limit if has_limit else Float32(0)
     if n == 0 or rows == 0:  # nothing to compute (no launch of zero blocks)
         return res^
+    # one source set by the breadth-first form: every unweighted single row, and min_only with no source at all (no
+    # level: every node unreached, SciPy's answer for an empty `indices`; the Dijkstra row would read node 0 then)
+    var bfs = rows == 1 and (unweighted or (form == CSG_SOURCES_MIN_ONLY and k == 0))
+    var bsrc = List[Int32]()
+    if form == CSG_SOURCES_ALL:
+        bsrc.append(Int32(0))
+    else:
+        bsrc = sources.copy()
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _host_check_columns(g)
         var tptr = List[Int32](length=n + 1, fill=Int32(0))
@@ -883,6 +1141,16 @@ def csg_shortest_path(
         else:
             res.pred = List[Int32](length=1, fill=SP_NO_PRED)
             res.origin = List[Int32](length=1, fill=SP_NO_PRED)
+        if bfs:
+            # one unweighted source set: the breadth-first form, parallel over each level's frontier
+            _csg_bfs_host(rp, adj, bsrc, n, want_pred, has_limit, lim, res)
+            _ = rp^
+            _ = adj^
+            _ = wt^
+            _ = tptr^
+            _ = tent^
+            _ = erow^
+            return res^
         var prp = _ip(rp)
         var pa = _ip(adj)
         var pw = _fp(wt)
@@ -950,6 +1218,22 @@ def csg_shortest_path(
             srcs.append(Int32(0))
         var dsrc = transfer_upload_ptr[DType.int32](ctx, MutPointer[Int32, MutUntrackedOrigin](
             unsafe_from_address=Int(srcs.unsafe_ptr())), len(srcs), len(srcs))
+        if bfs:
+            # one unweighted source set: the breadth-first form, parallel over each level's frontier
+            _csg_bfs_device(ctx, arcs, dsrc, len(bsrc), n, want_pred, has_limit, lim, dist, pred, origin)
+            res.dist = transfer_download_list[DType.float32](ctx, dist, n)
+            if want_pred:
+                res.pred = transfer_download_list[DType.int32](ctx, pred, n)
+                res.origin = transfer_download_list[DType.int32](ctx, origin, n)
+            ctx.synchronize()
+            _ = dg^
+            _ = arcs^
+            _ = dist^
+            _ = pred^
+            _ = origin^
+            _ = dsrc^
+            _ = srcs^
+            return res^
         var chunk = max(1, min(max(rows, 1), CSG_SP_ROWS))
         var heap = ctx.enqueue_create_buffer[DType.int32](max(chunk * n, 1))
         var pos = ctx.enqueue_create_buffer[DType.int32](max(chunk * n, 1))
