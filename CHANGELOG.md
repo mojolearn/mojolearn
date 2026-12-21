@@ -124,6 +124,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   32-slot order on every device). Edge cases follow SciPy: a weighted sum whose result is infinite is NaN where a
   zero weight meets an infinite or NaN element (SciPy falls back to the plain sum there), the sign is NaN for a NaN
   sum, and softmax / log_softmax refuse an empty reduction as numpy does.
+- **`linalg.eigh_tridiagonal` and `linalg.eigvalsh_tridiagonal`** with SciPy's names and parameters (`eigvals_only`,
+  `select` 'a' / 'v' / 'i' with `select_range`, `check_finite`, `tol`, `lapack_driver`, batches of matrices), on the
+  CPU and every GPU. Float32 input runs the tridiagonal step of `linalg.eigh` and of the Lanczos solves (bisection
+  and twisted vectors); float64 input runs the step behind `signal.windows.dpss` (bisection and inverse iteration),
+  now one computation for both, reading the matrix from arrays (the tapers keep their values). Each eigenvector's
+  sign is fixed (its largest entry positive); `lapack_driver` 'stemr', 'sterf', 'stev' and 'stevd' are refused
+  for n > 1 (a 1 x 1 matrix answers with any driver, as SciPy's quick exit does).
+- **`linalg.eigh` takes SciPy's parameters, and `linalg.eigvalsh` is added.** `eigh(a, b=None, *, lower=True,
+  eigvals_only=False, overwrite_a=False, overwrite_b=False, type=1, check_finite=True, subset_by_index=None,
+  subset_by_value=None, driver=None)` as `scipy.linalg.eigh`, with stacks of matrices; numpy's `UPLO` keyword is
+  gone (`UPLO='U'` is `lower=False`). `eigvalsh` returns the eigenvalues alone. Both run the same Jacobi as before
+  (the default call gives the same values); the generalized problem (`b`) and the named LAPACK drivers are refused
+  in words, after SciPy's own checks of them.
 
 ### Hierarchical clustering
 

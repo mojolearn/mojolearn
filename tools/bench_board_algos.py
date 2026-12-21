@@ -762,10 +762,10 @@ _add("qr", xlane="decomp", ours=("linalg.qr",), kind="linalg", task="qr", block=
      notes=["qr(X, mode='reduced') of the reg block's fit rows (1,000,000 x d) on every arm "
             "(Householder, Q and R formed)"])
 _add("eigh", xlane="decomp", ours=("linalg.eigh",), kind="linalg", task="eigh", block="sym",
-     datasets=("synthetic",), params=dict(UPLO="L"),
+     datasets=("synthetic",), params=dict(lower=True, check_finite=False),
      other={"scipy-cpu": "scipy", "torch-gpu": "torch", "cupy-gpu": "cupy"},
-     notes=["eigh(A, UPLO='L') of the cholesky lane's symmetric matrix at n = 4096: every "
-            "eigenvalue and eigenvector"])
+     notes=["eigh(A, lower=True, check_finite=False) (numpy's and torch's UPLO='L'; SciPy's arm skips the scan "
+            "too) of the cholesky lane's symmetric matrix at n = 4096: every eigenvalue and eigenvector"])
 _add("svd", xlane="decomp", ours=("linalg.svd",), kind="linalg", task="svd", block="reg",
      params=dict(full_matrices=False),
      other={"scipy-cpu": "scipy", "torch-gpu": "torch", "cupy-gpu": "cupy"},
@@ -6491,7 +6491,7 @@ def _build_linalg(lane, arm, D):
                     elif t == "qr":
                         S["r"] = sla.qr(args[0], mode="economic", check_finite=False)
                     elif t == "eigh":
-                        S["r"] = sla.eigh(args[0], lower=p["UPLO"] == "L", driver="evd",
+                        S["r"] = sla.eigh(args[0], lower=p["lower"], driver="evd",
                                           check_finite=False)
                     else:
                         S["r"] = sla.svd(args[0], full_matrices=p["full_matrices"],
@@ -6508,7 +6508,7 @@ def _build_linalg(lane, arm, D):
                 elif t == "qr":
                     S["r"] = np.linalg.qr(args[0], **p)
                 elif t == "eigh":
-                    S["r"] = np.linalg.eigh(args[0], **p)
+                    S["r"] = np.linalg.eigh(args[0], UPLO="L" if p["lower"] else "U")
                 elif t == "svd":
                     S["r"] = np.linalg.svd(args[0], **p)
                 else:
@@ -6540,7 +6540,7 @@ def _build_linalg(lane, arm, D):
                 elif t == "qr":
                     S["r"] = torch.linalg.qr(targs[0], mode=p["mode"])
                 elif t == "eigh":
-                    S["r"] = torch.linalg.eigh(targs[0], UPLO=p["UPLO"])
+                    S["r"] = torch.linalg.eigh(targs[0], UPLO="L" if p["lower"] else "U")
                 elif t == "svd":
                     S["r"] = torch.linalg.svd(targs[0], full_matrices=p["full_matrices"])
                 else:
@@ -6580,7 +6580,7 @@ def _build_linalg(lane, arm, D):
                 elif t == "qr":
                     S["r"] = cp.linalg.qr(cargs[0], **p)
                 elif t == "eigh":
-                    S["r"] = cp.linalg.eigh(cargs[0], **p)
+                    S["r"] = cp.linalg.eigh(cargs[0], UPLO="L" if p["lower"] else "U")
                 elif t == "svd":
                     S["r"] = cp.linalg.svd(cargs[0], **p)
                 else:

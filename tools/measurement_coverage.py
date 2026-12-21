@@ -213,6 +213,16 @@ NOT_MEASURED = (
      "(one body), timed by the kNN lanes"),
     ("mojolearn.neighbors.radius_neighbors_graph", "the function form of NearestNeighbors.radius_neighbors_graph "
      "(one body), timed by the radius-neighbors lane"),
+    # lane w530-t8 (2026-12-20): the public forms of the symmetric tridiagonal eigensolver's two bodies
+    ("mojolearn.linalg.eigh_tridiagonal", "the public form of the tridiagonal eigensolver's bodies "
+     "(x_decomp/eigh_tridiag_cells.mojo float32, core/tridiag64.mojo float64), timed inside the lanes whose fits run "
+     "them: the dense eigh's tridiagonal route (PCA, KernelPCA's dense solve), the Lanczos T solve and the "
+     "multitaper estimators' DPSS tapers"),
+    ("mojolearn.linalg.eigvalsh_tridiagonal", "eigh_tridiagonal with eigvals_only=True (SciPy's second name, one "
+     "body), timed where eigh_tridiagonal's bodies are"),
+    # audit w530-t8a (2026-12-20): scipy.linalg.eigvalsh, eigh's second name on its one body
+    ("mojolearn.linalg.eigvalsh", "eigh with eigvals_only=True (SciPy's second name, one body: the kit's Jacobi), "
+     "timed by the algos eigh lane"),
     # lane w530-t9 (2026-12-20): SciPy's scipy.cluster.hierarchy on the agglomerative body
     ("mojolearn.cluster.hierarchy.linkage", "SciPy's linkage: AgglomerativeClustering's merge loop (one body, "
      "x_cluster/agglo.mojo agglo_tree), timed by the agglomerative lanes"),

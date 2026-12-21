@@ -35,6 +35,7 @@ astro
 pde
 random_streams
 fft
+tridiagonal_eigen
 special
 fingerprints
 preprocessing

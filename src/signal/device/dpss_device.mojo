@@ -4,6 +4,7 @@
 """The Slepian tapers on the device (lane new-signal, 2026-12-06): signal/dpss.mojo's units, one per thread; the
 host column is signal/host/dpss_host.mojo (the same units, the same words).
 
+  dpss_de_kernel         one thread per point (the design's T as two arrays, core/tridiag64.mojo's form)
   dpss_eig_kernel        one thread per taper (bisection)
   dpss_vec_kernel        one thread per taper (inverse iteration; its workspace a device buffer the launch sizes,
                          never the thread's frame: AGENTS.md part 6)
@@ -22,7 +23,8 @@ from max.gpu.sync import barrier
 from core.d64_words import D64, D64_ONE, dgt
 from signal.design_words import DW
 from signal.dpss import (
-    DPSS_NORM_L2, DPSS_NORM_SUBSAMPLE, DPSS_WS_PER_POINT, dpss_extended, dpss_cosw, dpss_eig_unit, dpss_vec_unit,
+    DPSS_NORM_L2, DPSS_NORM_SUBSAMPLE, DPSS_WS_PER_POINT, dpss_extended, dpss_cosw, dpss_de_unit, dpss_eig_unit,
+    dpss_vec_unit,
     dpss_lag_unit, dpss_ratio_unit, dpss_max_unit, dpss_subsample_term, dpss_correction, dpss_out_unit,
 )
 
@@ -41,17 +43,23 @@ def _grid(total: Int) -> Int:
     return max((total + _TPB - 1) // _TPB, 1)
 
 
-def dpss_eig_kernel(kmax: Int32, m: Int32, cosw: UInt64, lam: DW):
+def dpss_de_kernel(m: Int32, cosw: UInt64, d: DW, e: DW):
+    var t = _tid()
+    if t < Int(m):
+        dpss_de_unit(t, Int(m), cosw, d, e)
+
+
+def dpss_eig_kernel(kmax: Int32, m: Int32, d: DW, e: DW, lam: DW):
     var k = _tid()
     if k < Int(kmax):
-        lam[k] = dpss_eig_unit(k, Int(m), cosw)
+        lam[k] = dpss_eig_unit(k, Int(m), d, e)
 
 
-def dpss_vec_kernel(kmax: Int32, m: Int32, cosw: UInt64, lam: DW, ws: DW, tap: DW):
+def dpss_vec_kernel(kmax: Int32, m: Int32, d: DW, e: DW, lam: DW, ws: DW, tap: DW):
     var k = _tid()
     if k < Int(kmax):
         var mm = Int(m)
-        dpss_vec_unit(k, mm, cosw, lam[k], ws + k * mm * DPSS_WS_PER_POINT, tap)
+        dpss_vec_unit(k, mm, d, e, lam[k], ws + k * mm * DPSS_WS_PER_POINT, tap)
 
 
 def dpss_lag_kernel(total: Int32, m: Int32, tap: DW, lags: DW):
@@ -145,8 +153,13 @@ def dpss_device_into(ctx: DeviceContext, length: Int, nw: D64, kmax: Int, norm: 
     var wp: DW = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var sp: DW = scal.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var qp: DW = terms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    ctx.enqueue_function[dpss_eig_kernel](Int32(kmax), Int32(m), cosw, lp, grid_dim=_grid(kmax), block_dim=_TPB)
-    ctx.enqueue_function[dpss_vec_kernel](Int32(kmax), Int32(m), cosw, lp, wp, tp, grid_dim=_grid(kmax),
+    var dbuf = ctx.enqueue_create_buffer[DType.uint64](m)
+    var ebuf = ctx.enqueue_create_buffer[DType.uint64](m)
+    var dq: DW = dbuf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var eq: DW = ebuf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    ctx.enqueue_function[dpss_de_kernel](Int32(m), cosw, dq, eq, grid_dim=_grid(m), block_dim=_TPB)
+    ctx.enqueue_function[dpss_eig_kernel](Int32(kmax), Int32(m), dq, eq, lp, grid_dim=_grid(kmax), block_dim=_TPB)
+    ctx.enqueue_function[dpss_vec_kernel](Int32(kmax), Int32(m), dq, eq, lp, wp, tp, grid_dim=_grid(kmax),
                                           block_dim=_TPB)
     if want_ratios:
         var lags = ctx.enqueue_create_buffer[DType.uint64](kmax * m)
@@ -170,6 +183,8 @@ def dpss_device_into(ctx: DeviceContext, length: Int, nw: D64, kmax: Int, norm: 
     hold.append(ws^)
     hold.append(scal^)
     hold.append(terms^)
+    hold.append(dbuf^)
+    hold.append(ebuf^)
 
 
 def dpss_run_device(ctx: DeviceContext, length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios: Bool,
