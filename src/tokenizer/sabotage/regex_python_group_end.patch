@@ -1,0 +1,12 @@
+diff --git a/tokenizer/impl/regex.mojo b/tokenizer/impl/regex.mojo
+--- a/tokenizer/impl/regex.mojo
++++ b/tokenizer/impl/regex.mojo
+@@ -1286,7 +1286,7 @@
+             # THE PYTHON DIALECT: group b's span recorded on the path (module note)
+             _ = self._emit(OP_SAVE, 2 * (node.b - 1))
+             self._write(node.a, tables)
+-            _ = self._emit(OP_SAVE, 2 * (node.b - 1) + 1)
++            _ = self._emit(OP_SAVE, 2 * (node.b - 1))  # SABOTAGE regex-python-group-end (lane w550-a17): the group's end written over its start
+         else:
+             self._write_behind(node.a, node.b, tables)
+

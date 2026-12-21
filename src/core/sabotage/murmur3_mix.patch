@@ -1,0 +1,12 @@
+diff --git a/core/murmur3.mojo b/core/murmur3.mojo
+--- a/core/murmur3.mojo
++++ b/core/murmur3.mojo
+@@ -51,7 +51,7 @@
+     k1 = murmur3_rotl32(k1, 15)
+     k1 = k1 * _C2
+     var h1 = h1_in ^ k1
+-    h1 = murmur3_rotl32(h1, 13)
++    h1 = murmur3_rotl32(h1, 14)  # SABOTAGE murmur3-mix (lane w550-a17): one block rotation off by one bit position
+     return h1 * UInt32(5) + UInt32(0xE6546B64)
+
+
