@@ -208,7 +208,7 @@ from sequence.module_params_words import (
 from sequence.module_params_words import (
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_OP_SETTLE, LIVE_WORDS_VIEW, LIVE_W_REQUEST, LIVE_W_REQUEST_COUNT,
     LIVE_W_FLOATS, LIVE_W_FLOATS_COUNT, LIVE_A_OWNER, LIVE_A_TOKEN, LIVE_PHASE_STEP, LS_PHASE, LS_HEAD, LS_M_OWNER,
-    LS_M_TOKEN, LS_M_N, LS_M_KEY,
+    LS_M_TOKEN, LS_M_N, LS_M_KEY, LIVE_PHASE_RELEASE,
 )
 # lane w600a: the native layout of each parameter tensor (the shapes and offsets the compiled fit's Adafactor reads,
 # autograd/model_execution.mojo model_fit_setup, which imports the same three: no module added to this closure)
@@ -2403,6 +2403,11 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
     if op == LIVE_OP_DONE:
         slot[].token = seq_resident_token()
         return
+    if op == LIVE_OP_STEP and _live_phase(w, o[1]) == LIVE_PHASE_RELEASE:
+        # lane w605a: the optimizer's block released in this model's library whatever the model has become since
+        # (another dtype, no parameters, other layers): nothing of the model is read, checked or settled
+        _live_entry(slot, call, op, w, answer, Int64(0))
+        return
     if slot[].wide != MEMBER_F32:
         raise Error("TypeError: an optimizer given model.parameters() steps a float32 Sequential's parameters in "
             + "place; this model is " + wide_dtype_name(slot[].wide) + ": train it with compile and fit or "
@@ -2468,18 +2473,25 @@ def _live_entry(slot: _SlotP, call: _CallP, op: Int, w: _F64P, answer: _I64P, ke
     var entry = _entry(call)
     var req = 0
     var req_n = 0
+    # lane w605a: only OPEN and the STEP phase touch the model's session (open, continue, or settle one of another
+    # plan or count first); a state read or write, a gradient's move and the block's release read the block only, so
+    # they never settle the model (a state_dict after steps downloads the optimizer's state, not the parameters)
+    var phase = _live_phase(w, LIVE_WORDS) if op == LIVE_OP_STEP else -1
+    var stepping = op == LIVE_OP_OPEN or phase == LIVE_PHASE_STEP
     if op == LIVE_OP_STEP:
         req = Int(w[LIVE_W_REQUEST])
         req_n = Int(w[LIVE_W_REQUEST_COUNT])
         if req == 0 or req_n < LS_HEAD + LS_M_KEY + 1:
             raise Error("RuntimeError: mojolearn core: the live step call names no request")
         var rq = _I64P(unsafe_from_address=req)
-        if Int(rq[LS_HEAD + LS_M_N]) != n or rq[LS_HEAD + LS_M_KEY] != key:
+        if phase == LIVE_PHASE_RELEASE:
+            n = Int(rq[LS_HEAD + LS_M_N])  # the model entry checks the request's first model by its own count
+        elif Int(rq[LS_HEAD + LS_M_N]) != n or rq[LS_HEAD + LS_M_KEY] != key:
             raise Error("RuntimeError: Sequential: the parameters of the model an optimizer was bound to are no "
                 + "longer its tensors (" + String(n) + " values now, " + String(Int(rq[LS_HEAD + LS_M_N]))
                 + " then: its layers or its input width changed); make a new optimizer over model.parameters()")
-    if slot[].session_token != 0 and (len(slot[].session_devices) > 0 or slot[].session_shards != 0
-                                      or slot[].session_count != n):
+    if stepping and slot[].session_token != 0 and (len(slot[].session_devices) > 0 or slot[].session_shards != 0
+                                                   or slot[].session_count != n):
         _session_end(slot, entry, True)
     var continuing = slot[].session_token != 0
     var token = slot[].session_token if continuing else seq_resident_token()
@@ -2523,6 +2535,13 @@ def _live_entry(slot: _SlotP, call: _CallP, op: Int, w: _F64P, answer: _I64P, ke
         slot[].token = seq_resident_token()  # the CPU column wrote params_ in place: the predict's kept blocks go
     answer[LIVE_A_OWNER] = Int64(Int(slot))
     answer[LIVE_A_TOKEN] = Int64(slot[].session_token)
+
+
+def _live_phase(w: _F64P, words: Int) -> Int:
+    """lane w605a: the LS_PHASE of a LIVE_OP_STEP call's request (-1 when the call packed no request)."""
+    if words < LIVE_WORDS or Int(w[LIVE_W_REQUEST]) == 0 or Int(w[LIVE_W_REQUEST_COUNT]) <= LS_PHASE:
+        return -1
+    return Int(_I64P(unsafe_from_address=Int(w[LIVE_W_REQUEST]))[LS_PHASE])
 
 
 def _npy_of(dtype: Int) raises -> Tuple[Int, Int]:

@@ -56,6 +56,7 @@ from core.member_abi import (
     MemberCall, MEMBER_OP_TRANSFORM, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call, member_call_of,
 )
 from core.member_state_entry import member_state_find
+from core.member_state_table import member_state_find_held  # lane w605a: a held model's block released at the end
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from sequence.module_params_words import (
     LIVE_QUERY, LIVE_OP_LAYOUT, LIVE_OP_VIEW, LIVE_OP_DONE, LIVE_W_OP, LIVE_W_ANSWER, LIVE_W_SHAPES, LIVE_W_CAPACITY,
@@ -65,7 +66,7 @@ from sequence.module_params_words import (  # lane w605: the step in the model's
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_OP_SETTLE, LIVE_W_REQUEST, LIVE_W_REQUEST_COUNT, LIVE_W_FLOATS,
     LIVE_W_FLOATS_COUNT, LIVE_A_OWNER, LIVE_A_TOKEN, LS_PHASE, LS_KEY, LS_FORM, LS_MODELS, LS_N, LS_PACKED, LS_GRAD,
     LS_CLIP, LS_SCALED, LS_WRITE_BACK, LS_NEGATE, LS_RANGES, LS_RUNS, LS_TENSORS, LS_SLOTS, LS_T, LS_LAMB_FLAGS,
-    LS_STATES, LS_HEAD, LS_MODEL_WORDS, LS_M_GRAD, LF_RANGE,
+    LS_STATES, LS_HEAD, LS_MODEL_WORDS, LS_M_GRAD, LF_RANGE, LIVE_PHASE_RELEASE,
 )
 
 #: the shape words of the first layout call (two words and a rank-4 shape for 21 tensors); a larger model answers the
@@ -133,9 +134,11 @@ struct ModuleLive(Movable, Defaultable):
     var n_ranges: Int             # sections appended to `req` so far (module_live_add_*)
     var n_tensors: Int
     var n_states: Int
+    var library: Int              # lane w605a: the first model's making library (MEMBER_STATE_LIBRARY; -1 not read)
 
     def __init__(out self):
         self.handle = 0
+        self.library = -1
         self.handles = List[Int]()
         self.count = 0
         self.n_params = List[Int]()
@@ -200,11 +203,26 @@ def _live_model(handle: Int) -> Bool:
 def _call(mut live: ModuleLive, m: Int, op: Int, owner: String) raises:
     """One protocol call of model `m`'s member (module note), through the model state's own member entry. The caller's
     C entry holds the model's state lock (module note, LOCKS). A freed model is refused in words."""
-    if not _live_model(live.handles[m]):
+    # lane w605a: the block's RELEASE (the optimizer's own free or rebind) also reaches a model its caller freed while
+    # this optimizer held it (its free deferred until this optimizer goes: core/member_state_table.mojo
+    # `member_state_find_held`), so the block in that model's library is freed with it and never left behind
+    var release = (op == LIVE_OP_STEP and len(live.req) > LS_PHASE
+                   and Int(live.req[LS_PHASE]) == LIVE_PHASE_RELEASE)
+    if not release and not _live_model(live.handles[m]):
         raise Error("ValueError: mojolearn." + owner + ": a model this optimizer steps has been freed")
-    var entry = member_state_find(live.handles[m])
+    var entry = member_state_find_held(live.handles[m]) if release else member_state_find(live.handles[m])
     if entry[].family != MEMBER_FAMILY_NN_SEQUENTIAL:
         raise Error("TypeError: mojolearn." + owner + ": module must be a mojolearn Sequential, a list of them, or None")
+    # lane w605a: the step runs in the FIRST model's library, on every model's storage there, and the block lives
+    # there: every model must be made by that library, and stay there (one compare a call)
+    if live.library < 0:
+        live.library = entry[].library
+    elif entry[].library != live.library and not release:
+        raise Error("ValueError: mojolearn." + owner + ": model " + String(m) + " of this optimizer lives on another "
+            + "device or numeric mode than " + (String("the optimizer's first model") if m > 0 else String(
+            "it did at this optimizer's first call (set_params(device=...) or numeric_mode= moved it)"))
+            + "; one optimizer steps models of one "
+            + "device and mode: make a new optimizer over model.parameters() after the move")
     live.words[LIVE_W_OP] = Float64(op)
     live.words[LIVE_W_ANSWER] = Float64(Int(live.answer.unsafe_ptr()))
     live.words[LIVE_W_SHAPES] = Float64(Int(live.shapes.unsafe_ptr()))
