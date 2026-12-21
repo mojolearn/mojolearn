@@ -374,6 +374,12 @@ NOT_MEASURED = (
      "additive chi2 kernels on the one pairwise kernel body, timed inside the SVC, KernelRidge and Nystroem lanes"),
     ("mojolearn.metrics.pairwise.cosine_similarity", "the cosine similarity of the one distance body (the cosine "
      "distances' fold and quotient), timed inside the KernelRidge cosine and k-NN cosine lanes"),
+    # lane w550-a4: the LinearExt family. OrthogonalMatchingPursuit, OrthogonalMatchingPursuitCV, RANSACRegressor,
+    # TheilSenRegressor and linear_model.orthogonal_mp / orthogonal_mp_gram (one target on the board's tabular
+    # datasets, scikit-learn's own classes as opponents) have no board lane yet: add-recipe, no row here. The
+    # multi-task classes need a dataset of several targets, which the board does not hold
+    ("mojolearn.linear_model.MultiTask*", "fits several targets together; every board dataset has one target, which "
+     "scikit-learn's multi-task classes refuse, so no race with the same settings exists (lane w550-a4)"),
 )
 
 
