@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+# The Julia package, installed the way a user installs it, on GitHub's runners: the README's first example and
+# Pkg.test, on the default library the selector picks and with the CPU library forced, across Julia versions and
+# operating systems. It tests the commit of the package named below (the records commit of a release), not this
+# branch's sources. Started by hand or by a push to the branch ci/julia-pkg-test; it reports and gates nothing.
+name: julia-package
+on:
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: "the package commit to install (julia/Mojolearn.jl at that commit)"
+        default: "b116775429"
+  push:
+    branches: [ci/julia-pkg-test]
+permissions:
+  contents: read
+jobs:
+  install-and-test:
+    name: ${{ matrix.os }} / julia ${{ matrix.julia }} / ${{ matrix.library }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, ubuntu-24.04]
+        julia: ["1.10", "1.13.0", "1"]
+        library: [default, cpu]
+    env:
+      PKG_REV: ${{ github.event.inputs.rev || 'b116775429' }}
+      JULIA_PKG_USE_CLI_GIT: "true"
+    steps:
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ matrix.julia }}
+      - name: The machine
+        shell: bash
+        run: |
+          uname -a
+          if [ "$(uname)" = Darwin ]; then sw_vers; sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType 2>/dev/null | head -n 20; fi
+      - name: Install, the README's first example, Pkg.test
+        shell: bash
+        run: |
+          if [ "${{ matrix.library }}" = cpu ]; then export MOJOLEARN_LIB_NAME=mojolearn_core; fi
+          cat > run.jl <<'JL'
+          using Pkg, Libdl
+          Pkg.add(url="https://github.com/mojolearn/mojolearn.git", rev=ENV["PKG_REV"], subdir="julia/Mojolearn.jl")
+          using Mojolearn
+          println("JULIA ", VERSION, " ", Sys.MACHINE, " library setting: ", get(ENV, "MOJOLEARN_LIB_NAME", "(default)"))
+          X = rand(Float32, 200, 3)
+          model = KMeans(n_clusters = 3, random_state = 7)
+          fit!(model, X)
+          println("FIT OK")
+          for l in Libdl.dllist()
+              b = basename(l)
+              occursin("libmojolearn", b) && println("LOADED ", b)
+          end
+          Pkg.test("Mojolearn")
+          println("PKGTEST OK")
+          JL
+          julia --startup-file=no run.jl
