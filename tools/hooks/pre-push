@@ -100,7 +100,7 @@ echo "$refs" | while read -r local_ref local_sha remote_ref remote_sha; do
         git show "$local_sha:tools/sabotage_patches_apply_check.py" >"$sabpatch" || { rm -f "$sabpatch"; exit 4; }
         python3 "$sabpatch" --commit "$local_sha" --root "$top" >"$sabpatch.log" 2>&1
         status=$?
-        grep -E '^SABPATCH (FAIL|ORPHAN|NODRIVER|NOPATCH|ERROR)' "$sabpatch.log" | cut -c1-240 | head -n 30 >&2
+        grep -E '^SABPATCH (FAIL|ORPHAN|NODRIVER|NOPATCH|LANENAME|ERROR)' "$sabpatch.log" | cut -c1-240 | head -n 30 >&2
         rm -f "$sabpatch" "$sabpatch.log"
         [ $status -eq 0 ] || { echo "pre-push: REFUSED by the sabotage fence (tools/sabotage_patches_apply_check.py): recut or register the arms above" >&2; exit 4; }
     fi
