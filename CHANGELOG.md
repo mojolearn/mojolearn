@@ -154,8 +154,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`permutation_test` is exact when it can be.** When the distinct rearrangements number at most `n_resamples`, every
   one is enumerated, in SciPy's order, and the p-value is the exact share; until now the null was always drawn at
   random, so small samples had another p-value than SciPy's.
-- `axis` (0 or -1 for the 1-D samples), `batch` and `vectorized` are accepted by name; `batch` and `vectorized` take
-  only None. Empty and one-observation samples are refused in SciPy's words, as ValueError.
+- `axis` (0 or -1 for the 1-D samples), `batch`, `vectorized` and SciPy's legacy `random_state` are accepted by name.
+  `batch` is SciPy's memory bound: a positive int bounds the resamples held at once (the answer, bits included, does not
+  depend on it); `vectorized` takes True, False or None and changes nothing (the named statistics are always
+  vectorized); `random_state` is the same seed as `rng`, and giving both is refused. `bootstrap_result` takes the
+  previous result object, as SciPy's, or its `bootstrap_distribution`. Empty and one-observation samples are refused in
+  SciPy's words, as ValueError.
+- **Degenerate data gives SciPy's NaN in every mode.** A BCa interval that cannot be computed (every resample on one
+  side of the estimate, a constant jackknife) and `'pearson'` over a constant column now answer NaN, as SciPy's (which
+  also warns), in `identical` as in `fast`; until now an `identical` library refused them. The NaN is one fixed word, so
+  the bits are the same on every vendor.
+- BCa's jackknife of `quantile` and `trimmed_mean` no longer materialises the n leave-one-out samples (its memory is
+  O(n) at every n, and the old `n * (n - 1)` limit is gone), and the sort path of those statistics runs in chunks, so
+  the old `n_resamples * n` limit is gone too; only one resample of more than 2**22 values is refused.
 
 ### Linear algebra
 
