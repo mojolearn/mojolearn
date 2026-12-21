@@ -22,9 +22,9 @@
 #   cross_vendor_once.sh rehearse [--column cpu|gpu] [--port P] [--timeout S]
 #       THIS machine, rents nothing: the program built against this tree's library of the column (MOJOLEARN_LIB_DIR;
 #       built when missing except on macOS, where it is the last Apple build's), then the Coordinator, both workers
-#       (two processes on the one device 0) and both references of every case as separate processes over 127.0.0.1, then the compare with cross=rehearsal (equal vendors
-#       accepted) and once more with tamper=yes, which must FAIL. THE REQUIRED REHEARSAL IS --column gpu (the default):
-#       the transformer's training session is GPU code, so only a GPU rehearses it, and the rehearsal passes only when
+#       (two processes on the one device 0) and both references of every case as separate processes over 127.0.0.1,
+#       then the compare with cross=rehearsal (equal vendors accepted) and once more with tamper=yes, which must FAIL.
+#       THE REQUIRED REHEARSAL IS --column gpu (the default): the transformer's training session is GPU code, so only a GPU rehearses it, and the rehearsal passes only when
 #       the transformer case is a MATCH. On the orchestrator's laptop that is its Apple GPU, the Metal library:
 #         MOJOLEARN_LIB_DIR=<the Apple build's library directory> tools/ops/cross_vendor_once.sh rehearse
 #       --column cpu rehearses the DistributedProgram cases only (the transformer reads NOT_ON_COLUMN) and ends with
