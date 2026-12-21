@@ -2441,7 +2441,7 @@ def gbdt_predict_multi_run(
         if (link == 1 or link == 2) and cdim2 < 2:
             raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
                 + String(cdim2))
-        if link != 0 and link != 1 and link != 2 and (link < 4 or link > 8):
+        if link != 0 and link != 1 and link != 2 and (link < 4 or link > 9):
             raise Error("gbdt_predict_multi: unknown link " + String(link))
         var n_feat2 = len(cm.fold_counts)
         if link == 8 and cdim2 != 1:
@@ -2451,6 +2451,8 @@ def gbdt_predict_multi_run(
             return cdim2 + 1
         if link == 7:
             return 1
+        if link == 9:
+            return 2 * (cdim2 + 1 if cdim2 > 1 else 1)
         return 2 if link == 8 else cdim2
     if gbdt_host_text_has_ctr(text):
         # a CTR model (lane gbdt-units-6): the expansion and walk of

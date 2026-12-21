@@ -55,6 +55,8 @@ from gbdt.models.kernel.resident_link import (
     raw_pinned_link_kernel,
     pinned_codes_link_kernel,
     log_pair_link_kernel,
+    LINK_APPLY,
+    apply_link_kernel,
     resident_link_kernel,
     resident_stage_kernel,
     STAGE_BLOCK,
@@ -4180,6 +4182,8 @@ def predict_capture_linked_into(
     var width = approx_dim
     if link_mode == LINK_SOFTMAX or link_mode == LINK_LOG_SOFTMAX or link_mode == LINK_RAW_PINNED:
         width = approx_dim + 1
+    elif link_mode == LINK_APPLY:
+        width = 2 * (approx_dim + 1 if approx_dim > 1 else 1)  # float64 nodes: two 4-byte words each
     elif link_mode == LINK_CODES_PINNED:
         width = 1
     elif link_mode == LINK_LOG_PAIR:
@@ -4230,6 +4234,11 @@ def predict_capture_linked_into(
         # device buffer's own, reinterpreted on the host
         ctx.enqueue_function[pinned_codes_link_kernel](
             stage.unsafe_ptr(), d_out.unsafe_ptr().bitcast[Int32](), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_APPLY:
+        ctx.enqueue_function[apply_link_kernel](
+            stage.unsafe_ptr(), d_out.unsafe_ptr().bitcast[Float64](), Int32(virtual_rows), Int32(approx_dim),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_LOG_PAIR:

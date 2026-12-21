@@ -118,6 +118,7 @@ from gbdt.train import (
 )
 from gbdt.models.kernel.resident_link import (
     LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX, LINK_EXP, LINK_LOG_SOFTMAX, LINK_RAW_PINNED, LINK_CODES_PINNED, LINK_LOG_PAIR,
+    LINK_APPLY,
 )
 from core.fit_loop_clock import FitLoop
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
@@ -290,6 +291,8 @@ comptime PREDICT_LOG_SOFTMAX = 5
 comptime PREDICT_RAW_PINNED = 6
 comptime PREDICT_CODES_PINNED = 7
 comptime PREDICT_LOG_PAIR = 8
+#: (lane w520-s4a) apply: float64 leaf nodes, K a tree (gbdt/models/kernel/resident_link.mojo LINK_APPLY)
+comptime PREDICT_APPLY = 9
 comptime PREDICT_LINK_MASK = 15
 comptime PREDICT_CAPTURE_SHIFT = 4
 comptime PREDICT_STAGES_SHIFT = 8
@@ -810,6 +813,8 @@ def gbdt_predict_multi(
             link_code = LINK_RAW_PINNED
         elif link == PREDICT_CODES_PINNED:
             link_code = LINK_CODES_PINNED
+        elif link == PREDICT_APPLY:
+            link_code = LINK_APPLY
         elif link == PREDICT_LOG_PAIR:
             link_code = LINK_LOG_PAIR
         elif link != PREDICT_RAW:

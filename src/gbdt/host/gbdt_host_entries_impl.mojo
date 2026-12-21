@@ -903,7 +903,7 @@ def gbdt_host_predict_multi_into(
         _entry_softmax(out, rows_out, dim, op)
     elif mode == 4:
         _entry_exp(out, rows_out * dim, op)
-    elif mode >= 5 and mode <= 8:
+    elif mode >= 5 and mode <= 9:
         _entry_sk_link(mode, out, rows_out, dim, op)  # the scikit-learn classes' device links' twins (lane w520-s4a)
     else:
         _entry_sigmoid(out, rows_out * dim, op)
@@ -1022,10 +1022,17 @@ def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _
     var units = _entry_units(rows, 4 * rows * (dim + 1))
     var chunk = host_predict_chunk(rows, units)
     var pinned = mode == 6
+    var applied = mode == 9
+    var k_cols = dim + 1 if dim > 1 else 1
 
-    def rows_task(unit: Int) {imm chunk, imm rows, imm dim, imm mp, imm op, imm pinned}:
+    def rows_task(unit: Int) {imm chunk, imm rows, imm dim, imm mp, imm op, imm pinned, imm applied, imm k_cols}:
         for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
-            if pinned:
+            if applied:
+                # apply (9): each (row, tree) virtual row's node widened, K float64 words (`apply_link_kernel`)
+                var node = Float64(mp[r * dim])
+                for k in range(k_cols):
+                    op.bitcast[Float64]()[r * k_cols + k] = Float64(0.0) if (k_cols > 1 and k == k_cols - 1) else node
+            elif pinned:
                 for k in range(dim):
                     op[r * (dim + 1) + k] = mp[r * dim + k]
                 op[r * (dim + 1) + dim] = Float32(0.0)

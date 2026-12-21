@@ -331,3 +331,25 @@ def log_pair_link_kernel(
         out_f32[2 * r] = lo
         out_f32[2 * r + 1] = hi
         r += stride
+
+
+#: (lane w520-s4a) apply's answer: float64 leaf nodes, K a row (K = 1, or dim + 1 for a MultiClass model: the pinned
+#: class's one-leaf tree answers 0), from a per-tree capture of the model whose leaves hold their nodes (plane 0)
+comptime LINK_APPLY = 12
+
+
+def apply_link_kernel(
+    cursor: MutPointer[Float32, MutAnyOrigin], out_f64: MutPointer[Float64, MutAnyOrigin], n_rows: Int32, dim: Int32,
+):
+    """One thread per (row, tree) virtual row: its node (exact in float32: nodes stay below 2**24) widened to
+    float64, K columns. Grid-stride."""
+    var n = Int(n_rows)
+    var d = Int(dim)
+    var k_cols = d + 1 if d > 1 else 1
+    var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(block_dim.x) * Int(grid_dim.x)
+    while r < n:
+        var node = Float64(cursor[r])
+        for k in range(k_cols):
+            out_f64[r * k_cols + k] = Float64(0.0) if (k_cols > 1 and k == k_cols - 1) else node
+        r += stride

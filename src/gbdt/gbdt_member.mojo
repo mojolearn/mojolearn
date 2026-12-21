@@ -258,6 +258,13 @@ comptime GB_ESTIMATOR_STEP = 10
 #: the per-call predict's exponential link and capture words (gbdt/estimator.mojo PREDICT_EXP, PREDICT_CAPTURE_SHIFT;
 #: per-call only: the resident predict's mode 4 is another transform)
 comptime _PREDICT_MULTI_EXP = 4
+#: (lane w520-s4a) the device links of predict_log_proba (MultiClass 5, binary 8), a MultiClass decision with its pinned
+#: zero (6), a MultiClass predict's int32 codes (7) and apply's float64 nodes (9) (gbdt/estimator.mojo PREDICT_*)
+comptime _PREDICT_MULTI_LOG_SOFTMAX = 5
+comptime _PREDICT_MULTI_RAW_PINNED = 6
+comptime _PREDICT_MULTI_CODES = 7
+comptime _PREDICT_MULTI_LOG_PAIR = 8
+comptime _PREDICT_MULTI_APPLY = 9
 comptime _CAPTURE_STAGED = 1
 comptime _CAPTURE_PER_TREE = 2
 #: `max_features_` of the scikit-learn classes (lane w520-s4): float64 1 x 1, the count `_sk_fit_config` resolved, by
@@ -2600,22 +2607,14 @@ def _classifier_classes(slot: _SlotPtr) -> Int:
 
 
 def _multi_codes(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
-    """A MultiClass GradientBoostingClassifier's int32 class codes (lane w520-s4): the first-max argmax of its
-    softmax probabilities (the same route `predict_proba` takes), rows split over the host workers by the helpers."""
-    var rows = call[].x.rows
-    if rows == 0:
+    """A MultiClass GradientBoostingClassifier's int32 class codes: the first largest float32 softmax probability
+    (the pinned class last), computed on the device after the predict (or the host column's twin) and written as the
+    caller's int32 codes (lane w520-s4a: was a host argmax and narrowing over the downloaded rows)."""
+    if call[].x.rows == 0:
         return
-    var classes = slot[].classes
-    var proba = List[Float32](length=rows * classes, fill=0.0)
-    var width = _apply(slot, call, _PREDICT_SOFTMAX, Int(proba.unsafe_ptr()))
-    if width != classes:
-        raise Error("RuntimeError: mojolearn: predict_proba wrote width " + String(width) + ", expected "
-                    + String(classes))
-    var wide = List[Int64](length=rows, fill=0)
-    _argmax_into(Int(proba.unsafe_ptr()), False, rows, classes, Int(wide.unsafe_ptr()))
-    _narrow_codes(Int(wide.unsafe_ptr()), dst, rows)
-    _ = len(proba)
-    _ = len(wide)
+    var width = _captured(slot, call, _PREDICT_MULTI_CODES, 0, 0, dst)
+    if width != 1:
+        raise Error("RuntimeError: mojolearn: the class codes wrote width " + String(width))
 
 
 def _class_codes(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
@@ -2662,48 +2661,33 @@ def _classify(slot: _SlotPtr, call: _CallPtr, probabilities: Bool) raises:
 
 
 def _log_proba(slot: _SlotPtr, call: _CallPtr) raises:
-    """GradientBoostingClassifier's `predict_log_proba` (GB_QUERY_LOG_PROBA, lane w520-s4): `predict_proba`'s own
-    route into the caller's float32 rows x classes, then the natural logarithm in place (-inf for an exact 0), the
-    rows split over the host workers."""
+    """GradientBoostingClassifier's `predict_log_proba` (GB_QUERY_LOG_PROBA): the fixed-order log (`identical_log`)
+    of predict_proba's own float32 words, computed on the device after the predict (or the host column's twin):
+    the softmax's for a MultiClass fit, the binary pair's otherwise (lane w520-s4a: was a host log over the
+    downloaded rows)."""
     if slot[].kind != _KIND_CLASSIFIER:
         raise Error("member ABI: a " + _name(slot[].kind) + " member has no query " + String(GB_QUERY_LOG_PROBA))
-    _classify(slot, call, True)
-    var count = call[].x.rows * _classifier_classes(slot)
-    if count == 0:
+    _require_fitted(slot, "predict_log_proba()")
+    _x(slot, call)
+    var classes = _classifier_classes(slot)
+    _dense(call[].dst, MEMBER_F32, "the predict_log_proba output")
+    if call[].dst.rows != call[].x.rows or call[].dst.cols != classes:
+        raise Error("TypeError: a GradientBoostingClassifier member predict_log_proba writes rows x "
+                    + String(classes) + " float32")
+    if call[].x.rows == 0:
         return
-    var tasks = host_predict_task_count_work(count, count)
-    var chunk = host_predict_chunk(count, tasks)
-    var values = _F32P(unsafe_from_address=call[].dst.data)
-
-    def task(unit: Int) {imm values, imm chunk, imm count}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one host task's values)
-            values[i] = log(values[i])
-
-    host_parallelize(task, tasks)
-
-
-def _expand_pinned(src: Int, dst: Int, rows: Int, dim: Int):
-    """A MultiClass model's raw scores (rows x dim, one per class but the last) as scikit-learn's decision (rows x
-    (dim + 1)): the last class's score, which MultiClass fixes at zero, appended to each row; rows split over the host
-    workers (lane w520-s4)."""
-    var tasks = host_predict_task_count_work(rows, rows * (dim + 1))
-    var chunk = host_predict_chunk(rows, tasks)
-    var source = _F32P(unsafe_from_address=src)
-    var target = _F32P(unsafe_from_address=dst)
-
-    def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm dim}:
-        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            for c in range(dim):  # small-loop(the model's raw columns)
-                target[r * (dim + 1) + c] = source[r * dim + c]
-            target[r * (dim + 1) + dim] = Float32(0.0)
-
-    host_parallelize(task, tasks)
+    var multi = _multi_output(slot[].config.loss)
+    var width = _captured(slot, call, _PREDICT_MULTI_LOG_SOFTMAX if multi else _PREDICT_MULTI_LOG_PAIR, 0, 0,
+                          call[].dst.data)
+    if width != classes:
+        raise Error("RuntimeError: mojolearn: predict_log_proba wrote width " + String(width) + ", expected "
+                    + String(classes))
 
 
 def _decision(slot: _SlotPtr, call: _CallPtr) raises:
     """GradientBoostingClassifier's `decision_function`: the learner's raw
     float32 margin, rows x 1 (one column: a binary decision); a MultiClass
-    fit's (lane w520-s4) raw scores, rows x classes (`_expand_pinned`)."""
+    fit's (lane w520-s4) raw scores with the pinned zero, rows x classes, on the device (lane w520-s4a)."""
     if slot[].kind != _KIND_CLASSIFIER:
         member_unsupported(_name(slot[].kind), MEMBER_OP_DECISION)
     _require_fitted(slot, "decision_function()")
@@ -2718,13 +2702,8 @@ def _decision(slot: _SlotPtr, call: _CallPtr) raises:
     if rows == 0:
         return
     if multi:
-        var dim = slot[].dim
-        var raw = List[Float32](length=rows * dim, fill=0.0)
-        var wrote = _apply(slot, call, _PREDICT_RAW, Int(raw.unsafe_ptr()))
-        if wrote != dim:
-            raise Error("RuntimeError: mojolearn: predict wrote width " + String(wrote) + ", expected " + String(dim))
-        _expand_pinned(Int(raw.unsafe_ptr()), call[].dst.data, rows, dim)
-        _ = len(raw)
+        # the raw scores with the pinned class's zero, on the device after the predict (lane w520-s4a)
+        _ = _captured(slot, call, _PREDICT_MULTI_RAW_PINNED, 0, 0, call[].dst.data)
         return
     var width = _apply(slot, call, _PREDICT_RAW, call[].dst.data)
     if width != 1:
@@ -2740,7 +2719,7 @@ def _decision(slot: _SlotPtr, call: _CallPtr) raises:
 # n_estimators_ stages, one per tree the fit grew (an early-stopped fit has fewer than n_estimators), as
 # scikit-learn's. The binary classifier's probabilities and codes are the image's XG_BINARY over the
 # rows x stages captured margins, as predict's; the MultiClass codes the first argmax of the captured softmax, as
-# predict's `_multi_codes`; the MultiClass decision the pinned zero appended (`_expand_pinned`). (Was: one predict of
+# predict's `_multi_codes`; the MultiClass decision the pinned zero appended (the device links). (Was: one predict of
 # the first k trees for every k, n_estimators (n_estimators + 1) / 2 tree evaluations.)
 
 
@@ -2800,18 +2779,9 @@ def _staged(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
                             + String(classes))
             return
         if which == GB_QUERY_STAGED_DECISION:
-            var raw = List[Float32](length=count * dim, fill=0.0)
-            _ = _captured(slot, call, _PREDICT_RAW, _CAPTURE_STAGED, stages, Int(raw.unsafe_ptr()))
-            _expand_pinned(Int(raw.unsafe_ptr()), call[].dst.data, count, dim)
-            _ = len(raw)
+            _ = _captured(slot, call, _PREDICT_MULTI_RAW_PINNED, _CAPTURE_STAGED, stages, call[].dst.data)
             return
-        var proba = List[Float32](length=count * classes, fill=0.0)
-        _ = _captured(slot, call, _PREDICT_SOFTMAX, _CAPTURE_STAGED, stages, Int(proba.unsafe_ptr()))
-        var wide = List[Int64](length=count, fill=0)
-        _argmax_into(Int(proba.unsafe_ptr()), False, count, classes, Int(wide.unsafe_ptr()))
-        _narrow_codes(Int(wide.unsafe_ptr()), call[].dst.data, count)
-        _ = len(proba)
-        _ = len(wide)
+        _ = _captured(slot, call, _PREDICT_MULTI_CODES, _CAPTURE_STAGED, stages, call[].dst.data)
         return
     # the binary classifier: the captured margins, then predict's own transform of them
     if which == GB_QUERY_STAGED_DECISION:
@@ -2819,8 +2789,7 @@ def _staged(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
         return
     var margins = List[Float32](length=count, fill=0.0)
     _ = _captured(slot, call, _PREDICT_RAW, _CAPTURE_STAGED, stages, Int(margins.unsafe_ptr()))
-    if not trees_finite_f32(Int(margins.unsafe_ptr()), count):
-        raise Error("Classifier margins must be finite scalar Float32 values")
+    # (xg_binary refuses a non-finite margin on the device itself: gbdt/binary_prediction.mojo)
     var probabilities = which == GB_QUERY_STAGED_PROBA
     var entry = entry_ref_gil_free(call[].route.entry)
     var wrote = xg_binary(entry, probabilities, Int(margins.unsafe_ptr()), call[].dst.data, count)
@@ -2878,10 +2847,10 @@ def _sk_tree_count(slot: _SlotPtr) raises -> Int:
 
 def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     """GB_QUERY_APPLY, scikit-learn's apply: each row's leaf node in every tree of estimators_, float64 rows x
-    (n_estimators x K). The predict traversal itself gives it: the per-tree capture of the model text whose leaves
-    hold their nodes (`gbdt_text_leaf_nodes`), on the device or the host column like predict, one download; the
-    pinned class's column of a MultiClass fit is node 0 of its one-leaf tree; one column group per tree the fit grew
-    (n_estimators_), as scikit-learn's."""
+    (n_estimators_ x K). The predict traversal itself gives it: the per-tree capture of the model text whose leaves
+    hold their nodes (`gbdt_text_leaf_nodes`), widened to float64 with the pinned class's 0 by the device's apply link
+    (gbdt/models/kernel/resident_link.mojo `apply_link_kernel`; the host column's twin), one download straight into
+    the answer (lane w520-s4a: no host pass over the downloaded rows); one column group per tree the fit grew."""
     if _sk_family(slot) != _SK_GB:
         raise Error("member ABI: a " + _sk_name(slot) + " member has no query " + String(GB_QUERY_APPLY))
     _require_fitted(slot, "apply()")
@@ -2889,40 +2858,21 @@ def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     _sk_trees(slot)
     var rows = call[].x.rows
     var trees = len(slot[].tree_offsets) - 1
-    var stages = max(_sk_tree_count(slot), 1)  # n_estimators_: one stage per tree the fit grew, as scikit-learn's
     var k_cols = _sk_columns(slot)
     _dense(call[].dst, MEMBER_F64, "the apply output")
-    if call[].dst.rows != rows or call[].dst.cols != stages * k_cols or trees > stages:
+    if call[].dst.rows != rows or call[].dst.cols != trees * k_cols:
         raise Error("ValueError: the apply output holds rows x (n_estimators_ * " + String(k_cols) + ") values")
-    if rows == 0:
+    if rows == 0 or trees == 0:
         return
     var dim = slot[].tree_outputs
-    var ids = List[Float32](length=max(rows * trees * dim, 1), fill=0.0)
+    var marked = gbdt_text_leaf_nodes(gbdt_string_at(_text_address(slot), _text_bytes(slot)),
+                                      slot[].tree_leaf_node, slot[].tree_leaf_offsets, dim)
+    var entry = entry_ref_gil_free(call[].route.entry)
     var cm = _column_major(call[].x.data, rows, call[].x.cols)
-    if trees > 0:
-        var marked = gbdt_text_leaf_nodes(gbdt_string_at(_text_address(slot), _text_bytes(slot)),
-                                          slot[].tree_leaf_node, slot[].tree_leaf_offsets, dim)
-        var entry = entry_ref_gil_free(call[].route.entry)
-        var mode = _PREDICT_RAW + (_CAPTURE_PER_TREE << 4) + (trees << 8)
-        _ = xg_predict_multi(entry, Int(marked.unsafe_ptr()), marked.byte_length(), Int(cm.unsafe_ptr()), rows,
-                             Int(ids.unsafe_ptr()), mode)
-        _ = marked.byte_length()  # read through its address above
-    var source = _F32P(unsafe_from_address=Int(ids.unsafe_ptr()))
-    var target = _F64P(unsafe_from_address=call[].dst.data)
-    var tasks = host_predict_task_count_work(rows, rows * stages * k_cols)
-    var chunk = host_predict_chunk(rows, tasks)
-
-    def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm trees, imm stages, imm k_cols, imm dim}:
-        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
-            for t in range(stages):  # small-loop(the stages of one row)
-                var node = Float64(source[(r * trees + t) * dim]) if t < trees else Float64(-1.0)
-                for k in range(k_cols):  # small-loop(K: the classes of a MultiClass fit)
-                    var pinned = k_cols > 1 and k == k_cols - 1
-                    var filler = Float64(0.0) if t < trees else Float64(-1.0)
-                    target[(r * stages + t) * k_cols + k] = filler if pinned else node
-
-    host_parallelize(task, tasks)
-    _ = len(ids)
+    var mode = _PREDICT_MULTI_APPLY + (_CAPTURE_PER_TREE << 4) + (trees << 8)
+    _ = xg_predict_multi(entry, Int(marked.unsafe_ptr()), marked.byte_length(), Int(cm.unsafe_ptr()), rows,
+                         call[].dst.data, mode)
+    _ = marked.byte_length()  # read through its address above
     _ = len(cm)
 
 
