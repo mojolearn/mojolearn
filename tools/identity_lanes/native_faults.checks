@@ -591,10 +591,12 @@ checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_rate_step.patch
 # Caught by cross_vendor_c_check case 6 ([9, 10, 11] for shard 0; shard 1 refused). C smoke: member cases
 # p1c_p1c_feed, p1c_p1c_feed_rank3 (was smoke_p1c.h p1c_feed) catch it.
 checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_feed_shard.patch
-# ---- p1c2 cross_vendor trainer kinds (lane P1c2, 2026-12-07: Worker, ParallelByteLanguageModelTrainer, and the
-# distributed / partitioned Program states and ParallelCausalLM of lane P1c2)
+# ---- p1c2 cross_vendor trainer kinds (lane P1c2, 2026-12-07: Worker, the multi-device trainer, and the
+# distributed / partitioned Program states and the layer placement of lane P1c2; lane w540-p4, NO_DUPLICATES P4: the
+# classes ParallelByteLanguageModelTrainer and ParallelCausalLM are LanguageModelTrainer(devices=) and CausalLM(devices=))
 # p1c2-trainer-lr-double: training/cross_vendor_trainer_member.mojo:445 `_validate_state` keeps each admitted optimizer
-# scalar doubled; ParallelByteLanguageModelTrainer (every step's update reads lr). Caught by
+# scalar doubled; LanguageModelTrainer(devices=)'s training cell (every step's update reads lr; its verify lanes
+# identity.lm-trainer-devices.state-dict and identity.psd-byte-lm.*). Caught by
 # cross_vendor_trainer_c_check case 0 (lr 0.002 for float32(0.001)). C smoke: smoke_p1c2.h (GPU part) catches it in the
 # step's losses after the first update; the CPU part reads the admitted lr through state_dict's config (GPU only).
 checks/native_tests/cross_vendor_trainer_c_check.mojo	core/sabotage/p1c2_trainer_lr_double.patch
