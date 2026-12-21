@@ -488,7 +488,6 @@ def esb_fold_kernel(n: Int32, d: Int32, ip: IP, res: FP, ew: FP, spans: IP, part
     witness_end(wf, woff, nonce)
 
 @always_inline
-@always_inline
 def _ecv_path_team(t: Team, dd: Int, ip: IP, fp: FP, res: FP, ew: FP, lay: _EcvLayout):
     """Lane w550-a3 (scikit-learn's enet_path / lasso_path, ECV_IP_PATH): the one prep (no folds: all rows, written by
     the means and Gram kernels), the start (zeros, or coef_init after the l1_ratio and the explicit alphas in fp), then
@@ -530,6 +529,7 @@ def _ecv_path_team(t: Team, dd: Int, ip: IP, fp: FP, res: FP, ew: FP, lay: _EcvL
                    l1r, iters, gap, alphas + a_n)
 
 
+@always_inline
 def _ecv_refit_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
     """One block team: the choice, then the refit on the full data from
     zero. Its work is the d x d Gram's coordinate descent (one problem);

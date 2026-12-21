@@ -26,6 +26,9 @@ from x_linear.device import (
     fit_device, ridge_resident, decision_device, decision_codes_device, decision_rows_device,
     decision_huber_out_device, SGD_IDN_DEV_FINITE, linear_ctx, bayes_std_device,
 )
+# lane w550-a3a: the row sums of the cross-validated forms on the device (x_linear/path_sums.mojo bodies)
+from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY
+from x_linear.device import residue_device, hits_device, coded_xty_device
 from x_linear.dispatch import isotonic_abi_check, ALGO_SGD, ALGO_RIDGE
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE
 from x_decomp.ops import FP, IP
@@ -170,6 +173,16 @@ def xl_bayes_std_device_run(x_addr: Int, s_addr: Int, ev_addr: Int, offset_addr:
     return n
 
 
+def xl_residue_device_run(x_addr: Int, wb_addr: Int, y_addr: Int, n: Int, d: Int, k: Int, out_addr: Int) raises -> Int:
+    """XL_OP_RESIDUE (lane w550-a3a): the 2k residue sums of a block of path steps (x_linear/device.mojo
+    `residue_device`; X and y host words or fold X words)."""
+    if n < 0 or d < 0 or k <= 0 or x_addr == 0 or (n > 0 and y_addr == 0):
+        raise Error("x_linear residue sums: n >= 0, d >= 0, k > 0 and the X and y words required")
+    residue_device(FP(unsafe_from_address=x_addr), _fp(wb_addr), FP(unsafe_from_address=y_addr if n > 0 else wb_addr),
+                   n, d, k, _fp(out_addr))
+    return 2 * k
+
+
 def xl_spearman_device_run(xa: Int, ya: Int, n: Int) raises -> Int:
     if n <= 0 or xa == 0 or ya == 0:
         raise Error("x_linear spearman: n > 0 and two buffers required")
@@ -247,6 +260,17 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
             r[] = xl_spearman_device_run(a[0], a[1], p[0])
         elif operation == XL_OP_BAYES_STD:
             r[] = xl_bayes_std_device_run(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], f[0], f[1], a[5])
+        elif operation == XL_OP_RESIDUE:
+            r[] = xl_residue_device_run(a[0], a[1], a[2], p[0], p[1], p[2], a[3])
+        elif operation == XL_OP_HITS:
+            if p[0] < 0 or p[1] < 0 or p[2] <= 0 or a[0] == 0 or a[1] == 0 or (p[0] > 0 and a[2] == 0):
+                raise Error("x_linear hits: n >= 0, d >= 0, k > 0 and the X, block and truth words required")
+            r[] = hits_device(_fp(a[0]), _fp(a[1]), a[2], p[0], p[1], p[2], p[3], p[4], p[5])
+        elif operation == XL_OP_CODED_XTY:
+            if p[0] < 0 or p[1] < 0 or p[2] <= 0 or a[2] == 0 or (p[0] > 0 and (a[0] == 0 or a[1] == 0)):
+                raise Error("x_linear coded X'y: n >= 0, d >= 0, cols > 0 and the X, codes and out words required")
+            coded_xty_device(FP(unsafe_from_address=a[0]), a[1], p[0], p[1], p[2], p[3], _fp(a[2]))
+            r[] = p[2] * p[1]
         else:
             r[] = xl_best_alpha_run(a[0], p[0])
         return 0

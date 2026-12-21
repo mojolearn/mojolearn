@@ -30,6 +30,15 @@ Request layouts (a: addresses, p: Int words, f: Float64 words):
                        d x d, ev d: out[i] = sqrt(sum_m (V' (x_i - offset))_m^2 / (alpha ev_m +
                        lambda) + 1 / alpha); form 0 ARDRegression from s = sigma dk x dk over
                        cols (dk int32 indices, 0 for every column): sqrt(xc @ sigma @ xc + 1 / alpha))
+  XL_OP_RESIDUE        a [x, wb, y, out]     p [n, d, k]                                  -> 2k
+                       (lane w550-a3a, x_linear/path_sums.mojo: out[t] = sum_i r_it^2, out[k + t] = sum_i r_it
+                       r_i(t+1), r_it = x_i . w_t + b_t - y_i, wb k x (d + 1) as XL_OP_DECISION's; x and y host words
+                       or fold X words on a GPU column)
+  XL_OP_HITS           a [x, wb, truth]      p [n, d, k, strict, below, above]            -> correct rows
+                       (the rows whose `decision_code_row` code equals the int32 truth code; truth host words or a
+                       fold X word on a GPU column)
+  XL_OP_CODED_XTY      a [x, codes, out]     p [n, d, cols, shift]                        -> cols * d
+                       (out[c d + j] = sum_i x_ij s_ic, s_ic = 1 where codes_i == c + shift, else -1)
 """
 from core.entry_table import entry_table_publish, entry_table_read
 from glm.linear_entry_table import LinearEntryKey
@@ -47,7 +56,11 @@ comptime XL_OP_CLASS_PREP = 7
 comptime XL_OP_SPEARMAN = 8
 comptime XL_OP_BEST_ALPHA = 9
 comptime XL_OP_BAYES_STD = 10
-comptime XL_OPERATION_COUNT = 11
+# lane w550-a3a: the row sums of the cross-validated and information-criterion forms (x_linear/path_sums.mojo)
+comptime XL_OP_RESIDUE = 11
+comptime XL_OP_HITS = 12
+comptime XL_OP_CODED_XTY = 13
+comptime XL_OPERATION_COUNT = 14
 # XL_OP_FLAGS bits.
 comptime XL_HAS_FIT_FOLD = 1
 #: The image's fit and decision entries read THE FOLD X WORD
@@ -113,6 +126,15 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_a = 6
         want_p = 4
         want_f = 2
+    elif operation == XL_OP_RESIDUE:
+        want_a = 4
+        want_p = 3
+    elif operation == XL_OP_HITS:
+        want_a = 3
+        want_p = 6
+    elif operation == XL_OP_CODED_XTY:
+        want_a = 3
+        want_p = 4
     else:
         raise Error("x_linear ops: unknown operation " + String(operation))
     if na != want_a or np != want_p or nf != want_f:

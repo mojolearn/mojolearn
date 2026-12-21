@@ -103,6 +103,9 @@ from x_linear.ridge_grid import ridge_fit_grid
 from x_linear.lars import lars_fit
 from x_linear.lars import LARS_GRAM, LARS_IP_WORDS  # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
 from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's request (the grid route only)
+# lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY (x_linear/path_sums.mojo bodies as kernels)
+from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
+from x_linear.dispatch import LINK_IDENTITY
 from x_linear.isotonic import iso_predict_one, iso_oob_flag, OOB_RAISE, iso_gather_one, iso_group, ISO_CHUNK, iso_pava_chunk, iso_pava_merge, iso_pava_levels, iso_reverse_one, iso_clip_one, iso_keep
 from std.memory import bitcast
 from std.memory import stack_allocation
@@ -6512,5 +6515,182 @@ def decision_device(x: FP, wb: FP, n: Int, d: Int, k: Int, link: Int, res: FP, s
     _ = dstat^
     _ = dx^
     _ = dwb^
+    _ = dout^
+    _ = ctx^
+
+
+# ------------------------------------------------ the row sums of the cross-validated forms (lane w550-a3a)
+# XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY on the device: the bodies of x_linear/path_sums.mojo as kernels, the host
+# column (x_linear/x_linear_host_impl.mojo) loops the same bodies; only the sums (2k words, one count, cols x d words)
+# come home. X, y and the truth codes are host words or fold X words (`fold_x_fill`: a GPU column's resident rows).
+
+comptime PS_TPB = 128
+
+
+@always_inline
+def _ps_gid() -> Int:
+    return Int(block_idx.x) * PS_TPB + Int(thread_idx.x)
+
+
+@always_inline
+def _ps_blocks(count: Int) -> Int:
+    return max((count + PS_TPB - 1) // PS_TPB, 1)
+
+
+def residue_rows_kernel(x: FP, wb: FP, y: FP, n: Int32, d: Int32, k: Int32, r: FP):
+    """Thread t: residue table word t (row t // k, step t % k; `residue_cell`)."""
+    var t = _ps_gid()
+    var kk = Int(k)
+    if t < Int(n) * kk:
+        r.unsafe_store(t, residue_cell(x, wb, y, t // kk, Int(d), t % kk))
+
+
+def residue_part_kernel(r: FP, n: Int32, k: Int32, nb: Int32, parts: FP):
+    """Thread u: block u % nb of residue sum u // nb (`residue_sum_part`)."""
+    var u = _ps_gid()
+    var nbb = Int(nb)
+    if u < 2 * Int(k) * nbb:
+        parts.unsafe_store(u, residue_sum_part(r, Int(n), Int(k), u % nbb, u // nbb))
+
+
+def path_fold_kernel(parts: FP, nb: Int32, cells: Int32, res: FP):
+    """Thread c: sum c's partials folded ascending (`fold_parts`, the host column's fold)."""
+    var c = _ps_gid()
+    if c < Int(cells):
+        res.unsafe_store(c, fold_parts(parts, c * Int(nb), Int(nb)))
+
+
+def hits_part_kernel(s: FP, truth: IP, n: Int32, k: Int32, strict: Int32, below: Int32, above: Int32, nb: Int32,
+                     counts: IP):
+    """Thread b: block b's count of rows whose code equals the truth code (`hits_part`)."""
+    var b = _ps_gid()
+    if b < Int(nb):
+        counts.unsafe_store(b, Int32(hits_part(s, truth, Int(n), Int(k), Int(strict), Int(below), Int(above), b)))
+
+
+def hits_sum_kernel(counts: IP, nb: Int32, total: IP):
+    """One thread: the blocks' integer counts added (no order moves an integer sum)."""
+    if _ps_gid() == 0:
+        var acc = 0
+        for b in range(Int(nb)):
+            acc += Int(counts.unsafe_load(b))
+        total.unsafe_store(0, Int32(acc))
+
+
+def coded_xty_part_kernel(x: FP, codes: IP, n: Int32, d: Int32, shift: Int32, nb: Int32, cells: Int32, parts: FP):
+    """Thread u: block u % nb of coded X'y cell u // nb (`coded_xty_part`)."""
+    var u = _ps_gid()
+    var nbb = Int(nb)
+    if u < Int(cells) * nbb:
+        parts.unsafe_store(u, coded_xty_part(x, codes, Int(n), Int(d), Int(shift), u // nbb, u % nbb))
+
+
+def residue_device(x: FP, wb: FP, y: FP, n: Int, d: Int, k: Int, res: FP) raises:
+    """XL_OP_RESIDUE: X (host or a fold slot), the k x (d + 1) block and y (host or a fold slot) up, the residue table,
+    the 2k sums' partials and their folds on the device; the 2k sums home."""
+    var ctx = linear_ctx()
+    var cells = 2 * k
+    var nb = path_sum_blocks(n)
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dy = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    var dr = ctx.enqueue_create_buffer[DType.float32](max(n * k, 1))
+    var dparts = ctx.enqueue_create_buffer[DType.float32](cells * nb)
+    var dout = ctx.enqueue_create_buffer[DType.float32](cells)
+    if n * d > 0:
+        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD: host X, or a fold slot
+    if n > 0:
+        fold_x_fill(ctx, dy, Int(y), n)  # the targets: host words, or a fold slot of the split's rows
+    var dwb = _decision_wb(ctx, wb, k * (d + 1))
+    dr.enqueue_fill(Float32(0))
+    if n > 0:
+        ctx.enqueue_function[residue_rows_kernel](
+            dx.unsafe_ptr(), dwb.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), Int32(k), dr.unsafe_ptr(),
+            grid_dim=_ps_blocks(n * k), block_dim=PS_TPB,
+        )
+    ctx.enqueue_function[residue_part_kernel](
+        dr.unsafe_ptr(), Int32(n), Int32(k), Int32(nb), dparts.unsafe_ptr(),
+        grid_dim=_ps_blocks(cells * nb), block_dim=PS_TPB,
+    )
+    ctx.enqueue_function[path_fold_kernel](
+        dparts.unsafe_ptr(), Int32(nb), Int32(cells), dout.unsafe_ptr(), grid_dim=_ps_blocks(cells), block_dim=PS_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
+    ctx.synchronize()
+    _ = dx^
+    _ = dy^
+    _ = dr^
+    _ = dparts^
+    _ = dout^
+    _ = dwb^
+    _ = ctx^
+
+
+def hits_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, below: Int, above: Int) raises -> Int:
+    """XL_OP_HITS: X and the truth codes (host or fold slots) up, the decision block (`decision_kernel`, identity
+    link), each block's count of matching codes, their sum; one count home."""
+    if n == 0:
+        return 0
+    var ctx = linear_ctx()
+    var nb = hits_blocks(n)
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dtruth = ctx.enqueue_create_buffer[DType.float32](n)
+    var ds = ctx.enqueue_create_buffer[DType.float32](n * k)
+    var dcounts = ctx.enqueue_create_buffer[DType.int32](nb)
+    var dtotal = ctx.enqueue_create_buffer[DType.int32](1)
+    if n * d > 0:
+        fold_x_fill(ctx, dx, Int(x), n * d)
+    fold_x_fill(ctx, dtruth, truth, n)  # the int32 codes' words (host, or a fold slot of the split's rows)
+    var dwb = _decision_wb(ctx, wb, k * (d + 1))
+    ctx.enqueue_function[decision_kernel](
+        dx.unsafe_ptr(), dwb.unsafe_ptr(), Int32(n), Int32(d), Int32(k), Int32(LINK_IDENTITY), ds.unsafe_ptr(),
+        grid_dim=(n * k + 127) // 128, block_dim=128,
+    )
+    ctx.enqueue_function[hits_part_kernel](
+        ds.unsafe_ptr(), dtruth.unsafe_ptr().bitcast[Int32](), Int32(n), Int32(k), Int32(strict), Int32(below),
+        Int32(above), Int32(nb), dcounts.unsafe_ptr(), grid_dim=_ps_blocks(nb), block_dim=PS_TPB,
+    )
+    ctx.enqueue_function[hits_sum_kernel](dcounts.unsafe_ptr(), Int32(nb), dtotal.unsafe_ptr(), grid_dim=1,
+                                          block_dim=PS_TPB)
+    var total = List[Int32](length=1, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=total.unsafe_ptr(), src_buf=dtotal)
+    ctx.synchronize()
+    var count = Int(total[0])
+    _ = dx^
+    _ = dtruth^
+    _ = ds^
+    _ = dcounts^
+    _ = dtotal^
+    _ = dwb^
+    _ = total^
+    _ = ctx^
+    return count
+
+
+def coded_xty_device(x: FP, codes: Int, n: Int, d: Int, cols: Int, shift: Int, res: FP) raises:
+    """XL_OP_CODED_XTY: X and the int32 codes up, each (cell, block) partial, each cell's fold; cols x d words home."""
+    var cells = cols * d
+    if cells == 0:
+        return
+    var ctx = linear_ctx()
+    var nb = path_sum_blocks(n)
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dcodes = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    var dparts = ctx.enqueue_create_buffer[DType.float32](cells * nb)
+    var dout = ctx.enqueue_create_buffer[DType.float32](cells)
+    if n > 0:
+        fold_x_fill(ctx, dx, Int(x), n * d)
+        fold_x_fill(ctx, dcodes, codes, n)
+    ctx.enqueue_function[coded_xty_part_kernel](
+        dx.unsafe_ptr(), dcodes.unsafe_ptr().bitcast[Int32](), Int32(n), Int32(d), Int32(shift), Int32(nb),
+        Int32(cells), dparts.unsafe_ptr(), grid_dim=_ps_blocks(cells * nb), block_dim=PS_TPB,
+    )
+    ctx.enqueue_function[path_fold_kernel](
+        dparts.unsafe_ptr(), Int32(nb), Int32(cells), dout.unsafe_ptr(), grid_dim=_ps_blocks(cells), block_dim=PS_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
+    ctx.synchronize()
+    _ = dx^
+    _ = dcodes^
+    _ = dparts^
     _ = dout^
     _ = ctx^
