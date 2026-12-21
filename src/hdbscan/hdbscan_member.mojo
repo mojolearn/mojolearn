@@ -87,6 +87,7 @@ from hdbscan.hdbscan_admit import (
     HDBSCAN_NOTICE_NO_CLUSTERS, hdbscan_query_not_fitted, hdbscan_query_no_prediction_data, hdbscan_query_batch,
     hdbscan_query_empty, hdbscan_query_finite, hdbscan_query_width, hdbscan_query_neighbors,
 )
+from hdbscan.hdbscan_fit_api import hdbscan_centers_call  # lane w520-s3a: store_centers
 from hdbscan.hdbscan_fit_api import (
     HdbscanFitDriver, HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan, HdbscanPredictionRequest,
     HdbscanPredictionPlan,
@@ -166,6 +167,9 @@ comptime HDB_BLOCK_OFFSETS = MEMBER_BLOCK_FAMILY + 12
 comptime HDB_BLOCK_INDEX_INTO = MEMBER_BLOCK_FAMILY + 13
 #: (lane lack-a3) the scalars in their IMPORT form, EXPORT by name: the six SCALARS words, then n_exemplars
 comptime HDB_BLOCK_SAVED_SCALARS = MEMBER_BLOCK_FAMILY + 14
+#: lane w520-s3a: store_centers' centroids_ and medoids_ (k x d float32 each; AttributeError when not asked), by name
+comptime HDB_BLOCK_CENTROIDS = MEMBER_BLOCK_FAMILY + 15
+comptime HDB_BLOCK_MEDOIDS = MEMBER_BLOCK_FAMILY + 16
 #: THE STATE WALK (`_export` with MEMBER_BLOCK_BY_INDEX, `_import`): the scalars' walk form (the seven saved words,
 #: then rows and features), the blocks of a state without prediction data, and with it.
 comptime _WALK_SCALARS = 9
@@ -185,8 +189,8 @@ def _walk_block(index: Int) -> Int:
     if index <= 13:
         return HDB_BLOCK_RAW + index - 9  # RAW, DEATHS, SELECTED, OFFSETS, INDEX_INTO
     return HDB_BLOCK_EXEMPLARS
-#: NEW words of THE C FORM: the door's ten and [10], the constructor's `device` was given (1) or None (0).
-comptime HDBSCAN_MEMBER_WORDS_C = 11
+#: NEW words of THE C FORM: the door's ten, [10] the constructor's `device` was given (1) or None (0), [11] store_centers.
+comptime HDBSCAN_MEMBER_WORDS_C = 12  # lane w520-s3a: [11] store_centers (0 None, 1 centroid, 2 medoid, 3 both)
 #: A query's default batch_size (the public functions' `batch_size=4096`, bindings/mojolearn/hdbscan.py:366, :421).
 comptime _BATCH_DEFAULT = 4096
 comptime _EST = "HDBSCAN"
@@ -221,6 +225,9 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
     var labels: List[Int32]
     var core: List[Float32]
     var probs: List[Float32]
+    # lane w520-s3a: store_centers' answers (k x d each; empty when not asked), written once per fit
+    var centroids: List[Float32]
+    var medoids: List[Float32]
     var raw: List[Float32]
     var deaths: List[Float32]
     var selected: List[Int32]
@@ -252,6 +259,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.core = List[Float32]()
         self.probs = List[Float32]()
         self.raw = List[Float32]()
+        self.centroids = List[Float32]()
+        self.medoids = List[Float32]()
         self.deaths = List[Float32]()
         self.selected = List[Int32]()
         self.offsets = List[Int32]()
@@ -280,6 +289,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.core = List[Float32]()
         self.probs = List[Float32]()
         self.raw = List[Float32]()
+        self.centroids = List[Float32]()
+        self.medoids = List[Float32]()
         self.deaths = List[Float32]()
         self.selected = List[Int32]()
         self.offsets = List[Int32]()
@@ -310,6 +321,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.core = List[Float32]()
         self.probs = List[Float32]()
         self.raw = List[Float32]()
+        self.centroids = List[Float32]()
+        self.medoids = List[Float32]()
         self.deaths = List[Float32]()
         self.selected = List[Int32]()
         self.offsets = List[Int32]()
@@ -327,7 +340,7 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
 # V3 (audit lane XG, wave 6): the slot gained `pending_fit` / `pending_prediction`; a new name, so no image built
 # with the V2 layout ever shares this store.
 # V4 (lane M-HDB, pass 3): the slot gained THE C FORM's fields (`owned` ... `notices`); a new name again.
-comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV5", 5, "HDBSCAN", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV6", 6, "HDBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HdbscanMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -519,6 +532,23 @@ def _export(slot: _Slot, call: _Call) raises:
             call[].dst = MemberMatrix(0, 0, 0, MEMBER_F32 if block == HDB_BLOCK_PROBABILITIES else MEMBER_I32)
             call[].block = block
             return
+    if block == HDB_BLOCK_CENTROIDS or block == HDB_BLOCK_MEDOIDS:
+        # lane w520-s3a: store_centers' answers (scikit-learn sets the attribute only when asked)
+        var words = 0
+        if block == HDB_BLOCK_CENTROIDS:
+            words = len(slot[].centroids)
+        else:
+            words = len(slot[].medoids)
+        if words == 0:
+            raise Error("AttributeError: 'HDBSCAN' object has no attribute '"
+                + ("centroids_" if block == HDB_BLOCK_CENTROIDS else "medoids_") + "'")
+        var k = slot[].clusters
+        var d = slot[].features
+        var address = Int(slot[].centroids.unsafe_ptr()) if block == HDB_BLOCK_CENTROIDS else Int(
+            slot[].medoids.unsafe_ptr())
+        call[].dst = MemberMatrix(address if k > 0 else 0, k, d, MEMBER_F32)
+        call[].block = block
+        return
     if block == HDB_BLOCK_LABELS or block == HDB_BLOCK_CORE or block == HDB_BLOCK_PROBABILITIES:
         if not slot[].owned:
             raise Error("member ABI: an HDBSCAN state fitted by the door holds no labels_ / core_distances_ / "
@@ -921,6 +951,20 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
             source = read_f32(call[].x.data, n * d)
         swap(slot[].raw, source)
         _prediction_owned(slot, call)
+    var centers = Int(o[11]) if len(o) > 11 else 0
+    if centers != 0:
+        # lane w520-s3a: store_centers ('centroid' 1, 'medoid' 2, 'both' 3), scikit-learn's _weighted_cluster_center:
+        # one call on the fit entry of this column (the device kernels on a GPU column, the same bodies on the host:
+        # hdbscan/impl/centers.mojo), over X, the labels and the probabilities this fit wrote; once per such fit
+        var k = n_clusters
+        if centers == 1 or centers == 3:
+            slot[].centroids = List[Float32](length=max(k * d, 1), fill=Float32(0))
+        if centers == 2 or centers == 3:
+            slot[].medoids = List[Float32](length=max(k * d, 1), fill=Float32(0))
+        hdbscan_centers_call(call[].route.entry.call, call[].x.data, Int(slot[].labels.unsafe_ptr()),
+            Int(slot[].probs.unsafe_ptr()), n, d, k,
+            Int(slot[].centroids.unsafe_ptr()) if centers == 1 or centers == 3 else 0,
+            Int(slot[].medoids.unsafe_ptr()) if centers == 2 or centers == 3 else 0)
     if call[].fit_output == MEMBER_OP_PREDICT:
         if n > 0:
             unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data),
@@ -1115,7 +1159,8 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
                 | MEMBER_CAN_IMPORT)
     if operation == MEMBER_OP_NEW:
-        # the door's ten words, or THE C FORM's eleven (the schema's derived word 10: the constructor's device given)
+        # the door's ten words, or THE C FORM's twelve (the schema's derived word 10: the constructor's device given; [11]
+        # store_centers, lane w520-s3a)
         var count = HDBSCAN_MEMBER_WORDS_C if call[].param_count == HDBSCAN_MEMBER_WORDS_C else HDBSCAN_MEMBER_WORDS
         var words = _words(call, count, "member")
         if Int(words[0]) != HDBSCAN_MEMBER_KIND:

@@ -261,6 +261,15 @@ from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
 from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY
 from core.host_finite_scan import host_all_finite_f32_strided
+# lane w520-s3a: error_norm's one body (the covariance members'), an x_prep program on the transport the
+# MinCovDet / EllipticEnvelope route carries in `second` (decomposition/member_route_rows_fam2e.mojo)
+from covariance.words import cov_error_norm_run, COV_NORM_FROBENIUS, COV_NORM_SPECTRAL
+from x_prep.prep_classify_prog_run import ClsRunPlan
+from naive_bayes.nb_route_rows import (
+    naive_bayes_route_image_flags, NB_ROUTE_OUT, NB_ROUTE_SCRATCH, NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE,
+    NB_ROUTE_TAKE_ROWS,
+)
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count, seq_rows_host
 from x_decomp.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
@@ -316,7 +325,7 @@ from x_decomp.mani_decomp_run import (
 )
 from x_decomp.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
-    dl_dict_learning, dl_minibatch_fit, dl_spca_project, dl_spca_inverse, dl_spca_fit_run,
+    dl_dict_learning, dl_minibatch_fit_stats, dl_minibatch_partial, dl_minibatch_start, dl_spca_project, dl_spca_inverse, dl_spca_fit_run,
     dl_encode_budget, dl_needs_gram, dl_fit_components, dl_fit_split, dl_batch_plan, dl_minibatch_iters,
     dl_coder_check_width,
 )
@@ -544,6 +553,13 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     # implicit's batch form (an array of ids): the answer's rows, `als_found` the width of each (rows x width,
     # row-major, exported at rank 2); -1 for one id's 1-D answer.
     var als_rows: Int
+    # THE MINI-BATCH STATISTICS (lane w520-s3, 2026-12-20): MiniBatchDictionaryLearning's inner statistics A
+    # (n_components_ x n_components_) and B (n_features_in_ x n_components_) and the atom resample count its last fit
+    # or partial_fit ended with (scikit-learn's `_A`, `_B`), which the next partial_fit continues from; empty and 0
+    # for every other kind and after an import (a partial_fit then starts them from zero on the loaded dictionary).
+    var mb_a: List[Float32]
+    var mb_b: List[Float32]
+    var mb_counter: Int
 
     def __init__(out self):
         self.words = List[Float64]()
@@ -563,6 +579,9 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.als_scores = List[Float32]()
         self.als_found = -1
         self.als_rows = -1
+        self.mb_a = List[Float32]()
+        self.mb_b = List[Float32]()
+        self.mb_counter = 0
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -582,6 +601,9 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.als_scores = List[Float32]()
         self.als_found = -1
         self.als_rows = -1
+        self.mb_a = List[Float32]()
+        self.mb_b = List[Float32]()
+        self.mb_counter = 0
 
 
 # THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as
@@ -589,12 +611,13 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
 # word). The pool route's call counted in flight (THE REFIT RELEASE) stays one step under the lookup's lock through
 # `hold` (`_lookup_pinned`); the store's other lock steps (`_release_or_owe`, `_publish_handle`, `_unpin`, the kept
 # pseudo-inverse, the manifold keeps) take the same word through `lock_word()`. FREE's device handles are freed from
-# the state the release returns, after the unlock (as before). V8 / 8: slot als_rows (the ALS batch answer's rows).
+# the state the release returns, after the unlock (as before). V9 / 9 (lane w520-s3): slot mb_a / mb_b / mb_counter
+# (MiniBatchDictionaryLearning's inner statistics for partial_fit). V8 / 8: slot als_rows (the ALS batch answer's rows).
 # V7 / 7: the slot moved (generation / live from the slot
 # to the store's cell; the store became MemberStoreTable[XDecompMemberSlot]). V6: slot als_ids / als_scores /
 # als_found (lane AUDIT-P3-M-XDEC); V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3:
 # users / release_owed (lane FZ).
-comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV8", 8, "XDecomp", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV9", 9, "XDecomp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1433,6 +1456,9 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].blocks.append(List[Float32](length=max(cols * nc, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=(nc * d) if code != 0 else 0, fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=d if code != 0 else 0, fill=Float32(0)))
+    # lane w520-s3a: W, the unmixing matrix (scikit-learn's `_unmixing`, which `fastica` returns), block 4: one nc x nc
+    # copy the solve already holds, written once per fit; not a saved block (a loaded state has none)
+    slot[].blocks.append(List[Float32](length=max(nc * nc, 1), fill=Float32(0)))
     var spare = _address(slot, 0)
     # the fixed-point loop's nanoseconds (the door's `fit_loop_`; the solver times its loop either way, the word
     # only receives it): scalars word 5
@@ -1441,7 +1467,8 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         _address(slot, 2) if code != 0 else spare, _address(slot, 3) if code != 0 else spare,
         sources if project else spare,
         n, d, nc, code, Int(slot[].words[8]), Int(slot[].words[3]), Int(slot[].words[4]),
-        Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held))
+        Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held),
+        _address(slot, 4))
     var iterations = ica_fit_call(call[].route.entry, request)
     slot[].count = nc
     slot[].features = d
@@ -1497,10 +1524,17 @@ def _export_ica(slot: _Slot, call: _Call) raises:
     # (whitening, when kept) and mean_ (whitening). The count was 5 for every state, so a save or the fitted
     # digest of a whiten=False state asked for blocks it has not and was refused.
     var held = 3 + (1 if whitening else 0) + (1 if whiten else 0)
+    # lane w520-s3a: W (`_unmixing`, block 4) is the LAST saved block when the state holds it (a fit since this lane,
+    # or a file saved from one); a file saved before holds none and loads without it
+    var unmixing = len(slot[].blocks) > 4 and len(slot[].blocks[4]) == nc * nc and nc > 0
+    if unmixing:
+        held += 1
     if by_index:
         if block < 0 or block >= held:
             raise Error("member ABI: a FastICA member has no fitted block index " + String(block))
-        if block == 0:
+        if unmixing and block == held - 1:
+            block = XDECOMP_BLOCK_COMPONENTS + 4
+        elif block == 0:
             block = MEMBER_BLOCK_SCALARS
         elif block < 3 or whitening:
             block = XDECOMP_BLOCK_COMPONENTS + block - 1
@@ -1518,6 +1552,11 @@ def _export_ica(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(_address(slot, 2), nc, d)
     elif block == XDECOMP_BLOCK_COMPONENTS + 3 and whiten:
         call[].dst = MemberMatrix(_address(slot, 3), 1, d)
+    elif block == XDECOMP_BLOCK_COMPONENTS + 4 and unmixing:
+        # lane w520-s3a: `_unmixing` (W), the last saved block when held (`unmixing` above)
+        call[].dst = MemberMatrix(_address(slot, 4), nc, nc)
+    elif block == XDECOMP_BLOCK_COMPONENTS + 4:
+        raise Error("AttributeError: 'FastICA' object has no attribute '_unmixing'")
     else:
         raise Error("member ABI: a FastICA member has no fitted block " + String(block))
     call[].block = block
@@ -1527,9 +1566,9 @@ def _export_ica(slot: _Slot, call: _Call) raises:
 def _import_ica(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     var block = call[].block
-    if slot[].fitted or len(slot[].blocks) != 4:
+    if slot[].fitted or len(slot[].blocks) != 5:
         slot[].clear()
-        for _ in range(4):  # driver-loop: four fitted blocks
+        for _ in range(5):  # driver-loop: five fitted blocks (lane w520-s3a: W the fifth, absent in older files)
             slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
         var given = call[].x.rows * call[].x.cols
@@ -1540,7 +1579,7 @@ def _import_ica(slot: _Slot, call: _Call) raises:
         slot[].scalars = List[Float64](length=_ICA_SCALARS + 1, fill=0.0)
         for index in range(given):  # driver-loop: five or six fitted scalars
             slot[].scalars[index] = source[index]
-    elif block >= XDECOMP_BLOCK_COMPONENTS and block <= XDECOMP_BLOCK_COMPONENTS + 3:
+    elif block >= XDECOMP_BLOCK_COMPONENTS and block <= XDECOMP_BLOCK_COMPONENTS + 4:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
         if size > 0:
@@ -1974,6 +2013,10 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
         var d = -1
         var code = -1
         var scalars = List[Float64]()
+        # MiniBatchDictionaryLearning's inner statistics and resample count, kept for partial_fit (lane w520-s3)
+        var stats_a = List[Float32]()
+        var stats_b = List[Float32]()
+        var stats_counter = 0
         if kind == XDECOMP_KIND_DL:
             var words = DictWords(nc, slot[].words[9], Int(slot[].words[10]), slot[].words[11], Int(slot[].words[12]),
                                   Int(slot[].words[13]), slot[].words[14] != 0.0, slot[].words[15] != 0.0,
@@ -1994,17 +2037,97 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
                                     Int(slot[].words[12] * Float64(per_pass)), Int(slot[].words[13]),
                                     Int(slot[].words[14]), Int(slot[].words[15]), slot[].words[16] != 0.0,
                                     slot[].words[17] != 0.0, slot[].words[18], slot[].words[19])
-            var fit = dl_minibatch_fit(kit, x, nc, _kit_start(slot, kit, XDECOMP_MBDL_INIT_WORD,
-                                                              XDECOMP_MBDL_PARAM_COUNT, XDECOMP_MBDL_INIT_WORD), mb)
-            d = fit[0]
-            var steps = fit[1]
+            var fit = dl_minibatch_fit_stats(kit, x, nc, _kit_start(slot, kit, XDECOMP_MBDL_INIT_WORD,
+                                                                    XDECOMP_MBDL_PARAM_COUNT, XDECOMP_MBDL_INIT_WORD),
+                                             mb, True)
+            d = fit.d
+            var steps = fit.steps
+            stats_a = _kit_take(kit, fit.a)
+            stats_b = _kit_take(kit, fit.b)
+            stats_counter = fit.counter
             if project:
                 var gram = Gram(-1)
                 code = dl_encode_run(kit, x, d, _encode(slot, m, nc), gram)
             scalars = _four(kit.nrows(d), m, dl_minibatch_iters(steps, per_pass), steps)
         _kit_keep(slot, kit, d, -1, scalars^)
+        slot[].mb_a = stats_a^
+        slot[].mb_b = stats_b^
+        slot[].mb_counter = stats_counter
+        if kind == XDECOMP_KIND_MBDL:
+            # lane w520-s3a: the resample count rides as scalars word 4, so a saved model keeps it (`_export_kit`)
+            slot[].scalars.append(Float64(stats_counter))
         if project:
             _kit_out(call, kit, code, estimator)
+    finally:
+        kit.close()
+        seq_rows_close(call, held)
+
+
+def _partial_mbdl(slot: _Slot, call: _Call) raises:
+    """`MiniBatchDictionaryLearning.partial_fit(X)` (lane w520-s3, 2026-12-20; scikit-learn's `partial_fit`): ONE
+    mini-batch step over the whole of X in order, at step n_steps_, from this state's dictionary and inner
+    statistics (x_decomp/dict_learning_run.mojo `dl_minibatch_partial`: the fit's step statements). An unfitted state
+    starts as a fit does (dict_init, else the SVD of X: `dl_minibatch_start`) with zero statistics and n_steps_ 0; a
+    fitted one continues from its fit's, last partial_fit's or saved statistics. The state keeps
+    the new dictionary, statistics and resample count; n_steps_ grows by one, n_iter_ is the last fit's (0 before
+    one). X must have the fitted width. No X copy beyond the kit's; once per call."""
+    var estimator = _name(slot)
+    _dense(call[].x, "X", estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    var held = _rows(call, estimator)
+    var n = held.n
+    var m = held.d
+    if slot[].fitted and m != slot[].features:
+        seq_rows_close(call, held)
+        raise Error("ValueError: X has " + String(m) + " features, but " + estimator + " is expecting "
+                    + String(slot[].features) + " features as input.")
+    var kit = _kit(call)
+    try:
+        var x = _kit_x(kit, held)
+        var mb = MiniBatchWords(n, Int(slot[].words[10]), False, 1, Int(slot[].words[13]), Int(slot[].words[14]),
+                                Int(slot[].words[15]), slot[].words[16] != 0.0, slot[].words[17] != 0.0,
+                                slot[].words[18], slot[].words[19])
+        var nc = 0
+        var d = -1
+        var a = -1
+        var b = -1
+        var steps = 0
+        var iters = 0
+        var counter = 0
+        if slot[].fitted:
+            nc = slot[].count
+            d = kit.borrow(_address(slot, 0), nc, m)
+            steps = Int(slot[].scalars[3])
+            iters = Int(slot[].scalars[2])
+            if len(slot[].mb_a) == nc * nc and len(slot[].mb_b) == m * nc:
+                a = kit.borrow(Int(slot[].mb_a.unsafe_ptr()), nc, nc)
+                b = kit.borrow(Int(slot[].mb_b.unsafe_ptr()), m, nc)
+                counter = slot[].mb_counter
+            else:
+                a = kit.zeros(nc, nc)
+                b = kit.zeros(m, nc)
+        else:
+            nc = dl_fit_components(m, _count_given(slot[].words[8]),
+                                   Int(slot[].words[8]) if _count_given(slot[].words[8]) else 0)
+            d = dl_minibatch_start(kit, x, nc, _kit_start(slot, kit, XDECOMP_MBDL_INIT_WORD, XDECOMP_MBDL_PARAM_COUNT,
+                                                          XDECOMP_MBDL_INIT_WORD))
+            a = kit.zeros(nc, nc)
+            b = kit.zeros(m, nc)
+        var fit = dl_minibatch_partial(kit, x, d, a, b, counter, steps, mb)
+        var stats_a = _kit_take(kit, fit.a)
+        var stats_b = _kit_take(kit, fit.b)
+        # The new dictionary replaces the old: its device copies go first (as a fit's `_fit_kit_begin`), after the
+        # step read the old words (the kit copied them to its own host stores).
+        _release(slot)
+        slot[].clear()
+        _kit_keep(slot, kit, fit.d, -1, _four(nc, m, iters, steps + 1))
+        slot[].mb_a = stats_a^
+        slot[].mb_b = stats_b^
+        slot[].mb_counter = fit.counter
+        slot[].scalars.append(Float64(fit.counter))  # lane w520-s3a: scalars word 4, saved with the model
     finally:
         kit.close()
         seq_rows_close(call, held)
@@ -2188,6 +2311,15 @@ def _query_coder(slot: _Slot, call: _Call, mut kit: DKit, x: Int, settings: _F64
 def _export_kit(slot: _Slot, call: _Call) raises:
     var spca = _is_spca(slot[].kind())
     var last = 2 if spca else 1
+    # lane w520-s3a: a MiniBatchDictionaryLearning state with its inner statistics saves them (blocks 2 and 3: A, nc x
+    # nc, and B, m x nc; the resample count is scalars word 4), so partial_fit after a load continues as scikit-learn's
+    # pickled model does; a file saved before holds blocks 0 and 1 only and loads with zero statistics
+    var nc = slot[].count
+    var m = slot[].features
+    var stats = (slot[].kind() == XDECOMP_KIND_MBDL and len(slot[].mb_a) == nc * nc and len(slot[].mb_b) == m * nc
+                 and nc > 0)
+    if stats:
+        last = 3
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > last:
@@ -2199,6 +2331,10 @@ def _export_kit(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(_kit_block_at(slot, 0), slot[].count, slot[].features)
     elif spca and block == XDECOMP_BLOCK_COMPONENTS + 1:
         call[].dst = MemberMatrix(_address(slot, 1), 1, slot[].features)
+    elif stats and block == XDECOMP_BLOCK_COMPONENTS + 1:
+        call[].dst = MemberMatrix(Int(slot[].mb_a.unsafe_ptr()), nc, nc)
+    elif stats and block == XDECOMP_BLOCK_COMPONENTS + 2:
+        call[].dst = MemberMatrix(Int(slot[].mb_b.unsafe_ptr()), m, nc)
     else:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
@@ -2228,6 +2364,18 @@ def _import_kit(slot: _Slot, call: _Call) raises:
             _dense(call[].x, "a fitted block", estimator)
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = words^
+    elif slot[].kind() == XDECOMP_KIND_MBDL and (block == XDECOMP_BLOCK_COMPONENTS + 1
+                                                  or block == XDECOMP_BLOCK_COMPONENTS + 2):
+        # lane w520-s3a: MiniBatchDictionaryLearning's saved inner statistics (A, then B: `_export_kit`)
+        var size = call[].x.rows * call[].x.cols
+        var words = List[Float32](length=size, fill=0.0)
+        if size > 0:
+            _dense(call[].x, "a fitted block", estimator)
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
+        if block == XDECOMP_BLOCK_COMPONENTS + 1:
+            slot[].mb_a = words^
+        else:
+            slot[].mb_b = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -2241,6 +2389,15 @@ def _import_kit(slot: _Slot, call: _Call) raises:
     slot[].count = nc
     slot[].features = d
     slot[].fitted = True
+    if slot[].kind() == XDECOMP_KIND_MBDL:
+        # lane w520-s3a: the saved statistics kept only whole and of the fitted sizes (a file saved before has none:
+        # zero statistics at the next partial_fit, as before); the resample count is scalars word 4
+        if len(slot[].mb_a) != nc * nc or len(slot[].mb_b) != d * nc:
+            slot[].mb_a = List[Float32]()
+            slot[].mb_b = List[Float32]()
+            slot[].mb_counter = 0
+        else:
+            slot[].mb_counter = Int(slot[].scalars[4]) if len(slot[].scalars) > 4 else 0
 
 
 def _kit_width(words: MutPointer[Float64, MutUntrackedOrigin], asked: Int, features: Int,
@@ -2335,6 +2492,9 @@ def _fit_mcd(slot: _Slot, call: _Call) raises:
         slot[].blocks.append(_kit_take(kit, fit.dist))
         slot[].blocks.append(_u8_block(fit.raw_support, n))
         slot[].blocks.append(_u8_block(fit.support, n))
+        # lane w520-s3a: block 8, the raw distances (`_raw_dist`, decomposition.fast_mcd's dist), one n-vector the
+        # fit already holds, kept once per fit
+        slot[].blocks.append(_kit_take(kit, fit.raw_dist))
         var scalars = List[Float64](capacity=3)
         scalars.append(Float64(p))
         scalars.append(Float64(n))
@@ -2426,6 +2586,46 @@ def _score_mcd(slot: _Slot, call: _Call) raises:
         seq_rows_close(call, held)
 
 
+#: lane w520-s3a: `error_norm(comp_cov, norm, scaling, squared)` named by its schema query (SCORE query 3), scikit-learn's
+#: EmpiricalCovariance.error_norm, which MinCovDet and EllipticEnvelope inherit
+comptime _MCD_QUERY_ERROR_NORM = 3
+
+
+def _error_norm_mcd(slot: _Slot, call: _Call) raises:
+    """`error_norm(comp_cov, norm='frobenius', scaling=True, squared=True)` of the fitted covariance_ (block 4) into
+    `call.value`: ONE BODY with the covariance members' (covariance/words.mojo `cov_error_norm_run`, an x_prep
+    program on the x_prep transport this kind's route carries in `second`), the same refusals in the same words
+    (covariance/covariance_member.mojo `_score`). Once per call; X is comp_cov (p x p), nothing per row here."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    var p = slot[].features
+    if (not call[].x.dense_host(MEMBER_F32) or call[].x.rows != p or call[].x.cols != p
+            or call[].row_index.rows > 0):
+        raise Error("ValueError: operands could not be broadcast together with shapes (" + String(call[].x.rows)
+                    + "," + String(call[].x.cols) + ") (" + String(p) + "," + String(p) + ")")
+    var norm = Int(_mcd_option(call, 0, Float64(COV_NORM_FROBENIUS)))
+    if norm != COV_NORM_FROBENIUS and norm != COV_NORM_SPECTRAL:
+        raise Error("NotImplementedError: Only spectral and frobenius norms are implemented")
+    if not call[].route.has_second:
+        raise Error("TypeError: a " + estimator + " member answers error_norm only on a route with the x_prep "
+            + "transport")
+    var flags = naive_bayes_route_image_flags[not MEMBER_ROUTE_COLUMN_HOST]()
+    var dev_store = (flags & NB_ROUTE_DEV_STORE) != 0
+    var plan = ClsRunPlan(call[].route.second, (flags & NB_ROUTE_OUT) != 0, (flags & NB_ROUTE_SCRATCH) != 0,
+                          (flags & NB_ROUTE_RANGES) != 0, dev_store, dev_store and (flags & NB_ROUTE_TAKE_ROWS) != 0)
+    call[].value = cov_error_norm_run(plan, call[].x.data, _address(slot, 4), p, norm,
+                                      _mcd_option(call, 1, 1.0) != 0.0, _mcd_option(call, 2, 1.0) != 0.0)
+
+
+def _mcd_option(call: _Call, k: Int, default: Float64) -> Float64:
+    """Option word k of this call (MEMBER_FIT_OPTIONS on a non-fit call: the method's keyword options), else the
+    method's default (covariance/covariance_member.mojo `_option`'s rule)."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= k or not call[].params:
+        return default
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[k]
+
+
 def _derived_mcd(slot: _Slot, call: _Call) raises:
     """TRANSFORM with MEMBER_DERIVED block 1: `get_precision()` (the old door's MCD_OPN_GET_PRECISION), the fitted
     _precision into `dst` (p x p), X not read, nothing uploaded (the old door read it with no query model: always
@@ -2450,14 +2650,20 @@ def _derived_mcd(slot: _Slot, call: _Call) raises:
 
 def _export_mcd(slot: _Slot, call: _Call) raises:
     var block = call[].block
+    # lane w520-s3a: block 8 (`_raw_dist`) is saved last when the state holds it (a fit since this lane, or a file
+    # saved from one); a file saved before holds the first eight only
+    var have_raw = len(slot[].blocks) > _MCD_BLOCKS and len(slot[].blocks[_MCD_BLOCKS]) > 0
+    var count = _MCD_BLOCKS + (1 if have_raw else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > _MCD_BLOCKS:
+        if block < 0 or block > count:
             raise Error("member ABI: an EllipticEnvelope member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
     var p = slot[].features
     var k = block - XDECOMP_BLOCK_COMPONENTS
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif k == _MCD_BLOCKS and not have_raw:
+        raise Error("AttributeError: '" + _name(slot) + "' object has no attribute '_raw_dist'")
     elif k >= 0 and k < len(slot[].blocks):
         var size = len(slot[].blocks[k])
         var rows = p if (k == 1 or k == 3 or k == 4) else 1
@@ -2465,15 +2671,15 @@ def _export_mcd(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: an EllipticEnvelope member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = _MCD_BLOCKS + 1
+    call[].out_cols = count + 1
 
 
 def _import_mcd(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     var block = call[].block
-    if slot[].fitted or len(slot[].blocks) != _MCD_BLOCKS:
+    if slot[].fitted or len(slot[].blocks) != _MCD_BLOCKS + 1:
         slot[].clear()
-        for _ in range(_MCD_BLOCKS):  # driver-loop: the fitted blocks
+        for _ in range(_MCD_BLOCKS + 1):  # driver-loop: the fitted blocks (lane w520-s3a: the ninth, raw distances)
             slot[].blocks.append(List[Float32]())
     var k = block - XDECOMP_BLOCK_COMPONENTS
     if block == MEMBER_BLOCK_SCALARS:
@@ -2483,7 +2689,7 @@ def _import_mcd(slot: _Slot, call: _Call) raises:
         slot[].scalars = List[Float64](length=3, fill=0.0)
         for index in range(3):  # driver-loop: three fitted scalars
             slot[].scalars[index] = source[index]
-    elif k >= 0 and k < _MCD_BLOCKS:
+    elif k >= 0 and k <= _MCD_BLOCKS:
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=0.0)
         if size > 0:
@@ -4824,6 +5030,8 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
         member_unsupported(_name(slot), operation)
     elif kind == XDECOMP_KIND_IPCA and operation == MEMBER_OP_PARTIAL_FIT:
         _partial_ipca(slot, call)
+    elif kind == XDECOMP_KIND_MBDL and operation == MEMBER_OP_PARTIAL_FIT:
+        _partial_mbdl(slot, call)  # lane w520-s3: scikit-learn's MiniBatchDictionaryLearning.partial_fit
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE_SAMPLES):
         if (operation == MEMBER_OP_SCORE_SAMPLES and (call[].flags & MEMBER_FAMILY_QUERY) != 0
@@ -4839,6 +5047,10 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
                     String("decision_function") if operation == MEMBER_OP_DECISION else String("score_samples")))
                 + "'")
         _query_mcd(slot, call, operation)
+    elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_SCORE
+            and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == _MCD_QUERY_ERROR_NORM):
+        # lane w520-s3a: `error_norm(comp_cov, ...)` named by its schema query, MinCovDet's and EllipticEnvelope's
+        _error_norm_mcd(slot, call)
     elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_SCORE
             and (slot[].words[4] == 0.0 or (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0)):
         _score_mcd(slot, call)

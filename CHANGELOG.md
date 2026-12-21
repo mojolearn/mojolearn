@@ -28,6 +28,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `verify()` stays at the top level and `python -m mojolearn verify` and every `verify-...` command are unchanged.
   `activity_begin`, `activity_end` and `mode_policy_mask` are now in the module `diagnostics`. The old names are gone.
 
+### Linear algebra
+
+- **SciPy's triangular solve and Cholesky functions.** `linalg.solve_triangular`, `linalg.cholesky`,
+  `linalg.cho_factor` and `linalg.cho_solve` take SciPy's arguments and give the same bits on the CPU and on every
+  GPU; they run the `Cholesky` estimator's own factorization and solve.
+- **`solve`, `lstsq`, `lu_factor` and `lu_solve` are in `linalg`.** They are now `linalg.solve`, `linalg.lstsq`,
+  `linalg.lu_factor` and `linalg.lu_solve`, as NumPy and SciPy name them, in every language. The top-level names are
+  gone.
+- **One triangular substitution everywhere.** Every triangular solve in the library takes the same step, one fused
+  multiply-add. The solves that rounded the product first (ridge, Bayesian ridge and quantile regression, the
+  nonlinear mixed-effects models, Cox and AFT survival models, pharmacometrics and optimization) change in their last
+  bits, on every device together.
+
 ### Several GPUs
 
 - **`devices` is a parameter of the estimator.** The estimators the `parallel_classical`, `parallel_ensemble`,
@@ -45,6 +58,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **`identical` Monte Carlo risk:** the Frank copula's sampling and its conditional keep their value over the whole
   float32 range of their argument. Their bits change, on every device together.
+- **`special.logsumexp`, `special.softmax` and `special.log_softmax`** for plain arrays, with SciPy's names and
+  parameters (`axis` as an int or a tuple, `b`, `keepdims`, `return_sign`), on the CPU and every GPU. They are the
+  same computation the Session's `logsumexp` / `softmax` / `log_softmax`, the mixtures, kernel density, the
+  classifiers' probabilities, attention and the CTC loss use: one sum order for every vendor, so their bits change
+  together (the exponential sums of softmax rows, the Gaussian mixture E-step and the CTC normaliser now use the same
+  32-slot order on every device). Edge cases follow SciPy: a weighted sum whose result is infinite is NaN where a
+  zero weight meets an infinite or NaN element (SciPy falls back to the plain sum there), the sign is NaN for a NaN
+  sum, and softmax / log_softmax refuse an empty reduction as numpy does.
 
 ### Hierarchical clustering
 

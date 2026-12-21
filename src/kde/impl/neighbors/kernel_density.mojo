@@ -134,6 +134,9 @@ from neighbors.impl.distance.detail.distance_ops import (
     cosine_zero_norm_row_ptr,
     validate_metric_arg,
 )
+# lane w530-t5 (2026-12-20): every row kernel's term exp(v - max) and its finish max + log(s) are core/lse_line.mojo's
+# (lse_exp, lse_finish: the same statements, so no word moves); the loops, chunks and fold orders stay this file's.
+from core.lse_line import lse_exp, lse_finish
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_FAST,
@@ -928,8 +931,8 @@ def logsumexp_kernel(
         return
     var s = Float32(0.0)
     for j in range(0, n_train):
-        s = ftz(s + ftz(identical_exp(ftz(logk.unsafe_load(base + j) - max_exp))))
-    lse.unsafe_store(i, ftz(identical_log(s) + max_exp))
+        s = ftz(s + lse_exp(logk.unsafe_load(base + j), max_exp))
+    lse.unsafe_store(i, lse_finish(max_exp, s))
 
 
 def normalize_scores_kernel(
@@ -1922,7 +1925,7 @@ def kde_lse_terms_kernel(
     var mx = rowmax.unsafe_load(qi)
     if mx == bitcast[DType.float32](UInt32(0xFF800000)):
         return
-    logk.unsafe_store(idx, ftz(identical_exp(ftz(logk.unsafe_load(idx) - mx))))
+    logk.unsafe_store(idx, lse_exp(logk.unsafe_load(idx), mx))
 
 
 def kde_lse_serial_sum_kernel(
@@ -1980,7 +1983,7 @@ def kde_lse_serial_sum_kernel(
     else:
         for j in range(n_train):
             s = ftz(s + terms.unsafe_load(base + j))
-    lse.unsafe_store(i, ftz(identical_log(s) + mx))
+    lse.unsafe_store(i, lse_finish(mx, s))
 
 
 # ===========================================================================
@@ -2039,7 +2042,7 @@ def kde_lse_block_sum_kernel(
                 var j = j0 + i
                 if j < n_train:
                     var idx = j * n_query + q if trans else q * n_train + j
-                    sh[buf + i] = ftz(identical_exp(ftz(logk.unsafe_load(idx) - mx)))
+                    sh[buf + i] = lse_exp(logk.unsafe_load(idx), mx)
                 i += KDE_BLOCK_SUM_TPB
         if r >= 1 and tid == 0:
             var pb = ((r - 1) % 2) * T
@@ -2050,7 +2053,7 @@ def kde_lse_block_sum_kernel(
                 s = ftz(s + sh[pb + i])
         barrier()
     if tid == 0:
-        lse.unsafe_store(q, ftz(identical_log(s) + mx))
+        lse.unsafe_store(q, lse_finish(mx, s))
 
 
 def kde_score_samples_tiled_identical(
@@ -2457,7 +2460,7 @@ def kde_fused_sum_kernel[K: Int](
                     var v = compute_log_kernel(ftz(dist), bandwidth, kernel)
                     if has_weights:
                         v = ftz(v + logw.unsafe_load(j_base + jj))
-                    t = ftz(identical_exp(ftz(v - mx)))
+                    t = lse_exp(v, mx)
                 terms.unsafe_store(tbase + c, t)
         barrier()
         # THE ORDER-BOUND STEP: one thread, ascending j, the staged add.
@@ -2470,7 +2473,7 @@ def kde_fused_sum_kernel[K: Int](
         if dead:
             lse.unsafe_store(q, mx)
         else:
-            lse.unsafe_store(q, ftz(identical_log(s) + mx))
+            lse.unsafe_store(q, lse_finish(mx, s))
 
 
 def _launch_fused_sum[K: Int](
@@ -3570,10 +3573,10 @@ def kde_chunk_lse_kernel(
                     if m == neg_inf:
                         s = Float32(1.0)
                     else:
-                        s = ftz(identical_mul_add(s, ftz(identical_exp(ftz(m - v))), Float32(1.0)))
+                        s = ftz(identical_mul_add(s, lse_exp(m, v), Float32(1.0)))
                     m = v
                 elif v != neg_inf:
-                    s = ftz(s + ftz(identical_exp(ftz(v - m))))
+                    s = ftz(s + lse_exp(v, m))
         j_base += KDE_TILED_CELL
     if valid:
         part_max.unsafe_store(q * n_chunks + chunk, m)
@@ -3716,10 +3719,10 @@ def _kde_qt_lse(mut m: Float32, mut s: Float32, v: Float32):
         if m == neg_inf:
             s = Float32(1.0)
         else:
-            s = ftz(identical_mul_add(s, ftz(identical_exp(ftz(m - v))), Float32(1.0)))
+            s = ftz(identical_mul_add(s, lse_exp(m, v), Float32(1.0)))
         m = v
     elif v != neg_inf:
-        s = ftz(s + ftz(identical_exp(ftz(v - m))))
+        s = ftz(s + lse_exp(v, m))
 
 
 def kde_chunk_lse_qtile_kernel(
@@ -3877,8 +3880,8 @@ def kde_chunk_lse_reduce_kernel(
     for b in range(n_chunks):
         var mc = part_max.unsafe_load(base + b)
         if mc != neg_inf:
-            s = ftz(identical_mul_add(part_sum.unsafe_load(base + b), ftz(identical_exp(ftz(mc - mx))), s))
-    lse.unsafe_store(i, ftz(identical_log(s) + mx))
+            s = ftz(identical_mul_add(part_sum.unsafe_load(base + b), lse_exp(mc, mx), s))
+    lse.unsafe_store(i, lse_finish(mx, s))
 
 
 # lane/review-fixes (2026-10-04): THE STAGED PASS FOLDS THE SAME CHUNKS.
@@ -3930,10 +3933,10 @@ def kde_chunk_lse_matrix_kernel(
             if m == neg_inf:
                 s = Float32(1.0)
             else:
-                s = ftz(identical_mul_add(s, ftz(identical_exp(ftz(m - v))), Float32(1.0)))
+                s = ftz(identical_mul_add(s, lse_exp(m, v), Float32(1.0)))
             m = v
         elif v != neg_inf:
-            s = ftz(s + ftz(identical_exp(ftz(v - m))))
+            s = ftz(s + lse_exp(v, m))
     part_max.unsafe_store(q * n_chunks + chunk, m)
     part_sum.unsafe_store(q * n_chunks + chunk, s)
 
@@ -3967,8 +3970,8 @@ def kde_chunk_lse_reduce_rowmax_kernel(
     for b in range(n_chunks):
         var mc = part_max.unsafe_load(base + b)
         if mc != neg_inf:
-            s = ftz(identical_mul_add(part_sum.unsafe_load(base + b), ftz(identical_exp(ftz(mc - mx))), s))
-    lse.unsafe_store(i, ftz(identical_log(s) + mx))
+            s = ftz(identical_mul_add(part_sum.unsafe_load(base + b), lse_exp(mc, mx), s))
+    lse.unsafe_store(i, lse_finish(mx, s))
 
 
 def kde_score_samples_chunk_lse_reused(

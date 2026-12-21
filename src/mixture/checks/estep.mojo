@@ -122,6 +122,7 @@ from checks.numerics import (
     identical_mul_add,
 )
 
+from core.lse_line import lse_line_max, lse_line_from_max
 
 #: The profile's name. Changing the Mahalanobis fold's direction, the row
 #: max's rule, the logsumexp's order, the mean-log-likelihood fold, the
@@ -465,26 +466,17 @@ def logsumexp_kernel(
         return
     var base = i * ncomp
 
-    var max_exp = wlp.unsafe_load(base)
-    for k in range(1, ncomp):
-        var v = wlp.unsafe_load(base + k)
-        # ROW 39: strict `>`, lower index wins a tie; NOT a hardware max.
-        if v > max_exp:
-            max_exp = v
+    # lane w530-t5 (2026-12-20): the row is core/lse_line.mojo's line, the one
+    # body of log-sum-exp the public special.logsumexp, the host column
+    # (mixture/host/gmm_host_oracle.mojo) and the check oracle share. ROW 39:
+    # its maximum is the strict `>` scan, lower index wins a tie (flushed
+    # words). DEVIATION 1727: an all -inf row settles to -inf (and a +inf
+    # maximum to +inf, scikit-learn's logsumexp), never a computed NaN. The
+    # sum is the fold32 order (was serial ascending): bits change on every
+    # column together.
+    var max_exp = lse_line_max(wlp, base, 1, ncomp)
     rowmax.unsafe_store(i, max_exp)
-
-    # DEVIATION 1727 (KDE's 603): every component -inf -> the log-sum-exp is
-    # -inf, never a computed NaN.
-    if max_exp == bitcast[DType.float32](GMM_NEG_INF_BITS):
-        lse.unsafe_store(i, max_exp)
-        return
-
-    var s = Float32(0.0)
-    for k in range(ncomp):
-        s = ftz(
-            s + ftz(identical_exp(ftz(wlp.unsafe_load(base + k) - max_exp)))
-        )
-    lse.unsafe_store(i, ftz(identical_log(s) + max_exp))
+    lse.unsafe_store(i, lse_line_from_max[False](wlp, wlp, base, 1, ncomp, max_exp)[0])
 
 
 def log_resp_kernel(

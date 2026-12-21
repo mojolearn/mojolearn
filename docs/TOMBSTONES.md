@@ -27338,3 +27338,39 @@ each marker now live. Nothing here was deleted or rewritten.
 - Why: "Parameters are what people expect" (AGENTS.md part 2): the reference's names, no extra spelling.
 - Bits: none move (each was ignored or refused).
 - Recoverable at: `064887f131` (the branch base of lane/w520-s5). No patch: not an experiment.
+## SCIKIT-LEARN ALIGNMENT, cluster / decomposition / manifold: public names removed or moved (2026-12-20, lane w520-s3)
+
+- What they were, and where the one remaining name is (docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md; AGENTS.md "No
+  duplicates" and "Parameters are what people expect"; no alias is kept):
+  - `KMeans(init_centroids=...)` and the spelling `init='array'`: a second way to give the starting centers. The one form
+    is scikit-learn's, the array given AS `init` (the same NEW words: core/schema/kmeans.json `init`, matrix_words 8).
+  - `SpectralEmbedding(verbose=...)`: not a scikit-learn parameter; it was accepted and ignored.
+  - `AgglomerativeClustering(c=...)`: cuML's k-NN graph knob, accepted only at its default 15 and read by nothing.
+  - The top-level functions `randomized_svd` and `sparse_encode` now live in `mojolearn.decomposition` only
+    (core/schema/functions/decomposition_module.json), `johnson_lindenstrauss_min_dim` in `mojolearn.random_projection`
+    only (functions/random_projection.json), and `metrics.trustworthiness` in `mojolearn.manifold` only
+    (functions/manifold.json): the modules a scikit-learn user imports them from. Same entries, operations and words.
+- Callers moved in the same change: the verify lanes that named them (verify_lanes.d G1 identity.kmeans-array, G3, G4,
+  G5), the C case files (capi/tests/member_cases_csmoke_a.json, member_cases_conv_c.json, member_cases_old_python.json,
+  function_conformance_f3b.json, function_conformance_metrics.json, default_cases_listed.json), the native checks
+  (tests/native/boundary_models_lifetime_check.mojo, parity_a_tail2_check_suite.mojo) and the bench tools.
+- Bits: none move for these names (the same words reach the same members and entries). Verify lanes named by a
+  function's path are renamed with it (their references are recorded again at the release).
+- Recoverable at: `064887f131` (the branch base). Patch (the reverse of the schema changes):
+  `~/mojolearn-evidence/w520-s3/W520_S3_SKLEARN_ALIGNMENT_NAMES.patch`. Not an experiment: no guard row.
+## PUBLIC PATHS moved into `linalg`: `solve`, `lstsq`, `lu_factor`, `lu_solve` (2026-12-20, lane w530-t6)
+
+- What they were: the top-level `mojolearn.solve`, `lstsq`, `lu_factor` and `lu_solve` (rows of
+  core/schema/functions/decomposition.json, module ""), NumPy's and SciPy's linear-algebra functions outside the
+  namespace their users look in. They now live only in `mojolearn.linalg` (`linalg.solve`, `linalg.lstsq`,
+  `linalg.lu_factor`, `linalg.lu_solve`: the same rows, moved to core/schema/functions/linalg.json, the same entry,
+  `mojolearn.decomposition.functions.v1` operations 0-3). Every language package follows (the C path strings become
+  `linalg.<name>`); every caller in the repository moved (conformance and member cases, the verify tests
+  `identity.fn-lstsq`, `identity.fn-solve`, `identity.fn-lu-solve`, renamed `identity.fn-linalg-lstsq`,
+  `identity.fn-linalg-solve`, `identity.fn-linalg-lu-solve`, capi/tests/function_smoke.c, the parity check). No alias.
+- Why: decision D.0 item 2 of the expose audit (~/mojolearn-evidence/briefs-20261220b/_decisions_expose_sklearn.md,
+  AGENTS.md "No duplicates" and "Parameters are what people expect"): one public name per operation, in its
+  reference's module.
+- Bits: none move in the four functions (the same entry and kernels); their verify tests' digests are keyed by the
+  new paths and lane names, so their references are re-recorded at the release (RECORD OWED).
+- Recoverable at: `df549841bd` (the branch base of lane/w530-t6). No patch: not an experiment.

@@ -344,14 +344,13 @@ def _all_values(got: List[ResultArray]) -> List[Float64]:
 
 
 def check_replaced_centers_answer_the_next_query_and_are_detached() raises:
-    """KMeans(n_clusters=2, init='array', init_centroids [[0, 0], [10, 0]], n_init=1, max_iter=10, random_state=7,
+    """KMeans(n_clusters=2, init=[[0, 0], [10, 0]], n_init=1, max_iter=10, random_state=7,
     numeric_mode='identical') on six points on a line; (1, 0) is nearest the first centre; with the centres replaced by
     [[100, 0], [10, 0]] it is nearest the second, the attribute reads the new centres, and changing the caller's
     values afterwards changes nothing (the core copied them)."""
     var kw = Kw()
     kw.put_int(String("n_clusters"), 2)
-    kw.put_text(String("init"), String("array"))
-    kw.put_array(String("init_centroids"), fl(0.0, 0.0, 10.0, 0.0), 2)
+    kw.put_array(String("init"), fl(0.0, 0.0, 10.0, 0.0), 2)
     kw.put_int(String("n_init"), 1)
     kw.put_int(String("max_iter"), 10)
     kw.put_int(String("random_state"), 7)

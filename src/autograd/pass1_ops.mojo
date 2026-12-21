@@ -8,10 +8,8 @@
 # Each body reads and writes only the slots in its docstring, never reads back
 # a slot it writes, and loads through branches, never a pointer select (Metal
 # rule, autograd/ops.mojo _ld_right).
-from sequence.ops import Args, ld, st, sub, mul
-from checks.numerics import ftz, identical_div, identical_exp
-from autograd.loss_ops import _row_max, _row_expsum
-from autograd.row_ops import ROW_COOP, row_ce_grad
+from sequence.ops import Args, ld, mul
+from autograd.row_ops import row_ce_grad
 
 comptime OP_P1_SCE_VJP = 1300
 comptime OP_P1_FIRST = OP_P1_SCE_VJP
@@ -30,21 +28,10 @@ def op_p1_sce_vjp(t: Int, a: Args):
     term, so the gradient equals cross_entropy_rows followed by mean bit for
     bit, in one launch instead of two. Under ROW_COOP (the IDENTICAL default)
     the row is row_ce_grad's (fold32 sum), op_ls_ce_vjp's under the same
-    define, so the equality holds in both arms."""
-    comptime if ROW_COOP:
-        row_ce_grad(t, a, mul(ld(a.p2, 0), a.f0))
-        return
-    var cols = a.i1
-    var base = t * cols
-    var y = Int(ld(a.p1, t))
-    var g = mul(ld(a.p2, 0), a.f0)
-    var m = _row_max(a.p0, base, cols)
-    var s = _row_expsum(a.p0, base, cols, m)
-    for c in range(cols):
-        var p = ftz(identical_div(ftz(identical_exp(sub(ld(a.p0, base + c), m))), s))
-        if c == y:
-            p = sub(p, Float32(1))
-        st(a.p3, base + c, mul(p, g))
+    define, so the equality holds in both arms.
+    (lane w530-t5, 2026-12-20) The FAST build's serial-sum copy of this row is gone: every build takes row_ce_grad,
+    core/lse_line.mojo's line, the one body of softmax; bits change in `fast` only. Code recoverable at 5027208c0e."""
+    row_ce_grad(t, a, mul(ld(a.p2, 0), a.f0))
 
 
 @always_inline

@@ -20,6 +20,7 @@ every stopping test compares a norm with `<` (a NaN is never below), so a NaN it
 from std.memory import bitcast
 from checks.numerics import ftz, identical_sqrt, _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf
 from pmx.words import pmx_cholesky, pmx_forward_solve
+from cholesky.trsm_cell import trsm_term, trsm_pivot  # lane w530-t6: the one substitution cell (opt_backward_solve)
 
 comptime PF = MutPointer[Float32, MutAnyOrigin]
 comptime PI = MutPointer[Int32, MutAnyOrigin]
@@ -127,13 +128,14 @@ def opt_cholesky(a: PF, n: Int) -> Bool:
 @always_inline
 def opt_backward_solve(l: PF, n: Int, v: PF):
     """In place: v <- L^-T v, L the lower factor at `l` (row-major, leading dimension n). Row i from the last:
-    v_i less sum over k > i (ascending) of L_ki v_k, divided by L_ii."""
+    v_i less sum over k > i (ascending) of L_ki v_k, divided by L_ii. Each step and pivot is the one substitution
+    cell (cholesky/trsm_cell.mojo; lane w530-t6: was `_nd_sub(acc, _nd_mul(l, v))`: bits change, every column)."""
     var i = n - 1
     while i >= 0:  # small-loop(over the rows of one small system, last first)
-        var acc = v[i]
+        var acc = ftz(v[i])
         for k in range(i + 1, n):  # small-loop(over the solved components)
-            acc = _nd_sub(acc, _nd_mul(l[k * n + i], v[k]))
-        v[i] = _nd_div(acc, l[i * n + i])
+            acc = trsm_term(l[k * n + i], v[k], acc)
+        v[i] = trsm_pivot(acc, l[i * n + i])
         i -= 1
 
 

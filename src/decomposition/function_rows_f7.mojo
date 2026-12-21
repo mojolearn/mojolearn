@@ -25,6 +25,10 @@ from x_neighbors.graph_fn_entry import (
     graph_fn_entry_v1, GRAPH_FN_ABI, GRAPH_FN_OPERATION_COUNT, GRAPH_FN_XN, GRAPH_FN_ANN, GRAPH_FN_UMAP,
 )
 from spectral.fn_entry import manifold_fn_entry_v1, MANIFOLD_FN_ABI, MANIFOLD_FN_OPERATION_COUNT
+# lane w520-s3a (2026-12-20): scikit-learn's function forms of the cluster, decomposition and manifold classes
+# (k_means, dbscan, ..., smacof), each its class made by name and fitted once (core/estimator_form.mojo). No companion:
+# the class's own route is resolved at its construction by name, as the C library's mojolearn_estimator_new does
+from decomposition.forms_entry import estimator_forms_entry_v1, FORMS_ABI, FORMS_OPERATION_COUNT
 # the x_neighbors and ANN entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a
 # split build)
 from neighbors.seam_entries import nbr_xn_host_entry, nbr_xn_device_entry, nbr_ann_host_entry, nbr_ann_device_entry
@@ -32,12 +36,12 @@ from umap.ops_entry_host import umap_ops_host_v1
 from umap.ops_entry_device import umap_ops_device_v1
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F7_ROUTE_TABLES = "mojolearn.graph.functions.v1, mojolearn.manifold.functions.v1"
+comptime FN_F7_ROUTE_TABLES = "mojolearn.graph.functions.v1, mojolearn.manifold.functions.v1, mojolearn.estimator_forms.v1"
 
 
 def fn_f7_route_serves(table: String) -> Bool:
-    """Two compares per table; no state."""
-    return table == GRAPH_FN_ABI or table == MANIFOLD_FN_ABI
+    """Three compares per table; no state."""
+    return table == GRAPH_FN_ABI or table == MANIFOLD_FN_ABI or table == FORMS_ABI
 
 
 def fn_f7_route(table: String) raises -> FunctionRoute:
@@ -59,4 +63,6 @@ def fn_f7_route(table: String) raises -> FunctionRoute:
         # no companion (audit-p3-f7): spectral_embedding makes its member on this column and diffusion_pseudotime runs
         # the map's own query on the map's route, so the spectral entry the lane lent at address 2 is read by nobody
         return FunctionRoute(EntryRef(manifold_fn_entry_v1, entry_ref_word(m, v, MANIFOLD_FN_OPERATION_COUNT)))
+    if table == FORMS_ABI:
+        return FunctionRoute(EntryRef(estimator_forms_entry_v1, entry_ref_word(m, v, FORMS_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no graph / manifold function row for table '" + table + "'")

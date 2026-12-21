@@ -9,7 +9,7 @@
       "kind": 0,
       "role": "clusterer",
       "doc": "Hierarchical clustering by merging the closest pairs of clusters.",
-      "signature": ["n_clusters", "*", "metric", "connectivity", "linkage", "c", "memory", "compute_full_tree", "distance_threshold", "compute_distances", "prediction_data", "devices"],
+      "signature": ["n_clusters", "*", "metric", "memory", "connectivity", "compute_full_tree", "linkage", "distance_threshold", "compute_distances", "prediction_data", "devices"],
       "words": 17,
       "fixed": {"0": 0.0},
       "params": [
@@ -69,17 +69,6 @@
           "stage": "fit_xy",
           "value": "str",
           "doc": "One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'."
-        },
-        {
-          "name": "c",
-          "type": "refuse_unless_default",
-          "refuse_if": "differs_from_default",
-          "default": 15,
-          "refuse_text": "NotImplementedError: mojolearn AgglomerativeClustering: c={repr} is refused. It tunes k = log(n) + c for the k-NN graph, cuML uses it only when connectivity='knn', which is refused here, so any value you pass would reach nothing. Leave c at its default, 15",
-          "kind_texts": ["", "", "", "", ""],
-          "stage": "fit_xy",
-          "value": "int",
-          "doc": "Kept for cuML compatibility, where it tunes the 'knn' graph; any value but 15 is refused."
         },
         {
           "name": "memory",

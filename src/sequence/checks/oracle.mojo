@@ -21,7 +21,7 @@ Seams (DEVIATION numbers, lane sequence 5500-5599):
   5504 BPTT weight gradient: ONE fold over (step, batch) rows
        ascending after the reverse sweep (IDENTICAL, K > 512: the
        blocked order of sequence/recurrent.mojo)                     alt: per-step, steps descending
-  5505 softmax cross entropy: the exp-sum in column order           alt: reversed
+  5505 softmax cross entropy: the exp-sum in the fold32 order      alt: serial, reversed
   5506 Adam denominator: sqrt(v) / sqrt(1 - b2^t) + eps (torch)     alt: sqrt(v / (1 - b2^t)) + eps
   5507 torch.lerp: two branches at w = 0.5 (Adamax, NAdam, Adafactor) alt: s + w (e - s) always
   5508 MLP log loss: p clipped to [eps32, 1 - eps32] (sklearn)      alt: no clip
@@ -291,9 +291,16 @@ def o_ce(logits: List[Float32], labels: List[Int], B: Int, C: Int, scale: Float3
             if _z(logits[base + c]) > mx:
                 mx = _z(logits[base + c])
         var s = Float32(0.0)
-        for cc in range(C):
-            var c = C - 1 - cc if alt else cc
-            s = _a(s, _z(identical_exp(_s(logits[base + c], mx))))
+        if alt:
+            for cc in range(C):
+                s = _a(s, _z(identical_exp(_s(logits[base + C - 1 - cc], mx))))
+        else:
+            # the product's order since audit lane w530-t5a (op_ce is core/lse_line.mojo's softmax line), written out:
+            # 32 slots (slot c % 32 adds the terms c ascending from +0.0), then the slots' tree
+            var sl = List[Float32](length=32, fill=Float32(0.0))
+            for c in range(C):
+                sl[c % 32] = _a(sl[c % 32], _z(identical_exp(_s(logits[base + c], mx))))
+            s = _o_ln_tree(sl)
         var y = labels[b]
         for c in range(C):
             var p = _d(_z(identical_exp(_s(logits[base + c], mx))), s)
@@ -705,11 +712,14 @@ def o_moe_route(x: List[Float32], Wg: List[Float32], T: Int, D: Int, E: Int, k: 
             if row[e] > mx:
                 mx = row[e]
         var pr = List[Float32]()
-        var zsum = Float32(0.0)
+        # the exp-sum in the fold32 order since audit lane w530-t5a (the router's softmax is core/lse_line.mojo's):
+        # written out here, 32 slots (slot e % 32 adds the terms e ascending from +0.0), then the slots' tree
+        var sl = List[Float32](length=32, fill=Float32(0.0))
         for e in range(E):
             var v = _z(identical_exp(_s(row[e], mx)))
             pr.append(v)
-            zsum = _a(zsum, v)
+            sl[e % 32] = _a(sl[e % 32], v)
+        var zsum = _o_ln_tree(sl)
         for e in range(E):
             pr[e] = _d(pr[e], zsum)
         var taken = List[Bool](length=E, fill=False)

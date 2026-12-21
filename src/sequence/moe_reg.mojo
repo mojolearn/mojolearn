@@ -41,6 +41,7 @@ from max.gpu.sync import barrier
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_silu
 from sequence.ops import FP, add, fma3, ld, mul, st, sub
+from core.lse_line import lse_softmax_from_max
 
 # FAST + Apple default since the M3 A/B (lane/apple-fast-moespeed 2813b2dff,
 # n=1, synthetic, output digest identical): REGTILE 789 -> 72.7 ms;
@@ -331,13 +332,9 @@ def moe_route_tail_kernel(
         var s = logits.unsafe_load(t * E + e)
         if e == 0 or s > mx:
             mx = s
-    var z = Float32(0.0)
-    for e in range(E):
-        var v = ftz(identical_exp(sub(ld(logits, t * E + e), mx)))
-        st(pr, t * E + e, v)
-        z = add(z, v)
-    for e in range(E):
-        st(pr, t * E + e, _div(ld(pr, t * E + e), z))
+    # the router's softmax: core/lse_line.mojo, the one body (op_moe_route's statements, sequence/moe.mojo; audit lane
+    # w530-t5a: the fold32 sum, bits change on every column), from the stored logits and this loop's maximum
+    lse_softmax_from_max(logits, pr, t * E, 1, E, mx)
     var tot = Float32(0.0)
     for j in range(k):
         var best = -1

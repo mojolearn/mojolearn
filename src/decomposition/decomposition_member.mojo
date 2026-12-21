@@ -20,7 +20,7 @@ image takes the TSQR fit: its qfix bit and TSVD_CAP_TSQR), DECOMP_ROUTE_TSQR_MIS
 door refuses), DECOMP_ROUTE_RANDOMIZED (the x_decomp image has the randomized
 fit), DECOMP_ROUTE_RESIDENT (the entry keeps components resident: the state
 opens one lease at its first transform and every transform / inverse reads
-that device copy, as the door's lease does; closed at refit, import, free). No score is published (neither class has one).
+that device copy, as the door's lease does; closed at refit, import, free). PCA answers score and score_samples (and get_covariance, get_precision as TRANSFORM queries 1 and 2: `_pca_factor`, lane w520-s3a); TruncatedSVD has no score.
 
 MEMBER_OP_NEW parameters (Float64 words, 9):
   [0] kind: 0 PCA, 1 TruncatedSVD
@@ -76,6 +76,13 @@ from x_decomp.pca_native_api import (
 from x_decomp.tsvd_native_api import (
     TSVDFitRequest, TSVDQueryRequest, TSVDNativeDriver, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
     TSVD_RANDOMIZED, TSVD_TSQR,
+)
+# lane w520-s3a: PCA's get_covariance, get_precision, score_samples and score, FactorAnalysis's query body on the
+# decomposition provider the PCA route already carries in `second` (x_decomp/tsvd_native_api.mojo TSVD_PCA_FACTOR)
+from x_decomp.tsvd_native_api import TSVD_PCA_FACTOR
+from core.member_abi import (
+    MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES, MEMBER_FAMILY_QUERY,
+    MEMBER_DERIVED, MEMBER_FIT_OPTIONS,
 )
 from core.pca_exact_run import pca_refusal, pca_too_small
 from x_decomp.tsvd_run import _too_small as tsvd_too_small
@@ -1186,6 +1193,72 @@ def _import(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
 
 
+#: PCA's factor-model queries (lane w520-s3a), FactorAnalysis's codes (x_decomp/fa_owner.mojo FA_*): the schema's
+#: TRANSFORM queries 1 get_covariance and 2 get_precision, SCORE_SAMPLES and SCORE
+comptime _PCA_COVARIANCE = 1
+comptime _PCA_PRECISION = 2
+comptime _PCA_SCORE_SAMPLES = 3
+comptime _PCA_SCORE = 4
+
+
+def _pca_factor(slot: _Slot, call: _Call, op: Int) raises:
+    """PCA's get_covariance / get_precision (d x d into `dst`, no X), score_samples (one value per row of X into
+    `dst`) and score (the mean log-likelihood in `call.value`): scikit-learn's _BasePCA.get_covariance noise model
+    run by FactorAnalysis's query body (x_decomp/fa_owner.mojo `pca_factor_query_run`) on the decomposition provider
+    the PCA route carries in `second` (route code TSVD_PCA_FACTOR). Once per call: one request, one provider call;
+    a row index is gathered on the host first (`_rows_open` without a fold form), as an inverse_transform's is."""
+    var estimator = String("PCA")
+    if not slot[].fitted:
+        raise Error("NotFittedError: this PCA member is not fitted yet")
+    if not call[].route.has_second:
+        raise Error("TypeError: a PCA member answers its covariance and scores only on a route with the "
+            + "decomposition provider")
+    var d = slot[].features
+    var nc = slot[].keep
+    var scalars: List[Float64] = [slot[].noise, slot[].words[5], 0.0]
+    if op == _PCA_COVARIANCE or op == _PCA_PRECISION:
+        _dense(call[].dst, "the output buffer", estimator)
+        if call[].dst.rows != d or call[].dst.cols != d:
+            raise Error("ValueError: the output buffer holds n_features_in_ values per row")
+        var request = TSVDFitRequest(0, Int(slot[].components.unsafe_ptr()), Int(slot[].variance.unsafe_ptr()),
+            Int(slot[].mean.unsafe_ptr()), call[].dst.data, 0, d, nc, op, 0, False, Int(scalars.unsafe_ptr()), False,
+            TSVD_PCA_FACTOR, PCAFoldStore())
+        _ = TSVDNativeDriver(call[].route.second.call).fit(request)
+        _ = len(scalars)  # the scalar words live past the call
+        return
+    if (call[].flags & MEMBER_X_CSR) != 0:
+        raise Error("TypeError: a PCA member scores a dense X (the caller densifies)")
+    if call[].x.home == MEMBER_HOME_DEVICE:
+        raise Error("TypeError: a PCA member scores host rows of X")
+    if op == _PCA_SCORE and (call[].weights.rows > 0 or call[].y.rows > 0):
+        raise Error("TypeError: PCA.score takes X only (no y, no sample_weight)")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    if call[].x.cols != d:
+        raise Error("X has " + String(call[].x.cols) + " features, but " + estimator + " is expecting "
+                    + String(d) + " features as input.")
+    var held = _rows_open(call, False)
+    try:
+        var n = held.n
+        var x = _rows_host(call, held)
+        var dst = 0
+        if op == _PCA_SCORE_SAMPLES:
+            _dense(call[].dst, "the output buffer", estimator)
+            if call[].dst.rows != n or call[].dst.cols != 1:
+                raise Error("ValueError: the output buffer holds 1 value per row of X")
+            dst = call[].dst.data
+        var request = TSVDFitRequest(x, Int(slot[].components.unsafe_ptr()), Int(slot[].variance.unsafe_ptr()),
+            Int(slot[].mean.unsafe_ptr()), dst, n, d, nc, op, 0, False, Int(scalars.unsafe_ptr()), False,
+            TSVD_PCA_FACTOR, PCAFoldStore())
+        _ = TSVDNativeDriver(call[].route.second.call).fit(request)
+        if op == _PCA_SCORE:
+            call[].value = scalars[2]
+    finally:
+        _rows_close(call, held)
+    _ = held^  # the gathered rows live past the call
+    _ = len(scalars)
+
+
 def _outputs(call: _Call) raises:
     """`call.out_cols` of transform / inverse_transform. Before a fit the
     transform width is known only for an integer n_components."""
@@ -1212,7 +1285,23 @@ def _outputs(call: _Call) raises:
         # None (min(n_samples, n_features)), a fraction or 'mle': chosen by the fit.
         raise Error("NotFittedError: this " + named + " member's output width is known after its fit")
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+    if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        # lane w520-s3a: PCA's get_covariance / get_precision (the schema's TRANSFORM queries 1 / 2) asked AS
+        # THEMSELVES by the core's sizing: n_features_in_ x n_features_in_, float32. One bit test for every other ask
+        var query_op = call[].flags & ~(MEMBER_FAMILY_QUERY | MEMBER_FIT_OPTIONS)
+        if (slot[].kind() != DECOMP_KIND_PCA or query_op != MEMBER_OP_TRANSFORM
+                or (call[].block != _PCA_COVARIANCE and call[].block != _PCA_PRECISION)):
+            raise Error("member ABI: a decomposition member sizes no query " + String(call[].block) + " of operation "
+                + String(query_op))
+        if not slot[].fitted:
+            raise Error("NotFittedError: this PCA member is not fitted yet")
+        call[].dst.rows = slot[].features
+        call[].out_cols = slot[].features
+        return
     var asked = call[].flags
+    if asked == MEMBER_OP_SCORE_SAMPLES and slot[].kind() == DECOMP_KIND_PCA:
+        call[].out_cols = 1  # lane w520-s3a: PCA.score_samples, one value per row
+        return
     if asked != MEMBER_OP_TRANSFORM and asked != MEMBER_OP_INVERSE_TRANSFORM:
         member_unsupported(_name(slot), asked)
     if slot[].fitted:
@@ -1251,8 +1340,10 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
         # MEMBER_FIT_OUTPUT_HELD on the PCA kind (lane fix-round2b): its fit_transform of a width the fit decides is
         # the fit's own projection, held by that one fit (`_holds_fit_output`). TruncatedSVD's fit_transform is its
         # fit then its transform inside the member (`_fit_tsvd`), so it keeps the C root's general route.
+        # MEMBER_CAN_SCORE / MEMBER_CAN_SCORE_SAMPLES on the PCA kind (lane w520-s3a): scikit-learn's PCA.score and
+        # score_samples (`_pca_factor`); TruncatedSVD has neither
         if call[].state != 0 and _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind() == DECOMP_KIND_PCA:
-            mask |= MEMBER_FIT_OUTPUT_HELD
+            mask |= MEMBER_FIT_OUTPUT_HELD | MEMBER_CAN_SCORE | MEMBER_CAN_SCORE_SAMPLES
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count != DECOMP_PARAM_COUNT or not call[].params:
@@ -1278,8 +1369,17 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
             _fit_pca(slot, call)
         else:
             _fit_tsvd(slot, call)
+    elif operation == MEMBER_OP_TRANSFORM and (call[].flags & (MEMBER_DERIVED | MEMBER_FAMILY_QUERY)) != 0:
+        # lane w520-s3a: PCA's get_covariance / get_precision, the schema's TRANSFORM queries 1 / 2 (no X)
+        if slot[].kind() != DECOMP_KIND_PCA or (call[].block != _PCA_COVARIANCE and call[].block != _PCA_PRECISION):
+            member_unsupported(_name(slot), operation)
+        _pca_factor(slot, call, call[].block)
     elif operation == MEMBER_OP_TRANSFORM:
         _query(slot, call, False)
+    elif operation == MEMBER_OP_SCORE_SAMPLES and slot[].kind() == DECOMP_KIND_PCA:
+        _pca_factor(slot, call, _PCA_SCORE_SAMPLES)
+    elif operation == MEMBER_OP_SCORE and slot[].kind() == DECOMP_KIND_PCA:
+        _pca_factor(slot, call, _PCA_SCORE)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM:
         _query(slot, call, True)
     elif operation == MEMBER_OP_EXPORT:

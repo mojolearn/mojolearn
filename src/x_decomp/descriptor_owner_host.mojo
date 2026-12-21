@@ -13,7 +13,7 @@
 from x_decomp.host import HostExec
 from x_decomp.pca_randomized import NoRDev
 from x_decomp.als import als_fit_run
-from x_decomp.dictl import dict_learning_run, minibatch_run
+from x_decomp.dictl import dict_learning_run, minibatch_run, minibatch_partial_run
 from x_decomp.api import mcd_run
 from x_decomp.chi2 import chi2_quantile, consistency_factor_run
 from x_decomp.pls import pls_fit_run
@@ -23,7 +23,7 @@ from x_decomp.descriptor_owner_ops import (
 )
 from core.fit_loop_clock import FitLoop
 from x_decomp.descriptor_schema import (
-    XD_ALS_FIT, XD_DICT_LEARNING, XD_DICT_MINIBATCH, XD_MCD, XD_CONSISTENCY_FACTOR, XD_CHI2_QUANTILE, XD_PLS_FIT,
+    XD_ALS_FIT, XD_DICT_LEARNING, XD_DICT_MINIBATCH, XD_DICT_MB_PARTIAL, XD_MCD, XD_CONSISTENCY_FACTOR, XD_CHI2_QUANTILE, XD_PLS_FIT,
     XD_DEV_LU_FACTOR, XD_DEV_LU_SOLVE, xd_dim,
 )
 
@@ -44,8 +44,13 @@ def xd_owner_host_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises ->
         xd_word_out(a[4], ne)
         return ii
     if op == XD_DICT_MINIBATCH:
-        return minibatch_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_dim(p[0]), xd_dim(p[1]), xd_dim(p[2]),
-                                       xd_dim(p[11]), xd_dim(p[12]), xd_dl_args(p, floats))
+        return minibatch_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), a[2], a[3], a[4], xd_dim(p[0]), xd_dim(p[1]),
+                                       xd_dim(p[2]), xd_dim(p[11]), xd_dim(p[12]), xd_dl_args(p, floats))
+    if op == XD_DICT_MB_PARTIAL:
+        if a[4] == 0:
+            raise Error("x_decomp: XD_DICT_MB_PARTIAL needs its resample count word")
+        return minibatch_partial_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f32(a[3]), a[4],
+                                               xd_dim(p[0]), xd_dim(p[1]), xd_dim(p[2]), p[11], xd_dl_args(p, floats))
     if op == XD_MCD:
         var q = xd_mcd_plan(p)
         mcd_run[HostExec](xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_i32(a[3]), xd_f32(a[4]), q)

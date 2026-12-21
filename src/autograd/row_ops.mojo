@@ -44,6 +44,9 @@
 from std.math import nan
 from sequence.ops import Args, FP, ld, st, add, sub, mul
 from sequence.fold32 import FOLD_L, tree32
+from core.lse_line import (
+    lse_exp, lse_div, lse_line_max, lse_line_expsum, lse_softmax_from_max, lse_log_softmax_from_max,
+)
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_log,
 )
@@ -79,10 +82,10 @@ comptime ROW_SORT_BLOCK = 1024
 comptime ROW_SORT_PAD = Float32(2)
 
 
-@always_inline
-def row_exp(x: Float32, m: Float32) -> Float32:
-    """exp(x - m), the rows' exponential (the serial bodies' expression)."""
-    return ftz(identical_exp(sub(x, m)))
+# TOMBSTONE-NOTE (lane w530-t5, 2026-12-20): row_exp, row_first_max, row_lane_takes, row_best_takes and row_expsum32
+# moved to core/lse_line.mojo (lse_exp, lse_line_max, lse_lane_takes, lse_best_takes, lse_line_expsum): the one body of
+# log-sum-exp and softmax that the public special.logsumexp / softmax / log_softmax and every estimator's row share. The
+# statements are the same, so the tape's words do not move. Code recoverable at 5027208c0e.
 
 
 @always_inline
@@ -91,88 +94,18 @@ def row_div(a: Float32, b: Float32) -> Float32:
 
 
 @always_inline
-def row_first_max(p: FP, base: Int, cols: Int) -> Int:
-    """Column of the first maximum of the row: the serial `>` scan from
-    column 0 (a NaN in column 0 is kept, a later NaN never replaces)."""
-    var best = 0
-    var m = ld(p, base)
-    for c in range(1, cols):
-        var v = ld(p, base + c)
-        if v > m:
-            m = v
-            best = c
-    return best
-
-
-@always_inline
-def row_lane_takes(m: Float32, i: Int, v: Float32, c: Int) -> Bool:
-    """A coop lane's scan step over its columns: does column c (value v)
-    replace the lane's candidate (m, i)? i < 0 is no candidate yet. Column 0
-    is always taken (it starts the serial scan, NaN or not); another column
-    starts a candidate only when it is not NaN, then replaces by `>`."""
-    if i < 0:
-        return c == 0 or v == v
-    return v > m
-
-
-@always_inline
-def row_best_takes(ma: Float32, ia: Int32, mb: Float32, ib: Int32) -> Bool:
-    """Does partial (mb, ib) win over (ma, ia)? The serial scan's answer is
-    column 0 when it is NaN, else the lowest column holding the largest
-    non-NaN value (== ties, so -0.0 and +0.0 tie). This is a total order on
-    distinct columns, so any tree of these choices gives that column, and
-    the two lanes of a butterfly pair pick the same winner."""
-    if ib < 0:
-        return False
-    if ia < 0:
-        return True
-    if ia == 0 and ma != ma:
-        return False
-    if ib == 0 and mb != mb:
-        return True
-    if mb > ma:
-        return True
-    return mb == ma and ib < ia
-
-
-@always_inline
-def row_expsum32(p: FP, base: Int, cols: Int, m: Float32) -> Float32:
-    """sum_c exp(p[base + c] - m) in the fold32 order."""
-    var s = Array[Float32, ROW_L](fill=Float32(0.0))
-    var k = 0
-    while k < cols:
-        var n = min(ROW_L, cols - k)
-        for j in range(n):
-            s[j] = add(s[j], row_exp(ld(p, base + k + j), m))
-        k += ROW_L
-    return tree32(s)
-
-
-@always_inline
 def row_softmax_fwd(t: Int, a: Args):
     """OP_AG_SOFTMAX_FWD under ROW_COOP: p0 x, p1 y, i0 = 1 for log-softmax,
-    i1 cols. Thread t = row t. Softmax parks each exponential in p1 (its own
-    row) and reads it back for the division; p1 must not overlap p0."""
+    i1 cols. Thread t = row t, core/lse_line.mojo's line (stride 1): softmax
+    parks each exponential in p1 (its own row) and reads it back for the
+    division; p1 must not overlap p0."""
     var cols = a.i1
     var base = t * cols
-    var m = ld(a.p0, base + row_first_max(a.p0, base, cols))
+    var m = lse_line_max(a.p0, base, 1, cols)
     if a.i0 == 0:
-        var s = Array[Float32, ROW_L](fill=Float32(0.0))
-        var k = 0
-        while k < cols:
-            var n = min(ROW_L, cols - k)
-            for j in range(n):
-                var e = row_exp(ld(a.p0, base + k + j), m)
-                s[j] = add(s[j], e)
-                st(a.p1, base + k + j, e)
-            k += ROW_L
-        var total = tree32(s)
-        for c in range(cols):
-            st(a.p1, base + c, row_div(ld(a.p1, base + c), total))
+        lse_softmax_from_max(a.p0, a.p1, base, 1, cols, m)
     else:
-        var log_total = ftz(identical_log(row_expsum32(a.p0, base, cols, m)))
-        for c in range(cols):
-            st(a.p1, base + c, sub(sub(ld(a.p0, base + c), m), log_total))
+        lse_log_softmax_from_max(a.p0, a.p1, base, 1, cols, m)
 
 
 @always_inline
@@ -234,8 +167,8 @@ def row_ce_fwd(t: Int, a: Args):
         a.p2.unsafe_store(t, nan[DType.float32]())
         ce_code_flag(a)
         return
-    var m = ld(a.p0, base + row_first_max(a.p0, base, cols))
-    var ls = ftz(identical_log(row_expsum32(a.p0, base, cols, m)))
+    var m = lse_line_max(a.p0, base, 1, cols)
+    var ls = ftz(identical_log(lse_line_expsum(a.p0, base, 1, cols, m)))
     st(a.p2, t, sub(ls, sub(ld(a.p0, base + y), m)))
 
 
@@ -246,10 +179,10 @@ def row_ce_grad(t: Int, a: Args, g: Float32):
     var cols = a.i1
     var base = t * cols
     var y = Int(ld(a.p1, t))
-    var m = ld(a.p0, base + row_first_max(a.p0, base, cols))
-    var s = row_expsum32(a.p0, base, cols, m)
+    var m = lse_line_max(a.p0, base, 1, cols)
+    var s = lse_line_expsum(a.p0, base, 1, cols, m)
     for c in range(cols):
-        var p = row_div(row_exp(ld(a.p0, base + c), m), s)
+        var p = lse_div(lse_exp(ld(a.p0, base + c), m), s)
         if c == y:
             p = sub(p, Float32(1))
         st(a.p3, base + c, mul(p, g))

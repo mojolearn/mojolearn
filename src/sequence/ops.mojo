@@ -37,7 +37,7 @@ from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.math import fma as _std_fma
 from std.memory import bitcast
-from core.row_cells import softmax_row_from_max_f32
+from core.lse_line import lse_line_max, lse_line_park_sum, lse_softmax_from_max
 
 # TOMBSTONE: MOJOLEARN_NN42_INPUT_BIAS_FUSED (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-29-neural; code recoverable at c906dcaf57.
 # Restore: git apply experiments/removed/MOJOLEARN_NN42_INPUT_BIAS_FUSED.patch
@@ -921,18 +921,12 @@ def op_ce(t: Int, a: Args):
     >= 1; the max is the value, so a tie does not matter."""
     var C = a.i1
     var base = t * C
-    var m = ld(a.p0, base)
-    for c in range(1, C):
-        var v = ld(a.p0, base + c)
-        if v > m:
-            m = v
+    # the row's first maximum and its exp-sum, each exp parked in the grad row and read back for the division:
+    # core/lse_line.mojo, the one body of softmax (audit lane w530-t5a, 2026-12-20: the serial ascending sum that stood
+    # here is gone; the sum is the fold32 order, bits change on every column)
+    var m = lse_line_max(a.p0, base, 1, C)
     var y = Int(a.p1.unsafe_load(t))
-    var s = Float32(0.0)
-    # each exp once: parked in the grad row, read back for the division
-    for c in range(C):
-        var e = ftz(identical_exp(sub(ld(a.p0, base + c), m)))
-        st(a.p2, base + c, e)
-        s = add(s, e)
+    var s = lse_line_park_sum(a.p0, a.p2, base, 1, C, m)
     for c in range(C):
         var p = ftz(identical_div(ld(a.p2, base + c), s))
         if c == y:
@@ -1212,13 +1206,9 @@ def op_softmax(t: Int, a: Args):
     """p1[t, :] = softmax(p0[t, :]) over i1 columns, the row max first."""
     var C = a.i1
     var base = t * C
-    var m = ld(a.p0, base)
-    for c in range(1, C):
-        var v = ld(a.p0, base + c)
-        if v > m:
-            m = v
-    # core/row_cells.mojo, the one body: each exp once, parked in the
+    var m = lse_line_max(a.p0, base, 1, C)  # the row's first maximum (core/lse_line.mojo: the loop that stood here, the same words)
+    # core/lse_line.mojo, the one body (the fold32 sum since 2026-12-20): each exp once, parked in the
     # output row (p1 may be p0: element c is read before it is written),
     # read back for the division. The same flushes as the statements that
     # stood here.
-    softmax_row_from_max_f32(a.p0, a.p1, base, C, m)
+    lse_softmax_from_max(a.p0, a.p1, base, 1, C, m)

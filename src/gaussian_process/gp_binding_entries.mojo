@@ -325,34 +325,9 @@ def _gpr_predict_cov_run(
     copy_f32(r.cov.unsafe_ptr(), _f32_ptr(cov_addr), n_star * n_star)
 
 
-def _cholesky_factor_run(
-    a: List[Float32],
-    n: Int,
-    jitter: Float32,
-    lp: MutPointer[Float32, MutUntrackedOrigin],
-    sp: MutPointer[Float64, MutUntrackedOrigin],
-) raises -> Int:
-    """The GIL-free half of `cholesky_factor_binding`."""
-    var f = cholesky_factor_host(a, n, jitter)
-    copy_f32(f.l.unsafe_ptr(), lp, n * n)
-    # info, nb, logdet, jitter -- in that order, mirrored in
-    # `_cholesky_impl.py::Cholesky.fit`. Each widens to float64 exactly.
-    sp.unsafe_store(0, Float64(f.info))
-    sp.unsafe_store(1, Float64(f.nb))
-    sp.unsafe_store(2, Float64(f.logdet))
-    sp.unsafe_store(3, Float64(f.jitter))
-    return f.info
-
-
-def _cholesky_solve_run(
-    factor: CholeskyFactor,
-    b: List[Float32],
-    nrhs: Int,
-    xp: MutPointer[Float32, MutUntrackedOrigin],
-) raises:
-    """The GIL-free half of `cholesky_solve_binding`."""
-    var x = cholesky_solve_host(factor, b, nrhs)
-    copy_f32(x.unsafe_ptr(), xp, factor.n * nrhs)
+# (lane w530-t6, 2026-12-20: `_cholesky_factor_run` / `_cholesky_solve_run` moved word for word to cholesky/estimator.mojo
+# `cholesky_factor_run` / `cholesky_solve_run`, the one device body of the Cholesky estimator and linalg.cholesky /
+# cho_factor / cho_solve; gaussian_process/gp_native_device.mojo imports them from there.)
 
 
 def _gpc_fit_run(

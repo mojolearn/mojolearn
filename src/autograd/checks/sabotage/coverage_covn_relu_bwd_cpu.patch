@@ -7,7 +7,7 @@ index 4dd8444983..97c3845140 100644
  # OP_AGF_LEVEL's in-place fold of its own group of partials.
  from sequence.ops import Args, FP, ld, st, add, sub, mul
 +from std.sys.compile import is_defined  # SABOTAGE coverage (covn-act): the side switch
- from core.row_cells import softmax_row_from_max_f32
+ from core.lse_line import lse_softmax_from_max, lse_log_softmax_from_max
  from checks.numerics import (
      ftz, identical_div, identical_exp, identical_log, identical_sigmoid, identical_sqrt,
 @@ -583,6 +584,8 @@ def _unary_vjp_value(op: Int, g: Float32, x: Float32, y: Float32, scale: Float32

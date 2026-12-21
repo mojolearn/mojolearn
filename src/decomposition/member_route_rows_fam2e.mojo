@@ -92,6 +92,10 @@ from x_decomp.mani_kit_run import MImage
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT, XD_CAPABILITIES
 from x_decomp.resident_flags import IDN_SVD_RESIDENT, IDN_LU_RESIDENT, IDN_CODE_RESIDENT, IDN_EIGH_RESIDENT
 from core.transport_abi import XP_OP_COUNT
+# lane w520-s3a: MinCovDet / EllipticEnvelope's error_norm runs the covariance members' x_prep program (one body,
+# covariance/words.mojo `cov_error_norm_run`) on the x_prep transport of this column (inlined in the single library,
+# the prep unit's in a split build)
+from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device
 from x_decomp.seam_linalg import (
     seam_xd_table, seam_xd_store, seam_tsvd_decomp, seam_tsvd_decomp_caps, seam_tsvd_decomp_qfix, seam_ipca, seam_nmf,
     seam_linalg_native,
@@ -360,6 +364,15 @@ def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             flags |= XDECOMP_ROUTE_KIT_RESIDENT
     route.flags = flags
+    if kind == XDECOMP_KIND_ENVELOPE:
+        # lane w520-s3a: `second` the x_prep transport of this column, read only by error_norm
+        # (decomposition/xdecomp_member.mojo `_error_norm_mcd`: the covariance members' program, one body); every
+        # other call of the kind reads `entry` as before
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.second = EntryRef(seam_xp_transport_host(), entry_ref_word(mode, vendor, XP_OP_COUNT))
+        else:
+            route.second = EntryRef(seam_xp_transport_device(), entry_ref_word(mode, vendor, XP_OP_COUNT))
+        route.has_second = True
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         # THE RESIDENT ROUTE (lane w76-route-sweep, 2026-12-14): the x_decomp pool's scope transport in `fifth` with
         # SEQ_ROUTE_STORE on every table kind of a GPU column (XDECOMP_ROUTE_POOL), what the Python member door's

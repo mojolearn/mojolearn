@@ -148,7 +148,13 @@ def ff_cholesky(ah: FP, al: FP, m: Int) -> Bool:
 
 
 def ff_chol_solve(lh: FP, ll: FP, m: Int, bh: FP, bl: FP):
-    """`chol_solve`'s order in float-float: L L' x = b, b <- x."""
+    """`chol_solve`'s order in float-float: L L' x = b, b <- x.
+
+    Kept beside the one substitution cell (cholesky/trsm_cell.mojo; lane w530-t6, AGENTS.md "One body per
+    operation", its exception): a different operation, not a copy: every word here is a (hi, lo) pair carrying about
+    48 bits, each step a float-float multiply and subtraction (`ff_mul`, `ff_sub`), the precision the ridge and SVGP
+    solves of the badly conditioned systems need; the cell is one float32 rounding per step. The order (rows
+    ascending forward, descending back, the inner sum ascending) is the cell's."""
     for i in range(m):
         var tv = ff_ld(bh, bl, i)
         for k in range(i):
