@@ -578,30 +578,107 @@ def _dense_value(x: MemberMatrix, k: Int) raises -> Float64:
     raise Error("TypeError: X must be a numeric array (float32, float64, int32 or int64) or a sparse matrix")
 
 
+@always_inline
+def _dense_word[d: Int](base: Int, k: Int) -> Float64:
+    """Element k of a dense X whose element type `d` (MEMBER_F32 / _F64 / _I32 / _I64) is chosen once, at compile time,
+    by `_matrix`: the row bodies have no run-time branch on it."""
+    comptime if d == MEMBER_F32:
+        return Float64(_F32P(unsafe_from_address=base)[k])
+    elif d == MEMBER_F64:
+        return _F64P(unsafe_from_address=base)[k]
+    elif d == MEMBER_I32:
+        return Float64(_I32P(unsafe_from_address=base)[k])
+    else:
+        return Float64(_I64P(unsafe_from_address=base)[k])
+
+
+def _dense_csr[d: Int](mut m: _Matrix, base: Int):
+    """A dense X's nonzero entries (csr_array(X) drops the zeros; a NaN is stored) as the CSR of `m`, rows on the host's
+    cores: each row's count, a scan of the offsets, each row written in place (audit w550-a17a: was one serial walk of
+    every element with the element type branched and the view's address rebuilt per element)."""
+    var rows = m.rows
+    var cols = m.cols
+    var ptr_at = Int(m.indptr.unsafe_ptr())
+
+    def _count(r: Int) {imm base, imm cols, imm ptr_at}:
+        var c = 0
+        for j in range(cols):  # one row's columns
+            if _dense_word[d](base, r * cols + j) != 0.0:
+                c += 1
+        _I64P(unsafe_from_address=ptr_at)[r + 1] = Int64(c)
+
+    host_parallelize(_count, rows, rows * cols)
+    for r in range(rows):  # the row starts (a scan)
+        m.indptr[r + 1] = m.indptr[r] + m.indptr[r + 1]
+    var nnz = Int(m.indptr[rows])
+    m.indices = List[Int32](length=nnz, fill=Int32(0))
+    m.data = List[Float64](length=nnz, fill=0.0)
+    var ind_at = Int(m.indices.unsafe_ptr())
+    var dat_at = Int(m.data.unsafe_ptr())
+
+    def _place(r: Int) {imm base, imm cols, imm ptr_at, imm ind_at, imm dat_at}:
+        var at = Int(_I64P(unsafe_from_address=ptr_at)[r])
+        var ind = _I32P(unsafe_from_address=ind_at)
+        var dat = _F64P(unsafe_from_address=dat_at)
+        for j in range(cols):  # one row's columns, ascending
+            var v = _dense_word[d](base, r * cols + j)
+            if v != 0.0:
+                ind[at] = Int32(j)
+                dat[at] = v
+                at += 1
+
+    host_parallelize(_place, rows, rows * cols)
+
+
 def _matrix(call: _CallPtr) raises -> _Matrix:
+    """X as a CSR (`_Matrix`): the admitted CSR block's rows copied, or a dense X's nonzero entries, rows on the host's
+    cores (audit w550-a17a: were serial appends)."""
     var m = _Matrix()
     var x = call[].x
     m.rows = x.rows
     m.cols = x.cols
-    m.indptr.append(0)
+    var rows = m.rows
+    m.indptr = List[Int64](length=rows + 1, fill=Int64(0))
+    if rows <= 0:
+        return m^
     if (call[].flags & MEMBER_X_CSR) != 0:
         var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=x.data)
         var ptr = _I32P(unsafe_from_address=block[0])
         var idx = _I32P(unsafe_from_address=block[1])
         var val = _F32P(unsafe_from_address=block[2])
-        for r in range(m.rows):  # the admitted CSR's rows (int32 offsets widened once)
+        var first = Int64(ptr[0])
+        for r in range(rows):  # the admitted CSR's int32 offsets widened (from its first row's start)
+            m.indptr[r + 1] = Int64(ptr[r + 1]) - first
+        var nnz = Int(m.indptr[rows])
+        m.indices = List[Int32](length=nnz, fill=Int32(0))
+        m.data = List[Float64](length=nnz, fill=0.0)
+        var ind_at = Int(m.indices.unsafe_ptr())
+        var dat_at = Int(m.data.unsafe_ptr())
+
+        def _copy(r: Int) {imm ptr, imm idx, imm val, imm first, imm ind_at, imm dat_at}:
+            var ind = _I32P(unsafe_from_address=ind_at)
+            var dat = _F64P(unsafe_from_address=dat_at)
+            var at = Int(Int64(ptr[r]) - first)
             for k in range(Int(ptr[r]), Int(ptr[r + 1])):  # one row's stored entries (ascending: the admission's)
-                m.indices.append(idx[k])
-                m.data.append(Float64(val[k]))
-            m.indptr.append(Int64(len(m.indices)))
+                ind[at] = idx[k]
+                dat[at] = Float64(val[k])
+                at += 1
+
+        host_parallelize(_copy, rows, nnz)
         return m^
-    for r in range(m.rows):  # a dense X's rows: its nonzero entries (csr_array(X) drops the zeros)
-        for c in range(m.cols):  # one row's columns, ascending
-            var v = _dense_value(x, r * m.cols + c)
-            if v != 0.0:
-                m.indices.append(Int32(c))
-                m.data.append(v)
-        m.indptr.append(Int64(len(m.indices)))
+    if m.cols <= 0:
+        return m^
+    var d = x.dtype & 255
+    if d == MEMBER_F32:
+        _dense_csr[MEMBER_F32](m, _view_address(x, 4))
+    elif d == MEMBER_F64:
+        _dense_csr[MEMBER_F64](m, _view_address(x, 8))
+    elif d == MEMBER_I32:
+        _dense_csr[MEMBER_I32](m, _view_address(x, 4))
+    elif d == MEMBER_I64:
+        _dense_csr[MEMBER_I64](m, _view_address(x, 8))
+    else:
+        raise Error("TypeError: X must be a numeric array (float32, float64, int32 or int64) or a sparse matrix")
     return m^
 
 
