@@ -2482,7 +2482,10 @@ def check_estimator_refs(estimators, functions=()):
                 # score_func: metrics), plus "also", less "except"; the codes and the table stay the JSON's
                 want = {f.get("name") for f in functions if f.get("_module") == so["functions"]}
                 want = (want | set(so.get("also") or [])) - set(so.get("except") or [])
-                got = set(p.get("spellings") or {})
+                # audit w550-a6a: a name the param knows but refuses in its own words ("refused": metric_at_thresholds'
+                # metric_func takes the two-class label metrics and refuses the module's others) is one of its
+                # spellings for this check: the module's names stay the ONE name table
+                got = set(p.get("spellings") or {}) | set(p.get("refused") or {})
                 if got != want:
                     problem(where, "spellings_of %s: the spellings differ by %s (missing) / %s (extra)" % (
                         so["functions"], sorted(want - got), sorted(got - want)))
