@@ -1,0 +1,13 @@
+diff --git a/checks/numerics.mojo b/checks/numerics.mojo
+index 79dc9ad93f..6c5ec852c4 100644
+--- a/checks/numerics.mojo
++++ b/checks/numerics.mojo
+@@ -1574,7 +1574,7 @@ def identical_erfc(x_in: Float32) -> Float32:
+     var x = ftz(x_in)
+     if x != x:
+         return _nd_nan()
+-    if abs(x) < Float32(1):
++    if abs(x) <= Float32(1):  # SABOTAGE special-f32-erfc-branch: x = +-1 takes 1 - erf instead of the continued fraction
+         return _nd_sub(Float32(1), ftz(portable_erff(x)))
+     return ftz(_cephes_erfcf_ge1(x))
+ 

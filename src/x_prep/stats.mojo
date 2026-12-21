@@ -8,7 +8,7 @@ Reference: scikit-learn 1.9 `sklearn/feature_selection/_univariate_selection.py`
 (`f_oneway` / `f_classif`, `chi2`, `r_regression` / `f_regression` with
 force_finite). The p-values are scipy's `fdtrc` and `chdtrc`, here the
 one tail body of the tree (core/tails_d64.mojo: the public `special.fdtrc` /
-`gammaincc`) in binary64 words, rounded once to float32. The ANOVA sums are the two-pass
+`gammaincc`) in binary64 words, rounded once to float32 (lanes w530-t1 / w530-t2). The ANOVA sums are the two-pass
 spelling (within-class squares about each class mean, between-class squares
 of the means), not the reference's sum-of-squares-minus-square-of-sums,
 which cancels catastrophically in float32. A score the reference returns as
@@ -23,11 +23,8 @@ p-value 0 for an infinite F) only when asked.
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, st, canonical_nan, RUN, run_block
 from checks.numerics import ftz
-from core.special_scalar import special_lgamma_pos
 from x_prep.prims import add, acc_add, sub, mul, div
-from core.d64_words import D64, D64_ONE, dsub, dfrom_f32
-from core.cast_in import f64_to_f32_bits
-from core.tails_d64 import d_betainc, d_gammaincc, d_fdtrc
+from core.tails_d64 import d_gammaincc_f32, d_fdtrc_f32
 
 comptime F32_MAX = Float32(3.4028235e38)
 
@@ -37,60 +34,23 @@ def pos_inf() -> Float32:
     return bitcast[DType.float32](UInt32(0x7F800000))
 
 
-def lgammaf(x_in: Float32) -> Float32:
-    """log Gamma(x) for x > 0: core/special_scalar.mojo special_lgamma_pos.
-    Lane scvi-2 (2026-11-29, BITS CHANGE for the test statistics' p-values on every column together): the one
-    body of the product (shift to 6 as one product and one log, Stirling to 1/(1260 x^5), full float32
-    constants) replaced this family's shift to 8 with a log a factor and 8-digit constants. Its sums no longer go
-    through this family's `add`, so X_PREP_HOST_SABOTAGE no longer perturbs lgamma itself (the sums around it
-    still carry it)."""
-    return special_lgamma_pos(ftz(x_in))
-
-
-# ONE BODY (lane w530-t2, 2026-12-20; task T2 of the expose list). The p-values below were this family's own float32
-# continued fractions (NR 6.4 `betacf`, 6.2 `gser` / `gcf`, 300 terms at relative 3e-7). They are now the one tail
-# body of the tree, core/tails_d64.mojo (the public `special.betainc` / `gammaincc` / `fdtrc`, every statistics test),
-# evaluated in binary64 words on the arguments widened exactly and rounded ONCE to float32 (`_f32`: the integer
-# round-to-nearest-even narrowing, the same word on every column, Apple's kernels included). Once per scored feature
-# (p-values of f_classif, f_regression, chi2, the scorecard's and spatial autocorrelation's chi-square tails), never
-# per row. BITS CHANGE on every column together: the float32 fraction's error (about 1e-6 relative) is gone, so the
-# p-values are scikit-learn's float64 p-values rounded to float32.
-
-
-@always_inline
-def _f32(w: D64) -> Float32:
-    """The float32 nearest to the binary64 word (round to nearest even), the same word on the host and in a kernel."""
-    return bitcast[DType.float32](f64_to_f32_bits(w))
-
-
-@always_inline
-def betainc(a: Float32, b: Float32, x: Float32) -> Float32:
-    """The regularized incomplete beta I_x(a, b), 0 <= x <= 1: core/tails_d64.mojo `d_betainc` on the widened words,
-    rounded once to float32 (0 for x <= 0, 1 for x >= 1, as before)."""
-    if x <= Float32(0):
-        return Float32(0)
-    if x >= Float32(1):
-        return Float32(1)
-    var xw = dfrom_f32(x)
-    return _f32(d_betainc(dfrom_f32(a), dfrom_f32(b), xw, dsub(D64_ONE, xw)))
-
-
-@always_inline
-def gammaincc(a: Float32, x: Float32) -> Float32:
-    """The regularized upper incomplete gamma Q(a, x): core/tails_d64.mojo `d_gammaincc` on the widened words, rounded
-    once to float32 (1 for x <= 0, as before)."""
-    if x <= Float32(0):
-        return Float32(1)
-    return _f32(d_gammaincc(dfrom_f32(a), dfrom_f32(x)))
+# TOMBSTONE-NOTE (lane w530-t1, 2026-12-20; the body named by lane w530-t2): `lgammaf` (a forward to
+# core/special_scalar.mojo), `_betacf`, `betainc` and `gammaincc` (Numerical Recipes' float32 incomplete beta and gamma)
+# are deleted: the p-values below and the callers that imported them (x_prep/scorecard.mojo,
+# x_neighbors/spatial_autocorr.mojo) call the tree's ONE incomplete beta and gamma in float64, core/tails_d64.mojo
+# (`d_fdtrc_f32`, `d_gammaincc_f32`: the public `special.fdtrc` / `gammaincc` bodies, rounded once to float32: once per
+# feature, so the tail digits a float32 continued fraction lost come back); mcrisk/copula.mojo's per-element Student
+# CDF calls the one float32 incomplete beta, core/special_scalar.mojo `special_betainc` (this file's `betainc`, moved
+# there). Bits change for every F and chi-square p-value, on every column together. Code recoverable at c031103f36.
 
 
 @always_inline
 def f_sf(dfn: Float32, dfd: Float32, fv: Float32) -> Float32:
-    """scipy.special.fdtrc: P(F > fv), core/tails_d64.mojo `d_fdtrc` on the widened words, rounded once to float32
-    (1 for fv <= 0, as before)."""
+    """scipy.special.fdtrc: P(F > fv), core/tails_d64.mojo `d_fdtrc_f32` (the complement formed directly; 1 for
+    fv <= 0, as before)."""
     if fv <= Float32(0):
         return Float32(1)
-    return _f32(d_fdtrc(dfrom_f32(dfn), dfrom_f32(dfd), dfrom_f32(fv)))
+    return d_fdtrc_f32(dfn, dfd, fv)
 
 
 def f_classif_unit(t: Int, f: FP, q: IP):
@@ -235,4 +195,4 @@ def chi2_unit(t: Int, f: FP, q: IP):
         st(f, p(q, 6) + c, canonical_nan())
         return
     st(f, p(q, 5) + c, chi)
-    st(f, p(q, 6) + c, gammaincc(mul(Float32(0.5), Float32(K - 1)), mul(Float32(0.5), chi)))
+    st(f, p(q, 6) + c, d_gammaincc_f32(mul(Float32(0.5), Float32(K - 1)), mul(Float32(0.5), chi)))

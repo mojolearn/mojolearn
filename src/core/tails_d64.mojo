@@ -17,9 +17,10 @@ Every one of them had its own copy until this lane (the four betainc copies, the
 chi-square and t tail copies of the audit); those copies are deleted and their callers read these words.
 
 THE MATH.
-  d_log_gamma(a)                 log Gamma(a), a > 0 (Lanczos, g = 7, Godfrey's nine coefficients)
+  (log Gamma, log1p and the normal CDF and quantile are the special functions' one bodies, core/special_d64.mojo
+   `sd_gammaln`, `sd_log1p`, `sd_ndtr`, `sd_ndtri` of lane w530-t1, imported here: no copy of them is kept)
   d_log_gamma_ratio(a, b)        log Gamma(a + b) - log Gamma(a): the Stirling form for a >= 10 (no cancellation of
-                                 two large logs), else the two Lanczos values
+                                 two large logs), else the two values of `sd_gammaln`
   d_gammainc / d_gammaincc       P(a, x) and Q(a, x): the series of P below x = a + 1, the modified Lentz continued
                                  fraction of Q above (Numerical Recipes 6.2); the other one as the complement. The
                                  prefix x^a e^-x / Gamma(a) is formed for a >= 10 as a (log1p(t) - t) + log(a / 2 pi) / 2
@@ -37,8 +38,8 @@ THE MATH.
   d_chdtr, d_chdtrc, d_chdtri    the chi-square tails, P(v / 2, x / 2), Q, and 2 Q^-1(v / 2, p)
   d_fdtr, d_fdtrc, d_fdtri       the F tails through I (the complement x formed directly)
   d_gdtr, d_gdtrc                the gamma distribution's tails P(b, a x), Q(b, a x)
-  d_ndtr, d_ndtri, d_log_ndtr    the normal CDF (Q(1 / 2, z^2 / 2) / 2), its inverse (by the gamma inverse, the
-                                 exact complement 1 - 2p on [1/4, 3/4]), log of the CDF (Mills' series past 30)
+  d_normal_sf2, d_log_ndtr       the normal two-sided tail 2 ndtr(-|z|) (the statistics tests' p-value) and log of the
+                                 CDF (log1p of the upper tail; Mills' series past 30)
   the distributions' log densities d_*_logpdf, on the same prefixes
 
 Each stopped at relative step 1e-16 (series, fractions) or 1e-8 (a Halley step: the error after it is about the
@@ -54,8 +55,10 @@ gammainc(0, x) is 1 for x > 0; the inverses answer 0 and +inf (or 1) at the ends
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp,
-    dlog, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int,
+    dlog, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dfrom_f32,
 )
+from core.special_d64 import sd_gammaln, sd_log1p, sd_ndtr, sd_ndtri, sd_round_f32  # lane w530-t1's one bodies (no cycle: that file
+# imports nothing of this one)
 
 #: The alternatives of a one- or two-sided p-value (x_prep/stats_tests.mojo ST_ALT_* and core/tails64.mojo TAIL_* are
 #: these).
@@ -68,7 +71,6 @@ comptime _TINY = UInt64(0x01A56E1FC2F8F359)          # 1e-300
 comptime _E8 = UInt64(0x3E45798EE2308C3A)            # 1e-8
 comptime _LOG_SQRT_2PI = UInt64(0x3FED67F1C864BEB5)  # 0.91893853320467274178
 comptime _LOG_2PI = UInt64(0x3FFD67F1C864BEB5)       # 1.8378770664093455 (the word above doubled)
-comptime _SEVEN_HALF = UInt64(0x401E000000000000)    # 7.5
 comptime _THREE = UInt64(0x4008000000000000)
 comptime _SIX = UInt64(0x4018000000000000)
 comptime _TEN = UInt64(0x4024000000000000)
@@ -100,23 +102,6 @@ def _clamp_tiny(d: D64) -> D64:
 # ================================================================ log Gamma and its Stirling tail
 
 
-def d_log_gamma(a: D64) -> D64:
-    """log Gamma(a) for a > 0 (Lanczos, g = 7, Godfrey's nine coefficients), the terms added in ascending k
-    (core/tails64.mojo `log_gamma`, the words of pharmadev's and survx's former copies)."""
-    var x = dsub(a, D64_ONE)
-    var s = UInt64(0x3FEFFFFFFFFFF950)  # 0.99999999999980993
-    s = dadd(s, ddiv(UInt64(0x40852429B6C30B05), dadd(x, dfrom_int(1))))
-    s = dadd(s, ddiv(UInt64(0xC093AC8E8ED4171B), dadd(x, dfrom_int(2))))
-    s = dadd(s, ddiv(UInt64(0x40881A9661D3B4D8), dadd(x, dfrom_int(3))))
-    s = dadd(s, ddiv(UInt64(0xC06613AE51A32F5D), dadd(x, dfrom_int(4))))
-    s = dadd(s, ddiv(UInt64(0x402903C27F8B9C81), dadd(x, dfrom_int(5))))
-    s = dadd(s, ddiv(UInt64(0xBFC1BCB2992B2855), dadd(x, dfrom_int(6))))
-    s = dadd(s, ddiv(UInt64(0x3EE4F0514E4E324F), dadd(x, dfrom_int(7))))
-    s = dadd(s, ddiv(UInt64(0x3E8435508F3FAEEF), dadd(x, dfrom_int(8))))
-    var t = dadd(x, _SEVEN_HALF)
-    return dadd(dsub(dadd(_LOG_SQRT_2PI, dmul(dadd(x, D64_HALF), dlog(t))), t), dlog(s))
-
-
 def _d_stirling_tail(z: D64) -> D64:
     """delta(z) = log Gamma(z) - ((z - 1/2) log z - z + log(2 pi) / 2) for z >= 10: the Stirling series
     1/(12z) - 1/(360z^3) + 1/(1260z^5) - 1/(1680z^7) + 1/(1188z^9) - 691/(360360z^11) + 1/(156z^13), Horner in 1/z^2."""
@@ -130,15 +115,6 @@ def _d_stirling_tail(z: D64) -> D64:
     s = dsub(dmul(s, r2), _q(1, 360))
     s = dadd(dmul(s, r2), _q(1, 12))
     return dmul(s, r)
-
-
-def d_log1p(x: D64) -> D64:
-    """log(1 + x) for x > -1 (Goldberg: log(u) x / (u - 1), u = 1 + x rounded, exact where u == 1; the words of
-    core/tails64.mojo `log1p64`, survx's former copy)."""
-    var u = dadd(D64_ONE, x)
-    if deq(u, D64_ONE):
-        return x
-    return dmul(dlog(u), ddiv(x, dsub(u, D64_ONE)))
 
 
 def _d_log1pmx(t: D64) -> D64:
@@ -156,7 +132,7 @@ def _d_log1pmx(t: D64) -> D64:
             if dlt(dabs(term), dmul(dabs(total), _EPS)):
                 break
         return total
-    return dsub(d_log1p(t), t)
+    return dsub(sd_log1p(t), t)
 
 
 def d_log_gamma_ratio(a: D64, b: D64) -> D64:
@@ -168,7 +144,7 @@ def d_log_gamma_ratio(a: D64, b: D64) -> D64:
         var s = dsub(dmul(dsub(a, D64_HALF), _d_log1pmx(r)), dmul(D64_HALF, r))
         s = dadd(s, dmul(b, dlog(dadd(a, b))))
         return dadd(s, dsub(_d_stirling_tail(dadd(a, b)), _d_stirling_tail(a)))
-    return dsub(d_log_gamma(dadd(a, b)), d_log_gamma(a))
+    return dsub(sd_gammaln(dadd(a, b)), sd_gammaln(a))
 
 
 # ================================================================ the incomplete gamma function
@@ -185,7 +161,7 @@ def _d_gamma_log_front(a: D64, x: D64) -> D64:
         else:
             main = dsub(dadd(dmul(a, dlog(ddiv(x, a))), a), x)
         return dsub(dadd(main, dmul(D64_HALF, dsub(dlog(a), _LOG_2PI))), _d_stirling_tail(a))
-    return dsub(dsub(dmul(a, dlog(x)), x), d_log_gamma(a))
+    return dsub(dsub(dmul(a, dlog(x)), x), sd_gammaln(a))
 
 
 def _d_gamma_p_series(a: D64, x: D64) -> D64:
@@ -375,8 +351,8 @@ def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
     a log1pmx(s) + b log1pmx(r) + (a s + b r) + log(ab / (a + b)) / 2 - log(2 pi) / 2 + delta(a + b) - delta(a) -
     delta(b), s = (x - x0) / x0, r = (y - y0) / y0 (a log(x / x0) + b log(y / y0) when either is 1/2 or more);
     one large shape: log Gamma(a + b) - log Gamma(big) by `d_log_gamma_ratio`; else the three Lanczos values."""
-    var lx = d_log1p(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
-    var ly = d_log1p(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
+    var lx = sd_log1p(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
+    var ly = sd_log1p(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
     var big_a = dge(a, _STIRLING_FROM)
     var big_b = dge(b, _STIRLING_FROM)
     if big_a and big_b:
@@ -394,10 +370,10 @@ def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
         return dadd(dadd(main, half), dsub(_d_stirling_tail(ab), dadd(_d_stirling_tail(a), _d_stirling_tail(b))))
     var powers = dadd(dmul(a, lx), dmul(b, ly))
     if big_a:
-        return dsub(dadd(powers, d_log_gamma_ratio(a, b)), d_log_gamma(b))
+        return dsub(dadd(powers, d_log_gamma_ratio(a, b)), sd_gammaln(b))
     if big_b:
-        return dsub(dadd(powers, d_log_gamma_ratio(b, a)), d_log_gamma(a))
-    return dadd(dsub(dsub(d_log_gamma(dadd(a, b)), d_log_gamma(a)), d_log_gamma(b)), powers)
+        return dsub(dadd(powers, d_log_gamma_ratio(b, a)), sd_gammaln(a))
+    return dadd(dsub(dsub(sd_gammaln(dadd(a, b)), sd_gammaln(a)), sd_gammaln(b)), powers)
 
 
 def d_betainc(a: D64, b: D64, x: D64, y: D64) -> D64:
@@ -550,48 +526,12 @@ def d_betainccinv(a: D64, b: D64, y: D64) -> D64:
 
 
 def d_normal_sf2(z: D64) -> D64:
-    """P(|N(0, 1)| > |z|) = Q(1/2, z^2 / 2) (core/tails64.mojo `normal_sf2`); 0 at an infinite z, NaN for NaN."""
+    """P(|N(0, 1)| > |z|) = erfc(|z| / sqrt 2) = 2 ndtr(-|z|) (core/tails64.mojo `normal_sf2`, the statistics tests'
+    normal p-value): the special functions' one normal CDF, core/special_d64.mojo `sd_ndtr` (lane w530-t1), doubled
+    exactly. 0 at an infinite z, NaN for NaN."""
     if disnan(z):
         return D64_NAN
-    var x = dmul(z, z)
-    if not dgt(x, D64_ZERO):
-        return D64_ONE
-    if deq(x, D64_INF):
-        return D64_ZERO
-    return d_upper_gamma_q(D64_HALF, dmul(D64_HALF, x))
-
-
-def d_ndtr(z: D64) -> D64:
-    """The standard normal CDF: half the two-sided tail below 0, one minus it above."""
-    if disnan(z):
-        return D64_NAN
-    var h = dmul(D64_HALF, d_normal_sf2(z))
-    return dsub(D64_ONE, h) if dgt(z, D64_ZERO) else h
-
-
-def d_ndtri(p: D64) -> D64:
-    """The standard normal quantile: z^2 / 2 = Q^-1(1/2, 2 min(p, 1 - p)), or, on [1/4, 3/4], P^-1(1/2, |1 - 2p|)
-    with 1 - 2p formed exactly (Sterbenz), so a p near 1/2 keeps every digit; the sign of p - 1/2. -inf at 0, +inf at
-    1, NaN outside [0, 1]."""
-    if disnan(p) or dlt(p, D64_ZERO) or dgt(p, D64_ONE):
-        return D64_NAN
-    if deq(p, D64_ZERO):
-        return D64_NEG_INF
-    if deq(p, D64_ONE):
-        return D64_INF
-    if deq(p, D64_HALF):
-        return D64_ZERO
-    var low = dlt(p, D64_HALF)
-    var half_x: D64
-    if dge(p, _QUARTER) and dle(p, dsub(D64_ONE, _QUARTER)):
-        var c = dsub(D64_ONE, dmul(D64_TWO, p))  # exact on [1/4, 3/4]
-        var lower = dabs(c)
-        half_x = _d_gamma_inv(D64_HALF, lower, dsub(D64_ONE, lower), False)
-    else:
-        var tail = dmul(D64_TWO, p) if low else dmul(D64_TWO, dsub(D64_ONE, p))
-        half_x = _d_gamma_inv(D64_HALF, dsub(D64_ONE, tail), tail, True)
-    var z = dsqrt(dmul(D64_TWO, half_x))
-    return dneg(z) if low else z
+    return dmul(D64_TWO, sd_ndtr(dneg(dabs(z))))
 
 
 def d_mills_series(w: D64) -> D64:
@@ -618,7 +558,7 @@ def d_log_ndtr(x: D64) -> D64:
         return dsub(dadd(head, dlog(d_mills_series(w))), dlog(w))
     if dge(w, D64_ZERO):
         return dlog(dmul(D64_HALF, d_normal_sf2(w)))
-    return d_log1p(dneg(dmul(D64_HALF, d_normal_sf2(dneg(w)))))
+    return sd_log1p(dneg(dmul(D64_HALF, d_normal_sf2(dneg(w)))))
 
 
 def d_norm_logpdf(z: D64) -> D64:
@@ -666,7 +606,7 @@ def d_stdtrit(df: D64, p: D64) -> D64:
     if deq(p, D64_ONE):
         return D64_INF
     if deq(df, D64_INF):
-        return d_ndtri(p)
+        return sd_ndtri(p)
     var upper = dgt(p, D64_HALF)
     var u = dmul(D64_TWO, dsub(D64_ONE, p)) if upper else dmul(D64_TWO, p)
     var a = dmul(D64_HALF, df)
@@ -690,7 +630,7 @@ def d_t_logpdf(df: D64, z: D64) -> D64:
         return d_norm_logpdf(z)
     var a = dmul(D64_HALF, df)
     var head = dsub(d_log_gamma_ratio(a, D64_HALF), dmul(D64_HALF, dlog(dmul(df, _PI))))
-    return dsub(head, dmul(dadd(a, D64_HALF), d_log1p(ddiv(dmul(z, z), df))))
+    return dsub(head, dmul(dadd(a, D64_HALF), sd_log1p(ddiv(dmul(z, z), df))))
 
 
 # ================================================================ the p-values of a symmetric statistic
@@ -892,8 +832,8 @@ def d_beta_logpdf(a: D64, b: D64, x: D64) -> D64:
             return D64_INF
         return dlog(a) if deq(b, D64_ONE) else D64_NEG_INF
     var y = dsub(D64_ONE, x)
-    var lx = d_log1p(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
-    var ly = d_log1p(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
+    var lx = sd_log1p(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
+    var ly = sd_log1p(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
     return dsub(dsub(d_beta_log_front(a, b, x, y), lx), ly)
 
 
@@ -911,3 +851,32 @@ def d_f_logpdf(dfn: D64, dfd: D64, x: D64) -> D64:
     var a = dmul(D64_HALF, dfn)
     var b = dmul(D64_HALF, dfd)
     return dsub(d_beta_log_front(a, b, ddiv(w, den), ddiv(dfd, den)), dlog(x))
+
+
+# ================================================================ float32 callers
+
+
+@always_inline
+def d_betainc_f32(a: Float32, b: Float32, x: Float32) -> Float32:
+    """I_x(a, b) of float32 arguments: `d_betainc_pub` on the exactly widened words, rounded once to the nearest
+    float32 and flushed (core/special_d64.mojo `sd_round_f32`), the same word on every column."""
+    return sd_round_f32(d_betainc_pub(dfrom_f32(a), dfrom_f32(b), dfrom_f32(x)))
+
+
+@always_inline
+def d_gammainc_f32(a: Float32, x: Float32) -> Float32:
+    """P(a, x) of float32 arguments: `d_gammainc`, rounded once."""
+    return sd_round_f32(d_gammainc(dfrom_f32(a), dfrom_f32(x)))
+
+
+@always_inline
+def d_gammaincc_f32(a: Float32, x: Float32) -> Float32:
+    """Q(a, x) of float32 arguments (the scorecard's Wald and likelihood-ratio tails, the spatial autocorrelation's
+    normal tail, the feature-selection chi-square p-values): `d_gammaincc`, rounded once."""
+    return sd_round_f32(d_gammaincc(dfrom_f32(a), dfrom_f32(x)))
+
+
+@always_inline
+def d_fdtrc_f32(dfn: Float32, dfd: Float32, x: Float32) -> Float32:
+    """fdtrc of float32 arguments (the feature-selection F p-values): `d_fdtrc`, rounded once."""
+    return sd_round_f32(d_fdtrc(dfrom_f32(dfn), dfrom_f32(dfd), dfrom_f32(x)))

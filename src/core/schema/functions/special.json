@@ -1,0 +1,500 @@
+{
+  "module": "special",
+  "source": "lane w530-t1 (2026-12-20), task T1 of ~/mojolearn-evidence/briefs-20261220b/w522-expose-result.md section D (AGENTS.md \"What we compute and is useful, we expose\"): the special functions the product computes for its own algorithms, public under scipy.special's names and ufunc signatures, through the typed entry core/special_fn_entry.mojo (mojolearn.special.functions.v1). The element of every row is core/special_values.mojo's: the float64 bodies of core/special_d64.mojo and, for a float32 argument, the product's float32 bodies (checks/numerics.mojo, core/special_scalar.mojo) where it has one. Every algorithm that needs one of these functions calls the same body (\"One body per operation\").",
+  "note": "THE C FORM. Every argument is an array of ANY rank (a Python int or float is a rank-0 array), float32 or float64 as given; every other numeric dtype is cast once to float64, as SciPy's ufuncs take an integer array. The arguments broadcast by NumPy's rules. The result is the field \"result\" of the RESULT the entry mints, of the broadcast shape, float32 when every argument is float32 and float64 otherwise; with `out` (an array of the result's dtype and shape) the result is written there and the call keeps no RESULT. NumPy's ufunc keywords `where` and `casting` are accepted by name and refused unless they hold their defaults. The request: addresses 0 .. 2 the arguments in SciPy's order, 3 out; ints 10 k the rank of argument k, 10 k + 1 .. 10 k + 8 its extents, 10 k + 9 its dtype (k = 0, 1, 2), 30 .. 39 out's.",
+  "functions": [
+    {
+      "name": "erf",
+      "doc": "The error function erf(z) = 2 / sqrt(pi) times the integral of exp(-t^2) from 0 to z, element by element (scipy.special.erf). -1 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 erf every float32 kernel of the library uses (Cephes erff); float64 or integer input gives float64 (fdlibm's erf). Example: erf([0.0, 0.5]) is [0.0, 0.5204998778130465].",
+      "signature": ["z", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 1, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "z", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.erf: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.erf: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "erf of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.erf: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "erfc",
+      "doc": "The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 2, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.erfc: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.erfc: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "erfc of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.erfc: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "ndtr",
+      "doc": "The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 3, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.ndtr: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.ndtr: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The normal CDF of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.ndtr: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "ndtri",
+      "doc": "The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by element (scipy.special.ndtri). -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. A float32 array gives float32 results from the library's float32 quantile (Wichura's AS 241 PPND7, about seven significant digits); float64 or integer input gives float64 (AS 241 PPND16, about sixteen). Example: ndtri([0.5, 0.975]) is [0.0, 1.959963984540054].",
+      "signature": ["y", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 4, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "y", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Probabilities in [0, 1], an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.ndtri: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.ndtri: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The normal quantile of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.ndtri: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "gammaln",
+      "doc": "The logarithm of the absolute value of the gamma function, log|Gamma(x)|, element by element (scipy.special.gammaln). +inf at 0, at the negative integers and at +-inf; NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 log-gamma the library's float32 algorithms use (a shift to 6 and Stirling's series; about 2e-6 absolute below 6, a few ulps relative above); float64 or integer input gives float64 (a shift to 15 and Stirling's series to x^-13). Example: gammaln([1, 2, 0.5]) is [0.0, 0.0, 0.5723649429247001].",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 5, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.gammaln: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.gammaln: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "log|Gamma| of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.gammaln: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "digamma",
+      "note": "SciPy has two names for this one ufunc (scipy.special.digamma is scipy.special.psi); both rows call operation 6, one body (AGENTS.md \"No duplicates\": a reference that itself has two names).",
+      "doc": "The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.digamma, the same function as psi). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use (a shift to 6 and the asymptotic series; about 1e-6 absolute below 6); float64 or integer input gives float64 (a shift to 10 and the asymptotic series to z^-14). Example: digamma(1.0) is -0.5772156649015329.",
+      "signature": ["z", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 6, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "z", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.digamma: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.digamma: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "psi of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.digamma: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "psi",
+      "note": "SciPy has two names for this one ufunc (scipy.special.psi is scipy.special.digamma); both rows call operation 6, one body (AGENTS.md \"No duplicates\": a reference that itself has two names).",
+      "doc": "The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.psi, the same function as digamma). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use; float64 or integer input gives float64. Example: psi(1.0) is -0.5772156649015329.",
+      "signature": ["z", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 6, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "z", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.psi: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.psi: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "psi of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.psi: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "betainc",
+      "doc": "The regularized incomplete beta function I_x(a, b) = integral of t^(a-1) (1-t)^(b-1) from 0 to x, divided by B(a, b), element by element over the broadcast arguments (scipy.special.betainc). NaN for a < 0, b < 0, a = b = 0, an infinite a or b, x outside [0, 1] and NaN; 1 for a = 0 and 0 for b = 0 (the limits). Numerical Recipes' continued fraction on the side of the mean that converges. Float64 (or integer) arguments are computed in float64; float32 arguments use the library's float32 incomplete beta (the one its float32 algorithms evaluate per element), accurate to about 1e-6. Example: betainc(1.0, 1.0, 0.25) is 0.25 and betainc(2.0, 1.0, 0.5) is 0.25.",
+      "signature": ["a", "b", "x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 7, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Positive parameter a, an array of any rank or a number."},
+        {"name": "b", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Positive parameter b, broadcast with a and x."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Upper limit of integration, in [0, 1], broadcast with a and b."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.betainc: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.betainc: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "I_x(a, b) of every broadcast element: float32 when every argument is float32, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.betainc: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "betaincinv",
+      "doc": "The inverse of betainc: x with betainc(a, b, x) = y, element by element over the broadcast arguments (scipy.special.betaincinv). 0 at y = 0, 1 at y = 1; NaN for a < 0, b < 0, a = b = 0, an infinite a or b, y outside [0, 1] and NaN; 0 for a = 0 and 1 for b = 0 (the degenerate limits). Computed in float64 (Numerical Recipes' starting value, then Halley steps on betainc); float32 arguments give the float64 result rounded once to float32. Example: betaincinv(1.0, 1.0, 0.25) is 0.25 and betaincinv(2.0, 1.0, 0.25) is 0.5.",
+      "signature": ["a", "b", "y", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 8, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Positive parameter a, an array of any rank or a number."},
+        {"name": "b", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Positive parameter b, broadcast with a and y."},
+        {"name": "y", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Values of the incomplete beta, in [0, 1], broadcast with a and b."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.betaincinv: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.betaincinv: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "x of every broadcast element: float32 when every argument is float32, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.betaincinv: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "gammainc",
+      "doc": "The regularized lower incomplete gamma function P(a, x) = gamma(a, x) / Gamma(a), element by element over the broadcast arguments (scipy.special.gammainc). NaN for a < 0, x < 0 and NaN; at a = 0, 1 for x > 0 and NaN at x = 0; 1 at x = +inf; 0 at a = +inf. Computed in float64 (the series below a + 1, the continued fraction above, each side its own tail); float32 arguments give the float64 result rounded once to float32. Example: gammainc(1.0, 1.0) is 0.6321205588285577 (1 - exp(-1)).",
+      "signature": ["a", "x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 9, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Positive parameter, an array of any rank or a number."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Nonnegative argument, broadcast with a."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.gammainc: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.gammainc: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "P(a, x) of every broadcast element: float32 when every argument is float32, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.gammainc: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "gammaincc",
+      "doc": "The regularized upper incomplete gamma function Q(a, x) = 1 - P(a, x), element by element over the broadcast arguments (scipy.special.gammaincc); the upper tail keeps its own digits. NaN for a < 0, x < 0 and NaN; at a = 0, 0 for x > 0 and NaN at x = 0; 0 at x = +inf; 1 at a = +inf. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: gammaincc(1.0, 1.0) is 0.36787944117144233 (exp(-1)).",
+      "signature": ["a", "x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 10, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Positive parameter, an array of any rank or a number."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Nonnegative argument, broadcast with a."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.gammaincc: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.gammaincc: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Q(a, x) of every broadcast element: float32 when every argument is float32, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.gammaincc: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "expit",
+      "doc": "The logistic sigmoid expit(x) = 1 / (1 + exp(-x)), element by element (scipy.special.expit). 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 sigmoid every float32 kernel of the library uses; float64 or integer input gives float64. Example: expit([-1.0, 0.0, 1.0]) is [0.2689414213699951, 0.5, 0.7310585786300049].",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 11, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.expit: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.expit: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "expit of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.expit: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "logit",
+      "doc": "The logit function log(p / (1 - p)), the inverse of expit, element by element (scipy.special.logit); between 0.3 and 0.65 it is log1p(2 (p - 1/2)) - log1p(-2 (p - 1/2)), which keeps the digits the quotient would lose. -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: logit([0.25, 0.5, 0.75]) is [-1.0986122886681098, 0.0, 1.0986122886681098].",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 12, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Probabilities in [0, 1], an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.logit: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.logit: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "logit of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.logit: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "log_expit",
+      "doc": "The logarithm of the logistic sigmoid, log(expit(x)), without overflow or cancellation, element by element (scipy.special.log_expit): x - log1p(exp(x)) for x < 0, else -log1p(exp(-x)). -inf at -inf, 0 at +inf, NaN for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: log_expit(0.0) is -0.6931471805599453.",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 13, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.log_expit: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.log_expit: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "log(expit) of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.log_expit: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "log1p",
+      "doc": "log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 14, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.log1p: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.log1p: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "log1p of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.log1p: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "expm1",
+      "doc": "exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 15, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.expm1: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.expm1: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "expm1 of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.expm1: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "xlogy",
+      "doc": "x log(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlogy). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlogy([0.0, 2.0], [0.0, 4.0]) is [0.0, 2.772588722239781].",
+      "signature": ["x", "y", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 16, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Multiplier, an array of any rank or a number."},
+        {"name": "y", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Argument of the logarithm, broadcast with x."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.xlogy: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.xlogy: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "x log(y) of every broadcast element: float32 when every argument is float32, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.xlogy: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "xlog1py",
+      "doc": "x log1p(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlog1py). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlog1py([0.0, 2.0], [-1.0, 1.0]) is [0.0, 1.3862943611198906].",
+      "signature": ["x", "y", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 17, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Multiplier, an array of any rank or a number."},
+        {"name": "y", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Argument of log1p, broadcast with x."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.xlog1py: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.xlog1py: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "x log1p(y) of every broadcast element: float32 when every argument is float32, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.xlog1py: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "entr",
+      "doc": "The elementwise entropy term: -x log(x) for x > 0, 0 at x = 0, -inf for x < 0, NaN for NaN (scipy.special.entr); summing it over a probability vector gives the Shannon entropy in nats. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: entr([0.0, 0.5, 1.0]) is [0.0, 0.34657359027997264, 0.0].",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 18, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.entr: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.entr: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "-x log(x) of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.entr: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "rel_entr",
+      "doc": "The elementwise relative entropy term: x log(x / y) for x > 0 and y > 0, 0 for x = 0 and y >= 0, +inf otherwise, NaN when either argument is NaN (scipy.special.rel_entr); summing it over two probability vectors gives the Kullback-Leibler divergence in nats. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: rel_entr([0.5, 0.0], [0.25, 0.5]) is [0.34657359027997264, 0.0].",
+      "signature": ["x", "y", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 19, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "First distribution's values, an array of any rank or a number."},
+        {"name": "y", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Second distribution's values, broadcast with x."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.rel_entr: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.rel_entr: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "x log(x / y) of every broadcast element: float32 when every argument is float32, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.rel_entr: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "softplus",
+      "doc": "The softplus function log(1 + exp(x)) = logaddexp(0, x), element by element (scipy.special.softplus). +inf at +inf, 0 at -inf, NaN for NaN. A float32 array gives float32 results from the float32 softplus the library's float32 kernels use (log1p(exp(x)) up to x = 20, x above); float64 or integer input gives float64 (x + log1p(exp(-x)) above 0, log1p(exp(x)) below). Example: softplus([-1, 0, 1]) is [0.31326168751822286, 0.6931471805599453, 1.3132616875182228].",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 20, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.softplus: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.softplus: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "softplus of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.softplus: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "i0",
+      "doc": "The modified Bessel function of the first kind of order 0, I0(x), element by element (scipy.special.i0); even in x. +inf at +-inf and where it overflows (|x| above about 713), NaN for NaN. Computed in float64 by its power series in ascending terms (every term positive: no cancellation); a float32 array gives the float64 result rounded once to float32. Example: i0([0.0, 1.0]) is [1.0, 1.2660658777520082].",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 21, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.i0: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.i0: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "I0 of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.i0: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "sinpi",
+      "note": "No scipy.special ufunc has this name: it is IEEE 754-2019's sinPi (Julia's and C23's sinpi), the product's exact-reduction sine of the Kaiser window, the von Mises kernel and the reflection formulas; exposed by the T1 brief with the ufunc form of the rest of the namespace.",
+      "doc": "sin(pi x), with the argument reduced exactly (no rounding of pi x), element by element: exactly 0 at every integer and exactly +-1 at every half-integer. NaN at +-inf and for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: sinpi([0.5, 1.0, 1.5]) is [1.0, 0.0, -1.0].",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 22, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument (in half-turns), an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.sinpi: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.sinpi: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "sin(pi x) of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.sinpi: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    {
+      "name": "cospi",
+      "note": "No scipy.special ufunc has this name: it is IEEE 754-2019's cosPi (Julia's and C23's cospi), the product's exact-reduction cosine of the Kaiser window, the von Mises kernel and the reflection formulas; exposed by the T1 brief with the ufunc form of the rest of the namespace.",
+      "doc": "cos(pi x), with the argument reduced exactly (no rounding of pi x), element by element: exactly +-1 at every integer and exactly 0 at every half-integer. NaN at +-inf and for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: cospi([0.0, 0.5, 1.0]) is [1.0, 0.0, -1.0].",
+      "signature": ["x", "out", "*", "where", "casting"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.functions.v1", "operation": 23, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument (in half-turns), an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special.cospi: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special.cospi: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "cos(pi x) of every element, of the broadcast shape: float32 for float32 input, else float64."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.cospi: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    }
+  ]
+}

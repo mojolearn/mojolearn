@@ -1,31 +1,8 @@
 {
   "module": "special",
-  "source": "lane w530-t2 (2026-12-20; task T2 of ~/mojolearn-evidence/briefs-20261220b/w522-expose-result.md section D): scipy.special's distribution tails with SciPy 1.18's names and signatures (betainc, betaincc, betaincinv, betainccinv, gammainc, gammaincc, gammaincinv, gammainccinv, stdtr, stdtrit, chdtr, chdtrc, chdtri, fdtr, fdtrc, fdtri, gdtr, gdtrc, log_ndtr; SciPy's ufunc docstrings read for names, domains and examples), on the typed entry core/special_tails_entry.mojo (table mojolearn.special.tails.v1), whose every operation is the ONE tail body core/tails_d64.mojo that the statistics tests and every family computing a tail call. This file holds only these rows: lanes w530-t1 and w530-t5 write the module's other files.",
+  "source": "lane w530-t2 (2026-12-20; task T2 of ~/mojolearn-evidence/briefs-20261220b/w522-expose-result.md section D): scipy.special's distribution tails with SciPy 1.18's names and signatures (betaincc, betainccinv, gammaincinv, gammainccinv, stdtr, stdtrit, chdtr, chdtrc, chdtri, fdtr, fdtrc, fdtri, gdtr, gdtrc, log_ndtr; SciPy's ufunc docstrings read for names, domains and examples), on the typed entry core/special_tails_entry.mojo (table mojolearn.special.tails.v1), whose every operation is the ONE tail body core/tails_d64.mojo that the statistics tests and every family computing a tail call. This file holds only these rows: special.betainc, betaincinv, gammainc and gammaincc are rows of special.json (lane w530-t1's entry core/special_fn_entry.mojo) whose float64 path is the same one body (core/special_values.mojo calls core/tails_d64.mojo); lanes w530-t1 and w530-t5 write the module's other files.",
   "note": "THE C FORM (core/special_tails_entry.mojo THE REQUEST): each operand is an array of any rank (a Python number is a rank-0 array), float64 or float32 as given, any other numeric dtype cast once to float64; the operands broadcast as NumPy broadcasts a ufunc's; the result field \"result\" has the broadcast shape (rank 0 for an all-scalar call), float32 when every operand is float32 (SciPy's 'f' loops), else float64. out (optional) is NumPy's: an array of the broadcast shape, float64 or float32, written in place (the call keeps no RESULT). Operand k: address k, rank int k, extents ints 5 + 8k, dtype int 45 + k; out: address 5, rank int 50, extents ints 51, dtype int 59; address 6 the column's compute entry (the route's companion). where and casting are NumPy's ufunc keywords: only their defaults. A value outside a function's domain gives NaN for that element, as SciPy.",
   "functions": [
-    {
-      "name": "betainc",
-      "doc": "Regularized incomplete beta function I_x(a, b) = Gamma(a+b) / (Gamma(a) Gamma(b)) * integral from 0 to x of t^(a-1) (1-t)^(b-1) dt, as scipy.special.betainc: the CDF of the beta distribution, elementwise over the broadcast of a, b and x. a, b >= 0 and 0 <= x <= 1; at a = 0 or b = 0 (and infinite a or b) the pointwise limits in x SciPy states; NaN outside the domain. The same bits on every device. Example: betainc(2.2, 3.1, 0.4) is 0.49339638807619446.",
-      "signature": ["a", "b", "x", "out", "*", "where", "casting", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 0, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
-      "entry_result": true,
-      "arrays": [
-        {"name": "a", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: ufunc '{fn}' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Positive shape parameter a (array_like)."},
-        {"name": "b", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: ufunc '{fn}' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Positive shape parameter b (array_like)."},
-        {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: ufunc '{fn}' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 47}, "doc": "Upper limit of integration, 0 <= x <= 1 (array_like)."},
-        {"name": "out", "role": "data", "dtypes": ["F64", "F32"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 5}, "rank_pack": {"int": 50}, "extents_pack": {"int": 51}, "dtype_pack": {"int": 59}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; it must be float64 or float32", "doc": "Optional output array of the broadcast shape (float64 or float32), written in place and returned."}
-      ],
-      "params": [
-        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.special.betainc: where= is not supported; every element is computed: select with your mask afterwards", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "NumPy's ufunc mask; only True (every element computed)."},
-        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "NotImplementedError: mojolearn.special.betainc: casting= is only 'same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule; only 'same_kind'."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
-      ],
-      "outputs": [
-        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "I_x(a, b), of the broadcast shape; float32 when every input is float32, else float64; a scalar for scalar inputs."}
-      ],
-      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "NotImplementedError: mojolearn.special.betainc: casting= is only 'same_kind'"}}
-    },
     {
       "name": "betaincc",
       "doc": "Complement of the regularized incomplete beta function, 1 - I_x(a, b), as scipy.special.betaincc, computed directly so a value near 1 of betainc keeps its digits in the complement. Same arguments and limits as betainc. Example: betaincc(0.5, 8, 0.99) is about 1.97259354e-17.",
@@ -50,29 +27,6 @@
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "NotImplementedError: mojolearn.special.betaincc: casting= is only 'same_kind'"}}
     },
     {
-      "name": "betaincinv",
-      "doc": "Inverse of the regularized incomplete beta function, as scipy.special.betaincinv: x with betainc(a, b, x) = y, elementwise over the broadcast of a, b and y. a, b > 0, 0 <= y <= 1 (0 at y = 0, 1 at y = 1); NaN outside. Example: betaincinv(1.2, 3.1, betainc(1.2, 3.1, 0.2)) is 0.2.",
-      "signature": ["a", "b", "y", "out", "*", "where", "casting", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 2, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
-      "entry_result": true,
-      "arrays": [
-        {"name": "a", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: ufunc '{fn}' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Positive shape parameter a (array_like)."},
-        {"name": "b", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: ufunc '{fn}' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Positive shape parameter b (array_like)."},
-        {"name": "y", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: ufunc '{fn}' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 47}, "doc": "The value of betainc to invert, 0 <= y <= 1 (array_like)."},
-        {"name": "out", "role": "data", "dtypes": ["F64", "F32"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 5}, "rank_pack": {"int": 50}, "extents_pack": {"int": 51}, "dtype_pack": {"int": 59}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; it must be float64 or float32", "doc": "Optional output array of the broadcast shape (float64 or float32), written in place and returned."}
-      ],
-      "params": [
-        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.special.betaincinv: where= is not supported; every element is computed: select with your mask afterwards", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "NumPy's ufunc mask; only True (every element computed)."},
-        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "NotImplementedError: mojolearn.special.betaincinv: casting= is only 'same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule; only 'same_kind'."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
-      ],
-      "outputs": [
-        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "x with I_x(a, b) = y, of the broadcast shape; float32 when every input is float32, else float64; a scalar for scalar inputs."}
-      ],
-      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "NotImplementedError: mojolearn.special.betaincinv: casting= is only 'same_kind'"}}
-    },
-    {
       "name": "betainccinv",
       "doc": "Inverse of the complemented regularized incomplete beta function, as scipy.special.betainccinv: x with betaincc(a, b, x) = y (1 at y = 0, 0 at y = 1), solved on the complement directly so a small y keeps its digits. Example: betainccinv(7, 2.5, 0.875) gives x with betaincc(7, 2.5, x) = 0.875.",
       "signature": ["a", "b", "y", "out", "*", "where", "casting", "device"],
@@ -94,50 +48,6 @@
         {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "x with 1 - I_x(a, b) = y, of the broadcast shape; float32 when every input is float32, else float64; a scalar for scalar inputs."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "NotImplementedError: mojolearn.special.betainccinv: casting= is only 'same_kind'"}}
-    },
-    {
-      "name": "gammainc",
-      "doc": "Regularized lower incomplete gamma function P(a, x) = 1/Gamma(a) * integral from 0 to x of t^(a-1) e^(-t) dt, as scipy.special.gammainc: the CDF of the gamma distribution, elementwise over the broadcast of a and x. a >= 0 (at a = 0, 1 for x > 0), x >= 0; NaN outside. Example: gammainc(0.5, 0.4) is 0.6289066304773024.",
-      "signature": ["a", "x", "out", "*", "where", "casting", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 4, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
-      "entry_result": true,
-      "arrays": [
-        {"name": "a", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: ufunc '{fn}' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Positive parameter (array_like)."},
-        {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: ufunc '{fn}' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Nonnegative argument (array_like)."},
-        {"name": "out", "role": "data", "dtypes": ["F64", "F32"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 5}, "rank_pack": {"int": 50}, "extents_pack": {"int": 51}, "dtype_pack": {"int": 59}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; it must be float64 or float32", "doc": "Optional output array of the broadcast shape (float64 or float32), written in place and returned."}
-      ],
-      "params": [
-        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.special.gammainc: where= is not supported; every element is computed: select with your mask afterwards", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "NumPy's ufunc mask; only True (every element computed)."},
-        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "NotImplementedError: mojolearn.special.gammainc: casting= is only 'same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule; only 'same_kind'."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
-      ],
-      "outputs": [
-        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "P(a, x), of the broadcast shape; float32 when every input is float32, else float64; a scalar for scalar inputs."}
-      ],
-      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "NotImplementedError: mojolearn.special.gammainc: casting= is only 'same_kind'"}}
-    },
-    {
-      "name": "gammaincc",
-      "doc": "Regularized upper incomplete gamma function Q(a, x) = 1 - P(a, x), as scipy.special.gammaincc, computed directly (a tail far above the mean keeps its digits): the survival function of the gamma distribution. Example: gammaincc(0.5, 0.4) is 0.37109336952269756.",
-      "signature": ["a", "x", "out", "*", "where", "casting", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 5, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
-      "entry_result": true,
-      "arrays": [
-        {"name": "a", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: ufunc '{fn}' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Positive parameter (array_like)."},
-        {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: ufunc '{fn}' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Nonnegative argument (array_like)."},
-        {"name": "out", "role": "data", "dtypes": ["F64", "F32"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 5}, "rank_pack": {"int": 50}, "extents_pack": {"int": 51}, "dtype_pack": {"int": 59}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; it must be float64 or float32", "doc": "Optional output array of the broadcast shape (float64 or float32), written in place and returned."}
-      ],
-      "params": [
-        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.special.gammaincc: where= is not supported; every element is computed: select with your mask afterwards", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "NumPy's ufunc mask; only True (every element computed)."},
-        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "NotImplementedError: mojolearn.special.gammaincc: casting= is only 'same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule; only 'same_kind'."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
-      ],
-      "outputs": [
-        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "Q(a, x), of the broadcast shape; float32 when every input is float32, else float64; a scalar for scalar inputs."}
-      ],
-      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "NotImplementedError: mojolearn.special.gammaincc: casting= is only 'same_kind'"}}
     },
     {
       "name": "gammaincinv",

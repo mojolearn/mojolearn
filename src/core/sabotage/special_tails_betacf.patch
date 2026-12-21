@@ -1,7 +1,7 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -353,6 +353,6 @@
+@@ -329,6 +329,6 @@
      for m in range(1, _TERMS + 1):  # small-loop(continued-fraction terms of one scalar)
          var fm = dfrom_int(m)
          var m2 = dmul(D64_TWO, fm)

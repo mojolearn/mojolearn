@@ -21,7 +21,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.special_tails_eval import (
-    TailsP, tails_element, TP_N, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_METHOD_COUNT,
+    TailsP, tails_element, TP_N, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_METHOD_COUNT, ST_BETAINC,
+    ST_BETAINCINV, ST_GAMMAINC, ST_GAMMAINCC,
 )
 
 comptime SPECIAL_TAILS_RUN_ADDRESSES = 7
@@ -58,9 +59,11 @@ def _host_run[OP: Int](aa: Int):
 def _host_dispatch(operation: Int, aa: Int) raises:
     """The instantiated loop of `operation` (one compare per code, once per call)."""
     comptime for k in range(ST_SPECIAL_COUNT):
-        if operation == k:
-            _host_run[k](aa)
-            return
+        # codes 0, 2, 4, 5 are special.json's rows (core/special_tails_eval.mojo): no loop or kernel instantiated
+        comptime if k != ST_BETAINC and k != ST_BETAINCINV and k != ST_GAMMAINC and k != ST_GAMMAINCC:
+            if operation == k:
+                _host_run[k](aa)
+                return
     comptime for d in range(ST_DIST_COUNT):
         comptime for m in range(ST_METHOD_COUNT):
             if operation == ST_DIST_BASE + 8 * d + m:

@@ -33,6 +33,7 @@ astro
 pde
 random_streams
 fft
+special
 fingerprints
 preprocessing
 single_cell_preprocessing

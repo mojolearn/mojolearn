@@ -83,27 +83,26 @@ to float32 once (`log_kernel_norm_fast`). `lgamma` is NOT `std.math.lgamma`:
 that is an external call into the platform libm, and a shipped binding may
 import no platform math (packaging/portable_math/wheel.py refused the 0.8.19
 macOS FAST `_mojolearn_estimators.so` for exactly this import, 2026-09-25).
-Every `lgamma` argument here is an integer or a half-integer, so FAST takes
-the same Gamma recurrence as IDENTICAL below, in float64
-(`_lgamma_half_fast`): no libm, float64 precision.
+Every `lgamma` argument here is an integer or a half-integer; FAST takes the
+product's one float64 log-gamma (core/special_d64.mojo `sd_gammaln`,
+`_lgamma_half_fast`): no libm, float64 precision.
 HERE, IDENTICAL: a host libm's `log` and `lgamma` are not one arithmetic
-across hosts (IDENTITY_PATHS row 18's class: cross-vendor is cross-HOST),
-and `checks/numerics.mojo` has no portable float64 log or lgamma. So
-under IDENTICAL the constant is built from `identical_log` over float32:
-`lgamma` at integers and half-integers is the ascending sum of logs of the
-Gamma recurrence (`Gamma(k) = (k-1)!`, `Gamma(k+1/2) = sqrt(pi) prod
-(i-1/2)`), and every `a*b+c` is `identical_mul_add`. Its precision is
-float32-class and degrades with `d` (about `d/2` roundings of a sum that
-grows like `d log d`); MEASURED by `check_kde_log_norm_closed_form`, which
-prints |IDENTICAL - float64 closed form| per kernel and `d` and asserts a
+across hosts (IDENTITY_PATHS row 18's class: cross-vendor is cross-HOST).
+So under IDENTICAL the constant is built from `identical_log` over float32,
+every `a*b+c` an `identical_mul_add`, and `lgamma` is the product's one
+float64 log-gamma (`sd_gammaln`: binary64 words, the same bits on every
+host), rounded once to float32 (`_lgamma_half_identical`; lane w530-t1,
+2026-12-20: it was the float32 sum of logs of the Gamma recurrence, about
+`d/2` roundings; the HAND-OFF that asked for a portable float64 log-gamma
+is done). MEASURED by `check_kde_log_norm_closed_form`, which prints
+|IDENTICAL - float64 closed form| per kernel and `d` and asserts a
 tolerance. What is purchased is that the constant is the same bits on
-every host. HAND-OFF: a `portable_log64`/`portable_lgamma64` in
-`numerics.mojo` would let IDENTICAL keep float64 precision here; that file
-is not this lane's.
+every host.
 """
-
 from std.math import log, pi, sqrt
 from std.memory import bitcast
+from core.d64_words import D64_HALF, dv, dmul, dfrom_int
+from core.special_d64 import sd_gammaln, sd_round_f32  # lane w530-t1: the one float64 log-gamma
 from core.accelerator_target import TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 
 # TOMBSTONE: MOJOLEARN_C52_PAIR_ROWS (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-19-kernel (non-owner; owner expdel2-07-base); code recoverable at c48de5dbfd.
@@ -667,28 +666,10 @@ def _log_vn_fast(n: Int) -> Float64:
 
 
 def _lgamma_half_fast(two_x: Int) -> Float64:
-    """`lgamma(two_x / 2)` for `two_x >= 1` in float64, WITHOUT the platform
-    libm: `_lgamma_half_identical`'s Gamma recurrence (`Gamma(k) = (k-1)!`;
-    `Gamma(k + 1/2) = sqrt(pi) * prod_{i=1..k}(i-1/2)`) as an ascending
-    float64 sum of `std.math.log`, which Mojo compiles into the binding
-    (no libm import). The FAST normalization is cast to float32 once, and
-    this sum's float64 rounding (about `two_x / 2` roundings of a value near
-    `d log d`) is far below that cast for every `d` this estimator takes."""
-    var acc = Float64(0.0)
-    if two_x % 2 == 0:
-        var k = two_x // 2
-        var i = 2
-        while i <= k - 1:
-            acc += log(Float64(i))
-            i += 1
-        return acc
-    var k = (two_x - 1) // 2
-    acc = 0.5 * log(Float64(pi))
-    var i = 1
-    while i <= k:
-        acc += log(Float64(i) - 0.5)
-        i += 1
-    return acc
+    """`lgamma(two_x / 2)` for `two_x >= 1` in float64: the product's one float64 log-gamma (core/special_d64.mojo
+    `sd_gammaln`, the public `special.gammaln` body; no libm). Lane w530-t1 (2026-12-20): was the ascending float64
+    sum of `std.math.log` over the Gamma recurrence, a second log-gamma of its own."""
+    return dv(sd_gammaln(dmul(dfrom_int(two_x), D64_HALF)))
 
 
 def _log_sn_fast(n: Int) -> Float64:
@@ -697,25 +678,12 @@ def _log_sn_fast(n: Int) -> Float64:
 
 
 def _lgamma_half_identical(two_x: Int) -> Float32:
-    """`lgamma(two_x / 2)` for `two_x >= 1`, as an ascending float32 sum of
-    `identical_log` over the Gamma recurrence (DEVIATION 601):
-    `Gamma(k) = (k-1)!`; `Gamma(k + 1/2) = sqrt(pi) * prod_{i=1..k}(i-1/2)`.
-    """
-    var acc = Float32(0.0)
-    if two_x % 2 == 0:
-        var k = two_x // 2
-        var i = 2
-        while i <= k - 1:
-            acc = ftz(acc + identical_log(Float32(i)))
-            i += 1
-        return acc
-    var k = (two_x - 1) // 2
-    acc = ftz(Float32(0.5) * identical_log(Float32(pi)))
-    var i = 1
-    while i <= k:
-        acc = ftz(acc + identical_log(ftz(Float32(i) - Float32(0.5))))
-        i += 1
-    return acc
+    """`lgamma(two_x / 2)` for `two_x >= 1`: the product's one float64 log-gamma (core/special_d64.mojo `sd_gammaln`,
+    the same bits on every host), rounded once to float32. Lane w530-t1 (2026-12-20; the HAND-OFF in the module note:
+    a portable float64 log-gamma now exists): was the ascending float32 sum of `identical_log` over the Gamma
+    recurrence (DEVIATION 601), about d/2 float32 roundings; the constant now carries float64 precision to its one
+    rounding. Bits change for KernelDensity's exponential, tophat, Epanechnikov, linear and cosine normalizations."""
+    return sd_round_f32(sd_gammaln(dmul(dfrom_int(two_x), D64_HALF)))
 
 
 def _log_vn_identical(n: Int) -> Float32:

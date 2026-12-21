@@ -1,7 +1,7 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -679,5 +679,5 @@
+@@ -619,5 +619,5 @@
      else:
          x = _d_beta_inv(a, D64_HALF, u, dsub(D64_ONE, u), False)
          y = dsub(D64_ONE, x)

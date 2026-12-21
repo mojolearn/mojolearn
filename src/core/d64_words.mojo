@@ -57,6 +57,7 @@ from core.soft_f64 import (
     sf64_to_int,
     sf64_floor,
     sf64_from_f32,
+    sf64_to_f32,
     sf64_pow,
 )
 from checks.mode_policy import ROW_CONTRACT_FREE
@@ -312,6 +313,19 @@ def dceil_int(a: D64) -> Int:
 def dfrom_f32(x: Float32) -> D64:
     """The exact widening of a float32."""
     return sf64_from_f32(x)
+
+
+@always_inline
+def dto_f32(a: D64) -> Float32:
+    """The float32 nearest the word (round to nearest even, subnormals kept: IEEE's conversion). The host, NVIDIA and
+    AMD convert with the double unit (`cvt.rn.f32.f64` and its twins, correctly rounded); Apple with soft_f64's
+    `sf64_to_f32` (Berkeley SoftFloat's `f64_to_f32`, the same word). A caller that publishes float32 words flushes
+    the result as its own float32 arithmetic does (lane w530-t1: the special functions' float32 results computed by
+    the float64 bodies, core/special_d64.mojo)."""
+    comptime if is_apple_gpu():
+        return sf64_to_f32(a)
+    else:
+        return Float32(dv(a))
 
 
 # THE DEVICE EXP AND LOG (lane diverge-survival-1, 2026-12-01). CoxPHFitter's NVIDIA column differed from the x86,

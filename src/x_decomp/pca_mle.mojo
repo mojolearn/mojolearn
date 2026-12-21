@@ -19,8 +19,8 @@ two float32 words each, low first (array('d') bytes). Phases, one launch
 each, in order on one context:
 
   0. thread k < d: lsp[k] = log(max(sp[k], TINY)) and
-     lg[k] = lgamma((d - k) / 2) (lgamma(1) = 0, lgamma(1/2) = log(pi) / 2,
-     then lgamma(x + 1) = lgamma(x) + log(x), ascending).
+     lg[k] = lgamma((d - k) / 2) (the product's one float64 log-gamma,
+     core/special_d64.mojo `sd_gammaln`).
   1. thread r in [1, d): pu, pl, v and base = pu + pl + pv + pp, scikit-
      learn's expressions in its order (one thread per rank, O(d) each).
   2. thread (r, t), t < MLE_P: the cross-term partial of rank r over the
@@ -44,6 +44,7 @@ from core.soft_f64 import (
     sf64_lt, sf64_gt, sf64_is_nan, sf64_from_int, sf64_neg,
 )
 from x_decomp.cells import F32Ptr
+from core.special_d64 import sd_gammaln  # lane w530-t1: the one float64 log-gamma
 
 #: cross-term partials per rank (phase 2) and argmax partials (phase 4)
 comptime MLE_P = 128
@@ -53,7 +54,6 @@ comptime _M_LOGPI = UInt64(0x3FF250D048E7A1BD)  # 1.1447298858494002
 comptime _M_LOG2PI = UInt64(0x3FFD67F1C864BEB4)  # 1.8378770664093453
 comptime _M_TINY = UInt64(0x3810000000000000)  # 1.1754943508222875e-38
 comptime _M_EPS = UInt64(0x3CD203AF9EE75616)  # 1e-15
-comptime _M_LGHALF = UInt64(0x3FE250D048E7A1BD)  # lgamma(0.5) = log(pi) / 2
 comptime _M_HALF = UInt64(0x3FE0000000000000)  # 0.5
 comptime _M_TWO = UInt64(0x4000000000000000)  # 2.0
 comptime _M_NINF = SF64_INF | SF64_SIGN
@@ -145,12 +145,11 @@ def mle_prep_at(sp: F32Ptr, d: Int, k: Int, s: F32Ptr):
     """Phase 0 at index k < d."""
     _st(s, mle_off_lsp(d) + 2 * k, _logf(_ld(sp, 2 * k)))
     var m = d - k                       # lgamma(m / 2), m >= 1
-    var acc = SF64_ZERO if (m & 1) == 0 else _M_LGHALF
-    var q = 2 if (m & 1) == 0 else 1    # x = q / 2 steps up by 1 to m / 2
-    while q < m:
-        acc = sf64_add(acc, sf64_log(sf64_mul(sf64_from_int(q), _M_HALF)))
-        q += 2
-    _st(s, mle_off_lg(d) + 2 * k, acc)
+    # lane w530-t1 (2026-12-20): the product's one float64 log-gamma (core/special_d64.mojo `sd_gammaln`, the public
+    # `special.gammaln` body, over the same binary64 words), O(1) a thread; was the recurrence lgamma(x + 1) =
+    # lgamma(x) + log(x) from 1 / 2 or 1, O(d) logs a thread and a second log-gamma of its own. Bits change for
+    # PCA(n_components='mle') on every column together.
+    _st(s, mle_off_lg(d) + 2 * k, sd_gammaln(sf64_mul(sf64_from_int(m), _M_HALF)))
 
 
 @always_inline

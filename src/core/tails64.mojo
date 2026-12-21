@@ -36,11 +36,12 @@ The loops are over series terms of one scalar, never over data. No module state.
 """
 from std.math import fma, tanh
 from std.memory import bitcast
-from checks.numerics import identical_mul64, identical_exp64, identical_log64
+from checks.numerics import identical_mul64, identical_exp64
+from core.special_d64 import sd_gammaln, sd_log1p, sd_expm1  # lane w530-t1: log Gamma, log1p and expm1, the special functions' one bodies
 from checks.mode_policy import ROW_VENDOR_MATH
 from core.d64_words import dw, dv
 from core.tails_d64 import (
-    d_log_gamma, d_upper_gamma_q, d_chi2_sf, d_normal_sf2, d_betainc, d_student_sf2, d_tail_p, d_normal_p,
+    d_upper_gamma_q, d_chi2_sf, d_normal_sf2, d_betainc, d_student_sf2, d_tail_p, d_normal_p,
     d_student_p, d_stdtrit,
 )
 
@@ -48,12 +49,6 @@ from core.tails_d64 import (
 comptime TAIL_TWO_SIDED = 0
 comptime TAIL_LESS = 1
 comptime TAIL_GREATER = 2
-
-
-
-@always_inline
-def _mul(a: Float64, b: Float64) -> Float64:
-    return identical_mul64(a, b)
 
 
 @always_inline
@@ -80,8 +75,9 @@ def is_nan64(x: Float64) -> Bool:
 
 @always_inline
 def log_gamma(a: Float64) -> Float64:
-    """log Gamma(a) for a > 0 (Lanczos, g = 7): core/tails_d64.mojo `d_log_gamma`."""
-    return dv(d_log_gamma(dw(a)))
+    """log Gamma(a) for a > 0: core/special_d64.mojo `sd_gammaln` (lane w530-t1: the one log-gamma, the shift to 15
+    and Stirling's series)."""
+    return dv(sd_gammaln(dw(a)))
 
 
 @always_inline
@@ -144,22 +140,15 @@ def ratio_p(num: Int, total: Int) -> Float64:
 
 
 def log1p64(x: Float64) -> Float64:
-    """log(1 + x) for x > -1 (Goldberg: log(u) x / (u - 1), u = 1 + x rounded, exact where u == 1)."""
-    var u = 1.0 + x
-    if u == 1.0:
-        return x
-    return _mul(identical_log64(u), x / (u - 1.0))
+    """log(1 + x) for x > -1: core/special_d64.mojo `sd_log1p` (lane w530-t1: the one body, `special.log1p`'s;
+    Goldberg's form unchanged, +inf now gives +inf where the old form gave NaN)."""
+    return dv(sd_log1p(dw(x)))
 
 
 def expm1_64(x: Float64) -> Float64:
-    """exp(x) - 1 (Kahan: (u - 1) x / log(u), u = exp(x), exact where u == 1)."""
-    var u = identical_exp64(x)
-    if u == 1.0:
-        return x
-    var um = u - 1.0
-    if um == -1.0:
-        return -1.0
-    return _mul(um, x / identical_log64(u))
+    """exp(x) - 1: core/special_d64.mojo `sd_expm1` (lane w530-t1: the one body, `special.expm1`'s; Kahan's form
+    unchanged, an overflowing exp now gives +inf where the old form gave NaN)."""
+    return dv(sd_expm1(dw(x)))
 
 
 def tanh64(x: Float64) -> Float64:

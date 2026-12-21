@@ -28,7 +28,8 @@ SAMPLING (Marshall and Olkin for the Archimedean families; draws: mcrisk/streams
                -log1p(e^{-E_j / V} expm1(-theta)) / theta (log1p and expm1 without cancellation: a small theta keeps
                its digits and theta -> 0 gives e^{-E_j}, independence, continuously)
 THE STUDENT t DISTRIBUTION: T_df(x) = 1 - I_{df / (df + x^2)}(df / 2, 1 / 2) / 2 for x > 0 (the mirror for x <= 0),
-I the regularized incomplete beta in float32 (below; the one tail body, core/tails_d64.mojo, behind its A/B). Its quantile (the density needs
+I the regularized incomplete beta in float32 (core/special_scalar.mojo `special_betainc`; the one tail body,
+core/tails_d64.mojo, behind its A/B below). Its quantile (the density needs
 it) is PINNED: the bracket [-1, 1] doubles (at most T_PPF_GROW times) until it holds p, then T_PPF_BISECT bisection
 steps; at each step F(mid) < p moves the lower end, otherwise the upper (TIE RULE: equal moves the upper); the
 answer is the midpoint of the last bracket.
@@ -58,11 +59,10 @@ from checks.numerics import ftz, identical_sin, identical_exp64
 from core.special_scalar import special_lgamma
 from std.sys import is_defined
 from std.memory import bitcast
-from x_prep.prims import add, sub, mul, div, logf, expf
-from x_prep.stats import lgammaf
 from core.d64_words import dfrom_f32
 from core.cast_in import f64_to_f32_bits
-from core.tails_d64 import d_stdtr, d_stdtrit
+from core.tails_d64 import d_stdtr, d_stdtrit  # lane w530-t2: the one tail body (the A/B arm below)
+from core.special_scalar import special_betainc  # lane w530-t1: the one float32 incomplete beta (x_prep/stats.mojo betainc deleted)
 
 comptime COP_GAUSS = 0
 comptime COP_T = 1
@@ -78,9 +78,6 @@ comptime COP_FIT = 4
 
 comptime T_PPF_GROW = 64
 comptime T_PPF_BISECT = 48
-comptime _T_ITERS = 300
-comptime _T_EPS = Float32(3.0e-7)
-comptime _T_TINY = Float32(1.0e-30)
 comptime KT_CHUNK = 4096
 comptime KT_WORDS = 4
 comptime FRANK_BISECT = 200
@@ -182,65 +179,14 @@ def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32,
 # core/tails_d64.mojo (the public `special.stdtr` / `stdtrit`, every statistics test); with
 # -D MOJOLEARN_MCRISK_FAST_T_ONE_BODY the copula's margin reads it: t_cdf is `d_stdtr` and t_ppf `d_stdtrit` (Halley
 # steps on the incomplete beta) on the widened words, rounded once to float32. The default is still the float32 path
-# below (the float32 continued fraction formerly in x_prep/stats.mojo, which no other caller reads now, and the
+# below (the float32 incomplete beta core/special_scalar.mojo `special_betainc`, lane w530-t1's, which float32 calls of
+# special.betainc share, and the
 # pinned bisection), because these run per sample and per margin inside the copula kernels and the one body is
 # binary64 (soft binary64 on Apple, a 1/64-rate unit on the L40S): AGENTS.md "When a removal needs a measurement"
 # (a different precision on a hot path) times the replacement first. The A/B: StudentTCopula rvs and logpdf, NVIDIA,
-# both arms; RUN OWED, recorded in docs/apple-fast/EXPERIMENTS.md. The winner stays and the other arm, with the float32
-# fraction if it loses, is deleted with its tombstone.
+# both arms; RUN OWED, recorded in docs/apple-fast/EXPERIMENTS.md. The winner stays and the other arm is deleted with
+# its tombstone.
 comptime MCRISK_T_ONE_BODY = is_defined["MOJOLEARN_MCRISK_FAST_T_ONE_BODY"]()
-
-
-def _t_betacf32(a: Float32, b: Float32, x: Float32) -> Float32:
-    """NR 6.4 `betacf` in float32 (300 terms, relative 3e-7; x_prep/stats.mojo's former body, moved word for word)."""
-    var qab = add(a, b)
-    var qap = add(a, Float32(1))
-    var qam = sub(a, Float32(1))
-    var c = Float32(1)
-    var d = sub(Float32(1), div(mul(qab, x), qap))
-    if abs(d) < _T_TINY:
-        d = _T_TINY
-    d = div(Float32(1), d)
-    var h = d
-    for m in range(1, _T_ITERS + 1):  # small-loop(continued-fraction terms of one scalar)
-        var fm = Float32(m)
-        var m2 = mul(Float32(2), fm)
-        var aa = div(mul(mul(fm, sub(b, fm)), x), mul(add(qam, m2), add(a, m2)))
-        d = add(Float32(1), mul(aa, d))
-        if abs(d) < _T_TINY:
-            d = _T_TINY
-        c = add(Float32(1), div(aa, c))
-        if abs(c) < _T_TINY:
-            c = _T_TINY
-        d = div(Float32(1), d)
-        h = mul(h, mul(d, c))
-        aa = div(sub(Float32(0), mul(mul(add(a, fm), add(qab, fm)), x)), mul(add(a, m2), add(qap, m2)))
-        d = add(Float32(1), mul(aa, d))
-        if abs(d) < _T_TINY:
-            d = _T_TINY
-        c = add(Float32(1), div(aa, c))
-        if abs(c) < _T_TINY:
-            c = _T_TINY
-        d = div(Float32(1), d)
-        var del_ = mul(d, c)
-        h = mul(h, del_)
-        if abs(sub(del_, Float32(1))) < _T_EPS:
-            break
-    return h
-
-
-def _t_betainc32(a: Float32, b: Float32, x: Float32) -> Float32:
-    """I_x(a, b) in float32, 0 <= x <= 1 (x_prep/stats.mojo's former `betainc`, moved word for word)."""
-    if x <= Float32(0):
-        return Float32(0)
-    if x >= Float32(1):
-        return Float32(1)
-    var lbt = add(sub(sub(lgammaf(add(a, b)), lgammaf(a)), lgammaf(b)),
-                  add(mul(a, logf(x)), mul(b, logf(sub(Float32(1), x)))))
-    var bt = expf(lbt)
-    if x < div(add(a, Float32(1)), add(add(a, b), Float32(2))):
-        return div(mul(bt, _t_betacf32(a, b, x)), a)
-    return sub(Float32(1), div(mul(bt, _t_betacf32(b, a, sub(Float32(1), x))), b))
 
 
 @always_inline
@@ -248,7 +194,7 @@ def t_cdf(x: Float32, df: Float32) -> Float32:
     comptime if MCRISK_T_ONE_BODY:
         return bitcast[DType.float32](f64_to_f32_bits(d_stdtr(dfrom_f32(df), dfrom_f32(x))))
     var z = mc_q(df, mc_a(df, mc_m(x, x)))
-    var tail = mc_m(Float32(0.5), _t_betainc32(mc_m(Float32(0.5), df), Float32(0.5), z))
+    var tail = mc_m(Float32(0.5), special_betainc(mc_m(Float32(0.5), df), Float32(0.5), z))
     return mc_s(Float32(1), tail) if x > Float32(0) else tail
 
 

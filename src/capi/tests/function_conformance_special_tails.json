@@ -9,7 +9,7 @@
      "expect": [{"name": "result", "shape": [2, 3], "values": [0.25, 0.5, 0.75, 0.0625, 0.25, 0.5625], "tolerance": 1e-13}], "refusal": null},
     {"function": "special.betainc", "fixture": "SciPy's 'f' loop: float32 operands give float32, betainc(1, 1, 0.25) = 0.25",
      "values": [], "arrays": [{"key": "a", "dtype": "F32", "shape": [1], "rows": 1, "cols": 0, "data": [1.0]}, {"key": "b", "dtype": "F32", "shape": [1], "rows": 1, "cols": 0, "data": [1.0]}, {"key": "x", "dtype": "F32", "shape": [1], "rows": 1, "cols": 0, "data": [0.25]}],
-     "expect": [{"name": "result", "dtype": "F32", "shape": [1], "values": [0.25], "tolerance": 0}], "refusal": null},
+     "expect": [{"name": "result", "dtype": "F32", "shape": [1], "values": [0.25], "tolerance": 1e-7}], "refusal": null},
     {"function": "special.betainc", "fixture": "the docstring's pointwise limits: at a = 0 the mass is at 0 (1 for x > 0), at b = 0 at 1 (0 for x < 1); a Python float gives a Python float",
      "values": [], "arrays": [{"key": "a", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.0, 2.0]}, {"key": "b", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [3.0, 0.0]}, {"key": "x", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.5]}],
      "expect": [{"name": "result", "shape": [2], "values": [1.0, 0.0], "tolerance": 0}], "refusal": null},

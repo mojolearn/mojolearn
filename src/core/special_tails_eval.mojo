@@ -41,6 +41,9 @@ from core.tails_d64 import (
     d_gamma_logpdf,
 )
 
+# Codes 0, 2, 4, 5 (betainc, betaincinv, gammainc, gammaincc) are kept unused: those four names are rows of
+# core/schema/functions/special.json on lane w530-t1's entry, whose float64 path calls the same bodies of
+# core/tails_d64.mojo (core/special_values.mojo); this table serves the other codes.
 comptime ST_BETAINC = 0
 comptime ST_BETAINCC = 1
 comptime ST_BETAINCINV = 2
@@ -271,18 +274,10 @@ def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale
 @always_inline
 def tails_eval[OP: Int](v0: D64, v1: D64, v2: D64, v3: D64, v4: D64) -> D64:
     """Operation OP (the module note) on its operands; the unused slots are ignored."""
-    comptime if OP == ST_BETAINC:
-        return d_betainc_pub(v0, v1, v2)
-    elif OP == ST_BETAINCC:
+    comptime if OP == ST_BETAINCC:
         return d_betaincc_pub(v0, v1, v2)
-    elif OP == ST_BETAINCINV:
-        return d_betaincinv(v0, v1, v2)
     elif OP == ST_BETAINCCINV:
         return d_betainccinv(v0, v1, v2)
-    elif OP == ST_GAMMAINC:
-        return d_gammainc(v0, v1)
-    elif OP == ST_GAMMAINCC:
-        return d_gammaincc(v0, v1)
     elif OP == ST_GAMMAINCINV:
         return d_gammaincinv(v0, v1)
     elif OP == ST_GAMMAINCCINV:
@@ -315,11 +310,17 @@ def tails_eval[OP: Int](v0: D64, v1: D64, v2: D64, v3: D64, v4: D64) -> D64:
         return D64_NAN
 
 
+@always_inline
+def tails_op_listed(op: Int) -> Bool:
+    """A code this table serves (codes 0, 2, 4, 5 are special.json's rows: the note above ST_BETAINC)."""
+    if op >= 0 and op < ST_SPECIAL_COUNT:
+        return op != ST_BETAINC and op != ST_BETAINCINV and op != ST_GAMMAINC and op != ST_GAMMAINCC
+    return op >= ST_DIST_BASE and op < ST_OPERATION_COUNT and (op - ST_DIST_BASE) % 8 < ST_METHOD_COUNT
+
+
 def tails_op_known(op: Int) -> Bool:
     """An operation code of the table (host side, once per call)."""
-    if op >= 0 and op < ST_SPECIAL_COUNT:
-        return True
-    return op >= ST_DIST_BASE and op < ST_OPERATION_COUNT and (op - ST_DIST_BASE) % 8 < ST_METHOD_COUNT
+    return tails_op_listed(op)
 
 
 @always_inline

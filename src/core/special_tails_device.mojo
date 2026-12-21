@@ -25,7 +25,8 @@ from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.special_tails_eval import (
     TailsP, tails_element, TAILS_PLAN_WORDS, TAILS_OPERANDS, TP_N, TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE,
-    TP_DTYPE, TP_COUNT, TM_ABSENT, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_METHOD_COUNT,
+    TP_DTYPE, TP_COUNT, TM_ABSENT, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_METHOD_COUNT, ST_BETAINC,
+    ST_BETAINCINV, ST_GAMMAINC, ST_GAMMAINCC,
 )
 from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES
 
@@ -104,9 +105,11 @@ def _device_dispatch(operation: Int, aa: Int) raises:
     """The instantiated kernel of `operation` (one compare per code, once per call)."""
     var ctx = process_ctx[CORE_DEVCTX_SLOT]()
     comptime for k in range(ST_SPECIAL_COUNT):
-        if operation == k:
-            _device_run[k](ctx, aa)
-            return
+        # codes 0, 2, 4, 5 are special.json's rows (core/special_tails_eval.mojo): no loop or kernel instantiated
+        comptime if k != ST_BETAINC and k != ST_BETAINCINV and k != ST_GAMMAINC and k != ST_GAMMAINCC:
+            if operation == k:
+                _device_run[k](ctx, aa)
+                return
     comptime for d in range(ST_DIST_COUNT):
         comptime for m in range(ST_METHOD_COUNT):
             if operation == ST_DIST_BASE + 8 * d + m:

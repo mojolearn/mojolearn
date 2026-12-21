@@ -8,7 +8,7 @@ the GPU binding downloaded the latent mean and variance and ran
 `gpc_proba` on host threads).
 
 `gpc_pi_star_sf64` is `gaussian_process/host/gpc_steps.mojo::gpc_pi_star`
-statement for statement, and `gpc_erf_sf64` is its `gpc_erf64`: every
+statement for statement (its erf the product's one float64 erf, core/special_d64.mojo `sd_erf`): every
 operation there is one IEEE binary64 operation in round-to-nearest (the
 products through `pinned_mul_f64`, the fused steps through an explicit
 `fma`, `sqrt` the correctly rounded square root, the exponential
@@ -36,6 +36,7 @@ the same source.
 from std.memory import bitcast
 
 from checks.numerics import ftz
+from core.special_d64 import sd_erf  # lane w530-t1: the one float64 erf
 from core.soft_f64 import (
     SF64_FRAC,
     SF64_HIDDEN,
@@ -73,15 +74,16 @@ comptime _COEF3 = UInt64(0x406003F190EC4BEE)
 comptime _COEF4 = UInt64(0xC09F69FA1685A876)
 comptime _HALF_COEF_SUM = UInt64(0x3FDFFFFFFAA1A800)
 comptime _PI64 = UInt64(0x400921FB54442D18)
-comptime _SQRT_PI64 = UInt64(0x3FFC5BF891B4EF6A)
-comptime _TWO_OVER_SQRT_PI64 = UInt64(0x3FF20DD750429B6D)
 comptime _HALF64 = UInt64(0x3FE0000000000000)
 comptime _TWO64 = UInt64(0x4000000000000000)
-comptime _THREE64 = UInt64(0x4008000000000000)
-comptime _SIX64 = UInt64(0x4018000000000000)
 
-comptime GPC_ERF_SERIES_TERMS_SF = 80
-comptime GPC_ERFC_CF_LEVELS_SF = 40
+# TOMBSTONE-NOTE (lane w530-t1, 2026-12-20): `gpc_erf_sf64` (this file's soft-binary64 erf: the Maclaurin series below
+# 3, a continued fraction to 6, statement for statement the host's `gpc_erf64`) is deleted, with its constants
+# (_SQRT_PI64, _TWO_OVER_SQRT_PI64, _THREE64, _SIX64, GPC_ERF_SERIES_TERMS_SF, GPC_ERFC_CF_LEVELS_SF): the class
+# probability calls the product's ONE float64 erf, core/special_d64.mojo `sd_erf` (fdlibm's, the public `special.erf`
+# body), over the same binary64 words (soft_f64 on Apple, the double unit on the host, NVIDIA and AMD: the IEEE word
+# either way). Bits change for GaussianProcessClassifier's probabilities on every column together. Code recoverable at
+# c031103f36.
 
 
 def sf64_sqrt(a: UInt64) -> UInt64:
@@ -140,43 +142,6 @@ def sf64_sqrt(a: UInt64) -> UInt64:
     return (UInt64(er - 1) << 52) + m
 
 
-def gpc_erf_sf64(x: UInt64) -> UInt64:
-    """`gpc_steps.mojo::gpc_erf64`, statement for statement."""
-    if sf64_is_nan(x):
-        return SF64_NAN
-    var ax = x
-    var negative = False
-    if sf64_lt(x, SF64_ZERO):
-        ax = sf64_neg(x)
-        negative = True
-    var r = SF64_ONE
-    if sf64_lt(ax, _THREE64):
-        var x2 = sf64_mul(ax, ax)
-        var neg_x2 = sf64_neg(x2)
-        var t = ax
-        var s = ax
-        for n in range(1, GPC_ERF_SERIES_TERMS_SF):
-            var tn = sf64_mul(t, neg_x2)
-            t = sf64_div(tn, sf64_from_int(n))
-            var q = sf64_div(t, sf64_from_int(2 * n + 1))
-            s = sf64_add(s, q)
-        r = sf64_mul(s, _TWO_OVER_SQRT_PI64)
-    elif sf64_lt(ax, _SIX64):
-        var t = ax
-        for kk in range(GPC_ERFC_CF_LEVELS_SF):
-            var k = GPC_ERFC_CF_LEVELS_SF - kk
-            var h = sf64_mul(sf64_from_int(k), _HALF64)
-            var q = sf64_div(h, t)
-            t = sf64_add(ax, q)
-        var e = sf64_exp(sf64_neg(sf64_mul(ax, ax)))
-        var den = sf64_mul(_SQRT_PI64, t)
-        var c = sf64_div(e, den)
-        r = sf64_sub(SF64_ONE, c)
-    if negative:
-        return sf64_neg(r)
-    return r
-
-
 @always_inline
 def _lambda_sf(k: Int) -> UInt64:
     if k == 0:
@@ -218,12 +183,12 @@ def gpc_pi_star_sf64(mean: Float32, variance: Float32) -> UInt64:
             var alpha = sf64_div(SF64_ONE, sf64_mul(_TWO64, va))
             var ratio = sf64_div(alpha, sf64_fma(lam, lam, alpha))
             var arg = sf64_mul(gamma, sf64_sqrt(ratio))
-            var num = sf64_mul(sf64_sqrt(sf64_div(_PI64, alpha)), gpc_erf_sf64(arg))
+            var num = sf64_mul(sf64_sqrt(sf64_div(_PI64, alpha)), sd_erf(arg))
             var inner = sf64_mul(sf64_mul(va, _TWO64), _PI64)
             var den = sf64_mul(_TWO64, sf64_sqrt(inner))
             integral = sf64_div(num, den)
         else:
-            integral = sf64_mul(_HALF64, gpc_erf_sf64(gamma))
+            integral = sf64_mul(_HALF64, sd_erf(gamma))
         acc = sf64_fma(_coef_sf(k), integral, acc)
     return sf64_add(acc, _HALF_COEF_SUM)
 

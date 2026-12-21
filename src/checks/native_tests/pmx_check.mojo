@@ -30,6 +30,7 @@ from pmx.words import (
     pmx_sw_term, pmx_moment_terms, pmx_sw_pvalue,
 )
 from pmx.host import pmx_segq_host
+from core.special_scalar import special_lgamma  # lane w530-t1: pmx_lgamma deleted; the one float32 log-gamma
 
 comptime PMX_UNITS = 5
 
@@ -122,6 +123,7 @@ def _unit_tests() raises:
     # lane w530-t2: the t tail above 100 df is the exact tail now (was the normal approximation); 200 df, t = 2:
     # 2 (1 - stdtr(200, 2)), about 0.0469: between the 120 df table value 0.0478 and the normal's 0.0455
     _near(Float64(pmx_t_two_sided(Float32(2), 200)), 0.0469, 1e-3, "t two-sided at 200 df")
+    _near(Float64(special_lgamma(Float32(5))), log(24.0), 2e-5, "lgamma(5)")
     _near(Float64(pmx_chi2_cdf(Float32(2), 2)), 1.0 - exp(-1.0), 2e-5, "chi2 cdf")
     _near(Float64(pmx_t_two_sided(Float32(2), 10)), 0.0733880, 2e-5, "t two-sided")
     # Shapiro-Wilk of 1, 2, 4 from the fold sums the columns compute

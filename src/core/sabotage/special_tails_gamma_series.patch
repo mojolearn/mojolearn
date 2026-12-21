@@ -1,7 +1,7 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -195,7 +195,7 @@
+@@ -171,7 +171,7 @@
      var ap = a
      for _ in range(_TERMS):  # small-loop(series terms of one scalar)
          ap = dadd(ap, D64_ONE)

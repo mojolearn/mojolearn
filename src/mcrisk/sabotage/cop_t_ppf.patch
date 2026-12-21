@@ -1,7 +1,7 @@
 diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
 --- a/mcrisk/copula.mojo
 +++ b/mcrisk/copula.mojo
-@@ -274,8 +274,8 @@
+@@ -220,8 +220,8 @@
          if t_cdf(mid, df) < p:
              lo = mid
          else:

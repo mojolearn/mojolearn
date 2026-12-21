@@ -23,8 +23,8 @@ from checks.numerics import (
 )
 from core.segmented_sort import float_to_sortable
 from core.d64_words import dfrom_int, dfrom_f32
-from core.cast_in import f64_to_f32_bits
-from core.tails_d64 import d_student_sf2, d_chdtr  # lane w530-t2: the one tail body (the summary tests)
+from core.special_d64 import sd_round_f32
+from core.tails_d64 import d_student_sf2, d_chdtr  # lanes w530-t1 / w530-t2: the one tail body (the summary tests)
 
 comptime PF = MutPointer[Float32, MutAnyOrigin]
 comptime PI = MutPointer[Int32, MutAnyOrigin]
@@ -429,26 +429,20 @@ def pmx_npde_subject(
 # ------------------------------------------------------------------------------- the summary tests (npde) ----
 
 
-# ONE BODY (lane w530-t2, 2026-12-20; task T2 of the expose list): the t and chi-square tails of the summary tests are
-# the tree's one tail body, core/tails_d64.mojo (the public `special.stdtr` / `chdtr`, every statistics test), on the
-# arguments widened exactly, rounded ONCE to float32 by the integer round-to-nearest-even narrowing (the same word on
-# the host and in a kernel). This file's float32 copies (`pmx_lgamma`, `_pmx_betacf`, `pmx_betainc`, `pmx_gammainc`,
-# 200 / 500 terms at relative 3e-7) and the normal approximations they needed above 100 degrees of freedom (A&S
-# 26.7.8, Wilson-Hilferty; about 1e-4) are deleted: the tails are exact at every df. Once per summary call, never per
-# observation. BITS CHANGE (every column together): p_mean and p_variance (and p_global) move by the float32
-# fraction's error, and above 100 df by the approximation's.
-
-
-@always_inline
-def _pmx_f32(w: UInt64) -> Float32:
-    """The float32 nearest to the binary64 word (round to nearest even)."""
-    return bitcast[DType.float32](f64_to_f32_bits(w))
+# ONE BODY (lanes w530-t1 and w530-t2, 2026-12-20): the t and chi-square tails of the summary tests are the tree's one
+# tail body, core/tails_d64.mojo (the public `special.stdtr` / `chdtr`, every statistics test), on the arguments
+# widened exactly, rounded ONCE to float32 and flushed (core/special_d64.mojo `sd_round_f32`: the same word on the host
+# and in a kernel). This file's float32 copies (`pmx_lgamma`, `_pmx_betacf`, `pmx_betainc`, `pmx_gammainc`, 200 / 500
+# terms at relative 3e-7) and the normal approximations they needed above 100 degrees of freedom (A&S 26.7.8,
+# Wilson-Hilferty, about 1e-4, which existed because the float32 log-gamma differences lost digits there) are deleted:
+# the tails keep their digits at every df (AGENTS.md "remove what a change made unnecessary"). Once per summary call,
+# never per observation. BITS CHANGE (every column together) for npde's summary tests.
 
 
 @always_inline
 def pmx_t_two_sided(t: Float32, df: Int) -> Float32:
     """P(|T_df| >= |t|): core/tails_d64.mojo `d_student_sf2`."""
-    return _pmx_f32(d_student_sf2(dfrom_int(df), dfrom_f32(t)))
+    return sd_round_f32(d_student_sf2(dfrom_int(df), dfrom_f32(t)))
 
 
 @always_inline
@@ -456,7 +450,7 @@ def pmx_chi2_cdf(c: Float32, df: Int) -> Float32:
     """P(X <= c), X ~ chi-square with df degrees of freedom: core/tails_d64.mojo `d_chdtr` (0 for c <= 0)."""
     if c <= Float32(0):
         return Float32(0)
-    return _pmx_f32(d_chdtr(dfrom_int(df), dfrom_f32(c)))
+    return sd_round_f32(d_chdtr(dfrom_int(df), dfrom_f32(c)))
 
 
 @always_inline

@@ -1,0 +1,13 @@
+diff --git a/core/special_d64.mojo b/core/special_d64.mojo
+index 91a116b173..9d3a98dd5c 100644
+--- a/core/special_d64.mojo
++++ b/core/special_d64.mojo
+@@ -229,7 +229,7 @@ def _sd_is_inf(x: D64) -> Bool:
+ @always_inline
+ def _erf_pq_small(z: D64) -> D64:
+     """y = pp(z) / qq(z) of fdlibm's |x| < 0.84375 branch."""
+-    var r = _PP4
++    var r = D64_ZERO  # SABOTAGE special-erf-small-poly: the pp4 term of erf's small-argument numerator dropped
+     r = _sd_horner(r, z, _PP3)
+     r = _sd_horner(r, z, _PP2)
+     r = _sd_horner(r, z, _PP1)

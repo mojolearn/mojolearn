@@ -158,6 +158,10 @@ FAMILIES = [
     ("fft", "Fourier and spherical harmonic transforms",
      "Discrete Fourier transforms under the numpy.fft names, and real spherical harmonic transforms.",
      ("fft",), ("FFT",), {"fft"}),
+    ("special", "Special functions",
+     "The error function, the normal distribution, the gamma and beta families, logistic and entropy terms, I0 and "
+     "sin(pi x) under the scipy.special names, as ufuncs over arrays of any rank.",
+     ("special",), (), {"special"}),
     ("image", "Images, volumes and medical imaging",
      "Resize, rescale and zoom images and volumes, spline interpolation, and resampling to a new voxel spacing; "
      "segmentation metrics, connected components, morphology and registration.",
