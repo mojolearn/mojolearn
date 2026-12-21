@@ -634,6 +634,10 @@ def _check_scoring_op(a: _IntP, q: _IntP) raises -> Int:
     multimetric form (read by the schema as a bool). Once per call; computes nothing."""
     if q[0] == 0 and a[0] != 0:
         var name = _lent_text(a[0], q[1])
+        # WHY REFUSED (audit w550-a6a, searched): the library has no multimetric scorer object to return. cross_validate
+        # and the searches take several scorers as the names themselves, joined by chr(31) (a one-name list ends with
+        # one: model_selection/meta_admit_search.mojo, the list form), and score each inside their own run; nothing
+        # holds them as one callable value. So a list is refused here in words naming where it is taken.
         if name.find(chr(31)) >= 0:
             raise Error("TypeError: check_scoring(): several scorers (a list, tuple or set of names) make scikit-learn's "
                 + "multimetric scorer, which this library does not make as an object; give the names to "
