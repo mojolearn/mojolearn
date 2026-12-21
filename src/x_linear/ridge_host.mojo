@@ -169,13 +169,23 @@ def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
             def rows_loo(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm fwp, imm ym, imm xm, imm rhs,
                                             imm zz, imm mm, imm sw, imm fi, imm wo, imm wsum, imm la, imm lb,
                                             imm t_n, imm rx}:
+                # (audit w550-a3a) the one-target body or the targets' body, chosen once per row block
                 comptime if is_gpu():
-                    _loo_rows(x, y, n, d, fwp, ym, xm, rhs, fwp + zz, mm, sw, fi, wo, wsum, fwp + la, fwp + lb, lo, hi,
-                              t_n, rx)
+                    if t_n == 1:
+                        _loo_rows[False](x, y, n, d, fwp, ym, xm, rhs, fwp + zz, mm, sw, fi, wo, wsum, fwp + la,
+                                         fwp + lb, lo, hi, t_n, rx)
+                    else:
+                        _loo_rows[True](x, y, n, d, fwp, ym, xm, rhs, fwp + zz, mm, sw, fi, wo, wsum, fwp + la,
+                                        fwp + lb, lo, hi, t_n, rx)
                 else:
                     var zb = List[Float32](length=max(d, 1), fill=Float32(0))
-                    _loo_rows(x, y, n, d, fwp, ym, xm, rhs, FP(unsafe_from_address=Int(zb.unsafe_ptr())), mm, sw, fi,
-                              wo, wsum, fwp + la, fwp + lb, lo, hi, t_n, rx)
+                    var zp = FP(unsafe_from_address=Int(zb.unsafe_ptr()))
+                    if t_n == 1:
+                        _loo_rows[False](x, y, n, d, fwp, ym, xm, rhs, zp, mm, sw, fi, wo, wsum, fwp + la, fwp + lb,
+                                         lo, hi, t_n, rx)
+                    else:
+                        _loo_rows[True](x, y, n, d, fwp, ym, xm, rhs, zp, mm, sw, fi, wo, wsum, fwp + la, fwp + lb,
+                                        lo, hi, t_n, rx)
                     _ = zb^
 
             par_rows(rows_loo, n)

@@ -8,4 +8,4 @@ diff --git a/x_linear/ridge.mojo b/x_linear/ridge.mojo
 +    return rhs  # SABOTAGE multi-target leave-one-out: every target's solve in one slot, the last one read by all
 
 
- def _loo_rows(x: FP, y: FP, n: Int, d: Int, fw: FP, ym: Int, xm: Int, rhs: Int, zb: FP, mm: Int,
+ def _loo_rows[MULTI: Bool](x: FP, y: FP, n: Int, d: Int, fw: FP, ym: Int, xm: Int, rhs: Int, zb: FP, mm: Int,

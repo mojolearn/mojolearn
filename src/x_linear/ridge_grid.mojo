@@ -172,8 +172,9 @@ def ra_factor_kernel(d: Int32, t_n: Int32, alpha: Float32, fw: FP, state: FP, tw
     witness_end(wf, woff, nonce)
 
 
-def ra_loo_kernel(x: FP, y: FP, n: Int32, d: Int32, t_n: Int32, sw: Int32, fi: Int32, lo: Int32, cnt: Int32, fw: FP,
-                  state: FP, scr: FP, la: FP, lb: FP, wf: IP, woff: Int32, nonce: Int32):
+def ra_loo_kernel[MULTI: Bool](x: FP, y: FP, n: Int32, d: Int32, t_n: Int32, sw: Int32, fi: Int32, lo: Int32,
+                               cnt: Int32, fw: FP, state: FP, scr: FP, la: FP, lb: FP, wf: IP, woff: Int32,
+                               nonce: Int32):
     """Thread per row of [lo, lo + cnt): its leave-one-out terms of every
     target (its own d words of scratch; `_loo_rows`, the host's body)."""
     var q = _gid()
@@ -183,8 +184,8 @@ def ra_loo_kernel(x: FP, y: FP, n: Int32, d: Int32, t_n: Int32, sw: Int32, fi: I
         var tn = Int(t_n)
         var o = _ridge_off(dd, tn)
         var i = Int(lo) + q
-        _loo_rows(x, y, nn, dd, fw, o[4], o[0], o[3], scr + q * dd, o[2], sw != 0, fi != 0, nn * tn,
-                  ld(state, RS_WSUM), la, lb, i, i + 1, tn, o[5] + dd * tn)
+        _loo_rows[MULTI](x, y, nn, dd, fw, o[4], o[0], o[3], scr + q * dd, o[2], sw != 0, fi != 0, nn * tn,
+                         ld(state, RS_WSUM), la, lb, i, i + 1, tn, o[5] + dd * tn)
     witness_end(wf, woff, nonce)
 
 
@@ -336,10 +337,17 @@ def ridge_fit_grid(
         var lo = 0
         while lo < n:
             var cnt = min(slice, n - lo)
-            ctx.enqueue_function[ra_loo_kernel](xp, yp, Int32(n), Int32(d), Int32(t_n), Int32(sw), Int32(fi), Int32(lo),
-                                                Int32(cnt), fwp, stp, dscr.unsafe_ptr(), dla.unsafe_ptr(),
-                                                dlb.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=_rb(cnt),
-                                                block_dim=RG_TPB)
+            # (audit w550-a3a) the one-target kernel (RidgeCV: its old body) or the targets' kernel, one compare a launch
+            if t_n == 1:
+                ctx.enqueue_function[ra_loo_kernel[False]](
+                    xp, yp, Int32(n), Int32(d), Int32(t_n), Int32(sw), Int32(fi), Int32(lo), Int32(cnt), fwp, stp,
+                    dscr.unsafe_ptr(), dla.unsafe_ptr(), dlb.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                    grid_dim=_rb(cnt), block_dim=RG_TPB)
+            else:
+                ctx.enqueue_function[ra_loo_kernel[True]](
+                    xp, yp, Int32(n), Int32(d), Int32(t_n), Int32(sw), Int32(fi), Int32(lo), Int32(cnt), fwp, stp,
+                    dscr.unsafe_ptr(), dla.unsafe_ptr(), dlb.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                    grid_dim=_rb(cnt), block_dim=RG_TPB)
             wo += _rb(cnt)
             lo += cnt
         ctx.enqueue_function[ra_err_parts_kernel](Int32(n), Int32(t_n), dla.unsafe_ptr(), dlb.unsafe_ptr(), stp,
