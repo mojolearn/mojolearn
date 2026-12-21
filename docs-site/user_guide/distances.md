@@ -53,8 +53,11 @@ idx, dist = metrics.pairwise_distances_argmin_min(X, Y)
 scikit-learn's names (`l1`, `l2`, `manhattan`, `nan_euclidean`, `haversine`, the SciPy metrics and
 `precomputed`), and `ensure_all_finite` refuses NaN and infinity as scikit-learn does. A metric given as a
 Python function is not taken, because it would run inside the computation: use one of the names.
-`pairwise_distances_chunked` returns the rows of the distance matrix in blocks of at most `working_memory`
-MiB.
+`pairwise_distances_chunked` returns the rows of the distance matrix in blocks sized by `working_memory` (MiB),
+all at once: a matrix larger than `working_memory` is refused, so pass a larger value or call
+`pairwise_distances` on row slices of `X`. `pairwise_distances_argmin` and `pairwise_distances_argmin_min`
+take the metric's numbers in `metric_kwargs` (`{"p": 3}`) and its arrays as keyword arguments
+(`metric="seuclidean", V=v`).
 
 ## Results
 
