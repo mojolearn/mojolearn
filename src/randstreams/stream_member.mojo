@@ -778,8 +778,12 @@ comptime RS_O_CHOICE_AXIS = 10
 #: float32 resolution floor of the positive-semidefinite test (module note at `_mvn_factor`): 64 ulps of the largest
 #: covariance entry
 comptime RS_MVN_ULPS = Float32(64.0 * 1.1920928955078125e-07)
-#: sqrt(float64 eps): NumPy's atol of choice's sum-to-one test
-comptime RS_CHOICE_ATOL = 1.4901161193847656e-08
+#: the atol of choice's sum-to-one test: sqrt(float32 eps), the atol NumPy takes for a float32 p (max(sqrt(eps64),
+#: sqrt(eps of p's dtype))). The C interface hands p over as float64 words with no element dtype (the schema's array
+#: value), so the dtype NumPy reads is not known here; this family draws in float32 throughout, and a float32 p summed
+#: in float64 misses 1 by more than sqrt(float64 eps) (1.5e-8) at a few hundred entries, which NumPy accepts (audit
+#: w530-t18a: it was sqrt(float64 eps), refusing every float32 p of that size)
+comptime RS_CHOICE_ATOL = 3.4526698300124393e-04
 
 
 struct _Tail(Movable):
@@ -1233,7 +1237,13 @@ def _choice(slot: _SlotPtr, call: _CallPtr) raises:
     draws of the stream's permutation of [0, pop) (a uniform sample in random order: shuffle=False gives the same, a
     speed hint NumPy makes no promise of order for); without replace with p, the exponential race (rs_weighted_key),
     NumPy's successive weighted draw. An int a answers the indices (int64); an array a its entries along `axis`, as
-    float64 (NumPy keeps a's dtype: an integer array comes back as float64 here)."""
+    float64 (NumPy keeps a's dtype: an integer array comes back as float64 here). WHY float64 (audit w530-t18a): the C
+    interface's array value is a float64 matrix (core/member_schema_types.mojo SCHEMA_VALUE_ARRAY), and the schema's
+    count_tail pack (core/member_schema.mojo `_array_pack`) writes its elements as float64 words with no element dtype,
+    so a's own dtype never reaches this member; the entries are taken as their 64-bit words, exact for every float64
+    and for every integer up to 2**53. Two limits from the same form: probabilities are resolved to float32's 2**-24
+    (the table's bisection takes one float32 uniform), and the sum-to-one test uses float32's atol
+    (RS_CHOICE_ATOL)."""
     var who = String("RandomStream.choice")
     var o = _begin(slot, call, who, "a")
     var counts: List[Int] = [2, 5, 8]
