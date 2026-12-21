@@ -195,6 +195,15 @@ NOT_MEASURED = (
      "(one body), timed by the kNN lanes"),
     ("mojolearn.neighbors.radius_neighbors_graph", "the function form of NearestNeighbors.radius_neighbors_graph "
      "(one body), timed by the radius-neighbors lane"),
+    # lane w530-t1 (2026-12-20): the special functions of core/schema/functions/special.json, scipy.special's ufuncs.
+    # A standalone call is one scalar formula per element (memory-bound, no algorithm to race); the one body of each
+    # runs, timed, inside the lanes of the families that use it (the statistics tests' tails, GaussianProcessClassifier,
+    # BayesianGaussianMixture, KernelDensity, PCA(n_components='mle'), the GLMM, QuantileTransformer, Platt scaling,
+    # the survival models)
+    *[("mojolearn.special." + _name, "an elementwise special function (scipy.special's ufunc): one scalar formula "
+       "per element, memory-bound alone; its one body is timed inside the lanes of the families that use it")
+      for _name in ("erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "psi", "expit", "logit", "log_expit",
+                    "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0")],
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),

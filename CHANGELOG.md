@@ -31,15 +31,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 ### Special functions
 
 - **`special`, a new module with scipy.special's names.** `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`
-  (also `psi`), `betainc`, `betaincinv`, `gammainc`, `gammaincc`, `expit`, `logit`, `log_expit`, `log1p`, `expm1`,
-  `xlogy`, `xlog1py`, `entr`, `rel_entr`, `softplus`, `i0`, `sinpi` and `cospi`, as ufuncs over arrays of any rank
-  with NumPy's broadcasting and `out=`, float32 and float64, on the CPU and every GPU, the same bits on each. They
-  are the functions the library's own algorithms compute, and those algorithms now share them: the t, F and
-  chi-square tails, bioequivalence, npde's tests, the scorecard, Gaussian-process classification,
-  BayesianGaussianMixture, LDA, KernelDensity's normalization, PCA's `n_components='mle'`, the Poisson GLMM's
-  log-likelihood, QuantileTransformer's normal output, Platt scaling and the survival models each ran their own
-  copy of one of these functions before. Their results change in the last bits, on every device together; npde's
-  t and chi-square tests no longer switch to a normal approximation above 100 degrees of freedom.
+  (also `psi`), `expit`, `logit`, `log_expit`, `log1p`, `expm1`, `xlogy`, `xlog1py`, `entr`, `rel_entr`, `softplus`
+  and `i0`, as ufuncs over arrays of any rank with NumPy's broadcasting and `out=`, float32 and float64, on the CPU
+  and every GPU, the same bits on each. They are the functions the library's own algorithms compute, and those
+  algorithms now share them: the t, F and chi-square tails, bioequivalence, npde's tests, the scorecard,
+  Gaussian-process classification, BayesianGaussianMixture, KernelDensity's normalization, PCA's
+  `n_components='mle'`, the Poisson GLMM's log-likelihood, QuantileTransformer's normal output, RobustScaler's
+  `unit_variance`, the convergence diagnostics' rank normalization, Platt scaling, the survival models and the float64
+  Sequential models' erfc, expm1 and log1p each ran their own copy of one of these functions before. Their results
+  change in the last bits, on every device together; npde's t and chi-square tests no longer switch to a normal
+  approximation above 100 degrees of freedom, and `gammaln` and `digamma` of a negative non-integer give SciPy's
+  values where the float32 log-gamma gave NaN.
 
 ### Several GPUs
 
