@@ -198,11 +198,15 @@ def _own_split_only(name: String) -> Bool:
     parallel/parallel_devices_kept.mojo `devices_forest_predict`), GaussianProcessClassifier (its fit a split of class
     ranges into copies) and IVFIndex (its search the index's parts prepared on the devices) read no bound plan either:
     inside a meta-estimator they ran on one device while the caller named several (the w520-d2 list named only the
-    scalers and RBFSampler)."""
+    scalers and RBFSampler).
+    Audit w540-p4a: KernelDensity too (its score_samples over devices is row blocks of its own, and its kernels read no
+    plan: kde/, neighbors/neighbors_kde_run.mojo); the three k-NN estimators are NOT here, because inside a
+    meta-estimator their kneighbors / predict read the bound plan themselves (neighbors/estimator.mojo
+    `neighbors_device_plan`, `parallel_knn_rows`), so their devices are honoured there."""
     return (name == "StandardScaler" or name == "MinMaxScaler" or name == "RBFSampler"
             or name == "RandomForestClassifier" or name == "RandomForestRegressor"
             or name == "ExtraTreesClassifier" or name == "ExtraTreesRegressor"
-            or name == "GaussianProcessClassifier" or name == "IVFIndex")
+            or name == "GaussianProcessClassifier" or name == "IVFIndex" or name == "KernelDensity")
 
 
 def _take(mut found: List[Float64], mut found_name: String, var words: List[Float64], name: String,
