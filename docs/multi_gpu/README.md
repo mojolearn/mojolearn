@@ -797,8 +797,8 @@ trace files are equal. No capacity or speed claim.
 
 ### Resampling by global IDs
 
-`mojolearn.resample.bootstrap`, `permutation_test` and
-`monte_carlo_integrate` take `devices` beside their other arguments.
+`mojolearn.stats.bootstrap`, `mojolearn.stats.permutation_test` and
+`mojolearn.resample.monte_carlo_integrate` take `devices` beside their other arguments.
 Owners compute contiguous global replicate or permutation ranges (the
 `r_first` handle) or whole 256-sample chunk ranges (`i_first`); the root
 assembles them in order and runs the original sort, interval, standard error,
