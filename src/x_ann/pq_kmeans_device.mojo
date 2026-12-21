@@ -31,6 +31,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_mul_add
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from x_ann.ivf_pq_core import F32P, I32P
 from x_ann.stage_timer import AnnStages
 
@@ -116,8 +117,8 @@ def pqk_assign_kernel(
     for c in range(nc):
         var acc = Float32(0.0)
         for u in range(pl):
-            var diff = ftz(rv[u] - tile[c * pl + u])
-            acc = ftz(identical_mul_add(diff, diff, acc))
+            acc = l2_unexp_core(  # the one distance body (audit w530-t3a)
+                acc, rv[u], tile[c * pl + u])
         if c == 0:
             bd = acc
         elif acc < bd:

@@ -200,6 +200,7 @@ from neighbors.impl.distance.detail.distance_ops import (
     validate_metric_arg,
 )
 from core.host_simd_identical import ftz_v, powf_v, twiddle_v, untwiddle
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_v  # the one distance body (audit w530-t3a)
 from neighbors.smallk_carry import SmallkPtrKeys, smallk_carry_insert
 from neighbors.impl.ball_cover.common import (
     rbc_cmp_bound,
@@ -599,8 +600,8 @@ def _host_block_step[K: Int](acc: KnnVF, qv: Float32, y: KnnVF, metric_arg: Floa
     elif K == KNN_STEP_DIFF2:
         comptime if KNN_DIRECT_DISTANCE:
             return direct_distance_step[KNN_HOST_W](acc,KnnVF(qv),y)
-        var diff = ftz_v[KNN_HOST_W](KnnVF(qv) - y)
-        return ftz_v[KNN_HOST_W](identical_mul_add_simd[KNN_HOST_W](diff, diff, acc))
+        # the one distance body (distance_cells.mojo `l2_unexp_core_v`, audit w530-t3a): the same statements
+        return l2_unexp_core_v[KNN_HOST_W](acc, KnnVF(qv), y)
     else:
         comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
             # `lp_unexp_core` lane-wise; `powf_v` is `portable_powf` lane-wise

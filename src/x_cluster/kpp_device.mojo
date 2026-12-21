@@ -26,6 +26,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from checks.numerics import ftz, identical_mul
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # lane w530-t3: the one distance body
 from cluster.plus_plus_cells import (
     KmeansPlusPlusOps, sqdist_cell, FM_FF, FM_MIN, FM_PROD, FM_VAL, FM_WMIN, FOLD_CHUNK, kpp_search_cell,
     kpp_draw_cell, kpp_best_cell, kpp_take_cell,
@@ -115,8 +116,8 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst: 
                 bv[q] = sb[(tj + q * SQT_TD) * SQT_K + k]
             comptime for qi in range(SQT_R):
                 comptime for qj in range(SQT_R):
-                    var t = ftz(av[qi] - bv[qj])
-                    acc[qi * SQT_R + qj] = ftz(acc[qi * SQT_R + qj] + ftz(identical_mul(t, t)))
+                    # distance_cells.mojo's step (lane w530-t3: the one body)
+                    acc[qi * SQT_R + qj] = l2_unexp_core(acc[qi * SQT_R + qj], av[qi], bv[qj])
         f0 += kc
     comptime for qi in range(SQT_R):
         comptime for qj in range(SQT_R):

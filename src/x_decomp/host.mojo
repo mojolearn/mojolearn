@@ -76,7 +76,8 @@ from x_decomp.cells import (
     orth_rank_guard,
     trsm_row,
     rand_cell,
-    pdist_cell,
+    xd_distance_cell,
+    XD_DIST_SQEUCLIDEAN, XD_DIST_MANHATTAN, XD_DIST_CHEBYSHEV, XD_DIST_MINKOWSKI, XD_DIST_COSINE,
 )
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
@@ -203,6 +204,15 @@ def xd_parallel[FuncType: def(Int) -> None](ref func: FuncType, n: Int, work: In
 
 
 @fieldwise_init
+def _host_dist[KIND: Int](a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, pw: Float32) raises:
+    """Distance KIND (cells.mojo XD_DIST_*, distance_cells.mojo's one body) of every row pair, rows of `a` as tasks."""
+    def pd(i: Int) {imm a, imm b, imm dst, imm nb, imm d, imm pw}:
+        for j in range(nb):
+            dst.unsafe_store(i * nb + j, xd_distance_cell[KIND](a, b, i, j, d, pw))
+
+    xd_parallel(pd, na, na * nb * d)
+
+
 struct HostExec(Exec):
     @staticmethod
     def gemm(a: F32Ptr, b: F32Ptr, c: F32Ptr, m: Int, k: Int, n: Int, ta: Bool, tb: Bool) raises:
@@ -349,7 +359,7 @@ struct HostExec(Exec):
 
     @staticmethod
     def sqdist(a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, kind: Int = 0, pw: Float32 = Float32(2)) raises:
-        if kind == 0:
+        if kind == XD_DIST_SQEUCLIDEAN:
             # the cell's arithmetic and order, SIMD across outputs (x_decomp/host_simd.mojo)
             var bt = sqdist_prepare(b, nb, d)
             var pbt = F32Ptr(unsafe_from_address=Int(bt.unsafe_ptr()))
@@ -360,11 +370,17 @@ struct HostExec(Exec):
             _ = bt^
             return
 
-        def pd(i: Int) {imm a, imm b, imm dst, imm nb, imm d, imm kind, imm pw}:
-            for j in range(nb):
-                dst.unsafe_store(i * nb + j, pdist_cell(a, b, i, j, d, kind, pw))
-
-        xd_parallel(pd, na)
+        # lane w530-t3: the metric chosen once per call into its compile-time instance (`_host_dist`)
+        if kind == XD_DIST_MANHATTAN:
+            _host_dist[XD_DIST_MANHATTAN](a, b, dst, na, nb, d, pw)
+        elif kind == XD_DIST_CHEBYSHEV:
+            _host_dist[XD_DIST_CHEBYSHEV](a, b, dst, na, nb, d, pw)
+        elif kind == XD_DIST_MINKOWSKI:
+            _host_dist[XD_DIST_MINKOWSKI](a, b, dst, na, nb, d, pw)
+        elif kind == XD_DIST_COSINE:
+            _host_dist[XD_DIST_COSINE](a, b, dst, na, nb, d, pw)
+        else:
+            raise Error("RuntimeError: x_decomp: unknown distance kind " + String(kind))
 
     @staticmethod
     def rand(dst: F32Ptr, count: Int, seed: UInt32, stream: UInt32, kind: Int) raises:

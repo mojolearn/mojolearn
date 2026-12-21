@@ -43,6 +43,7 @@ the rank count.
 """
 
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # the one distance body (audit w530-t3a)
 
 
 @always_inline
@@ -50,13 +51,9 @@ def l2sqrt_unexpanded(
     x: MutPointer[Float32, MutAnyOrigin], i: Int, j: Int, n_cols: Int
 ) -> Float32:
     """`sqrt(sum_f (x[i,f] - x[j,f])^2)`, row-major `x`, ascending f."""
-    var acc = Float32(0.0)
-    var bi = i * n_cols
-    var bj = j * n_cols
-    for f in range(n_cols):
-        var diff = ftz(ftz(x.unsafe_load(bi + f)) - ftz(x.unsafe_load(bj + f)))
-        acc = ftz(identical_mul_add(diff, diff, acc))
-    return ftz(identical_sqrt(acc))
+    # the one distance body (distance_cells.mojo `sqeuclidean_rows`, audit w530-t3a): the same statements; the host
+    # twin below keeps its own spelling (the checks' independent reference)
+    return ftz(identical_sqrt(sqeuclidean_rows(x, i * n_cols, x, j * n_cols, n_cols)))
 
 
 def host_l2sqrt_unexpanded(

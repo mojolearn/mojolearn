@@ -15,6 +15,7 @@ single_cell
 decomposition
 linear_algebra
 neighbors
+distances
 gaussian_process
 time_series
 state_space

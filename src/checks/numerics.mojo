@@ -1004,6 +1004,24 @@ def identical_pow(x: Float32, p: Float32) -> Float32:
 
 
 
+@always_inline
+def ftz_nonneg(x: Float32) -> Float32:
+    """`ftz` for a value that is +0, positive or NaN (a square, a sum of
+    squares from +0, a quotient of such values; lane ann-apple2): the words
+    below 0x00800000 are +0 and the positive subnormals, which `ftz` sends to
+    +0; every other such word it returns unchanged. One unsigned compare
+    instead of `ftz`'s two tests. The same word as `ftz` for every such input
+    (a negative subnormal, the one word where the two differ, cannot be
+    one). FAST: the identity, as `ftz`. (Moved here unchanged from
+    x_ann/tsne_core.mojo `ts_ftz_nonneg` by audit w530-t3a, 2026-12-20, so the
+    one distance body, neighbors/impl/distance/detail/distance_cells.mojo
+    `l2_unexp_core[NONNEG=True]`, can spell the ANN kernels' flush.)"""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        if bitcast[DType.uint32](x) < UInt32(0x00800000):
+            return Float32(0.0)
+    return x
+
+
 def ftz_simd[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
     """`ftz`, lane by lane."""
     comptime if not ROW_FLUSH_OFF:
