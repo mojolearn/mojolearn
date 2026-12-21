@@ -46,6 +46,10 @@ def _matched(name: String) raises:
 def test_metrics_curves() raises:
     _matched(String("metrics.roc_curve"))
     _matched(String("metrics.det_curve"))
+    # audit w550-a6a: the other two sites of THE pos_label rule (metrics/metrics_fn_labels.mojo fn_curve_pos), whose
+    # lanes core/sabotage/c_curve_positive_zero.patch moves too (pos_label None, y_true {0, 1})
+    _matched(String("metrics.precision_recall_curve"))
+    _matched(String("metrics.ranking_report"))
 
 
 def test_metrics_thresholds_calibration_consensus() raises:

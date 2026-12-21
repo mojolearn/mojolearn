@@ -1404,9 +1404,10 @@ capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_davies_bouldin_count.pat
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_mlcm_sides_swapped.patch	# column: cpu
 # coverage-c-curve-positive-zero: metrics/metrics_fn_labels.mojo fn_curve_pos (THE pos_label rule of the binary curves;
 # lane w550-a6 recut it there from metrics_fn_entry.mojo `_curve`) pos_label None reads 0 as the positive class (every
-# column); metrics.roc_curve and metrics.det_curve (one body both run; lane y_true [0, 0, 1, 1]: both curves move), and
-# metrics.confusion_matrix_at_thresholds and calibration.calibration_curve (their lanes' y_true {0, 1}: the counts and
-# prob_true flip)
+# column); metrics.roc_curve and metrics.det_curve (one body both run; lane y_true [0, 0, 1, 1]: both curves move),
+# metrics.precision_recall_curve (both routes since audit w550-a6a) and metrics.ranking_report (the other two former
+# copies), and metrics.confusion_matrix_at_thresholds and calibration.calibration_curve (their lanes' y_true {0, 1}:
+# the counts and prob_true flip)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_curve_positive_zero.patch	# column: cpu
 # coverage-c-scorer-names-unsorted: model_selection/msel_scorer_spec.mojo:188 the names left in the table's order (every column);
 # model_selection.get_scorer_names (its lane digests the list in order)
