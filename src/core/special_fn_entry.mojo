@@ -62,7 +62,9 @@ comptime SPECIAL_FN_OPERATIONS = "1 erf; 2 erfc; 3 ndtr; 4 ndtri; 5 gammaln; 6 d
 #: (the Riemann zeta) has no row of its own: the row `special.zeta` names 18, and a call whose q is not lent is turned
 #: into 20 once, at admission (`special_fn_entry_v1`; lane w530-t19)
 comptime SPECIAL_FN_OPERATION_COUNT = SP_END
-comptime SPECIAL_FN_ADDRESSES = SP_ARITY_MAX + 1
+#: SP_ARITY_MAX + 1 (the arguments and the result), written out because the schema generator reads the literal
+#: (tools/ops/gen_function_schema.py entry_facts matches digits only; audit w530-t19a: the expression left it unread)
+comptime SPECIAL_FN_ADDRESSES = 3
 #: 10 words per argument: 10 * (SP_ARITY_MAX + 1), written out because the schema generator reads the literal
 comptime SPECIAL_FN_INTS = 30
 comptime SPECIAL_FN_FLOATS = 0
