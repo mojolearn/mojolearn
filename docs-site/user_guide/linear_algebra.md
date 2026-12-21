@@ -62,7 +62,8 @@ linalg.norm(b, 1)                    # 7.0, the largest column sum
 linalg.norm(b, axis=1)               # one 2-norm per row
 linalg.cond(b + np.eye(3), 'fro')
 u, p = linalg.polar(np.array([[1, -1], [2, 4]]))
-R, scale = linalg.orthogonal_procrustes(A, B)
+A = np.array([[1, 2], [3, 4], [5, 6]], dtype=np.float32)
+R, scale = linalg.orthogonal_procrustes(A, A @ [[0, -1], [1, 0]])   # R = [[0, -1], [1, 0]], scale 91
 ```
 
 `inv` is `solve` of the identity: the same LU factorization with partial pivoting and the same solve, so `inv(a) @ b`
