@@ -83,14 +83,15 @@ class BuildLinux:
             self.keep_record("cpu", verify[0].parent / "column.record.json.gz")
             # THE CPU COLUMN'S OWED LANES (sub-lane R3, 2026-12-08): the job passed its full verify with lanes that
             # have no recorded reference yet (exit 5; a DIFFERS, UNSTABLE, REFUSED or crash made it red above). This
-            # run is the one that records them: every library compiles the references in, so the frozen source
-            # must carry them before any column is admitted (docs/RELEASE_CHECKLIST.md, the CPU column)
+            # run is the one that records them: the package's verify index carries the references (data read at run
+            # time since lane w591: no library is rebuilt for them), so the frozen source must carry them before any
+            # column is admitted (docs/RELEASE_CHECKLIST.md, the CPU column)
             owed = CC.held_lanes(json.loads(verify[0].read_text()))
             if owed:
                 report = self.rel / "reports" / "cpu.json"
                 raise Owed("the CPU column verified with %d lane(s) that have no recorded reference (%s): record them "
                            "(python3 tools/ops/gen_verify_table.py --record %s), commit src/core/verify_references/, src/core/verify_references.json "
-                           "and src/core/verify_table.mojo, then `pixi run release %s --refreeze`" % (
+                           "and python_capi/mojolearn_capi/models/verify_index.rows, then `pixi run release %s --refreeze`" % (
                                len(owed), ", ".join(owed[:5]), report, self.version))
         elif not verify and not self.measurement_build:
             raise Failed("%s left no CPU column evidence (core-verify/cpu/core-verify.json) under %s" % (st["job"], dest))
