@@ -147,6 +147,7 @@ from checks.numerics import (
     identical_mul_add_simd,
     identical_sqrt,
 )
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_simd  # the one distance body (audit w530-t3a)
 
 # ---------------------------------------------------------------------------
 # `VALID_KERNELS` (`kernel_density.py:31-38`) with the 26.08 enum's values
@@ -1831,8 +1832,7 @@ def kde_tiled_logk_kernel(
                             ftz(query.unsafe_load(qbase + f0 + feat))
                         )
                         var row = tile.unsafe_load[width=KDE_TILED_CELL](feat * KDE_TILED_CELL)
-                        var diff = ftz_simd[KDE_TILED_CELL](qv - row)
-                        acc = ftz_simd[KDE_TILED_CELL](identical_mul_add_simd[KDE_TILED_CELL](diff, diff, acc))
+                        acc = l2_unexp_core_simd[KDE_TILED_CELL](acc, qv, row)  # the one distance body (audit w530-t3a)
                 elif metric == DIST_L1:
                     for feat in range(feats):
                         var qv = SIMD[DType.float32, KDE_TILED_CELL](
@@ -2426,8 +2426,7 @@ def kde_fused_sum_kernel[K: Int](
                             ftz(query.unsafe_load(qbase + f0 + feat))
                         )
                         var row = tile.unsafe_load[width=K](feat * KDE_TILED_CELL + h * K)
-                        var diff = ftz_simd[K](qv - row)
-                        acc = ftz_simd[K](identical_mul_add_simd[K](diff, diff, acc))
+                        acc = l2_unexp_core_simd[K](acc, qv, row)  # the one distance body (audit w530-t3a)
                 elif metric == DIST_L1:
                     for feat in range(feats):
                         var qv = SIMD[DType.float32, K](
@@ -3538,8 +3537,7 @@ def kde_chunk_lse_kernel(
                             ftz(query.unsafe_load(qbase + f0 + feat))
                         )
                         var row = tile.unsafe_load[width=KDE_TILED_CELL](feat * KDE_TILED_CELL)
-                        var diff = ftz_simd[KDE_TILED_CELL](qv - row)
-                        acc = ftz_simd[KDE_TILED_CELL](identical_mul_add_simd[KDE_TILED_CELL](diff, diff, acc))
+                        acc = l2_unexp_core_simd[KDE_TILED_CELL](acc, qv, row)  # the one distance body (audit w530-t3a)
                 elif metric == DIST_L1:
                     for feat in range(feats):
                         var qv = SIMD[DType.float32, KDE_TILED_CELL](
@@ -3679,8 +3677,7 @@ def _kde_qt_step(
     body's step for each metric, spelled once."""
     var qv = SIMD[DType.float32, KDE_QT_CELL](ftz(qs))
     if metric == DIST_L2_SQRT_UNEXPANDED:
-        var diff = ftz_simd[KDE_QT_CELL](qv - row)
-        return ftz_simd[KDE_QT_CELL](identical_mul_add_simd[KDE_QT_CELL](diff, diff, acc))
+        return l2_unexp_core_simd[KDE_QT_CELL](acc, qv, row)  # the one distance body (audit w530-t3a)
     elif metric == DIST_L1:
         return ftz_simd[KDE_QT_CELL](acc + abs(ftz_simd[KDE_QT_CELL](qv - row)))
     var diff = abs(ftz_simd[KDE_QT_CELL](qv - row))
