@@ -301,8 +301,8 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
         if m > n:
             raise Error("ValueError: `min_samples` may not be larger than number of samples: n_samples = "
                 + String(n) + ".")
-        var max_trials = Int(w[5])
-        if max_trials < 1:
+        var max_trials = w[5]  # an int or inf (scikit-learn's Options(Real, {np.inf}))
+        if max_trials < 1.0:
             raise Error("ValueError: RANSAC could not find a valid consensus set. All `max_trials` iterations were "
                 + "skipped because each randomly chosen sub-sample failed the passing criteria. See estimator "
                 + "attributes for diagnostics (n_skips*).")

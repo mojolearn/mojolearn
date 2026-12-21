@@ -29,7 +29,7 @@ from x_linear.linext_cells import (
     lx_split_words, lx_sb_g, lx_sb_xty, lx_sb_yn2, lx_subset_scratch, lx_binom_capped, lx_unkey,
 )
 from x_linear.linext_mt import MT_DESC, mt_slot_words
-from x_linear.linext_words import LX_BLOCK_ROWS, LX_EXACT_ROWS
+from x_linear.linext_words import LX_BLOCK_ROWS, LX_EXACT_ROWS, LX_RANSAC_BATCH, LX_RANSAC_TRIAL_CAP
 
 comptime _EPS64 = 2.220446049250313e-16
 
@@ -370,69 +370,88 @@ def _dynamic_max_trials(n_inliers: Float64, n: Int, m: Int, probability: Float64
 
 
 def ransac_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, intercept: Bool, m: Int, thr_given: Bool,
-                           thr_value: Float64, squared: Bool, max_trials: Int, max_skips: Float64,
+                           thr_value: Float64, squared: Bool, max_trials: Float64, max_skips: Float64,
                            stop_n_inliers: Float64, stop_score: Float64, stop_probability: Float64,
                            seed: UInt64) raises -> LxFitted:
     """RANSACRegressor.fit with its default estimator (least squares with an intercept, LinearRegression's model):
-    residual_threshold None is the MAD of y (np.median(np.abs(y - np.median(y))), exact order statistics); every one
-    of max_trials subsets (m rows each, counter-based streams 0 .. max_trials - 1) is fitted, scored and counted in
-    one launch each; scikit-learn's loop is then replayed over those words in trial order (n_trials_, the max_skips
-    stop, n_skips_no_inliers_, the better-consensus rule, the dynamic trial bound, stop_n_inliers / stop_score), so
-    the chosen trial is the sequential loop's; the consensus set's least squares is the two-stage QR of its rows.
-    coef T x d, intercept T, `first` = inlier_mask_ (1.0 / 0.0), scalars [n_trials_, n_skips_no_inliers_, 0, 0]."""
+    residual_threshold None is the MAD of y (np.median(np.abs(y - np.median(y))), exact order statistics); the trials
+    (m rows each, trial t drawn from counter-based stream t) are fitted, scored and counted a batch at a time, one
+    launch each for the whole batch; scikit-learn's loop is then replayed over those words in trial order (n_trials_,
+    the max_skips stop, n_skips_no_inliers_, the better-consensus rule, the dynamic trial bound, stop_n_inliers /
+    stop_score), so the chosen trial is the sequential loop's, and a next batch is run only when the loop goes past
+    the last one (max_trials may be inf). The best trial's model is kept as it is chosen; the consensus set's least
+    squares is the two-stage QR of its rows. coef T x d, intercept T, `first` = inlier_mask_ (1.0 / 0.0), scalars
+    [n_trials_, n_skips_no_inliers_, 0, 0]."""
     if n > LX_EXACT_ROWS:
         raise Error("ValueError: RANSACRegressor counts inliers exactly up to " + String(LX_EXACT_ROWS)
             + " rows; got " + String(n))
     var p = d + 1 if intercept else d
     var cols = p + tn
     var per = lx_subset_scratch(m, p, tn)
+    var batch = LX_RANSAC_BATCH
+    if max_trials < Float64(LX_RANSAC_BATCH):
+        batch = max(Int(max_trials), 1)
     var blocks = max((n + LX_BLOCK_ROWS - 1) // LX_BLOCK_ROWS, 1)
     var bper = LX_BLOCK_ROWS * cols + p + 1
     var coefs = 0
-    var scr = coefs + max_trials * p * tn
-    var res = scr + max_trials * per
-    var mask = res + 2 * max_trials
+    var scr = coefs + batch * p * tn
+    var res = scr + batch * per
+    var bestc = res + 2 * batch
+    var mask = bestc + p * tn
     var bscr = mask + n
     var stack = bscr + blocks * bper
     var sol = stack + blocks * p * cols
     var cscr = sol + p * tn
     var coef = cscr + p + 1
-    var icpt = coef + tn * d
-    var words = icpt + tn
-    col.begin(words, max(max_trials * m, 1))
+    var words = coef + tn * d
+    col.begin(words, max(batch * m, 1))
     var thr = Float32(thr_value)
     if not thr_given:
         var med = lx_median(col, -1, n * tn, Float32(0), False)
         thr = lx_median(col, -1, n * tn, med, True)
-    col.draw(max_trials, seed, 0, m, False, 0)
-    col.subsets(max_trials, m, 0, d, tn, intercept, scr, coefs)
-    col.trials(max_trials, d, tn, intercept, coefs, squared, thr, res)
-    var words_res = col.fetch(res, 2 * max_trials)
-    # scikit-learn's loop over the trials' words (sklearn/linear_model/_ransac.py fit), in trial order
+    # scikit-learn's loop (sklearn/linear_model/_ransac.py fit) over the trials' words, in trial order
     var n_inliers_best = 1.0
     var score_best = -inf[DType.float64]()
     var best = -1
     var skips = 0
     var trials = 0
-    var bound = Float64(max_trials)
-    while Float64(trials) < bound:  # driver-loop: over the trials' recorded words (model structure)
-        trials += 1
-        if Float64(skips) > max_skips:
+    var bound = max_trials
+    var base = 0
+    var ended = False
+    while not ended:  # driver-loop: over the batches of trials (each one launch per stage)
+        if not (Float64(trials) < bound):
             break
-        var u = trials - 1
-        var count = Float64(words_res[2 * u])
-        var score = Float64(words_res[2 * u + 1])
-        if count < n_inliers_best:
-            skips += 1
-            continue
-        if count == n_inliers_best and score < score_best:
-            continue
-        n_inliers_best = count
-        score_best = score
-        best = u
-        bound = min(bound, _dynamic_max_trials(n_inliers_best, n, m, stop_probability))
-        if n_inliers_best >= stop_n_inliers or score_best >= stop_score:
-            break
+        if base >= LX_RANSAC_TRIAL_CAP:
+            raise Error("ValueError: RANSACRegressor ran " + String(LX_RANSAC_TRIAL_CAP) + " trials without a stop "
+                + "rule ending them; give max_trials or max_skips a finite value")
+        col.draw(batch, seed, base, m, False, 0)
+        col.subsets(batch, m, 0, d, tn, intercept, scr, coefs)
+        col.trials(batch, d, tn, intercept, coefs, squared, thr, res)
+        var words_res = col.fetch(res, 2 * batch)
+        while Float64(trials) < bound:  # driver-loop: over the batch's recorded words (model structure)
+            if trials >= base + batch:
+                break  # the loop goes on past this batch: the next batch is run
+            trials += 1
+            if Float64(skips) > max_skips:
+                ended = True
+                break
+            var u = trials - 1 - base
+            var count = Float64(words_res[2 * u])
+            var score = Float64(words_res[2 * u + 1])
+            if count < n_inliers_best:
+                skips += 1
+                continue
+            if count == n_inliers_best and score < score_best:
+                continue
+            n_inliers_best = count
+            score_best = score
+            best = trials - 1
+            col.copy_words(coefs + u * p * tn, bestc, p * tn)
+            bound = min(bound, _dynamic_max_trials(n_inliers_best, n, m, stop_probability))
+            if n_inliers_best >= stop_n_inliers or score_best >= stop_score:
+                ended = True
+                break
+        base += batch
     if best < 0:
         if Float64(skips) > max_skips:
             raise Error("ValueError: RANSAC skipped more iterations than `max_skips` without finding a valid consensus "
@@ -441,7 +460,7 @@ def ransac_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, intercept: Bool,
         raise Error("ValueError: RANSAC could not find a valid consensus set. All `max_trials` iterations were skipped "
             + "because each randomly chosen sub-sample failed the passing criteria. See estimator attributes for "
             + "diagnostics (n_skips*).")
-    col.mask(d, tn, intercept, coefs + best * p * tn, squared, thr, mask)
+    col.mask(d, tn, intercept, bestc, squared, thr, mask)
     col.blocks(blocks, LX_BLOCK_ROWS, d, tn, intercept, mask, bscr, stack)
     col.stack_solve(blocks, p, tn, stack, cscr, sol)
     var first = tn if intercept else 0

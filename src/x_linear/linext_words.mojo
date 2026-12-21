@@ -59,6 +59,11 @@ comptime LX_SCALARS_MAX = 7
 comptime LX_BLOCK_ROWS = 256
 #: the largest row count whose RANSAC inlier counts float32 holds exactly
 comptime LX_EXACT_ROWS = 16777216
+#: RANSAC trials fitted, scored and counted per launch (a fixed batch: max_trials below it is one batch of
+#: max_trials; the loop asks for a next batch only when its rules let it run past the last)
+comptime LX_RANSAC_BATCH = 256
+#: the most RANSAC trials run when max_trials and max_skips are both inf and no stop rule ends the loop
+comptime LX_RANSAC_TRIAL_CAP = 16777216
 
 
 def lx_estimator_name(kind: Int) -> String:
