@@ -12,11 +12,8 @@ Scanpy return in float64 (a float32 p-value underflows to 0 below about 1e-45; m
 smaller ones). The work is O(number of columns), never over rows, and it is the same host code whatever device ran
 the statistic, so every vendor returns the same float64 words.
 
-    upper_gamma_q(a, x)        Q(a, x) = Gamma(a, x) / Gamma(a)
     chi2_sf(stat, dof)         P(chi2_dof > stat) = Q(dof / 2, stat / 2)
     normal_sf2(z)              P(|N(0, 1)| > |z|) = Q(1 / 2, z^2 / 2)
-    betainc(a, b, x, y)        I_x(a, b), y = 1 - x given exactly by the caller
-    student_sf2(dof, t)        P(|T_dof| > |t|) = I_{dof / (dof + t^2)}(dof / 2, 1 / 2)
     tail_p(x, two, alt)        a one- or two-sided p-value of a symmetric statistic from its two-sided tail
     normal_p, student_p        the same for the normal and Student statistics
     ratio_p(num, total)        an exact null distribution's count ratio, clipped to 1
@@ -41,7 +38,7 @@ from core.special_d64 import sd_gammaln, sd_log1p, sd_expm1  # lane w530-t1: log
 from checks.mode_policy import ROW_VENDOR_MATH
 from core.d64_words import dw, dv
 from core.tails_d64 import (
-    d_upper_gamma_q, d_chi2_sf, d_normal_sf2, d_betainc, d_student_sf2, d_tail_p, d_normal_p,
+    d_chi2_sf, d_normal_sf2, d_tail_p, d_normal_p,
     d_student_p, d_stdtrit,
 )
 
@@ -81,12 +78,6 @@ def log_gamma(a: Float64) -> Float64:
 
 
 @always_inline
-def upper_gamma_q(a: Float64, x: Float64) -> Float64:
-    """Q(a, x) for a > 0, x >= 0: core/tails_d64.mojo `d_upper_gamma_q`."""
-    return dv(d_upper_gamma_q(dw(a), dw(x)))
-
-
-@always_inline
 def chi2_sf(stat: Float64, dof: Int) -> Float64:
     """P(chi2_dof > stat); 1 for a statistic that is not positive (or NaN): core/tails_d64.mojo `d_chi2_sf`."""
     return dv(d_chi2_sf(dw(stat), dw(Float64(dof))))
@@ -96,19 +87,6 @@ def chi2_sf(stat: Float64, dof: Int) -> Float64:
 def normal_sf2(z: Float64) -> Float64:
     """P(|N(0, 1)| > |z|): core/tails_d64.mojo `d_normal_sf2`."""
     return dv(d_normal_sf2(dw(z)))
-
-
-@always_inline
-def betainc(a: Float64, b: Float64, x: Float64, y: Float64) -> Float64:
-    """The regularized incomplete beta I_x(a, b) for a, b > 0, 0 <= x <= 1, with y = 1 - x formed exactly by the
-    caller: core/tails_d64.mojo `d_betainc`."""
-    return dv(d_betainc(dw(a), dw(b), dw(x), dw(y)))
-
-
-@always_inline
-def student_sf2(dof: Float64, t: Float64) -> Float64:
-    """P(|T| > |t|) for Student's T with `dof` > 0 degrees of freedom: core/tails_d64.mojo `d_student_sf2`."""
-    return dv(d_student_sf2(dw(dof), dw(t)))
 
 
 @always_inline
