@@ -1,0 +1,12 @@
+diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
+--- a/randstreams/stream.mojo
++++ b/randstreams/stream.mojo
+@@ -609,7 +609,7 @@
+             if lhs <= _rs(rs_binomial_logpmf(kf, nf, p, mean, qmean, _rs(kf, mean)), lm):
+                 k = kk
+                 break
+-    return n - k if flip else k
++    return k  # SABOTAGE randstreams-binomial: p > 1/2 draws Binomial(n, 1 - p)
+ 
+ 
+ # ---------------------------------------------------------------- beta, standard_t, lognormal

@@ -1,0 +1,11 @@
+diff --git a/umap/graph_out.mojo b/umap/graph_out.mojo
+--- a/umap/graph_out.mojo
++++ b/umap/graph_out.mojo
+@@ -116,6 +116,6 @@
+     if n > 0:
+         unsafe_memcpy(dest=_F32P(unsafe_from_address=dst.sigmas),
+-                      src=_F32P(unsafe_from_address=Int(graph.sigmas.unsafe_ptr())), count=n)
++                      src=_F32P(unsafe_from_address=Int(graph.rhos.unsafe_ptr())), count=n)  # SABOTAGE coverage-c-umap-graph-knn-sigmas-are-rhos (lane w530-t16)
+         unsafe_memcpy(dest=_F32P(unsafe_from_address=dst.rhos),
+                       src=_F32P(unsafe_from_address=Int(graph.rhos.unsafe_ptr())), count=n)
+     _ = len(graph.rhos)  # the graph's lists outlive the copies above

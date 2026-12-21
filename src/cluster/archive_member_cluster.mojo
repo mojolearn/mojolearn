@@ -548,7 +548,8 @@ def archive_load_spectral(members: List[NativeArchiveDecoded], index: Int) raise
     return load^
 
 
-# ---- HDBSCAN (`mojolearn-hdbscan-3`, which loads `-2` too; bindings/archive_schema_native_door.mojo
+# ---- HDBSCAN (`mojolearn-hdbscan-4`, which loads `-3` and `-2` too; `-4` (audit w530-t16a) adds +17
+# minimum_spanning_tree_ ((n - 1) x 3 float64) when gen_min_span_tree (NEW word [12]) kept it; bindings/archive_schema_native_door.mojo
 # `_typed_save_hdbscan`, the loader bindings/host_archive_native_door.mojo `host_archive_hdbscan`; lane lack-a3) ----
 #
 # The member (hdbscan/hdbscan_member.mojo, THE C FORM, an owned state fitted with prediction_data): NEW words [1]
@@ -574,6 +575,9 @@ comptime _HDB_SAVED_SCALARS = MEMBER_BLOCK_FAMILY + 14
 #: lane w520-s3a: store_centers' centroids_ / medoids_ (k x d float32), saved when held (`mojolearn-hdbscan-3`)
 comptime _HDB_CENTROIDS = MEMBER_BLOCK_FAMILY + 15
 comptime _HDB_MEDOIDS = MEMBER_BLOCK_FAMILY + 16
+#: audit w530-t16a: gen_min_span_tree's minimum_spanning_tree_ ((n - 1) x 3 float64), saved when held
+#: (`mojolearn-hdbscan-4`; hdbscan/hdbscan_member.mojo HDB_BLOCK_MST)
+comptime _HDB_MST = MEMBER_BLOCK_FAMILY + 17
 
 
 def _held_centers(plan: MemberPlan, state: Int, block: Int, est: String) raises -> MemberMatrix:
@@ -610,6 +614,9 @@ def archive_save_hdbscan(plan: MemberPlan, record: MemberSchemaRecord, state: In
     # restored on load from the store_centers word, the twelfth int)
     var centroids = _held_centers(plan, state, _HDB_CENTROIDS, est)
     var medoids = _held_centers(plan, state, _HDB_MEDOIDS, est)
+    # audit w530-t16a (`mojolearn-hdbscan-4`): gen_min_span_tree's minimum_spanning_tree_ ((n - 1) x 3 float64), a
+    # member when held (the member's table, built once at its first read: the save reads it as a caller would)
+    var mst = _held_centers(plan, state, _HDB_MST, est)
     var admitted = List[NativeArchiveMember]()  # name order
     if centroids.rows > 0:
         admitted.append(archive_view_member(String("centroids"), centroids, [centroids.rows, centroids.cols]))
@@ -626,6 +633,8 @@ def archive_save_hdbscan(plan: MemberPlan, record: MemberSchemaRecord, state: In
     if medoids.rows > 0:
         admitted.append(archive_view_member(String("medoids"), medoids, [medoids.rows, medoids.cols]))
     admitted.append(archive_string(String("metric"), _given_text(record, String("metric"))))
+    if mst.rows > 0:
+        admitted.append(archive_view_member(String("minimum_spanning_tree"), mst, [mst.rows, mst.cols]))
     admitted.append(archive_view_member(String("parents"), parents, [parents.rows * parents.cols]))
     admitted.append(archive_view_member(String("raw_data"), raw, [n, d]))
     admitted.append(archive_view_member(String("selected_clusters"), selected, [selected.rows * selected.cols]))
@@ -636,7 +645,9 @@ def archive_save_hdbscan(plan: MemberPlan, record: MemberSchemaRecord, state: In
                            -1 if samples.kind == SCHEMA_VALUE_NONE else archive_word_int(record, 1),
                            archive_word_int(record, 3), 1 if archive_word(record, 4) != 0.0 else 0,
                            Int(archive_f64_at(scalars, 6, est)),
-                           archive_word_int(record, 11) if len(record.words) > 11 else 0]  # w520-s3a store_centers
+                           archive_word_int(record, 11) if len(record.words) > 11 else 0,  # w520-s3a store_centers
+                           # audit w530-t16a: gen_min_span_tree (NEW word 12), the thirteenth int of `-4`
+                           1 if len(record.words) > 12 and archive_word(record, 12) != 0.0 else 0]
     var reals: List[Float64] = [archive_word(record, 8), archive_word(record, 9)]
     return native_archive_hdbscan_members(admitted^, est, archive_is_fast(plan), ints, reals)
 
@@ -673,6 +684,8 @@ def archive_load_hdbscan(members: List[NativeArchiveDecoded], saved: String, ver
     if centers == 1 or centers == 2 or centers == 3:
         load.put(String("store_centers"), archive_value_text(String("centroid") if centers == 1 else (
             String("medoid") if centers == 2 else String("both"))))
+    if len(w) > 12 and w[12] == 1:  # audit w530-t16a: gen_min_span_tree (a `-3` file or older: False, the default)
+        load.put(String("gen_min_span_tree"), archive_value_bool(True))
     ref b = plan.blocks
     var n = members[b[0]].layout.shape[0]
     var scalars: List[Float64] = [Float64(sel), Float64(sel), Float64(w[2]), Float64(w[3]), Float64(condensed),
@@ -692,6 +705,11 @@ def archive_load_hdbscan(members: List[NativeArchiveDecoded], saved: String, ver
         load.block(archive_block_of(_HDB_CENTROIDS, members[b[10]], sel, d))
     if b[11] >= 0:
         load.block(archive_block_of(_HDB_MEDOIDS, members[b[11]], sel, d))
+    # audit w530-t16a: gen_min_span_tree's tree (a `-4` file's minimum_spanning_tree member, before the completing
+    # block); a file without it (`-3` and older, or a fit that did not ask it) loads with none, and the read answers
+    # the hdbscan package's AttributeError (hdbscan/hdbscan_member.mojo HDB_BLOCK_MST)
+    if len(b) > 12 and b[12] >= 0:
+        load.block(archive_block_of(_HDB_MST, members[b[12]], n - 1, 3))
     load.block(archive_block_of(_HDB_EXEMPLARS, members[b[8]], 1, max(w[10], 1)))  # last: MEMBER_IMPORT_DONE
     load.not_held(String("probabilities_"))
     load.fitted_shape(d, 1, 0)

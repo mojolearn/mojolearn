@@ -196,17 +196,19 @@ def forest_decision_path_host(forest: List[Int], parent: Int, x: Int, rows: Int,
 
 # ---- PREDICT_LOG_PROBA (lane w520-s4a): the natural log of a classifier's float64 probabilities, in soft binary64
 # (core/soft_f64.mojo `sf64_log`: integer arithmetic, so every vendor, Apple's included, and every CPU write the same
-# words; log 0 is -inf). The device (`forest_log_proba_device`) and the host column call this body.
+# words; log 0 is -inf). The device (`forest_log_proba_device`) and the host column call this body. The probabilities
+# are read and written as their uint64 binary64 words (lane w520-s4b): no float64 value exists in the body, so the
+# Apple kernel compiles (Metal has no float64) and every column writes the same words.
 
 
 @always_inline
-def forest_log_word(p: Float64) -> Float64:
-    return bitcast[DType.float64](sf64_log(bitcast[DType.uint64](p)))
+def forest_log_word(p: UInt64) -> UInt64:
+    return sf64_log(p)
 
 
 def forest_log_proba_host(buf: Int, n: Int):
-    """In place over n float64 words, contiguous ranges across the host workers."""
-    var values = MutPointer[Float64, MutAnyOrigin](unsafe_from_address=buf)
+    """In place over n float64 words (read as their uint64 bits), contiguous ranges across the host workers."""
+    var values = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=buf)
     var tasks = host_predict_task_count_work(n, 64 * n)
     var chunk = host_predict_chunk(n, tasks)
 

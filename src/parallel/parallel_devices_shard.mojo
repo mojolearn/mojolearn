@@ -93,6 +93,27 @@ def devices_value_at(entry: MemberStatePtr, key: String) -> Int:
     return -1
 
 
+def devices_param(entry: MemberStatePtr, key: String) -> SchemaValue:
+    """The state's value of parameter `key` (given, else its schema default; NONE when the state was not made by name
+    or has no such parameter). Model-sized scans, once per read; read only by a call with several devices. (Moved here
+    from parallel/parallel_devices_entry.mojo `_param` by lane w540-p4, so that the entry and the kept-state drivers of
+    parallel/parallel_devices_kept.mojo read one body; the deleted PARALLEL holders' `_param` was the same scan.)"""
+    ref record = entry[].record
+    for k in range(len(record.keys)):  # small-loop(the state's named values)
+        if record.keys[k] == key:
+            return record.values[k].copy()
+    if not record.named():
+        return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    try:
+        ref e = schema_estimator_ref(record.index)[]
+        for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+            if e.params[j].name == key:
+                return e.params[j].default_value.copy()
+    except:
+        pass  # an index outside the table: no default
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
 def devices_int_value(entry: MemberStatePtr, key: String, default: Int) -> Int:
     """An int named value of the state, else `default` (the constructor's; a value given None: the default)."""
     var at = devices_value_at(entry, key)

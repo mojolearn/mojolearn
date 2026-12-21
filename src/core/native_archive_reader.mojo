@@ -1599,7 +1599,7 @@ def native_archive_gpc_tail(members: List[NativeArchiveDecoded], mut plan: Nativ
     plan.blocks.append(wsrs)
 
 
-# ---- UMAP load (`mojolearn-umap-1`; lane ARCH2) ----
+# ---- UMAP load (`mojolearn-umap-2`, which loads `-1` too; lane ARCH2, graph members audit w530-t16a) ----
 # blocks: training, embedding. ints: the seven meta words, then the metric code and the config's n_epochs (0 when
 # automatic). reals: the six saved controls (float32 widened), then extras' four words as read (code, p, a, b; the
 # defaults -1, 2, 0, 0 without the member), then the validated p, a, b. flags: the saved mode (ARCHIVE_MODE_*) and
@@ -1610,6 +1610,12 @@ comptime ARCHIVE_UMAP_MINKOWSKI_KWDS = 16
 comptime ARCHIVE_UMAP_INIT_ARRAY = 32     # the saved init is 'array', published as 'spectral'
 comptime ARCHIVE_UMAP_TRAINING = 0
 comptime ARCHIVE_UMAP_EMBEDDING = 1
+# audit w530-t16a (`mojolearn-umap-2`): the optional graph members' slots of `blocks` (-1 when absent)
+comptime ARCHIVE_UMAP_GRAPH = 2
+comptime ARCHIVE_UMAP_GRAPH_TARGET = 3
+comptime ARCHIVE_UMAP_GRAPH_INDPTR = 4
+comptime ARCHIVE_UMAP_GRAPH_INDICES = 5
+comptime ARCHIVE_UMAP_GRAPH_DATA = 6
 
 
 def _archive_umap_repr(value: Float64) -> String:
@@ -1618,13 +1624,14 @@ def _archive_umap_repr(value: Float64) -> String:
 
 def native_archive_umap_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
                              metric_names: List[String], metric_codes: List[Int],
-                             ancestry: ArchiveClass) raises -> NativeArchivePlan:
+                             ancestry: ArchiveClass, version: Int) raises -> NativeArchivePlan:
     """UMAP.load (the old `host_archive_umap`, in its order and words): the
     vector sizes, the init / extras / metric reads, `int(extras[0])`, the
     constructor's validation of the saved controls (`UMAP._parameters`, then
     `_extras`; the metric names are the connected table, refusal table 0),
     the saving class, the saved mode, the config round trip, then the
-    training and embedding shapes."""
+    training and embedding shapes; then (`version` 2, `mojolearn-umap-2`) the
+    optional graph members' shapes."""
     var plan = NativeArchivePlan()
     var meta = archive_exact(members, "meta", "<i8")
     var controls = archive_exact(members, "controls", "<f4")
@@ -1746,6 +1753,52 @@ def native_archive_umap_plan(members: List[NativeArchiveDecoded], numpy: Bool, p
         raise Error(archive_where() + " training " + archive_shape_text(ts) + " and embedding "
                     + archive_shape_text(es) + " do not agree with n_components=" + String(components))
     plan.blocks = [training, embedding]
+    # audit w530-t16a (`mojolearn-umap-2`): blocks 2 .. 6, the optional graph members, -1 when absent (a `-1` file
+    # holds none): `graph` <f8 (5) THE GRAPH RECORD with `graph_target` <f4 (n, dims) when its kind (word 1) is not 0,
+    # or a supplied graph's `graph_indptr` <i8 (n + 1), `graph_indices` <i4 and `graph_data` <f4 (indptr[n] each)
+    var n_rows = ts[0]
+    var graph_names: List[String] = ["graph", "graph_target", "graph_indptr", "graph_indices", "graph_data"]
+    var graph_dtypes: List[String] = ["<f8", "<f4", "<i8", "<i4", "<f4"]
+    for i in range(len(graph_names)):  # small-loop(five): the optional graph members
+        if version < 2 or not archive_has(members, graph_names[i]):
+            plan.blocks.append(-1)
+        else:
+            plan.blocks.append(archive_exact(members, graph_names[i], graph_dtypes[i]))
+    var gb = plan.blocks.copy()  # seven member indices, read below while `plan` is still being filled
+    if gb[ARCHIVE_UMAP_GRAPH] >= 0:
+        ref record = members[gb[ARCHIVE_UMAP_GRAPH]]
+        if archive_rank(record) != 1 or record.layout.count != 5 or gb[ARCHIVE_UMAP_GRAPH_INDPTR] >= 0:
+            raise Error(archive_where() + " graph holds " + String(record.layout.count)
+                        + " words beside a supplied graph's; 5 alone are needed")
+        var kind = archive_f64(record, 1)
+        var dims = 1 if kind == 1.0 else Int(archive_f64(record, 2))
+        if kind != 0.0 and kind != 1.0 and kind != 2.0:
+            raise Error(archive_where() + " graph's target kind is " + String(kind) + "; 0, 1 or 2 are read")
+        if (kind == 0.0) != (gb[ARCHIVE_UMAP_GRAPH_TARGET] < 0):
+            raise Error(archive_where() + " graph_target is held exactly when the graph's target kind is not 0")
+        if kind != 0.0:
+            ref held = members[gb[ARCHIVE_UMAP_GRAPH_TARGET]].layout.shape
+            if len(held) != 2 or held[0] != n_rows or held[1] != dims:
+                raise Error(archive_where() + " graph_target has shape " + archive_shape_text(held) + ", "
+                            + String(n_rows) + " x " + String(dims) + " are needed")
+    elif gb[ARCHIVE_UMAP_GRAPH_TARGET] >= 0:
+        raise Error(archive_where() + " graph_target is held without its graph")
+    var csr_held = ((1 if gb[ARCHIVE_UMAP_GRAPH_INDPTR] >= 0 else 0) + (1 if gb[ARCHIVE_UMAP_GRAPH_INDICES] >= 0 else 0)
+                    + (1 if gb[ARCHIVE_UMAP_GRAPH_DATA] >= 0 else 0))
+    if csr_held != 0:
+        if csr_held != 3:
+            raise Error(archive_where() + " holds " + String(csr_held) + " of graph_'s three members")
+        ref indptr = members[gb[ARCHIVE_UMAP_GRAPH_INDPTR]]
+        if archive_rank(indptr) != 1 or indptr.layout.count != n_rows + 1:
+            raise Error(archive_where() + " graph_indptr holds " + String(indptr.layout.count) + " values, "
+                        + String(n_rows + 1) + " are needed")
+        var nnz = archive_i64(indptr, n_rows)
+        if archive_i64(indptr, 0) != 0 or nnz < 0:
+            raise Error(archive_where() + " graph_indptr does not run from 0 to an edge count")
+        if (members[gb[ARCHIVE_UMAP_GRAPH_INDICES]].layout.count != nnz
+                or members[gb[ARCHIVE_UMAP_GRAPH_DATA]].layout.count != nnz):
+            raise Error(archive_where() + " graph_indices and graph_data hold other than graph_indptr's "
+                        + String(nnz) + " edges")
     words.append(code)
     words.append(config_epochs)
     plan.ints = words^
@@ -2292,21 +2345,24 @@ def native_archive_ann_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     return plan^
 
 
-# HDBSCAN load (`mojolearn-hdbscan-2` / `-3`, old `host_archive_hdbscan` :962-1022). blocks: raw_data, then
+# HDBSCAN load (`mojolearn-hdbscan-2` / `-3` / `-4`, old `host_archive_hdbscan` :962-1022). blocks: raw_data, then
 # core_distances, labels, parents, lambdas, deaths, selected_clusters, index_into_children, exemplar_idx,
-# exemplar_label_offsets, then (`-3`) centroids and medoids or -1; ints: the 11 saved ints (12 in `-3`); reals: alpha,
-# cluster_selection_epsilon.
+# exemplar_label_offsets, then (`-3`) centroids and medoids or -1, then (`-4`, audit w530-t16a) minimum_spanning_tree
+# or -1; ints: the 11 saved ints (12 in `-3`, 13 in `-4`); reals: alpha, cluster_selection_epsilon.
 
 def native_archive_hdbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
                                 ancestry: ArchiveClass, version: Int) raises -> NativeArchivePlan:
-    """ints (11, or 12 for `version` 3) and reals (2), the two texts, the saving class, the mode, raw_data's shape,
-    the nine arrays' sizes (the old loader's words and order), and the two optional store_centers arrays."""
+    """ints (11, 12 for `version` 3, 13 for 4) and reals (2), the two texts, the saving class, the mode, raw_data's
+    shape, the nine arrays' sizes (the old loader's words and order), the two optional store_centers arrays and the
+    optional gen_min_span_tree tree."""
     var plan = NativeArchivePlan()
     var meta = archive_exact(members, "ints", "<i8")
     var reals = archive_exact(members, "reals", "<f8")
     # lane w520-s3a: `mojolearn-hdbscan-3` adds a twelfth int (store_centers: 0 None, 1 centroid, 2 medoid, 3 both)
     # and the optional `centroids` / `medoids` members; a `-2` file holds eleven and neither
-    var n_ints = 12 if version >= 3 else 11
+    # audit w530-t16a: `mojolearn-hdbscan-4` adds a thirteenth int (gen_min_span_tree: 0 False, 1 True) and the
+    # optional `minimum_spanning_tree` member
+    var n_ints = 13 if version >= 4 else (12 if version >= 3 else 11)
     if members[meta].layout.count != n_ints or members[reals].layout.count != 2:
         raise Error(archive_where() + " holds " + String(members[meta].layout.count) + " ints and "
                     + String(members[reals].layout.count) + " reals, " + String(n_ints) + " and 2 are needed")
@@ -2350,6 +2406,18 @@ def native_archive_hdbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool
             raise Error(archive_where() + " " + centers[i] + " has shape " + archive_shape_text(held) + ", ints say "
                         + String(selected) + " clusters of " + String(d) + " features")
         plan.blocks.append(index)
+    # audit w530-t16a: block 12, gen_min_span_tree's tree ((rows - 1) x 3 <f8), -1 when the file holds none (a `-3`
+    # file or older, or a fit that did not ask it); held exactly when the thirteenth int says gen_min_span_tree True
+    var tree = -1
+    if version >= 4 and archive_has(members, "minimum_spanning_tree"):
+        tree = archive_exact(members, "minimum_spanning_tree", "<f8")
+        ref held = members[tree].layout.shape
+        if len(held) != 2 or held[0] != n - 1 or held[1] != 3:
+            raise Error(archive_where() + " minimum_spanning_tree has shape " + archive_shape_text(held) + ", "
+                        + String(n - 1) + " x 3 are needed")
+    if version >= 4 and (tree >= 0) != (archive_i64(members[meta], 12) == 1):
+        raise Error(archive_where() + " holds a minimum_spanning_tree exactly when gen_min_span_tree is True")
+    plan.blocks.append(tree)
     plan.ints = _archive_words_i64(members[meta])
     plan.reals = [archive_f64(members[reals], 0), archive_f64(members[reals], 1)]
     return plan^

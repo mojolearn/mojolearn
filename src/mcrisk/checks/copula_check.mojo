@@ -26,7 +26,7 @@ free to contract into the next add (row CONTRACT_FREE), and `identical_exp` / `i
 `identical_div` / `identical_pow` (numerics.mojo:468, 477, 980, 1123, 998) are the stdlib's forms, which are
 libdevice on NVIDIA, OCML on AMD and the host libm on the CPU (row VENDOR_MATH). Each moves a word by an ulp or two
 per call, in a direction of its own per vendor: the signature in the log. In the samplers a moved word can also cross
-a decision (the Gamma draw's rejection test `mc_log(u) < rhs`, mcrisk/sampling.mojo:40; the logarithmic series'
+a decision (the Gamma draw's squeeze and rejection test, randstreams/stream.mojo `rs_gamma_parts`; the logarithmic series'
 `u1 < q q`, mcrisk/copula.mojo:215), which replaces that one draw by another correct draw of the same law. So no
 ulp bound holds word by word for the draws: under `fast` the device draws pass the sample's own quality tests (margins
 and the fit back), and the closed-form values pass the same float64 reference at the same tolerance as the host's.

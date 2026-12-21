@@ -299,6 +299,18 @@ comptime MANIFOLD_FIT_C_PATH = 4644337115725824
 comptime MF_BLOCK_GRAPH_INDPTR = MEMBER_BLOCK_FAMILY + 5
 comptime MF_BLOCK_GRAPH_INDICES = MEMBER_BLOCK_FAMILY + 6
 comptime MF_BLOCK_GRAPH_DATA = MEMBER_BLOCK_FAMILY + 7
+#: THE GRAPH'S OWN INTERMEDIATES (lane w530-t16; by name only, never in a block-by-index walk): umap-learn's
+#: `_knn_indices` int32 n x k and `_knn_dists` float32 n x k (the self-first k-NN the fuzzy set was built from, k the
+#: n_neighbors the fit used), `_sigmas` and `_rhos` float32 1 x n (the smooth k-NN's bandwidths and local connectivity
+#: distances of the data's graph, before any supervised intersection). Built with `graph_` by the first read of any of
+#: the five (`_graph_build`: one build answers all five), from THE GRAPH RECORD; a fit computes and keeps nothing more
+#: for them. int32 indices (audit w530-t16a): umap-learn's `_knn_indices` is what pynndescent's
+#: NNDescent.neighbor_graph returns (umap/umap_.py `nearest_neighbors`), and pynndescent's index heap is int32
+#: (`make_heap`); the library has no rule making indices int64 everywhere (kneighbors' int64 is scikit-learn's own).
+comptime MF_BLOCK_KNN_INDICES = MEMBER_BLOCK_FAMILY + 9
+comptime MF_BLOCK_KNN_DISTS = MEMBER_BLOCK_FAMILY + 10
+comptime MF_BLOCK_SIGMAS = MEMBER_BLOCK_FAMILY + 11
+comptime MF_BLOCK_RHOS = MEMBER_BLOCK_FAMILY + 12
 #: Python's words for a model fitted from a graph without X (bindings/mani_umap_native_door.mojo
 #: `umap_transform_refused_without_x`, bindings/mojolearn/_umap_impl.py :434-436 `register` "need" row).
 comptime MF_NO_X_TRANSFORM = "ValueError: UMAP transform needs the training rows: this model was fitted from a graph without X; fit(X, graph=...) keeps X for transform"
@@ -346,6 +358,13 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
     var graph_data: List[Float32]
     var graph_nnz: Int
     var graph_only: Bool
+    # lane w530-t16: the graph's own intermediates, umap-learn's `_knn_indices` / `_knn_dists` (n x k) and `_sigmas` /
+    # `_rhos` (n), built with `graph_` by the first read of any of the five after a fit or a load (`_graph_build`) and
+    # kept until the next fit, import or free; empty when not read (nothing is kept for a caller who does not ask)
+    var knn_indices: List[Int32]
+    var knn_dists: List[Float32]
+    var sigmas: List[Float32]
+    var rhos: List[Float32]
 
     def __init__(out self):
         self.fitted = False
@@ -369,6 +388,10 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
         self.graph_data = List[Float32]()
         self.graph_nnz = -1
         self.graph_only = False
+        self.knn_indices = List[Int32]()
+        self.knn_dists = List[Float32]()
+        self.sigmas = List[Float32]()
+        self.rhos = List[Float32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -382,7 +405,9 @@ struct ManifoldMemberSlot(Copyable, Movable, Defaultable):
 # V5 (lane LEFT, wave 6): the slot gained THE GRAPH RECORD (`graph`, `target`, `target_addr`, `target_rows`).
 # V6 (pass 3, lane M-MANI): the slot gained `codes`, the three `graph_` stores, `graph_nnz` and `graph_only`.
 # V6 / 6 (lane fix-slots, 2026-12-06): lane M-MANI moved the name from the recorded V5 and left the version at 3; both now 6
-comptime _STORE = MemberStore[ManifoldMemberSlot, "MojolearnManifoldMemberStoreV7", 7, "UMAP", _CHUNK, _INDEX_SPAN]
+# V8 / 8 (lane w530-t16): the slot gained the graph's `knn_indices`, `knn_dists`, `sigmas` and `rhos`; name and version
+# moved together.
+comptime _STORE = MemberStore[ManifoldMemberSlot, "MojolearnManifoldMemberStoreV8", 8, "UMAP", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[ManifoldMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -412,6 +437,11 @@ def _drop_graph(slot: _SlotPtr):
     slot[].graph_indices = List[Int32]()
     slot[].graph_data = List[Float32]()
     slot[].graph_nnz = -1
+    # lane w530-t16: the graph's k-NN, sigmas and rhos go with it (built from the same record)
+    slot[].knn_indices = List[Int32]()
+    slot[].knn_dists = List[Float32]()
+    slot[].sigmas = List[Float32]()
+    slot[].rhos = List[Float32]()
 
 
 def _no_columns(call: _CallPtr) raises:
@@ -1395,6 +1425,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
         _export_graph_csr(slot, call, block)
         return
+    elif (block >= MF_BLOCK_KNN_INDICES and block <= MF_BLOCK_RHOS
+            and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+        _export_graph_knn(slot, call, block)
+        return
     elif _notices_asked(call):
         # behind the two fitted blocks: an export of the rows or the embedding makes no test for it
         _export_notices(slot, call, True)
@@ -1422,7 +1456,13 @@ def _export_graph(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _export_graph_target(slot: _SlotPtr, call: _CallPtr) raises:
     """MF_BLOCK_GRAPH_TARGET: an l2 target's words, rows x dims float32; the borrowed y is copied into the slot
-    ONCE here (the door's one copy of y for `graph_`), then the slot's words are answered."""
+    ONCE here (the door's one copy of y for `graph_`), then the slot's words are answered. (audit w530-t16a) A C fit's
+    categorical target is its float32 codes (the state's own `codes`, n x 1), answered in place for the model file
+    (`mojolearn-umap-2` keeps the record and its target, so a loaded model builds `graph_` again)."""
+    if (len(slot[].graph) == MF_GRAPH_WORDS and slot[].graph[1] == 1.0 and slot[].target_addr != 0
+            and slot[].target_addr == Int(slot[].codes.unsafe_ptr())):
+        call[].dst = MemberMatrix(slot[].target_addr, slot[].n, 1)
+        return
     if len(slot[].graph) != MF_GRAPH_WORDS or slot[].graph[1] != 2.0:
         raise Error("member ABI: this UMAP state keeps no l2 graph target")
     _own_target(slot)
@@ -1431,9 +1471,9 @@ def _export_graph_target(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _export_graph_csr(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
     """`UMAP.graph_` (lane M-MANI): one of its three CSR blocks (MF_BLOCK_GRAPH_INDPTR / _INDICES / _DATA), the
-    graph built on the first read after the fit (`_graph_build`), a view the slot owns until its next fit, import
-    or free."""
-    _graph_build(slot, call)
+    graph built on the first read after the fit (`_graph_build`, which builds the graph's k-NN, sigmas and rhos in the
+    same call), a view the slot owns until its next fit, import or free."""
+    _graph_build(slot, call, "graph_")
     var nnz = slot[].graph_nnz
     if block == MF_BLOCK_GRAPH_INDPTR:
         call[].dst = MemberMatrix(Int(slot[].graph_indptr.unsafe_ptr()), 1, slot[].n + 1, MEMBER_I64)
@@ -1443,17 +1483,56 @@ def _export_graph_csr(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
         call[].dst = MemberMatrix(Int(slot[].graph_data.unsafe_ptr()), 1, nnz, MEMBER_F32)
 
 
-def _graph_build(slot: _SlotPtr, call: _CallPtr) raises:
+def _export_graph_knn(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
+    """(lane w530-t16) `_knn_indices`, `_knn_dists` (n x k), `_sigmas` or `_rhos` (1 x n): the graph build's own
+    intermediates, built with `graph_` by the first read of any of the five (`_graph_build`), a view the slot owns
+    until its next fit, import or free. A state whose graph was supplied (`graph_only`, or a fit from a CSR graph:
+    umap-learn sets them only after its own search) or of one row has none: AttributeError in umap-learn's words."""
+    var name = StaticString("_rhos")
+    if block == MF_BLOCK_KNN_INDICES:
+        name = "_knn_indices"
+    elif block == MF_BLOCK_KNN_DISTS:
+        name = "_knn_dists"
+    elif block == MF_BLOCK_SIGMAS:
+        name = "_sigmas"
+    _graph_build(slot, call, name)
+    var n = slot[].n
+    if n < 2 or len(slot[].rhos) != n:
+        raise Error("AttributeError: 'UMAP' object has no attribute '" + String(name) + "'")
+    var k = len(slot[].knn_indices) // n
+    if block == MF_BLOCK_KNN_INDICES:
+        call[].dst = MemberMatrix(Int(slot[].knn_indices.unsafe_ptr()), n, k, MEMBER_I32)
+    elif block == MF_BLOCK_KNN_DISTS:
+        call[].dst = MemberMatrix(Int(slot[].knn_dists.unsafe_ptr()), n, k, MEMBER_F32)
+    elif block == MF_BLOCK_SIGMAS:
+        call[].dst = MemberMatrix(Int(slot[].sigmas.unsafe_ptr()), 1, n, MEMBER_F32)
+    else:
+        call[].dst = MemberMatrix(Int(slot[].rhos.unsafe_ptr()), 1, n, MEMBER_F32)
+
+
+def _graph_build(slot: _SlotPtr, call: _CallPtr, name: StaticString) raises:
     """`graph_` from THE GRAPH RECORD, ONCE per fit (lane M-MANI; the Python door's `umap_public_graph` RUN, which it
     makes through MANIFOLD_GRAPH_OUT (`_graph_out`): the same `umap_fit_graph_call` on the same words, the fit's
     training rows, its target and its neighbor search, into stores sized by `umap_graph_capacity`), kept until the
-    next fit, import or free as Python keeps `_umap_graph_cache`. A state without a record (an import, a fold fit,
-    a fit through a door that keeps none) has no `graph_`: Python's AttributeError words. One row: the empty 1 x 1
-    graph (indptr [0, 0]), as `_graph_out`. Nothing per row here: the entry's own parallel work."""
+    next fit, import or free as Python keeps `_umap_graph_cache`. A state without a record (a fold fit, a fit through
+    a door that keeps none, a load of a `mojolearn-umap-1` file) has no `graph_`: Python's AttributeError words, with
+    `name`, the attribute read. A state loaded from a `mojolearn-umap-2` file has the record and its target back
+    (`_import`), so its first read builds the same graph from the same saved rows. One row: the empty 1 x 1 graph
+    (indptr [0, 0]), as `_graph_out`. Nothing per row here: the entry's own parallel work.
+
+    ONE BUILD ANSWERS ALL FIVE (lane w530-t16; audit w530-t16a: a `graph_` read used the five-address form, so a read
+    of the k-NN after it built everything a second time): the call is always the nine-address form, which also
+    publishes the graph's self-first k-NN (n x k) and its sigmas and rhos (umap-learn's `_knn_indices`, `_knn_dists`,
+    `_sigmas`, `_rhos`), so whichever of the five is read first builds them all, once, and all are kept together.
+    Its cost over the graph alone, paid only by a reader, once per fit: the k-NN is already in the build's buffers;
+    the host column copies it out (four memcpys), the device column downloads it once (n x k x 8 bytes); the slot
+    then holds n x k x 8 + 8 n bytes more until the next fit, import or free. A fit computes and keeps nothing for
+    them (the fit's graph buffers are freed at its end: keeping them for a later read would charge every fit).
+    A state fitted from a supplied graph never builds here (its `graph_` is its own output: graph_nnz >= 0)."""
     if slot[].graph_nnz >= 0:
         return
     if len(slot[].graph) != MF_GRAPH_WORDS:
-        raise Error("AttributeError: 'UMAP' object has no attribute 'graph_'")
+        raise Error("AttributeError: 'UMAP' object has no attribute '" + String(name) + "'")
     var n = slot[].n
     if n == 1:
         slot[].graph_indptr = List[Int64](length=2, fill=Int64(0))
@@ -1476,11 +1555,23 @@ def _graph_build(slot: _SlotPtr, call: _CallPtr) raises:
     var indptr = List[Int64](length=n + 1, fill=Int64(0))
     var indices = List[Int32](unsafe_uninit_length=max(cap, 1))   # the entry writes the first nnz; nnz are read
     var data = List[Float32](unsafe_uninit_length=max(cap, 1))
-    _ = umap_fit_graph_call(call[].route.entry.call, slot[].rows_addr, n, slot[].features, cfg, target, Int(gw[0]),
-                            Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()), Int(data.unsafe_ptr()))
+    # lane w530-t16: the four stores the nine-address form writes whole (n x k, n x k, n, n)
+    var nk = n * cfg.n_neighbors
+    var knn_indices = List[Int32](unsafe_uninit_length=max(nk, 1))
+    var knn_dists = List[Float32](unsafe_uninit_length=max(nk, 1))
+    var sigmas = List[Float32](unsafe_uninit_length=n)
+    var rhos = List[Float32](unsafe_uninit_length=n)
+    _ = umap_fit_graph_call(call[].route.entry.call, slot[].rows_addr, n, slot[].features, cfg, target,
+                            Int(gw[0]), Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
+                            Int(data.unsafe_ptr()), Int(knn_indices.unsafe_ptr()), Int(knn_dists.unsafe_ptr()),
+                            Int(sigmas.unsafe_ptr()), Int(rhos.unsafe_ptr()))
     var nnz = Int(indptr[n])
     if nnz < 0 or nnz > cap:
         raise Error("RuntimeError: UMAP fitted graph exceeds its output capacity")
+    slot[].knn_indices = knn_indices^
+    slot[].knn_dists = knn_dists^
+    slot[].sigmas = sigmas^
+    slot[].rhos = rhos^
     slot[].graph_indptr = indptr^
     slot[].graph_indices = indices^
     slot[].graph_data = data^
@@ -1538,6 +1629,86 @@ def _export_notices(slot: _SlotPtr, call: _CallPtr, fitted: Bool):
                               MEMBER_NOTICE_WORDS, MEMBER_F64)
 
 
+def _import_graph(slot: _SlotPtr, call: _CallPtr) raises:
+    """(audit w530-t16a) What `graph_` and the graph's k-NN, sigmas and rhos are built from, out of a
+    `mojolearn-umap-2` model file (umap/archive_member_manifold.mojo), imported after the training rows (whose import
+    drops every graph word): MF_BLOCK_GRAPH, THE GRAPH RECORD's five float64 words, then MF_BLOCK_GRAPH_TARGET, its
+    target as float32 (a categorical target's codes n x 1, an l2 target n x dims) when the record has one; the first
+    read after the load then builds all five from the saved rows exactly as after the fit (`_graph_build`). A state
+    fitted from a supplied graph keeps no record: its `graph_` itself comes back as its three CSR blocks
+    (MF_BLOCK_GRAPH_INDPTR int64 n + 1, _INDICES int32 nnz, _DATA float32 nnz, in that order). Once per load: one copy
+    of each block, nothing more."""
+    var x = call[].x
+    var n = slot[].n
+    var block = call[].block
+    if n == 0:
+        raise Error("member ABI: a UMAP state imports its graph after its training rows")
+    var count = x.rows * x.cols if x.given() else 0
+    slot[].fitted = False
+    if block == MF_BLOCK_GRAPH:
+        if not x.dense_host(MEMBER_F64) or count != MF_GRAPH_WORDS:
+            raise Error("member ABI: a UMAP graph record is float64 1 x " + String(MF_GRAPH_WORDS))
+        var src = _F64P(unsafe_from_address=x.data)
+        var record = List[Float64](length=MF_GRAPH_WORDS, fill=0.0)
+        for i in range(MF_GRAPH_WORDS):  # small-loop(the record's five words, once per load)
+            record[i] = src[i]
+        if record[1] != 0.0 and record[1] != 1.0 and record[1] != 2.0:
+            raise Error("member ABI: a UMAP graph record's target kind is 0, 1 or 2, not " + String(record[1]))
+        _drop_graph(slot)
+        slot[].graph = record^
+    elif block == MF_BLOCK_GRAPH_TARGET:
+        if len(slot[].graph) != MF_GRAPH_WORDS or slot[].graph[1] == 0.0:
+            raise Error("member ABI: a UMAP graph target follows a graph record with a target")
+        _dense(x, "a graph target")
+        var categorical = slot[].graph[1] == 1.0
+        var dims = 1 if categorical else Int(slot[].graph[2])
+        if x.rows != n or count != n * dims:
+            raise Error("member ABI: a UMAP graph target is " + String(n) + " x " + String(dims) + " float32, not "
+                + String(x.rows) + " x " + String(x.cols))
+        var words = List[Float32](unsafe_uninit_length=max(count, 1))
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=x.data), count=count)
+        if categorical:
+            slot[].codes = words^
+            slot[].target_addr = Int(slot[].codes.unsafe_ptr())
+        else:
+            slot[].target = words^
+            slot[].target_addr = Int(slot[].target.unsafe_ptr())
+            slot[].target_rows = n
+    elif block == MF_BLOCK_GRAPH_INDPTR:
+        if len(slot[].graph) != 0 or not x.dense_host(MEMBER_I64) or count != n + 1:
+            raise Error("member ABI: a UMAP graph_ indptr is int64 1 x " + String(n + 1)
+                + ", imported by a state without a graph record")
+        var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x.data)
+        if src[0] != 0 or src[n] < 0:
+            raise Error("member ABI: a UMAP graph_ indptr starts at 0 and ends at its edge count")
+        var words = List[Int64](unsafe_uninit_length=n + 1)
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=src, count=n + 1)
+        slot[].graph_indptr = words^
+        slot[].graph_nnz = -1
+    else:
+        var nnz = Int(slot[].graph_indptr[n]) if len(slot[].graph_indptr) == n + 1 else -1
+        if nnz < 0 or count != nnz or (count > 0 and x.cols != count and x.rows != count):
+            raise Error("member ABI: a UMAP graph_ block follows its indptr and holds its edge count")
+        if block == MF_BLOCK_GRAPH_INDICES:
+            if count > 0 and not x.dense_host(MEMBER_I32):
+                raise Error("member ABI: a UMAP graph_ indices block is int32")
+            var words = List[Int32](unsafe_uninit_length=max(nnz, 1))
+            if nnz > 0:
+                unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](
+                    unsafe_from_address=x.data), count=nnz)
+            slot[].graph_indices = words^
+        else:
+            if count > 0 and not x.dense_host(MEMBER_F32):
+                raise Error("member ABI: a UMAP graph_ data block is float32")
+            if len(slot[].graph_indices) < max(nnz, 1):
+                raise Error("member ABI: a UMAP graph_ data block follows its indices")
+            var words = List[Float32](unsafe_uninit_length=max(nnz, 1))
+            if nnz > 0:
+                unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=x.data), count=nnz)
+            slot[].graph_data = words^
+            slot[].graph_nnz = nnz
+
+
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
     if call[].block == MF_BLOCK_ROWS or call[].block == MF_BLOCK_EMBEDDING:
@@ -1572,6 +1743,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].params[MF_FIT_CONFIG_WORD + i] = given[i]
         slot[].params[MF_FIT_CONFIG_GIVEN_WORD] = 1.0
         slot[].fitted = False
+    elif call[].block == MF_BLOCK_GRAPH or call[].block == MF_BLOCK_GRAPH_TARGET or (
+            call[].block >= MF_BLOCK_GRAPH_INDPTR and call[].block <= MF_BLOCK_GRAPH_DATA):
+        _import_graph(slot, call)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a UMAP member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1621,7 +1795,7 @@ def _graph_out(call: _CallPtr) raises:
         w[7], _word_f64(w[8]), _word_f64(w[9]), w[10], w[11], _word_f64(w[12]), _word_f64(w[13]), _word_f64(w[14]))
     var target = UmapTargetWords(w[15], w[16], w[17], _word_f64(w[18]), w[19])
     call[].out_cols = umap_fit_graph_call(call[].route.entry.call, call[].x.data, call[].x.rows, call[].x.cols, cfg,
-                                          target, w[20], table[0], table[1], table[2])
+                                          target, w[20], table[0], table[1], table[2], 0, 0, 0, 0)
 
 
 def _manifold_member(operation: Int, address: Int) raises -> Int:

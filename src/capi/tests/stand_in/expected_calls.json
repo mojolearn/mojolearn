@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 2352452353107771,
+ "schema_hash": 936307979234710153,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -19410,6 +19410,24 @@
    ]
   },
   {
+   "path": "neighbors.sort_graph_by_row_values",
+   "arrays": [
+    {
+     "name": "graph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "sorted_graph",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": true
+    }
+   ]
+  },
+  {
    "path": "neuralops.gcn_conv",
    "arrays": [
     {
@@ -21793,24 +21811,6 @@
    ]
   },
   {
-   "path": "rankdata",
-   "arrays": [
-    {
-     "name": "a",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "ranks",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
    "path": "rank_genes_groups",
    "arrays": [
     {
@@ -22299,49 +22299,6 @@
      "name": "contribution",
      "kind": "data",
      "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "ks_2samp",
-   "arrays": [
-    {
-     "name": "data1",
-     "optional": false
-    },
-    {
-     "name": "data2",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "statistic",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "pvalue",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "statistic_location",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "statistic_sign",
-     "kind": "data",
-     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }
@@ -24513,7 +24470,7 @@
    ]
   },
   {
-   "path": "mannwhitneyu",
+   "path": "stats.mannwhitneyu",
    "arrays": [
     {
      "name": "x",
@@ -24549,7 +24506,7 @@
    ]
   },
   {
-   "path": "ranksums",
+   "path": "stats.ranksums",
    "arrays": [
     {
      "name": "x",
@@ -24578,7 +24535,7 @@
    ]
   },
   {
-   "path": "wilcoxon",
+   "path": "stats.wilcoxon",
    "arrays": [
     {
      "name": "x",
@@ -24614,7 +24571,7 @@
    ]
   },
   {
-   "path": "ttest_ind",
+   "path": "stats.ttest_ind",
    "arrays": [
     {
      "name": "a",
@@ -24664,7 +24621,7 @@
    ]
   },
   {
-   "path": "ttest_rel",
+   "path": "stats.ttest_rel",
    "arrays": [
     {
      "name": "a",
@@ -24714,7 +24671,7 @@
    ]
   },
   {
-   "path": "ttest_1samp",
+   "path": "stats.ttest_1samp",
    "arrays": [
     {
      "name": "a",
@@ -24764,7 +24721,7 @@
    ]
   },
   {
-   "path": "false_discovery_control",
+   "path": "stats.false_discovery_control",
    "arrays": [
     {
      "name": "ps",
@@ -24782,7 +24739,7 @@
    ]
   },
   {
-   "path": "multipletests",
+   "path": "stats.multipletests",
    "arrays": [
     {
      "name": "pvals",
@@ -24821,7 +24778,7 @@
    ]
   },
   {
-   "path": "ttest_confidence_interval",
+   "path": "stats.ttest_confidence_interval",
    "arrays": [
     {
      "name": "df",
@@ -24848,6 +24805,350 @@
      "name": "high",
      "kind": "data",
      "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.rankdata",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "ranks",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.ks_2samp",
+   "arrays": [
+    {
+     "name": "data1",
+     "optional": false
+    },
+    {
+     "name": "data2",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "statistic",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "pvalue",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "statistic_location",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "statistic_sign",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.pearsonr",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "statistic",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "pvalue",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.pearsonr_confidence_interval",
+   "arrays": [
+    {
+     "name": "statistic",
+     "optional": false
+    },
+    {
+     "name": "n",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.spearmanr",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "statistic",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "pvalue",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "correlation",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.kendalltau",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "statistic",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "pvalue",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "correlation",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2_contingency",
+   "arrays": [
+    {
+     "name": "observed",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "statistic",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "pvalue",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dof",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "expected_freq",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.describe",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "nobs",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "minmax",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "mean",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "variance",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "skewness",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "kurtosis",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.sem",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.iqr",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.zscore",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
      "rank": 1,
      "sparse": false
     }

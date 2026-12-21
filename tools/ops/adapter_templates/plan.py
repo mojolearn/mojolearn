@@ -554,8 +554,8 @@ def attribute_answer(a):
 #: notices reading, its language's types.
 CORE_CONTAINERS = ("tuple", "list", "csr",
                    # lane thin4-core (D1 e): the core writes these nested too (core/member_container_result.mojo
-                   # `_python_forms`): a mapping per row, one mapping of a list read, a tuple of tuples, a tuple of rows
-                   "records", "named", "ragged", "rows_tuple",
+                   # `_python_forms`): one mapping of a list read, a tuple of tuples, a tuple of rows
+                   "named", "ragged", "rows_tuple",  # ("records", a mapping per row, retired: audit w540-p4a)
                    # lane thin7-core (item 1; was "dict_keys", each adapter's map): a vector read as one mapping over
                    # its item keys, each item typed by the core ("item_types_of": a param's int-ness)
                    "mapping",

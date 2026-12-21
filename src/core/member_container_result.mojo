@@ -34,7 +34,7 @@ from core.member_abi import member_dtype_bytes  # lane thin4-core (D1 e): a rows
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_CONTAINER_TUPLE, SCHEMA_CONTAINER_LIST, SCHEMA_CONTAINER_CSR, SCHEMA_ITEM_INT,
-    SCHEMA_CONTAINER_RECORDS, SCHEMA_CONTAINER_NAMED, SCHEMA_CONTAINER_ROWS_TUPLE,  # lane thin4-core (D1 e)
+    SCHEMA_CONTAINER_NAMED, SCHEMA_CONTAINER_ROWS_TUPLE,  # lane thin4-core (D1 e)
     SCHEMA_ITEM_FLOAT, SCHEMA_ITEM_BOOL, SCHEMA_ITEM_STR, SCHEMA_DTYPE_TEXT,
 )
 from core.member_schema_types import SCHEMA_CONTAINER_MAPPING, SCHEMA_VALUE_INT  # lane thin7-core (item 1)
@@ -174,7 +174,7 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
         return _mapping(record, e, which, attr)  # lane thin7-core (item 1); one compare otherwise
     if a.container == SCHEMA_CONTAINER_LABELS_DICT:
         return _labels_dict(plan, record, state, e, which, attr)  # lane core-asks (item 3); one compare otherwise
-    if a.container >= SCHEMA_CONTAINER_RECORDS:
+    if a.container >= SCHEMA_CONTAINER_NAMED:  # (4, the retired records form, is never stored: audit w540-p4a)
         return _python_forms(plan, record, state, e, which, attr)  # lane thin4-core (D1 e); one compare otherwise
     var types = a.item_types.copy()
     var tuple_form = a.container == SCHEMA_CONTAINER_TUPLE
@@ -382,8 +382,8 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
                   attr: SchemaAttributeRead) raises -> List[ResultArray]:
     """THE CONTAINERS THAT WERE PYTHON'S ONLY (lane thin4-core, D1 e; was python_capi `_contain_more` / `_Contained`),
     written in the RESULT's nesting grammar like every other container (module note):
-      records     one MAPPING per row over `item_keys`: fields "<i>.<key>", each a rank-0 item (item_types cycled, int
-                  by default), the root a LIST of the rows (ParallelQueries.last_shards_)
+      (records, one MAPPING per row over `item_keys` (the retired parallel query holder.last_shards_), is RETIRED: audit w540-p4a, its one
+      attribute went with the class; SCHEMA_CONTAINER_RECORDS 4 is not reused)
       named       a list read's items as ONE MAPPING over `item_keys`: field "<key>" item j's array, as stored
                   (MCMC.last_state)
       ragged      a TUPLE of tuples: the read cut by the ends the attribute `keys_from_at` holds, fields "<i>.<j>" rank-0
@@ -422,27 +422,6 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
             out.append(ResultArray(String(r), attr.dtype, 1, cols, 0, row^))
         _ = len(bytes)  # read through `src` above
         nesting.as_tuple(String(""), attr.rows)
-    elif a.container == SCHEMA_CONTAINER_RECORDS:
-        var words = _read_words(attr, integral)
-        var width = attr.cols if attr.cols > 0 else len(a.item_keys)
-        if width <= 0 or len(a.item_keys) < width:
-            raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " names " + String(len(a.item_keys))
-                + " keys for rows of " + String(width))
-        var n = attr.rows * max(attr.cols, 1)
-        if n % width != 0:
-            # lane thin5-core (D2 d): a read that is not whole rows is refused, never cut short (as the plain rows form)
-            raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " holds " + String(n)
-                + " values, not rows of " + String(width))
-        var m = n // width
-        for r in range(m):  # small-loop(the rows of one setting-sized read)
-            for j in range(width):  # small-loop(one row's keys)
-                var t = types[j % len(types)] if len(types) > 0 else SCHEMA_ITEM_INT
-                var w = words[r * width + j]
-                # (lane thin5-core, D2 d: an int item in the read's class, `container_int_dtype`, as every other
-                # container's: the "@read_dtype" rule R / MATLAB read; was int64 always)
-                out.append(_item(String(r) + "." + a.item_keys[j], bitcast[DType.float64](w), bitcast[DType.int64](w),
-                                 integral, t, int_dtype))
-        nesting.as_list(String(""), m)
     else:  # SCHEMA_CONTAINER_RAGGED
         var words = _read_words(attr, integral)
         if a.keys_from_at < 0:

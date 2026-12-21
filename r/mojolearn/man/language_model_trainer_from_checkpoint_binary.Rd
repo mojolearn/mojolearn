@@ -4,12 +4,17 @@
 \title{Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated)}
 \description{Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). The estimator LanguageModelTrainer.from_checkpoint_binary of the mojolearn core.}
 \usage{
-language_model_trainer_from_checkpoint_binary(path, ..., resident = NULL, device = NULL)
+language_model_trainer_from_checkpoint_binary(path, ..., resident = NULL, device = NULL,
+    devices = NULL, logical_shards = 1, pool_optimizer = NULL, schedule = "replica")
 }
 \arguments{
 \item{path}{The checkpoint file (required).}
 \item{resident}{As for the constructor (default NULL).}
 \item{device}{As for the constructor. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{As for the constructor: the restored trainer trains on these devices (default NULL).}
+\item{logical_shards}{As for the constructor. A checkpoint holds the model and its optimizer state (weights, moments, flags, rate, committed step), not the shard count: pass the logical_shards it was trained with to continue the same run (default 1).}
+\item{pool_optimizer}{As for the constructor (default NULL).}
+\item{schedule}{As for the constructor (default "replica").}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

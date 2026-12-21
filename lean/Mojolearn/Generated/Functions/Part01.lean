@@ -135,7 +135,7 @@ namespace Mojolearn.CrossVendor
 def orderedFold (gradients : Array NDArray) («prefix» : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 107 "cross_vendor.ordered_fold" (Runtime.pushOptionalArray (#[]) "prefix" «prefix» ++ gradients.map (fun a => ("gradients", Option.some a))) (Runtime.given #[("device", device)] kwargs)
 
-/-- SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way. Arrays: `state` (named arrays, F32/F64/I32/I64/U8). Python's `cross_vendor.state_hash`; returns its output. -/
+/-- SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way. Arrays: `state` (named arrays, F32/F64/I32/I64/U8). Python's `cross_vendor.state_hash`; returns its output. -/
 def stateHash (state : Array (String × NDArray) := #[]) (trainer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 108 "cross_vendor.state_hash" (#[] ++ Runtime.listNamed "state" state) (Runtime.given #[("trainer", trainer)] kwargs)
 

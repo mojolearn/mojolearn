@@ -16,6 +16,7 @@ passed to scikit-learn has advanced when the fit raises)."""
 #: a seed is in [0, 2**31): every seed parameter of the library takes it
 comptime SEED_STREAM_SPAN: UInt64 = 2147483648
 
-#: the member query (op TRANSFORM with MEMBER_FAMILY_QUERY), after the twelve public methods' 0 .. 11; it has no schema
-#: method, so no language reaches it by name. TAKE: `call.value` the seed, `call.classes` the call index it used
+#: the member query (op TRANSFORM with MEMBER_FAMILY_QUERY), after the public methods' 0 .. 11 and before their 13 .. 20
+#: (beta .. lognormal, randstreams/stream_member.mojo RS_Q_BETA ..); it has no schema method, so no language reaches it
+#: by name. TAKE: `call.value` the seed, `call.classes` the call index it used
 comptime SEED_STREAM_TAKE = 12

@@ -40,10 +40,10 @@ def archive_load_unit_decomposition(members: List[NativeArchiveDecoded], tag: St
         if saved != (String("PCA") if pca else String("TruncatedSVD")):
             raise _not_held(saved, tag)
         return archive_load_decomposition(members, pca)
-    if tag == "mojolearn-umap-1":
+    if tag == "mojolearn-umap-1" or tag == "mojolearn-umap-2":  # audit w530-t16a: -2 keeps the graph record
         if saved != "UMAP":
             raise _not_held(saved, tag)
-        return archive_load_umap(members, index)
+        return archive_load_umap(members, index, 2 if tag == "mojolearn-umap-2" else 1)
     raise Error(archive_pending(tag))
 
 

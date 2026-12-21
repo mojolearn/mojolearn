@@ -27,7 +27,7 @@ Typed Mojo only; no Python, no allocation, no launch.
 """
 from seqmc.arith import F32P, I32P, ml, ad, sb, dv, lg, mx, tree_sum, LOG_2PI
 from seqmc.streams import seq_uniform, seq_stream, SEQ_EMISSION, SEQ_INIT, SEQ_MOVE, SEQ_PURPOSES
-from randstreams.stream import rs_stream, rs_gamma_at, rs_gamma_consts
+from randstreams.stream import rs_stream, rs_gamma_consts, rs_dirichlet_row
 from seqmc.hmm import EMIT_CATEGORICAL, col_start, col_trans, col_post, col_emit
 
 #: the `params` / `init_params` letters as bits: s, t, then e (categorical) or m and c (Gaussian)
@@ -109,8 +109,9 @@ def tab_words(k: Int, dm: Int) -> Int:
 
 @always_inline
 def state_scratch(k: Int, dm: Int) -> Int:
-    """Scratch words of one state's unit: a K- or M-sized row, or the D x D covariance copy of the spherical start."""
-    return max(max(k, dm), dm * dm) + 1
+    """Scratch words of one state's unit: a K- or M-sized row, or the D x D covariance copy of the spherical start;
+    at least 3 (the Dirichlet start's alpha and gamma consts, `_dirichlet_draw`; lane w530-t18)."""
+    return max(max(max(k, dm), dm * dm) + 1, 3)
 
 
 # ================================================================ rows
@@ -137,19 +138,18 @@ comptime HMM_STREAM_TRANS = UInt64(1 * SEQ_PURPOSES + SEQ_MOVE)
 
 @always_inline
 def _dirichlet_draw(v: F32P, n: Int, alpha: Float32, seed: UInt64, stream: UInt64, first: UInt64, scratch: F32P):
-    """A Dirichlet(alpha, ..., alpha) row: NumPy RandomState.dirichlet's rule (one Gamma(alpha, 1) draw per cell,
-    the row divided by its sum) with randstreams' gamma draw `first + i` of `stream` (randstreams/stream.mojo
-    `rs_gamma_at`, the boost below shape 1), not NumPy's MT19937 sequence: a sequential Mersenne stream cannot give the
-    same bits on every vendor and thread. The sum is the family's tree. A row whose draws all flush to zero (alpha
-    1/K, K large: float32 underflow, where NumPy's float64 does not) is the uniform row instead of 0 / 0."""
-    var s = rs_stream(seed, stream)
+    """A Dirichlet(alpha, ..., alpha) row of `n` cells, row `first / n` of `stream`: randstreams' Dirichlet sampler
+    (randstreams/stream.mojo `rs_dirichlet_row`, the ONE body RandomStream.dirichlet runs; lane w530-t18, task T18:
+    the private gamma-and-divide copy that stood here is folded onto it, recoverable at lane/w506), not NumPy's
+    MT19937 sequence: a sequential Mersenne stream cannot give the same bits on every vendor and thread. Cell i is
+    gamma draw first + i, as before; the row is formed from the draws' logs, so alpha 1/K with K large no longer
+    underflows to the uniform row the copy fell back to. scratch[0 .. 3) holds alpha and its gamma consts (the body's
+    stride 0; state_scratch counts them). Bits change on every column together."""
+    scratch[0] = alpha
     var dc = rs_gamma_consts(alpha)
-    for i in range(n):  # small-loop(a K-sized row)
-        v[i] = rs_gamma_at(s, first + UInt64(i), alpha, Float32(1.0), dc[0], dc[1])
-        scratch[i] = v[i]
-    var total = tree_sum(scratch, n)
-    for i in range(n):  # small-loop(a K-sized row)
-        v[i] = dv(v[i], total) if total > Float32(0.0) else alpha
+    scratch[1] = dc[0]
+    scratch[2] = dc[1]
+    rs_dirichlet_row(rs_stream(seed, stream), first // UInt64(n), n, scratch, scratch + 1, 0, v)
     return
 
 

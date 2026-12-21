@@ -68,7 +68,7 @@ device enters no value: the same kernels run in the same order on it.
 KEYED BY THE HELD RECORD (lane driver-ctx2, 2026-12-10; lane driver-ctx's "FOR core owner"). The device-work lock
 (core/device_work_lock.mojo) guards a device's contexts by ONE record per device, and the record a thread's work
 holds is not always its plan root's: a thread that owns device 0's record keeps it under any plan it binds (ROOT-0
-NESTING), so ParallelCausalLM's Mamba layers, retargeted to their owner k by a held plan
+NESTING), so the retired layer-placed causal LM class's Mamba layers, retargeted to their owner k by a held plan
 (transformer/causal_lm_core.mojo, causal_host_decode_run.mojo `device_plan_retarget`), ran on device k's root
 context under record 0 while a thread whose record is k (a ParallelX unit on device k) used the same context under
 record k. Now a plan root above 0 is compared with the held record's device (`device_work_held_device_at`, the
@@ -114,7 +114,7 @@ comptime _ROOT_PUBLISHED = 1
 #: past it, so a stored context never moves and an acquire load of a nonzero
 #: word makes the read safe without the lock (leftovers2: a plan root's
 #: context was looked up under the lock on every call, i.e. per placed
-#: ParallelCausalLM Mamba layer per token; Python's class ran that layer in
+#: the retired layer-placed causal LM class Mamba layer per token; Python's class ran that layer in
 #: its owner's worker, where it was the root context, read with no lock).
 comptime _DEVICE_AT = 2
 comptime _FAST_DEVICES = 64

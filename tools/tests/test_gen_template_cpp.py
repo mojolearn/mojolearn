@@ -356,7 +356,7 @@ def test_round2_method_keys():
 def test_core_containers_are_read_nested():
     # thin5-g1 (after thin4-core D1 e): the core writes records / named / ragged / rows_tuple nested for every language;
     # C++ reads them through its one nested reader (NestedValue name() { return nested_attribute(...); }), no flat read
-    for container in ("records", "named", "ragged", "rows_tuple"):
+    for container in ("named", "ragged", "rows_tuple"):  # ("records" went with its last user, lane w540-p4)
         a = {"name": "last_state", "container": container, "item_keys": ["a"], "dtype": "F64", "rank": 1,
              "shape": "[1]", "doc": "S."}
         ap = cpp.plan.attribute_plan(a)

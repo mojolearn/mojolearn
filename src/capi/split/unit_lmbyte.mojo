@@ -36,6 +36,9 @@ from training.byte_lm_schema import byte_lm_config_finish
 from core.seam_ids_w57 import SEAM_BYTE_LM_STATE_COPY
 from training.byte_lm_trainer_core import ByteCoreData
 from training.byte_lm_member import byte_lm_trainer_state_copy
+# lane w540-p4: a LanguageModelTrainer(devices=)'s training cell, read by the CrossVendor family's Worker / state_hash
+from core.seam_ids_w57 import SEAM_BYTE_LM_PARALLEL_CELL
+from training.byte_lm_member import byte_lm_parallel_cell_of
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -57,9 +60,12 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         byte_lm_config_finish(split_int(pp, np, 1), words[])
     elif seam == SEAM_BYTE_LM_STATE_COPY:
-        # once per ParallelByteLanguageModelTrainer / cross_vendor.Worker built from a LanguageModelTrainer state
+        # once per LanguageModelTrainer(devices=) cell / cross_vendor.Worker built from a LanguageModelTrainer state
         MutPointer[ByteCoreData, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
             byte_lm_trainer_state_copy(split_int(pp, np, 1)))
+    elif seam == SEAM_BYTE_LM_PARALLEL_CELL:
+        # lane w540-p4: a Worker's trainer / state_hash(trainer=): the training cell of a trainer made with devices
+        split_put_result(result, byte_lm_parallel_cell_of(split_int(pp, np, 1)))
     else:
         if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
             schema_rows_put(schema_rows_lmbyte(split_int(pp, np, 1)), aa, na)
