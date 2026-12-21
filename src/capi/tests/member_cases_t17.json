@@ -45,6 +45,22 @@
      {"save": true, "as": "$file"},
      {"load": "$file", "as": "$loaded"},
      {"attribute": "fittedvalues", "on": "$loaded", "expect": [{"same_as": "$fv.fittedvalues"}]}
+   ]},
+
+  {"name": "t17_arima_fittedvalues_resid",
+   "fixture": "ARIMA(order=(1, 0, 0), trend='c', maxiter=32) fitted on two series of 12 observations (series-major, one row each): fittedvalues_ is predict(start=0) (end None: the 12 in-sample steps of both series, series x steps), the same words; resid_ is y_ - fittedvalues_ within float32 rounding of the difference; both refused before a fit; a refit on other series makes them again",
+   "estimator": "ARIMA",
+   "construct": [{"param": "order", "kind": "numbers", "value": [1, 0, 0]}, {"param": "trend", "kind": "str", "value": "c"}, {"param": "maxiter", "kind": "int", "value": 32}],
+   "calls": [
+     {"attribute": "fittedvalues_", "refusal": {"contains": "call fit() before fittedvalues_"}},
+     {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [2, 12], "data": [0.5, 0.9, 0.4, 1.3, 1.0, 0.2, 0.6, 1.1, 0.8, 0.3, 0.7, 1.2, -0.4, 0.1, -0.6, 0.3, 0.0, -0.8, -0.2, 0.4, -0.1, -0.7, -0.3, 0.2]}]},
+     {"method": "predict", "as": "$p", "values": [{"key": "start", "kind": "int", "integer": 0}]},
+     {"attribute": "y_", "as": "$y"},
+     {"attribute": "fittedvalues_", "as": "$fv", "expect": [{"count": 24, "same_as": "$p"}]},
+     {"attribute": "resid_", "as": "$r", "expect": [{"count": 24, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues_", "tolerance": 1e-6}]},
+     {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [2, 12], "data": [1.5, 1.9, 1.4, 2.3, 2.0, 1.2, 1.6, 2.1, 1.8, 1.3, 1.7, 2.2, 0.6, 1.1, 0.4, 1.3, 1.0, 0.2, 0.8, 1.4, 0.9, 0.3, 0.7, 1.2]}]},
+     {"method": "predict", "as": "$p2", "values": [{"key": "start", "kind": "int", "integer": 0}]},
+     {"attribute": "fittedvalues_", "expect": [{"same_as": "$p2"}, {"differs_from": "$fv.fittedvalues_"}]}
    ]}
  ]
 }

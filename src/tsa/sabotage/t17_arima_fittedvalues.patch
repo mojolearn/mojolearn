@@ -1,0 +1,12 @@
+diff --git a/tsa/forecast_member.mojo b/tsa/forecast_member.mojo
+--- a/tsa/forecast_member.mojo
++++ b/tsa/forecast_member.mojo
+@@ -760,7 +760,7 @@ def _resid_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
+             # start 0 in `classes`: the form `_outputs_named` gives predict())
+             var inner = MemberCall(call[].route, call[].state)
+             inner.flags = MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN
+-            inner.classes = 0
++            inner.classes = 1  # SABOTAGE t17-arima-fittedvalues: the in-sample predictions one step late
+             inner.dst = MemberMatrix(Int(pair.unsafe_ptr()), batch, n_obs)
+             _predict(slot, _CallP(unsafe_from_address=Int(UnsafePointer(to=inner))))
+             var dst = _F32P(unsafe_from_address=Int(pair.unsafe_ptr()))
