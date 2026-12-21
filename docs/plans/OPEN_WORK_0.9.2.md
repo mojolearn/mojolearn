@@ -9,9 +9,12 @@ The running record of each session is outside the repo (`~/mojolearn-evidence/HA
 
 ## A. The integration branch must compile and run (in progress)
 
-1. Compile tier on the CPU box at the head that holds verify's tables as data (every unit rebuilt once), then the
-   GPU-target libraries (the `unit_linalg` / `linear_owner` failures on gfx942 and sm_80 from round 2 are fixed by
-   reading only).
+1. Compile tier, round 3 (2026-12-22, at a761838355, with verify's tables as data): host identical ALL 30 libraries
+   built; NVIDIA target (sm_80 fast) ALL 29 built; AMD target (gfx942 fast) 28 built, `cluster` crashes the compiler
+   (LLVM AMDGPU pass "SI Fix SGPR copies" recursing on FlowSOM's `fs_mst_kernel`, changed 2026-12-20; the same crash
+   in round 2). The compile-fix lane restructures the kernel (same tree, same bits) and writes the reproducer and ask
+   for Modular as a local file. Then one more compile tier (only `cluster` for gfx942 rebuilds; the rest is stored).
+   Tooling to fix: a truncated unit log must always keep the lines around "Stack dump".
 2. The full `main` tier: native checks, adapters, the verify smoke. Fix rounds until green. Then audit-and-fix lanes
    on everything that ran for the first time (about 50 lanes of work have never run).
 3. Evidence still owed for verify's tables as data (`REFERENCE_ALIGNMENT_2026-12-21.md`, the four conditions):
@@ -56,8 +59,12 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 ## C. Fault coverage and verify (in progress: lane w598)
 
 Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
-1. T0 (running): every fault arm names real verify tests (570 of 1,998 arms name a string that is no test, so no
-   verify arm can be proven today); a static check keeps it so.
+1. T0 DONE (lane w598, merged 2026-12-22): every fault arm names only real verify tests (570 named an unknown
+   one, now 0; 1,990 of 1,998 reach a test); the apply check fails on an unknown name; the runner refuses before any
+   build. LEFT: 8 arms with no lane (`nn_composed_group_state` cpu / gpu, `scaler_fit_impl`,
+   `sequential_inputs_impl`, gbdt `host_eval_dim_plane`, `native-sequence-release`, `stream_fit_val_ahead` cpu / gpu):
+   each needs a verify test that runs its body; per-arm test choices were made by reading and are proven only when
+   the arms run at the release.
 2. The 360 names that are ARMED BUT NOT JUDGED (an arm moves the digest, no verify test checks a value; 313
    estimators, among them LinearRegression, Sequential, SGD, Adam): each gets a judged answer. This is reference
    correctness, the verdict that is weakest today.
@@ -115,6 +122,11 @@ fits, a judged verify lane, a fault arm, one library unit.
 
 ## H. Decisions waiting for Andrew
 
+- Julia: how the native library is shipped (section I), and making the organisation membership public.
+- Fault arms: an arm counts as caught only if EVERY verify test it names moves; arms that inherit many tests from
+  one map row will read "not seen": give each such arm its own test names (the lane's recommendation, the default
+  unless Andrew says otherwise) or let any one test moving count.
+
 - SciPy audit D9 (accept bool in `special`), D10 (answer empty `linalg` input as SciPy does), D11 (pull HiGHS's dual
   simplex forward or keep it under E).
 - PyTorch audit part (d) D7-D9 (Session defaults).
@@ -123,7 +135,18 @@ fits, a judged verify lane, a fault arm, one library unit.
 
 ## I. Release-line items carried from 0.9.1
 
-- Julia registration of 0.9.1 (needs a good connection); CRAN waits until after the next release (Andrew).
+- JULIA IS NOT REGISTERED (corrected 2026-12-22; an earlier note said done: only the request was posted).
+  JuliaRegistries/General pull request 181415 is OPEN and blocked by a reviewer's comment of 2026-12-21 (saved:
+  `~/mojolearn-evidence/briefs-20261221/julia-pr-181415-comments.txt`): (1) the published 0.9.1 package SEGFAULTS on
+  Apple silicon in its default path (README's first example, KMeans `fit!`, inside the Metal identical cluster
+  library; the CPU library works): reproduce, find the cause, fix: a defect in a released package, top priority once
+  reproduced; (2) binaries must come through Yggdrasil as `Mojolearn_jll`, not our own release assets (the Mojo
+  toolchain is not buildable there today): ANDREW DECIDES (pursue Yggdrasil / install by URL or our own registry
+  for now / ask the reviewer for an exception); (3) `Pkg.test` on GitHub Actions across Julia versions, with
+  coverage; (4) the tag is created after registration (TagBot), not before; (5) ANDREW: make his membership of the
+  `mojolearn` GitHub organisation public; a second owner is asked for. Nothing is posted on the pull request without
+  Andrew; replies are drafted as local files.
+- CRAN waits until after the next release (Andrew).
 - The Arm CPU column workflow (`cpu-column.yml`) must be on main before it can be dispatched.
 - Package size: the macOS wheel with the verify models was about 252 MB against a 250 MiB limit; measure again
   after the wheel-size packing and the verify data files.
