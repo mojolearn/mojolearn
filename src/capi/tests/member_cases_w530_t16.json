@@ -11,6 +11,18 @@
      {"attribute": "_rhos", "expect": [{"values": [1, 1, 2, 4], "tolerance": 1e-6, "dtype": "F32"}]},
      {"attribute": "_sigmas", "expect": [{"values": [3.7298991, 1.8649496, 1.8649496, 3.7298991], "tolerance": 1e-4, "dtype": "F32"}]}
    ]},
+  {"name": "umap_graph_intermediates_after_load",
+   "fixture": "audit w530-t16a: the model of umap_graph_intermediates_line saved (mojolearn-umap-2 keeps the graph record) and loaded; the loaded model builds the graph again from its saved rows on the first read, so it answers the same four arrays worked by hand there (rows 0, 1, 3, 7 of one feature, n_neighbors=3)",
+   "estimator": "UMAP", "construct": [{"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "init", "kind": "str", "value": "random"}, {"param": "n_epochs", "kind": "int", "value": 5}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0]}]},
+     {"save": true, "as": "$file", "expect": [{"of": "format", "text": "mojolearn-umap-2"}]},
+     {"load": "$file", "estimator": "UMAP", "as": "$loaded"},
+     {"attribute": "_knn_indices", "on": "$loaded", "expect": [{"shape": [4, 3]}, {"values": [0, 1, 2, 1, 0, 2, 2, 1, 0, 3, 2, 1], "dtype": "I32"}]},
+     {"attribute": "_knn_dists", "on": "$loaded", "expect": [{"shape": [4, 3]}, {"values": [0, 1, 3, 0, 1, 2, 0, 2, 3, 0, 4, 6], "tolerance": 1e-6, "dtype": "F32"}]},
+     {"attribute": "_rhos", "on": "$loaded", "expect": [{"values": [1, 1, 2, 4], "tolerance": 1e-6, "dtype": "F32"}]},
+     {"attribute": "_sigmas", "on": "$loaded", "expect": [{"values": [3.7298991, 1.8649496, 1.8649496, 3.7298991], "tolerance": 1e-4, "dtype": "F32"}]}
+   ]},
   {"name": "umap_graph_intermediates_absent_one_row",
    "fixture": "UMAP(n_neighbors=3, init='random', n_epochs=5) on one row: umap-learn returns a zero embedding with no neighbor search, so the k-NN attributes do not exist",
    "estimator": "UMAP", "construct": [{"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "init", "kind": "str", "value": "random"}, {"param": "n_epochs", "kind": "int", "value": 5}],
@@ -24,6 +36,15 @@
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]},
      {"attribute": "minimum_spanning_tree_", "expect": [{"shape": [2, 3]}, {"values": [0, 1, 3.6551333764994136, 0, 2, 4.551922670696417], "tolerance": 1e-4, "dtype": "F64"}]}
+   ]},
+  {"name": "hdbscan_minimum_spanning_tree_after_load",
+   "fixture": "audit w530-t16a: the tree of hdbscan_minimum_spanning_tree_square saved with the model (mojolearn-hdbscan-4; a save needs prediction_data, and allow_single_cluster=True so the three rows form one cluster: neither changes the tree) and loaded: the loaded model answers the same two edges worked by hand there, (0, 1, 3.6551334) and (0, 2, 4.5519226)",
+   "estimator": "HDBSCAN", "construct": [{"param": "min_cluster_size", "kind": "int", "value": 2}, {"param": "min_samples", "kind": "int", "value": 1}, {"param": "allow_single_cluster", "kind": "bool", "value": true}, {"param": "prediction_data", "kind": "bool", "value": true}, {"param": "gen_min_span_tree", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]},
+     {"save": true, "as": "$file", "expect": [{"of": "format", "text": "mojolearn-hdbscan-4"}]},
+     {"load": "$file", "estimator": "HDBSCAN", "as": "$loaded"},
+     {"attribute": "minimum_spanning_tree_", "on": "$loaded", "expect": [{"shape": [2, 3]}, {"values": [0, 1, 3.6551333764994136, 0, 2, 4.551922670696417], "tolerance": 1e-4, "dtype": "F64"}]}
    ]},
   {"name": "hdbscan_minimum_spanning_tree_absent",
    "fixture": "HDBSCAN(min_cluster_size=2, min_samples=1) without gen_min_span_tree on the same rows: the hdbscan package keeps no tree, so the attribute does not exist",
