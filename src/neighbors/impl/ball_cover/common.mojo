@@ -78,6 +78,7 @@ from neighbors.impl.distance.detail.distance_ops import (
     lp_unexp_epilog,
     metric_value_name,
 )
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 
 
 # `std::numeric_limits<value_idx>::max()` is what `registers.cuh:498,536`
