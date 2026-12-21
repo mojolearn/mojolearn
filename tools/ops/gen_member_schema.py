@@ -1073,6 +1073,11 @@ EVERY_TEXT = {"repr", "str", "type", "estimator", "repr_float", "repr_int", "fix
               # audit-p3-n-seqss SN3 (c) (W2-GEN): {method} the calling method's name, filled by the core on a no-fit
               # state's call-stage refusal ("KalmanFilter.{method}: ...")
               "method"}
+#: Literal braces, never filled (merge of lanes w550-a3 / w550-a4): scikit-learn's Options(Real, {np.inf}) text writes
+#: "a float among {inf}" (sklearn/utils/_param_validation.py Options.__str__, the options' reprs in braces); the core's
+#: `schema_format_at` replaces only the placeholders above, so the word stays as written (RANSACRegressor max_trials,
+#: max_skips, stop_n_inliers)
+LITERAL_TEXT = {"inf"}
 
 
 class SchemaError(Exception):
@@ -1345,7 +1350,7 @@ def check_text(text, where, e, allowed=()):
     names = {p["name"] for p in e.get("params", [])} if isinstance(e.get("params"), list) else set()
     for m in PLACEHOLDER_RE.finditer(text):
         name = m.group(1)
-        if name in EVERY_TEXT or name in allowed:
+        if name in EVERY_TEXT or name in allowed or name in LITERAL_TEXT:
             continue
         if ":" in name:
             kind, param = name.split(":", 1)
