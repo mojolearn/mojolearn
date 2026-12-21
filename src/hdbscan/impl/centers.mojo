@@ -10,9 +10,9 @@ column alike:
                  (`medoid_cost`: one row's weighted distance sum; `medoid_pick`: the first row of the cluster with the
                  smallest sum, as np.argmin)
 
-The distance is the euclidean one of x_cluster/bodies.mojo (`sq_dist_rows` and its root: the euclidean branch of
-`pdist_cell`, the clustering family's one distance body; HDBSCAN takes metric 'euclidean' only). A lane that later
-publishes a pairwise-distance body (lane w530-t3) is the integrator's to point this at.
+The distance is the euclidean one of the one pairwise distance body (neighbors/impl/distance/detail/distance_cells.mojo
+`sqeuclidean_rows` and its root, lane w530-t3; lane w530-t4 points this file at it directly, the x_cluster wrapper
+`sq_dist_rows` deleted; HDBSCAN takes metric 'euclidean' only).
 
 THE GPU PATH: one kernel per stage (`centroid_kernel` over the k x d cells, `medoid_cost_kernel` over the n rows,
 `medoid_pick_kernel` over the k clusters, which also writes the picked row): no host step, no n x n matrix (each row's
@@ -24,7 +24,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from core.host_parallel import host_parallelize
-from x_cluster.bodies import sq_dist_rows
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # the one distance body (lane w530-t4)
 from hdbscan.impl.detail.tree_device import (
     TD_TPB, td_grid, td_upload_f32, td_upload_i32, td_download_f32, td_download_i32,
 )
@@ -58,7 +58,7 @@ def medoid_cost(x: F32P, labels: I32P, probs: F32P, n: Int, d: Int, i: Int) -> F
     var s = Float32(0)
     for j in range(n):  # the cluster's rows in order (one row's chain)
         if Int(labels[j]) == c:
-            var dist = identical_sqrt(sq_dist_rows(x, i, x, j, d))
+            var dist = identical_sqrt(sqeuclidean_rows(x, i * d, x, j * d, d))
             s = ftz(s + ftz(identical_mul(dist, ftz(probs[j]))))
     return s
 

@@ -12,7 +12,7 @@ seeds, so tens of blocks busy for the whole fit).
 The fold is `bodies.meanshift_seed_blocked`'s, word for word:
 
   * `_msi_part_kernel`: block (s, c) tests the MSI_T rows of chunk c against
-    seed s's center (the `sq_dist_rows` chain), then thread f folds feature f
+    seed s's center (the `sqeuclidean_rows` chain), then thread f folds feature f
     over the chunk's rows within the bandwidth, ascending from zero; the
     partials go to `part[s, c, :]`, the integer count to `cntp[s, c]`;
   * `_msi_finish_kernel`: one block per seed; thread f folds the chunk

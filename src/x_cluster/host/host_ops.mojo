@@ -27,12 +27,12 @@ from x_cluster.optics_xi_cells import optics_xi_host
 from x_cluster.host.spectral_df64_host import cluster_qr_df64_host, discretize_df64_host
 from x_decomp.host_cells import ftz_v, host_cells, mul_v
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_v  # lane w530-t3: the one distance body
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t4: the body, not the deleted wrapper
 from x_cluster.host.moments_gemm import gemm_fold_cov, gemm_fold_means
 
 from x_cluster.bodies import (
     FPtr,
     splitmix_at,
-    sq_dist_rows,
     IPtr,
     argmax_row,
     exp_cell,
@@ -129,7 +129,7 @@ def _feature_major(pb: FPtr, nb: Int, d: Int) -> List[Float32]:
 
 @always_inline
 def _sq_dists8(pa: FPtr, i: Int, d: Int, btp: FPtr, mp: Int, j0: Int) -> SIMD[DType.float32, DIST_W]:
-    """`bodies.sq_dist_rows(a, i, b, j, d)` for j = j0 .. j0+7, one per lane: distance_cells.mojo's step lane by lane
+    """distance_cells.mojo `sqeuclidean_rows(a, i * d, b, j * d, d)` for j = j0 .. j0+7, one per lane: its step lane by lane
     (`l2_unexp_core_v`: `t = ftz(a - b)`, `acc = ftz(fma(t, t, acc))`, lane w530-t3), features ascending; `bt` holds
     the flushed operands."""
     var acc = SIMD[DType.float32, DIST_W](0)
@@ -249,7 +249,7 @@ struct HostOps(ClusterOps):
             return
         # Rows of `a` as tasks; DIST_W columns of `b` per vector (b
         # feature-major, flushed once): lane j is cell (i, j)'s own chain
-        # (`bodies.sq_dist_rows`).
+        # (distance_cells.mojo `sqeuclidean_rows`).
         var bt = _feature_major(pb, nb, d)
         var btp = bt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var mp = nb + DIST_W
@@ -1325,7 +1325,7 @@ struct HostOps(ClusterOps):
         for t in range(n):
             var l = Int(pl[t])
             if j < 0 or l == j:
-                pd[t] = sq_dist_rows(pa, t, pc, l, d)
+                pd[t] = sqeuclidean_rows(pa, t * d, pc, l * d, d)
             else:
                 pd[t] = Float32(0)
 

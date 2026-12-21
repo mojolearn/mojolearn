@@ -20,7 +20,7 @@ Every fold runs its index ascending; every product, quotient, root and exp goes 
 x_cluster/harmony_bodies.mojo (`hm_parts`, `hm_chunk`) and a fold body over the chunks (`hm_fold`).
 """
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
-from x_cluster.bodies import FPtr, IPtr, lance_williams, sq_dist_rows
+from x_cluster.bodies import FPtr, IPtr, lance_williams
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, chebyshev_rows, cosine_rows  # lane w530-t3
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.harmony_bodies import hm_chunk, hm_fold, hm_parts
@@ -309,8 +309,9 @@ def fs_pca_code_cell(mean: FPtr, v1: FPtr, v2: FPtr, s1: Float32, s2: Float32, x
 # ---------------------------------------------------------------- the minimum spanning tree of the codes
 @always_inline
 def fs_code_sq(c: FPtr, u: Int, v: Int, d: Int) -> Float32:
-    """The squared euclidean distance of codes u and v (`sq_dist_rows`; R's `BuildMST` takes euclidean)."""
-    return sq_dist_rows(c, u, c, v, d)
+    """The squared euclidean distance of codes u and v (distance_cells.mojo `sqeuclidean_rows`; R's `BuildMST` takes
+    euclidean)."""
+    return sqeuclidean_rows(c, u * d, c, v * d, d)
 
 
 @always_inline
@@ -388,7 +389,7 @@ def fs_cc_dist_cell(c: FPtr, d: Int, idx: IPtr, ms: Int, squared: Bool, dm: FPtr
     var r = t - h * mm
     var a = r // ms
     var b = r - a * ms
-    var v = sq_dist_rows(c, Int(idx[h * ms + a]), c, Int(idx[h * ms + b]), d)
+    var v = sqeuclidean_rows(c, Int(idx[h * ms + a]) * d, c, Int(idx[h * ms + b]) * d, d)
     dm[t] = v if squared else ftz(identical_sqrt(v))
 
 
