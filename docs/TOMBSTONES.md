@@ -27430,8 +27430,10 @@ each marker now live. Nothing here was deleted or rewritten.
   parallel/member_route_rows_parallel.mojo, the attach seam (id 31), the late-bound entry and the digest's held-state
   form; the number 76 is retired. No alias of any class or module is kept.
 - What a user loses, in words: the holders' diagnostic attributes (`last_shards_`, DistributedIVFIndex's
-  `n_candidates_`, `_index_sha256` and its copies of the index's words); the placement of every multi-device call is the
-  library's `device_plan_log`. `kneighbors()` / `radius_neighbors()` with `X=None` over several devices is refused in
+  `_index_sha256` and its copies of the index's words `n_features_in_`, `n_neighbors`, `metric_code_`, `devices`, which
+  the IVFIndex answers itself); the placement of every multi-device call is the library's `device_plan_log`.
+  DistributedIVFIndex's `n_candidates_` is kept: IVFIndex's own `n_candidates_` answers its last search, over devices
+  too (the parts' counts merged per query; audit w540-p4a: `ann_member_set_candidates`). `kneighbors()` / `radius_neighbors()` with `X=None` over several devices is refused in
   words (each fitted row leaving itself out is the member's X=None body over the whole fitted set; a row block would
   need a second copy of that rule; ParallelQueries answered the fitted rows WITH themselves, another answer than the
   estimator's own).

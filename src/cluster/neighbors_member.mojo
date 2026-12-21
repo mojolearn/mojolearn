@@ -203,6 +203,7 @@ from ivf.ivf_query_run import (
 from cluster.ann_member_form import (
     AnnFitted, ANN_FITTED_IVF, ann_member_owner, ann_member_fit, ann_member_search, ann_member_export,
     ann_member_release, ivf_member_fit, ivf_member_search, ivf_member_extend, ann_member_walk, ann_member_import,
+    ann_member_set_candidates, ANN_BLOCK_CANDIDATES,  # audit w540-p4a: n_candidates_ of a search over devices
 )
 from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_BLOCK_SCALARS
 # parity-main G05: an ANN search's filter (`_ann_search_flags`), one byte per indexed row as the door took it
@@ -3584,6 +3585,13 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         call[].dst = ann_member_export(slot[].ann, slot[].handle_entry.call, held, offset)
         return
     if operation == MEMBER_OP_IMPORT:
+        if (call[].block == MEMBER_BLOCK_FAMILY + ANN_BLOCK_CANDIDATES and (call[].flags & MEMBER_IMPORT_DONE) == 0
+                and slot[].fitted):
+            # audit w540-p4a: a fitted IVFIndex's `n_candidates_` from its search over devices (cluster/ann_member_form
+            # .mojo `ann_member_set_candidates`); not a block of the SAVE walk, the fit and resident index untouched.
+            # One compare for every RESTORE block
+            ann_member_set_candidates(slot[].ann, call[].x)
+            return
         # THE RESTORE of the SAVE walk (lane SFIX-RESTORE): the previous resident index goes at the first block; the
         # restored state prepares its own at its first search (`ann_member_search` / `ivf_member_search`)
         _release_index(slot)

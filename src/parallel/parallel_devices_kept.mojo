@@ -58,7 +58,8 @@ core/member_devices.mojo resolves `devices` to nothing there).
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, member_call, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES,
-    MEMBER_OP_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_I32,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32,
+    MEMBER_I32,
     MEMBER_I64, MEMBER_HOME_HOST, member_dtype_bytes,
 )
 from core.member_state_entry import MemberStatePtr
@@ -108,6 +109,7 @@ comptime _IVF_BLOCK_OFFSETS = MEMBER_BLOCK_FAMILY + 1
 comptime _IVF_BLOCK_INDICES = MEMBER_BLOCK_FAMILY + 2
 comptime _IVF_BLOCK_NORMS = MEMBER_BLOCK_FAMILY + 8
 comptime _IVF_BLOCK_LIST_DATA = MEMBER_BLOCK_FAMILY + 13
+comptime _IVF_BLOCK_CANDIDATES = MEMBER_BLOCK_FAMILY + 5  # ANN_BLOCK_CANDIDATES: `n_candidates_` (audit w540-p4a)
 #: query rows per merge task (the host's workers take the chunks)
 comptime _MERGE_ROWS = 256
 #: the neighbors' query rows per block when `rows_per_shard` is None (ParallelQueries' and ReferenceShardedNeighbors'
@@ -788,18 +790,29 @@ def devices_ivf_search(entry: MemberStatePtr, handle: Int, mut call: MemberCall,
             par_ivf_shards_free(at)
             raise error^
         cached = par_twin_put_on(handle, epoch, PAR_TWIN_IVF, devices, at)
+    var merged_counts = List[Int32]()
     try:
-        _ivf_search(ParIvfShardsP(unsafe_from_address=at), x, call, second)
+        _ivf_search(ParIvfShardsP(unsafe_from_address=at), x, call, second, merged_counts)
     finally:
         if cached:
             par_twin_give(at, True)
         else:
             par_ivf_shards_free(at)  # another call cached the same parts meanwhile: this call's own go
     _ = len(held)
+    # audit w540-p4a: the index's `n_candidates_` is this search's (the parts' counts merged per query), as after a
+    # search on one device; the lane left the last one-device search's counts in place, so a read after a search over
+    # devices answered another search's (cluster/ann_member_form.mojo `ann_member_set_candidates`). One member call
+    var give = MemberCall(entry[].plan.route, entry[].state)
+    give.block = _IVF_BLOCK_CANDIDATES
+    give.flags = 0
+    give.x = MemberMatrix(Int(merged_counts.unsafe_ptr()), 1, x.rows, MEMBER_I32)
+    _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, give)
+    _ = len(merged_counts)  # read through its address above (AGENTS.md part 6)
     return True
 
 
-def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, mut call: MemberCall, second: MemberMatrix) raises:
+def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, mut call: MemberCall, second: MemberMatrix,
+                mut merged_counts: List[Int32]) raises:
     """One search over the kept parts (module note THE IVF PARTS)."""
     ivf_queries_admit(x.rows)
     ivf_features_admit(x.cols, shards[].n_features)
@@ -843,12 +856,13 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, mut call: MemberCall, se
         raise Error("ValueError: search writes its distances as float32 n_queries x n_neighbors")
     var od = call.dst.data
     var oi = List[Int32](length=max(m * k, 1), fill=Int32(0))
-    var oc = List[Int32](length=max(m, 1), fill=Int32(0))
-    _ivf_merge(shards, dist, ids, counts, m, k, od, Int(oi.unsafe_ptr()), Int(oc.unsafe_ptr()))
+    # the merged candidate counts, one per query: the caller hands them to the index (its `n_candidates_`)
+    merged_counts = List[Int32](length=max(m, 1), fill=Int32(0))
+    _ivf_merge(shards, dist, ids, counts, m, k, od, Int(oi.unsafe_ptr()), Int(merged_counts.unsafe_ptr()))
     _ = len(dist)
     _ = len(ids)
     _ = len(counts)
-    _ = len(oc)
+    _ = len(merged_counts)
     if ivf_cosine_finalize(shards[].metric):
         _ivf_finalize(od, m * k, shards[].metric)
     var out_ids = second if second.given() else call.y
