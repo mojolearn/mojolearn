@@ -271,7 +271,7 @@ struct LxDevice(LxColumn):
         self.dx = ctx.enqueue_create_buffer[DType.float32](1)
         self.dy = ctx.enqueue_create_buffer[DType.float32](1)
         self.dw = ctx.enqueue_create_buffer[DType.float32](1)
-        self.ctx = ctx
+        self.ctx = ctx^  # its last use (the form x_linear/device.mojo uses)
         self.x = x
         self.y = y
         self.sw = sw
