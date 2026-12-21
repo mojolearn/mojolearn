@@ -1114,9 +1114,9 @@ def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: Verif
         # (lane verify-in-core round 2: a lane whose files take the tamper, `_lane_files`, reads its moved word there)
         raise Error("ValueError: " + _WORDS + lane.name + " reads no input word to tamper with")
     if multi:
-        # (THE ANSWER: judged only when the LANE's run is not tampered, wherever its tamper landed; a lane with riders
-        # has no multi-call form: tools/ops/gen_verify_table.py `check_riders`)
-        return _calls_digest(lane, handle, held, tamper and not tampered, not tamper, judged)
+        # (THE ANSWER: judged only when the LANE's run is not tampered, wherever its tamper landed; lane w520-d2a: a
+        # multi-call owner's riders each digest one call of this same run, `_calls_digest`)
+        return _calls_digest(lane, handle, held, tamper and not tampered, not tamper, judged, riders)
     if len(riders.lanes) == 0:
         if not calls:
             var fitted = verify_c_digest(_family_of(handle), handle)
@@ -1612,8 +1612,54 @@ def _first_word(kept: List[ResultArray]) -> Int:
     return 0
 
 
+def _calls_rider_index(rider: VerifyLane) -> Int:
+    """The call a RIDER of a multi-call owner digests (lane w520-d2a): its `digest_call`, else the one call its lane
+    marks `digest` (the generator writes the rider as the owner's calls with only that call marked:
+    tools/ops/gen_member_schema.py `_rider_lanes`); -1 for a rider with no calls (a plain owner's call rider)."""
+    if len(rider.calls) == 0:
+        return -1
+    if rider.digest_call >= 0:
+        return rider.digest_call
+    for c in range(len(rider.calls)):  # small-loop(the rider's calls: a few)
+        if rider.calls[c].digest:
+            return c
+    return -1
+
+
+def _call_part(lane: VerifyLane, c: Int, handle: Int, done: _CallDone) raises -> String:
+    """The digest of call `c` of a multi-call lane from what the call answered (`done`): a state it made, the lane's
+    own FITTED STATE for a fit of the lane's state, else its RESULT (json picks blanked, skipped fields left out, or
+    whole). The one body of the owner's digested calls and of its riders' (lane w520-d2a moved it out of
+    `_calls_digest` unchanged)."""
+    if len(done.made) > 0:
+        return verify_c_digest(_family_of(done.made[0]), done.made[0])
+    if (lane.calls[c].method == "fit" and lane.calls[c].on == VERIFY_ON_LANE and lane.calls[c].on_call < 0
+            and lane.calls[c].function.byte_length() == 0 and lane.calls[c].make.byte_length() == 0):
+        # lane trees-multi2: a digested FIT of the lane's own state digests that FITTED STATE (the member
+        # digest: the forest's arrays and the fitted blocks, a multi-output fit's out-of-bag outputs
+        # among them, which no method returns), not the fit's empty RESULT. A refused fit raises before
+        # this (REFUSED, as before); one string compare per digested call
+        return verify_c_digest(_family_of(handle), handle)
+    if _has_json_pick(lane.calls[c].keep_picks):
+        # wave3 audit: the tensor ids its json picks read are blanked (their buffers are digested by
+        # value through the picks); the text's other members stay digested as values
+        var blanked = _json_ids_blanked(lane, c, done.kept)
+        if len(lane.skip_fields) > 0:
+            return result_digest_hex(done.name, _unskipped(blanked, lane.skip_fields))
+        return result_digest_hex(done.name, blanked)
+    if len(lane.skip_fields) > 0:
+        # lane leftovers3: an estimator lane's RESULT fields that are no bits of the computation (a
+        # Coordinator's row vendors and timing) left out, as a function lane's (`_function_digest_with`)
+        return result_digest_hex(done.name, _unskipped(done.kept, lane.skip_fields))
+    if done.digest.byte_length() > 0:
+        # the call's RESULT whole: its digest as the C call's caller read it (mojolearn_result_digest,
+        # taken by `_run_method` before the RESULT was freed; the same digest as the fields' below)
+        return done.digest.copy()
+    return result_digest_hex(done.name, done.kept)
+
+
 def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, judge: Bool,
-                  mut judged: VerifyJudged) raises -> String:
+                  mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
     """THE MULTI-CALL FORM (interface version 13, lane wire-core; contract A6: lane NN1's W9, lane NN3's keys): the
     lane's calls in order on the lane's state `handle` (or a make, or a state an earlier call made), each made THROUGH
     mojolearn_member_call_named with no dsts and a RESULT asked, as a caller makes it (`_run_method`: an admit method's
@@ -1648,9 +1694,14 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
         var fields = List[ResultArray]()  # lane verify-in-core round 2: kept RESULT fields a ref array reads
         for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
             var digested = c == lane.digest_call or lane.calls[c].digest
+            # lane w520-d2a: a RIDER of this multi-call owner digests call c of the same run (`_calls_rider_index`); the
+            # call then reads its RESULT digest as a digested call does. One compare per call for an owner with none
+            var ridden = False
+            for r in range(len(riders.lanes)):  # small-loop(the owner's riders: a few)
+                ridden = ridden or _calls_rider_index(riders.lanes[r]) == c
             if marked >= 0:
                 tampered = c != marked  # True: no bump in this call
-            var done = _lane_or_peer_call(lane, c, digested, handle, held, outs, fields, tampered)
+            var done = _lane_or_peer_call(lane, c, digested or ridden, handle, held, outs, fields, tampered)
             var call_bufs = List[List[UInt8]]()
             swap(call_bufs, done.bufs)
             kept_bufs.append(call_bufs^)
@@ -1663,35 +1714,17 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                 # VerifyLane.expect_calls): its kept RESULT fields, read as they are (no extra call, no copy), and its
                 # value word's scalar (`_value_scalars`)
                 _judge(lane, done.scalars, done.kept, judged, c)
+            if ridden:
+                # lane w520-d2a: each rider of call c takes the digest its own run gives that call (its lane is this
+                # lane with only call c marked: `_call_part` on the same call of the same run). Kept aside until the
+                # whole run succeeds (`riders.reached` below), since the rider's own run runs every call too
+                var ridden_part = _call_part(lane, c, handle, done)
+                for r in range(len(riders.lanes)):  # small-loop(the owner's riders: a few)
+                    if _calls_rider_index(riders.lanes[r]) == c:
+                        riders.digests[r] = ridden_part.copy()
+                        riders.refusals[r] = String("")
             if digested:
-                var part = String("")
-                if len(done.made) > 0:
-                    part = verify_c_digest(_family_of(done.made[0]), done.made[0])
-                elif (lane.calls[c].method == "fit" and lane.calls[c].on == VERIFY_ON_LANE and lane.calls[c].on_call < 0
-                      and lane.calls[c].function.byte_length() == 0 and lane.calls[c].make.byte_length() == 0):
-                    # lane trees-multi2: a digested FIT of the lane's own state digests that FITTED STATE (the member
-                    # digest: the forest's arrays and the fitted blocks, a multi-output fit's out-of-bag outputs
-                    # among them, which no method returns), not the fit's empty RESULT. A refused fit raises before
-                    # this (REFUSED, as before); one string compare per digested call
-                    part = verify_c_digest(_family_of(handle), handle)
-                elif _has_json_pick(lane.calls[c].keep_picks):
-                    # wave3 audit: the tensor ids its json picks read are blanked (their buffers are digested by
-                    # value through the picks); the text's other members stay digested as values
-                    var blanked = _json_ids_blanked(lane, c, done.kept)
-                    if len(lane.skip_fields) > 0:
-                        part = result_digest_hex(done.name, _unskipped(blanked, lane.skip_fields))
-                    else:
-                        part = result_digest_hex(done.name, blanked)
-                elif len(lane.skip_fields) > 0:
-                    # lane leftovers3: an estimator lane's RESULT fields that are no bits of the computation (a
-                    # Coordinator's row vendors and timing) left out, as a function lane's (`_function_digest_with`)
-                    part = result_digest_hex(done.name, _unskipped(done.kept, lane.skip_fields))
-                elif done.digest.byte_length() > 0:
-                    # the call's RESULT whole: its digest as the C call's caller read it (mojolearn_result_digest,
-                    # taken by `_run_method` before the RESULT was freed; the same digest as the fields' below)
-                    part = done.digest.copy()
-                else:
-                    part = result_digest_hex(done.name, done.kept)
+                var part = _call_part(lane, c, handle, done)
                 # lane verify-in-core round 3 (sub-lane P3; the old step-at-a-time against one predict, transform with
                 # its feature names): a lane that marks SEVERAL calls digested gets the SHA-256 of their digests in
                 # call order, chained ("<so far>\n<this one>"); a lane with one digested call keeps that call's digest
@@ -1713,6 +1746,10 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
         tampered = marked_done
     if not tampered:
         raise Error("ValueError: " + _WORDS + lane.name + " gives no float32 array word to tamper with")
+    # lane w520-d2a: every call ran, as each rider's own run runs them all: the riders' digests stand (a refusal before
+    # here left them answering the owner's refusal, as their own runs would have been refused)
+    if len(riders.lanes) > 0:
+        riders.reached = True
     if digest.byte_length() == 0:
         raise Error("RuntimeError: " + _WORDS + lane.name + " marks no call's digest")
     return digest^
