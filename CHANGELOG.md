@@ -24,6 +24,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `verify()` stays at the top level and `python -m mojolearn verify` and every `verify-...` command are unchanged.
   `activity_begin`, `activity_end` and `mode_policy_mask` are now in the module `diagnostics`. The old names are gone.
 
+### Special functions
+
+- **`special`, a new module with scipy.special's names.** `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`
+  (also `psi`), `betainc`, `betaincinv`, `gammainc`, `gammaincc`, `expit`, `logit`, `log_expit`, `log1p`, `expm1`,
+  `xlogy`, `xlog1py`, `entr`, `rel_entr`, `softplus`, `i0`, `sinpi` and `cospi`, as ufuncs over arrays of any rank
+  with NumPy's broadcasting and `out=`, float32 and float64, on the CPU and every GPU, the same bits on each. They
+  are the functions the library's own algorithms compute, and those algorithms now share them: the t, F and
+  chi-square tails, bioequivalence, npde's tests, the scorecard, Gaussian-process classification,
+  BayesianGaussianMixture, LDA, KernelDensity's normalization, PCA's `n_components='mle'`, the Poisson GLMM's
+  log-likelihood, QuantileTransformer's normal output, Platt scaling and the survival models each ran their own
+  copy of one of these functions before. Their results change in the last bits, on every device together; npde's
+  t and chi-square tests no longer switch to a normal approximation above 100 degrees of freedom.
+
 ### Numerics
 
 - **`identical` Monte Carlo risk:** the Frank copula's sampling and its conditional keep their value over the whole
