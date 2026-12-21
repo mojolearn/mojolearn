@@ -1,0 +1,116 @@
+{
+  "family": "LINEAR_EXT",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane w550-a4 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md task A4): scikit-learn 1.9.1 sklearn/linear_model/_omp.py OrthogonalMatchingPursuit.__init__(*, n_nonzero_coefs=None, tol=None, fit_intercept=True, precompute='auto') and OrthogonalMatchingPursuitCV.__init__(*, copy=True, fit_intercept=True, max_iter=None, cv=None, n_jobs=None, verbose=False), their _parameter_constraints (the InvalidParameterError words below) and fit. NEW words x_linear/linext_words.mojo (LX_OMP_WORDS, LX_OMPCV_WORDS); the member x_linear/linext_member.mojo; the fits x_linear/linext_run.mojo omp_fit_on / omp_cv_on over the one pursuit x_decomp/cells.mojo omp_row_path (sparse_encode's 'omp').",
+  "estimators": [
+    {
+      "name": "OrthogonalMatchingPursuit", "sklearn_tags": {"target_tags.multi_output": true},
+      "kind": 0,
+      "role": "regressor",
+      "doc": "Orthogonal matching pursuit: a linear model with at most n_nonzero_coefs nonzero coefficients (or the fewest that bring the residual's squared norm down to tol), chosen greedily one feature at a time and refitted by least squares after each.",
+      "signature": ["*", "n_nonzero_coefs", "tol", "fit_intercept", "precompute", "numeric_mode", "device"],
+      "words": 5,
+      "fixed": {"0": 0.0},
+      "params": [
+        {"name": "n_nonzero_coefs", "type": "number", "default": null, "none": -1, "pack": {"word": 1}, "integral_only": true,
+         "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_nonzero_coefs' parameter of OrthogonalMatchingPursuit must be an int in the range [1, inf) or None. Got {repr} instead."},
+         "kind_texts": ["", "InvalidParameterError: The 'n_nonzero_coefs' parameter of OrthogonalMatchingPursuit must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'n_nonzero_coefs' parameter of OrthogonalMatchingPursuit must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'n_nonzero_coefs' parameter of OrthogonalMatchingPursuit must be an int in the range [1, inf) or None. Got {repr} instead.", ""],
+         "stage": "fit", "value": "int|None", "doc": "The most nonzero coefficients of each target's solution. None (with tol None) is 10% of the features, at least one. Ignored when tol is given."},
+        {"name": "tol", "type": "union", "default": null, "forms": [
+          {"accept": "none", "words": {"2": 0, "3": 0}},
+          {"accept": "number", "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of OrthogonalMatchingPursuit must be a float in the range [0.0, inf) or None. Got {repr} instead."},
+           "nan_refused": true, "words": {"2": 1, "3": "value"}}
+         ],
+         "kind_texts": ["", "", "InvalidParameterError: The 'tol' parameter of OrthogonalMatchingPursuit must be a float in the range [0.0, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of OrthogonalMatchingPursuit must be a float in the range [0.0, inf) or None. Got {repr} instead.", ""],
+         "stage": "fit", "value": "float|None", "doc": "The largest squared norm of the residual: when given, features are added until the residual's squared norm is at most tol (at most every feature), and n_nonzero_coefs is not read."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 4},
+         "kind_texts": ["", "", "", "", ""],
+         "stage": "fit", "value": "bool", "doc": "Whether to fit an intercept: X and y are centred by their means before the pursuit, and the intercept is the mean of y less the means of X times the coefficients."},
+        {"name": "precompute", "type": "ignored", "default": "auto",
+         "kind_texts": ["", "", "", "", ""],
+         "stage": "fit", "value": "bool|str", "doc": "Accepted for scikit-learn compatibility: the pursuit always works on the Gram matrix X'X (scikit-learn's precompute=True), which gives the same solution."},
+        {"name": "numeric_mode", "type": "mode", "default": null,
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator ('identical' or 'fast'); None uses the process default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self", "python_positional": ["X", "y"],
+         "doc": "Fit the model: X has shape (n_samples, n_features), y shape (n_samples,) or (n_samples, n_targets). Each target is pursued on its own over the same Gram matrix. Raises ValueError when n_nonzero_coefs is larger than the number of features. Returns the estimator."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]", "squeeze_single_output": true,
+         "doc": "Predict X @ coef_.T + intercept_: shape (n_samples,) for one target, else (n_samples, n_targets)."},
+        {"name": "score", "op": "SCORE", "score": "r2_weighted", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64",
+         "doc": "The coefficient of determination R^2 of predict(X) against y (the mean over targets for several)."}
+      ],
+      "attributes": [
+        {"name": "coef_", "rank_by_y": true, "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The coefficients, shape (n_features,) for one target, else (n_targets, n_features)."},
+        {"name": "intercept_", "rank_by_y": true, "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "The intercept, a float for one target, else one per target; 0.0 when fit_intercept is False."},
+        {"name": "n_iter_", "rank_by_y": true, "block": "FAMILY+3", "as": "I64", "shape": "[t]", "dtype": "F32", "doc": "The number of features each target's solution uses: an int for one target, else one per target."},
+        {"name": "n_nonzero_coefs_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "none_unless_word": {"at": 2, "in": [0]}, "doc": "The number of nonzero coefficients the fit allowed; None when tol was given."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "OrthogonalMatchingPursuitCV",
+      "kind": 1,
+      "role": "regressor",
+      "conformance_construct": {"cv": 3},
+      "doc": "Orthogonal matching pursuit with the number of nonzero coefficients chosen by cross-validation: each fold's pursuit path is scored on its held-out rows, and the step with the least mean error is refitted on all rows.",
+      "signature": ["*", "copy", "fit_intercept", "max_iter", "cv", "n_jobs", "verbose", "numeric_mode", "device"],
+      "words": 4,
+      "fixed": {"0": 1.0},
+      "params": [
+        {"name": "copy", "type": "ignored", "default": true,
+         "kind_texts": ["", "", "", "", ""],
+         "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility: X is never modified."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
+         "kind_texts": ["", "", "", "", ""],
+         "stage": "fit", "value": "bool", "doc": "Whether to fit an intercept (each fold centres its own training rows, as OrthogonalMatchingPursuit does)."},
+        {"name": "max_iter", "type": "number", "default": null, "none": -1, "pack": {"word": 2}, "integral_only": true,
+         "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'max_iter' parameter of OrthogonalMatchingPursuitCV must be an int in the range [0, inf) or None. Got {repr} instead."},
+         "kind_texts": ["", "InvalidParameterError: The 'max_iter' parameter of OrthogonalMatchingPursuitCV must be an int in the range [0, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'max_iter' parameter of OrthogonalMatchingPursuitCV must be an int in the range [0, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'max_iter' parameter of OrthogonalMatchingPursuitCV must be an int in the range [0, inf) or None. Got {repr} instead.", ""],
+         "stage": "fit", "value": "int|None", "doc": "The longest path: the most features a fold's pursuit adds. None is 10% of the features, at least 5 and at most every feature."},
+        {"name": "cv", "type": "cv", "default": null, "none": 5.0, "pack": {"word": 3},
+         "min": {"value": 2.0, "inclusive": true, "text": "ValueError: k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits={str}."},
+         "rows_text": "ValueError: Cannot have number of splits n_splits={str} greater than the number of samples: n_samples={n_samples}.",
+         "kind_texts": ["", "TypeError: cv requires an integer, native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: cv requires an integer, native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: cv requires an integer, native splitter or list of index pairs; Python callbacks cannot execute", ""],
+         "stage": "fit_xy", "value": "int|estimator|None", "doc": "None: 5 folds; an int: that many contiguous folds (KFold); also one of Mojolearn's splitters or a list of (train, test) index pairs."},
+        {"name": "n_jobs", "type": "ignored", "default": null,
+         "kind_texts": ["", "", "", "", ""],
+         "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility: the folds run in parallel on every core or on the GPU."},
+        {"name": "verbose", "type": "ignored", "default": false,
+         "kind_texts": ["", "", "", "", ""],
+         "stage": "fit", "value": "bool|int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {"name": "numeric_mode", "type": "mode", "default": null,
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator ('identical' or 'fast'); None uses the process default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "python_positional": ["X", "y"],
+         "doc": "Fit the model: X has shape (n_samples, n_features) with at least two features, y shape (n_samples,). Returns the estimator."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+         "doc": "Predict X @ coef_ + intercept_."},
+        {"name": "score", "op": "SCORE", "score": "r2_weighted", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64",
+         "doc": "The coefficient of determination R^2 of predict(X) against y."}
+      ],
+      "attributes": [
+        {"name": "coef_", "rank_by_y": true, "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The coefficients of the refit, shape (n_features,)."},
+        {"name": "intercept_", "rank_by_y": true, "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "The intercept of the refit; 0.0 when fit_intercept is False."},
+        {"name": "n_nonzero_coefs_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of nonzero coefficients the cross-validation chose."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of features the refit's solution uses."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    }
+  ],
+  "stages": "Every parameter is checked at fit, in the signature's order, as scikit-learn's _parameter_constraints check them (the InvalidParameterError words); cv's fold count is checked against the rows after X and y (fit_xy); device at construction."
+}
