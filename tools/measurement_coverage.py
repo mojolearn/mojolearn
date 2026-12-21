@@ -193,10 +193,10 @@ INDIRECT = {
                                                               "candidate) per candidate column set"),
     # lane w550-a4 (audit w550-a4a): orthogonal matching pursuit is ONE pursuit body (x_decomp/cells.mojo
     # omp_row_path), the encoder SparseCoder(transform_algorithm='omp').transform runs
-    "mojolearn.linear_model.OrthogonalMatchingPursuit": ("algos/sparse-coder", "the one OMP pursuit (x_decomp/cells.mojo "
+    "mojolearn.OrthogonalMatchingPursuit": ("algos/sparse-coder", "the one OMP pursuit (x_decomp/cells.mojo "
                                                          "omp_row_path) per target on the centred Gram, the lane's "
                                                          "per-row encoder"),
-    "mojolearn.linear_model.OrthogonalMatchingPursuitCV": ("algos/sparse-coder", "the one OMP pursuit per fold to "
+    "mojolearn.OrthogonalMatchingPursuitCV": ("algos/sparse-coder", "the one OMP pursuit per fold to "
                                                            "max_iter atoms, then the refit: the lane's per-row encoder"),
     "mojolearn.linear_model.orthogonal_mp": ("algos/sparse-coder", "the one OMP pursuit per target, the lane's "
                                              "per-row encoder"),
@@ -492,7 +492,7 @@ NOT_MEASURED = (
     # lane w550-a4: the LinearExt family. RANSACRegressor and TheilSenRegressor have their lanes (algos/ransac,
     # algos/theil-sen), the OMP names are INDIRECT (algos/sparse-coder, audit w550-a4a). The multi-task classes
     # need a dataset of several targets, which the board does not hold
-    ("mojolearn.linear_model.MultiTask*", "fits several targets together; every board dataset has one target, which "
+    ("mojolearn.MultiTask*", "fits several targets together; every board dataset has one target, which "
      "scikit-learn's multi-task classes refuse, so no race with the same settings exists (lane w550-a4)"),
 )
 

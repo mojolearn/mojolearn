@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1137631829626150338;
+pub const SCHEMA_HASH: i64 = 450320761679305123;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -11417,6 +11417,219 @@ impl MLPClassifier {
     }
 
     crate::runtime::estimator_members!("MLPClassifier", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Multi-task elastic net: a linear model of several targets fitted together, with the penalty alpha * l1_ratio * (the sum over features of the l2 norm of their coefficients across targets) + 0.5 * alpha * (1 - l1_ratio) * ||W||^2, so a feature is used by every target or by none.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    MultiTaskElasticNet,
+    /// The builder of [`MultiTaskElasticNet`]: one setter per parameter of the Python class `MultiTaskElasticNet`.
+    MultiTaskElasticNetBuilder, c"MultiTaskElasticNet", plain
+}
+
+impl MultiTaskElasticNetBuilder {
+    crate::runtime::setters! {
+        #[doc = " The strength of the penalty, >= 0. Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
+        #[doc = " The share of the group (l1 / l2) penalty in [0, 1]; 1 is MultiTaskLasso, 0 a ridge penalty. Python default: `0.5`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
+        #[doc = " Whether to fit an intercept per target (X and y centred by their (weighted) means). Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
+        #[doc = " Accepted for scikit-learn compatibility: X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
+        #[doc = " The most coordinate-descent sweeps. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " The tolerance: after a sweep in which the largest change of a coefficient is at most tol times the largest coefficient (or after the last sweep), the duality gap is computed and the fit stops when it is at most tol times the squared norm of the (centred) y. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " False only: every fit starts from zero coefficients. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " 'cyclic': the features in order, every sweep. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
+        #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_MULTITASKELASTICNET__FIT: MethodCell = MethodCell::new(c"MultiTaskElasticNet", c"fit");
+static M_MULTITASKELASTICNET__PREDICT: MethodCell = MethodCell::new(c"MultiTaskElasticNet", c"predict");
+static M_MULTITASKELASTICNET__SCORE: MethodCell = MethodCell::new(c"MultiTaskElasticNet", c"score");
+
+impl MultiTaskElasticNet {
+    crate::runtime::members! {
+        #[doc = " Fit the model by coordinate descent: X has shape (n_samples, n_features), y shape (n_samples, n_targets); sample_weight (optional) is rescaled to sum to n_samples. Works on the Gram matrix in float32 with every sum in a fixed order, so the same fit gives the same coefficients on every device. A one-dimensional y is refused, as in scikit-learn (use ElasticNet for one target). Returns the estimator.\n `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `X`, `y`, `sample_weight` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_MULTITASKELASTICNET__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, `X` by name, `y` by name, `sample_weight` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_MULTITASKELASTICNET__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Predict X @ coef_.T + intercept_, shape (n_samples, n_targets).\n `predict` of the Python class: `X` -> `F32[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MULTITASKELASTICNET__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MULTITASKELASTICNET__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The coefficient of determination R^2 of predict(X) against y, averaged over the targets.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_MULTITASKELASTICNET__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_MULTITASKELASTICNET__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The coefficients, shape (n_targets, n_features) (scikit-learn's W transposed) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The intercept of each target; 0.0 when fit_intercept is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " The number of sweeps run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The duality gap at the end of the fit, divided by the number of rows (`scalar`, F64)."] ro dual_gap_() -> f64 = attribute_f64(c"dual_gap_");
+        #[doc = " The tolerance of the gap test: tol times the squared norm of the (centred) y (`scalar`, F64)."] ro eps_() -> f64 = attribute_f64(c"eps_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("MultiTaskElasticNet", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Multi-task lasso: a linear model of several targets fitted together with the penalty alpha * (the sum over features of the l2 norm of their coefficients across targets), so a feature is used by every target or by none (MultiTaskElasticNet with l1_ratio 1).
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    MultiTaskLasso,
+    /// The builder of [`MultiTaskLasso`]: one setter per parameter of the Python class `MultiTaskLasso`.
+    MultiTaskLassoBuilder, c"MultiTaskLasso", plain
+}
+
+impl MultiTaskLassoBuilder {
+    crate::runtime::setters! {
+        #[doc = " The strength of the group penalty, >= 0. Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
+        #[doc = " As on `MultiTaskElasticNet`. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
+        #[doc = " As on `MultiTaskElasticNet`. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
+        #[doc = " As on `MultiTaskElasticNet`. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " As on `MultiTaskElasticNet`. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " As on `MultiTaskElasticNet`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " As on `MultiTaskElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " As on `MultiTaskElasticNet`. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
+        #[doc = " As on `MultiTaskElasticNet`. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " As on `MultiTaskElasticNet`. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_MULTITASKLASSO__FIT: MethodCell = MethodCell::new(c"MultiTaskLasso", c"fit");
+static M_MULTITASKLASSO__PREDICT: MethodCell = MethodCell::new(c"MultiTaskLasso", c"predict");
+static M_MULTITASKLASSO__SCORE: MethodCell = MethodCell::new(c"MultiTaskLasso", c"score");
+
+impl MultiTaskLasso {
+    crate::runtime::members! {
+        #[doc = " As MultiTaskElasticNet.fit, with the group penalty alone.\n `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `X`, `y`, `sample_weight` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_MULTITASKLASSO__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, `X` by name, `y` by name, `sample_weight` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_MULTITASKLASSO__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Predict X @ coef_.T + intercept_, shape (n_samples, n_targets).\n `predict` of the Python class: `X` -> `F32[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MULTITASKLASSO__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MULTITASKLASSO__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The coefficient of determination R^2 of predict(X) against y, averaged over the targets.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_MULTITASKLASSO__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_MULTITASKLASSO__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The coefficients, shape (n_targets, n_features) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The intercept of each target; 0.0 when fit_intercept is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " The number of sweeps run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The duality gap at the end of the fit, divided by the number of rows (`scalar`, F64)."] ro dual_gap_() -> f64 = attribute_f64(c"dual_gap_");
+        #[doc = " The tolerance of the gap test: tol times the squared norm of the (centred) y (`scalar`, F64)."] ro eps_() -> f64 = attribute_f64(c"eps_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("MultiTaskLasso", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Multi-task elastic net with alpha (and l1_ratio, when a list is given) chosen by cross-validation along a warm-started regularization path; the best is refitted on all rows.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    MultiTaskElasticNetCV,
+    /// The builder of [`MultiTaskElasticNetCV`]: one setter per parameter of the Python class `MultiTaskElasticNetCV`.
+    MultiTaskElasticNetCVBuilder, c"MultiTaskElasticNetCV", plain
+}
+
+impl MultiTaskElasticNetCVBuilder {
+    crate::runtime::setters! {
+        #[doc = " The share of the group penalty, or a list of them to search (each in [0, 1]; the alpha grid divides by it, so 0 needs explicit alphas). Python default: `0.5`."] l1_ratio(impl Into<Value>) c"l1_ratio" => |value| value.into();
+        #[doc = " The length of the path: the smallest alpha of the grid is eps times the largest. Python default: `0.001`."] eps(f64) c"eps" => |value| Value::Float(value);
+        #[doc = " An int: the path's own grid of that many alphas from the largest useful one (computed on all rows) down to eps times it; a list: those alphas, in decreasing order. Python default: `100`."] alphas(impl Into<Value>) c"alphas" => |value| value.into();
+        #[doc = " Whether to fit an intercept per target (each fold centres its own training rows). Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
+        #[doc = " The most coordinate-descent sweeps per alpha. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " The tolerance of each fit (as on `MultiTaskElasticNet`). Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " None: 5 folds; an int: that many contiguous folds (KFold); also one of Mojolearn's splitters or a list of (train, test) index pairs. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " Accepted for scikit-learn compatibility: X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
+        #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `0`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " Accepted for scikit-learn compatibility: every (l1_ratio, fold) path runs in parallel on every core or on the GPU. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " 'cyclic': the features in order, every sweep. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
+        #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_MULTITASKELASTICNETCV__FIT: MethodCell = MethodCell::new(c"MultiTaskElasticNetCV", c"fit");
+static M_MULTITASKELASTICNETCV__PREDICT: MethodCell = MethodCell::new(c"MultiTaskElasticNetCV", c"predict");
+static M_MULTITASKELASTICNETCV__SCORE: MethodCell = MethodCell::new(c"MultiTaskElasticNetCV", c"score");
+
+impl MultiTaskElasticNetCV {
+    crate::runtime::members! {
+        #[doc = " Fit the model: the alpha grid of each l1_ratio from all rows, then for each (l1_ratio, fold) the warm-started path on the fold's training rows scored by the mean squared error of its held-out rows (weighted by sample_weight when given), the (l1_ratio, alpha) of least mean error over the folds, and the refit on all rows. Returns the estimator.\n `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `X`, `y`, `sample_weight` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_MULTITASKELASTICNETCV__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, `X` by name, `y` by name, `sample_weight` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_MULTITASKELASTICNETCV__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Predict X @ coef_.T + intercept_, shape (n_samples, n_targets).\n `predict` of the Python class: `X` -> `F32[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MULTITASKELASTICNETCV__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MULTITASKELASTICNETCV__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The coefficient of determination R^2 of predict(X) against y, averaged over the targets.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_MULTITASKELASTICNETCV__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_MULTITASKELASTICNETCV__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The coefficients of the refit, shape (n_targets, n_features) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The intercept of each target of the refit (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " The penalty strength the cross-validation chose (`scalar`, F64)."] ro alpha_() -> f64 = attribute_f64(c"alpha_");
+        #[doc = " The l1_ratio the cross-validation chose (`scalar`, F64)."] ro l1_ratio_() -> f64 = attribute_f64(c"l1_ratio_");
+        #[doc = " The number of sweeps of the refit (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The duality gap at the end of the refit, divided by the number of rows (`scalar`, F64)."] ro dual_gap_() -> f64 = attribute_f64(c"dual_gap_");
+        #[doc = " The alphas of the path: shape (n_alphas,) for one l1_ratio, else (n_l1_ratio, n_alphas) (`[l,g]`, F32)."] ro alphas_() -> NdArray = attr_array(c"alphas_");
+        #[doc = " The held-out mean squared error of each alpha and fold: shape (n_alphas, n_folds) for one l1_ratio, else (n_l1_ratio, n_alphas, n_folds) (`[l,g,f]`, F32)."] ro mse_path_() -> NdArray = attr_array(c"mse_path_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("MultiTaskElasticNetCV", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Multi-task lasso with alpha chosen by cross-validation along a warm-started regularization path; the best alpha is refitted on all rows.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    MultiTaskLassoCV,
+    /// The builder of [`MultiTaskLassoCV`]: one setter per parameter of the Python class `MultiTaskLassoCV`.
+    MultiTaskLassoCVBuilder, c"MultiTaskLassoCV", plain
+}
+
+impl MultiTaskLassoCVBuilder {
+    crate::runtime::setters! {
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `0.001`."] eps(f64) c"eps" => |value| Value::Float(value);
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `100`."] alphas(impl Into<Value>) c"alphas" => |value| value.into();
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `False`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " As on `MultiTaskElasticNetCV`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " As on `MultiTaskElasticNetCV`. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_MULTITASKLASSOCV__FIT: MethodCell = MethodCell::new(c"MultiTaskLassoCV", c"fit");
+static M_MULTITASKLASSOCV__PREDICT: MethodCell = MethodCell::new(c"MultiTaskLassoCV", c"predict");
+static M_MULTITASKLASSOCV__SCORE: MethodCell = MethodCell::new(c"MultiTaskLassoCV", c"score");
+
+impl MultiTaskLassoCV {
+    crate::runtime::members! {
+        #[doc = " As MultiTaskElasticNetCV.fit, with l1_ratio 1.\n `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `X`, `y`, `sample_weight` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_MULTITASKLASSOCV__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, `X` by name, `y` by name, `sample_weight` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_MULTITASKLASSOCV__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Predict X @ coef_.T + intercept_, shape (n_samples, n_targets).\n `predict` of the Python class: `X` -> `F32[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MULTITASKLASSOCV__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MULTITASKLASSOCV__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The coefficient of determination R^2 of predict(X) against y, averaged over the targets.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_MULTITASKLASSOCV__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_MULTITASKLASSOCV__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The coefficients of the refit, shape (n_targets, n_features) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The intercept of each target of the refit (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " The penalty strength the cross-validation chose (`scalar`, F64)."] ro alpha_() -> f64 = attribute_f64(c"alpha_");
+        #[doc = " The number of sweeps of the refit (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The duality gap at the end of the refit, divided by the number of rows (`scalar`, F64)."] ro dual_gap_() -> f64 = attribute_f64(c"dual_gap_");
+        #[doc = " The alphas of the path, shape (n_alphas,) (`[g]`, F32)."] ro alphas_() -> Matrix<f32> = attribute_matrix(c"alphas_");
+        #[doc = " The held-out mean squared error of each alpha and fold, shape (n_alphas, n_folds) (`[g,f]`, F32)."] ro mse_path_() -> Matrix<f32> = attribute_matrix(c"mse_path_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("MultiTaskLassoCV", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
@@ -25553,6 +25766,98 @@ impl BatchSource {
 }
 
 crate::runtime::estimator_type! {
+    /// Orthogonal matching pursuit: a linear model with at most n_nonzero_coefs nonzero coefficients (or the fewest that bring the residual's squared norm down to tol), chosen greedily one feature at a time and refitted by least squares after each.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    OrthogonalMatchingPursuit,
+    /// The builder of [`OrthogonalMatchingPursuit`]: one setter per parameter of the Python class `OrthogonalMatchingPursuit`.
+    OrthogonalMatchingPursuitBuilder, c"OrthogonalMatchingPursuit", plain
+}
+
+impl OrthogonalMatchingPursuitBuilder {
+    crate::runtime::setters! {
+        #[doc = " The most nonzero coefficients of each target's solution. None (with tol None) is 10% of the features, at least one. Ignored when tol is given. Python default: `None`."] n_nonzero_coefs(Option<i64>) c"n_nonzero_coefs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " The largest squared norm of the residual: when given, features are added until the residual's squared norm is at most tol (at most every feature), and n_nonzero_coefs is not read. Python default: `None`."] tol(Option<f64>) c"tol" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " Whether to fit an intercept: X and y are centred by their means before the pursuit, and the intercept is the mean of y less the means of X times the coefficients. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
+        #[doc = " Accepted for scikit-learn compatibility: the pursuit always works on the Gram matrix X'X (scikit-learn's precompute=True), which gives the same solution. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
+        #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_ORTHOGONALMATCHINGPURSUIT__FIT: MethodCell = MethodCell::new(c"OrthogonalMatchingPursuit", c"fit");
+static M_ORTHOGONALMATCHINGPURSUIT__PREDICT: MethodCell = MethodCell::new(c"OrthogonalMatchingPursuit", c"predict");
+static M_ORTHOGONALMATCHINGPURSUIT__SCORE: MethodCell = MethodCell::new(c"OrthogonalMatchingPursuit", c"score");
+
+impl OrthogonalMatchingPursuit {
+    crate::runtime::members! {
+        #[doc = " Fit the model: X has shape (n_samples, n_features), y shape (n_samples,) or (n_samples, n_targets). Each target is pursued on its own over the same Gram matrix. Raises ValueError when n_nonzero_coefs is larger than the number of features. Returns the estimator.\n `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `X`, `y` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_ORTHOGONALMATCHINGPURSUIT__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: `X` by name, `y` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_ORTHOGONALMATCHINGPURSUIT__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Predict X @ coef_.T + intercept_: shape (n_samples,) for one target, else (n_samples, n_targets).\n `predict` of the Python class: `X` -> `F32[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ORTHOGONALMATCHINGPURSUIT__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ORTHOGONALMATCHINGPURSUIT__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The coefficient of determination R^2 of predict(X) against y (the mean over targets for several).\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_ORTHOGONALMATCHINGPURSUIT__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_ORTHOGONALMATCHINGPURSUIT__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The coefficients, shape (n_features,) for one target, else (n_targets, n_features) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The intercept, a float for one target, else one per target; 0.0 when fit_intercept is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " The number of features each target's solution uses: an int for one target, else one per target (`[t]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
+        #[doc = " The number of nonzero coefficients the fit allowed; None when tol was given (`scalar`, I64)."] ro n_nonzero_coefs_() -> i64 = attribute_i64(c"n_nonzero_coefs_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("OrthogonalMatchingPursuit", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Orthogonal matching pursuit with the number of nonzero coefficients chosen by cross-validation: each fold's pursuit path is scored on its held-out rows, and the step with the least mean error is refitted on all rows.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    OrthogonalMatchingPursuitCV,
+    /// The builder of [`OrthogonalMatchingPursuitCV`]: one setter per parameter of the Python class `OrthogonalMatchingPursuitCV`.
+    OrthogonalMatchingPursuitCVBuilder, c"OrthogonalMatchingPursuitCV", plain
+}
+
+impl OrthogonalMatchingPursuitCVBuilder {
+    crate::runtime::setters! {
+        #[doc = " Accepted for scikit-learn compatibility: X is never modified. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
+        #[doc = " Whether to fit an intercept (each fold centres its own training rows, as OrthogonalMatchingPursuit does). Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
+        #[doc = " The longest path: the most features a fold's pursuit adds. None is 10% of the features, at least 5 and at most every feature. Python default: `None`."] max_iter(Option<i64>) c"max_iter" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " None: 5 folds; an int: that many contiguous folds (KFold); also one of Mojolearn's splitters or a list of (train, test) index pairs. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " Accepted for scikit-learn compatibility: the folds run in parallel on every core or on the GPU. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `False`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_ORTHOGONALMATCHINGPURSUITCV__FIT: MethodCell = MethodCell::new(c"OrthogonalMatchingPursuitCV", c"fit");
+static M_ORTHOGONALMATCHINGPURSUITCV__PREDICT: MethodCell = MethodCell::new(c"OrthogonalMatchingPursuitCV", c"predict");
+static M_ORTHOGONALMATCHINGPURSUITCV__SCORE: MethodCell = MethodCell::new(c"OrthogonalMatchingPursuitCV", c"score");
+
+impl OrthogonalMatchingPursuitCV {
+    crate::runtime::members! {
+        #[doc = " Fit the model: X has shape (n_samples, n_features) with at least two features, y shape (n_samples,). Returns the estimator.\n `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `X`, `y` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_ORTHOGONALMATCHINGPURSUITCV__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: `X` by name, `y` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_ORTHOGONALMATCHINGPURSUITCV__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Predict X @ coef_ + intercept_.\n `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ORTHOGONALMATCHINGPURSUITCV__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ORTHOGONALMATCHINGPURSUITCV__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The coefficient of determination R^2 of predict(X) against y.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_ORTHOGONALMATCHINGPURSUITCV__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_ORTHOGONALMATCHINGPURSUITCV__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The coefficients of the refit, shape (n_features,) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The intercept of the refit; 0.0 when fit_intercept is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " The number of nonzero coefficients the cross-validation chose (`scalar`, I64)."] ro n_nonzero_coefs_() -> i64 = attribute_i64(c"n_nonzero_coefs_");
+        #[doc = " The number of features the refit's solution uses (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("OrthogonalMatchingPursuitCV", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
     /// An objective you write yourself, as a captured mojolearn.ops program, for optimize.minimize (a specification).
     UserObjective,
     /// The builder of [`UserObjective`]: one setter per parameter of the Python class `UserObjective`.
@@ -27118,6 +27423,112 @@ impl Halton {
     }
 
     crate::runtime::estimator_members!("Halton", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// RANSAC (random sample consensus): least squares fitted to many random subsets of the rows; the subset model with the most rows within residual_threshold (its inliers) is refitted on those inliers, so outlying rows do not move the fit.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    RANSACRegressor,
+    /// The builder of [`RANSACRegressor`]: one setter per parameter of the Python class `RANSACRegressor`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `is_data_valid`, `is_model_valid`.
+    RANSACRegressorBuilder, c"RANSACRegressor", plain
+}
+
+impl RANSACRegressorBuilder {
+    crate::runtime::setters! {
+        #[doc = " None only: the trials and the final fit are least squares with an intercept (scikit-learn's default, LinearRegression). Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " Rows per random subset: an int, a fraction of the rows (rounded up), or None for n_features + 1. Python default: `None`."] min_samples(impl Into<Value>) c"min_samples" => |value| value.into();
+        #[doc = " The largest loss of an inlier row; None is the median absolute deviation of y (median(|y - median(y)|), exact order statistics). Python default: `None`."] residual_threshold(Option<f64>) c"residual_threshold" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " The most trials (random subsets); may be inf, then the trials end by the stop rules alone. Python default: `100`."] max_trials(impl Into<Value>) c"max_trials" => |value| value.into();
+        #[doc = " The most trials skipped (a subset model with fewer inliers than the best so far) before the trials end. Python default: `1e+308`."] max_skips(impl Into<Value>) c"max_skips" => |value| value.into();
+        #[doc = " Stop once a model has at least this many inliers. Python default: `1e+308`."] stop_n_inliers(impl Into<Value>) c"stop_n_inliers" => |value| value.into();
+        #[doc = " Stop once a model's R^2 on its inliers is at least this. Python default: `1e+308`."] stop_score(f64) c"stop_score" => |value| Value::Float(value);
+        #[doc = " Stop once the trials run make it this probable that one subset held only inliers (the trial bound shrinks with the best inlier share, as scikit-learn's). Python default: `0.99`."] stop_probability(f64) c"stop_probability" => |value| Value::Float(value);
+        #[doc = " A row's loss: 'absolute_error' |y - prediction| or 'squared_error' (y - prediction)^2, summed over targets. A Python callable is refused (it cannot run inside the library). Python default: `'absolute_error'`."] loss(&str) c"loss" => |value| Value::Text(value.to_owned());
+        #[doc = " Seed of the random subsets. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run (scikit-learn draws a fresh seed for None); the subsets are Mojolearn's own counter-based draws, not NumPy's. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_RANSACREGRESSOR__FIT: MethodCell = MethodCell::new(c"RANSACRegressor", c"fit");
+static M_RANSACREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"RANSACRegressor", c"predict");
+static M_RANSACREGRESSOR__SCORE: MethodCell = MethodCell::new(c"RANSACRegressor", c"score");
+
+impl RANSACRegressor {
+    crate::runtime::members! {
+        #[doc = " Fit the model: every trial's subset is drawn, fitted, and its inliers counted and scored (R^2 on its inliers, with sample_weight when given) together; scikit-learn's trial loop then reads those results in trial order (its skip and stop rules), so the chosen trial is the one its sequential loop chooses; the chosen model's inliers are refitted by least squares. Raises ValueError when min_samples is larger than the number of rows or no trial finds a consensus set. Returns the estimator.\n `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `X`, `y`, `sample_weight` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_RANSACREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, `X` by name, `y` by name, `sample_weight` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RANSACREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Predict with the refitted model: X @ coef_.T + intercept_.\n `predict` of the Python class: `X` -> `F32[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RANSACREGRESSOR__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANSACREGRESSOR__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The coefficient of determination R^2 of predict(X) against y.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_RANSACREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_RANSACREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The coefficients of the least-squares refit on the inliers (scikit-learn's estimator_.coef_), shape (n_features,) for one target, else (n_targets, n_features) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The intercept of the refit (scikit-learn's estimator_.intercept_) (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " True for each training row that is an inlier of the chosen model (`[n]`, BOOL)."] ro inlier_mask_() -> Matrix<i64> = attribute_matrix(c"inlier_mask_");
+        #[doc = " The number of trials run before a stop rule ended them (`scalar`, I64)."] ro n_trials_() -> i64 = attribute_i64(c"n_trials_");
+        #[doc = " The number of trials skipped for fewer inliers than the best so far (`scalar`, I64)."] ro n_skips_no_inliers_() -> i64 = attribute_i64(c"n_skips_no_inliers_");
+        #[doc = " Always 0: no data-validity callable runs (`scalar`, I64)."] ro n_skips_invalid_data_() -> i64 = attribute_i64(c"n_skips_invalid_data_");
+        #[doc = " Always 0: no model-validity callable runs (`scalar`, I64)."] ro n_skips_invalid_model_() -> i64 = attribute_i64(c"n_skips_invalid_model_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("RANSACRegressor", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Theil-Sen regression: the least-squares solutions of many small subsets of the rows, combined by their spatial median, a fit robust to a large share of outlying rows.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    TheilSenRegressor,
+    /// The builder of [`TheilSenRegressor`]: one setter per parameter of the Python class `TheilSenRegressor`.
+    TheilSenRegressorBuilder, c"TheilSenRegressor", plain
+}
+
+impl TheilSenRegressorBuilder {
+    crate::runtime::setters! {
+        #[doc = " Whether to fit an intercept (a column of ones in each subset's least squares). Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
+        #[doc = " The most subsets: every subset is taken when there are at most this many, else this many random ones. Python default: `10000.0`."] max_subpopulation(impl Into<Value>) c"max_subpopulation" => |value| value.into();
+        #[doc = " Rows per subset, from n_features + 1 (with an intercept) to n_samples; None is the smallest (n_features + 1, at most n_samples). Python default: `None`."] n_subsamples(Option<i64>) c"n_subsamples" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " The most iterations of the spatial median. Python default: `300`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " The spatial median stops when a step moves it by less than tol. Python default: `0.001`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " Seed of the random subsets (when not every subset is taken). None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run (scikit-learn draws a fresh seed for None); the subsets are Mojolearn's own counter-based draws, not NumPy's. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Accepted for scikit-learn compatibility: the subsets are solved in parallel on every core or on the GPU. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `False`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_THEILSENREGRESSOR__FIT: MethodCell = MethodCell::new(c"TheilSenRegressor", c"fit");
+static M_THEILSENREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"TheilSenRegressor", c"predict");
+static M_THEILSENREGRESSOR__SCORE: MethodCell = MethodCell::new(c"TheilSenRegressor", c"score");
+
+impl TheilSenRegressor {
+    crate::runtime::members! {
+        #[doc = " Fit the model: every subset of n_subsamples rows (or max_subpopulation random ones) is solved by least squares (the minimum-norm solution when it has fewer rows than unknowns), then the solutions' spatial median is found by the modified Weiszfeld iteration (the median itself for one unknown). Raises ValueError for an n_subsamples outside its range. Returns the estimator.\n `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `X`, `y` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_THEILSENREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: `X` by name, `y` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_THEILSENREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Predict X @ coef_ + intercept_.\n `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_THEILSENREGRESSOR__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_THEILSENREGRESSOR__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The coefficient of determination R^2 of predict(X) against y.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_THEILSENREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_THEILSENREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The coefficients, shape (n_features,) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The intercept; 0.0 when fit_intercept is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " The approximate breakdown point: the share of outlying rows the estimate tolerates (`scalar`, F64)."] ro breakdown_() -> f64 = attribute_f64(c"breakdown_");
+        #[doc = " The number of spatial-median iterations (scikit-learn's count: the index of the stopping iteration) (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The number of subsets solved (`scalar`, I64)."] ro n_subpopulation_() -> i64 = attribute_i64(c"n_subpopulation_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("TheilSenRegressor", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
@@ -33368,7 +33779,7 @@ impl RidgeCV {
         #[doc = " The chosen penalty strength (`scalar`, F64)."] ro alpha_() -> f64 = attribute_f64(c"alpha_");
         #[doc = " The cross-validated score of the chosen alpha (`scalar`, F64)."] ro best_score_() -> f64 = attribute_f64(c"best_score_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
-        #[doc = " The leave-one-out errors of each alpha (store_cv_results=True) (`[a]`, F32)."] ro cv_results_() -> Matrix<f32> = attribute_matrix(c"cv_results_");
+        #[doc = " Each sample's squared leave-one-out error for each alpha, shape (n_samples, n_alphas) (store_cv_results=True with cv=None) (`[n,a]`, F32)."] ro cv_results_() -> Matrix<f32> = attribute_matrix(c"cv_results_");
     }
 
     crate::runtime::estimator_members!("RidgeCV", ["cpu", "gpu"], ["identical", "fast"]);
@@ -33621,6 +34032,215 @@ impl IsotonicRegression {
     }
 
     crate::runtime::estimator_members!("IsotonicRegression", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Cross-validated Least Angle Regression model.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    LarsCV,
+    /// The builder of [`LarsCV`]: one setter per parameter of the Python class `LarsCV`.
+    LarsCVBuilder, c"LarsCV", plain
+}
+
+impl LarsCVBuilder {
+    crate::runtime::setters! {
+        #[doc = " Whether to fit an intercept (each split's training rows centred by their own means). Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
+        #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `False`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " Maximum number of iterations of each path. Python default: `500`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
+        #[doc = " None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " The most points of the merged grid the cross-validated error is computed on (every stride-th distinct alpha past it). Python default: `1000`."] max_n_alphas(i64) c"max_n_alphas" => |value| Value::Int(value);
+        #[doc = " Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Accepted for scikit-learn compatibility; the paths' float32 tolerances are Lars' own. Python default: `2.220446049250313e-16`."] eps(f64) c"eps" => |value| Value::Float(value);
+        #[doc = " Accepted for scikit-learn compatibility; X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_LARSCV__FIT: MethodCell = MethodCell::new(c"LarsCV", c"fit");
+static M_LARSCV__PREDICT: MethodCell = MethodCell::new(c"LarsCV", c"predict");
+static M_LARSCV__SCORE: MethodCell = MethodCell::new(c"LarsCV", c"score");
+
+impl LarsCV {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_LARSCV__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LARSCV__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LARSCV__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_LARSCV__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " The coefficients of the refit at alpha_ (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The intercept of the refit (`scalar`, F64)."] ro intercept_() -> f64 = attribute_f64(c"intercept_");
+        #[doc = " The number of iterations of the refit's path (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The estimated regularization parameter alpha (the merged grid's alpha of the least mean squared error) (`scalar`, F64)."] ro alpha_() -> f64 = attribute_f64(c"alpha_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The active features of the refit's path, in the order it took them (`[k]`, I32).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro active_() -> FunctionOutput = attribute_nested(c"active_");
+        #[doc = " The alphas along the refit's path (`[s]`, F32)."] ro alphas_() -> Matrix<f32> = attribute_matrix(c"alphas_");
+        #[doc = " The coefficients along the refit's path, one column per entry of `alphas_` (`[d,s]`, F32)."] ro coef_path_() -> Matrix<f32> = attribute_matrix(c"coef_path_");
+        #[doc = " The alphas of the merged grid the cross-validated error was computed on (`[g]`, F64)."] ro cv_alphas_() -> Matrix<f64> = attribute_matrix(c"cv_alphas_");
+        #[doc = " The mean squared error of the left-out rows of each split at each alpha of `cv_alphas_`, (n_cv_alphas, n_splits) (`[g,f]`, F32)."] ro mse_path_() -> Matrix<f32> = attribute_matrix(c"mse_path_");
+    }
+
+    crate::runtime::estimator_members!("LarsCV", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Cross-validated Lasso, using the LARS algorithm.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    LassoLarsCV,
+    /// The builder of [`LassoLarsCV`]: one setter per parameter of the Python class `LassoLarsCV`.
+    LassoLarsCVBuilder, c"LassoLarsCV", plain
+}
+
+impl LassoLarsCVBuilder {
+    crate::runtime::setters! {
+        #[doc = " Whether to fit an intercept (each split's training rows centred by their own means). Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
+        #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `False`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " Maximum number of iterations of each path. Python default: `500`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
+        #[doc = " None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " The most points of the merged grid the cross-validated error is computed on. Python default: `1000`."] max_n_alphas(i64) c"max_n_alphas" => |value| Value::Int(value);
+        #[doc = " Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Accepted for scikit-learn compatibility; the paths' float32 tolerances are LassoLars' own. Python default: `2.220446049250313e-16`."] eps(f64) c"eps" => |value| Value::Float(value);
+        #[doc = " Accepted for scikit-learn compatibility; X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
+        #[doc = " Restrict the coefficients to be >= 0. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_LASSOLARSCV__FIT: MethodCell = MethodCell::new(c"LassoLarsCV", c"fit");
+static M_LASSOLARSCV__PREDICT: MethodCell = MethodCell::new(c"LassoLarsCV", c"predict");
+static M_LASSOLARSCV__SCORE: MethodCell = MethodCell::new(c"LassoLarsCV", c"score");
+
+impl LassoLarsCV {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_LASSOLARSCV__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LASSOLARSCV__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LASSOLARSCV__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_LASSOLARSCV__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " The coefficients of the refit at alpha_ (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The intercept of the refit (`scalar`, F64)."] ro intercept_() -> f64 = attribute_f64(c"intercept_");
+        #[doc = " The number of iterations of the refit's path (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The estimated regularization parameter alpha (`scalar`, F64)."] ro alpha_() -> f64 = attribute_f64(c"alpha_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The active features of the refit's path, in the order it took them (`[k]`, I32).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro active_() -> FunctionOutput = attribute_nested(c"active_");
+        #[doc = " The alphas along the refit's path (`[s]`, F32)."] ro alphas_() -> Matrix<f32> = attribute_matrix(c"alphas_");
+        #[doc = " The coefficients along the refit's path (`[d,s]`, F32)."] ro coef_path_() -> Matrix<f32> = attribute_matrix(c"coef_path_");
+        #[doc = " The alphas of the merged grid the cross-validated error was computed on (`[g]`, F64)."] ro cv_alphas_() -> Matrix<f64> = attribute_matrix(c"cv_alphas_");
+        #[doc = " The mean squared error of the left-out rows of each split at each alpha of `cv_alphas_`, (n_cv_alphas, n_splits) (`[g,f]`, F32)."] ro mse_path_() -> Matrix<f32> = attribute_matrix(c"mse_path_");
+    }
+
+    crate::runtime::estimator_members!("LassoLarsCV", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Lasso model fit with Lars using BIC or AIC for model selection.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    LassoLarsIC,
+    /// The builder of [`LassoLarsIC`]: one setter per parameter of the Python class `LassoLarsIC`.
+    LassoLarsICBuilder, c"LassoLarsIC", plain
+}
+
+impl LassoLarsICBuilder {
+    crate::runtime::setters! {
+        #[doc = " 'aic' (2 per degree of freedom) or 'bic' (log n_samples per degree of freedom). Python default: `'aic'`."] criterion(&str) c"criterion" => |value| Value::Text(value.to_owned());
+        #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
+        #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `False`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " Accepted for scikit-learn compatibility; the path always forms the Gram matrix. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
+        #[doc = " Maximum number of iterations of the path. Python default: `500`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " Accepted for scikit-learn compatibility; the path's float32 tolerances are LassoLars' own. Python default: `2.220446049250313e-16`."] eps(f64) c"eps" => |value| Value::Float(value);
+        #[doc = " Accepted for scikit-learn compatibility; X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
+        #[doc = " Restrict the coefficients to be >= 0. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
+        #[doc = " The estimated noise variance; None: from the least squares fit (needs more samples than features plus the intercept). Python default: `None`."] noise_variance(Option<f64>) c"noise_variance" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_LASSOLARSIC__FIT: MethodCell = MethodCell::new(c"LassoLarsIC", c"fit");
+static M_LASSOLARSIC__PREDICT: MethodCell = MethodCell::new(c"LassoLarsIC", c"predict");
+static M_LASSOLARSIC__SCORE: MethodCell = MethodCell::new(c"LassoLarsIC", c"score");
+
+impl LassoLarsIC {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `X`, `y`, `copy_X` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_LASSOLARSIC__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords, `X` by name, `y` by name, `copy_X` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `copy_X` (bool|None, default `None`): Accepted for scikit-learn compatibility; X is never modified."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_LASSOLARSIC__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LASSOLARSIC__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LASSOLARSIC__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_LASSOLARSIC__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " The coefficients of the step of the least criterion (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The intercept of that step (`scalar`, F64)."] ro intercept_() -> f64 = attribute_f64(c"intercept_");
+        #[doc = " The number of iterations of the path (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The alpha of the step of the least criterion (`scalar`, F64)."] ro alpha_() -> f64 = attribute_f64(c"alpha_");
+        #[doc = " The noise variance the criterion used (`scalar`, F64)."] ro noise_variance_() -> f64 = attribute_f64(c"noise_variance_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The alphas along the path (`[s]`, F32)."] ro alphas_() -> Matrix<f32> = attribute_matrix(c"alphas_");
+        #[doc = " The value of the information criterion ('aic' or 'bic') at each step of the path (`[s]`, F64)."] ro criterion_() -> Matrix<f64> = attribute_matrix(c"criterion_");
+    }
+
+    crate::runtime::estimator_members!("LassoLarsIC", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Ridge classifier with built-in cross-validation.
+    ///
+    /// The X of `fit`, `decision_function`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    RidgeClassifierCV,
+    /// The builder of [`RidgeClassifierCV`]: one setter per parameter of the Python class `RidgeClassifierCV`.
+    RidgeClassifierCVBuilder, c"RidgeClassifierCV", plain
+}
+
+impl RidgeClassifierCVBuilder {
+    crate::runtime::setters! {
+        #[doc = " The candidate penalty strengths, each > 0. Python default: `(0.1, 1.0, 10.0)`."] alphas(impl Into<Value>) c"alphas" => |value| value.into();
+        #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
+        #[doc = " Only None (the leave-one-out squared error with cv=None, the accuracy of the held-out rows otherwise) is supported. Python default: `None`."] scoring(Option<&str>) c"scoring" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " None: efficient leave-one-out; an int: that many stratified folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " Weights of the classes (folded into the sample weights, as scikit-learn's): None, 'balanced' or a dict of label: weight. Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
+        #[doc = " Keep the leave-one-out errors of each target and alpha (cv=None only). Python default: `False`."] store_cv_results(bool) c"store_cv_results" => |value| Value::Bool(value);
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_RIDGECLASSIFIERCV__FIT: MethodCell = MethodCell::new(c"RidgeClassifierCV", c"fit");
+static M_RIDGECLASSIFIERCV__DECISION_FUNCTION: MethodCell = MethodCell::new(c"RidgeClassifierCV", c"decision_function");
+static M_RIDGECLASSIFIERCV__PREDICT: MethodCell = MethodCell::new(c"RidgeClassifierCV", c"predict");
+static M_RIDGECLASSIFIERCV__SCORE: MethodCell = MethodCell::new(c"RidgeClassifierCV", c"score");
+
+impl RidgeClassifierCV {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_RIDGECLASSIFIERCV__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RIDGECLASSIFIERCV__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " `decision_function` of the Python class: `X` -> `F32[n,t]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RIDGECLASSIFIERCV__DECISION_FUNCTION.get()?, x.into(), None);
+        #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RIDGECLASSIFIERCV__DECISION_FUNCTION.get()?, x.into(), dst, None);
+        #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_RIDGECLASSIFIERCV__PREDICT.get()?, x.into(), None);
+        #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_RIDGECLASSIFIERCV__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " Intercepts, one per row of `coef_` (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " The estimated regularization parameter (`scalar`, F64)."] ro alpha_() -> f64 = attribute_f64(c"alpha_");
+        #[doc = " The score of the estimator with the best alpha (cv=None: the negative mean squared leave-one-out error; otherwise the mean accuracy) (`scalar`, F64)."] ro best_score_() -> f64 = attribute_f64(c"best_score_");
+        #[doc = " The sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " Each sample's squared leave-one-out error for each coded target and alpha, shape (n_samples, n_targets, n_alphas): one target for two classes, one per class for more (store_cv_results=True with cv=None) (`[n,t,a]`, F32)."] ro cv_results_() -> NdArray = attr_array(c"cv_results_");
+    }
+
+    crate::runtime::estimator_members!("RidgeClassifierCV", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }

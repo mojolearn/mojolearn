@@ -680,6 +680,10 @@ One public call is one member operation (serial by nature; the member's RUN is p
    Autoregressive: save / load: the model file does not serve this class
    MLPRegressor: save / load: the model file does not serve this class
    MLPClassifier: save / load: the model file does not serve this class
+   MultiTaskElasticNet: save / load: the model file does not serve this class
+   MultiTaskLasso: save / load: the model file does not serve this class
+   MultiTaskElasticNetCV: save / load: the model file does not serve this class
+   MultiTaskLassoCV: save / load: the model file does not serve this class
    GaussianNB: save / load: the model file does not serve this class
    MultinomialNB: save / load: the model file does not serve this class
    BernoulliNB: save / load: the model file does not serve this class
@@ -748,6 +752,8 @@ One public call is one member operation (serial by nature; the member's RUN is p
    DistributedProgram: save / load: the model file does not serve this class
    PartitionedProgram: save / load: the model file does not serve this class
    BatchSource: save / load: the model file does not serve this class
+   OrthogonalMatchingPursuit: save / load: the model file does not serve this class
+   OrthogonalMatchingPursuitCV: save / load: the model file does not serve this class
    UserObjective: save / load: the model file does not serve this class
    PLSRegression: save / load: the model file does not serve this class
    PLSCanonical: save / load: the model file does not serve this class
@@ -780,6 +786,8 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RandomStream: save / load: the model file does not serve this class
    Sobol: save / load: the model file does not serve this class
    Halton: save / load: the model file does not serve this class
+   RANSACRegressor: save / load: the model file does not serve this class
+   TheilSenRegressor: save / load: the model file does not serve this class
    make_scorer: save / load: the model file does not serve this class
    VarianceThreshold: save / load: the model file does not serve this class
    SelectKBest: save / load: the model file does not serve this class
@@ -890,6 +898,10 @@ One public call is one member operation (serial by nature; the member's RUN is p
    ElasticNetCV: save / load: the model file does not serve this class
    LogisticRegressionCV: save / load: the model file does not serve this class
    IsotonicRegression: save / load: the model file does not serve this class
+   LarsCV: save / load: the model file does not serve this class
+   LassoLarsCV: save / load: the model file does not serve this class
+   LassoLarsIC: save / load: the model file does not serve this class
+   RidgeClassifierCV: save / load: the model file does not serve this class
    NearestCentroid: save / load: the model file does not serve this class
    LocalOutlierFactor: save / load: the model file does not serve this class
    OneClassSVM: save / load: the model file does not serve this class
@@ -927,7 +939,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1137631829626150338
+comptime MOJO_API_SCHEMA_HASH = 450320761679305123
 
 
 trait MojolearnModel:
@@ -21706,6 +21718,388 @@ struct MLPClassifier(MojolearnModel, Movable):
         return names^
 
 
+struct MultiTaskElasticNet(MojolearnModel, Movable):
+    """Multi-task elastic net: a linear model of several targets fitted together, with the penalty alpha * l1_ratio * (the sum over features of the l2 norm of their coefficients across targets) + 0.5 * alpha * (1 - l1_ratio) * ||W||^2, so a feature is used by every target or by none"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Float64 = 1.0, *, l1_ratio: Float64 = 0.5, fit_intercept: Bool = True, copy_X: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.0001, warm_start: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Multi-task elastic net: a linear model of several targets fitted together, with the penalty alpha * l1_ratio * (the sum over features of the l2 norm of their coefficients across targets) + 0.5 * alpha * (1 - l1_ratio) * ||W||^2, so a feature is used by every target or by none (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "alpha", named_float(alpha))
+        put(keys, values, "l1_ratio", named_float(l1_ratio))
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        put(keys, values, "copy_X", named_bool(copy_X))
+        put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "tol", named_float(tol))
+        put(keys, values, "warm_start", named_bool(warm_start))
+        put(keys, values, "random_state", named_opt_int(random_state))
+        put(keys, values, "selection", named_text(selection))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("MultiTaskElasticNet"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named MultiTaskElasticNet (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self. Fit the model by coordinate descent: X has shape (n_samples, n_features), y shape (n_samples, n_targets); sample_weight (optional) is rescaled to sum to n_samples. Works on the Gram matrix in float32 with every sum in a fixed order, so the same fit gives the same coefficients on every device. A one-dimensional y is refused, as in scikit-learn (use ElasticNet for one target). Returns the estimator."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
+        """`fit`: X, y, sample_weight -> self. Fit the model by coordinate descent: X has shape (n_samples, n_features), y shape (n_samples, n_targets); sample_weight (optional) is rescaled to sum to n_samples. Works on the Gram matrix in float32 with every sum in a fixed order, so the same fit gives the same coefficients on every device. A one-dimensional y is refused, as in scikit-learn (use ElasticNet for one target). Returns the estimator."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]. Predict X @ coef_.T + intercept_, shape (n_samples, n_targets)."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
+        """`score`: X, y -> F64. The coefficient of determination R^2 of predict(X) against y, averaged over the targets."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The coefficient of determination R^2 of predict(X) against y, averaged over the targets."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
+    def coef_(self) raises -> List[Float32]:
+        """The coefficients, shape (n_targets, n_features) (scikit-learn's W transposed) (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The intercept of each target; 0.0 when fit_intercept is False (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def n_iter_(self) raises -> Int:
+        """The number of sweeps run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def dual_gap_(self) raises -> Float64:
+        """The duality gap at the end of the fit, divided by the number of rows (shape scalar, F64)."""
+        return self.member.attribute_float(String("dual_gap_"))
+
+    def eps_(self) raises -> Float64:
+        """The tolerance of the gap test: tol times the squared norm of the (centred) y (shape scalar, F64)."""
+        return self.member.attribute_float(String("eps_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MultiTaskLasso(MojolearnModel, Movable):
+    """Multi-task lasso: a linear model of several targets fitted together with the penalty alpha * (the sum over features of the l2 norm of their coefficients across targets), so a feature is used by every target or by none (MultiTaskElasticNet with l1_ratio 1)"""
+
+    var member: Member
+
+    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, copy_X: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.0001, warm_start: Bool = False, random_state: Seed = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Multi-task lasso: a linear model of several targets fitted together with the penalty alpha * (the sum over features of the l2 norm of their coefficients across targets), so a feature is used by every target or by none (MultiTaskElasticNet with l1_ratio 1) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "alpha", named_float(alpha))
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        put(keys, values, "copy_X", named_bool(copy_X))
+        put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "tol", named_float(tol))
+        put(keys, values, "warm_start", named_bool(warm_start))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
+        put(keys, values, "selection", named_text(selection))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("MultiTaskLasso"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named MultiTaskLasso (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self. As MultiTaskElasticNet.fit, with the group penalty alone."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
+        """`fit`: X, y, sample_weight -> self. As MultiTaskElasticNet.fit, with the group penalty alone."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]. Predict X @ coef_.T + intercept_, shape (n_samples, n_targets)."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
+        """`score`: X, y -> F64. The coefficient of determination R^2 of predict(X) against y, averaged over the targets."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The coefficient of determination R^2 of predict(X) against y, averaged over the targets."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
+    def coef_(self) raises -> List[Float32]:
+        """The coefficients, shape (n_targets, n_features) (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The intercept of each target; 0.0 when fit_intercept is False (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def n_iter_(self) raises -> Int:
+        """The number of sweeps run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def dual_gap_(self) raises -> Float64:
+        """The duality gap at the end of the fit, divided by the number of rows (shape scalar, F64)."""
+        return self.member.attribute_float(String("dual_gap_"))
+
+    def eps_(self) raises -> Float64:
+        """The tolerance of the gap test: tol times the squared norm of the (centred) y (shape scalar, F64)."""
+        return self.member.attribute_float(String("eps_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MultiTaskElasticNetCV(MojolearnModel, Movable):
+    """Multi-task elastic net with alpha (and l1_ratio, when a list is given) chosen by cross-validation along a warm-started regularization path; the best is refitted on all rows"""
+
+    var member: Member
+
+    def __init__(out self, *, l1_ratio: Float64 = 0.5, eps: Float64 = 0.001, alphas: Int = 100, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.0001, cv: Seed = None, copy_X: Bool = True, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Multi-task elastic net with alpha (and l1_ratio, when a list is given) chosen by cross-validation along a warm-started regularization path; the best is refitted on all rows (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cv=None, verbose=0; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "l1_ratio", named_float(l1_ratio))
+        put(keys, values, "eps", named_float(eps))
+        put(keys, values, "alphas", named_int(alphas))
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "tol", named_float(tol))
+        if cv:
+            put(keys, values, "cv", cv.value().named())
+        put(keys, values, "copy_X", named_bool(copy_X))
+        if verbose:
+            put(keys, values, "verbose", verbose.value().named())
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        put(keys, values, "random_state", named_opt_int(random_state))
+        put(keys, values, "selection", named_text(selection))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("MultiTaskElasticNetCV"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named MultiTaskElasticNetCV (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self. Fit the model: the alpha grid of each l1_ratio from all rows, then for each (l1_ratio, fold) the warm-started path on the fold's training rows scored by the mean squared error of its held-out rows (weighted by sample_weight when given), the (l1_ratio, alpha) of least mean error over the folds, and the refit on all rows. Returns the estimator."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
+        """`fit`: X, y, sample_weight -> self. Fit the model: the alpha grid of each l1_ratio from all rows, then for each (l1_ratio, fold) the warm-started path on the fold's training rows scored by the mean squared error of its held-out rows (weighted by sample_weight when given), the (l1_ratio, alpha) of least mean error over the folds, and the refit on all rows. Returns the estimator."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]. Predict X @ coef_.T + intercept_, shape (n_samples, n_targets)."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
+        """`score`: X, y -> F64. The coefficient of determination R^2 of predict(X) against y, averaged over the targets."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The coefficient of determination R^2 of predict(X) against y, averaged over the targets."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
+    def coef_(self) raises -> List[Float32]:
+        """The coefficients of the refit, shape (n_targets, n_features) (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The intercept of each target of the refit (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def alpha_(self) raises -> Float64:
+        """The penalty strength the cross-validation chose (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def l1_ratio_(self) raises -> Float64:
+        """The l1_ratio the cross-validation chose (shape scalar, F64)."""
+        return self.member.attribute_float(String("l1_ratio_"))
+
+    def n_iter_(self) raises -> Int:
+        """The number of sweeps of the refit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def dual_gap_(self) raises -> Float64:
+        """The duality gap at the end of the refit, divided by the number of rows (shape scalar, F64)."""
+        return self.member.attribute_float(String("dual_gap_"))
+
+    def alphas_(self) raises -> List[Float32]:
+        """The alphas of the path: shape (n_alphas,) for one l1_ratio, else (n_l1_ratio, n_alphas) (shape [l,g], F32)."""
+        return self.member.attribute_f32(String("alphas_"))
+
+    def alphas__shape(self) raises -> List[Int]:
+        """[rank, extents...] of alphas_ as this fit's settings shape it."""
+        return self.member.attribute_shape(String("alphas_"))
+
+    def mse_path_(self) raises -> List[Float32]:
+        """The held-out mean squared error of each alpha and fold: shape (n_alphas, n_folds) for one l1_ratio, else (n_l1_ratio, n_alphas, n_folds) (shape [l,g,f], F32)."""
+        return self.member.attribute_f32(String("mse_path_"))
+
+    def mse_path__shape(self) raises -> List[Int]:
+        """[rank, extents...] of mse_path_ as this fit's settings shape it."""
+        return self.member.attribute_shape(String("mse_path_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MultiTaskLassoCV(MojolearnModel, Movable):
+    """Multi-task lasso with alpha chosen by cross-validation along a warm-started regularization path; the best alpha is refitted on all rows"""
+
+    var member: Member
+
+    def __init__(out self, *, eps: Float64 = 0.001, alphas: Int = 100, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.0001, copy_X: Bool = True, cv: Seed = None, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, random_state: Seed = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Multi-task lasso with alpha chosen by cross-validation along a warm-started regularization path; the best alpha is refitted on all rows (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cv=None, verbose=False, random_state=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "eps", named_float(eps))
+        put(keys, values, "alphas", named_int(alphas))
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "tol", named_float(tol))
+        put(keys, values, "copy_X", named_bool(copy_X))
+        if cv:
+            put(keys, values, "cv", cv.value().named())
+        if verbose:
+            put(keys, values, "verbose", verbose.value().named())
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
+        put(keys, values, "selection", named_text(selection))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("MultiTaskLassoCV"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named MultiTaskLassoCV (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self. As MultiTaskElasticNetCV.fit, with l1_ratio 1."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
+        """`fit`: X, y, sample_weight -> self. As MultiTaskElasticNetCV.fit, with l1_ratio 1."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]. Predict X @ coef_.T + intercept_, shape (n_samples, n_targets)."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
+        """`score`: X, y -> F64. The coefficient of determination R^2 of predict(X) against y, averaged over the targets."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The coefficient of determination R^2 of predict(X) against y, averaged over the targets."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
+    def coef_(self) raises -> List[Float32]:
+        """The coefficients of the refit, shape (n_targets, n_features) (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The intercept of each target of the refit (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def alpha_(self) raises -> Float64:
+        """The penalty strength the cross-validation chose (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def n_iter_(self) raises -> Int:
+        """The number of sweeps of the refit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def dual_gap_(self) raises -> Float64:
+        """The duality gap at the end of the refit, divided by the number of rows (shape scalar, F64)."""
+        return self.member.attribute_float(String("dual_gap_"))
+
+    def alphas_(self) raises -> List[Float32]:
+        """The alphas of the path, shape (n_alphas,) (shape [g], F32)."""
+        return self.member.attribute_f32(String("alphas_"))
+
+    def mse_path_(self) raises -> List[Float32]:
+        """The held-out mean squared error of each alpha and fold, shape (n_alphas, n_folds) (shape [g,f], F32)."""
+        return self.member.attribute_f32(String("mse_path_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
 struct GaussianNB(MojolearnModel, Movable):
     """Gaussian naive Bayes classifier"""
 
@@ -39516,6 +39910,157 @@ struct BatchSource(MojolearnModel, Movable):
         return names^
 
 
+struct OrthogonalMatchingPursuit(MojolearnModel, Movable):
+    """Orthogonal matching pursuit: a linear model with at most n_nonzero_coefs nonzero coefficients (or the fewest that bring the residual's squared norm down to tol), chosen greedily one feature at a time and refitted by least squares after each"""
+
+    var member: Member
+
+    def __init__(out self, *, n_nonzero_coefs: Optional[Int] = None, tol: Optional[Float64] = None, fit_intercept: Bool = True, precompute: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Orthogonal matching pursuit: a linear model with at most n_nonzero_coefs nonzero coefficients (or the fewest that bring the residual's squared norm down to tol), chosen greedily one feature at a time and refitted by least squares after each (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: precompute='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "n_nonzero_coefs", named_opt_int(n_nonzero_coefs))
+        put(keys, values, "tol", named_opt_float(tol))
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        if precompute:
+            put(keys, values, "precompute", precompute.value().named())
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("OrthogonalMatchingPursuit"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named OrthogonalMatchingPursuit (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self. Fit the model: X has shape (n_samples, n_features), y shape (n_samples,) or (n_samples, n_targets). Each target is pursued on its own over the same Gram matrix. Raises ValueError when n_nonzero_coefs is larger than the number of features. Returns the estimator."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]. Predict X @ coef_.T + intercept_: shape (n_samples,) for one target, else (n_samples, n_targets)."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
+        """`score`: X, y -> F64. The coefficient of determination R^2 of predict(X) against y (the mean over targets for several)."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The coefficient of determination R^2 of predict(X) against y (the mean over targets for several)."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
+    def coef_(self) raises -> List[Float32]:
+        """The coefficients, shape (n_features,) for one target, else (n_targets, n_features) (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The intercept, a float for one target, else one per target; 0.0 when fit_intercept is False (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def n_iter_(self) raises -> List[Float64]:
+        """The number of features each target's solution uses: an int for one target, else one per target (shape [t], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
+
+    def n_nonzero_coefs_(self) raises -> Int:
+        """The number of nonzero coefficients the fit allowed; None when tol was given (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_nonzero_coefs_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct OrthogonalMatchingPursuitCV(MojolearnModel, Movable):
+    """Orthogonal matching pursuit with the number of nonzero coefficients chosen by cross-validation: each fold's pursuit path is scored on its held-out rows, and the step with the least mean error is refitted on all rows"""
+
+    var member: Member
+
+    def __init__(out self, *, copy: Bool = True, fit_intercept: Bool = True, max_iter: Optional[Int] = None, cv: Seed = None, n_jobs: Optional[Int] = None, verbose: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Orthogonal matching pursuit with the number of nonzero coefficients chosen by cross-validation: each fold's pursuit path is scored on its held-out rows, and the step with the least mean error is refitted on all rows (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cv=None, verbose=False; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "copy", named_bool(copy))
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        put(keys, values, "max_iter", named_opt_int(max_iter))
+        if cv:
+            put(keys, values, "cv", cv.value().named())
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        if verbose:
+            put(keys, values, "verbose", verbose.value().named())
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("OrthogonalMatchingPursuitCV"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named OrthogonalMatchingPursuitCV (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self. Fit the model: X has shape (n_samples, n_features) with at least two features, y shape (n_samples,). Returns the estimator."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]. Predict X @ coef_ + intercept_."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64. The coefficient of determination R^2 of predict(X) against y."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The coefficient of determination R^2 of predict(X) against y."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
+    def coef_(self) raises -> List[Float32]:
+        """The coefficients of the refit, shape (n_features,) (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The intercept of the refit; 0.0 when fit_intercept is False (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def n_nonzero_coefs_(self) raises -> Int:
+        """The number of nonzero coefficients the cross-validation chose (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_nonzero_coefs_"))
+
+    def n_iter_(self) raises -> Int:
+        """The number of features the refit's solution uses (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
 struct UserObjective(MojolearnModel, Movable):
     """An objective you write yourself, as a captured mojolearn.ops program, for optimize.minimize (a specification)"""
 
@@ -42606,6 +43151,191 @@ struct Halton(MojolearnModel, Movable):
     def num_generated(self) raises -> Int:
         """The number of points drawn or skipped so far (shape scalar, I64)."""
         return self.member.attribute_int(String("num_generated"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct RANSACRegressor(MojolearnModel, Movable):
+    """RANSAC (random sample consensus): least squares fitted to many random subsets of the rows; the subset model with the most rows within residual_threshold (its inliers) is refitted on those inliers, so outlying rows do not move the fit"""
+
+    var member: Member
+
+    def __init__(out self, estimator: Optional[Value] = None, *, min_samples: Optional[Value] = None, residual_threshold: Optional[Float64] = None, max_trials: Optional[Value] = None, max_skips: Optional[Value] = None, stop_n_inliers: Optional[Value] = None, stop_score: Float64 = 1e+308, stop_probability: Float64 = 0.99, loss: String = "absolute_error", random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """RANSAC (random sample consensus): least squares fitted to many random subsets of the rows; the subset model with the most rows within residual_threshold (its inliers) is refitted on those inliers, so outlying rows do not move the fit (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, min_samples=None, max_trials=100, max_skips=1e+308, stop_n_inliers=1e+308, random_state=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if estimator:
+            put(keys, values, "estimator", estimator.value().named())
+        if min_samples:
+            put(keys, values, "min_samples", min_samples.value().named())
+        put(keys, values, "residual_threshold", named_opt_float(residual_threshold))
+        if max_trials:
+            put(keys, values, "max_trials", max_trials.value().named())
+        if max_skips:
+            put(keys, values, "max_skips", max_skips.value().named())
+        if stop_n_inliers:
+            put(keys, values, "stop_n_inliers", stop_n_inliers.value().named())
+        put(keys, values, "stop_score", named_float(stop_score))
+        put(keys, values, "stop_probability", named_float(stop_probability))
+        put(keys, values, "loss", named_text(loss))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("RANSACRegressor"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named RANSACRegressor (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self. Fit the model: every trial's subset is drawn, fitted, and its inliers counted and scored (R^2 on its inliers, with sample_weight when given) together; scikit-learn's trial loop then reads those results in trial order (its skip and stop rules), so the chosen trial is the one its sequential loop chooses; the chosen model's inliers are refitted by least squares. Raises ValueError when min_samples is larger than the number of rows or no trial finds a consensus set. Returns the estimator."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
+        """`fit`: X, y, sample_weight -> self. Fit the model: every trial's subset is drawn, fitted, and its inliers counted and scored (R^2 on its inliers, with sample_weight when given) together; scikit-learn's trial loop then reads those results in trial order (its skip and stop rules), so the chosen trial is the one its sequential loop chooses; the chosen model's inliers are refitted by least squares. Raises ValueError when min_samples is larger than the number of rows or no trial finds a consensus set. Returns the estimator."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]. Predict with the refitted model: X @ coef_.T + intercept_."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
+        """`score`: X, y -> F64. The coefficient of determination R^2 of predict(X) against y."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The coefficient of determination R^2 of predict(X) against y."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
+    def coef_(self) raises -> List[Float32]:
+        """The coefficients of the least-squares refit on the inliers (scikit-learn's estimator_.coef_), shape (n_features,) for one target, else (n_targets, n_features) (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The intercept of the refit (scikit-learn's estimator_.intercept_) (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def inlier_mask_(self) raises -> List[Float64]:
+        """True for each training row that is an inlier of the chosen model (shape [n], BOOL)."""
+        return self.member.attribute_as_f64(String("inlier_mask_"))
+
+    def n_trials_(self) raises -> Int:
+        """The number of trials run before a stop rule ended them (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_trials_"))
+
+    def n_skips_no_inliers_(self) raises -> Int:
+        """The number of trials skipped for fewer inliers than the best so far (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_skips_no_inliers_"))
+
+    def n_skips_invalid_data_(self) raises -> Int:
+        """Always 0: no data-validity callable runs (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_skips_invalid_data_"))
+
+    def n_skips_invalid_model_(self) raises -> Int:
+        """Always 0: no model-validity callable runs (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_skips_invalid_model_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct TheilSenRegressor(MojolearnModel, Movable):
+    """Theil-Sen regression: the least-squares solutions of many small subsets of the rows, combined by their spatial median, a fit robust to a large share of outlying rows"""
+
+    var member: Member
+
+    def __init__(out self, *, fit_intercept: Bool = True, max_subpopulation: Optional[Value] = None, n_subsamples: Optional[Int] = None, max_iter: Int = 300, tol: Float64 = 0.001, random_state: Seed = None, n_jobs: Optional[Int] = None, verbose: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Theil-Sen regression: the least-squares solutions of many small subsets of the rows, combined by their spatial median, a fit robust to a large share of outlying rows (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_subpopulation=10000.0, random_state=None, verbose=False; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        if max_subpopulation:
+            put(keys, values, "max_subpopulation", max_subpopulation.value().named())
+        put(keys, values, "n_subsamples", named_opt_int(n_subsamples))
+        put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "tol", named_float(tol))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        if verbose:
+            put(keys, values, "verbose", verbose.value().named())
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("TheilSenRegressor"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named TheilSenRegressor (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self. Fit the model: every subset of n_subsamples rows (or max_subpopulation random ones) is solved by least squares (the minimum-norm solution when it has fewer rows than unknowns), then the solutions' spatial median is found by the modified Weiszfeld iteration (the median itself for one unknown). Raises ValueError for an n_subsamples outside its range. Returns the estimator."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]. Predict X @ coef_ + intercept_."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64. The coefficient of determination R^2 of predict(X) against y."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The coefficient of determination R^2 of predict(X) against y."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
+    def coef_(self) raises -> List[Float32]:
+        """The coefficients, shape (n_features,) (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """The intercept; 0.0 when fit_intercept is False (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def breakdown_(self) raises -> Float64:
+        """The approximate breakdown point: the share of outlying rows the estimate tolerates (shape scalar, F64)."""
+        return self.member.attribute_float(String("breakdown_"))
+
+    def n_iter_(self) raises -> Int:
+        """The number of spatial-median iterations (scikit-learn's count: the index of the stopping iteration) (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def n_subpopulation_(self) raises -> Int:
+        """The number of subsets solved (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_subpopulation_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -53215,7 +53945,7 @@ struct RidgeCV(MojolearnModel, Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     def cv_results_(self) raises -> List[Float32]:
-        """The leave-one-out errors of each alpha (store_cv_results=True) (shape [a], F32)."""
+        """Each sample's squared leave-one-out error for each alpha, shape (n_samples, n_alphas) (store_cv_results=True with cv=None) (shape [n,a], F32)."""
         return self.member.attribute_f32(String("cv_results_"))
 
     @staticmethod
@@ -53691,6 +54421,429 @@ struct IsotonicRegression(MojolearnModel, Movable):
     def y_thresholds_(self) raises -> List[Float32]:
         """The y values at the knots (shape [k], F32)."""
         return self.member.attribute_f32(String("y_thresholds_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LarsCV(MojolearnModel, Movable):
+    """Cross-validated Least Angle Regression model"""
+
+    var member: Member
+
+    def __init__(out self, *, fit_intercept: Bool = True, verbose: Optional[Value] = None, max_iter: Int = 500, precompute: Optional[Value] = None, cv: Seed = None, max_n_alphas: Int = 1000, n_jobs: Optional[Int] = None, eps: Float64 = 2.220446049250313e-16, copy_X: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Cross-validated Least Angle Regression model (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: verbose=False, precompute='auto', cv=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        if verbose:
+            put(keys, values, "verbose", verbose.value().named())
+        put(keys, values, "max_iter", named_int(max_iter))
+        if precompute:
+            put(keys, values, "precompute", precompute.value().named())
+        if cv:
+            put(keys, values, "cv", cv.value().named())
+        put(keys, values, "max_n_alphas", named_int(max_n_alphas))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        put(keys, values, "eps", named_float(eps))
+        put(keys, values, "copy_X", named_bool(copy_X))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("LarsCV"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named LarsCV (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The coefficients of the refit at alpha_ (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The intercept of the refit (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def n_iter_(self) raises -> Int:
+        """The number of iterations of the refit's path (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def alpha_(self) raises -> Float64:
+        """The estimated regularization parameter alpha (the merged grid's alpha of the least mean squared error) (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def active_(self) raises -> List[Int]:
+        """The active features of the refit's path, in the order it took them (Python's list of int)."""
+        var r = self.member.attribute_result(String("active_"))
+        var n = max(r.count(""), 0)
+        var out = List[Int](capacity=n)
+        for k in range(n):  # small-loop(the container's items)
+            out.append(r.int_at(String(k)))
+        return out^
+
+    def alphas_(self) raises -> List[Float32]:
+        """The alphas along the refit's path (shape [s], F32)."""
+        return self.member.attribute_f32(String("alphas_"))
+
+    def coef_path_(self) raises -> List[Float32]:
+        """The coefficients along the refit's path, one column per entry of `alphas_` (shape [d,s], F32)."""
+        return self.member.attribute_f32(String("coef_path_"))
+
+    def cv_alphas_(self) raises -> List[Float64]:
+        """The alphas of the merged grid the cross-validated error was computed on (shape [g], F64)."""
+        return self.member.attribute_f64(String("cv_alphas_"))
+
+    def mse_path_(self) raises -> List[Float32]:
+        """The mean squared error of the left-out rows of each split at each alpha of `cv_alphas_`, (n_cv_alphas, n_splits) (shape [g,f], F32)."""
+        return self.member.attribute_f32(String("mse_path_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LassoLarsCV(MojolearnModel, Movable):
+    """Cross-validated Lasso, using the LARS algorithm"""
+
+    var member: Member
+
+    def __init__(out self, *, fit_intercept: Bool = True, verbose: Optional[Value] = None, max_iter: Int = 500, precompute: Optional[Value] = None, cv: Seed = None, max_n_alphas: Int = 1000, n_jobs: Optional[Int] = None, eps: Float64 = 2.220446049250313e-16, copy_X: Bool = True, positive: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Cross-validated Lasso, using the LARS algorithm (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: verbose=False, precompute='auto', cv=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        if verbose:
+            put(keys, values, "verbose", verbose.value().named())
+        put(keys, values, "max_iter", named_int(max_iter))
+        if precompute:
+            put(keys, values, "precompute", precompute.value().named())
+        if cv:
+            put(keys, values, "cv", cv.value().named())
+        put(keys, values, "max_n_alphas", named_int(max_n_alphas))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        put(keys, values, "eps", named_float(eps))
+        put(keys, values, "copy_X", named_bool(copy_X))
+        put(keys, values, "positive", named_bool(positive))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("LassoLarsCV"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named LassoLarsCV (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The coefficients of the refit at alpha_ (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The intercept of the refit (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def n_iter_(self) raises -> Int:
+        """The number of iterations of the refit's path (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def alpha_(self) raises -> Float64:
+        """The estimated regularization parameter alpha (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def active_(self) raises -> List[Int]:
+        """The active features of the refit's path, in the order it took them (Python's list of int)."""
+        var r = self.member.attribute_result(String("active_"))
+        var n = max(r.count(""), 0)
+        var out = List[Int](capacity=n)
+        for k in range(n):  # small-loop(the container's items)
+            out.append(r.int_at(String(k)))
+        return out^
+
+    def alphas_(self) raises -> List[Float32]:
+        """The alphas along the refit's path (shape [s], F32)."""
+        return self.member.attribute_f32(String("alphas_"))
+
+    def coef_path_(self) raises -> List[Float32]:
+        """The coefficients along the refit's path (shape [d,s], F32)."""
+        return self.member.attribute_f32(String("coef_path_"))
+
+    def cv_alphas_(self) raises -> List[Float64]:
+        """The alphas of the merged grid the cross-validated error was computed on (shape [g], F64)."""
+        return self.member.attribute_f64(String("cv_alphas_"))
+
+    def mse_path_(self) raises -> List[Float32]:
+        """The mean squared error of the left-out rows of each split at each alpha of `cv_alphas_`, (n_cv_alphas, n_splits) (shape [g,f], F32)."""
+        return self.member.attribute_f32(String("mse_path_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LassoLarsIC(MojolearnModel, Movable):
+    """Lasso model fit with Lars using BIC or AIC for model selection"""
+
+    var member: Member
+
+    def __init__(out self, criterion: String = "aic", *, fit_intercept: Bool = True, verbose: Optional[Value] = None, precompute: Optional[Value] = None, max_iter: Int = 500, eps: Float64 = 2.220446049250313e-16, copy_X: Bool = True, positive: Bool = False, noise_variance: Optional[Float64] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Lasso model fit with Lars using BIC or AIC for model selection (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: verbose=False, precompute='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "criterion", named_text(criterion))
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        if verbose:
+            put(keys, values, "verbose", verbose.value().named())
+        if precompute:
+            put(keys, values, "precompute", precompute.value().named())
+        put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "eps", named_float(eps))
+        put(keys, values, "copy_X", named_bool(copy_X))
+        put(keys, values, "positive", named_bool(positive))
+        put(keys, values, "noise_variance", named_opt_float(noise_variance))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("LassoLarsIC"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named LassoLarsIC (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, copy_X: Optional[Value] = None) raises:
+        """`fit`: X, y -> self. Keywords: `copy_X` (default null): Accepted for scikit-learn compatibility; X is never modified."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if copy_X:
+            fit_keys.append(String("copy_X"))
+            fit_values.append(copy_X.value().named())
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """The coefficients of the step of the least criterion (shape [d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> Float64:
+        """The intercept of that step (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
+
+    def n_iter_(self) raises -> Int:
+        """The number of iterations of the path (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
+    def alpha_(self) raises -> Float64:
+        """The alpha of the step of the least criterion (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def noise_variance_(self) raises -> Float64:
+        """The noise variance the criterion used (shape scalar, F64)."""
+        return self.member.attribute_float(String("noise_variance_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def alphas_(self) raises -> List[Float32]:
+        """The alphas along the path (shape [s], F32)."""
+        return self.member.attribute_f32(String("alphas_"))
+
+    def criterion_(self) raises -> List[Float64]:
+        """The value of the information criterion ('aic' or 'bic') at each step of the path (shape [s], F64)."""
+        return self.member.attribute_f64(String("criterion_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct RidgeClassifierCV(MojolearnModel, Movable):
+    """Ridge classifier with built-in cross-validation"""
+
+    var member: Member
+
+    def __init__(out self, alphas: Optional[Value] = None, *, fit_intercept: Bool = True, scoring: Optional[String] = None, cv: Seed = None, class_weight: Optional[String] = None, store_cv_results: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Ridge classifier with built-in cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: alphas=(0.1, 1.0, 10.0), cv=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if alphas:
+            put(keys, values, "alphas", alphas.value().named())
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        put(keys, values, "scoring", named_opt_text(scoring))
+        if cv:
+            put(keys, values, "cv", cv.value().named())
+        put(keys, values, "class_weight", named_opt_text(class_weight))
+        put(keys, values, "store_cv_results", named_bool(store_cv_results))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("RidgeClassifierCV"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named RidgeClassifierCV (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), List[SchemaValue]())
+
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue]())
+
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`decision_function`: X -> F32[n,t]."""
+        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_text(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[String]:
+        """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
+        return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
+
+    def coef_(self) raises -> List[Float32]:
+        """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
+        return self.member.attribute_f32(String("coef_"))
+
+    def intercept_(self) raises -> List[Float32]:
+        """Intercepts, one per row of `coef_` (shape [t], F32)."""
+        return self.member.attribute_f32(String("intercept_"))
+
+    def alpha_(self) raises -> Float64:
+        """The estimated regularization parameter (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_"))
+
+    def best_score_(self) raises -> Float64:
+        """The score of the estimator with the best alpha (cv=None: the negative mean squared leave-one-out error; otherwise the mean accuracy) (shape scalar, F64)."""
+        return self.member.attribute_float(String("best_score_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """The sorted class labels (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def cv_results_(self) raises -> List[Float32]:
+        """Each sample's squared leave-one-out error for each coded target and alpha, shape (n_samples, n_targets, n_alphas): one target for two classes, one per class for more (store_cv_results=True with cv=None) (shape [n,t,a], F32)."""
+        return self.member.attribute_f32(String("cv_results_"))
+
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:

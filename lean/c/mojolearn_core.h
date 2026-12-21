@@ -1142,7 +1142,10 @@ typedef struct mojolearn_device_array {
 /* lane w550-a17 (no ABI bump: a new family number, every signature unchanged): TEXT_FEATURES 78, scikit-learn's text
  * vectorizers and hashers; MOJOLEARN_FAMILY_COUNT 79. */
 #define MOJOLEARN_FAMILY_TEXT_FEATURES 78
-#define MOJOLEARN_FAMILY_COUNT 79
+/* lane w550-a4: OrthogonalMatchingPursuit(CV), MultiTask*(CV), RANSACRegressor, TheilSenRegressor (78 is lane
+ * w550-a17's text features family) */
+#define MOJOLEARN_FAMILY_LINEAR_EXT 79
+#define MOJOLEARN_FAMILY_COUNT 80
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
 /* A value is (kind, number, integer, text, tuple): INT reads `integer` (an exact int64; `number` when no integers
@@ -2905,6 +2908,6 @@ int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 1137631829626150338LL
+#define MOJOLEARN_SCHEMA_HASH 450320761679305123LL
 
 #endif /* MOJOLEARN_CORE_H */

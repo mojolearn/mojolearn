@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 701
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1137631829626150338LL
+#define MOJOLEARN_FUNCTION_COUNT 711
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 450320761679305123LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -2586,6 +2586,27 @@
  *   output result               data   F64 [...]
  */
 
+#define MOJOLEARN_FN_ISOTONIC_ISOTONIC_REGRESSION "isotonic.isotonic_regression"
+/* isotonic.isotonic_regression: Solve the isotonic regression model (scikit-learn's isotonic_regression), float32: the monotone sequence nearest y in weighted least squares, in y's given order, clipped to [y_min, y_max]. The body of IsotonicRegression(y_min=y_min, y_max=y_max, increasing=increasing).fit_transform(arange(n), y, sample_weight).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    y          F32 [n]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  device               device                 construct default null
+ *   value  y_min                number                 fit_data  default null
+ *   value  y_max                number                 fit_data  default null
+ *   value  increasing           truthy                 fit_data  default true
+ *   output y_                   data   F32 
+ */
+
+#define MOJOLEARN_FN_ISOTONIC_CHECK_INCREASING "isotonic.check_increasing"
+/* isotonic.check_increasing: Determine whether y is monotonically correlated with x (scikit-learn's check_increasing): True when Spearman's rank correlation of (x, y) is >= 0, False otherwise and when x or y is constant (no correlation is defined: scikit-learn's rho is NaN). The sign is exact (the rank products are summed in integers), the body IsotonicRegression(increasing='auto') decides its direction with.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    x          F32 [n]
+ *   array  y                    y          F32 [n]
+ *   value  device               device                 construct default null
+ *   output increasing_bool      data   U8 [...]
+ */
+
 #define MOJOLEARN_FN_LINALG_MATMUL "linalg.matmul"
 /* linalg.matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
  *   devices cpu, gpu, modes identical, fast
@@ -3062,6 +3083,164 @@
  *   value  transpose_b          truthy                 construct default false
  *   value  out                  refuse_unless_default  fit_data  default null
  *   output product              array  F32 [m,n]
+ */
+
+#define MOJOLEARN_FN_LINEAR_MODEL_RIDGE_REGRESSION "linear_model.ridge_regression"
+/* linear_model.ridge_regression: Solve the ridge equation by the normal equations (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None: the closed-form solve runs no iterations), then intercept with return_intercept.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F32 [n] or [n,t]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  device               device                 construct default null
+ *   value  alpha                number                 fit_data  default null
+ *   value  solver               enum                   fit_data  default "auto"
+ *   value  max_iter             number                 fit_data  default null
+ *   value  tol                  number                 fit_data  default 0.0001
+ *   value  verbose              ignored                construct default 0
+ *   value  positive             truthy                 fit_data  default false
+ *   value  random_state         number                 fit_data  default null
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   value  return_intercept     truthy                 fit_data  default false
+ *   value  check_input          ignored                construct default true
+ *   output coef                 data   F32 
+ *   output n_iter               data   I64 
+ *   output intercept            data   F64 
+ */
+
+#define MOJOLEARN_FN_LINEAR_MODEL_LARS_PATH "linear_model.lars_path"
+/* linear_model.lars_path: Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F32 [n]
+ *   value  device               device                 construct default null
+ *   value  Xy                   refuse_unless_default  construct default null
+ *   value  Gram                 union                  construct default null
+ *   value  max_iter             number                 fit_data  default 500
+ *   value  alpha_min            number                 fit_data  default 0.0
+ *   value  method               enum                   fit_data  default "lar"
+ *   value  copy_X               ignored                construct default true
+ *   value  eps                  ignored                construct default 2.220446049250313e-16
+ *   value  copy_Gram            ignored                construct default true
+ *   value  verbose              ignored                construct default 0
+ *   value  return_path          truthy                 fit_data  default true
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   value  positive             truthy                 fit_data  default false
+ *   output alphas               data   F32 
+ *   output active               data   I64 
+ *   output coefs                data   F32 
+ *   output n_iter               data   I64 
+ */
+
+#define MOJOLEARN_FN_LINEAR_MODEL_LARS_PATH_GRAM "linear_model.lars_path_gram"
+/* linear_model.lars_path_gram: The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Xy                   data       F32 [d]
+ *   array  Gram                 data       F32 [d,d]
+ *   value  device               device                 construct default null
+ *   value  n_samples            number                 fit_data  default null
+ *   value  max_iter             number                 fit_data  default 500
+ *   value  alpha_min            number                 fit_data  default 0.0
+ *   value  method               enum                   fit_data  default "lar"
+ *   value  copy_X               ignored                construct default true
+ *   value  eps                  ignored                construct default 2.220446049250313e-16
+ *   value  copy_Gram            ignored                construct default true
+ *   value  verbose              ignored                construct default 0
+ *   value  return_path          truthy                 fit_data  default true
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   value  positive             truthy                 fit_data  default false
+ *   output alphas               data   F32 
+ *   output active               data   I64 
+ *   output coefs                data   F32 
+ *   output n_iter               data   I64 
+ */
+
+#define MOJOLEARN_FN_LINEAR_MODEL_LASSO_PATH "linear_model.lasso_path"
+/* linear_model.lasso_path: Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F32 [n]
+ *   array  coef_init            parameter  F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   value  eps                  number                 fit_data  default 0.001
+ *   value  n_alphas             union                  fit_data  default "deprecated"
+ *   value  alphas               union                  fit_data  default "warn"
+ *   value  precompute           union                  construct default "auto"
+ *   value  Xy                   refuse_unless_default  construct default null
+ *   value  copy_X               ignored                construct default true
+ *   value  verbose              ignored                construct default false
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   value  positive             truthy                 fit_data  default false
+ *   value  tol                  number                 fit_data  default 0.0001
+ *   value  max_iter             number                 fit_data  default 1000
+ *   value  random_state         ignored                construct default null
+ *   value  selection            refuse_unless_default  construct default "cyclic"
+ *   output alphas               data   F32 
+ *   output coefs                data   F32 
+ *   output dual_gaps            data   F64 
+ *   output n_iters              data   I64 
+ */
+
+#define MOJOLEARN_FN_LINEAR_MODEL_ENET_PATH "linear_model.enet_path"
+/* linear_model.enet_path: Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F32 [n]
+ *   array  coef_init            parameter  F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   value  l1_ratio             number                 fit_data  default 0.5
+ *   value  eps                  number                 fit_data  default 0.001
+ *   value  n_alphas             union                  fit_data  default "deprecated"
+ *   value  alphas               union                  fit_data  default "warn"
+ *   value  precompute           union                  construct default "auto"
+ *   value  Xy                   refuse_unless_default  construct default null
+ *   value  copy_X               ignored                construct default true
+ *   value  verbose              ignored                construct default false
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   value  positive             truthy                 fit_data  default false
+ *   value  check_input          ignored                construct default true
+ *   value  tol                  number                 fit_data  default 0.0001
+ *   value  max_iter             number                 fit_data  default 1000
+ *   value  random_state         ignored                construct default null
+ *   value  selection            refuse_unless_default  construct default "cyclic"
+ *   output alphas               data   F32 
+ *   output coefs                data   F32 
+ *   output dual_gaps            data   F64 
+ *   output n_iters              data   I64 
+ */
+
+#define MOJOLEARN_FN_LINEAR_MODEL_ORTHOGONAL_MP "linear_model.orthogonal_mp"
+/* linear_model.orthogonal_mp: Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,f]
+ *   array  y                    data       F32 [...]
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   value  n_nonzero_coefs      number                 fit_data  default null
+ *   value  tol                  number                 fit_data  default null
+ *   value  precompute           ignored                construct default false
+ *   value  copy_X               ignored                construct default true
+ *   value  return_path          truthy                 fit_data  default false
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   output coef                 data   F32 [...]
+ *   output n_iter               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_LINEAR_MODEL_ORTHOGONAL_MP_GRAM "linear_model.orthogonal_mp_gram"
+/* linear_model.orthogonal_mp_gram: Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Gram                 x          F32 [k,k2]
+ *   array  Xy                   data       F32 [...]
+ *   array  norms_squared        data       F32 [t] (optional)
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   value  n_nonzero_coefs      number                 fit_data  default null
+ *   value  tol                  number                 fit_data  default null
+ *   value  copy_Gram            ignored                construct default true
+ *   value  copy_Xy              ignored                construct default true
+ *   value  return_path          truthy                 fit_data  default false
+ *   value  return_n_iter        truthy                 fit_data  default false
+ *   output coef                 data   F32 [...]
+ *   output n_iter               data   I64 [...]
  */
 
 #define MOJOLEARN_FN_LANGUAGEMODELTRAINER_PARAMETER_REGISTRY "LanguageModelTrainer.parameter_registry"
@@ -9275,6 +9454,18 @@
  *   array  times                times      F64 [t] or [t,tc]
  *   value  device               device                 construct default null
  *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_SVM_L1_MIN_C "svm.l1_min_c"
+/* svm.l1_min_c: Return the lowest bound for C (scikit-learn's l1_min_c): for C in (l1_min_c, infinity) an L1-penalized classifier (LinearSVC with penalty='l1', LogisticRegression with penalty='l1') is guaranteed not to be empty. With Y scikit-learn's LabelBinarizer(neg_label=-1) coding of y, den = max |Y'X| (and max |Y' * intercept_scaling| with fit_intercept); the bound is 0.5 / den for loss='squared_hinge' and 2 / den for loss='log'.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F64 [n]
+ *   value  device               device                 construct default null
+ *   value  loss                 enum                   fit_data  default "squared_hinge"
+ *   value  fit_intercept        truthy                 fit_data  default true
+ *   value  intercept_scaling    number                 fit_data  default 1.0
+ *   output l1_min_c             data   F64 
  */
 
 #define MOJOLEARN_FN_KPSS_TEST "kpss_test"

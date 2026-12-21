@@ -16048,6 +16048,120 @@ pub mod integrate {
 
 }
 
+/// The public module `isotonic`.
+pub mod isotonic {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// Solve the isotonic regression model (scikit-learn's isotonic_regression), float32: the monotone sequence nearest y in weighted least squares, in y's given order, clipped to [y_min, y_max]. The body of IsotonicRegression(y_min=y_min, y_max=y_max, increasing=increasing).fit_transform(arange(n), y, sample_weight).
+    ///
+    /// Its outputs: `y_` (data). Optional arguments through [`IsotonicRegression`].
+    pub fn isotonic_regression<'a>(y: impl Into<ArrayRef<'a>>) -> IsotonicRegression<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"y", y.into());
+        IsotonicRegression { call }
+    }
+
+    /// The call of [`isotonic_regression`]: its optional arguments, then [`IsotonicRegression::call`].
+    #[must_use]
+    pub struct IsotonicRegression<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> IsotonicRegression<'a> {
+        /// the array `sample_weight` (F32).
+        pub fn sample_weight(mut self, sample_weight: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"sample_weight", sample_weight.into());
+            self
+        }
+
+        /// Lower bound on the lowest predicted value; None: no bound (default `None`).
+        pub fn y_min(mut self, y_min: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"y_min", match y_min { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// Upper bound on the highest predicted value; None: no bound (default `None`).
+        pub fn y_max(mut self, y_max: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"y_max", match y_max { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// Whether the fitted values increase (True) or decrease (False) along y's order (default `True`).
+        pub fn increasing(mut self, increasing: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"increasing", Value::Bool(increasing));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ISOTONIC_REGRESSION)
+        }
+    }
+
+    static F_ISOTONIC_REGRESSION: FunctionCell = FunctionCell::new(c"isotonic.isotonic_regression");
+
+    /// Determine whether y is monotonically correlated with x (scikit-learn's check_increasing): True when Spearman's rank correlation of (x, y) is >= 0, False otherwise and when x or y is constant (no correlation is defined: scikit-learn's rho is NaN). The sign is exact (the rank products are summed in integers), the body IsotonicRegression(increasing='auto') decides its direction with.
+    ///
+    /// Its outputs: `increasing_bool` (data). Optional arguments through [`CheckIncreasing`].
+    pub fn check_increasing<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> CheckIncreasing<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"y", y.into());
+        CheckIncreasing { call }
+    }
+
+    /// The call of [`check_increasing`]: its optional arguments, then [`CheckIncreasing::call`].
+    #[must_use]
+    pub struct CheckIncreasing<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CheckIncreasing<'a> {
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHECK_INCREASING)
+        }
+    }
+
+    static F_CHECK_INCREASING: FunctionCell = FunctionCell::new(c"isotonic.check_increasing");
+
+}
+
 /// The public module `linalg`.
 pub mod linalg {
     #[allow(unused_imports)]
@@ -18282,6 +18396,824 @@ pub mod linalg_fast {
     }
 
     static F_MATMUL_BF16: FunctionCell = FunctionCell::new(c"linalg_fast.matmul_bf16");
+
+}
+
+/// The public module `linear_model`.
+pub mod linear_model {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// Solve the ridge equation by the normal equations (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None: the closed-form solve runs no iterations), then intercept with return_intercept.
+    ///
+    /// Its outputs: `coef` (data), `n_iter` (data), `intercept` (data). Optional arguments through [`RidgeRegression`].
+    pub fn ridge_regression<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, alpha: f64) -> RidgeRegression<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        call.value(c"alpha", Value::Float(alpha));
+        RidgeRegression { call }
+    }
+
+    /// The call of [`ridge_regression`]: its optional arguments, then [`RidgeRegression::call`].
+    #[must_use]
+    pub struct RidgeRegression<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RidgeRegression<'a> {
+        /// the array `sample_weight` (F32).
+        pub fn sample_weight(mut self, sample_weight: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"sample_weight", sample_weight.into());
+            self
+        }
+
+        /// 'auto' (the closed-form solve Ridge has). Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words (default `'auto'`).
+        pub fn solver(mut self, solver: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"solver", Value::Text(solver.to_owned()));
+            self
+        }
+
+        /// Read by scikit-learn's iterative solvers; the closed-form solve runs no iterations (passed to Ridge, which accepts it) (default `None`).
+        pub fn max_iter(mut self, max_iter: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"max_iter", match max_iter { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Read by scikit-learn's iterative solvers; the closed-form solve is exact (default `0.0001`).
+        pub fn tol(mut self, tol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"tol", Value::Float(tol));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; nothing is printed (default `0`).
+        pub fn verbose(mut self, verbose: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", Value::Int(verbose));
+            self
+        }
+
+        /// Passed to Ridge, which refuses True (scikit-learn's 'lbfgs' solver) in its words (default `False`).
+        pub fn positive(mut self, positive: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"positive", Value::Bool(positive));
+            self
+        }
+
+        /// Read by scikit-learn's 'sag' and 'saga'; the closed-form solve draws no random numbers. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"random_state", random_state.into());
+            self
+        }
+
+        /// Also return n_iter (None: no iterations) (default `False`).
+        pub fn return_n_iter(mut self, return_n_iter: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_n_iter", Value::Bool(return_n_iter));
+            self
+        }
+
+        /// Fit and return the intercept (scikit-learn: solver 'sag' or 'auto' only) (default `False`).
+        pub fn return_intercept(mut self, return_intercept: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_intercept", Value::Bool(return_intercept));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; the inputs are always checked (default `True`).
+        pub fn check_input(mut self, check_input: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_input", Value::Bool(check_input));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RIDGE_REGRESSION)
+        }
+    }
+
+    static F_RIDGE_REGRESSION: FunctionCell = FunctionCell::new(c"linear_model.ridge_regression");
+
+    /// Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
+    ///
+    /// Its outputs: `alphas` (data), `active` (data), `coefs` (data), `n_iter` (data). Optional arguments through [`LarsPath`].
+    pub fn lars_path<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> LarsPath<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        LarsPath { call }
+    }
+
+    /// The call of [`lars_path`]: its optional arguments, then [`LarsPath::call`].
+    #[must_use]
+    pub struct LarsPath<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LarsPath<'a> {
+        /// None only: X'y is formed from X and y (lars_path_gram takes a given X'y) (default `None`).
+        pub fn xy(mut self, xy: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"Xy", xy.into());
+            self
+        }
+
+        /// None or 'auto': the Gram is formed from X (default `None`).
+        pub fn gram(mut self, gram: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"Gram", match gram { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Maximum number of iterations (default `500`).
+        pub fn max_iter(mut self, max_iter: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"max_iter", Value::Int(max_iter));
+            self
+        }
+
+        /// Minimum correlation along the path (the Lasso's alpha); the last step is interpolated to it (default `0.0`).
+        pub fn alpha_min(mut self, alpha_min: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"alpha_min", Value::Float(alpha_min));
+            self
+        }
+
+        /// 'lar' (Least Angle Regression) or 'lasso' (default `'lar'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; X is never modified (default `True`).
+        pub fn copy_x(mut self, copy_x: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy_X", Value::Bool(copy_x));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (as Lars') (default `2.220446049250313e-16`).
+        pub fn eps(mut self, eps: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"eps", Value::Float(eps));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; nothing given is modified (default `True`).
+        pub fn copy_gram(mut self, copy_gram: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy_Gram", Value::Bool(copy_gram));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; nothing is printed (default `0`).
+        pub fn verbose(mut self, verbose: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", Value::Int(verbose));
+            self
+        }
+
+        /// Return the whole path; False: only its last point (default `True`).
+        pub fn return_path(mut self, return_path: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_path", Value::Bool(return_path));
+            self
+        }
+
+        /// Also return the number of iterations (default `False`).
+        pub fn return_n_iter(mut self, return_n_iter: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_n_iter", Value::Bool(return_n_iter));
+            self
+        }
+
+        /// Restrict the coefficients to be >= 0 (default `False`).
+        pub fn positive(mut self, positive: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"positive", Value::Bool(positive));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LARS_PATH)
+        }
+    }
+
+    static F_LARS_PATH: FunctionCell = FunctionCell::new(c"linear_model.lars_path");
+
+    /// The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter.
+    ///
+    /// Its outputs: `alphas` (data), `active` (data), `coefs` (data), `n_iter` (data). Optional arguments through [`LarsPathGram`].
+    pub fn lars_path_gram<'a>(xy: impl Into<ArrayRef<'a>>, gram: impl Into<ArrayRef<'a>>, n_samples: i64) -> LarsPathGram<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"Xy", xy.into());
+        call.array(c"Gram", gram.into());
+        call.value(c"n_samples", Value::Int(n_samples));
+        LarsPathGram { call }
+    }
+
+    /// The call of [`lars_path_gram`]: its optional arguments, then [`LarsPathGram::call`].
+    #[must_use]
+    pub struct LarsPathGram<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LarsPathGram<'a> {
+        /// Maximum number of iterations (default `500`).
+        pub fn max_iter(mut self, max_iter: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"max_iter", Value::Int(max_iter));
+            self
+        }
+
+        /// Minimum correlation along the path (default `0.0`).
+        pub fn alpha_min(mut self, alpha_min: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"alpha_min", Value::Float(alpha_min));
+            self
+        }
+
+        /// 'lar' or 'lasso' (default `'lar'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; unused (there is no X) (default `True`).
+        pub fn copy_x(mut self, copy_x: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy_X", Value::Bool(copy_x));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (default `2.220446049250313e-16`).
+        pub fn eps(mut self, eps: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"eps", Value::Float(eps));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; the Gram is never modified (default `True`).
+        pub fn copy_gram(mut self, copy_gram: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy_Gram", Value::Bool(copy_gram));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; nothing is printed (default `0`).
+        pub fn verbose(mut self, verbose: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", Value::Int(verbose));
+            self
+        }
+
+        /// Return the whole path; False: only its last point (default `True`).
+        pub fn return_path(mut self, return_path: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_path", Value::Bool(return_path));
+            self
+        }
+
+        /// Also return the number of iterations (default `False`).
+        pub fn return_n_iter(mut self, return_n_iter: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_n_iter", Value::Bool(return_n_iter));
+            self
+        }
+
+        /// Restrict the coefficients to be >= 0 (default `False`).
+        pub fn positive(mut self, positive: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"positive", Value::Bool(positive));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LARS_PATH_GRAM)
+        }
+    }
+
+    static F_LARS_PATH_GRAM: FunctionCell = FunctionCell::new(c"linear_model.lars_path_gram");
+
+    /// Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
+    ///
+    /// Its outputs: `alphas` (data), `coefs` (data), `dual_gaps` (data), `n_iters` (data). Optional arguments through [`LassoPath`].
+    pub fn lasso_path<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> LassoPath<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        LassoPath { call }
+    }
+
+    /// The call of [`lasso_path`]: its optional arguments, then [`LassoPath::call`].
+    #[must_use]
+    pub struct LassoPath<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LassoPath<'a> {
+        /// Length of the path: alpha_min / alpha_max = eps (default `0.001`).
+        pub fn eps(mut self, eps: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"eps", Value::Float(eps));
+            self
+        }
+
+        /// Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice (default `'deprecated'`).
+        pub fn n_alphas(mut self, n_alphas: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_alphas", n_alphas.into());
+            self
+        }
+
+        /// The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending) (default `'warn'`).
+        pub fn alphas(mut self, alphas: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"alphas", alphas.into());
+            self
+        }
+
+        /// 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer) (default `'auto'`).
+        pub fn precompute(mut self, precompute: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"precompute", precompute.into());
+            self
+        }
+
+        /// None only: X'y is formed from X and y (default `None`).
+        pub fn xy(mut self, xy: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"Xy", xy.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; X is never modified (default `True`).
+        pub fn copy_x(mut self, copy_x: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy_X", Value::Bool(copy_x));
+            self
+        }
+
+        /// the array `coef_init` (F32).
+        pub fn coef_init(mut self, coef_init: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"coef_init", coef_init.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; nothing is printed (default `False`).
+        pub fn verbose(mut self, verbose: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", verbose.into());
+            self
+        }
+
+        /// Also return the number of iterations of each alpha (default `False`).
+        pub fn return_n_iter(mut self, return_n_iter: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_n_iter", Value::Bool(return_n_iter));
+            self
+        }
+
+        /// Restrict the coefficients to be >= 0 (default `False`).
+        pub fn positive(mut self, positive: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"positive", Value::Bool(positive));
+            self
+        }
+
+        /// The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params) (default `0.0001`).
+        pub fn tol(mut self, tol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"tol", Value::Float(tol));
+            self
+        }
+
+        /// The most sweeps of each optimization (scikit-learn's **params) (default `1000`).
+        pub fn max_iter(mut self, max_iter: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"max_iter", Value::Int(max_iter));
+            self
+        }
+
+        /// Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"random_state", random_state.into());
+            self
+        }
+
+        /// 'cyclic' (scikit-learn's **params); 'random' is refused (default `'cyclic'`).
+        pub fn selection(mut self, selection: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"selection", Value::Text(selection.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LASSO_PATH)
+        }
+    }
+
+    static F_LASSO_PATH: FunctionCell = FunctionCell::new(c"linear_model.lasso_path");
+
+    /// Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
+    ///
+    /// Its outputs: `alphas` (data), `coefs` (data), `dual_gaps` (data), `n_iters` (data). Optional arguments through [`EnetPath`].
+    pub fn enet_path<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> EnetPath<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        EnetPath { call }
+    }
+
+    /// The call of [`enet_path`]: its optional arguments, then [`EnetPath::call`].
+    #[must_use]
+    pub struct EnetPath<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> EnetPath<'a> {
+        /// The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso) (default `0.5`).
+        pub fn l1_ratio(mut self, l1_ratio: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"l1_ratio", Value::Float(l1_ratio));
+            self
+        }
+
+        /// Length of the path: alpha_min / alpha_max = eps (default `0.001`).
+        pub fn eps(mut self, eps: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"eps", Value::Float(eps));
+            self
+        }
+
+        /// Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice (default `'deprecated'`).
+        pub fn n_alphas(mut self, n_alphas: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_alphas", n_alphas.into());
+            self
+        }
+
+        /// The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending) (default `'warn'`).
+        pub fn alphas(mut self, alphas: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"alphas", alphas.into());
+            self
+        }
+
+        /// 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer) (default `'auto'`).
+        pub fn precompute(mut self, precompute: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"precompute", precompute.into());
+            self
+        }
+
+        /// None only: X'y is formed from X and y (default `None`).
+        pub fn xy(mut self, xy: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"Xy", xy.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; X is never modified (default `True`).
+        pub fn copy_x(mut self, copy_x: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy_X", Value::Bool(copy_x));
+            self
+        }
+
+        /// the array `coef_init` (F32).
+        pub fn coef_init(mut self, coef_init: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"coef_init", coef_init.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; nothing is printed (default `False`).
+        pub fn verbose(mut self, verbose: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", verbose.into());
+            self
+        }
+
+        /// Also return the number of iterations of each alpha (default `False`).
+        pub fn return_n_iter(mut self, return_n_iter: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_n_iter", Value::Bool(return_n_iter));
+            self
+        }
+
+        /// Restrict the coefficients to be >= 0 (default `False`).
+        pub fn positive(mut self, positive: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"positive", Value::Bool(positive));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; the inputs are always checked (default `True`).
+        pub fn check_input(mut self, check_input: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_input", Value::Bool(check_input));
+            self
+        }
+
+        /// The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params) (default `0.0001`).
+        pub fn tol(mut self, tol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"tol", Value::Float(tol));
+            self
+        }
+
+        /// The most sweeps of each optimization (scikit-learn's **params) (default `1000`).
+        pub fn max_iter(mut self, max_iter: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"max_iter", Value::Int(max_iter));
+            self
+        }
+
+        /// Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"random_state", random_state.into());
+            self
+        }
+
+        /// 'cyclic' (scikit-learn's **params); 'random' is refused (default `'cyclic'`).
+        pub fn selection(mut self, selection: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"selection", Value::Text(selection.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ENET_PATH)
+        }
+    }
+
+    static F_ENET_PATH: FunctionCell = FunctionCell::new(c"linear_model.enet_path");
+
+    /// Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+    ///
+    /// Its outputs: `coef` (data), `n_iter` (data). Optional arguments through [`OrthogonalMp`].
+    pub fn orthogonal_mp<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> OrthogonalMp<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        OrthogonalMp { call }
+    }
+
+    /// The call of [`orthogonal_mp`]: its optional arguments, then [`OrthogonalMp::call`].
+    #[must_use]
+    pub struct OrthogonalMp<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> OrthogonalMp<'a> {
+        /// The most nonzero coefficients per target; None (with tol None) is 10% of the features, at least one. Not read when tol is given (default `None`).
+        pub fn n_nonzero_coefs(mut self, n_nonzero_coefs: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_nonzero_coefs", match n_nonzero_coefs { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// The largest squared norm of the residual; when given, features are added until it is reached (at most every feature) (default `None`).
+        pub fn tol(mut self, tol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"tol", match tol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility: the pursuit always works on the Gram matrix X'X (precompute=True), which gives the same solution (default `False`).
+        pub fn precompute(mut self, precompute: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"precompute", precompute.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility: X is never modified (default `True`).
+        pub fn copy_x(mut self, copy_x: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy_X", Value::Bool(copy_x));
+            self
+        }
+
+        /// Return every step's coefficients on a last axis (as many steps as the shortest target's pursuit took) (default `False`).
+        pub fn return_path(mut self, return_path: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_path", Value::Bool(return_path));
+            self
+        }
+
+        /// Also return the number of features each target's solution uses (default `False`).
+        pub fn return_n_iter(mut self, return_n_iter: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_n_iter", Value::Bool(return_n_iter));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ORTHOGONAL_MP)
+        }
+    }
+
+    static F_ORTHOGONAL_MP: FunctionCell = FunctionCell::new(c"linear_model.orthogonal_mp");
+
+    /// Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+    ///
+    /// Its outputs: `coef` (data), `n_iter` (data). Optional arguments through [`OrthogonalMpGram`].
+    pub fn orthogonal_mp_gram<'a>(gram: impl Into<ArrayRef<'a>>, xy: impl Into<ArrayRef<'a>>) -> OrthogonalMpGram<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"Gram", gram.into());
+        call.array(c"Xy", xy.into());
+        OrthogonalMpGram { call }
+    }
+
+    /// The call of [`orthogonal_mp_gram`]: its optional arguments, then [`OrthogonalMpGram::call`].
+    #[must_use]
+    pub struct OrthogonalMpGram<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> OrthogonalMpGram<'a> {
+        /// The most nonzero coefficients per target; None (with tol None) is 10% of the features, at least one. Not read when tol is given (default `None`).
+        pub fn n_nonzero_coefs(mut self, n_nonzero_coefs: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_nonzero_coefs", match n_nonzero_coefs { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// The largest squared norm of the residual (tracked from norms_squared, which it then needs) (default `None`).
+        pub fn tol(mut self, tol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"tol", match tol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// the array `norms_squared` (F32).
+        pub fn norms_squared(mut self, norms_squared: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"norms_squared", norms_squared.into());
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility: Gram is never modified (default `True`).
+        pub fn copy_gram(mut self, copy_gram: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy_Gram", Value::Bool(copy_gram));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility: Xy is never modified (default `True`).
+        pub fn copy_xy(mut self, copy_xy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy_Xy", Value::Bool(copy_xy));
+            self
+        }
+
+        /// Return every step's coefficients on a last axis (as many steps as the shortest target's pursuit took) (default `False`).
+        pub fn return_path(mut self, return_path: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_path", Value::Bool(return_path));
+            self
+        }
+
+        /// Also return the number of features each target's solution uses (default `False`).
+        pub fn return_n_iter(mut self, return_n_iter: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_n_iter", Value::Bool(return_n_iter));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ORTHOGONAL_MP_GRAM)
+        }
+    }
+
+    static F_ORTHOGONAL_MP_GRAM: FunctionCell = FunctionCell::new(c"linear_model.orthogonal_mp_gram");
 
 }
 
@@ -44003,6 +44935,76 @@ pub mod stats {
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.t.logpdf");
 
     }
+
+}
+
+/// The public module `svm`.
+pub mod svm {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// Return the lowest bound for C (scikit-learn's l1_min_c): for C in (l1_min_c, infinity) an L1-penalized classifier (LinearSVC with penalty='l1', LogisticRegression with penalty='l1') is guaranteed not to be empty. With Y scikit-learn's LabelBinarizer(neg_label=-1) coding of y, den = max |Y'X| (and max |Y' * intercept_scaling| with fit_intercept); the bound is 0.5 / den for loss='squared_hinge' and 2 / den for loss='log'.
+    ///
+    /// Its outputs: `l1_min_c` (data). Optional arguments through [`L1MinC`].
+    pub fn l1_min_c<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> L1MinC<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        L1MinC { call }
+    }
+
+    /// The call of [`l1_min_c`]: its optional arguments, then [`L1MinC::call`].
+    #[must_use]
+    pub struct L1MinC<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> L1MinC<'a> {
+        /// 'squared_hinge' (LinearSVC) or 'log' (LogisticRegression) (default `'squared_hinge'`).
+        pub fn loss(mut self, loss: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"loss", Value::Text(loss.to_owned()));
+            self
+        }
+
+        /// Whether the model fits an intercept (the intercept column of intercept_scaling enters the bound) (default `True`).
+        pub fn fit_intercept(mut self, fit_intercept: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"fit_intercept", Value::Bool(fit_intercept));
+            self
+        }
+
+        /// The value of the intercept column, > 0 (default `1.0`).
+        pub fn intercept_scaling(mut self, intercept_scaling: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"intercept_scaling", Value::Float(intercept_scaling));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_L1_MIN_C)
+        }
+    }
+
+    static F_L1_MIN_C: FunctionCell = FunctionCell::new(c"svm.l1_min_c");
 
 }
 

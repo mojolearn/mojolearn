@@ -78,7 +78,7 @@
        {"method": "fit",
         "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0, 1, 1, 0]},
                    {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
-        "refusal": "ValueError: You are using LassoLarsIC in the case where the number of samples is smaller than the number of features. In this setting, getting a good estimate for the variance of the noise is not possible. Provide an estimate of the noise variance in the constructor."}
+        "refusal": {"contains": "ValueError: You are using LassoLarsIC in the case where the number of samples is smaller than the number of features. In this setting, getting a good estimate for the variance of the noise is not possible. Provide an estimate of the noise variance in the constructor."}}
      ]},
     {"name": "w550_a3_ridge_clf_cv_separated",
      "fixture": "worked by hand: X = [[0], [1], [2], [3], [10], [11], [12], [13]], y = [0, 0, 0, 0, 1, 1, 1, 1]; with fit_intercept the coded targets' decision is w (x - 6.5), w > 0 for every alpha of the grid, so predict(X) = y and the accuracy is 1. The leave-one-out (audit w550-a4a): xc = x - 6.5, Sxx = 210, X'Y = 40, w = 40 / (210 + alpha), h_i = 1/8 + xc_i^2 / (210 + alpha); the mean squared leave-one-out errors are 0.0823 (alpha 0.1), 0.0818 (1) and 0.0804 (10), so alpha_ = 10, w = 40 / 220 = 0.1818182 and decision_function(X) = w x - 6.5 w = 0.1818182 x - 1.1818182",

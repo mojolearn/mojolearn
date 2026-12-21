@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 1137631829626150338,
+ "schema_hash": 450320761679305123,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -14235,6 +14235,28 @@
    ]
   },
   {
+   "path": "isotonic.isotonic_regression",
+   "arrays": [
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "sample_weight",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "y_",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "linalg.matmul",
    "arrays": [
     {
@@ -15207,6 +15229,288 @@
      "kind": "array",
      "dtype": "F32",
      "rank": 2,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linear_model.ridge_regression",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "sample_weight",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "coef",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "intercept",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linear_model.lars_path",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "alphas",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "active",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "coefs",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linear_model.lars_path_gram",
+   "arrays": [
+    {
+     "name": "Xy",
+     "optional": false
+    },
+    {
+     "name": "Gram",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "alphas",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "active",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "coefs",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linear_model.lasso_path",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "coef_init",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "alphas",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "coefs",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dual_gaps",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iters",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linear_model.enet_path",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "coef_init",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "alphas",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "coefs",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dual_gaps",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iters",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linear_model.orthogonal_mp",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "coef",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linear_model.orthogonal_mp_gram",
+   "arrays": [
+    {
+     "name": "Gram",
+     "optional": false
+    },
+    {
+     "name": "Xy",
+     "optional": false
+    },
+    {
+     "name": "norms_squared",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "coef",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n_iter",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
      "sparse": false
     }
    ]
@@ -26881,6 +27185,28 @@
     {
      "name": "score",
      "kind": "scalar",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "svm.l1_min_c",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "l1_min_c",
+     "kind": "data",
      "dtype": "F64",
      "rank": 1,
      "sparse": false

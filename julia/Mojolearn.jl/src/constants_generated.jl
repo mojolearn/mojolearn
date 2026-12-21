@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 1137631829626150338
+const SCHEMA_HASH = 450320761679305123
 const _ABI_VERSION = 15
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072,)
@@ -279,6 +279,13 @@ import ..Mojolearn
 end # module Integrate
 export Integrate
 
+"""The public module `Isotonic` of the Mojolearn core (Python's `mojolearn.isotonic`): its functions and constants."""
+module Isotonic
+import ..Mojolearn
+
+end # module Isotonic
+export Isotonic
+
 """The public module `Linalg` of the Mojolearn core (Python's `mojolearn.linalg`): its functions and constants."""
 module Linalg
 import ..Mojolearn
@@ -313,6 +320,13 @@ import ..Mojolearn
 
 end # module LinalgFast
 export LinalgFast
+
+"""The public module `LinearModel` of the Mojolearn core (Python's `mojolearn.linear_model`): its functions and constants."""
+module LinearModel
+import ..Mojolearn
+
+end # module LinearModel
+export LinearModel
 
 """The public module `LmCorpus` of the Mojolearn core (Python's `mojolearn.lm_corpus`): its functions and constants."""
 module LmCorpus
@@ -616,6 +630,13 @@ import ..Mojolearn
 
 end # module StatsT
 export StatsT
+
+"""The public module `Svm` of the Mojolearn core (Python's `mojolearn.svm`): its functions and constants."""
+module Svm
+import ..Mojolearn
+
+end # module Svm
+export Svm
 
 """The public module `UtilsGraph` of the Mojolearn core (Python's `mojolearn.utils.graph`): its functions and constants."""
 module UtilsGraph

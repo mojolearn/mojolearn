@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 454
+#define MOJOLEARN_ESTIMATOR_COUNT 466
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1137631829626150338LL
+#define MOJOLEARN_SCHEMA_HASH 450320761679305123LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -6377,6 +6377,139 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
+#define MOJOLEARN_EST_MULTITASKELASTICNET "MultiTaskElasticNet"
+#define MOJOLEARN_EST_MULTITASKELASTICNET_FAMILY MOJOLEARN_FAMILY_LINEAR_EXT
+#define MOJOLEARN_EST_MULTITASKELASTICNET_KIND 2
+#define MOJOLEARN_EST_MULTITASKELASTICNET_PARAMS 11
+#define MOJOLEARN_EST_MULTITASKELASTICNET_DEVICES 3
+#define MOJOLEARN_EST_MULTITASKELASTICNET_MODES 3
+/* MultiTaskElasticNet parameters:
+ *   alpha                      number                 fit       default 1.0
+ *   l1_ratio                   number                 fit       default 0.5
+ *   fit_intercept              truthy                 fit       default true
+ *   copy_X                     ignored                fit       default true
+ *   max_iter                   number                 fit       default 1000
+ *   tol                        number                 fit       default 0.0001
+ *   warm_start                 refuse_unless_default  fit       default false
+ *   random_state               ignored                fit       default null
+ *   selection                  enum                   fit       default "cyclic"
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * MultiTaskElasticNet methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
+ * MultiTaskElasticNet attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   dual_gap_              MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   eps_                   MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_MULTITASKLASSO "MultiTaskLasso"
+#define MOJOLEARN_EST_MULTITASKLASSO_FAMILY MOJOLEARN_FAMILY_LINEAR_EXT
+#define MOJOLEARN_EST_MULTITASKLASSO_KIND 3
+#define MOJOLEARN_EST_MULTITASKLASSO_PARAMS 10
+#define MOJOLEARN_EST_MULTITASKLASSO_DEVICES 3
+#define MOJOLEARN_EST_MULTITASKLASSO_MODES 3
+/* MultiTaskLasso parameters:
+ *   alpha                      number                 fit       default 1.0
+ *   fit_intercept              truthy                 fit       default true
+ *   copy_X                     ignored                fit       default true
+ *   max_iter                   number                 fit       default 1000
+ *   tol                        number                 fit       default 0.0001
+ *   warm_start                 refuse_unless_default  fit       default false
+ *   random_state               ignored                fit       default null
+ *   selection                  enum                   fit       default "cyclic"
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * MultiTaskLasso methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
+ * MultiTaskLasso attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   dual_gap_              MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   eps_                   MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_MULTITASKELASTICNETCV "MultiTaskElasticNetCV"
+#define MOJOLEARN_EST_MULTITASKELASTICNETCV_FAMILY MOJOLEARN_FAMILY_LINEAR_EXT
+#define MOJOLEARN_EST_MULTITASKELASTICNETCV_KIND 4
+#define MOJOLEARN_EST_MULTITASKELASTICNETCV_PARAMS 14
+#define MOJOLEARN_EST_MULTITASKELASTICNETCV_DEVICES 3
+#define MOJOLEARN_EST_MULTITASKELASTICNETCV_MODES 3
+/* MultiTaskElasticNetCV parameters:
+ *   l1_ratio                   union                  fit       default 0.5
+ *   eps                        number                 fit       default 0.001
+ *   alphas                     union                  fit       default 100
+ *   fit_intercept              truthy                 fit       default true
+ *   max_iter                   number                 fit       default 1000
+ *   tol                        number                 fit       default 0.0001
+ *   cv                         cv                     fit_xy    default null
+ *   copy_X                     ignored                fit       default true
+ *   verbose                    ignored                fit       default 0
+ *   n_jobs                     ignored                fit       default null
+ *   random_state               ignored                fit       default null
+ *   selection                  enum                   fit       default "cyclic"
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * MultiTaskElasticNetCV methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
+ * MultiTaskElasticNetCV attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   alpha_                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   l1_ratio_              MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   dual_gap_              MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   alphas_                MOJOLEARN_BLOCK_FAMILY [l,g] F32
+ *   mse_path_              MOJOLEARN_BLOCK_FAMILY+1 [l,g,f] F32
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_MULTITASKLASSOCV "MultiTaskLassoCV"
+#define MOJOLEARN_EST_MULTITASKLASSOCV_FAMILY MOJOLEARN_FAMILY_LINEAR_EXT
+#define MOJOLEARN_EST_MULTITASKLASSOCV_KIND 5
+#define MOJOLEARN_EST_MULTITASKLASSOCV_PARAMS 13
+#define MOJOLEARN_EST_MULTITASKLASSOCV_DEVICES 3
+#define MOJOLEARN_EST_MULTITASKLASSOCV_MODES 3
+/* MultiTaskLassoCV parameters:
+ *   eps                        number                 fit       default 0.001
+ *   alphas                     union                  fit       default 100
+ *   fit_intercept              truthy                 fit       default true
+ *   max_iter                   number                 fit       default 1000
+ *   tol                        number                 fit       default 0.0001
+ *   copy_X                     ignored                fit       default true
+ *   cv                         cv                     fit_xy    default null
+ *   verbose                    ignored                fit       default false
+ *   n_jobs                     ignored                fit       default null
+ *   random_state               ignored                fit       default null
+ *   selection                  enum                   fit       default "cyclic"
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * MultiTaskLassoCV methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
+ * MultiTaskLassoCV attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   alpha_                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   dual_gap_              MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   alphas_                MOJOLEARN_BLOCK_FAMILY [g] F32
+ *   mse_path_              MOJOLEARN_BLOCK_FAMILY+1 [g,f] F32
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
 #define MOJOLEARN_EST_GAUSSIANNB "GaussianNB"
 #define MOJOLEARN_EST_GAUSSIANNB_FAMILY MOJOLEARN_FAMILY_NAIVE_BAYES
 #define MOJOLEARN_EST_GAUSSIANNB_KIND 0
@@ -9499,6 +9632,58 @@
  *   sealed                 MOJOLEARN_BLOCK_FAMILY+15 scalar I64
  */
 
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUIT "OrthogonalMatchingPursuit"
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUIT_FAMILY MOJOLEARN_FAMILY_LINEAR_EXT
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUIT_KIND 0
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUIT_PARAMS 6
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUIT_DEVICES 3
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUIT_MODES 3
+/* OrthogonalMatchingPursuit parameters:
+ *   n_nonzero_coefs            number                 fit       default null
+ *   tol                        union                  fit       default null
+ *   fit_intercept              truthy                 fit       default true
+ *   precompute                 ignored                fit       default "auto"
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * OrthogonalMatchingPursuit methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t]) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
+ * OrthogonalMatchingPursuit attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   n_iter_                MOJOLEARN_BLOCK_FAMILY+3 [t] F32
+ *   n_nonzero_coefs_       MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUITCV "OrthogonalMatchingPursuitCV"
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUITCV_FAMILY MOJOLEARN_FAMILY_LINEAR_EXT
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUITCV_KIND 1
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUITCV_PARAMS 8
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUITCV_DEVICES 3
+#define MOJOLEARN_EST_ORTHOGONALMATCHINGPURSUITCV_MODES 3
+/* OrthogonalMatchingPursuitCV parameters:
+ *   copy                       ignored                fit       default true
+ *   fit_intercept              truthy                 fit       default true
+ *   max_iter                   number                 fit       default null
+ *   cv                         cv                     fit_xy    default null
+ *   n_jobs                     ignored                fit       default null
+ *   verbose                    ignored                fit       default false
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * OrthogonalMatchingPursuitCV methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
+ * OrthogonalMatchingPursuitCV attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   n_nonzero_coefs_       MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
 #define MOJOLEARN_EST_USEROBJECTIVE "UserObjective"
 #define MOJOLEARN_EST_USEROBJECTIVE_FAMILY MOJOLEARN_FAMILY_BAYES
 #define MOJOLEARN_EST_USEROBJECTIVE_KIND 5
@@ -10407,6 +10592,72 @@
  *   fast_forward       MOJOLEARN_OP_TRANSFORM query 3 (, *, n=null) -> (num_generated I64)
  * Halton attributes:
  *   num_generated          MOJOLEARN_BLOCK_SCALARS scalar F64
+ */
+
+#define MOJOLEARN_EST_RANSACREGRESSOR "RANSACRegressor"
+#define MOJOLEARN_EST_RANSACREGRESSOR_FAMILY MOJOLEARN_FAMILY_LINEAR_EXT
+#define MOJOLEARN_EST_RANSACREGRESSOR_KIND 6
+#define MOJOLEARN_EST_RANSACREGRESSOR_PARAMS 14
+#define MOJOLEARN_EST_RANSACREGRESSOR_DEVICES 3
+#define MOJOLEARN_EST_RANSACREGRESSOR_MODES 3
+/* RANSACRegressor parameters:
+ *   estimator                  refuse_unless_default  fit       default null
+ *   min_samples                union                  fit       default null
+ *   residual_threshold         union                  fit       default null
+ *   is_data_valid              refuse_unless_default  fit       default null
+ *   is_model_valid             refuse_unless_default  fit       default null
+ *   max_trials                 number                 fit       default 100
+ *   max_skips                  number                 fit       default 1e+308
+ *   stop_n_inliers             number                 fit       default 1e+308
+ *   stop_score                 number                 fit       default 1e+308
+ *   stop_probability           number                 fit       default 0.99
+ *   loss                       enum                   fit       default "absolute_error"
+ *   random_state               number                 fit       default null
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * RANSACRegressor methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
+ * RANSACRegressor attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   inlier_mask_           MOJOLEARN_BLOCK_FAMILY+2 [n] F32
+ *   n_trials_              MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_skips_no_inliers_    MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_skips_invalid_data_  MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_skips_invalid_model_ MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_THEILSENREGRESSOR "TheilSenRegressor"
+#define MOJOLEARN_EST_THEILSENREGRESSOR_FAMILY MOJOLEARN_FAMILY_LINEAR_EXT
+#define MOJOLEARN_EST_THEILSENREGRESSOR_KIND 7
+#define MOJOLEARN_EST_THEILSENREGRESSOR_PARAMS 10
+#define MOJOLEARN_EST_THEILSENREGRESSOR_DEVICES 3
+#define MOJOLEARN_EST_THEILSENREGRESSOR_MODES 3
+/* TheilSenRegressor parameters:
+ *   fit_intercept              truthy                 fit       default true
+ *   max_subpopulation          number                 fit       default 10000.0
+ *   n_subsamples               union                  fit       default null
+ *   max_iter                   number                 fit       default 300
+ *   tol                        number                 fit       default 0.001
+ *   random_state               number                 fit       default null
+ *   n_jobs                     ignored                fit       default null
+ *   verbose                    ignored                fit       default false
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * TheilSenRegressor methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
+ * TheilSenRegressor attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   breakdown_             MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_subpopulation_       MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
 #define MOJOLEARN_EST_STANDARDSCALER "StandardScaler"
@@ -13977,7 +14228,7 @@
  *   alpha_                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   best_score_            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   cv_results_            MOJOLEARN_BLOCK_FAMILY+3 [a] F32
+ *   cv_results_            MOJOLEARN_BLOCK_FAMILY+3 [n,a] F32
  */
 
 #define MOJOLEARN_EST_LASSOCV "LassoCV"
@@ -14129,6 +14380,140 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   X_thresholds_          MOJOLEARN_BLOCK_FAMILY+7 [k] F32
  *   y_thresholds_          MOJOLEARN_BLOCK_FAMILY+7 [k] F32
+ */
+
+#define MOJOLEARN_EST_LARSCV "LarsCV"
+#define MOJOLEARN_EST_LARSCV_FAMILY MOJOLEARN_FAMILY_XLINEAR
+#define MOJOLEARN_EST_LARSCV_KIND 15
+#define MOJOLEARN_EST_LARSCV_PARAMS 11
+#define MOJOLEARN_EST_LARSCV_DEVICES 3
+#define MOJOLEARN_EST_LARSCV_MODES 3
+/* LarsCV parameters:
+ *   numeric_mode               mode                   fit       default null
+ *   fit_intercept              truthy                 fit_data  default true
+ *   max_iter                   number                 fit_data  default 500
+ *   cv                         cv                     fit_xy    default null
+ *   max_n_alphas               number                 fit_data  default 1000
+ *   verbose                    ignored                fit       default false
+ *   precompute                 ignored                fit       default "auto"
+ *   n_jobs                     ignored                fit       default null
+ *   eps                        ignored                fit       default 2.220446049250313e-16
+ *   copy_X                     ignored                fit       default true
+ *   device                     device                 construct default null
+ * LarsCV methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ * LarsCV attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
+ *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   alpha_                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   active_                MOJOLEARN_BLOCK_FAMILY+2 [k] I32
+ *   alphas_                MOJOLEARN_BLOCK_FAMILY+4 [s] F32
+ *   coef_path_             MOJOLEARN_BLOCK_FAMILY+14 [d,s] F32
+ *   cv_alphas_             MOJOLEARN_BLOCK_FAMILY+16 [g] F64
+ *   mse_path_              MOJOLEARN_BLOCK_FAMILY+5 [g,f] F32
+ */
+
+#define MOJOLEARN_EST_LASSOLARSCV "LassoLarsCV"
+#define MOJOLEARN_EST_LASSOLARSCV_FAMILY MOJOLEARN_FAMILY_XLINEAR
+#define MOJOLEARN_EST_LASSOLARSCV_KIND 16
+#define MOJOLEARN_EST_LASSOLARSCV_PARAMS 12
+#define MOJOLEARN_EST_LASSOLARSCV_DEVICES 3
+#define MOJOLEARN_EST_LASSOLARSCV_MODES 3
+/* LassoLarsCV parameters:
+ *   numeric_mode               mode                   fit       default null
+ *   fit_intercept              truthy                 fit_data  default true
+ *   max_iter                   number                 fit_data  default 500
+ *   cv                         cv                     fit_xy    default null
+ *   max_n_alphas               number                 fit_data  default 1000
+ *   positive                   truthy                 fit_data  default false
+ *   verbose                    ignored                fit       default false
+ *   precompute                 ignored                fit       default "auto"
+ *   n_jobs                     ignored                fit       default null
+ *   eps                        ignored                fit       default 2.220446049250313e-16
+ *   copy_X                     ignored                fit       default true
+ *   device                     device                 construct default null
+ * LassoLarsCV methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ * LassoLarsCV attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
+ *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   alpha_                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   active_                MOJOLEARN_BLOCK_FAMILY+2 [k] I32
+ *   alphas_                MOJOLEARN_BLOCK_FAMILY+4 [s] F32
+ *   coef_path_             MOJOLEARN_BLOCK_FAMILY+14 [d,s] F32
+ *   cv_alphas_             MOJOLEARN_BLOCK_FAMILY+16 [g] F64
+ *   mse_path_              MOJOLEARN_BLOCK_FAMILY+5 [g,f] F32
+ */
+
+#define MOJOLEARN_EST_LASSOLARSIC "LassoLarsIC"
+#define MOJOLEARN_EST_LASSOLARSIC_FAMILY MOJOLEARN_FAMILY_XLINEAR
+#define MOJOLEARN_EST_LASSOLARSIC_KIND 17
+#define MOJOLEARN_EST_LASSOLARSIC_PARAMS 11
+#define MOJOLEARN_EST_LASSOLARSIC_DEVICES 3
+#define MOJOLEARN_EST_LASSOLARSIC_MODES 3
+/* LassoLarsIC parameters:
+ *   numeric_mode               mode                   fit       default null
+ *   criterion                  enum                   fit_data  default "aic"
+ *   fit_intercept              truthy                 fit_data  default true
+ *   max_iter                   number                 fit_data  default 500
+ *   positive                   truthy                 fit_data  default false
+ *   noise_variance             union                  fit_data  default null
+ *   verbose                    ignored                fit       default false
+ *   precompute                 ignored                fit       default "auto"
+ *   eps                        ignored                fit       default 2.220446049250313e-16
+ *   copy_X                     ignored                fit       default true
+ *   device                     device                 construct default null
+ * LassoLarsIC methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, copy_X=null) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ * LassoLarsIC attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
+ *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   alpha_                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   noise_variance_        MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   alphas_                MOJOLEARN_BLOCK_FAMILY+4 [s] F32
+ *   criterion_             MOJOLEARN_BLOCK_FAMILY+17 [s] F64
+ */
+
+#define MOJOLEARN_EST_RIDGECLASSIFIERCV "RidgeClassifierCV"
+#define MOJOLEARN_EST_RIDGECLASSIFIERCV_FAMILY MOJOLEARN_FAMILY_XLINEAR
+#define MOJOLEARN_EST_RIDGECLASSIFIERCV_KIND 18
+#define MOJOLEARN_EST_RIDGECLASSIFIERCV_PARAMS 8
+#define MOJOLEARN_EST_RIDGECLASSIFIERCV_DEVICES 3
+#define MOJOLEARN_EST_RIDGECLASSIFIERCV_MODES 3
+/* RidgeClassifierCV parameters:
+ *   numeric_mode               mode                   fit       default null
+ *   scoring                    refuse_unless_default  fit       default null
+ *   alphas                     number_list            fit       default [0.1, 1.0, 10.0]
+ *   cv                         cv                     fit_xy    default null
+ *   store_cv_results           truthy                 fit_xy    default false
+ *   fit_intercept              truthy                 fit       default true
+ *   class_weight               union                  fit       default null
+ *   device                     device                 construct default null
+ * RidgeClassifierCV methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
+ *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
+ * RidgeClassifierCV attributes:
+ *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
+ *   intercept_             MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   alpha_                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   best_score_            MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   cv_results_            MOJOLEARN_BLOCK_FAMILY+3 [n,t,a] F32
  */
 
 #define MOJOLEARN_EST_NEARESTCENTROID "NearestCentroid"

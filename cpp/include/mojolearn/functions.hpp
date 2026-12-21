@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(1137631829626150338LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(450320761679305123LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -4709,6 +4709,53 @@ inline AnyArray simpson(const Input &y, const Input &x = Input(), const simpson_
 
 } // namespace integrate
 
+namespace isotonic {
+
+/// The parameters of isotonic_regression (Python's names); a field left unset is not sent: the core's default applies.
+struct isotonic_regression_params {
+    std::optional<Value> y_min;  ///< float or None, default None: Lower bound on the lowest predicted value; None: no bound.
+    std::optional<Value> y_max;  ///< float or None, default None: Upper bound on the highest predicted value; None: no bound.
+    std::optional<Value> increasing;  ///< bool, default True: Whether the fitted values increase (True) or decrease (False) along y's order.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<isotonic_regression_params>(*this, false, {{"y_min", &isotonic_regression_params::y_min}, {"y_max", &isotonic_regression_params::y_max}, {"increasing", &isotonic_regression_params::increasing}, {"device", &isotonic_regression_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve the isotonic regression model (scikit-learn's isotonic_regression), float32: the monotone sequence nearest y in weighted least squares, in y's given order, clipped to [y_min, y_max]. The body of IsotonicRegression(y_min=y_min, y_max=y_max, increasing=increasing).fit_transform(arange(n), y, sample_weight).
+/// Python: isotonic_regression(y, *, sample_weight=None, y_min=None, y_max=None, increasing=True, device=None). Returns the array y_ (F32 None).
+inline AnyArray isotonic_regression(const Input &y, const Input &sample_weight = Input(), const isotonic_regression_params &params = isotonic_regression_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("isotonic.isotonic_regression");  // found once per process
+    static const char *const names[] = {"y", "sample_weight"};
+    const Input arrays[] = {y, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace isotonic
+
+namespace isotonic {
+
+/// The parameters of check_increasing (Python's names); a field left unset is not sent: the core's default applies.
+struct check_increasing_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<check_increasing_params>(*this, false, {{"device", &check_increasing_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Determine whether y is monotonically correlated with x (scikit-learn's check_increasing): True when Spearman's rank correlation of (x, y) is >= 0, False otherwise and when x or y is constant (no correlation is defined: scikit-learn's rho is NaN). The sign is exact (the rank products are summed in integers), the body IsotonicRegression(increasing='auto') decides its direction with.
+/// Python: check_increasing(x, y, *, device=None). Returns the array increasing_bool (U8 [...]).
+inline AnyArray check_increasing(const Input &x, const Input &y, const check_increasing_params &params = check_increasing_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("isotonic.check_increasing");  // found once per process
+    static const char *const names[] = {"x", "y"};
+    const Input arrays[] = {x, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace isotonic
+
 namespace linalg {
 
 /// The parameters of matmul (Python's names); a field left unset is not sent: the core's default applies.
@@ -5670,6 +5717,235 @@ inline AnyArray matmul_bf16(const Input &a, const Input &b, const matmul_bf16_pa
 }
 
 } // namespace linalg_fast
+
+namespace linear_model {
+
+/// The parameters of ridge_regression (Python's names); a field left unset is not sent: the core's default applies.
+struct ridge_regression_params {
+    std::optional<Value> alpha;  ///< float, required: Regularization strength, >= 0 (one value for every target).
+    std::optional<Value> solver;  ///< str, default 'auto': 'auto' (the closed-form solve Ridge has). Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words.
+    std::optional<Value> max_iter;  ///< int or None, default None: Read by scikit-learn's iterative solvers; the closed-form solve runs no iterations (passed to Ridge, which accepts it).
+    std::optional<Value> tol;  ///< float, default 0.0001: Read by scikit-learn's iterative solvers; the closed-form solve is exact.
+    std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> positive;  ///< bool, default False: Passed to Ridge, which refuses True (scikit-learn's 'lbfgs' solver) in its words.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Read by scikit-learn's 'sag' and 'saga'; the closed-form solve draws no random numbers. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return n_iter (None: no iterations).
+    std::optional<Value> return_intercept;  ///< bool, default False: Fit and return the intercept (scikit-learn: solver 'sag' or 'auto' only).
+    std::optional<Value> check_input;  ///< bool, default True: Accepted for scikit-learn compatibility; the inputs are always checked.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ridge_regression_params>(*this, false, {{"alpha", &ridge_regression_params::alpha}, {"solver", &ridge_regression_params::solver}, {"max_iter", &ridge_regression_params::max_iter}, {"tol", &ridge_regression_params::tol}, {"verbose", &ridge_regression_params::verbose}, {"positive", &ridge_regression_params::positive}, {"random_state", &ridge_regression_params::random_state}, {"return_n_iter", &ridge_regression_params::return_n_iter}, {"return_intercept", &ridge_regression_params::return_intercept}, {"check_input", &ridge_regression_params::check_input}, {"device", &ridge_regression_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve the ridge equation by the normal equations (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None: the closed-form solve runs no iterations), then intercept with return_intercept.
+/// Python: ridge_regression(X, y, alpha, *, sample_weight=None, solver='auto', max_iter=None, tol=0.0001, verbose=0, positive=False, random_state=None, return_n_iter=False, return_intercept=False, check_input=True, device=None). Returns the outputs by name: coef (data), n_iter (data, when given), intercept (data, when given).
+inline Outputs ridge_regression(const Input &X, const Input &y, const Input &sample_weight = Input(), const ridge_regression_params &params = ridge_regression_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linear_model.ridge_regression");  // found once per process
+    static const char *const names[] = {"X", "y", "sample_weight"};
+    const Input arrays[] = {X, y, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace linear_model
+
+namespace linear_model {
+
+/// The parameters of lars_path (Python's names); a field left unset is not sent: the core's default applies.
+struct lars_path_params {
+    std::optional<Value> Xy;  ///< array or None, default None: None only: X'y is formed from X and y (lars_path_gram takes a given X'y).
+    std::optional<Value> Gram;  ///< str or None, default None: None or 'auto': the Gram is formed from X.
+    std::optional<Value> max_iter;  ///< int, default 500: Maximum number of iterations.
+    std::optional<Value> alpha_min;  ///< float, default 0.0: Minimum correlation along the path (the Lasso's alpha); the last step is interpolated to it.
+    std::optional<Value> method;  ///< str, default 'lar': 'lar' (Least Angle Regression) or 'lasso'.
+    std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
+    std::optional<Value> eps;  ///< float, default 2.220446049250313e-16: Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (as Lars').
+    std::optional<Value> copy_Gram;  ///< bool, default True: Accepted for scikit-learn compatibility; nothing given is modified.
+    std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> return_path;  ///< bool, default True: Return the whole path; False: only its last point.
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations.
+    std::optional<Value> positive;  ///< bool, default False: Restrict the coefficients to be >= 0.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lars_path_params>(*this, false, {{"Xy", &lars_path_params::Xy}, {"Gram", &lars_path_params::Gram}, {"max_iter", &lars_path_params::max_iter}, {"alpha_min", &lars_path_params::alpha_min}, {"method", &lars_path_params::method}, {"copy_X", &lars_path_params::copy_X}, {"eps", &lars_path_params::eps}, {"copy_Gram", &lars_path_params::copy_Gram}, {"verbose", &lars_path_params::verbose}, {"return_path", &lars_path_params::return_path}, {"return_n_iter", &lars_path_params::return_n_iter}, {"positive", &lars_path_params::positive}, {"device", &lars_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
+/// Python: lars_path(X, y, Xy=None, *, Gram=None, max_iter=500, alpha_min=0.0, method='lar', copy_X=True, eps=2.220446049250313e-16, copy_Gram=True, verbose=0, return_path=True, return_n_iter=False, positive=False, device=None). Returns the outputs by name: alphas (data), active (data), coefs (data), n_iter (data, when given).
+inline Outputs lars_path(const Input &X, const Input &y, const lars_path_params &params = lars_path_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linear_model.lars_path");  // found once per process
+    static const char *const names[] = {"X", "y"};
+    const Input arrays[] = {X, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace linear_model
+
+namespace linear_model {
+
+/// The parameters of lars_path_gram (Python's names); a field left unset is not sent: the core's default applies.
+struct lars_path_gram_params {
+    std::optional<Value> n_samples;  ///< int, required: The number of samples the statistics were formed from (the alphas' divisor).
+    std::optional<Value> max_iter;  ///< int, default 500: Maximum number of iterations.
+    std::optional<Value> alpha_min;  ///< float, default 0.0: Minimum correlation along the path.
+    std::optional<Value> method;  ///< str, default 'lar': 'lar' or 'lasso'.
+    std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; unused (there is no X).
+    std::optional<Value> eps;  ///< float, default 2.220446049250313e-16: Accepted for scikit-learn compatibility; the path's float32 tolerances are its own.
+    std::optional<Value> copy_Gram;  ///< bool, default True: Accepted for scikit-learn compatibility; the Gram is never modified.
+    std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> return_path;  ///< bool, default True: Return the whole path; False: only its last point.
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations.
+    std::optional<Value> positive;  ///< bool, default False: Restrict the coefficients to be >= 0.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lars_path_gram_params>(*this, false, {{"n_samples", &lars_path_gram_params::n_samples}, {"max_iter", &lars_path_gram_params::max_iter}, {"alpha_min", &lars_path_gram_params::alpha_min}, {"method", &lars_path_gram_params::method}, {"copy_X", &lars_path_gram_params::copy_X}, {"eps", &lars_path_gram_params::eps}, {"copy_Gram", &lars_path_gram_params::copy_Gram}, {"verbose", &lars_path_gram_params::verbose}, {"return_path", &lars_path_gram_params::return_path}, {"return_n_iter", &lars_path_gram_params::return_n_iter}, {"positive", &lars_path_gram_params::positive}, {"device", &lars_path_gram_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter.
+/// Python: lars_path_gram(Xy, Gram, *, n_samples, max_iter=500, alpha_min=0.0, method='lar', copy_X=True, eps=2.220446049250313e-16, copy_Gram=True, verbose=0, return_path=True, return_n_iter=False, positive=False, device=None). Returns the outputs by name: alphas (data), active (data), coefs (data), n_iter (data, when given).
+inline Outputs lars_path_gram(const Input &Xy, const Input &Gram, const lars_path_gram_params &params = lars_path_gram_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linear_model.lars_path_gram");  // found once per process
+    static const char *const names[] = {"Xy", "Gram"};
+    const Input arrays[] = {Xy, Gram};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace linear_model
+
+namespace linear_model {
+
+/// The parameters of lasso_path (Python's names); a field left unset is not sent: the core's default applies.
+struct lasso_path_params {
+    std::optional<Value> eps;  ///< float, default 0.001: Length of the path: alpha_min / alpha_max = eps.
+    std::optional<Value> n_alphas;  ///< int or str, default 'deprecated': Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
+    std::optional<Value> alphas;  ///< int or array or None, default 'warn': The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending).
+    std::optional<Value> precompute;  ///< bool or str, default 'auto': 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer).
+    std::optional<Value> Xy;  ///< array or None, default None: None only: X'y is formed from X and y.
+    std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
+    std::optional<Value> verbose;  ///< bool or int, default False: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations of each alpha.
+    std::optional<Value> positive;  ///< bool, default False: Restrict the coefficients to be >= 0.
+    std::optional<Value> tol;  ///< float, default 0.0001: The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params).
+    std::optional<Value> max_iter;  ///< int, default 1000: The most sweeps of each optimization (scikit-learn's **params).
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> selection;  ///< str, default 'cyclic': 'cyclic' (scikit-learn's **params); 'random' is refused.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lasso_path_params>(*this, false, {{"eps", &lasso_path_params::eps}, {"n_alphas", &lasso_path_params::n_alphas}, {"alphas", &lasso_path_params::alphas}, {"precompute", &lasso_path_params::precompute}, {"Xy", &lasso_path_params::Xy}, {"copy_X", &lasso_path_params::copy_X}, {"verbose", &lasso_path_params::verbose}, {"return_n_iter", &lasso_path_params::return_n_iter}, {"positive", &lasso_path_params::positive}, {"tol", &lasso_path_params::tol}, {"max_iter", &lasso_path_params::max_iter}, {"random_state", &lasso_path_params::random_state}, {"selection", &lasso_path_params::selection}, {"device", &lasso_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
+/// Python: lasso_path(X, y, *, eps=0.001, n_alphas='deprecated', alphas='warn', precompute='auto', Xy=None, copy_X=True, coef_init=None, verbose=False, return_n_iter=False, positive=False, tol=0.0001, max_iter=1000, random_state=None, selection='cyclic', device=None). Returns the outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data, when given).
+inline Outputs lasso_path(const Input &X, const Input &y, const Input &coef_init = Input(), const lasso_path_params &params = lasso_path_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linear_model.lasso_path");  // found once per process
+    static const char *const names[] = {"X", "y", "coef_init"};
+    const Input arrays[] = {X, y, coef_init};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace linear_model
+
+namespace linear_model {
+
+/// The parameters of enet_path (Python's names); a field left unset is not sent: the core's default applies.
+struct enet_path_params {
+    std::optional<Value> l1_ratio;  ///< float, default 0.5: The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso).
+    std::optional<Value> eps;  ///< float, default 0.001: Length of the path: alpha_min / alpha_max = eps.
+    std::optional<Value> n_alphas;  ///< int or str, default 'deprecated': Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
+    std::optional<Value> alphas;  ///< int or array or None, default 'warn': The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending).
+    std::optional<Value> precompute;  ///< bool or str, default 'auto': 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer).
+    std::optional<Value> Xy;  ///< array or None, default None: None only: X'y is formed from X and y.
+    std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
+    std::optional<Value> verbose;  ///< bool or int, default False: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations of each alpha.
+    std::optional<Value> positive;  ///< bool, default False: Restrict the coefficients to be >= 0.
+    std::optional<Value> check_input;  ///< bool, default True: Accepted for scikit-learn compatibility; the inputs are always checked.
+    std::optional<Value> tol;  ///< float, default 0.0001: The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params).
+    std::optional<Value> max_iter;  ///< int, default 1000: The most sweeps of each optimization (scikit-learn's **params).
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> selection;  ///< str, default 'cyclic': 'cyclic' (scikit-learn's **params); 'random' is refused.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<enet_path_params>(*this, false, {{"l1_ratio", &enet_path_params::l1_ratio}, {"eps", &enet_path_params::eps}, {"n_alphas", &enet_path_params::n_alphas}, {"alphas", &enet_path_params::alphas}, {"precompute", &enet_path_params::precompute}, {"Xy", &enet_path_params::Xy}, {"copy_X", &enet_path_params::copy_X}, {"verbose", &enet_path_params::verbose}, {"return_n_iter", &enet_path_params::return_n_iter}, {"positive", &enet_path_params::positive}, {"check_input", &enet_path_params::check_input}, {"tol", &enet_path_params::tol}, {"max_iter", &enet_path_params::max_iter}, {"random_state", &enet_path_params::random_state}, {"selection", &enet_path_params::selection}, {"device", &enet_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
+/// Python: enet_path(X, y, *, l1_ratio=0.5, eps=0.001, n_alphas='deprecated', alphas='warn', precompute='auto', Xy=None, copy_X=True, coef_init=None, verbose=False, return_n_iter=False, positive=False, check_input=True, tol=0.0001, max_iter=1000, random_state=None, selection='cyclic', device=None). Returns the outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data, when given).
+inline Outputs enet_path(const Input &X, const Input &y, const Input &coef_init = Input(), const enet_path_params &params = enet_path_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linear_model.enet_path");  // found once per process
+    static const char *const names[] = {"X", "y", "coef_init"};
+    const Input arrays[] = {X, y, coef_init};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace linear_model
+
+namespace linear_model {
+
+/// The parameters of orthogonal_mp (Python's names); a field left unset is not sent: the core's default applies.
+struct orthogonal_mp_params {
+    std::optional<Value> n_nonzero_coefs;  ///< int or None, default None: The most nonzero coefficients per target; None (with tol None) is 10% of the features, at least one. Not read when tol is given.
+    std::optional<Value> tol;  ///< float or None, default None: The largest squared norm of the residual; when given, features are added until it is reached (at most every feature).
+    std::optional<Value> precompute;  ///< bool or str, default False: Accepted for scikit-learn compatibility: the pursuit always works on the Gram matrix X'X (precompute=True), which gives the same solution.
+    std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility: X is never modified.
+    std::optional<Value> return_path;  ///< bool, default False: Return every step's coefficients on a last axis (as many steps as the shortest target's pursuit took).
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of features each target's solution uses.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<orthogonal_mp_params>(*this, false, {{"n_nonzero_coefs", &orthogonal_mp_params::n_nonzero_coefs}, {"tol", &orthogonal_mp_params::tol}, {"precompute", &orthogonal_mp_params::precompute}, {"copy_X", &orthogonal_mp_params::copy_X}, {"return_path", &orthogonal_mp_params::return_path}, {"return_n_iter", &orthogonal_mp_params::return_n_iter}, {"numeric_mode", &orthogonal_mp_params::numeric_mode}, {"device", &orthogonal_mp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+/// Python: orthogonal_mp(X, y, *, n_nonzero_coefs=None, tol=None, precompute=False, copy_X=True, return_path=False, return_n_iter=False, numeric_mode=None, device=None). Returns the outputs by name: coef (data), n_iter (data, when given).
+inline Outputs orthogonal_mp(const Input &X, const Input &y, const orthogonal_mp_params &params = orthogonal_mp_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linear_model.orthogonal_mp");  // found once per process
+    static const char *const names[] = {"X", "y"};
+    const Input arrays[] = {X, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace linear_model
+
+namespace linear_model {
+
+/// The parameters of orthogonal_mp_gram (Python's names); a field left unset is not sent: the core's default applies.
+struct orthogonal_mp_gram_params {
+    std::optional<Value> n_nonzero_coefs;  ///< int or None, default None: The most nonzero coefficients per target; None (with tol None) is 10% of the features, at least one. Not read when tol is given.
+    std::optional<Value> tol;  ///< float or None, default None: The largest squared norm of the residual (tracked from norms_squared, which it then needs).
+    std::optional<Value> copy_Gram;  ///< bool, default True: Accepted for scikit-learn compatibility: Gram is never modified.
+    std::optional<Value> copy_Xy;  ///< bool, default True: Accepted for scikit-learn compatibility: Xy is never modified.
+    std::optional<Value> return_path;  ///< bool, default False: Return every step's coefficients on a last axis (as many steps as the shortest target's pursuit took).
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of features each target's solution uses.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<orthogonal_mp_gram_params>(*this, false, {{"n_nonzero_coefs", &orthogonal_mp_gram_params::n_nonzero_coefs}, {"tol", &orthogonal_mp_gram_params::tol}, {"copy_Gram", &orthogonal_mp_gram_params::copy_Gram}, {"copy_Xy", &orthogonal_mp_gram_params::copy_Xy}, {"return_path", &orthogonal_mp_gram_params::return_path}, {"return_n_iter", &orthogonal_mp_gram_params::return_n_iter}, {"numeric_mode", &orthogonal_mp_gram_params::numeric_mode}, {"device", &orthogonal_mp_gram_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+/// Python: orthogonal_mp_gram(Gram, Xy, *, n_nonzero_coefs=None, tol=None, norms_squared=None, copy_Gram=True, copy_Xy=True, return_path=False, return_n_iter=False, numeric_mode=None, device=None). Returns the outputs by name: coef (data), n_iter (data, when given).
+inline Outputs orthogonal_mp_gram(const Input &Gram, const Input &Xy, const Input &norms_squared = Input(), const orthogonal_mp_gram_params &params = orthogonal_mp_gram_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linear_model.orthogonal_mp_gram");  // found once per process
+    static const char *const names[] = {"Gram", "Xy", "norms_squared"};
+    const Input arrays[] = {Gram, Xy, norms_squared};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace linear_model
 
 
 /// The parameters of LanguageModelTrainer.parameter_registry (Python's names); a field left unset is not sent: the core's default applies.
@@ -17168,6 +17444,31 @@ inline double integrated_brier_score(const Input &survival_train, const Input &s
     return answer.scalar(std::size_t{0});
 }
 
+
+namespace svm {
+
+/// The parameters of l1_min_c (Python's names); a field left unset is not sent: the core's default applies.
+struct l1_min_c_params {
+    std::optional<Value> loss;  ///< str, default 'squared_hinge': 'squared_hinge' (LinearSVC) or 'log' (LogisticRegression).
+    std::optional<Value> fit_intercept;  ///< bool, default True: Whether the model fits an intercept (the intercept column of intercept_scaling enters the bound).
+    std::optional<Value> intercept_scaling;  ///< float, default 1.0: The value of the intercept column, > 0.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<l1_min_c_params>(*this, false, {{"loss", &l1_min_c_params::loss}, {"fit_intercept", &l1_min_c_params::fit_intercept}, {"intercept_scaling", &l1_min_c_params::intercept_scaling}, {"device", &l1_min_c_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Return the lowest bound for C (scikit-learn's l1_min_c): for C in (l1_min_c, infinity) an L1-penalized classifier (LinearSVC with penalty='l1', LogisticRegression with penalty='l1') is guaranteed not to be empty. With Y scikit-learn's LabelBinarizer(neg_label=-1) coding of y, den = max |Y'X| (and max |Y' * intercept_scaling| with fit_intercept); the bound is 0.5 / den for loss='squared_hinge' and 2 / den for loss='log'.
+/// Python: l1_min_c(X, y, *, loss='squared_hinge', fit_intercept=True, intercept_scaling=1.0, device=None). Returns the array l1_min_c (F64 None).
+inline AnyArray l1_min_c(const Input &X, const Input &y, const l1_min_c_params &params = l1_min_c_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("svm.l1_min_c");  // found once per process
+    static const char *const names[] = {"X", "y"};
+    const Input arrays[] = {X, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace svm
 
 
 /// The parameters of kpss_test (Python's names); a field left unset is not sent: the core's default applies.

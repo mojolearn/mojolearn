@@ -5614,6 +5614,53 @@ func IntegrateSimpsonDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateSimpsonDeviceNone sets device to None.
 func IntegrateSimpsonDeviceNone() Option { return With("device", None()) }
 
+var fnIsotonicIsotonicRegression = &function{path: "isotonic.isotonic_regression"}
+
+// IsotonicIsotonicRegression is isotonic.isotonic_regression: Solve the isotonic regression model (scikit-learn's isotonic_regression), float32: the monotone sequence nearest y in weighted least squares, in y's given order, clipped to [y_min, y_max]. The body of IsotonicRegression(y_min=y_min, y_max=y_max, increasing=increasing).fit_transform(arange(n), y, sample_weight).
+// Its arrays: y (F32); sampleWeight (F32, nil: not given).
+// Its options: IsotonicIsotonicRegressionYMin, IsotonicIsotonicRegressionYMax, IsotonicIsotonicRegressionIncreasing, IsotonicIsotonicRegressionDevice.
+// It returns the function's outputs by name: y_ (data).
+func IsotonicIsotonicRegression(y Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnIsotonicIsotonicRegression.call([]fnArray{{"y", y, 1}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// IsotonicIsotonicRegressionYMin sets y_min: Lower bound on the lowest predicted value; None: no bound. Default: None.
+func IsotonicIsotonicRegressionYMin(v float64) Option { return With("y_min", Float(v)) }
+
+// IsotonicIsotonicRegressionYMinNone sets y_min to None.
+func IsotonicIsotonicRegressionYMinNone() Option { return With("y_min", None()) }
+
+// IsotonicIsotonicRegressionYMax sets y_max: Upper bound on the highest predicted value; None: no bound. Default: None.
+func IsotonicIsotonicRegressionYMax(v float64) Option { return With("y_max", Float(v)) }
+
+// IsotonicIsotonicRegressionYMaxNone sets y_max to None.
+func IsotonicIsotonicRegressionYMaxNone() Option { return With("y_max", None()) }
+
+// IsotonicIsotonicRegressionIncreasing sets increasing: Whether the fitted values increase (True) or decrease (False) along y's order. Default: True.
+func IsotonicIsotonicRegressionIncreasing(v bool) Option { return With("increasing", Bool(v)) }
+
+// IsotonicIsotonicRegressionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IsotonicIsotonicRegressionDevice(v string) Option { return With("device", Str(v)) }
+
+// IsotonicIsotonicRegressionDeviceNone sets device to None.
+func IsotonicIsotonicRegressionDeviceNone() Option { return With("device", None()) }
+
+var fnIsotonicCheckIncreasing = &function{path: "isotonic.check_increasing"}
+
+// IsotonicCheckIncreasing is isotonic.check_increasing: Determine whether y is monotonically correlated with x (scikit-learn's check_increasing): True when Spearman's rank correlation of (x, y) is >= 0, False otherwise and when x or y is constant (no correlation is defined: scikit-learn's rho is NaN). The sign is exact (the rank products are summed in integers), the body IsotonicRegression(increasing='auto') decides its direction with.
+// Its arrays: x (F32); y (F32).
+// Its options: IsotonicCheckIncreasingDevice.
+// It returns the function's outputs by name: increasing_bool (data).
+func IsotonicCheckIncreasing(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnIsotonicCheckIncreasing.call([]fnArray{{"x", x, 1}, {"y", y, 1}}, opts)
+}
+
+// IsotonicCheckIncreasingDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func IsotonicCheckIncreasingDevice(v string) Option { return With("device", Str(v)) }
+
+// IsotonicCheckIncreasingDeviceNone sets device to None.
+func IsotonicCheckIncreasingDeviceNone() Option { return With("device", None()) }
+
 var fnLinalgMatmul = &function{path: "linalg.matmul"}
 
 // LinalgMatmul is linalg.matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
@@ -6598,6 +6645,335 @@ func LinalgFastMatmulBf16TransposeB(v bool) Option { return With("transpose_b", 
 
 // LinalgFastMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
 func LinalgFastMatmulBf16Out(a Array) Option { return Dst("product", a) }
+
+var fnLinearModelRidgeRegression = &function{path: "linear_model.ridge_regression"}
+
+// LinearModelRidgeRegression is linear_model.ridge_regression: Solve the ridge equation by the normal equations (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None: the closed-form solve runs no iterations), then intercept with return_intercept.
+// Its arrays: x (F32); y (F32); sampleWeight (F32, nil: not given).
+// Its options: LinearModelRidgeRegressionAlpha, LinearModelRidgeRegressionSolver, LinearModelRidgeRegressionMaxIter, LinearModelRidgeRegressionTol, LinearModelRidgeRegressionVerbose, LinearModelRidgeRegressionPositive, LinearModelRidgeRegressionRandomState, LinearModelRidgeRegressionReturnNIter, LinearModelRidgeRegressionReturnIntercept, LinearModelRidgeRegressionCheckInput, LinearModelRidgeRegressionDevice.
+// It returns the function's outputs by name: coef (data), n_iter (data), intercept (data).
+func LinearModelRidgeRegression(x Array, y Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnLinearModelRidgeRegression.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// LinearModelRidgeRegressionAlpha sets alpha: Regularization strength, >= 0 (one value for every target). Required.
+func LinearModelRidgeRegressionAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// LinearModelRidgeRegressionSolver sets solver: 'auto' (the closed-form solve Ridge has). Ridge refuses the other solvers in its words; with return_intercept, 'auto' and 'sag' run the closed-form solve with an intercept and another solver is refused in scikit-learn's words. One of 'auto', 'svd', 'cholesky', 'lsqr', 'sparse_cg', 'sag', 'saga', 'lbfgs'. Default: 'auto'.
+func LinearModelRidgeRegressionSolver(v string) Option { return With("solver", Str(v)) }
+
+// LinearModelRidgeRegressionMaxIter sets max_iter: Read by scikit-learn's iterative solvers; the closed-form solve runs no iterations (passed to Ridge, which accepts it). Default: None.
+func LinearModelRidgeRegressionMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// LinearModelRidgeRegressionMaxIterNone sets max_iter to None.
+func LinearModelRidgeRegressionMaxIterNone() Option { return With("max_iter", None()) }
+
+// LinearModelRidgeRegressionTol sets tol: Read by scikit-learn's iterative solvers; the closed-form solve is exact. Default: 0.0001.
+func LinearModelRidgeRegressionTol(v float64) Option { return With("tol", Float(v)) }
+
+// LinearModelRidgeRegressionVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
+func LinearModelRidgeRegressionVerbose(v int64) Option { return With("verbose", Int(v)) }
+
+// LinearModelRidgeRegressionPositive sets positive: Passed to Ridge, which refuses True (scikit-learn's 'lbfgs' solver) in its words. Default: False.
+func LinearModelRidgeRegressionPositive(v bool) Option { return With("positive", Bool(v)) }
+
+// LinearModelRidgeRegressionRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Read by scikit-learn's 'sag' and 'saga'; the closed-form solve draws no random numbers. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func LinearModelRidgeRegressionRandomState(v Value) Option { return With("random_state", v) }
+
+// LinearModelRidgeRegressionReturnNIter sets return_n_iter: Also return n_iter (None: no iterations). Default: False.
+func LinearModelRidgeRegressionReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
+
+// LinearModelRidgeRegressionReturnIntercept sets return_intercept: Fit and return the intercept (scikit-learn: solver 'sag' or 'auto' only). Default: False.
+func LinearModelRidgeRegressionReturnIntercept(v bool) Option {
+	return With("return_intercept", Bool(v))
+}
+
+// LinearModelRidgeRegressionCheckInput sets check_input: Accepted for scikit-learn compatibility; the inputs are always checked. Default: True.
+func LinearModelRidgeRegressionCheckInput(v bool) Option { return With("check_input", Bool(v)) }
+
+// LinearModelRidgeRegressionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinearModelRidgeRegressionDevice(v string) Option { return With("device", Str(v)) }
+
+// LinearModelRidgeRegressionDeviceNone sets device to None.
+func LinearModelRidgeRegressionDeviceNone() Option { return With("device", None()) }
+
+var fnLinearModelLarsPath = &function{path: "linear_model.lars_path"}
+
+// LinearModelLarsPath is linear_model.lars_path: Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
+// Its arrays: x (F32); y (F32).
+// Its options: LinearModelLarsPathXy, LinearModelLarsPathGram, LinearModelLarsPathMaxIter, LinearModelLarsPathAlphaMin, LinearModelLarsPathMethod, LinearModelLarsPathCopyX, LinearModelLarsPathEps, LinearModelLarsPathCopyGram, LinearModelLarsPathVerbose, LinearModelLarsPathReturnPath, LinearModelLarsPathReturnNIter, LinearModelLarsPathPositive, LinearModelLarsPathDevice.
+// It returns the function's outputs by name: alphas (data), active (data), coefs (data), n_iter (data).
+func LinearModelLarsPath(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnLinearModelLarsPath.call([]fnArray{{"X", x, 2}, {"y", y, 1}}, opts)
+}
+
+// LinearModelLarsPathXy sets Xy: None only: X'y is formed from X and y (lars_path_gram takes a given X'y). Default: None.
+func LinearModelLarsPathXy(v *Matrix[float64]) Option { return With("Xy", MatrixValue(v)) }
+
+// LinearModelLarsPathXyNone sets Xy to None.
+func LinearModelLarsPathXyNone() Option { return With("Xy", None()) }
+
+// LinearModelLarsPathGram sets Gram: None or 'auto': the Gram is formed from X. One of 'auto'. Default: None.
+func LinearModelLarsPathGram(v string) Option { return With("Gram", Str(v)) }
+
+// LinearModelLarsPathGramNone sets Gram to None.
+func LinearModelLarsPathGramNone() Option { return With("Gram", None()) }
+
+// LinearModelLarsPathMaxIter sets max_iter: Maximum number of iterations. Default: 500.
+func LinearModelLarsPathMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// LinearModelLarsPathAlphaMin sets alpha_min: Minimum correlation along the path (the Lasso's alpha); the last step is interpolated to it. Default: 0.0.
+func LinearModelLarsPathAlphaMin(v float64) Option { return With("alpha_min", Float(v)) }
+
+// LinearModelLarsPathMethod sets method: 'lar' (Least Angle Regression) or 'lasso'. One of 'lar', 'lasso'. Default: 'lar'.
+func LinearModelLarsPathMethod(v string) Option { return With("method", Str(v)) }
+
+// LinearModelLarsPathCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
+func LinearModelLarsPathCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+
+// LinearModelLarsPathEps sets eps: Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (as Lars'). Default: 2.220446049250313e-16.
+func LinearModelLarsPathEps(v float64) Option { return With("eps", Float(v)) }
+
+// LinearModelLarsPathCopyGram sets copy_Gram: Accepted for scikit-learn compatibility; nothing given is modified. Default: True.
+func LinearModelLarsPathCopyGram(v bool) Option { return With("copy_Gram", Bool(v)) }
+
+// LinearModelLarsPathVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
+func LinearModelLarsPathVerbose(v int64) Option { return With("verbose", Int(v)) }
+
+// LinearModelLarsPathReturnPath sets return_path: Return the whole path; False: only its last point. Default: True.
+func LinearModelLarsPathReturnPath(v bool) Option { return With("return_path", Bool(v)) }
+
+// LinearModelLarsPathReturnNIter sets return_n_iter: Also return the number of iterations. Default: False.
+func LinearModelLarsPathReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
+
+// LinearModelLarsPathPositive sets positive: Restrict the coefficients to be >= 0. Default: False.
+func LinearModelLarsPathPositive(v bool) Option { return With("positive", Bool(v)) }
+
+// LinearModelLarsPathDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinearModelLarsPathDevice(v string) Option { return With("device", Str(v)) }
+
+// LinearModelLarsPathDeviceNone sets device to None.
+func LinearModelLarsPathDeviceNone() Option { return With("device", None()) }
+
+// LEFT: linear_model.lars_path_gram: go_template: function linear_model.lars_path parameter Gram and function linear_model.lars_path_gram both give the Go name LinearModelLarsPathGram: add a naming rule
+
+var fnLinearModelLassoPath = &function{path: "linear_model.lasso_path"}
+
+// LinearModelLassoPath is linear_model.lasso_path: Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
+// Its arrays: x (F32); y (F32); coefInit (F32, nil: not given).
+// Its options: LinearModelLassoPathEps, LinearModelLassoPathNAlphas, LinearModelLassoPathAlphas, LinearModelLassoPathPrecompute, LinearModelLassoPathXy, LinearModelLassoPathCopyX, LinearModelLassoPathVerbose, LinearModelLassoPathReturnNIter, LinearModelLassoPathPositive, LinearModelLassoPathTol, LinearModelLassoPathMaxIter, LinearModelLassoPathRandomState, LinearModelLassoPathSelection, LinearModelLassoPathDevice.
+// It returns the function's outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data).
+func LinearModelLassoPath(x Array, y Array, coefInit Array, opts ...Option) (Outputs, error) {
+	return fnLinearModelLassoPath.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"coef_init", coefInit, 1}}, opts)
+}
+
+// LinearModelLassoPathEps sets eps: Length of the path: alpha_min / alpha_max = eps. Default: 0.001.
+func LinearModelLassoPathEps(v float64) Option { return With("eps", Float(v)) }
+
+// LinearModelLassoPathNAlphas sets n_alphas (int|str: give a Value, such as Int, Float, Str, Dict or None): Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice. One of 'deprecated'. Default: 'deprecated'.
+func LinearModelLassoPathNAlphas(v Value) Option { return With("n_alphas", v) }
+
+// LinearModelLassoPathAlphas sets alphas (int|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending). One of 'warn'. Default: 'warn'.
+func LinearModelLassoPathAlphas(v Value) Option { return With("alphas", v) }
+
+// LinearModelLassoPathPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). One of 'auto'. Default: 'auto'.
+func LinearModelLassoPathPrecompute(v Value) Option { return With("precompute", v) }
+
+// LinearModelLassoPathXy sets Xy: None only: X'y is formed from X and y. Default: None.
+func LinearModelLassoPathXy(v *Matrix[float64]) Option { return With("Xy", MatrixValue(v)) }
+
+// LinearModelLassoPathXyNone sets Xy to None.
+func LinearModelLassoPathXyNone() Option { return With("Xy", None()) }
+
+// LinearModelLassoPathCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
+func LinearModelLassoPathCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+
+// LinearModelLassoPathVerbose sets verbose (bool|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; nothing is printed. Default: False.
+func LinearModelLassoPathVerbose(v Value) Option { return With("verbose", v) }
+
+// LinearModelLassoPathReturnNIter sets return_n_iter: Also return the number of iterations of each alpha. Default: False.
+func LinearModelLassoPathReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
+
+// LinearModelLassoPathPositive sets positive: Restrict the coefficients to be >= 0. Default: False.
+func LinearModelLassoPathPositive(v bool) Option { return With("positive", Bool(v)) }
+
+// LinearModelLassoPathTol sets tol: The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params). Default: 0.0001.
+func LinearModelLassoPathTol(v float64) Option { return With("tol", Float(v)) }
+
+// LinearModelLassoPathMaxIter sets max_iter: The most sweeps of each optimization (scikit-learn's **params). Default: 1000.
+func LinearModelLassoPathMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// LinearModelLassoPathRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func LinearModelLassoPathRandomState(v Value) Option { return With("random_state", v) }
+
+// LinearModelLassoPathSelection sets selection: 'cyclic' (scikit-learn's **params); 'random' is refused. Default: 'cyclic'.
+func LinearModelLassoPathSelection(v string) Option { return With("selection", Str(v)) }
+
+// LinearModelLassoPathDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinearModelLassoPathDevice(v string) Option { return With("device", Str(v)) }
+
+// LinearModelLassoPathDeviceNone sets device to None.
+func LinearModelLassoPathDeviceNone() Option { return With("device", None()) }
+
+var fnLinearModelEnetPath = &function{path: "linear_model.enet_path"}
+
+// LinearModelEnetPath is linear_model.enet_path: Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
+// Its arrays: x (F32); y (F32); coefInit (F32, nil: not given).
+// Its options: LinearModelEnetPathL1Ratio, LinearModelEnetPathEps, LinearModelEnetPathNAlphas, LinearModelEnetPathAlphas, LinearModelEnetPathPrecompute, LinearModelEnetPathXy, LinearModelEnetPathCopyX, LinearModelEnetPathVerbose, LinearModelEnetPathReturnNIter, LinearModelEnetPathPositive, LinearModelEnetPathCheckInput, LinearModelEnetPathTol, LinearModelEnetPathMaxIter, LinearModelEnetPathRandomState, LinearModelEnetPathSelection, LinearModelEnetPathDevice.
+// It returns the function's outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data).
+func LinearModelEnetPath(x Array, y Array, coefInit Array, opts ...Option) (Outputs, error) {
+	return fnLinearModelEnetPath.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"coef_init", coefInit, 1}}, opts)
+}
+
+// LinearModelEnetPathL1Ratio sets l1_ratio: The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso). Default: 0.5.
+func LinearModelEnetPathL1Ratio(v float64) Option { return With("l1_ratio", Float(v)) }
+
+// LinearModelEnetPathEps sets eps: Length of the path: alpha_min / alpha_max = eps. Default: 0.001.
+func LinearModelEnetPathEps(v float64) Option { return With("eps", Float(v)) }
+
+// LinearModelEnetPathNAlphas sets n_alphas (int|str: give a Value, such as Int, Float, Str, Dict or None): Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice. One of 'deprecated'. Default: 'deprecated'.
+func LinearModelEnetPathNAlphas(v Value) Option { return With("n_alphas", v) }
+
+// LinearModelEnetPathAlphas sets alphas (int|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending). One of 'warn'. Default: 'warn'.
+func LinearModelEnetPathAlphas(v Value) Option { return With("alphas", v) }
+
+// LinearModelEnetPathPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). One of 'auto'. Default: 'auto'.
+func LinearModelEnetPathPrecompute(v Value) Option { return With("precompute", v) }
+
+// LinearModelEnetPathXy sets Xy: None only: X'y is formed from X and y. Default: None.
+func LinearModelEnetPathXy(v *Matrix[float64]) Option { return With("Xy", MatrixValue(v)) }
+
+// LinearModelEnetPathXyNone sets Xy to None.
+func LinearModelEnetPathXyNone() Option { return With("Xy", None()) }
+
+// LinearModelEnetPathCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
+func LinearModelEnetPathCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+
+// LinearModelEnetPathVerbose sets verbose (bool|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; nothing is printed. Default: False.
+func LinearModelEnetPathVerbose(v Value) Option { return With("verbose", v) }
+
+// LinearModelEnetPathReturnNIter sets return_n_iter: Also return the number of iterations of each alpha. Default: False.
+func LinearModelEnetPathReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
+
+// LinearModelEnetPathPositive sets positive: Restrict the coefficients to be >= 0. Default: False.
+func LinearModelEnetPathPositive(v bool) Option { return With("positive", Bool(v)) }
+
+// LinearModelEnetPathCheckInput sets check_input: Accepted for scikit-learn compatibility; the inputs are always checked. Default: True.
+func LinearModelEnetPathCheckInput(v bool) Option { return With("check_input", Bool(v)) }
+
+// LinearModelEnetPathTol sets tol: The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params). Default: 0.0001.
+func LinearModelEnetPathTol(v float64) Option { return With("tol", Float(v)) }
+
+// LinearModelEnetPathMaxIter sets max_iter: The most sweeps of each optimization (scikit-learn's **params). Default: 1000.
+func LinearModelEnetPathMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// LinearModelEnetPathRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func LinearModelEnetPathRandomState(v Value) Option { return With("random_state", v) }
+
+// LinearModelEnetPathSelection sets selection: 'cyclic' (scikit-learn's **params); 'random' is refused. Default: 'cyclic'.
+func LinearModelEnetPathSelection(v string) Option { return With("selection", Str(v)) }
+
+// LinearModelEnetPathDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinearModelEnetPathDevice(v string) Option { return With("device", Str(v)) }
+
+// LinearModelEnetPathDeviceNone sets device to None.
+func LinearModelEnetPathDeviceNone() Option { return With("device", None()) }
+
+var fnLinearModelOrthogonalMp = &function{path: "linear_model.orthogonal_mp"}
+
+// LinearModelOrthogonalMp is linear_model.orthogonal_mp: Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+// Its arrays: x (F32); y (F32).
+// Its options: LinearModelOrthogonalMpNNonzeroCoefs, LinearModelOrthogonalMpTol, LinearModelOrthogonalMpPrecompute, LinearModelOrthogonalMpCopyX, LinearModelOrthogonalMpReturnPath, LinearModelOrthogonalMpReturnNIter, LinearModelOrthogonalMpNumericMode, LinearModelOrthogonalMpDevice.
+// It returns the function's outputs by name: coef (data), n_iter (data).
+func LinearModelOrthogonalMp(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnLinearModelOrthogonalMp.call([]fnArray{{"X", x, 2}, {"y", y, rankAsGiven}}, opts)
+}
+
+// LinearModelOrthogonalMpNNonzeroCoefs sets n_nonzero_coefs: The most nonzero coefficients per target; None (with tol None) is 10% of the features, at least one. Not read when tol is given. Default: None.
+func LinearModelOrthogonalMpNNonzeroCoefs(v int64) Option { return With("n_nonzero_coefs", Int(v)) }
+
+// LinearModelOrthogonalMpNNonzeroCoefsNone sets n_nonzero_coefs to None.
+func LinearModelOrthogonalMpNNonzeroCoefsNone() Option { return With("n_nonzero_coefs", None()) }
+
+// LinearModelOrthogonalMpTol sets tol: The largest squared norm of the residual; when given, features are added until it is reached (at most every feature). Default: None.
+func LinearModelOrthogonalMpTol(v float64) Option { return With("tol", Float(v)) }
+
+// LinearModelOrthogonalMpTolNone sets tol to None.
+func LinearModelOrthogonalMpTolNone() Option { return With("tol", None()) }
+
+// LinearModelOrthogonalMpPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility: the pursuit always works on the Gram matrix X'X (precompute=True), which gives the same solution. Default: False.
+func LinearModelOrthogonalMpPrecompute(v Value) Option { return With("precompute", v) }
+
+// LinearModelOrthogonalMpCopyX sets copy_X: Accepted for scikit-learn compatibility: X is never modified. Default: True.
+func LinearModelOrthogonalMpCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+
+// LinearModelOrthogonalMpReturnPath sets return_path: Return every step's coefficients on a last axis (as many steps as the shortest target's pursuit took). Default: False.
+func LinearModelOrthogonalMpReturnPath(v bool) Option { return With("return_path", Bool(v)) }
+
+// LinearModelOrthogonalMpReturnNIter sets return_n_iter: Also return the number of features each target's solution uses. Default: False.
+func LinearModelOrthogonalMpReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
+
+// LinearModelOrthogonalMpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func LinearModelOrthogonalMpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// LinearModelOrthogonalMpNumericModeNone sets numeric_mode to None.
+func LinearModelOrthogonalMpNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// LinearModelOrthogonalMpDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinearModelOrthogonalMpDevice(v string) Option { return With("device", Str(v)) }
+
+// LinearModelOrthogonalMpDeviceNone sets device to None.
+func LinearModelOrthogonalMpDeviceNone() Option { return With("device", None()) }
+
+var fnLinearModelOrthogonalMpGram = &function{path: "linear_model.orthogonal_mp_gram"}
+
+// LinearModelOrthogonalMpGram is linear_model.orthogonal_mp_gram: Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+// Its arrays: gram (F32); xy (F32); normsSquared (F32, nil: not given).
+// Its options: LinearModelOrthogonalMpGramNNonzeroCoefs, LinearModelOrthogonalMpGramTol, LinearModelOrthogonalMpGramCopyGram, LinearModelOrthogonalMpGramCopyXy, LinearModelOrthogonalMpGramReturnPath, LinearModelOrthogonalMpGramReturnNIter, LinearModelOrthogonalMpGramNumericMode, LinearModelOrthogonalMpGramDevice.
+// It returns the function's outputs by name: coef (data), n_iter (data).
+func LinearModelOrthogonalMpGram(gram Array, xy Array, normsSquared Array, opts ...Option) (Outputs, error) {
+	return fnLinearModelOrthogonalMpGram.call([]fnArray{{"Gram", gram, 2}, {"Xy", xy, rankAsGiven}, {"norms_squared", normsSquared, 1}}, opts)
+}
+
+// LinearModelOrthogonalMpGramNNonzeroCoefs sets n_nonzero_coefs: The most nonzero coefficients per target; None (with tol None) is 10% of the features, at least one. Not read when tol is given. Default: None.
+func LinearModelOrthogonalMpGramNNonzeroCoefs(v int64) Option {
+	return With("n_nonzero_coefs", Int(v))
+}
+
+// LinearModelOrthogonalMpGramNNonzeroCoefsNone sets n_nonzero_coefs to None.
+func LinearModelOrthogonalMpGramNNonzeroCoefsNone() Option {
+	return With("n_nonzero_coefs", None())
+}
+
+// LinearModelOrthogonalMpGramTol sets tol: The largest squared norm of the residual (tracked from norms_squared, which it then needs). Default: None.
+func LinearModelOrthogonalMpGramTol(v float64) Option { return With("tol", Float(v)) }
+
+// LinearModelOrthogonalMpGramTolNone sets tol to None.
+func LinearModelOrthogonalMpGramTolNone() Option { return With("tol", None()) }
+
+// LinearModelOrthogonalMpGramCopyGram sets copy_Gram: Accepted for scikit-learn compatibility: Gram is never modified. Default: True.
+func LinearModelOrthogonalMpGramCopyGram(v bool) Option { return With("copy_Gram", Bool(v)) }
+
+// LinearModelOrthogonalMpGramCopyXy sets copy_Xy: Accepted for scikit-learn compatibility: Xy is never modified. Default: True.
+func LinearModelOrthogonalMpGramCopyXy(v bool) Option { return With("copy_Xy", Bool(v)) }
+
+// LinearModelOrthogonalMpGramReturnPath sets return_path: Return every step's coefficients on a last axis (as many steps as the shortest target's pursuit took). Default: False.
+func LinearModelOrthogonalMpGramReturnPath(v bool) Option { return With("return_path", Bool(v)) }
+
+// LinearModelOrthogonalMpGramReturnNIter sets return_n_iter: Also return the number of features each target's solution uses. Default: False.
+func LinearModelOrthogonalMpGramReturnNIter(v bool) Option { return With("return_n_iter", Bool(v)) }
+
+// LinearModelOrthogonalMpGramNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func LinearModelOrthogonalMpGramNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// LinearModelOrthogonalMpGramNumericModeNone sets numeric_mode to None.
+func LinearModelOrthogonalMpGramNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// LinearModelOrthogonalMpGramDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinearModelOrthogonalMpGramDevice(v string) Option { return With("device", Str(v)) }
+
+// LinearModelOrthogonalMpGramDeviceNone sets device to None.
+func LinearModelOrthogonalMpGramDeviceNone() Option { return With("device", None()) }
 
 var fnLanguageModelTrainerParameterRegistry = &function{path: "LanguageModelTrainer.parameter_registry"}
 
@@ -18969,6 +19345,31 @@ func IntegratedBrierScoreDevice(v string) Option { return With("device", Str(v))
 
 // IntegratedBrierScoreDeviceNone sets device to None.
 func IntegratedBrierScoreDeviceNone() Option { return With("device", None()) }
+
+var fnSvmL1MinC = &function{path: "svm.l1_min_c"}
+
+// SvmL1MinC is svm.l1_min_c: Return the lowest bound for C (scikit-learn's l1_min_c): for C in (l1_min_c, infinity) an L1-penalized classifier (LinearSVC with penalty='l1', LogisticRegression with penalty='l1') is guaranteed not to be empty. With Y scikit-learn's LabelBinarizer(neg_label=-1) coding of y, den = max |Y'X| (and max |Y' * intercept_scaling| with fit_intercept); the bound is 0.5 / den for loss='squared_hinge' and 2 / den for loss='log'.
+// Its arrays: x (F32); y (F64).
+// Its options: SvmL1MinCLoss, SvmL1MinCFitIntercept, SvmL1MinCInterceptScaling, SvmL1MinCDevice.
+// It returns the function's outputs by name: l1_min_c (data).
+func SvmL1MinC(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnSvmL1MinC.call([]fnArray{{"X", x, 2}, {"y", y, 1}}, opts)
+}
+
+// SvmL1MinCLoss sets loss: 'squared_hinge' (LinearSVC) or 'log' (LogisticRegression). One of 'squared_hinge', 'log'. Default: 'squared_hinge'.
+func SvmL1MinCLoss(v string) Option { return With("loss", Str(v)) }
+
+// SvmL1MinCFitIntercept sets fit_intercept: Whether the model fits an intercept (the intercept column of intercept_scaling enters the bound). Default: True.
+func SvmL1MinCFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+
+// SvmL1MinCInterceptScaling sets intercept_scaling: The value of the intercept column, > 0. Default: 1.0.
+func SvmL1MinCInterceptScaling(v float64) Option { return With("intercept_scaling", Float(v)) }
+
+// SvmL1MinCDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SvmL1MinCDevice(v string) Option { return With("device", Str(v)) }
+
+// SvmL1MinCDeviceNone sets device to None.
+func SvmL1MinCDeviceNone() Option { return With("device", None()) }
 
 var fnKpssTest = &function{path: "kpss_test"}
 

@@ -13,6 +13,7 @@ from core.split_unit import split_unit_seam
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 from core.function_schema_rows_front import function_schema_rows_front
 from core.split_unit_names import (
+    SPLIT_UNIT_LINEAR,
     SPLIT_UNIT_METRICSFN,
     SPLIT_UNIT_TREES,
     SPLIT_UNIT_CLUSTER,
@@ -30,7 +31,7 @@ from core.split_unit_names import (
 )
 
 #: per function, its owner: the byte "0" (the front) or "0" + the unit's place below
-comptime _OWNERS: StaticString = "44411111199:::::::::::::::::::::::::::::::::::::::::::::1:::::::::<<<::::::4444444433333;;;;;;;;;;000::::::4;;444444444449992666111111999999999999999999::44444444444>333339999999119994444444444444444444444444444444444444444476668888844444444444144::::::::::::::::::::>>>>>>>9999999999999999999991111111111111111111111111111111111111111111111111111111111111111111111111111::::::::::::::::::::::11111111111=44499999999999999995555555555555555555555::::;:::::::::::::::::::::::111111111114<;;;;;999999999999999999;4::::::::::9999999999999999999999999999999999999999999>>>>>:::9999999999999999999999911111111111111111111111111111:1111111111111111111111111111111111111111111111::::::::994600000000000000000"
+comptime _OWNERS: StaticString = "555222222::;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;2;;;;;;;;;===;;;;;;5555555544444<<<<<<<<<<000;;;;;;5<<55555555555:::3777222222::::::::::::::::::;;55555555555?44444:::::::22:::1155555555555555555555555555555555555555555111111187779999955555555555255;;;;;;;;;;;;;;;;;;;;???????:::::::::::::::::::::2222222222222222222222222222222222222222222222222222222222222222222222222222;;;;;;;;;;;;;;;;;;;;;;22222222222>555::::::::::::::::6666666666666666666666;;;;<;;;;;;;;;;;;;;;;;;;;;;;222222222225=<<<<<::::::::::::::::::<5;;;;;;;;;;:::::::::::::::::::::::::::::::::::::::::::?????;;;:::::::::::::::::::::::22222222222222222222222222222;2222222222222222222222222222222222222222222222;;;;;;;;1::5700000000000000000"
 
 
 def _owner_at(owners: StaticString, index: Int) -> Int:
@@ -56,37 +57,39 @@ def _ask(unit: Int, index: Int, params: Bool) raises -> PackedText:
 def function_schema_row(index: Int, params: Bool) raises -> PackedText:
     """Function `index`'s packed params row (`params`) or layout row, and its pool, from the unit that owns
     it. Twice per function per process per library, at its plan's build."""
-    if index < 0 or index >= 701:
+    if index < 0 or index >= 711:
         raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
     var owner = _owner_at(_OWNERS, index)
     if owner == 0:
         return function_schema_rows_front(index, params)
     if owner == 1:
-        return _ask(SPLIT_UNIT_METRICSFN, index, params)
+        return _ask(SPLIT_UNIT_LINEAR, index, params)
     if owner == 2:
-        return _ask(SPLIT_UNIT_TREES, index, params)
+        return _ask(SPLIT_UNIT_METRICSFN, index, params)
     if owner == 3:
-        return _ask(SPLIT_UNIT_CLUSTER, index, params)
+        return _ask(SPLIT_UNIT_TREES, index, params)
     if owner == 4:
-        return _ask(SPLIT_UNIT_DECOMPOSITION, index, params)
+        return _ask(SPLIT_UNIT_CLUSTER, index, params)
     if owner == 5:
-        return _ask(SPLIT_UNIT_NNSESSION, index, params)
+        return _ask(SPLIT_UNIT_DECOMPOSITION, index, params)
     if owner == 6:
-        return _ask(SPLIT_UNIT_LMTOK, index, params)
+        return _ask(SPLIT_UNIT_NNSESSION, index, params)
     if owner == 7:
-        return _ask(SPLIT_UNIT_LMBYTE, index, params)
+        return _ask(SPLIT_UNIT_LMTOK, index, params)
     if owner == 8:
-        return _ask(SPLIT_UNIT_LMCAUSAL, index, params)
+        return _ask(SPLIT_UNIT_LMBYTE, index, params)
     if owner == 9:
-        return _ask(SPLIT_UNIT_SERIES, index, params)
+        return _ask(SPLIT_UNIT_LMCAUSAL, index, params)
     if owner == 10:
-        return _ask(SPLIT_UNIT_STATS, index, params)
+        return _ask(SPLIT_UNIT_SERIES, index, params)
     if owner == 11:
-        return _ask(SPLIT_UNIT_META, index, params)
+        return _ask(SPLIT_UNIT_STATS, index, params)
     if owner == 12:
-        return _ask(SPLIT_UNIT_RECIPE, index, params)
+        return _ask(SPLIT_UNIT_META, index, params)
     if owner == 13:
-        return _ask(SPLIT_UNIT_EVIDENCE, index, params)
+        return _ask(SPLIT_UNIT_RECIPE, index, params)
     if owner == 14:
+        return _ask(SPLIT_UNIT_EVIDENCE, index, params)
+    if owner == 15:
         return _ask(SPLIT_UNIT_FORMATS, index, params)
     raise Error("mojolearn core: function " + String(index) + " has no rows module")

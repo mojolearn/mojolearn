@@ -25,7 +25,7 @@ classdef RidgeCV < mojolearn.Model
         alpha_  % The chosen penalty strength.
         best_score_  % The cross-validated score of the chosen alpha.
         n_features_in_  % The number of features seen in `fit`.
-        cv_results_  % The leave-one-out errors of each alpha (store_cv_results=True).
+        cv_results_  % Each sample's squared leave-one-out error for each alpha, shape (n_samples, n_alphas) (store_cv_results=True with cv=None).
     end
 
     methods
