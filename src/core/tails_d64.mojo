@@ -16,20 +16,25 @@ the copula's Student margin (mcrisk/copula.mojo) and MinCovDet's chi-square cons
 Every one of them had its own copy until this lane (the four betainc copies, the three gamma-tail copies, the
 chi-square and t tail copies of the audit); those copies are deleted and their callers read these words.
 
-THE MATH.
-  (log Gamma, log1p and the normal CDF and quantile are the special functions' one bodies, core/special_d64.mojo
-   `sd_gammaln`, `sd_log1p`, `sd_ndtr`, `sd_ndtri` of lane w530-t1, imported here: no copy of them is kept)
+  (log Gamma, log1p, erfc and the normal CDF and quantile are the special functions' one bodies, core/special_d64.mojo
+   `sd_gammaln`, `sd_log1p` / `sd_log1p_core`, `sd_erfc`, `sd_ndtr`, `sd_ndtri` of lane w530-t1, imported here: no copy
+   of them is kept)
   d_log_gamma_ratio(a, b)        log Gamma(a + b) - log Gamma(a): the Stirling form for a >= 10 (no cancellation of
                                  two large logs), else the two values of `sd_gammaln`
-  d_gammainc / d_gammaincc       P(a, x) and Q(a, x): the series of P below x = a + 1, the modified Lentz continued
-                                 fraction of Q above (Numerical Recipes 6.2); the other one as the complement. The
+  d_gammainc / d_gammaincc       P(a, x) and Q(a, x): for a > 20 and |x - a| < 3a/10 Temme's uniform asymptotic
+                                 expansion (DLMF 8.12.3 / 8.12.4, SciPy's Cephes `asymptotic_series`, the coefficient
+                                 table core/tails_temme.mojo), so no a, however large, needs more than about a hundred
+                                 terms; elsewhere the series of P below x = a + 1, the modified Lentz continued
+                                 fraction of Q above (Numerical Recipes 6.2), the other one as the complement. The
                                  prefix x^a e^-x / Gamma(a) is formed for a >= 10 as a (log1p(t) - t) + log(a / 2 pi) / 2
                                  - delta(a), t = (x - a) / a, delta the Stirling series (Boost's construction), so a
                                  large a loses no digits to log Gamma(a)
   d_betainc / d_betaincc         I_x(a, b) and its complement: NR 6.4's continued fraction on the side of the mean
-                                 that converges, the other side by I_x(a, b) = 1 - I_y(b, a), y = 1 - x given exactly
-                                 by the caller; the prefix x^a y^b / B(a, b) for large a and b in the same log1p form
-                                 around the mode (a log1p(s) + b log1p(r), s = (x - x0) / x0, x0 = a / (a + b))
+                                 that converges (O(sqrt(max(a, b))) terms, bounded by `_d_betacf_terms`, which follows
+                                 the shapes: NaN, no result, only past max(a, b) = 1e16 near the mean), the other side
+                                 by I_x(a, b) = 1 - I_y(b, a), y = 1 - x given exactly by the caller; the prefix
+                                 x^a y^b / B(a, b) for large a and b in the same log1p form around the mode
+                                 (a log1p(s) + b log1p(r), s = (x - x0) / x0, x0 = a / (a + b))
   d_gammaincinv / d_gammainccinv NR 3rd ed. 6.2.1 `invgammp`: the starting value, then Halley steps on P (or on Q for
                                  the upper inverse: the complement target is never formed by a subtraction)
   d_betaincinv / d_betainccinv   NR 3rd ed. 6.4 `invbetai`: the starting value, then Halley steps on I (or its
@@ -42,9 +47,9 @@ THE MATH.
                                  CDF (log1p of the upper tail; Mills' series past 30)
   the distributions' log densities d_*_logpdf, on the same prefixes
 
-Each stopped at relative step 1e-16 (series, fractions) or 1e-8 (a Halley step: the error after it is about the
-cube), or at the term bound. Products through `dmul` (never fused), log and exp through `dlog` / `dexp` (the portable
-float64 functions on the host, their soft twins in an Apple kernel), square roots and quotients IEEE: the same words on
+Each stopped at relative step 1e-16 (series), a factor within 2^-52 of 1 (fractions) or 1e-8 (a Halley step: the
+error after it is about the cube), or at the term bound. Products through `dmul` (never fused), log and exp through
+`dlog` / `dexp` (the portable float64 functions on the host, their soft twins in an Apple kernel), square roots and quotients IEEE: the same words on
 every column. Every decision is a word comparison, false for NaN, as the host's `<`. Constants are IEEE words or exact
 integer quotients (`_q`: one correctly rounded division, the word of the decimal literal), so no float64 value exists
 in an Apple kernel. No module state, no allocation, no launch: a second binary compiling this file holds nothing.
@@ -55,10 +60,11 @@ gammainc(0, x) is 1 for x > 0; the inverses answer 0 and +inf (or 1) at the ends
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp,
-    dlog, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dfrom_f32,
+    dlog, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dfrom_int, dceil_int, dfrom_f32,
 )
 # lane w530-t1's one bodies (no cycle: special_d64 and d64_math import nothing of this file)
-from core.special_d64 import sd_gammaln, sd_log1p, sd_log1p_core, sd_ndtr, sd_ndtri, sd_round_f32
+from core.special_d64 import sd_gammaln, sd_log1p, sd_log1p_core, sd_erfc, sd_ndtr, sd_ndtri, sd_round_f32
+from core.tails_temme import temme_ck, TEMME_K  # Temme's coefficients (the large-shape route of P and Q)
 
 #: The alternatives of a one- or two-sided p-value (x_prep/stats_tests.mojo ST_ALT_* and core/tails64.mojo TAIL_* are
 #: these).
@@ -67,6 +73,10 @@ comptime D_TAIL_LESS = 1
 comptime D_TAIL_GREATER = 2
 
 comptime _EPS = UInt64(0x3C9CD2B297D889BC)           # 1e-16
+#: 2^-52, the spacing of the words above 1: a Lentz step whose factor is within one rounding of 1 has converged
+#: (NR 3rd ed. stops at |delta - 1| <= epsilon; 1e-16 would admit only delta = 1 or 1 - 2^-53 and a fraction whose
+#: factor rounds to 1 + 2^-52 for ever would never stop)
+comptime _ULP1 = UInt64(0x3CB0000000000000)
 comptime _TINY = UInt64(0x01A56E1FC2F8F359)          # 1e-300
 comptime _E8 = UInt64(0x3E45798EE2308C3A)            # 1e-8
 comptime _LOG_SQRT_2PI = UInt64(0x3FED67F1C864BEB5)  # 0.91893853320467274178
@@ -75,12 +85,15 @@ comptime _THREE = UInt64(0x4008000000000000)
 comptime _SIX = UInt64(0x4018000000000000)
 comptime _TEN = UInt64(0x4024000000000000)
 comptime _THIRTY = UInt64(0x403E000000000000)
+comptime _TWENTY = UInt64(0x4034000000000000)
+comptime _THREE_TENTHS = UInt64(0x3FD3333333333333)  # 0.3
 comptime _QUARTER = UInt64(0x3FD0000000000000)
 comptime _FIVE_SIXTHS = UInt64(0x3FEAAAAAAAAAAAAB)   # 5.0 / 6.0
 comptime _NEG_TWO = UInt64(0xC000000000000000)
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)           # 0.6931471805599453
-#: NR's beta and gamma fractions and the gamma series need O(sqrt(max(a, b))) terms: the bound covers a = 1e9
+#: the gamma series and fraction outside Temme's band converge within a few hundred terms for every a (the bound is a
+#: guard; the beta fraction's bound follows its shapes, `_d_betacf_terms`)
 comptime _TERMS = 200000
 #: Halley steps of an inverse (NR takes 10 for the beta, 12 for the gamma; a step after convergence moves nothing)
 comptime _HALLEY = 20
@@ -193,15 +206,59 @@ def _d_gamma_q_cf(a: D64, x: D64) -> D64:
         d = ddiv(D64_ONE, d)
         var delta = dmul(d, c)
         h = dmul(h, delta)
-        if dlt(dabs(dsub(delta, D64_ONE)), _EPS):
+        if dle(dabs(dsub(delta, D64_ONE)), _ULP1):
             break
     return dmul(dexp(_d_gamma_log_front(a, x)), h)
 
 
+@always_inline
+def _d_gamma_temme_band(a: D64, x: D64) -> Bool:
+    """The large-shape route: a > 20 and |x - a| / a < 3/10 (SciPy's band for 20 < a < 200, taken for every larger a
+    too: Temme's expansion is uniform in eta, and the series and fraction outside the band converge within about a
+    hundred terms whatever a is, so no a, however large, reaches the term bound)."""
+    return dgt(a, _TWENTY) and dlt(dabs(dsub(x, a)), dmul(_THREE_TENTHS, a))
+
+
+def _d_gamma_temme(a: D64, x: D64, upper: Bool) -> D64:
+    """P(a, x) (upper False) or Q(a, x) (upper True) by Temme's uniform asymptotic expansion, DLMF 8.12.3 / 8.12.4
+    (SciPy's Cephes igam.c `asymptotic_series`): eta = sign(s) sqrt(-2 log1pmx(s)), s = (x - a) / a;
+    Q = erfc(eta sqrt(a / 2)) / 2 + R, P = erfc(-eta sqrt(a / 2)) / 2 - R, R = exp(-a eta^2 / 2) / sqrt(2 pi a) *
+    sum_k c_k(eta) a^-k (core/tails_temme.mojo), the sum stopped when a term grows or falls below 1e-16 of the sum."""
+    var s = ddiv(dsub(x, a), a)
+    var e2 = dmul(_NEG_TWO, _d_log1pmx(s))  # eta^2 >= 0
+    var eta = dsqrt(e2)
+    if dlt(s, D64_ZERO):
+        eta = dneg(eta)
+    var u = dmul(eta, dsqrt(dmul(D64_HALF, a)))
+    var head = dmul(D64_HALF, sd_erfc(u if upper else dneg(u)))
+    var total = D64_ZERO
+    var afac = D64_ONE
+    var old = D64_INF
+    var inv_a = ddiv(D64_ONE, a)
+    for k in range(TEMME_K):  # small-loop(the expansion's terms of one scalar: at most 25)
+        var term = dmul(temme_ck(k, eta), afac)
+        var mag = dabs(term)
+        if dgt(mag, old):
+            break
+        total = dadd(total, term)
+        if dlt(mag, dmul(_EPS, dabs(total))):
+            break
+        old = mag
+        afac = dmul(afac, inv_a)
+    var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
+    var v = dadd(head, r) if upper else dsub(head, r)
+    if dlt(v, D64_ZERO):
+        return D64_ZERO
+    return D64_ONE if dgt(v, D64_ONE) else v
+
+
 def d_upper_gamma_q(a: D64, x: D64) -> D64:
-    """Q(a, x) for a > 0 finite, x >= 0 (1 for x not above 0): core/tails64.mojo `upper_gamma_q`."""
+    """Q(a, x) for a > 0 finite, x >= 0 (1 for x not above 0): core/tails64.mojo `upper_gamma_q`. Near x = a for
+    a > 20 Temme's expansion (`_d_gamma_temme`), else the series of P below a + 1 and the fraction of Q above."""
     if not dgt(x, D64_ZERO):
         return D64_ONE
+    if _d_gamma_temme_band(a, x):
+        return _d_gamma_temme(a, x, True)
     if dlt(x, dadd(a, D64_ONE)):
         var p = _d_gamma_p_series(a, x)
         return dsub(D64_ONE, p) if dlt(p, D64_ONE) else D64_ZERO
@@ -210,9 +267,11 @@ def d_upper_gamma_q(a: D64, x: D64) -> D64:
 
 
 def d_lower_gamma_p(a: D64, x: D64) -> D64:
-    """P(a, x) for a > 0 finite, x >= 0 (0 for x not above 0)."""
+    """P(a, x) for a > 0 finite, x >= 0 (0 for x not above 0); the routes of `d_upper_gamma_q`."""
     if not dgt(x, D64_ZERO):
         return D64_ZERO
+    if _d_gamma_temme_band(a, x):
+        return _d_gamma_temme(a, x, False)
     if dlt(x, dadd(a, D64_ONE)):
         var p = _d_gamma_p_series(a, x)
         return p if dlt(p, D64_ONE) else D64_ONE
@@ -317,8 +376,20 @@ def d_gammainccinv(a: D64, y: D64) -> D64:
 # ================================================================ the incomplete beta function
 
 
+@always_inline
+def _d_betacf_terms(a: D64, b: D64) -> Int:
+    """The term bound of `_d_betacf`: 200 + 64 ceil(sqrt(max(a, b))). The fraction converges in O(sqrt(max(a, b)))
+    terms (NR 6.4) and stops at convergence, so the bound costs a call nothing; it follows the shapes so that no
+    shape, however large, is cut short (every max(a, b) up to 1e16; past that 0, the fraction answers NaN)."""
+    var root = dsqrt(dmax(a, b))
+    if dgt(root, dfrom_int(100000000)):
+        return 0
+    return 200 + 64 * dceil_int(root)
+
+
 def _d_betacf(a: D64, b: D64, x: D64) -> D64:
-    """NR 6.4 `betacf`: the continued fraction of I_x(a, b) (modified Lentz)."""
+    """NR 6.4 `betacf`: the continued fraction of I_x(a, b) (modified Lentz); NaN when it has not converged within
+    `_d_betacf_terms` (no result, as SciPy answers when its series does not converge)."""
     var qab = dadd(a, b)
     var qap = dadd(a, D64_ONE)
     var qam = dsub(a, D64_ONE)
@@ -326,7 +397,7 @@ def _d_betacf(a: D64, b: D64, x: D64) -> D64:
     var d = _clamp_tiny(dsub(D64_ONE, ddiv(dmul(qab, x), qap)))
     d = ddiv(D64_ONE, d)
     var h = d
-    for m in range(1, _TERMS + 1):  # small-loop(continued-fraction terms of one scalar)
+    for m in range(1, _d_betacf_terms(a, b) + 1):  # small-loop(continued-fraction terms of one scalar)
         var fm = dfrom_int(m)
         var m2 = dmul(D64_TWO, fm)
         var aa = ddiv(dmul(dmul(fm, dsub(b, fm)), x), dmul(dadd(qam, m2), dadd(a, m2)))
@@ -340,9 +411,9 @@ def _d_betacf(a: D64, b: D64, x: D64) -> D64:
         d = ddiv(D64_ONE, d)
         var delta = dmul(d, c)
         h = dmul(h, delta)
-        if dlt(dabs(dsub(delta, D64_ONE)), _EPS):
-            break
-    return h
+        if dle(dabs(dsub(delta, D64_ONE)), _ULP1):
+            return h
+    return D64_NAN
 
 
 def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
@@ -854,19 +925,6 @@ def d_f_logpdf(dfn: D64, dfd: D64, x: D64) -> D64:
 
 
 # ================================================================ float32 callers
-
-
-@always_inline
-def d_betainc_f32(a: Float32, b: Float32, x: Float32) -> Float32:
-    """I_x(a, b) of float32 arguments: `d_betainc_pub` on the exactly widened words, rounded once to the nearest
-    float32 and flushed (core/special_d64.mojo `sd_round_f32`), the same word on every column."""
-    return sd_round_f32(d_betainc_pub(dfrom_f32(a), dfrom_f32(b), dfrom_f32(x)))
-
-
-@always_inline
-def d_gammainc_f32(a: Float32, x: Float32) -> Float32:
-    """P(a, x) of float32 arguments: `d_gammainc`, rounded once."""
-    return sd_round_f32(d_gammainc(dfrom_f32(a), dfrom_f32(x)))
 
 
 @always_inline
