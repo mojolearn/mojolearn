@@ -300,8 +300,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   use, on the CPU and every GPU.
 - **`RidgeClassifierCV`.** With `cv=None` the efficient leave-one-out of RidgeCV on the {-1, 1} coded classes (one
   alpha for every class), otherwise the accuracy over the splits (stratified folds for an integer `cv`); then
-  RidgeClassifier at `alpha_`. `cv_results_` (with `store_cv_results=True`) holds the mean leave-one-out squared error
-  of each coded class and alpha.
+  RidgeClassifier at `alpha_`. `cv_results_` (with `store_cv_results=True`) holds each sample's leave-one-out squared
+  error for each coded class and alpha, shape `(n_samples, n_targets, n_alphas)`, as scikit-learn's.
+- Behaviour change: `RidgeCV.cv_results_` (with `store_cv_results=True`) is each sample's leave-one-out squared error
+  for each alpha, shape `(n_samples, n_alphas)`, as scikit-learn's; before, it was the mean over the samples. With
+  one alpha and `store_cv_results=True`, the leave-one-out runs as well, so `best_score_` is its score.
+- `LassoLarsIC(positive=True)` estimates the noise variance with the non-negative least-squares fit, as scikit-learn
+  does, also when `max_iter` stops the path before its end.
 - **scikit-learn's functions**: `linear_model.ridge_regression` (Ridge's solve), `linear_model.lars_path` and
   `lars_path_gram` (the LARS path, from X or from given statistics), `linear_model.lasso_path` and `enet_path` (the
   warm-started coordinate-descent path LassoCV and ElasticNetCV run, with each alpha's duality gap),
