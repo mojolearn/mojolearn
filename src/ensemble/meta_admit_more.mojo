@@ -196,6 +196,15 @@ def _ovo_words(e: SchemaEstimator, nested: MetaNested) raises -> List[Float64]:
     """OneVsOneClassifier: a classifier base; OVO_DECISION, its class's decision_function (`_predict_binary` reads it
     first)."""
     _classifier_base(e, nested, 0)
+    for i in range(len(nested.keys)):  # small-loop(the base's named values)
+        # audit w550-a7a: a pairwise base (scikit-learn's `input_tags.pairwise`: a precomputed kernel or distance
+        # matrix) fits each pair on X[rows][:, rows] and predicts on X[:, rows] (`pairwise_indices_`); the pair units
+        # here read X's columns whole, so such a base is refused in words rather than fitted on the wrong columns
+        if ((nested.keys[i] == "kernel" or nested.keys[i] == "metric" or nested.keys[i] == "affinity")
+                and _is_text(nested.values[i], "precomputed")):
+            raise Error("NotImplementedError: mojolearn: OneVsOneClassifier over a pairwise estimator (" + nested.name
+                        + "(" + nested.keys[i] + "='precomputed')) is not served: its pairs would read the Gram "
+                        + "matrix's columns whole. Pass the features with a kernel the estimator computes itself")
     return [1.0 if _class_has(nested, "decision_function") else 0.0]
 
 

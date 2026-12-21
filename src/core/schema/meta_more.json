@@ -51,7 +51,8 @@
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels seen in fit, sorted."},
         {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'estimators_'): NEW state handles the caller owns, one per pair in scikit-learn's order (ensemble/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted pair classifiers, n_classes * (n_classes - 1) / 2 of them, pair (0, 1) first."}
+        {"name": "estimators_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'estimators_'): NEW state handles the caller owns, one per pair in scikit-learn's order (ensemble/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted pair classifiers, n_classes * (n_classes - 1) / 2 of them, pair (0, 1) first."},
+        {"name": "pairwise_indices_", "none": true, "shape": "scalar", "dtype": "F64", "note": "audit w550-a7a: scikit-learn's value for every estimator that is not pairwise; a pairwise estimator (a precomputed kernel or distance matrix) is refused at construction (ensemble/meta_admit_more.mojo `_ovo_words`)", "doc": "None: the estimator reads features, not a precomputed matrix, so every pair reads all of X's columns."}
       ]
     },
     {
