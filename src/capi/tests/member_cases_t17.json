@@ -149,6 +149,72 @@
      {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [2, 12], "data": [1.5, 1.9, 1.4, 2.3, 2.0, 1.2, 1.6, 2.1, 1.8, 1.3, 1.7, 2.2, 0.6, 1.1, 0.4, 1.3, 1.0, 0.2, 0.8, 1.4, 0.9, 0.3, 0.7, 1.2]}]},
      {"method": "predict", "as": "$p2", "values": [{"key": "start", "kind": "int", "integer": 0}]},
      {"attribute": "fittedvalues_", "expect": [{"same_as": "$p2"}, {"differs_from": "$fv.fittedvalues_"}]}
+   ]},
+
+  {"name": "t17_rsf_oob_one_draw",
+   "fixture": "RandomSurvivalForest(n_estimators=1, max_samples=1, oob_score=True, random_state=3) on five subjects, every one an event, at the distinct times 1 .. 5 (y the (event, time) pairs): the one tree grows on its one drawn subject (min_samples_split 6: a single leaf), so worked by hand that leaf's risk is the sum of its Nelson-Aalen cumulative hazard over the five event times, 5 - k for the subject of time rank k (0-based); the drawn subject is in bag for the only tree, its oob_prediction_ 0, every other subject's 5 - k: exactly four nonzero predictions, each in [1, 5], summing to 4 (5 - k). Harrell's C of those predictions: the 10 pairs are all comparable (every subject an event, the times distinct), the 6 pairs without the drawn subject tied (one half each), the k earlier subjects against it concordant, the 4 - k later ones discordant: oob_score_ = (3 + k) / 10 = 0.8 - sum(oob_prediction_) / 40, whichever subject the seed draws",
+   "estimator": "RandomSurvivalForest",
+   "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "max_samples", "kind": "int", "value": 1}, {"param": "oob_score", "kind": "bool", "value": true}, {"param": "random_state", "kind": "int", "value": 3}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}, {"key": "y", "dtype": "F32", "rows": 5, "cols": 2, "data": [1, 1, 1, 2, 1, 3, 1, 4, 1, 5]}]},
+     {"attribute": "oob_prediction_", "as": "$p", "expect": [{"count": 5}, {"range": [0, 5]}, {"apply": "count_nonzero", "values": [4]}]},
+     {"attribute": "oob_score_", "expect": [{"range": [0.3, 0.7]}, {"same_as": "$p.oob_prediction_", "ref_apply": "sum", "ref_scale": -0.025, "ref_shift": 0.8, "tolerance": 1e-12}]}
+   ]},
+
+  {"name": "t17_rsf_oob_refusals_and_default",
+   "fixture": "RandomSurvivalForest(n_estimators=4, random_state=7) on the same five subjects with one censoring: without oob_score the out-of-bag attributes are refused in scikit-learn's AttributeError words and nothing changes in the fit (the forest fitted with oob_score=True predicts the same words); oob_score=True with bootstrap=False is refused at fit in scikit-learn's words",
+   "estimator": "RandomSurvivalForest",
+   "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 7}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}, {"key": "y", "dtype": "F32", "rows": 5, "cols": 2, "data": [1, 1, 1, 2, 0, 3, 1, 4, 1, 5]}]},
+     {"attribute": "oob_score_", "refusal": {"contains": "has no attribute 'oob_score_'"}},
+     {"attribute": "oob_prediction_", "refusal": {"contains": "has no attribute 'oob_prediction_'"}},
+     {"method": "predict", "as": "$plain", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}]},
+     {"make": {"estimator": "RandomSurvivalForest", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "oob_score", "kind": "bool", "value": true}]}, "as": "$oob"},
+     {"method": "fit", "on": "$oob", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}, {"key": "y", "dtype": "F32", "rows": 5, "cols": 2, "data": [1, 1, 1, 2, 0, 3, 1, 4, 1, 5]}]},
+     {"method": "predict", "on": "$oob", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}], "expect": [{"same_as": "$plain"}]},
+     {"attribute": "oob_prediction_", "on": "$oob", "expect": [{"count": 5}, {"range": [0, "inf"]}]},
+     {"make": {"estimator": "RandomSurvivalForest", "construct": [{"param": "bootstrap", "kind": "bool", "value": false}, {"param": "oob_score", "kind": "bool", "value": true}]}, "as": "$nob"},
+     {"method": "fit", "on": "$nob", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.3, 1.2, -0.5, 2.0, 0.8]}, {"key": "y", "dtype": "F32", "rows": 5, "cols": 2, "data": [1, 1, 1, 2, 0, 3, 1, 4, 1, 5]}],
+      "refusal": {"text": "ValueError: Out of bag estimation only available if bootstrap=True"}}
+   ]},
+
+  {"name": "t17_cox_residuals_by_hand",
+   "fixture": "CoxPHFitter() (Efron ties, no penalty) on five subjects: x 0, 1, -1, 2, -2, durations 1, 2, 2, 3, 4, events 1, 1, 1, 0, 1 (one tie at 2, a censoring at 3). Worked by hand: the score is zero at beta 0 (every risk set's covariate sum is 0: 0+1-1+2-2, 1-1+2-2, -2 alone at 4 where it is its own mean), so params_ is 0, every partial hazard 1, the Breslow baseline jumps 1/5, 2/4, 1/1 (H 0.2, 0.7, 0.7, 1.7 at 1, 2, 3, 4) and the information (standardized, std sqrt(2.5)) 0.8 + (1 + 1.2) + 0 = 3, variance_matrix_ 1 / (3 * 2.5) = 2/15. lifelines' row order is the caller's (durations ascending, the tie both events). martingale e - H(t): 0.8, 0.3, 0.3, -0.7, -0.7 (summing to 0); deviance sign(m) sqrt(-2 (m + e log(e - m))): sqrt(-2 (0.8 + log 0.2)), sqrt(-2 (0.3 + log 0.7)) twice, -sqrt(1.4), -sqrt(-2 (-0.7 + log 1.7)); score (lifelines' row form, standardized units, u = 1/sqrt(2.5)): 0, 0.55 u, u / 180, -151 u / 90, 131 u / 90; delta_beta (score times std times variance: the u cancels) 0, 0.55, 1/180, -151/90, 131/90 each times 2/15; schoenfeld (event rows 0, 1, 2, 4: x minus the risk set's mean, 0 at 1 and 2, -2 at 4): 0, 1, -1, 0; scaled_schoenfeld (n_events_ 4 times variance_matrix_: 8/15, lifelines adds no coefficient): 0, 8/15, -8/15, 0. An unknown kind and a call before fit are refused",
+   "estimator": "CoxPHFitter",
+   "calls": [
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "martingale"}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "refusal": {"text": "ValueError: This CoxPHFitter instance is not fitted yet. Call 'fit' first."}},
+     {"method": "fit", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}]},
+     {"attribute": "params_", "expect": [{"values": [0], "tolerance": 1e-9}]},
+     {"attribute": "variance_matrix_", "expect": [{"values": [0.13333333333333333], "tolerance": 1e-9}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "martingale"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [5, 3], "values": [1, 1, 0.8, 2, 1, 0.3, 2, 1, 0.3, 3, 0, -0.7, 4, 1, -0.7], "tolerance": 1e-9}, {"of": "index", "values": [0, 1, 2, 3, 4]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "deviance"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [5, 3], "values": [1, 1, 1.2723505118, 2, 1, 0.3366747509, 2, 1, 0.3366747509, 3, 0, -1.1832159566, 4, 1, -0.5820167505], "tolerance": 1e-6}, {"of": "index", "values": [0, 1, 2, 3, 4]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "score"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [5, 1], "values": [0, 0.3478505426185217, 0.0035136418446315328, -1.061119837078723, 0.920574163293462], "tolerance": 1e-9}, {"of": "index", "values": [0, 1, 2, 3, 4]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "delta_beta"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [5, 1], "values": [0, 0.07333333333333333, 0.0007407407407407407, -0.2237037037037037, 0.19407407407407407], "tolerance": 1e-9}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "schoenfeld"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [4, 1], "values": [0, 1, -1, 0], "tolerance": 1e-9}, {"of": "index", "values": [0, 1, 2, 4]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "scaled_schoenfeld"}, {"key": "event_observed", "kind": "numbers", "tuple": [1, 1, 1, 0, 1]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "expect": [{"of": "residuals", "shape": [4, 1], "values": [0, 0.5333333333333333, -0.5333333333333333, 0], "tolerance": 1e-9}, {"of": "index", "values": [0, 1, 2, 4]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "cox_snell"}], "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0, 1, -1, 2, -2]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [1, 2, 2, 3, 4]}],
+      "refusal": {"text": "ValueError: CoxPHFitter: kind must be in ['schoenfeld', 'score', 'delta_beta', 'deviance', 'martingale', 'scaled_schoenfeld']"}}
+   ]},
+
+  {"name": "t17_cox_residuals_strata_weights",
+   "fixture": "CoxPHFitter() fitted with strata [0, 0, 0, 1, 1, 1] and weights [1, 2, 1, 1, 1, 2] on x 0.5, -1, 1.5, 0, 2, -0.5, durations 1, 2, 3, 1, 2, 3, all events. Judged by hand: lifelines' row order groups the strata, then the durations (rows 0, 1, 2, then 3, 4, 5: the index), every row is present in the martingale table (finite), every subject is an event so the Schoenfeld table holds all six rows in that order; a stratum label not seen in fit is refused in the predictions' words",
+   "estimator": "CoxPHFitter",
+   "calls": [
+     {"method": "fit", "values": [{"key": "strata", "kind": "numbers", "tuple": [0, 0, 0, 1, 1, 1]}, {"key": "weights", "kind": "numbers", "tuple": [1, 2, 1, 1, 1, 2]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.5, -1, 1.5, 0, 2, -0.5]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [1, 2, 3, 1, 2, 3]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "martingale"}, {"key": "strata", "kind": "numbers", "tuple": [0, 0, 0, 1, 1, 1]}, {"key": "weights", "kind": "numbers", "tuple": [1, 2, 1, 1, 1, 2]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.5, -1, 1.5, 0, 2, -0.5]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [1, 2, 3, 1, 2, 3]}],
+      "expect": [{"of": "residuals", "shape": [6, 3]}, {"of": "residuals", "finite": true}, {"of": "index", "values": [0, 1, 2, 3, 4, 5]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "schoenfeld"}, {"key": "strata", "kind": "numbers", "tuple": [0, 0, 0, 1, 1, 1]}, {"key": "weights", "kind": "numbers", "tuple": [1, 2, 1, 1, 1, 2]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.5, -1, 1.5, 0, 2, -0.5]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [1, 2, 3, 1, 2, 3]}],
+      "expect": [{"of": "residuals", "shape": [6, 1]}, {"of": "index", "values": [0, 1, 2, 3, 4, 5]}]},
+     {"method": "compute_residuals", "values": [{"key": "kind", "kind": "str", "text": "score"}, {"key": "strata", "kind": "numbers", "tuple": [0, 0, 0, 1, 1, 2]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.5, -1, 1.5, 0, 2, -0.5]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [1, 2, 3, 1, 2, 3]}],
+      "refusal": {"text": "ValueError: CoxPHFitter: stratum 2 was not seen in fit"}}
    ]}
  ]
 }
