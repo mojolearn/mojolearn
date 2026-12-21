@@ -36,11 +36,12 @@ def pos_inf() -> Float32:
 
 # TOMBSTONE-NOTE (lane w530-t1, 2026-12-20): `lgammaf` (a forward to core/special_scalar.mojo), `_betacf`, `betainc` and
 # `gammaincc` (Numerical Recipes' float32 incomplete beta and gamma) are deleted: the p-values below and the callers
-# that imported them (x_prep/scorecard.mojo, x_neighbors/spatial_autocorr.mojo, mcrisk/copula.mojo) call the
-# product's ONE incomplete beta and gamma, core/special_d64.mojo `sd_betainc_f32` / `sd_gammaincc_f32` (the public
-# `special.betainc` / `gammaincc` bodies in float64, rounded once to float32), on every column. Bits change for every
-# F and chi-square p-value; the tail digits a float32 continued fraction lost come back. Code recoverable at
-# c031103f36.
+# that imported them (x_prep/scorecard.mojo, x_neighbors/spatial_autocorr.mojo) call the product's ONE incomplete beta
+# and gamma in float64, core/special_d64.mojo `sd_betainc_f32` / `sd_gammaincc_f32` (the public `special.betainc` /
+# `gammaincc` float64 bodies, rounded once to float32: once per feature, so the tail digits a float32 continued
+# fraction lost come back); mcrisk/copula.mojo's per-element Student CDF calls the one float32 incomplete beta,
+# core/special_scalar.mojo `special_betainc` (this file's `betainc`, moved there). Bits change for every F and
+# chi-square p-value, on every column together. Code recoverable at c031103f36.
 
 
 def f_sf(dfn: Float32, dfd: Float32, fv: Float32) -> Float32:
