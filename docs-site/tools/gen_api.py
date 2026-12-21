@@ -158,6 +158,10 @@ FAMILIES = [
     ("fft", "Fourier and spherical harmonic transforms",
      "Discrete Fourier transforms under the numpy.fft names, and real spherical harmonic transforms.",
      ("fft",), ("FFT",), {"fft"}),
+    ("distances", "Pairwise distances",
+     "SciPy's cdist, pdist and squareform under scipy.spatial.distance's names; scikit-learn's pairwise_distances "
+     "family is in metrics.",
+     ("spatial",), (), {"spatial"}),
     ("image", "Images, volumes and medical imaging",
      "Resize, rescale and zoom images and volumes, spline interpolation, and resampling to a new voxel spacing; "
      "segmentation metrics, connected components, morphology and registration.",

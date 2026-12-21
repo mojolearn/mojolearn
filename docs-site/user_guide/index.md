@@ -14,6 +14,7 @@ clustering
 single_cell
 decomposition
 neighbors
+distances
 gaussian_process
 time_series
 state_space

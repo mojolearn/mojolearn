@@ -28,6 +28,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `verify()` stays at the top level and `python -m mojolearn verify` and every `verify-...` command are unchanged.
   `activity_begin`, `activity_end` and `mode_policy_mask` are now in the module `diagnostics`. The old names are gone.
 
+### Distances
+
+- **Pairwise distances as functions.** `spatial.distance.cdist`, `pdist` and `squareform` with SciPy's names, metrics,
+  aliases and arguments (`p`, `w`, `V`, `VI`, `out`), and scikit-learn's `metrics.pairwise_distances`,
+  `euclidean_distances`, `nan_euclidean_distances`, `pairwise_distances_argmin`, `pairwise_distances_argmin_min`,
+  `pairwise_distances_chunked` and `metrics.pairwise.manhattan_distances`, `cosine_distances` and
+  `haversine_distances`, on the CPU and every GPU, with the same bits on each
+  ([Distances](docs-site/user_guide/distances.md)).
+- **One distance computation everywhere.** These functions, the neighbors searches, KDE, OPTICS, MeanShift, Affinity
+  Propagation, FlowSOM, Isomap, MDS, KNNImputer, the spatial statistics and the covariance Mahalanobis distances
+  compute a distance with the same code. Results of OPTICS, MeanShift, Affinity Propagation, FlowSOM, Isomap and MDS
+  with a Minkowski or cosine metric, and of the neighbors searches with the correlation metric, change in their last
+  bits, on every device together.
+
 ### Numerics
 
 - **`identical` Monte Carlo risk:** the Frank copula's sampling and its conditional keep their value over the whole

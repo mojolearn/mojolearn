@@ -119,7 +119,7 @@ _GUIDES = {
     "language_models": "language_models", "autograd": "autograd",
     "state_space": "state_space", "signal": "signal", "bayes": "bayes", "conformal": "conformal",
     "causal": "causal", "survival": "survival", "geostat": "geostat", "finance": "finance",
-    "optimize": "optimize", "random": "random_streams",
+    "optimize": "optimize", "random": "random_streams", "distances": "distances",
 }
 _ESTIMATOR_FAMILIES = {"boosting", "trees", "linear", "clustering", "decomposition", "neighbors",
                        "gaussian_process", "time_series", "preprocessing", "svm_kernels", "density"}
