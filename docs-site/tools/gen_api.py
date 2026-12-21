@@ -97,13 +97,15 @@ FAMILIES = [
     ("evaluation", "Metrics, model selection and resampling", "Scores, cross-validation, bootstrap and permutation tests.",
      ("metrics", "model_selection", "resample", "calibration", "multiclass", "multioutput"), ("SPLIT",),
      {"metrics", "model_selection", "resample"}),
+    # (lane w530-t14: the tests, rankdata and ks_2samp live in the module stats only, which the module tuple brings in)
     ("statistics", "Statistical tests",
-     "Rank, signed-rank and t tests, the two-sample Kolmogorov-Smirnov test, logistic-regression inference, "
-     "multiple-testing corrections and the resampling methods of the tests; the distribution functions (cdf, sf, ppf, "
-     "isf, pdf, logpdf) of stats.norm, t, chi2, f, beta and gamma under the scipy.stats names.",
-     ("stats",), (), {"ks_2samp", "logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rankdata",
-              "rank_genes_groups", "mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "ttest_1samp",
-              "false_discovery_control", "multipletests", "ttest_confidence_interval", "kpss_test", "select_d"}),
+     "Rank, signed-rank and t tests, one-way ANOVA, the chi-square test of a contingency table, the two-sample "
+     "Kolmogorov-Smirnov test, Pearson, Spearman and Kendall correlation, descriptive statistics (describe, sem, iqr, "
+     "zscore), ranks, logistic-regression inference, multiple-testing corrections and the resampling methods of the "
+     "tests; the distribution functions (cdf, sf, ppf, isf, pdf, logpdf) of stats.norm, t, chi2, f, beta and gamma, all "
+     "under the scipy.stats names.",
+     ("stats",), (), {"logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rank_genes_groups",
+              "kpss_test", "select_d"}),
     # lane w530-t20: numpy's plain-array order statistics and running sums (the top-level names of array_stats.json)
     ("arrays", "Quantiles, medians and running sums",
      "numpy's quantile, percentile and median (and their NaN-ignoring forms) and cumulative sums and products of plain "

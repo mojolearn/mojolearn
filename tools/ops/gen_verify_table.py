@@ -1595,6 +1595,16 @@ def _attribute_expects(lane, src, e, fixtures, by_class=None):
             # on text labels is too: its rank is judged, its extents any
             extents = [-1] * len(extents)
         out.append({"of": a["name"], "shape": extents, "_call": VERIFY_CALL_ATTRIBUTES})
+    # audit w530-t16a: the lane's own "expect_attributes" (tools/ops/gen_member_schema.py `_expect_attributes`): the
+    # values of its fitted attributes worked by hand on its fixture, judged on the attribute's elements read through
+    # mojolearn_estimator_attribute (core/verify_run.mojo `_attributes_judge`), after the schema's shape entries
+    for x in src.get("expect_attributes") or []:
+        stated = {"of": x["of"], "values": list(x["values"]), "tolerance": x.get("tolerance", 0.0),
+                  "_call": VERIFY_CALL_ATTRIBUTES}
+        for key in ("dtype", "shape"):
+            if key in x:
+                stated[key] = x[key]
+        out.append(stated)
     return out, undecided, "" if out else "fit only: no attribute the schema declares plainly"
 
 
@@ -1721,7 +1731,7 @@ def _fit_outputs(calls, k):
 
 def _constructed(e, by_class):
     """Manifest estimator `e`, or for a CONSTRUCTOR entry ("BpeTokenizer.from_token_bytes", "HFConfig.from_json",
-    "DistributedIVFIndex.from_index": no methods or attributes of its own, "constructs" naming its class) the class it
+    "the retired distributed IVF holder.from_index": no methods or attributes of its own, "constructs" naming its class) the class it
     makes, whose methods and attributes the made state has (core/schema/*.json "constructs"). None stays None."""
     if e is not None and e.get("constructs") and not e.get("methods"):
         return by_class.get(e["constructs"]) or e

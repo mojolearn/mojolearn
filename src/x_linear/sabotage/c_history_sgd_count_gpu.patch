@@ -1,0 +1,13 @@
+diff --git a/x_linear/sgd_end.mojo b/x_linear/sgd_end.mojo
+index 7ad890fd7a..697824f94e 100644
+--- a/x_linear/sgd_end.mojo
++++ b/x_linear/sgd_end.mojo
+@@ -238,7 +238,7 @@ def sgd_ps_end_kernel[HIST: Bool = False](
+             if keep:
+                 var block = c * Int(hist_stride)  # store_history (lane w530-t11)
+                 st(hist, block + 1 + Int(epoch), kept)
+-                st(hist, block, i2f(Int(epoch) + 1))
++                st(hist, block, i2f(Int(epoch)))  # SABOTAGE coverage-c-history-sgd-count-gpu (lane w530-t11, 2026-12-20)
+     witness_end(wf, woff, nonce)
+ 
+ 

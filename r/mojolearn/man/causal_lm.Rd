@@ -5,7 +5,7 @@
 \description{A causal language model (transformer, Mamba-1 or Mamba-2 layers) built from a ModelPlan and its weights, or loaded from a Hugging Face checkpoint directory: forward, step, decode states, generate, streams. The estimator CausalLM of the mojolearn core.}
 \usage{
 causal_lm(plan, weights, ..., weight_format = "float32", max_positions = NULL,
-    device = NULL, numeric_profile = NULL)
+    device = NULL, numeric_profile = NULL, devices = NULL)
 }
 \arguments{
 \item{plan}{What the model assembles from (models.plan_for's answer as a ModelPlan, or one built from its fields) (required).}
@@ -14,6 +14,7 @@ causal_lm(plan, weights, ..., weight_format = "float32", max_positions = NULL,
 \item{max_positions}{The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model (default NULL).}
 \item{device}{None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{numeric_profile}{The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example \{'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'\} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form (default NULL).}
+\item{devices}{Place the model's LAYERS on GPUs (model parallelism, not data shards): one device index per layer of the checkpoint, in layer order, repeats allowed (on Apple every index is 0). Each layer's weights and caches live on its device and the hidden activations pass from one device to the next through host memory; the embedding runs with the first layer's device and the norm and head with the last. The outputs, states and digest are the one-device model's. A list always places the layers, every index 0 included: generate(resident=True) is then refused and decoding runs layer by layer, which is slower than the resident decode of a model on one device (a layer list is a placement, not the estimators' devices, where [0] is the ordinary path; verify judges this one-GPU placement against the plain model). None: every layer on this library's device. A CPU library takes the list as a partition of the layers and runs them on the host (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

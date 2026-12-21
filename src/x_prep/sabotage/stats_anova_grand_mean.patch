@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats.mojo b/x_prep/stats.mojo
+--- a/x_prep/stats.mojo
++++ b/x_prep/stats.mojo
+@@ -67,7 +67,7 @@
+     var tot = Float32(0)
+     for k in range(K):  # small-loop(the groups)
+         tot = add(tot, mul(ld(f, cnt + k * cstep), ld(f, mean + k * mstep)))
+-    var gm = div(tot, Float32(n))
++    var gm = div(tot, Float32(n + 1))  # SABOTAGE stats-anova-grand-mean (lane w530-t14): the grand mean divides by n + 1 (f_oneway's and f_classif's between-group sum, F and p move: the one ANOVA body), both columns
+     var ssb = Float32(0)
+     for k in range(K):  # small-loop(the groups)
+         var e = sub(ld(f, mean + k * mstep), gm)

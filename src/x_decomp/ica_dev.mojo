@@ -9,6 +9,7 @@ eigenvalue, a norm, a convergence limit) is one word home where Python read
 it. GPU binding only."""
 from x_decomp.cells import F32Ptr
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+from core.member_history import history_at
 from x_decomp.ica import ICA_F32_EPS, ICA_FLT_MIN, _recip_or0
 from x_decomp.kit import (
     Mat, OP_ABS, OP_ADDS, OP_CUBE, OP_CUBEP, OP_EXPG, OP_EXPGP, OP_MAXS, OP_MUL, OP_ONEMSQ, OP_RECIP,
@@ -49,11 +50,13 @@ def ica_g_dev(k: DKit, Y: DMat, fun: Int, alpha: Float64, mut gp: DMat) raises -
     return gx^
 
 
-def ica_par_dev(mut k: DKit, X1: DMat, mut W: DMat, fun: Int, alpha: Float64, max_iter: Int, tol: Float64,
-                mut loop: FitLoop) raises -> Int:
+def ica_par_dev[HIST: Bool = False](mut k: DKit, X1: DMat, mut W: DMat, fun: Int, alpha: Float64, max_iter: Int,
+                tol: Float64, mut loop: FitLoop, history: Int = 0) raises -> Int:
     # `loop`: the fixed-point loop's clock. Every iteration ends in the host
     # read of its limit (`k.word`), which drains the stream, so the clock is
     # read right after the last one with no synchronization added.
+    # HIST (store_history, lane w530-t11b): that limit, already on the host, is the iteration's row [lim], as the
+    # host column's (x_decomp/ica.mojo `ica_par`); no read is added.
     W = sym_decorrelation_dev(k, W)
     var p = X1.c
     var it = 0
@@ -71,16 +74,20 @@ def ica_par_dev(mut k: DKit, X1: DMat, mut W: DMat, fun: Int, alpha: Float64, ma
         var dots = k.rowsum(k.ew2(OP_MUL, W1, W))
         var lim = k.word(k.reduce(k.ew1(OP_ADDS, k.ew1(OP_ABS, dots, 0.0), -1.0), SEL_MAXABS))
         W = W1^
+        comptime if HIST:
+            history_at(history)[].add(lim)
         if lim < tol:
             break
     loop = fit_loop_stop(loop_start, it)
     return it
 
 
-def ica_def_dev(mut k: DKit, X1: DMat, mut W: DMat, fun: Int, alpha: Float64, max_iter: Int, tol: Float64,
-                mut loop: FitLoop) raises -> Int:
+def ica_def_dev[HIST: Bool = False](mut k: DKit, X1: DMat, mut W: DMat, fun: Int, alpha: Float64, max_iter: Int,
+                tol: Float64, mut loop: FitLoop, history: Int = 0) raises -> Int:
     # `loop`: every component's loop together, with n_iter_ (the largest
     # count); one synchronization after the last row is placed.
+    # HIST (store_history, lane w530-t11b): each iteration's limit (already read home) and each component's
+    # `end_group`, as the host column's (x_decomp/ica.mojo `ica_def`).
     var nc = W.r
     var p = X1.c
     var Winit = k.copy(W)
@@ -108,8 +115,12 @@ def ica_def_dev(mut k: DKit, X1: DMat, mut W: DMat, fun: Int, alpha: Float64, ma
             w1 = k.ew1(OP_SCALE, w1, _recip_or0(nw))
             var lim = abs(abs(k.word(k.total(k.ew2(OP_MUL, w1, w)))) - 1)
             w = w1^
+            comptime if HIST:
+                history_at(history)[].add(lim)
             if lim < tol:
                 break
+        comptime if HIST:
+            history_at(history)[].end_group()
         if first or it > best:
             best = it
             first = False
@@ -121,9 +132,9 @@ def ica_def_dev(mut k: DKit, X1: DMat, mut W: DMat, fun: Int, alpha: Float64, ma
 
 def ica_solve_dev_run(
     px: F32Ptr, pw: F32Ptr, nc: Int, xr: Int, xc: Int, algo: Int, fun: Int, max_iter: Int, alpha: Float64, tol: Float64,
-    mut loop: FitLoop,
+    mut loop: FitLoop, history: Int = 0,
 ) raises -> Int:
-    """`ica_solve_run` on the resident kit."""
+    """`ica_solve_run` on the resident kit (`history`: as there, the variant chosen once per solve)."""
     if xr * xc > 2147483647 or nc * nc > 2147483647 or nc < 1:
         raise Error("x_decomp: fastica shape out of range")
     var it = 0
@@ -131,7 +142,12 @@ def ica_solve_dev_run(
     var X1 = k.upload(mat_from(px, xr, xc))
     var W = k.upload(mat_from(pw, nc, nc))
     if algo == 0:
-        it = ica_par_dev(k, X1, W, fun, alpha, max_iter, tol, loop)
+        if history != 0:
+            it = ica_par_dev[True](k, X1, W, fun, alpha, max_iter, tol, loop, history)
+        else:
+            it = ica_par_dev(k, X1, W, fun, alpha, max_iter, tol, loop)
+    elif history != 0:
+        it = ica_def_dev[True](k, X1, W, fun, alpha, max_iter, tol, loop, history)
     else:
         it = ica_def_dev(k, X1, W, fun, alpha, max_iter, tol, loop)
     var hw = k.get(W)

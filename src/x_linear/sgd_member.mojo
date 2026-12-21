@@ -69,7 +69,10 @@ Fitted-state blocks (EXPORT / IMPORT), in index order: 0
 `MEMBER_BLOCK_COEF` float32 T x features (T = 1 but for a classifier of
 more than two classes); 1 `MEMBER_BLOCK_INTERCEPT` float32 1 x T
 (SGDOneClassSVM: its offset_); 2 `MEMBER_BLOCK_SCALARS` float64 [n_iter_,
-t_]. An import needs all three (and `call.classes` for a classifier).
+t_]; then, only when the fit kept one (store_history=True, the FIT option
+word 1; lane w530-t11), 3 `MEMBER_BLOCK_HISTORY` float64 epochs x 1 [mean
+objective] or x 2 [mean objective, class index] for a classifier. An import
+needs the first three (and `call.classes` for a classifier).
 Family block `SGD_MEMBER_BLOCK_FIT_LOOP` (export only, after a FIT):
 float64 [epochs run, loop milliseconds], the public `fit_loop_`.
 
@@ -105,7 +108,7 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
     MEMBER_BLOCK_FAMILY, MEMBER_X_UNTESTED, MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_CODES_ADMITTED,
-    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_HISTORY,
 )
 from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
@@ -121,7 +124,8 @@ from x_linear.door_run import (
     XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_r2_run, xl_slot_x_held, xl_run_status_refuse,
 )
 from x_decomp.ops import FP, flog
-from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop
+from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop, sgd_history_word
+from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
 from x_linear.sgd import sgd_batch, sgd_mb_on
 
 comptime _CHUNK = 256
@@ -129,6 +133,9 @@ comptime _INDEX_SPAN = 16777216
 comptime SGD_MEMBER_PARAMS = 20
 # warm_start (lane w520-s1): the FIT option word 0 (core/schema/sgd.json "pack": {"fit_option": 0}), read at the fit
 comptime SGD_FIT_OPTION_WARM = 0
+# store_history (lane w530-t11): the FIT option word 1 (core/schema/sgd.json "pack": {"fit_option": 1}), read once
+# per fit (core/member_history.mojo `history_asked`); a partial_fit keeps none
+comptime SGD_FIT_OPTION_HISTORY = 1
 #: PREDICT_PROBA's query code of predict_log_proba (core/schema/sgd.json "query": 1: MEMBER_FAMILY_QUERY with
 #: call.block 1, as LogisticRegression's LOGISTIC_QUERY_LOG)
 comptime SGD_QUERY_LOG = 1
@@ -192,6 +199,7 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
     # the epochs run since the last fit (the shuffle's epoch base)
     var steps_t: Int
     var epochs_seen: Int
+    var history: FitHistory  # store_history (lane w530-t11): each epoch's mean objective, MEMBER_BLOCK_HISTORY
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -207,6 +215,7 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
         self.loop = List[Float64]()
         self.steps_t = 1
         self.epochs_seen = 0
+        self.history = FitHistory()
 
     def forget(mut self):
         self.fitted = False
@@ -221,6 +230,7 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
         self.loop = List[Float64]()
         self.steps_t = 1
         self.epochs_seen = 0
+        self.history.clear()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -229,7 +239,8 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
 # moved from the slot to the store's cell); name and version moved together.
 # V3 (audit XC, wave 6): SgdMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
 # V7 (lane w520-s1): SgdMemberSlot gained `steps_t` and `epochs_seen` (THE WARM START); name and version moved together.
-comptime _STORE = MemberStore[SgdMemberSlot, "MojolearnSgdMemberStoreV7", 7, "SGD", _CHUNK, _INDEX_SPAN]
+# V8 (lane w530-t11): SgdMemberSlot gained `history` (store_history).
+comptime _STORE = MemberStore[SgdMemberSlot, "MojolearnSgdMemberStoreV8", 8, "SGD", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[SgdMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -527,12 +538,16 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
             + " host float32 words")
     # partial_fit: one epoch (scikit-learn's max_iter=1; the stopping words cannot cut one epoch short)
     var max_iter = 1 if partial else Int(p[5])
+    # store_history (lane w530-t11): one read of the option per fit; the result words then carry the history block
+    # (x_linear/sgd_loop_words.mojo), the request's int word 17 says so
+    var keep = (not partial) and history_asked(call, SGD_FIT_OPTION_HISTORY)
     var ip: List[Int] = [k, Int(p[1]), Int(p[2]), Int(p[3]), Int(p[4]), max_iter, Int(p[6]), Int(p[7]), Int(p[8]),
-        Int(p[9]), has_sw, 1 if weighted_classes else 0, Int(p[10]), Int(p[11]), 1 if warm else 0, t0, epoch_base]
+        Int(p[9]), has_sw, 1 if weighted_classes else 0, Int(p[10]), Int(p[11]), 1 if warm else 0, t0, epoch_base,
+        1 if keep else 0]
     var fp: List[Float64] = [p[12], p[13], p[14], p[15], p[16], p[17]]
     # the SGD result tail (x_linear/sgd_loop_words.mojo): n_iter, status, the
     # loop-time words; a member reads n_iter and status only
-    var n_out = sgd_result_words(problems, d)
+    var n_out = sgd_result_words(problems, d, max_iter if keep else 0)
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_SGD, call[].x.data, n * d, n, d, y, y_words,
         ip^, fp^, n_out, problems * (n + d + 1), problems * n, Int(result.unsafe_ptr()), False, 0, 0, 0)
@@ -570,11 +585,31 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     slot[].steps_t = t0 + n_iter * _steps_per_epoch(p, k, n)
     slot[].epochs_seen = epoch_base + n_iter
     slot[].loop = [Float64(loop.iterations), loop.milliseconds()]
+    if keep:
+        _history_from(slot, result, problems, d, max_iter, k if _classifier(kind) else 0)
     slot[].fitted = True
     if fit_predict:
         # SGDOneClassSVM.fit_predict: the training rows' +1 / -1 codes (`_predict`'s body on the fitted state)
         _codes_view(call[].dst, n, "the prediction buffer", estimator)
         _codes_into(slot, call, call[].dst.data)
+
+
+def _history_from(slot: _SlotP, result: List[Float32], problems: Int, d: Int, epochs: Int, classes: Int):
+    """store_history (lane w530-t11): the result's history block (x_linear/sgd_loop_words.mojo: per problem
+    [count | values]) as the state's FitHistory, one row per recorded epoch: [mean objective] (a regressor,
+    SGDOneClassSVM) or [mean objective, class index] (a classifier: each one-vs-rest problem's rows in turn, the
+    classes_ index it separates; one problem, for classes_[1], with two classes). Once per fit that asked."""
+    var base = sgd_history_word(problems, d)
+    slot[].history.begin(1, problems * epochs)
+    for c in range(problems):  # driver-loop: over the fit's problems (one-vs-rest), each block read once
+        var at = base + c * (1 + epochs)
+        var count = min(Int(result[at]), epochs)
+        for e in range(count):  # small-loop(the recorded epochs of one problem, once per fit)
+            slot[].history.add(Float64(result[at + 1 + e]))
+        if classes > 0:
+            slot[].history.end_group()
+    if classes > 0:
+        slot[].history.finish_groups(1 if classes == 2 else 0)
 
 
 def _keep(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int, classes: Int):
@@ -827,10 +862,17 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     var block = call[].block
+    var count = 3 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block >= 3:
-            raise Error("member ABI: a " + _name(slot) + " member state has 3 fitted blocks")
-        block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else MEMBER_BLOCK_SCALARS)
+        if block < 0 or block >= count:
+            raise Error("member ABI: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
+        block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else (
+            MEMBER_BLOCK_SCALARS if block == 2 else MEMBER_BLOCK_HISTORY))
+    if block == MEMBER_BLOCK_HISTORY:
+        history_export(slot[].history, call)  # store_history's rows; rows 0 without it (history_ None)
+        call[].out_cols = count
+        call[].classes = slot[].classes
+        return
     var words = Int(slot[].record.unsafe_ptr())
     if block == MEMBER_BLOCK_COEF:
         call[].dst = MemberMatrix(words, slot[].outputs, slot[].features)
@@ -843,16 +885,19 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         raise Error("member ABI: a " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = count
     call[].classes = slot[].classes
 
 
 def _import(slot: _SlotP, call: _CallP) raises:
     """COEF (T x features), INTERCEPT (1 x T) and SCALARS [n_iter_, t_],
-    then DONE (with `call.classes` for a classifier)."""
+    then DONE (with `call.classes` for a classifier). The walk's first block
+    (coef_) forgets a history; a saved one comes last (MEMBER_BLOCK_HISTORY)."""
     var estimator = _name(slot)
     var kind = _kind(slot)
-    if call[].block == MEMBER_BLOCK_COEF or call[].block == MEMBER_BLOCK_INTERCEPT:
+    if call[].block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)
+    elif call[].block == MEMBER_BLOCK_COEF or call[].block == MEMBER_BLOCK_INTERCEPT:
         _dense(call[].x, "a fitted block", estimator)
         var count = call[].x.rows * call[].x.cols
         var words = List[Float32](length=count, fill=0.0)
@@ -863,6 +908,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].outputs = call[].x.rows if _classifier(kind) else 1
             slot[].features = count // slot[].outputs if slot[].outputs > 0 else 0
             slot[].block = words^
+            slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
         else:
             slot[].staged = words^
     elif call[].block == MEMBER_BLOCK_SCALARS:

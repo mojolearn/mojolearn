@@ -1138,7 +1138,7 @@ typedef struct mojolearn_device_array {
 #define MOJOLEARN_FAMILY_LM_TOKENIZER @mojo
 #define MOJOLEARN_FAMILY_LM_BYTE @mojo
 #define MOJOLEARN_FAMILY_LM_CAUSAL @mojo
-#define MOJOLEARN_FAMILY_PARALLEL @mojo
+/* 76 is retired (lane w540-p4, NO_DUPLICATES P4): it was MOJOLEARN_FAMILY_PARALLEL, the four holder classes; never reused */
 #define MOJOLEARN_FAMILY_CROSS_VENDOR @mojo
 #define MOJOLEARN_FAMILY_COUNT @mojo
 

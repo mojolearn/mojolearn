@@ -41,9 +41,9 @@ struct HostDecomp(DecompDev):
     @staticmethod
     def ica_solve(
         px: F32Ptr, pw: F32Ptr, nc: Int, xr: Int, xc: Int, algo: Int, fun: Int, max_iter: Int, alpha: Float64,
-        tol: Float64, mut loop: FitLoop,
+        tol: Float64, mut loop: FitLoop, history: Int,
     ) raises -> Int:
-        return ica_solve_run[HostExec](px, pw, nc, xr, xc, algo, fun, max_iter, alpha, tol, loop)
+        return ica_solve_run[HostExec](px, pw, nc, xr, xc, algo, fun, max_iter, alpha, tol, loop, history)
 
     @staticmethod
     def nmf_solve(px: F32Ptr, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs,

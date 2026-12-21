@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TRAINING CELL OF LanguageModelTrainer(devices=), ASKED BY THE LmByte MEMBER (lane w540-p4, NO_DUPLICATES P4,
-2026-12-20). The class ParallelByteLanguageModelTrainer is gone: its training cell (training/
+2026-12-20). The class the retired multi-device byte LM trainer class is gone: its training cell (training/
 cross_vendor_trainer_member.mojo `CrossTrainerCell`: the cooperative session over the listed devices, the schedule
 session, the kept buffers) is now held by a LanguageModelTrainer made with `devices`, built ONCE from the trainer's own
 state at its construction and kept until the trainer is freed (training/byte_lm_member.mojo `LmTrainerCell.parallel`).

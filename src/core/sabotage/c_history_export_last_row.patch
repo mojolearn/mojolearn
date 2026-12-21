@@ -1,0 +1,13 @@
+diff --git a/core/member_history.mojo b/core/member_history.mojo
+index bd6693c84b..703d9dc421 100644
+--- a/core/member_history.mojo
++++ b/core/member_history.mojo
+@@ -147,7 +147,7 @@ def history_asked(call: MutPointer[MemberCall, MutUntrackedOrigin], option: Int)
+ def history_export(mut history: FitHistory, call: MutPointer[MemberCall, MutUntrackedOrigin]):
+     """The table as the export block MEMBER_BLOCK_HISTORY: float64 rows x columns, a view of the state's own words
+     (valid until its next fit, import or free); rows 0 when nothing was kept."""
+-    call[].dst = MemberMatrix(Int(history.words.unsafe_ptr()), history.rows(), max(history.columns, 1), MEMBER_F64)
++    call[].dst = MemberMatrix(Int(history.words.unsafe_ptr()), max(history.rows() - 1, 0), max(history.columns, 1), MEMBER_F64)  # SABOTAGE coverage-c-history-export-last-row (lane w530-t11, 2026-12-20)
+     call[].block = MEMBER_BLOCK_HISTORY
+ 
+ 

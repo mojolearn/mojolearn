@@ -339,8 +339,15 @@ def ipca_partial_step[E: Exec, D: RDev, RES: Bool, X: IpcaDev](
         var kept_singular = kit.columns(s, 0, nc)
         var kept_ev = kit.columns(ev, 0, nc)
         var noise = Float64(0.0)
-        if nc < min(d, kit.r(z)):
-            var ev_cols = kit.c(ev)
+        # scikit-learn 1.9.1 _incremental_pca.py:372-375: noise_variance_ is the mean of explained_variance[nc:]
+        # unless n_components_ is the BATCH's n_samples or n_features (then 0.0); its explained_variance holds
+        # min(rows of the stacked matrix, d) values (svd full_matrices=False), while the Gram route's S here holds d
+        # (the tail past the stacked rows' rank is rounding): the mean runs over the first min(r(z), d) only.
+        # (audit w530-t16a: the test was nc < min(d, r(z)) over all d columns; a later batch of nc rows, and any
+        # batch of fewer rows than features, gave another noise_variance_ than scikit-learn's; bits change.)
+        # When the test holds, min(r(z), d) > nc: a first batch has r(z) = n > nc; a later one r(z) = nc + n + 1.
+        if nc != n and nc != d:
+            var ev_cols = min(kit.r(z), kit.c(ev))
             var rest = kit.columns(ev, nc, ev_cols)
             var rest_value = kit.total(rest)
             var rest_total = kit.constant(Float32(rest_value))

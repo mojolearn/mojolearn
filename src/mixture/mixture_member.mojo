@@ -169,8 +169,9 @@ comptime MIXTURE_AIC = MEMBER_BLOCK_FAMILY + 8
 comptime MIXTURE_PRECISIONS = MEMBER_BLOCK_FAMILY + 9
 # w520-s2-audit (scikit-learn's lower_bounds_): an export block by name only, float64 1 x n_iter_, each EM iteration's
 # lower bound as the fit's loop computed it (the default route: `lower_bounds`, written by the entry through
-# GmmFitRequest.bounds; the option route: its kind-5 state's block _XC_LOWER_BOUNDS). A state restored from a save
-# holds none: AttributeError.
+# GmmFitRequest.bounds; the option route: its kind-5 state's block _XC_LOWER_BOUNDS). Lane w530-t11b: SAVED, the
+# default route's walk index 6 (after the six blocks) when the fit kept it, and the option route's through the
+# kind-5 state's own walk; a state loaded from a file saved before this lane holds none: AttributeError.
 comptime MIXTURE_LOWER_BOUNDS = MEMBER_BLOCK_FAMILY + 10
 # THE SCHEMA FORM's scalar words (module docstring); its starts' headers at 9, 12, 15.
 comptime _SCHEMA_WORDS = 18
@@ -1014,9 +1015,17 @@ def _export(slot: _Slot, call: _Call) raises:
     if slot[].ext and (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         _ext_walk_export(slot, call)  # THE OPTION ROUTE's SAVE walk: its kind-5 state's (lane SFIX-RESTORE)
         return
+    # lane w530-t11b (task T11): lower_bounds_ is SAVED, the walk's seventh block (index 6) when the fit kept it, so a
+    # loaded model answers it (the means block, index 1, clears it first on a load)
+    var walk = _BLOCKS + (1 if len(slot[].lower_bounds) > 0 else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block >= _BLOCKS:
-            raise Error("member ABI: a GaussianMixture member has six fitted blocks")
+        if block < 0 or block >= walk:
+            raise Error("member ABI: a GaussianMixture member has " + String(walk) + " fitted blocks")
+        if block == _BLOCKS:
+            call[].dst = MemberMatrix(Int(slot[].lower_bounds.unsafe_ptr()), 1, len(slot[].lower_bounds), MEMBER_F64)
+            call[].block = MIXTURE_LOWER_BOUNDS
+            call[].out_cols = walk
+            return
         block = MEMBER_BLOCK_SCALARS if block == 5 else MEMBER_BLOCK_FAMILY + block
     if slot[].ext:
         _ext_export(slot, call, block)  # THE OPTION ROUTE: views of the kind-5 state's blocks (lane P3-M-MIX)
@@ -1029,7 +1038,7 @@ def _export(slot: _Slot, call: _Call) raises:
     else:
         call[].dst = MemberMatrix(_block_list(slot, block), _block_rows(slot, block), _block_cols(slot, block))
     call[].block = block
-    call[].out_cols = _BLOCKS
+    call[].out_cols = walk
 
 
 def _take(call: _Call, count: Int, what: String) raises -> List[Float32]:
@@ -1078,6 +1087,15 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].scalars = List[Float64](length=3, fill=0.0)
         for i in range(3):  # driver-loop: three scalar words
             slot[].scalars[i] = source[i]
+    elif block == MIXTURE_LOWER_BOUNDS:
+        # lane w530-t11b: the saved lower_bounds_ (float64 1 x n_iter_), the walk's last block
+        if not call[].x.dense_host(MEMBER_F64):
+            raise Error("member ABI: the GaussianMixture lower_bounds_ block is dense host float64 words")
+        var count = call[].x.rows * call[].x.cols
+        slot[].lower_bounds = List[Float64](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=slot[].lower_bounds.unsafe_ptr(), src=_Words(unsafe_from_address=call[].x.data),
+                          count=count)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a GaussianMixture member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:

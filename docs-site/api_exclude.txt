@@ -42,7 +42,7 @@ model_selection.cross_val_score:devices	a record only: its several-device folds 
 resample.bootstrap:devices	a record only: as model_selection.cross_val_score:devices
 resample.permutation_test:devices	a record only: as model_selection.cross_val_score:devices
 resample.monte_carlo_integrate:devices	a record only: as model_selection.cross_val_score:devices
-# (ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors, DistributedIVFIndex and ParallelCausalLM, with
+# (the retired forest predictor holder, the retired parallel query holder, the retired reference-sharded k-NN holder, the retired distributed IVF holder and the retired layer-placed causal LM class, with
 # the modules parallel_ensemble, parallel_neighbors, parallel_neighbors_reference, parallel_ivf and
 # models.parallel_causal_lm, were removed: they are the `devices` parameter of the forests, the neighbors estimators,
 # KernelDensity, IVFIndex and CausalLM; docs/TOMBSTONES.md. That parameter is documented on each estimator, as the

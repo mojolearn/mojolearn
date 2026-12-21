@@ -55,7 +55,8 @@ struct Witness(KMeansVariantsBackend):
             value.i.append(labels^)
             value.s.append(23.5)
             if which == ENTRY_MINIBATCH:
-                var expected: List[Int] = [2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1]
+                # the last word: store_history's FitHistory address (lane w530-t11b), 0 from fit_request
+                var expected: List[Int] = [2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0]
                 words(ints, expected)
                 require(len(floats) == 2 and floats[0] == 0.125 and floats[1] == 0.25,
                         "fit tolerance/reassignment order")
@@ -70,7 +71,8 @@ struct Witness(KMeansVariantsBackend):
                 value.s.append(2147483651)
                 value.s.append(4294967293)
         elif which == ENTRY_BISECT:
-            var expected: List[Int] = [2, 3, 5, 7, 1, 11, 13, 0]
+            # the last word: store_history's FitHistory address (lane w530-t11b), 0 from the request's default
+            var expected: List[Int] = [2, 3, 5, 7, 1, 11, 13, 0, 0]
             words(ints, expected)
             require(len(floats) == 1 and floats[0] == 0.125, "bisect tolerance")
             var centers: List[Float32] = [11, 13]
@@ -256,7 +258,7 @@ def fixture(unit: Int) raises:
             else:
                 expected = "invalid numerical request"
                 var a: Array[Int, 3] = [101, 103, 0]
-                var p: Array[Int, 15] = [107, 109, 2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1]
+                var p: Array[Int, 16] = [107, 109, 2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0]
                 var f: Array[Float64, 2] = [0.125, 0.25]
                 _ = native_descriptor_call_fixed(entry, VARIANTS_MINIBATCH_FIT, a, p, f)
         except problem:

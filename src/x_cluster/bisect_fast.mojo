@@ -168,7 +168,10 @@ def bisect_entry_ptr(
         var seed = UInt64(ip[6])
         var largest_cluster = ip[7] != 0
         var tol = fp[0]
-        if has_w or largest_cluster or n * d != nx or n < 1 or d < 1 or nx > 2147483647:
+        # store_history (lane w530-t11b, ip[8]): a fit that asked takes the one driver (`bisect_fit`), which keeps
+        # its rows; these zero-copy splits keep none (once per fit)
+        if (has_w or largest_cluster or n * d != nx or n < 1 or d < 1 or nx > 2147483647
+                or (len(ip) > 8 and ip[8] != 0)):
             return False
         if k < 1 or k > n:
             raise Error("BisectingKMeans: n_samples=" + String(n) + " should be >= n_clusters=" + String(k))

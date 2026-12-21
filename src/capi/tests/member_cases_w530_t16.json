@@ -1,0 +1,93 @@
+{
+ "source": "lane w530-t16 (2026-12-20): the intermediates task T16 exposed, judged on inputs worked by hand (never this library's output): HDBSCAN's minimum_spanning_tree_ (gen_min_span_tree=True, the hdbscan package's attribute; hdbscan/hdbscan_member.mojo HDB_BLOCK_MST) and UMAP's _knn_indices, _knn_dists, _sigmas, _rhos (umap-learn's attributes of the neighbor graph; umap/manifold_member.mojo MF_BLOCK_KNN_INDICES .. MF_BLOCK_RHOS)",
+ "cases": [
+  {"name": "umap_graph_intermediates_line",
+   "fixture": "worked by hand: UMAP(n_neighbors=3, init='random', n_epochs=5) on the four points 0, 1, 3, 7 of a line (one feature). The self-first 3-NN: row 0 -> (0, 1, 2) at (0, 1, 3); row 1 -> (1, 0, 2) at (0, 1, 2); row 2 -> (2, 1, 0) at (0, 2, 3); row 3 -> (3, 2, 1) at (0, 4, 6) (no ties: every distance is distinct within a row; exact in float32, the squared distances are perfect squares). rho is the first positive distance: 1, 1, 2, 4. sigma solves sum over the two other neighbors of exp(-max(d - rho, 0) / sigma) = log2(3): the nearer term is 1, so exp(-delta / sigma) = log2(3) - 1 with delta the gap to the second neighbor (2, 1, 1, 2), sigma = delta / -ln(log2(3) - 1) = delta / 0.5362075351 = 3.7298991, 1.8649496, 1.8649496, 3.7298991. 1e-4: the bisection's 64 binary64 steps end far below it, rounded to float32",
+   "estimator": "UMAP", "construct": [{"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "init", "kind": "str", "value": "random"}, {"param": "n_epochs", "kind": "int", "value": 5}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0]}]},
+     {"attribute": "_knn_indices", "expect": [{"shape": [4, 3]}, {"values": [0, 1, 2, 1, 0, 2, 2, 1, 0, 3, 2, 1], "dtype": "I32"}]},
+     {"attribute": "_knn_dists", "expect": [{"shape": [4, 3]}, {"values": [0, 1, 3, 0, 1, 2, 0, 2, 3, 0, 4, 6], "tolerance": 1e-6, "dtype": "F32"}]},
+     {"attribute": "_rhos", "expect": [{"values": [1, 1, 2, 4], "tolerance": 1e-6, "dtype": "F32"}]},
+     {"attribute": "_sigmas", "expect": [{"values": [3.7298991, 1.8649496, 1.8649496, 3.7298991], "tolerance": 1e-4, "dtype": "F32"}]}
+   ]},
+  {"name": "umap_graph_intermediates_after_load",
+   "fixture": "audit w530-t16a: the model of umap_graph_intermediates_line saved (mojolearn-umap-2 keeps the graph record) and loaded; the loaded model builds the graph again from its saved rows on the first read, so it answers the same four arrays worked by hand there (rows 0, 1, 3, 7 of one feature, n_neighbors=3)",
+   "estimator": "UMAP", "construct": [{"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "init", "kind": "str", "value": "random"}, {"param": "n_epochs", "kind": "int", "value": 5}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0]}]},
+     {"save": true, "as": "$file", "expect": [{"of": "format", "text": "mojolearn-umap-2"}]},
+     {"load": "$file", "estimator": "UMAP", "as": "$loaded"},
+     {"attribute": "_knn_indices", "on": "$loaded", "expect": [{"shape": [4, 3]}, {"values": [0, 1, 2, 1, 0, 2, 2, 1, 0, 3, 2, 1], "dtype": "I32"}]},
+     {"attribute": "_knn_dists", "on": "$loaded", "expect": [{"shape": [4, 3]}, {"values": [0, 1, 3, 0, 1, 2, 0, 2, 3, 0, 4, 6], "tolerance": 1e-6, "dtype": "F32"}]},
+     {"attribute": "_rhos", "on": "$loaded", "expect": [{"values": [1, 1, 2, 4], "tolerance": 1e-6, "dtype": "F32"}]},
+     {"attribute": "_sigmas", "on": "$loaded", "expect": [{"values": [3.7298991, 1.8649496, 1.8649496, 3.7298991], "tolerance": 1e-4, "dtype": "F32"}]}
+   ]},
+  {"name": "umap_graph_intermediates_absent_one_row",
+   "fixture": "UMAP(n_neighbors=3, init='random', n_epochs=5) on one row: umap-learn returns a zero embedding with no neighbor search, so the k-NN attributes do not exist",
+   "estimator": "UMAP", "construct": [{"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "init", "kind": "str", "value": "random"}, {"param": "n_epochs", "kind": "int", "value": 5}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [2.0]}]},
+     {"attribute": "_knn_indices", "refusal": {"prefix": "AttributeError: 'UMAP' object has no attribute '_knn_indices'"}}
+   ]},
+  {"name": "hdbscan_minimum_spanning_tree_square",
+   "fixture": "worked by hand: HDBSCAN(min_cluster_size=2, min_samples=1, gen_min_span_tree=True) on the three rows [4, 2, 0.4], [2, 5, 1], [0.4, 1, 3] (the verify fixture 'square'; 0.4 is float32 0.4000000059604645). Squared distances: d01^2 = 4 + 9 + 0.36 = 13.36, d02^2 = 12.96 + 1 + 6.76 = 20.72, d12^2 = 2.56 + 16 + 4 = 22.56. Each core distance is the distance to the nearest other row (min_samples=1): 3.6551334, 3.6551334, 4.5519226, so the mutual reachability distances max(core_a, core_b, d_ab) are 3.6551334 (0-1), 4.5519226 (0-2), 4.7497368 (1-2), the same as the plain distances; the tree keeps 0-1 and 0-2, sorted by distance. The answer is the same when the point itself counts as its first neighbour (every core distance 0). 1e-4: the float32 expanded distance (x^2 + y^2 - 2 x.y) of entries near 25 carries a few ulps of 20",
+   "estimator": "HDBSCAN", "construct": [{"param": "min_cluster_size", "kind": "int", "value": 2}, {"param": "min_samples", "kind": "int", "value": 1}, {"param": "gen_min_span_tree", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]},
+     {"attribute": "minimum_spanning_tree_", "expect": [{"shape": [2, 3]}, {"values": [0, 1, 3.6551333764994136, 0, 2, 4.551922670696417], "tolerance": 1e-4, "dtype": "F64"}]}
+   ]},
+  {"name": "hdbscan_minimum_spanning_tree_after_load",
+   "fixture": "audit w530-t16a: the tree of hdbscan_minimum_spanning_tree_square saved with the model (mojolearn-hdbscan-4; a save needs prediction_data, and allow_single_cluster=True so the three rows form one cluster: neither changes the tree) and loaded: the loaded model answers the same two edges worked by hand there, (0, 1, 3.6551334) and (0, 2, 4.5519226)",
+   "estimator": "HDBSCAN", "construct": [{"param": "min_cluster_size", "kind": "int", "value": 2}, {"param": "min_samples", "kind": "int", "value": 1}, {"param": "allow_single_cluster", "kind": "bool", "value": true}, {"param": "prediction_data", "kind": "bool", "value": true}, {"param": "gen_min_span_tree", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]},
+     {"save": true, "as": "$file", "expect": [{"of": "format", "text": "mojolearn-hdbscan-4"}]},
+     {"load": "$file", "estimator": "HDBSCAN", "as": "$loaded"},
+     {"attribute": "minimum_spanning_tree_", "on": "$loaded", "expect": [{"shape": [2, 3]}, {"values": [0, 1, 3.6551333764994136, 0, 2, 4.551922670696417], "tolerance": 1e-4, "dtype": "F64"}]}
+   ]},
+  {"name": "sort_graph_by_row_values_csr_ties",
+   "fixture": "audit w530-t16a, worked by hand (numpy's stable argsort, kind='mergesort', which scikit-learn's sort uses): the 4 x 4 CSR graph of rows [[0, 5, 2, 2], [4, 0, 0, 1], [0, 0, 0, 0], [3, 3, 1, 0]] (indptr 0, 3, 5, 5, 8): row 0's values 5, 2, 2 at columns 1, 2, 3 sort to 2, 2, 5 with the tie kept in stored order (columns 2, 3, 1); row 1: 1, 4 at columns 3, 0; row 2 holds nothing; row 3: 1, 3, 3 at columns 2, 0, 1 (the tie in stored order); the offsets stay",
+   "calls": [{"function": "neighbors.sort_graph_by_row_values",
+              "arrays": [{"key": "graph", "sparse": {"layout": "csr", "rows": 4, "cols": 4, "nnz": 8,
+                 "indptr": {"dtype": "I64", "data": [0, 3, 5, 5, 8]}, "indices": {"dtype": "I64", "data": [1, 2, 3, 0, 3, 0, 1, 2]},
+                 "data": {"dtype": "F32", "data": [5, 2, 2, 4, 1, 3, 3, 1]}}}],
+              "values": [{"key": "warn_when_not_sorted", "kind": "bool", "integer": 0}],
+              "expect": [{"of": "sorted_graph.indptr", "values": [0, 3, 5, 5, 8], "dtype": "I64"},
+                         {"of": "sorted_graph.indices", "values": [2, 3, 1, 3, 0, 2, 0, 1], "dtype": "I32"},
+                         {"of": "sorted_graph.data", "values": [2, 2, 5, 1, 4, 1, 3, 3], "dtype": "F32"}]}]},
+  {"name": "sort_graph_by_row_values_docstring_csr",
+   "fixture": "scikit-learn's docstring (sklearn/neighbors/_base.py sort_graph_by_row_values): X = csr_array([[0, 3, 1], [3, 0, 2], [1, 2, 0]]) stores data [3, 1, 3, 2, 1, 2]; sort_graph_by_row_values(X).data is [1, 3, 2, 3, 1, 2]; the columns move with their values (row 0: 2, 1; row 1: 2, 0; row 2: 0, 1) and the offsets stay [0, 2, 4, 6]",
+   "calls": [{"function": "neighbors.sort_graph_by_row_values",
+              "arrays": [{"key": "graph", "sparse": {"layout": "csr", "rows": 3, "cols": 3, "nnz": 6,
+                 "indptr": {"dtype": "I64", "data": [0, 2, 4, 6]}, "indices": {"dtype": "I64", "data": [1, 2, 0, 2, 0, 1]},
+                 "data": {"dtype": "F32", "data": [3, 1, 3, 2, 1, 2]}}}],
+              "expect": [{"of": "sorted_graph.indptr", "values": [0, 2, 4, 6], "dtype": "I64"},
+                         {"of": "sorted_graph.indices", "values": [2, 1, 2, 0, 0, 1], "dtype": "I32"},
+                         {"of": "sorted_graph.data", "values": [1, 3, 2, 3, 1, 2], "dtype": "F32"}]}]},
+  {"name": "sort_graph_by_row_values_csc_copy",
+   "fixture": "scikit-learn's rule for a graph not in CSR format: with copy=True it is converted (graph.asformat('csr')) and sorted. The docstring's matrix is symmetric, so its CSC arrays are its CSR arrays (column pointers 0, 2, 4, 6; row indices 1, 2, 0, 2, 0, 1; values 3, 1, 3, 2, 1, 2); converted, it is the same CSR and sorts to the docstring's answer",
+   "calls": [{"function": "neighbors.sort_graph_by_row_values",
+              "arrays": [{"key": "graph", "sparse": {"layout": "csc", "rows": 3, "cols": 3, "nnz": 6,
+                 "indptr": {"dtype": "I64", "data": [0, 2, 4, 6]}, "indices": {"dtype": "I64", "data": [1, 2, 0, 2, 0, 1]},
+                 "data": {"dtype": "F32", "data": [3, 1, 3, 2, 1, 2]}}}],
+              "values": [{"key": "copy", "kind": "bool", "integer": 1}],
+              "expect": [{"of": "sorted_graph.indptr", "values": [0, 2, 4, 6], "dtype": "I64"},
+                         {"of": "sorted_graph.indices", "values": [2, 1, 2, 0, 0, 1], "dtype": "I32"},
+                         {"of": "sorted_graph.data", "values": [1, 3, 2, 3, 1, 2], "dtype": "F32"}]}]},
+  {"name": "sort_graph_by_row_values_csc_no_copy",
+   "fixture": "the same CSC graph with copy=False (the default): scikit-learn refuses the conversion in its words (sklearn/neighbors/_base.py:257-261)",
+   "calls": [{"function": "neighbors.sort_graph_by_row_values",
+              "arrays": [{"key": "graph", "sparse": {"layout": "csc", "rows": 3, "cols": 3, "nnz": 6,
+                 "indptr": {"dtype": "I64", "data": [0, 2, 4, 6]}, "indices": {"dtype": "I64", "data": [1, 2, 0, 2, 0, 1]},
+                 "data": {"dtype": "F32", "data": [3, 1, 3, 2, 1, 2]}}}],
+              "refusal": {"contains": "The input graph is not in CSR format. Use copy=True to allow the conversion to CSR format."}}]},
+  {"name": "hdbscan_minimum_spanning_tree_absent",
+   "fixture": "HDBSCAN(min_cluster_size=2, min_samples=1) without gen_min_span_tree on the same rows: the hdbscan package keeps no tree, so the attribute does not exist",
+   "estimator": "HDBSCAN", "construct": [{"param": "min_cluster_size", "kind": "int", "value": 2}, {"param": "min_samples", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]},
+     {"attribute": "minimum_spanning_tree_", "refusal": {"prefix": "AttributeError: No minimum spanning tree was generated."}}
+   ]}
+ ]
+}

@@ -17,6 +17,8 @@ classdef KernelDensity < mojolearn.Model
 %     metric_params: One metric argument (Minkowski's p); only p = 2 is served (dict|None, default null).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and scored: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread score_samples over: the query rows go to the devices in blocks of rows_per_shard rows, block r to device r mod the device count, each device answering from its own copy of the fit (made once per fit and reused by every later call). None runs on one device. The fit is the one-device fit, and the answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
+%     rows_per_shard: With devices given: the query rows each device answers at a time; None: 128 (int|None, default null).
 %   Methods: score_samples, sample
 %   Fitted attributes (properties): n_samples_fit_, n_fit_X, n_sample_weight, n_features_in_, bandwidth_
 %

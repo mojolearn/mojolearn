@@ -14,7 +14,6 @@ import Mojolearn.Generated.Estimators.Part06
 import Mojolearn.Generated.Estimators.Part07
 import Mojolearn.Generated.Estimators.Part08
 import Mojolearn.Generated.Estimators.Part09
-import Mojolearn.Generated.Estimators.Part10
 
 namespace Mojolearn
 
@@ -44,29 +43,6 @@ def makeColumnTransformer (p : MakeColumnTransformerParams := {}) (kwargs : Kwar
   return ⟨← Runtime.construct "make_column_transformer" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 end ColumnTransformer
-
-namespace ParallelByteLanguageModelTrainer
-
-/-- The parameters of `ParallelByteLanguageModelTrainer.from_checkpoint` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure FromCheckpointParams where
-  /-- The dict checkpoint() returned (an adapter sends it as its JSON text: json_text), that JSON text, or the file checkpoint(path) wrote; a text that begins with '{' is the checkpoint itself, any other a file's path. Required. -/
-  checkpoint : Arg := .unset
-  /-- As the constructor's. Default: `[0]`. -/
-  devices : Arg := .unset
-  /-- As the constructor's. Default: `none`. -/
-  poolOptimizer : Arg := .unset
-  /-- As the constructor's. One of: "replica", "model_pool", "offload". Default: `"replica"`. -/
-  schedule : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def FromCheckpointParams.toArgs (p : FromCheckpointParams) : Array (String × Arg) :=
-  #[("checkpoint", Runtime.asTree p.checkpoint), ("devices", p.devices), ("pool_optimizer", p.poolOptimizer), ("schedule", p.schedule)]
-
-/-- Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint. (Python's `ParallelByteLanguageModelTrainer.from_checkpoint`; its parameters and `kwargs` by Python name.) -/
-def fromCheckpoint (p : FromCheckpointParams := {}) (kwargs : Kwargs := #[]) : IO ParallelByteLanguageModelTrainer := do
-  return ⟨← Runtime.construct "ParallelByteLanguageModelTrainer.from_checkpoint" (Runtime.given p.toArgs kwargs) Option.none⟩
-
-end ParallelByteLanguageModelTrainer
 
 namespace ExtraTreesClassifier
 
@@ -265,10 +241,18 @@ structure FromCheckpointParams where
   resident : Arg := .unset
   /-- As for the constructor. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- As for the constructor: the restored trainer trains on these devices. Default: `none`. -/
+  devices : Arg := .unset
+  /-- As for the constructor. A checkpoint holds the model and its optimizer state (weights, moments, flags, rate, committed step), not the shard count: pass the logical_shards it was trained with to continue the same run. Default: `1`. -/
+  logicalShards : Arg := .unset
+  /-- As for the constructor. Default: `none`. -/
+  poolOptimizer : Arg := .unset
+  /-- As for the constructor. One of: "replica", "model_pool", "offload". Default: `"replica"`. -/
+  schedule : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def FromCheckpointParams.toArgs (p : FromCheckpointParams) : Array (String × Arg) :=
-  #[("path", p.path), ("resident", p.resident), ("device", p.device)]
+  #[("path", p.path), ("resident", p.resident), ("device", p.device), ("devices", p.devices), ("logical_shards", p.logicalShards), ("pool_optimizer", p.poolOptimizer), ("schedule", p.schedule)]
 
 /-- Restore a trainer from a JSON checkpoint written by export_checkpoint. (Python's `LanguageModelTrainer.from_checkpoint`; its parameters and `kwargs` by Python name.) -/
 def fromCheckpoint (p : FromCheckpointParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
@@ -286,10 +270,18 @@ structure FromCheckpointBinaryParams where
   resident : Arg := .unset
   /-- As for the constructor. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- As for the constructor: the restored trainer trains on these devices. Default: `none`. -/
+  devices : Arg := .unset
+  /-- As for the constructor. A checkpoint holds the model and its optimizer state (weights, moments, flags, rate, committed step), not the shard count: pass the logical_shards it was trained with to continue the same run. Default: `1`. -/
+  logicalShards : Arg := .unset
+  /-- As for the constructor. Default: `none`. -/
+  poolOptimizer : Arg := .unset
+  /-- As for the constructor. One of: "replica", "model_pool", "offload". Default: `"replica"`. -/
+  schedule : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def FromCheckpointBinaryParams.toArgs (p : FromCheckpointBinaryParams) : Array (String × Arg) :=
-  #[("path", p.path), ("resident", p.resident), ("device", p.device)]
+  #[("path", p.path), ("resident", p.resident), ("device", p.device), ("devices", p.devices), ("logical_shards", p.logicalShards), ("pool_optimizer", p.poolOptimizer), ("schedule", p.schedule)]
 
 /-- Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). (Python's `LanguageModelTrainer.from_checkpoint_binary`; its parameters and `kwargs` by Python name.) -/
 def fromCheckpointBinary (p : FromCheckpointBinaryParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
@@ -307,10 +299,18 @@ structure FromCheckpointBytesParams where
   resident : Arg := .unset
   /-- As for the constructor. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- As for the constructor: the restored trainer trains on these devices. Default: `none`. -/
+  devices : Arg := .unset
+  /-- As for the constructor. A checkpoint holds the model and its optimizer state (weights, moments, flags, rate, committed step), not the shard count: pass the logical_shards it was trained with to continue the same run. Default: `1`. -/
+  logicalShards : Arg := .unset
+  /-- As for the constructor. Default: `none`. -/
+  poolOptimizer : Arg := .unset
+  /-- As for the constructor. One of: "replica", "model_pool", "offload". Default: `"replica"`. -/
+  schedule : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def FromCheckpointBytesParams.toArgs (p : FromCheckpointBytesParams) : Array (String × Arg) :=
-  #[("encoded", p.encoded), ("resident", p.resident), ("device", p.device)]
+  #[("encoded", p.encoded), ("resident", p.resident), ("device", p.device), ("devices", p.devices), ("logical_shards", p.logicalShards), ("pool_optimizer", p.poolOptimizer), ("schedule", p.schedule)]
 
 /-- Restore a trainer from the bytes of a JSON checkpoint. (Python's `LanguageModelTrainer.from_checkpoint_bytes`; its parameters and `kwargs` by Python name.) -/
 def fromCheckpointBytes (p : FromCheckpointBytesParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
@@ -380,41 +380,18 @@ structure LoadParams where
   device : Arg := .unset
   /-- As for CausalLM (a preset name or a per-part dict). Default: `none`. -/
   numericProfile : Arg := .unset
+  /-- As for CausalLM: one device index per layer of the checkpoint (model parallelism). Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def LoadParams.toArgs (p : LoadParams) : Array (String × Arg) :=
-  #[("path", p.path), ("weight_format", p.weightFormat), ("max_positions", p.maxPositions), ("device", p.device), ("numeric_profile", p.numericProfile)]
+  #[("path", p.path), ("weight_format", p.weightFormat), ("max_positions", p.maxPositions), ("device", p.device), ("numeric_profile", p.numericProfile), ("devices", p.devices)]
 
 /-- Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards). (Python's `CausalLM.load`; its parameters and `kwargs` by Python name.) -/
 def load (p : LoadParams := {}) (kwargs : Kwargs := #[]) : IO CausalLM := do
   return ⟨← Runtime.construct "CausalLM.load" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 end CausalLM
-
-namespace ParallelCausalLM
-
-/-- The parameters of `ParallelCausalLM.load` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure LoadParams where
-  /-- The checkpoint directory. Required. -/
-  path : Arg := .unset
-  /-- One device index per layer. Required. -/
-  layerDevices : Arg := .unset
-  /-- As for ParallelCausalLM. Default: `"float32"`. -/
-  weightFormat : Arg := .unset
-  /-- As for ParallelCausalLM. Default: `none`. -/
-  maxPositions : Arg := .unset
-  /-- As for ParallelCausalLM (a preset name or a per-part dict). Default: `none`. -/
-  numericProfile : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def LoadParams.toArgs (p : LoadParams) : Array (String × Arg) :=
-  #[("path", p.path), ("layer_devices", p.layerDevices), ("weight_format", p.weightFormat), ("max_positions", p.maxPositions), ("numeric_profile", p.numericProfile)]
-
-/-- Load a checkpoint directory with one device index per layer. (Python's `ParallelCausalLM.load`; its parameters and `kwargs` by Python name.) -/
-def load (p : LoadParams := {}) (kwargs : Kwargs := #[]) : IO ParallelCausalLM := do
-  return ⟨← Runtime.construct "ParallelCausalLM.load" (Runtime.given p.toArgs kwargs) Option.none⟩
-
-end ParallelCausalLM
 
 namespace Checkpoint
 
@@ -826,25 +803,6 @@ def LanguageModel (p : LanguageModelParams := {}) (kwargs : Kwargs := #[]) : IO 
   return ⟨← Runtime.construct "LanguageModel" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 end Sequential
-
-namespace DistributedIVFIndex
-
-/-- The parameters of `DistributedIVFIndex.from_index` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure FromIndexParams where
-  /-- The fitted IVFIndex (its state handle): from_index's index, copied when the holder is made. Required. -/
-  index : Arg := .unset
-  /-- from_index's distinct device indices. Default: `[0, 1]`. -/
-  devices : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def FromIndexParams.toArgs (p : FromIndexParams) : Array (String × Arg) :=
-  #[("index", p.index), ("devices", p.devices)]
-
-/-- Make a DistributedIVFIndex from a fitted IVFIndex: its coarse quantizer and probes are kept, so the answers are the index's own; queries are spread over `devices`. (Python's `DistributedIVFIndex.from_index`; its parameters and `kwargs` by Python name.) -/
-def fromIndex (p : FromIndexParams := {}) (kwargs : Kwargs := #[]) : IO DistributedIVFIndex := do
-  return ⟨← Runtime.construct "DistributedIVFIndex.from_index" (Runtime.given p.toArgs kwargs) Option.none⟩
-
-end DistributedIVFIndex
 
 namespace Pipeline
 

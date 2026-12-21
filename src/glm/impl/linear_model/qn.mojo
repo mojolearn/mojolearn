@@ -41,9 +41,12 @@ struct QNParams(ImplicitlyCopyable, Copyable, Movable):
     var verbose: Int
     var fit_intercept: Bool
     var penalty_normalized: Bool
+    # lane w530-t11 (store_history; not cuML's): the address of the core FitHistory (core/member_history.mojo) the
+    # solver loop appends one row per iteration to; 0 (the default, every caller that does not ask) keeps none
+    var history: Int
 
     @staticmethod
     def default() -> Self:
         return Self(
-            QN_LOSS_UNKNOWN, 0.0, 0.0, 1e-4, 1e-5, 1000, 50, 5, 0, True, True
+            QN_LOSS_UNKNOWN, 0.0, 0.0, 1e-4, 1e-5, 1000, 50, 5, 0, True, True, 0
         )

@@ -32,7 +32,7 @@ comptime WORKER_NO_HANDLE = -1
 # bindings/native_process_pool_door.mojo): outside every model worker's codes.
 comptime WORKER_ECHO_OP = 0x4543484F  # "ECHO"
 
-# (lane w540-p4, audit and fix: the ParallelCausalLM worker operations PC_CONFIGURE .. PC_BLOCK_FIELDS (codes 1-17) and
+# (lane w540-p4, audit and fix: the the retired layer-placed causal LM class worker operations PC_CONFIGURE .. PC_BLOCK_FIELDS (codes 1-17) and
 # their by-name reader `parallel_causal_op_code` are removed: no caller in the repository since lane P1c2 replaced the
 # worker processes, and the class itself is CausalLM's `devices` now; recoverable at d0395fab68.)
 

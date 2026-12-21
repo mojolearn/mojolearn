@@ -106,6 +106,7 @@ from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice, umap_strip_row,
     umap_self_first_row,
 )
+from umap.graph_out import UmapKnnOut, umap_publish_knn  # lane w530-t16: the graph's own intermediates on request
 from x_ann.seam_graph import seam_ivf_graph_host  # one whole graph build through the nbr stack's entry
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
 from x_ann.knn_graph_plan import knn_graph_plan, KG_METHOD_IVF
@@ -831,13 +832,31 @@ def _host_fitted_graph(
 def host_umap_fit_graph(
     x_rowmajor: List[Float32], n_samples: Int, n_features: Int, params: UMAPParams, target: List[Float32],
     target_kind: Int, target_dims: Int, target_n_neighbors: Int, target_weight: Float32, dst: UmapFitOut,
+    knn: UmapKnnOut,
 ) raises -> Int:
     """`umap_fit_graph`, `sparse_estimator.mojo`, on the host (UMAP_OP_FIT_GRAPH,
     `UMAP.graph_` read after a fit): the fit's graph body and supervised
     intersection, no start and no layout. Returns the edge count. The
     parameters are validated once, by `host_umap_fuzzy_graph`, and the shape
     once, by `host_umap_self_knn` (the same refusals; lane
-    zero-cost-existing-1: they ran twice)."""
+    zero-cost-existing-1: they ran twice). `knn` (lane w530-t16; none: not
+    asked, the statements above unchanged): the same k-NN and graph build kept
+    in this call's lists and published with the graph's rhos and sigmas
+    (`umap_publish_knn`) before the supervised intersection."""
+    if knn.asked():
+        params.validate(n_samples)  # before the n x n_neighbors lists are sized (`host_umap_fuzzy_graph`'s order)
+        var kd = List[Float32](length=n_samples * params.n_neighbors, fill=Float32(0.0))
+        var ki = List[UInt32](length=n_samples * params.n_neighbors, fill=UInt32(0))
+        host_umap_self_knn(x_rowmajor, n_samples, n_features, params, kd, ki)
+        var kgraph = sparse_fuzzy_simplicial_graph(
+            ki, kd, n_samples, params.n_neighbors, params.set_op_mix_ratio, params.local_connectivity,
+        )
+        umap_publish_knn(Int(ki.unsafe_ptr()), Int(kd.unsafe_ptr()), kgraph, knn)
+        _ = len(ki)  # the k-NN lists outlive the copies above
+        _ = len(kd)
+        kgraph = _host_fitted_graph(kgraph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
+                                    target_weight, dst)
+        return len(kgraph.indices)
     var graph = host_umap_fuzzy_graph(x_rowmajor, n_samples, n_features, params)
     graph = _host_fitted_graph(graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                                target_weight, dst)

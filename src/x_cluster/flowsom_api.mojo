@@ -19,7 +19,7 @@ comptime FLOWSOM_FIT = 2
 comptime FLOWSOM_MAP = 3
 
 #: the request's word counts (addresses, integers, reals)
-comptime FLOWSOM_NA = 5
+comptime FLOWSOM_NA = 6  # address 5: store_history's FitHistory, 0 none (lane w530-t11b)
 comptime FLOWSOM_NP = 18
 comptime FLOWSOM_NF = 4
 
@@ -62,6 +62,9 @@ struct FlowsomRequest(Copyable, Movable):
     var a1: Float64
     var r0: Float64
     var r1: Float64
+    # THE FIT HISTORY (lane w530-t11b, store_history): the member's core FitHistory address (the request's address
+    # 5; x_cluster/flowsom.mojo `som_train`), 0 none (every map and every fit that did not ask)
+    var history: Int
 
 
 struct FlowsomResult(Movable):
@@ -117,7 +120,7 @@ struct FlowsomDriver(Copyable, Movable):
         return native_descriptor_call_fixed(self.entry, FLOWSOM_MODE, a, p, f)
 
     def run(self, operation: Int, r: FlowsomRequest, mut result: FlowsomResultSlot) raises:
-        var a: Array[Int, FLOWSOM_NA] = [r.x, r.codes, r.importance, r.meta, result.address()]
+        var a: Array[Int, FLOWSOM_NA] = [r.x, r.codes, r.importance, r.meta, result.address(), r.history]
         var p: Array[Int, FLOWSOM_NP] = [r.n, r.d, r.xdim, r.ydim, r.rlen, r.mst, r.distf, r.gauss, r.online, r.init,
                                          r.seed, r.map, r.n_clusters, r.k_inner, r.reps, r.ms, r.linkage, r.m]
         var f: Array[Float64, FLOWSOM_NF] = [r.a0, r.a1, r.r0, r.r1]

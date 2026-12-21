@@ -82,8 +82,8 @@ RANK_WHY = ("ranks are exact in float32 below 2^23 values (an average of two int
 
 
 def gen_rankdata():
-    fix = fx("rankdata", f"{SCIPY} scipy.stats.rankdata(a, method, axis, nan_policy)",
-             "mojolearn.rankdata(a, method=m, axis=axis, nan_policy=p)")
+    fix = fx("stats.rankdata", f"{SCIPY} scipy.stats.rankdata(a, method, axis, nan_policy)",
+             "mojolearn.stats.rankdata(a, method=m, axis=axis, nan_policy=p)")
     r = rng("rankdata")
     vec = f32(np.round(r.normal(0, 2, 40)))  # ties
     mat = f32(np.round(r.normal(0, 1.5, (9, 6))))
@@ -538,9 +538,9 @@ def gen_simple_imputer():
 
 
 def gen_ks_2samp():
-    fix = fx("ks_2samp", f"{SCIPY} scipy.stats.ks_2samp(data1, data2, alternative, method)"
+    fix = fx("stats.ks_2samp", f"{SCIPY} scipy.stats.ks_2samp(data1, data2, alternative, method)"
              " (statistic, pvalue, statistic_location, statistic_sign)",
-             "mojolearn.ks_2samp(data1, data2, alternative=alt, method=m)")
+             "mojolearn.stats.ks_2samp(data1, data2, alternative=alt, method=m)")
     r = rng("ks_2samp")
     alts = ["two-sided", "less", "greater"]
     methods = ["auto", "exact", "asymp"]

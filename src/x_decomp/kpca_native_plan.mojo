@@ -164,20 +164,42 @@ struct KPCACenteredQuery(Movable):
             kernel = Optional[KPCAScratch](KPCAScratch(r.rows, r.fitted_rows))
             address = kernel.value().address()
             driver.kernel(r.source, r.fitted, address, r.rows, r.fitted_rows, r.features, r.options)
-        var sums = KPCAScratch(r.rows, 1)
-        driver.rowsum(address, sums.address(), r.rows, r.fitted_rows)
-        var means = KPCAScratch(r.rows, 1)
-        driver.divide(sums.address(), means.address(), r.rows, Float64(r.fitted_rows))
         var centered = KPCAScratch(r.rows, r.fitted_rows)
-        driver.center(address, r.columns, means.address(), r.total, centered.address(), r.rows, r.fitted_rows)
+        kpca_center_query(driver, address, r.columns, r.total, centered.address(), r.rows, r.fitted_rows)
         _ = kernel
-        _ = sums
-        _ = means
         self.centered = centered^
 
     def finish(self, driver: KPCANeighborDriver, alphas: Int, dst: Int, count: Int) raises:
         driver.matmul(self.centered.address(), alphas, dst, self.centered.rows, self.centered.cols, count)
         _ = self.centered
+
+
+def kpca_center_query(driver: KPCANeighborDriver, kernel: Int, columns: Int, total: Int, dst: Int, rows: Int,
+                      fitted_rows: Int) raises:
+    """scikit-learn's KernelCenterer.transform of the rows x fitted_rows kernel at `kernel` into `dst` (lane w550-a1:
+    moved out of `KPCACenteredQuery` unchanged, the same ops in the same order): each row's sum over the fitted rows
+    divided by their count (K_pred_cols), then K - K_fit_rows_[j] - K_pred_cols[i] + K_fit_all_ (the `kpca_center`
+    op). The one body of KernelPCA's centered query and of KernelCenterer's transform."""
+    var sums = KPCAScratch(rows, 1)
+    driver.rowsum(kernel, sums.address(), rows, fitted_rows)
+    var means = KPCAScratch(rows, 1)
+    driver.divide(sums.address(), means.address(), rows, Float64(fitted_rows))
+    driver.center(kernel, columns, means.address(), total, dst, rows, fitted_rows)
+    _ = sums
+    _ = means
+
+
+def kpca_fit_means(driver: KPCANeighborDriver, decomp: NativeDescriptorCall, kernel: Int, columns: Int, total: Int,
+                   rows: Int) raises:
+    """scikit-learn's KernelCenterer.fit of the square rows x rows kernel at `kernel` (lane w550-a1: moved out of
+    `KPCADenseFit` unchanged, the same ops in the same order): K_fit_rows_ (each column's sum divided by the row
+    count) into `columns`, then K_fit_all_ (their mean, `kpca_fit_global_mean`) into `total`. The one body of KernelPCA's
+    fit centering and of KernelCenterer's fit."""
+    var sums = KPCAScratch(rows, 1)
+    driver.colsum(kernel, sums.address(), rows, rows)
+    driver.divide(sums.address(), columns, rows, Float64(rows))
+    kpca_fit_global_mean(driver, decomp, columns, total, rows)
+    _ = sums
 
 
 def kpca_fit_global_mean(driver: KPCANeighborDriver, decomp: NativeDescriptorCall,
@@ -217,14 +239,10 @@ struct KPCADenseFit(Movable):
             kernel = Optional[KPCAScratch](KPCAScratch(r.rows, r.rows))
             address = kernel.value().address()
             driver.kernel(r.source, r.source, address, r.rows, r.rows, r.features, r.options)
-        var sums = KPCAScratch(r.rows, 1)
-        driver.colsum(address, sums.address(), r.rows, r.rows)
-        driver.divide(sums.address(), r.columns, r.rows, Float64(r.rows))
-        kpca_fit_global_mean(driver, decomp, r.columns, r.total, r.rows)
+        kpca_fit_means(driver, decomp, address, r.columns, r.total, r.rows)
         var centered = KPCAScratch(r.rows, r.rows)
         driver.center(address, r.columns, r.columns, r.total, centered.address(), r.rows, r.rows)
         _ = kernel
-        _ = sums
         self.centered = centered^
 
     def address(self) -> Int:

@@ -11,8 +11,6 @@
 --   LanguageModelTrainer.load_state_dict: Lean: its argument m meets another argument or a name the wrapper uses
 --   CausalLM.vendor_used: Lean: the name vendorUsed is taken in CausalLM's namespace
 --   CausalLM.numeric_mode_used: Lean: the name numericModeUsed is taken in CausalLM's namespace
---   ParallelCausalLM.vendor_used: Lean: the name vendorUsed is taken in ParallelCausalLM's namespace
---   ParallelCausalLM.numeric_mode_used: Lean: the name numericModeUsed is taken in ParallelCausalLM's namespace
 --   HFConfig.getitem: Lean: the name get is taken in HFConfig's namespace
 --   GEE.model: Lean: the name model is taken in GEE's namespace
 --   MixedLM.model: Lean: the name model is taken in MixedLM's namespace
@@ -209,7 +207,6 @@ import Mojolearn.Generated.Estimators.Part06
 import Mojolearn.Generated.Estimators.Part07
 import Mojolearn.Generated.Estimators.Part08
 import Mojolearn.Generated.Estimators.Part09
-import Mojolearn.Generated.Estimators.Part10
 import Mojolearn.Generated.Functions.Part00
 import Mojolearn.Generated.Functions.Part01
 import Mojolearn.Generated.Functions.Part02
