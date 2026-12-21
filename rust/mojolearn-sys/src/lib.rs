@@ -1420,7 +1420,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 466;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 714838624908506596;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 902132898164432759;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -4642,7 +4642,7 @@ pub const MOJOLEARN_EST_SGD_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
 /// `#define MOJOLEARN_EST_SGD_KIND` of the header.
 pub const MOJOLEARN_EST_SGD_KIND: i64 = 0;
 /// `#define MOJOLEARN_EST_SGD_PARAMS` of the header.
-pub const MOJOLEARN_EST_SGD_PARAMS: i64 = 24;
+pub const MOJOLEARN_EST_SGD_PARAMS: i64 = 25;
 /// `#define MOJOLEARN_EST_SGD_DEVICES` of the header.
 pub const MOJOLEARN_EST_SGD_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_SGD_MODES` of the header.
@@ -4654,7 +4654,7 @@ pub const MOJOLEARN_EST_ADAM_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
 /// `#define MOJOLEARN_EST_ADAM_KIND` of the header.
 pub const MOJOLEARN_EST_ADAM_KIND: i64 = 1;
 /// `#define MOJOLEARN_EST_ADAM_PARAMS` of the header.
-pub const MOJOLEARN_EST_ADAM_PARAMS: i64 = 23;
+pub const MOJOLEARN_EST_ADAM_PARAMS: i64 = 24;
 /// `#define MOJOLEARN_EST_ADAM_DEVICES` of the header.
 pub const MOJOLEARN_EST_ADAM_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_ADAM_MODES` of the header.
@@ -4666,7 +4666,7 @@ pub const MOJOLEARN_EST_ADAMW_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
 /// `#define MOJOLEARN_EST_ADAMW_KIND` of the header.
 pub const MOJOLEARN_EST_ADAMW_KIND: i64 = 2;
 /// `#define MOJOLEARN_EST_ADAMW_PARAMS` of the header.
-pub const MOJOLEARN_EST_ADAMW_PARAMS: i64 = 23;
+pub const MOJOLEARN_EST_ADAMW_PARAMS: i64 = 24;
 /// `#define MOJOLEARN_EST_ADAMW_DEVICES` of the header.
 pub const MOJOLEARN_EST_ADAMW_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_ADAMW_MODES` of the header.
@@ -4678,7 +4678,7 @@ pub const MOJOLEARN_EST_RMSPROP_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
 /// `#define MOJOLEARN_EST_RMSPROP_KIND` of the header.
 pub const MOJOLEARN_EST_RMSPROP_KIND: i64 = 3;
 /// `#define MOJOLEARN_EST_RMSPROP_PARAMS` of the header.
-pub const MOJOLEARN_EST_RMSPROP_PARAMS: i64 = 9;
+pub const MOJOLEARN_EST_RMSPROP_PARAMS: i64 = 10;
 /// `#define MOJOLEARN_EST_RMSPROP_DEVICES` of the header.
 pub const MOJOLEARN_EST_RMSPROP_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_RMSPROP_MODES` of the header.
@@ -4690,7 +4690,7 @@ pub const MOJOLEARN_EST_ADAGRAD_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
 /// `#define MOJOLEARN_EST_ADAGRAD_KIND` of the header.
 pub const MOJOLEARN_EST_ADAGRAD_KIND: i64 = 4;
 /// `#define MOJOLEARN_EST_ADAGRAD_PARAMS` of the header.
-pub const MOJOLEARN_EST_ADAGRAD_PARAMS: i64 = 8;
+pub const MOJOLEARN_EST_ADAGRAD_PARAMS: i64 = 9;
 /// `#define MOJOLEARN_EST_ADAGRAD_DEVICES` of the header.
 pub const MOJOLEARN_EST_ADAGRAD_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_ADAGRAD_MODES` of the header.
@@ -4702,7 +4702,7 @@ pub const MOJOLEARN_EST_LION_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
 /// `#define MOJOLEARN_EST_LION_KIND` of the header.
 pub const MOJOLEARN_EST_LION_KIND: i64 = 5;
 /// `#define MOJOLEARN_EST_LION_PARAMS` of the header.
-pub const MOJOLEARN_EST_LION_PARAMS: i64 = 6;
+pub const MOJOLEARN_EST_LION_PARAMS: i64 = 7;
 /// `#define MOJOLEARN_EST_LION_DEVICES` of the header.
 pub const MOJOLEARN_EST_LION_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_LION_MODES` of the header.
@@ -4714,7 +4714,7 @@ pub const MOJOLEARN_EST_ADAFACTOR_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
 /// `#define MOJOLEARN_EST_ADAFACTOR_KIND` of the header.
 pub const MOJOLEARN_EST_ADAFACTOR_KIND: i64 = 6;
 /// `#define MOJOLEARN_EST_ADAFACTOR_PARAMS` of the header.
-pub const MOJOLEARN_EST_ADAFACTOR_PARAMS: i64 = 9;
+pub const MOJOLEARN_EST_ADAFACTOR_PARAMS: i64 = 10;
 /// `#define MOJOLEARN_EST_ADAFACTOR_DEVICES` of the header.
 pub const MOJOLEARN_EST_ADAFACTOR_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_ADAFACTOR_MODES` of the header.
@@ -4726,7 +4726,7 @@ pub const MOJOLEARN_EST_LAMB_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
 /// `#define MOJOLEARN_EST_LAMB_KIND` of the header.
 pub const MOJOLEARN_EST_LAMB_KIND: i64 = 7;
 /// `#define MOJOLEARN_EST_LAMB_PARAMS` of the header.
-pub const MOJOLEARN_EST_LAMB_PARAMS: i64 = 12;
+pub const MOJOLEARN_EST_LAMB_PARAMS: i64 = 13;
 /// `#define MOJOLEARN_EST_LAMB_DEVICES` of the header.
 pub const MOJOLEARN_EST_LAMB_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_LAMB_MODES` of the header.
@@ -4738,7 +4738,7 @@ pub const MOJOLEARN_EST_ADAMAX_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
 /// `#define MOJOLEARN_EST_ADAMAX_KIND` of the header.
 pub const MOJOLEARN_EST_ADAMAX_KIND: i64 = 8;
 /// `#define MOJOLEARN_EST_ADAMAX_PARAMS` of the header.
-pub const MOJOLEARN_EST_ADAMAX_PARAMS: i64 = 7;
+pub const MOJOLEARN_EST_ADAMAX_PARAMS: i64 = 8;
 /// `#define MOJOLEARN_EST_ADAMAX_DEVICES` of the header.
 pub const MOJOLEARN_EST_ADAMAX_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_ADAMAX_MODES` of the header.
@@ -4750,7 +4750,7 @@ pub const MOJOLEARN_EST_NADAM_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
 /// `#define MOJOLEARN_EST_NADAM_KIND` of the header.
 pub const MOJOLEARN_EST_NADAM_KIND: i64 = 9;
 /// `#define MOJOLEARN_EST_NADAM_PARAMS` of the header.
-pub const MOJOLEARN_EST_NADAM_PARAMS: i64 = 9;
+pub const MOJOLEARN_EST_NADAM_PARAMS: i64 = 10;
 /// `#define MOJOLEARN_EST_NADAM_DEVICES` of the header.
 pub const MOJOLEARN_EST_NADAM_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_NADAM_MODES` of the header.

@@ -1043,7 +1043,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = compile(obj, varargin)
-            %COMPILE  The Python method compile (keywords: loss, optimizer, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, tol, n_iter_no_change, reduction, pos_weight, beta, blank, zero_infinity, alpha, centered, lr_decay, initial_accumulator_value, max_grad_norm, trust_clip, always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum, param_groups, no_decay, start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn, scale_mode, momentum_decay, decoupled_weight_decay, rho, clip_grad_value, accumulation_steps, log_input, full, margin, ignore_index, p, autocast, grad_scaler, init_scale, growth_factor, backoff_factor, growth_interval). Choose how `fit` trains: the loss, the optimizer and its learning rate, momentum, betas, epsilon and weight decay, and the learning-rate schedule. Returns the model.
+            %COMPILE  The Python method compile (keywords: loss, optimizer, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, tol, n_iter_no_change, reduction, pos_weight, beta, blank, zero_infinity, alpha, centered, lr_decay, initial_accumulator_value, max_grad_norm, trust_clip, always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum, param_groups, no_decay, start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn, scale_mode, momentum_decay, decoupled_weight_decay, rho, clip_grad_value, accumulation_steps, log_input, full, margin, ignore_index, p, autocast, grad_scaler, init_scale, growth_factor, backoff_factor, growth_interval, weight). Choose how `fit` trains: the loss, the optimizer and its learning rate, momentum, betas, epsilon and weight decay, and the learning-rate schedule. Returns the model.
             %   loss: The loss: 'mse', 'cross_entropy', 'bce_with_logits', 'huber', 'token_cross_entropy', 'l1',
             %     'smooth_l1', 'nll', 'kl_div', 'ctc', 'dice', 'dice_ce', 'bce', 'poisson_nll', 'soft_margin',
             %     'multilabel_soft_margin', 'hinge_embedding' or 'multi_margin' (int|float|bool|str|None|tuple|list,
@@ -1139,8 +1139,9 @@ classdef Sequential < mojolearn.Model
             %   full: 'poisson_nll': add the Stirling term (int|float|bool|str|None|tuple|list, default false).
             %   margin: 'hinge_embedding' and 'multi_margin': the margin (int|float|bool|str|None|tuple|list, default
             %     1.0).
-            %   ignore_index: 'cross_entropy', 'nll', 'token_cross_entropy': the label that adds nothing
-            %     (int|float|bool|str|None|tuple|list, default null).
+            %   ignore_index: 'cross_entropy', 'nll', 'token_cross_entropy': the target value that adds nothing to the
+            %     loss or its gradient, as torch's ignore_index (default -100); the mean is over the other targets. None
+            %     reads as -100 (int|float|bool|str|None|tuple|list, default -100).
             %   p: 'multi_margin': 1 or 2 (int|float|bool|str|None|tuple|list, default 1).
             %   autocast: Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear
             %     layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer
@@ -1156,6 +1157,11 @@ classdef Sequential < mojolearn.Model
             %     1) (int|float|bool|str|None|tuple|list, default 0.5).
             %   growth_interval: grad_scaler: consecutive finite steps before the scale grows
             %     (int|float|bool|str|None|tuple|list, default 2000).
+            %   weight: 'cross_entropy', 'nll': one weight per class, as torch's weight, in the order of classes_ (the
+            %     sorted labels; a label equal to ignore_index is no class). Each sample's loss is scaled by its class's
+            %     weight, and the 'mean' divides by the sum of the weights of the targets that are not ignored. None:
+            %     every class weighs 1. Saved and restored with the model; float32 models only, and not with devices=
+            %     (None|list|tuple|array, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('compile', varargin{:});
         end
 
@@ -1294,14 +1300,21 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = parameters(obj, varargin)
-            %PARAMETERS  The Python method parameters. The weight arrays in `state_dict` order, in the model's dtype.
+            %PARAMETERS  The Python method parameters (keywords: recurse). The model's parameters, as torch.nn.Module.parameters gives them: given to an optimizer (`optim.Adam(model.parameters())`), they are the model's own, and each `step` updates the model in place; iterated, they are the weight arrays in `state_dict` order and PyTorch's layouts, in the model's dtype (read-only copies taken at the call). recurse=False yields none, since every parameter of a Sequential belongs to one of its layers.
+            %   recurse: Include the parameters of the layers (all of a Sequential's); False yields none (bool, default
+            %     true).
             %   Returns state: The weight arrays in state_dict order, in the model's dtype (float32, float64 or
             %     float16).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('parameters', varargin{:});
         end
 
         function varargout = named_parameters(obj, varargin)
-            %NAMED_PARAMETERS  The Python method named_parameters. The weights as (name, array) pairs in `state_dict` order, in the model's dtype.
+            %NAMED_PARAMETERS  The Python method named_parameters (keywords: prefix, recurse, remove_duplicate). The model's parameters with their names, as torch.nn.Module.named_parameters gives them: given to an optimizer, they are the model's own, and each `step` updates the model in place; iterated, they are (name, array) pairs in `state_dict` order and PyTorch's layouts, in the model's dtype (read-only copies taken at the call), each name `prefix` and '.' before the state_dict name when a prefix is given. recurse=False yields none, since every parameter of a Sequential belongs to one of its layers.
+            %   prefix: Put with a '.' in front of every name (str, default "").
+            %   recurse: Include the parameters of the layers (all of a Sequential's); False yields none (bool, default
+            %     true).
+            %   remove_duplicate: Accepted as torch takes it; no tensor of a Sequential is shared between layers, so
+            %     there is never a duplicate (bool, default true).
             %   Returns state: (name, array) pairs in state_dict order, the arrays in the model's dtype (float32,
             %     float64 or float16).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('named_parameters', varargin{:});

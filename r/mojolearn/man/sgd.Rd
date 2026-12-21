@@ -6,7 +6,7 @@
 \usage{
 sgd(params, lr = 0.001, momentum = 0.0, dampening = 0.0, weight_decay = 0.0,
     nesterov = FALSE, lr_schedule = NULL, accumulation_steps = 1, maximize = FALSE,
-    resident = NULL, ..., numeric_mode = NULL, device = NULL)
+    resident = NULL, ..., numeric_mode = NULL, device = NULL, module = NULL)
 }
 \arguments{
 \item{params}{float32 parameter arrays, updated in place; or parameter groups (dicts with 'params' and per-group options), stepped with one clip over every group (required).}
@@ -21,6 +21,7 @@ sgd(params, lr = 0.001, momentum = 0.0, dampening = 0.0, weight_decay = 0.0,
 \item{resident}{Keep the optimizer state on the device between steps (None or True); False keeps it in host arrays (default NULL).}
 \item{numeric_mode}{Numeric mode: None or this library's own. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs: None on this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{module}{The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

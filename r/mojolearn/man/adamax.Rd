@@ -5,7 +5,7 @@
 \description{Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once. The estimator Adamax of the mojolearn core.}
 \usage{
 adamax(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.0,
-    numeric_mode = NULL, ..., device = NULL)
+    numeric_mode = NULL, ..., device = NULL, module = NULL)
 }
 \arguments{
 \item{params}{float32 parameter arrays, updated in place (required).}
@@ -15,6 +15,7 @@ adamax(params, lr = 0.002, betas = c(0.9, 0.999), eps = 1e-08, weight_decay = 0.
 \item{weight_decay}{L2 penalty (default 0.0).}
 \item{numeric_mode}{Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{module}{The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
