@@ -49,8 +49,12 @@ Gamma (Marsaglia and Tsang 2000), `shape > 0`, `scale > 0`. `k = shape` if `shap
 (the boost). `d = k - 1/3`, `c = 1 / sqrt(9 d)` (computed ONCE per call by `rs_gamma_consts` and handed to every
 draw, the same float32 words on both columns). Attempt a reads block `i*256 + a`: words 0, 1 -> z (Box-Muller as
 above), word 2 -> `u = unit_open`, word 3 -> `ub = unit_open` (the boost). `t = 1 + c z`; reject if `t <= 0`;
-`v = t^3`. DECISION (pinned word, stated tie rule): accept iff `log(u) < 0.5 z^2 + d (1 - v + log v)`, evaluated as
-`rhs = 0.5*z*z + d*((1 - v) + log v)` in that order; equality REJECTS. No squeeze test (one decision, one order).
+`v = t^3`. DECISION (pinned words, stated tie rules): accept iff `u < 1 - 0.0331 (z z)^2` (the squeeze, strict,
+evaluated as `1 - 0.0331*((z*z)*(z*z))`) or else `log(u) < 0.5 z^2 + d (1 - v + log v)`, evaluated as
+`rhs = 0.5*(z*z) + d*((1 - v) + log v)` in that order; equality REJECTS. The squeeze (audit w530-t18a; until then "no
+squeeze test") saves the two logarithms on about nine attempts in ten: the samplers this body replaced (scVI's counts,
+LDA's start) had it, and a folded caller pays no more than its copy did. Both tests are fixed statements on pinned
+words, so every column takes the same decision.
 Result `d * v * scale`, times `exp(log(ub) / shape)` when boosted. After 256 rejections (probability below
 0.05^256) the draw returns `d * scale`: pinned, never a loop of unknown length.
 

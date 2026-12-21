@@ -33,7 +33,7 @@ stream s is a pure function of (seed, s, i). No second generator was written.
 | uniform map | word -> float | `(w >> 8) * 2^-24`, exact; `fma(u, high - low, low)`, one rounding; `high - low` rounded once per call on the host |
 | normal transform | Box-Muller, cosine branch | portable `log`, `sqrt`, `cos` (`identical_*`), every product pinned, `ftz`; the one body `neural_normal_words` |
 | exponential | `0 - log(u)`, u in (0, 1] | portable `log`; `0 - x` so u = 1 gives +0 |
-| gamma accept / reject | Marsaglia-Tsang | `log(u) < 0.5 z^2 + d ((1 - v) + log v)` in that order; equality rejects; `1 + c z <= 0` rejects; one block per attempt (`i * 256 + a`); 256 attempts then `d * scale`; `d`, `c` computed once per call |
+| gamma accept / reject | Marsaglia-Tsang | the squeeze `u < 1 - 0.0331 z^4`, else `log(u) < 0.5 z^2 + d ((1 - v) + log v)` in that order; equality rejects; `1 + c z <= 0` rejects; one block per attempt (`i * 256 + a`); 256 attempts then `d * scale`; `d`, `c` computed once per call |
 | gamma boost | shape < 1 | `x * exp(log(ub) / shape)`, ub from word 3 of the accepted attempt |
 | integers | Lemire multiply-shift | integer words only; reject iff low word < `(2^64 - r) mod r`; two tries per block, then the second try |
 | permutation | Feistel bijection + cycle walking | 4 rounds on 2h bits, Philox round function, `while y >= n`; no sort, no tie, no float |
