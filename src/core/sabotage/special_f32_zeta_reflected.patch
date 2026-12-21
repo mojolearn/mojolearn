@@ -1,12 +1,12 @@
 diff --git a/core/special_scalar.mojo b/core/special_scalar.mojo
 --- a/core/special_scalar.mojo
 +++ b/core/special_scalar.mojo
-@@ -465,7 +465,7 @@ def _zf_sum[S: Int](s: Float32, sm1: Float32, q: Float32) -> Float32:
+@@ -450,7 +450,7 @@ def _zf_sum[S: Int](s: Float32, sm1: Float32, q: Float32) -> Float32:
          var h = _mul(Float32(0.5), s)
          even = floor(h) == h
      if even:
 -        return _sub(_add(a, b), c)
 +        return _add(_add(a, b), c)  # SABOTAGE special-f32-zeta-reflected: the reflected sum's tail added, not subtracted
      if not special_finite(a) and not special_finite(b):
-         if r == Float32(0.5):
-             return c
+         # both bases' powers overflow: the smaller base wins, equal ones cancel (the bases the sums started from)
+         if r == qb:

@@ -1,7 +1,7 @@
 diff --git a/core/special_d64.mojo b/core/special_d64.mojo
 --- a/core/special_d64.mojo
 +++ b/core/special_d64.mojo
-@@ -808,7 +808,7 @@ def sd_zeta_riemann(x: D64) -> D64:
+@@ -827,7 +827,7 @@ def sd_zeta_riemann(x: D64) -> D64:
      if not negative:
          return dcanon(z)
      var lg = dsub(dlgamma(s), dmul(s, _LOG_2PI))

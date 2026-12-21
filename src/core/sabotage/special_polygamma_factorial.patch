@@ -1,7 +1,7 @@
 diff --git a/core/special_d64.mojo b/core/special_d64.mojo
 --- a/core/special_d64.mojo
 +++ b/core/special_d64.mojo
-@@ -830,7 +830,7 @@ def sd_polygamma(n: D64, x: D64) -> D64:
+@@ -849,7 +849,7 @@ def sd_polygamma(n: D64, x: D64) -> D64:
      var fact = D64_INF
      if dle(n, _N170):
          fact = D64_ONE
