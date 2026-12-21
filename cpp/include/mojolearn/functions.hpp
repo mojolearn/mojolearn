@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(48282526836267538LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1137631829626150338LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -3210,6 +3210,72 @@ inline Outputs catboost_auto_learning_rate(const catboost_auto_learning_rate_par
 
 } // namespace ensemble
 
+namespace feature_extraction {
+namespace text {
+
+/// The parameters of strip_accents_unicode (Python's names); a field left unset is not sent: the core's default applies.
+struct strip_accents_unicode_params {
+    std::optional<Value> s;  ///< str, required: The string to strip.
+    detail::Pack pack() const { return detail::pack_fields<strip_accents_unicode_params>(*this, false, {{"s", &strip_accents_unicode_params::s}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Remove accents from a string: an ASCII string is returned as it is; any other is put in NFKD form and every combining character (nonzero canonical combining class) is dropped.
+/// Python: strip_accents_unicode(s). Returns the JSON text value.
+inline std::string strip_accents_unicode(const strip_accents_unicode_params &params = strip_accents_unicode_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_extraction.text.strip_accents_unicode");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take_text(0);
+}
+
+} // namespace text
+} // namespace feature_extraction
+
+namespace feature_extraction {
+namespace text {
+
+/// The parameters of strip_accents_ascii (Python's names); a field left unset is not sent: the core's default applies.
+struct strip_accents_ascii_params {
+    std::optional<Value> s;  ///< str, required: The string to strip.
+    detail::Pack pack() const { return detail::pack_fields<strip_accents_ascii_params>(*this, false, {{"s", &strip_accents_ascii_params::s}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Transform accented characters into their ASCII letters, or nothing: the string in NFKD form with every non-ASCII character dropped.
+/// Python: strip_accents_ascii(s). Returns the JSON text value.
+inline std::string strip_accents_ascii(const strip_accents_ascii_params &params = strip_accents_ascii_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_extraction.text.strip_accents_ascii");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take_text(0);
+}
+
+} // namespace text
+} // namespace feature_extraction
+
+namespace feature_extraction {
+namespace text {
+
+/// The parameters of strip_tags (Python's names); a field left unset is not sent: the core's default applies.
+struct strip_tags_params {
+    std::optional<Value> s;  ///< str, required: The string to strip.
+    detail::Pack pack() const { return detail::pack_fields<strip_tags_params>(*this, false, {{"s", &strip_tags_params::s}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Basic HTML / XML tag stripper: every `<...>` run (a `<`, at least one character that is not `>`, then `>`) is replaced by one space.
+/// Python: strip_tags(s). Returns the JSON text value.
+inline std::string strip_tags(const strip_tags_params &params = strip_tags_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_extraction.text.strip_tags");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take_text(0);
+}
+
+} // namespace text
+} // namespace feature_extraction
+
 namespace feature_selection {
 
 /// The parameters of f_classif (Python's names); a field left unset is not sent: the core's default applies.
@@ -4509,6 +4575,66 @@ inline AnyArray resample_to_spacing(const Input &data, const resample_to_spacing
 }
 
 } // namespace image
+
+namespace inspection {
+
+/// The parameters of permutation_importance (Python's names); a field left unset is not sent: the core's default applies.
+struct permutation_importance_params {
+    std::optional<Value> estimator;  ///< estimator, required: A fitted estimator.
+    std::optional<Value> scoring;  ///< str or estimator or None, default None: None (the estimator's own score), a scorer name, or a make_scorer specification.
+    std::optional<Value> n_repeats;  ///< int, default 5: How many times each column is shuffled. At least 1.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility: the shuffled blocks are batched into the estimator's own calls, which use every core.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the shuffles and of max_samples' rows; None draws a new seed at each call, so pass an int for a reproducible result. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, so the importances differ from scikit-learn's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> max_samples;  ///< int or float, default 1.0: The rows each shuffle is scored on: an int count (at most n_samples) or a fraction in (0, 1] of the rows, drawn once without replacement.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<permutation_importance_params>(*this, false, {{"estimator", &permutation_importance_params::estimator}, {"scoring", &permutation_importance_params::scoring}, {"n_repeats", &permutation_importance_params::n_repeats}, {"n_jobs", &permutation_importance_params::n_jobs}, {"random_state", &permutation_importance_params::random_state}, {"max_samples", &permutation_importance_params::max_samples}, {"device", &permutation_importance_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Feature importances: how much the estimator's score drops when one column's rows are shuffled.
+/// Python: permutation_importance(estimator, X, y, *, scoring=None, n_repeats=5, n_jobs=None, random_state=None, sample_weight=None, max_samples=1.0, device=None). Returns the outputs by name: importances_mean (data), importances_std (data), importances (data).
+inline Outputs permutation_importance(const Input &X, const Input &y, const Input &sample_weight = Input(), const permutation_importance_params &params = permutation_importance_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("inspection.permutation_importance");  // found once per process
+    static const char *const names[] = {"X", "y", "sample_weight"};
+    const Input arrays[] = {X, y, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace inspection
+
+namespace inspection {
+
+/// The parameters of partial_dependence (Python's names); a field left unset is not sent: the core's default applies.
+struct partial_dependence_params {
+    std::optional<Value> estimator;  ///< estimator, required: A fitted regressor or classifier.
+    std::optional<Value> features;  ///< int or list of numbers, required: The column numbers whose joint partial dependence is computed (one or two columns, as usual).
+    std::optional<Value> categorical_features;  ///< list of numbers (Value::numbers; a whole-number list takes each whole double as that integer) or None, default None: A mask of n_features bools or column numbers: a categorical feature's grid is its unique values.
+    std::optional<Value> feature_names;  ///< list of texts (Value::texts) or None, default None: Only None is accepted: features are column numbers.
+    std::optional<Value> response_method;  ///< str, default 'auto': A classifier's response: 'auto' is predict_proba when it has one, else decision_function. A regressor's is predict ('auto' only).
+    std::optional<Value> percentiles;  ///< tuple of numbers, default (0.05, 0.95): The lower and upper percentiles (scipy's mquantiles) between which a feature's evenly spaced grid lies.
+    std::optional<Value> grid_resolution;  ///< int, default 100: The grid points per feature; a feature with fewer unique values uses them.
+    std::optional<Value> custom_values;  ///< dict or None, default None: Only None is accepted: each feature's grid is built from X.
+    std::optional<Value> method;  ///< str, default 'auto': 'brute' (and 'auto', which is 'brute' here): the estimator's response over the data at each grid point. 'recursion', the trees' weighted traversal, is refused in words naming 'brute'.
+    std::optional<Value> kind;  ///< str, default 'average': 'average' (the mean response), 'individual' (every row's response) or 'both'.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<partial_dependence_params>(*this, false, {{"estimator", &partial_dependence_params::estimator}, {"features", &partial_dependence_params::features}, {"categorical_features", &partial_dependence_params::categorical_features}, {"feature_names", &partial_dependence_params::feature_names}, {"response_method", &partial_dependence_params::response_method}, {"percentiles", &partial_dependence_params::percentiles}, {"grid_resolution", &partial_dependence_params::grid_resolution}, {"custom_values", &partial_dependence_params::custom_values}, {"method", &partial_dependence_params::method}, {"kind", &partial_dependence_params::kind}, {"device", &partial_dependence_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Partial dependence of the estimator's response on one or more features, averaged over the data (method='brute').
+/// Python: partial_dependence(estimator, X, features, *, sample_weight=None, categorical_features=None, feature_names=None, response_method='auto', percentiles=(0.05, 0.95), grid_resolution=100, custom_values=None, method='auto', kind='average', device=None). Returns the outputs by name: grid_values (data, nested: Outputs::nested), average (data), individual (data).
+inline Outputs partial_dependence(const Input &X, const Input &sample_weight = Input(), const partial_dependence_params &params = partial_dependence_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("inspection.partial_dependence", {}, {{"grid_values", false, false, 0, "", true, false}});  // found once per process
+    static const char *const names[] = {"X", "sample_weight"};
+    const Input arrays[] = {X, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace inspection
 
 namespace integrate {
 
@@ -17118,6 +17244,8 @@ inline AnyArray single_source_shortest_path_length(const Input &graph, const sin
 
 } // namespace graph
 } // namespace utils
+
+// LEFT: utils.murmurhash3_32: cpp_template: parameter key has value type int|str|bytes: no C++ form for bytes
 
 namespace verification {
 

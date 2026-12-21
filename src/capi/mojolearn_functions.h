@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 695
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 48282526836267538LL
+#define MOJOLEARN_FUNCTION_COUNT 701
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1137631829626150338LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1798,6 +1798,27 @@
  *   output has_rate             scalar I64 
  */
 
+#define MOJOLEARN_FN_FEATURE_EXTRACTION_TEXT_STRIP_ACCENTS_UNICODE "feature_extraction.text.strip_accents_unicode"
+/* feature_extraction.text.strip_accents_unicode: Remove accents from a string: an ASCII string is returned as it is; any other is put in NFKD form and every combining character (nonzero canonical combining class) is dropped.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  s                    ignored                construct default null
+ *   output value                data   U8 
+ */
+
+#define MOJOLEARN_FN_FEATURE_EXTRACTION_TEXT_STRIP_ACCENTS_ASCII "feature_extraction.text.strip_accents_ascii"
+/* feature_extraction.text.strip_accents_ascii: Transform accented characters into their ASCII letters, or nothing: the string in NFKD form with every non-ASCII character dropped.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  s                    ignored                construct default null
+ *   output value                data   U8 
+ */
+
+#define MOJOLEARN_FN_FEATURE_EXTRACTION_TEXT_STRIP_TAGS "feature_extraction.text.strip_tags"
+/* feature_extraction.text.strip_tags: Basic HTML / XML tag stripper: every `<...>` run (a `<`, at least one character that is not `>`, then `>`) is replaced by one space.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  s                    ignored                construct default null
+ *   output value                data   U8 
+ */
+
 #define MOJOLEARN_FN_FEATURE_SELECTION_F_CLASSIF "feature_selection.f_classif"
 /* feature_selection.f_classif: ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
  *   devices cpu, gpu, modes identical, fast
@@ -2490,6 +2511,45 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_INSPECTION_PERMUTATION_IMPORTANCE "inspection.permutation_importance"
+/* inspection.permutation_importance: Feature importances: how much the estimator's score drops when one column's rows are shuffled.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          labels [n] or [n,t]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  estimator            estimator              construct default null
+ *   value  scoring              scorer                 construct default null
+ *   value  n_repeats            number                 construct default 5
+ *   value  n_jobs               union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  max_samples          union                  construct default 1.0
+ *   value  device               device                 construct default null
+ *   output importances_mean     data   F64 [...]
+ *   output importances_std      data   F64 [...]
+ *   output importances          data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_INSPECTION_PARTIAL_DEPENDENCE "inspection.partial_dependence"
+/* inspection.partial_dependence: Partial dependence of the estimator's response on one or more features, averaged over the data (method='brute').
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
+ *   array  X                    x          F32 [n,d]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  estimator            estimator              construct default null
+ *   value  features             number_list            construct default null
+ *   value  categorical_features number_list            construct default null
+ *   value  feature_names        refuse_unless_default  construct default null
+ *   value  response_method      enum                   construct default "auto"
+ *   value  percentiles          number_list            construct default [0.05, 0.95]
+ *   value  grid_resolution      number                 construct default 100
+ *   value  custom_values        refuse_unless_default  construct default null
+ *   value  method               enum                   construct default "auto"
+ *   value  kind                 enum                   construct default "average"
+ *   value  device               device                 construct default null
+ *   output grid_values          data   F64 [...]
+ *   output average              data   F64 [...]
+ *   output individual           data   F64 [...]
  */
 
 #define MOJOLEARN_FN_INTEGRATE_TRAPEZOID "integrate.trapezoid"
@@ -9252,6 +9312,15 @@
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output paths                data   I64 [n]
+ */
+
+#define MOJOLEARN_FN_UTILS_MURMURHASH3_32 "utils.murmurhash3_32"
+/* utils.murmurhash3_32: The 32-bit MurmurHash3 (x86) of `key` with `seed`: an int is hashed as its four little-endian int32 bytes, a str by its UTF-8 bytes (bytes as given). Returns a signed int32 value, or with positive=True the same bits as an unsigned value in [0, 2**32).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  key                  union                  construct default null
+ *   value  seed                 number                 construct default 0
+ *   value  positive             truthy                 construct default false
+ *   output value                scalar I64 
  */
 
 #define MOJOLEARN_FN_VERIFICATION_LANES "verification.lanes"

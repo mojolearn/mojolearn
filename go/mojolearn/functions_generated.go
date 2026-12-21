@@ -3730,6 +3730,42 @@ func EnsembleCatboostAutoLearningRateBoostFromAverage(v bool) Option {
 // EnsembleCatboostAutoLearningRateTable sets table (dict|None: give a Value, such as Int, Float, Str, Dict or None): Coefficient table to use instead of the GPU learner's. Default: None.
 func EnsembleCatboostAutoLearningRateTable(v Value) Option { return With("table", v) }
 
+var fnFeatureExtractionTextStripAccentsUnicode = &function{path: "feature_extraction.text.strip_accents_unicode"}
+
+// FeatureExtractionTextStripAccentsUnicode is feature_extraction.text.strip_accents_unicode: Remove accents from a string: an ASCII string is returned as it is; any other is put in NFKD form and every combining character (nonzero canonical combining class) is dropped.
+// Its options: FeatureExtractionTextStripAccentsUnicodeS.
+// It returns the function's outputs by name: value (data).
+func FeatureExtractionTextStripAccentsUnicode(opts ...Option) (Outputs, error) {
+	return fnFeatureExtractionTextStripAccentsUnicode.call(nil, opts)
+}
+
+// FeatureExtractionTextStripAccentsUnicodeS sets s: The string to strip. Required.
+func FeatureExtractionTextStripAccentsUnicodeS(v string) Option { return With("s", Str(v)) }
+
+var fnFeatureExtractionTextStripAccentsAscii = &function{path: "feature_extraction.text.strip_accents_ascii"}
+
+// FeatureExtractionTextStripAccentsAscii is feature_extraction.text.strip_accents_ascii: Transform accented characters into their ASCII letters, or nothing: the string in NFKD form with every non-ASCII character dropped.
+// Its options: FeatureExtractionTextStripAccentsAsciiS.
+// It returns the function's outputs by name: value (data).
+func FeatureExtractionTextStripAccentsAscii(opts ...Option) (Outputs, error) {
+	return fnFeatureExtractionTextStripAccentsAscii.call(nil, opts)
+}
+
+// FeatureExtractionTextStripAccentsAsciiS sets s: The string to strip. Required.
+func FeatureExtractionTextStripAccentsAsciiS(v string) Option { return With("s", Str(v)) }
+
+var fnFeatureExtractionTextStripTags = &function{path: "feature_extraction.text.strip_tags"}
+
+// FeatureExtractionTextStripTags is feature_extraction.text.strip_tags: Basic HTML / XML tag stripper: every `<...>` run (a `<`, at least one character that is not `>`, then `>`) is replaced by one space.
+// Its options: FeatureExtractionTextStripTagsS.
+// It returns the function's outputs by name: value (data).
+func FeatureExtractionTextStripTags(opts ...Option) (Outputs, error) {
+	return fnFeatureExtractionTextStripTags.call(nil, opts)
+}
+
+// FeatureExtractionTextStripTagsS sets s: The string to strip. Required.
+func FeatureExtractionTextStripTagsS(v string) Option { return With("s", Str(v)) }
+
 var fnFeatureSelectionFClassif = &function{path: "feature_selection.f_classif"}
 
 // FeatureSelectionFClassif is feature_selection.f_classif: ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
@@ -5403,6 +5439,111 @@ func ImageResampleToSpacingDevice(v string) Option { return With("device", Str(v
 
 // ImageResampleToSpacingDeviceNone sets device to None.
 func ImageResampleToSpacingDeviceNone() Option { return With("device", None()) }
+
+var fnInspectionPermutationImportance = &function{path: "inspection.permutation_importance"}
+
+// InspectionPermutationImportance is inspection.permutation_importance: Feature importances: how much the estimator's score drops when one column's rows are shuffled.
+// Its arrays: x (F32); y (labels); sampleWeight (F32, nil: not given).
+// Its options: InspectionPermutationImportanceEstimator, InspectionPermutationImportanceScoring, InspectionPermutationImportanceNRepeats, InspectionPermutationImportanceNJobs, InspectionPermutationImportanceRandomState, InspectionPermutationImportanceMaxSamples, InspectionPermutationImportanceDevice.
+// It returns the function's outputs by name: importances_mean (data), importances_std (data), importances (data).
+func InspectionPermutationImportance(x Array, y Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnInspectionPermutationImportance.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// InspectionPermutationImportanceEstimator sets estimator: A fitted estimator. Required.
+func InspectionPermutationImportanceEstimator(v Estimator) Option {
+	return With("estimator", Nested(v))
+}
+
+// InspectionPermutationImportanceScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (the estimator's own score), a scorer name, or a make_scorer specification. Default: None.
+func InspectionPermutationImportanceScoring(v Value) Option { return With("scoring", v) }
+
+// InspectionPermutationImportanceNRepeats sets n_repeats: How many times each column is shuffled. At least 1. Default: 5.
+func InspectionPermutationImportanceNRepeats(v int64) Option { return With("n_repeats", Int(v)) }
+
+// InspectionPermutationImportanceNJobs sets n_jobs: Accepted for scikit-learn compatibility: the shuffled blocks are batched into the estimator's own calls, which use every core. Default: None.
+func InspectionPermutationImportanceNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// InspectionPermutationImportanceNJobsNone sets n_jobs to None.
+func InspectionPermutationImportanceNJobsNone() Option { return With("n_jobs", None()) }
+
+// InspectionPermutationImportanceRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the shuffles and of max_samples' rows; None draws a new seed at each call, so pass an int for a reproducible result. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, so the importances differ from scikit-learn's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func InspectionPermutationImportanceRandomState(v Value) Option { return With("random_state", v) }
+
+// InspectionPermutationImportanceMaxSamples sets max_samples (int|float: give a Value, such as Int, Float, Str, Dict or None): The rows each shuffle is scored on: an int count (at most n_samples) or a fraction in (0, 1] of the rows, drawn once without replacement. Default: 1.0.
+func InspectionPermutationImportanceMaxSamples(v Value) Option { return With("max_samples", v) }
+
+// InspectionPermutationImportanceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func InspectionPermutationImportanceDevice(v string) Option { return With("device", Str(v)) }
+
+// InspectionPermutationImportanceDeviceNone sets device to None.
+func InspectionPermutationImportanceDeviceNone() Option { return With("device", None()) }
+
+var fnInspectionPartialDependence = &function{path: "inspection.partial_dependence", forms: []outputForm{{name: "grid_values", nested: true}}}
+
+// InspectionPartialDependence is inspection.partial_dependence: Partial dependence of the estimator's response on one or more features, averaged over the data (method='brute').
+// Its arrays: x (F32); sampleWeight (F32, nil: not given).
+// Its options: InspectionPartialDependenceEstimator, InspectionPartialDependenceFeatures, InspectionPartialDependenceCategoricalFeatures, InspectionPartialDependenceFeatureNames, InspectionPartialDependenceResponseMethod, InspectionPartialDependencePercentiles, InspectionPartialDependenceGridResolution, InspectionPartialDependenceCustomValues, InspectionPartialDependenceMethod, InspectionPartialDependenceKind, InspectionPartialDependenceDevice.
+// It returns the function's outputs by name: grid_values (data), average (data), individual (data).
+func InspectionPartialDependence(x Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnInspectionPartialDependence.call([]fnArray{{"X", x, 2}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// InspectionPartialDependenceEstimator sets estimator: A fitted regressor or classifier. Required.
+func InspectionPartialDependenceEstimator(v Estimator) Option {
+	return With("estimator", Nested(v))
+}
+
+// InspectionPartialDependenceFeatures sets features (int|list: give a Value, such as Int, Float, Str, Dict or None): The column numbers whose joint partial dependence is computed (one or two columns, as usual). Required.
+func InspectionPartialDependenceFeatures(v Value) Option { return With("features", v) }
+
+// InspectionPartialDependenceCategoricalFeatures sets categorical_features: A mask of n_features bools or column numbers: a categorical feature's grid is its unique values. Default: None.
+func InspectionPartialDependenceCategoricalFeatures(v ...float64) Option {
+	return With("categorical_features", Numbers(v...))
+}
+
+// InspectionPartialDependenceCategoricalFeaturesNone sets categorical_features to None.
+func InspectionPartialDependenceCategoricalFeaturesNone() Option {
+	return With("categorical_features", None())
+}
+
+// InspectionPartialDependenceFeatureNames sets feature_names: Only None is accepted: features are column numbers. Default: None.
+func InspectionPartialDependenceFeatureNames(v ...string) Option {
+	return With("feature_names", Texts(v...))
+}
+
+// InspectionPartialDependenceFeatureNamesNone sets feature_names to None.
+func InspectionPartialDependenceFeatureNamesNone() Option { return With("feature_names", None()) }
+
+// InspectionPartialDependenceResponseMethod sets response_method: A classifier's response: 'auto' is predict_proba when it has one, else decision_function. A regressor's is predict ('auto' only). One of 'auto', 'predict_proba', 'decision_function'. Default: 'auto'.
+func InspectionPartialDependenceResponseMethod(v string) Option {
+	return With("response_method", Str(v))
+}
+
+// InspectionPartialDependencePercentiles sets percentiles: The lower and upper percentiles (scipy's mquantiles) between which a feature's evenly spaced grid lies. Default: (0.05, 0.95).
+func InspectionPartialDependencePercentiles(v ...float64) Option {
+	return With("percentiles", Numbers(v...))
+}
+
+// InspectionPartialDependenceGridResolution sets grid_resolution: The grid points per feature; a feature with fewer unique values uses them. Default: 100.
+func InspectionPartialDependenceGridResolution(v int64) Option {
+	return With("grid_resolution", Int(v))
+}
+
+// InspectionPartialDependenceCustomValues sets custom_values (dict|None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted: each feature's grid is built from X. Default: None.
+func InspectionPartialDependenceCustomValues(v Value) Option { return With("custom_values", v) }
+
+// InspectionPartialDependenceMethod sets method: 'brute' (and 'auto', which is 'brute' here): the estimator's response over the data at each grid point. 'recursion', the trees' weighted traversal, is refused in words naming 'brute'. One of 'auto', 'brute', 'recursion'. Default: 'auto'.
+func InspectionPartialDependenceMethod(v string) Option { return With("method", Str(v)) }
+
+// InspectionPartialDependenceKind sets kind: 'average' (the mean response), 'individual' (every row's response) or 'both'. One of 'average', 'individual', 'both'. Default: 'average'.
+func InspectionPartialDependenceKind(v string) Option { return With("kind", Str(v)) }
+
+// InspectionPartialDependenceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func InspectionPartialDependenceDevice(v string) Option { return With("device", Str(v)) }
+
+// InspectionPartialDependenceDeviceNone sets device to None.
+func InspectionPartialDependenceDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateTrapezoid = &function{path: "integrate.trapezoid"}
 
@@ -18931,6 +19072,24 @@ func UtilsGraphSingleSourceShortestPathLengthDevice(v string) Option {
 
 // UtilsGraphSingleSourceShortestPathLengthDeviceNone sets device to None.
 func UtilsGraphSingleSourceShortestPathLengthDeviceNone() Option { return With("device", None()) }
+
+var fnUtilsMurmurhash332 = &function{path: "utils.murmurhash3_32"}
+
+// UtilsMurmurhash332 is utils.murmurhash3_32: The 32-bit MurmurHash3 (x86) of `key` with `seed`: an int is hashed as its four little-endian int32 bytes, a str by its UTF-8 bytes (bytes as given). Returns a signed int32 value, or with positive=True the same bits as an unsigned value in [0, 2**32).
+// Its options: UtilsMurmurhash332Key, UtilsMurmurhash332Seed, UtilsMurmurhash332Positive.
+// It returns the function's outputs by name: value (scalar).
+func UtilsMurmurhash332(opts ...Option) (Outputs, error) {
+	return fnUtilsMurmurhash332.call(nil, opts)
+}
+
+// UtilsMurmurhash332Key sets key (int|str|bytes: give a Value, such as Int, Float, Str, Dict or None): The key: an int32 (hashed as its four bytes) or a str / bytes (hashed as its UTF-8 bytes). Required.
+func UtilsMurmurhash332Key(v Value) Option { return With("key", v) }
+
+// UtilsMurmurhash332Seed sets seed (int|estimator: give a Value, such as Int, Float, Str, Dict or None): The hash's seed, an unsigned 32-bit int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func UtilsMurmurhash332Seed(v Value) Option { return With("seed", v) }
+
+// UtilsMurmurhash332Positive sets positive: Answer the hash as an unsigned int (else signed). Default: False.
+func UtilsMurmurhash332Positive(v bool) Option { return With("positive", Bool(v)) }
 
 var fnVerificationLanes = &function{path: "verification.lanes"}
 

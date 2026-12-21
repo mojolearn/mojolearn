@@ -1132,7 +1132,10 @@ typedef struct mojolearn_device_array {
 #define MOJOLEARN_FAMILY_LM_CAUSAL 72
 /* 76 is retired (lane w540-p4, NO_DUPLICATES P4): it was MOJOLEARN_FAMILY_PARALLEL, the four holder classes; never reused */
 #define MOJOLEARN_FAMILY_CROSS_VENDOR 77
-#define MOJOLEARN_FAMILY_COUNT 78
+/* lane w550-a17 (no ABI bump: a new family number, every signature unchanged): TEXT_FEATURES 78, scikit-learn's text
+ * vectorizers and hashers; MOJOLEARN_FAMILY_COUNT 79. */
+#define MOJOLEARN_FAMILY_TEXT_FEATURES 78
+#define MOJOLEARN_FAMILY_COUNT 79
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
 /* A value is (kind, number, integer, text, tuple): INT reads `integer` (an exact int64; `number` when no integers

@@ -287,6 +287,12 @@ comptime FN_DIAGNOSTICS_ACTIVITY_END = "diagnostics.activity_end"
 comptime FN_DIAGNOSTICS_MODE_POLICY_MASK = "diagnostics.mode_policy_mask"
 #: The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
 comptime FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE = "ensemble.catboost_auto_learning_rate"
+#: Remove accents from a string: an ASCII string is returned as it is; any other is put in NFKD form and every combining character (nonzero canonical combining class) is dropped.
+comptime FN_FEATURE_EXTRACTION_TEXT_STRIP_ACCENTS_UNICODE = "feature_extraction.text.strip_accents_unicode"
+#: Transform accented characters into their ASCII letters, or nothing: the string in NFKD form with every non-ASCII character dropped.
+comptime FN_FEATURE_EXTRACTION_TEXT_STRIP_ACCENTS_ASCII = "feature_extraction.text.strip_accents_ascii"
+#: Basic HTML / XML tag stripper: every `<...>` run (a `<`, at least one character that is not `>`, then `>`) is replaced by one space.
+comptime FN_FEATURE_EXTRACTION_TEXT_STRIP_TAGS = "feature_extraction.text.strip_tags"
 #: ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
 comptime FN_FEATURE_SELECTION_F_CLASSIF = "feature_selection.f_classif"
 #: Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
@@ -389,6 +395,10 @@ comptime FN_IMAGE_SPLINE_FILTER = "image.spline_filter"
 comptime FN_IMAGE_SPLINE_FILTER1D = "image.spline_filter1d"
 #: Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
 comptime FN_IMAGE_RESAMPLE_TO_SPACING = "image.resample_to_spacing"
+#: Feature importances: how much the estimator's score drops when one column's rows are shuffled.
+comptime FN_INSPECTION_PERMUTATION_IMPORTANCE = "inspection.permutation_importance"
+#: Partial dependence of the estimator's response on one or more features, averaged over the data (method='brute').
+comptime FN_INSPECTION_PARTIAL_DEPENDENCE = "inspection.partial_dependence"
 #: Integrate along an axis by the trapezoidal rule, as SciPy's scipy.integrate.trapezoid: the sum of d_i (y_i + y_(i-1)) / 2, with d_i = x_i - x_(i-1) when x is given (1-D along the axis, or an array that broadcasts to y), else dx. Returns float64: a scalar for 1-D y, else y's shape without the axis. The terms are summed in one fixed order on every device (a compensated sum in index order), so the CPU and every GPU give the same bits. Example: trapezoid([1, 2, 3]) gives 4.0; trapezoid([1, 2, 3], x=[8, 6, 4]) gives -8.0.
 comptime FN_INTEGRATE_TRAPEZOID = "integrate.trapezoid"
 #: Cumulative integral along an axis by the trapezoidal rule, as SciPy's scipy.integrate.cumulative_trapezoid: element j is the integral from the first sample to sample j + 1 (the axis is one shorter), or, with initial=0, a 0 first and then those (the axis keeps its length). x 1-D along the axis or of y's shape; else dx. Returns float64. Each running sum is a compensated sum in index order that starts from the sum of the 1024-term runs before it, the same on every device, so the CPU and every GPU give the same bits. Example: cumulative_trapezoid([1, 2, 3], initial=0) gives [0, 1.5, 4].
@@ -1462,6 +1472,8 @@ comptime FN_KPSS_TEST = "kpss_test"
 comptime FN_SELECT_D = "select_d"
 #: The length (number of edges) of the shortest path from source to every node, as sklearn.utils.graph.single_source_shortest_path_length: graph[i, j] nonzero (or stored) is an edge from i to j; cutoff stops at that depth. Returned as an int64 array of length N with -1 for a node not reached (scikit-learn returns the reached nodes as a dict).
 comptime FN_UTILS_GRAPH_SINGLE_SOURCE_SHORTEST_PATH_LENGTH = "utils.graph.single_source_shortest_path_length"
+#: The 32-bit MurmurHash3 (x86) of `key` with `seed`: an int is hashed as its four little-endian int32 bytes, a str by its UTF-8 bytes (bytes as given). Returns a signed int32 value, or with positive=True the same bits as an unsigned value in [0, 2**32).
+comptime FN_UTILS_MURMURHASH3_32 = "utils.murmurhash3_32"
 #: Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
 comptime FN_VERIFICATION_LANES = "verification.lanes"
 #: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.

@@ -219,7 +219,7 @@
       "kind": 26,
       "role": "classifier",
       "doc": "A classifier that labels its unlabelled rows (label -1) from its own confident predictions and refits.",
-      "signature": ["estimator", "threshold", "criterion", "k_best", "max_iter", "verbose", "numeric_mode", "device"],
+      "signature": ["estimator", "threshold", "criterion", "k_best", "max_iter", "verbose", "*", "numeric_mode", "device"],
       "added_at_import": ["numeric_mode", "device"],
       "words": 6,
       "params": [
@@ -398,7 +398,7 @@
       "role": "classifier",
       "note": "audit w550-a7a: the role word is a placeholder (scikit-learn's FrozenEstimator tags are its estimator's, `__sklearn_tags__`): the state's record takes its estimator's role at construction and at set_params(estimator=...) (core/member_host_params.mojo `member_host_adopt`), as a Pipeline's record takes its last step's; every method the estimator has is delegated (ensemble/ensemble_member.mojo `_forward_unit`, the kind's mask the estimator's methods), one it lacks raises AttributeError.",
       "doc": "A fitted estimator whose fit does nothing, so a meta-estimator or a search leaves it as it is.",
-      "signature": ["estimator", "numeric_mode", "device"],
+      "signature": ["estimator", "*", "numeric_mode", "device"],
       "added_at_import": ["numeric_mode", "device"],
       "words": 6,
       "params": [
