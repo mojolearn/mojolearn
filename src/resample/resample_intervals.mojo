@@ -137,8 +137,6 @@ from metrics.checks.pinned_sum import (
     virtual_block_sum,
 )
 from checks.numerics import (
-    GLOBAL_NUMERIC_MODE,
-    NUMERIC_IDENTICAL,
     ftz,
     identical_div,
     identical_mul,
@@ -320,6 +318,18 @@ def basic_interval(
     var p = percentile_interval(sorted_dist, n_resamples, alpha)
     var two_theta = ftz(theta_hat + theta_hat)
     return Interval(ftz(two_theta - p.high), ftz(two_theta - p.low))
+
+
+def order_position(total: Int, level: Float32) -> Int:
+    """The recorded order-statistic position of an interval end read at
+    `level` over `total` sorted values: `Int((total - 1) * level)`, the
+    quantile's lower index. A NaN level (the degenerate BCa answer) is -1:
+    an Int conversion of a NaN is undefined (x86-64 and Arm CPUs and the GPU
+    vendors answer different integers), so it is never converted (lane
+    w602a, T2). Once per call."""
+    if level != level:
+        return -1
+    return Int(Float32(total - 1) * level)
 
 
 def narrow_for_alternative(interval: Interval, alternative: Int) -> Interval:
@@ -652,10 +662,9 @@ def bca_acceleration(theta_jack: List[Float32], n: Int) raises -> Float32:
     multiplication by an inexact 0.1666..., so the constant contributes no
     rounding of its own.
 
-    Raises when `den == 0`, i.e. every jackknife statistic is identical (a
-    constant sample). SciPy returns NaN and warns; we refuse, for row 39
-    FACT 2's reason -- `resample.bca.ahat` is a recorded stage and a
-    computed NaN there would carry the vendor's payload.
+    `den == 0` (every jackknife statistic identical: a constant sample) is
+    SciPy's NaN, the canonical word (`bca_accel_of`; lane w602a: in every
+    mode, so the recorded `resample.bca.ahat` stage has one payload).
     """
     var m = _bca_moments(theta_jack, n)
     return bca_accel_of(m.num, m.den)
@@ -693,18 +702,13 @@ def _bca_moments(theta_jack: List[Float32], n: Int) raises -> _BcaMoments:
 
 def bca_accel_of(num: Float32, den: Float32) raises -> Float32:
     if den == Float32(0.0):
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            # fast-kernels2 (2026-12-07): SciPy's `_bca_interval` computes
-            # num / den**1.5 = 0/0 = NaN (DegenerateDataWarning) and goes on;
-            # `bca_interval`'s fast arm turns the NaN level into NaN ends
-            return canonicalize_nan(Float32(0.0) / Float32(0.0))
-        raise Error(
-            "bootstrap: the BCa acceleration is 0/0 -- every leave-one-out"
-            " statistic is identical, so the sample is constant under this"
-            " statistic. In identical mode this is refused (in fast mode the"
-            " interval is NaN, as SciPy returns): a computed NaN is not the"
-            " same bits on every device. Use method='percentile'."
-        )
+        # SciPy's `_bca_interval` computes num / den**1.5 = 0/0 = NaN
+        # (DegenerateDataWarning) and goes on; `bca_interval` turns the NaN
+        # level into NaN ends. Lane w602a (T2, 2026-12-22): the same answer
+        # in every mode (was: refused in `identical`, NaN in `fast` only).
+        # The NaN is `canonicalize_nan`'s one word, so it is the same bits on
+        # every vendor and the host column (DEVIATION 1696's rule).
+        return canonicalize_nan(Float32(0.0) / Float32(0.0))
     var den32 = ftz(identical_mul(den, ftz(identical_sqrt(den))))
     return ftz(identical_div(ftz(identical_div(num, den32)), Float32(6.0)))
 
@@ -753,30 +757,22 @@ def bca_interval(
     rounded on its own, in SciPy's order. The quantile is the same pinned
     type-7 rule the percentile interval reads (DEVIATION 1698).
 
-    REFUSED where SciPy returns NaN and warns ("The BCa confidence interval
-    cannot be calculated"): z0p of 0 or 1 (every replicate on one side of the
-    point estimate, so z0 is infinite) and an adjusted level that is NaN.
-    A NaN endpoint would carry the vendor's payload onto a recorded stage
-    (IDENTITY_PATHS row 39 FACT 2).
-
-    fast-kernels2 (2026-12-07): a `fast` library returns SciPy's answer in
-    both cases instead: NaN endpoints and NaN levels (SciPy's
-    `_percentile_along_axis` gives NaN for a NaN level; an infinite z0 makes
-    every adjusted level NaN: -inf / +-inf or 0 * inf). A NaN point estimate
+    DEGENERATE DATA, SciPy's answer in every mode (lane w602a, T2,
+    2026-12-22; was refused in `identical` and NaN in `fast` only): where
+    SciPy returns NaN endpoints with a DegenerateDataWarning ("The BCa
+    confidence interval cannot be calculated") -- z0p of 0 or 1 (every
+    replicate on one side of the point estimate, so z0 is infinite) or an
+    adjusted level that is NaN (a 0/0 acceleration, a NaN estimate) -- the
+    endpoints and the levels are the canonical NaN (`canonicalize_nan`: one
+    word on every vendor and the host column, so a recorded stage keeps the
+    same bits). SciPy's `_percentile_along_axis` gives NaN for a NaN level;
+    an infinite z0 makes every adjusted level NaN. A NaN point estimate
     (pearson 0/0) reaches here as z0p = 0 (no replicate compares below or
-    equal to a NaN), so it is carried the same way."""
+    equal to a NaN), so it is carried the same way. The warning has no C
+    form: the public docstring says it."""
     if not (z0p > Float32(0.0) and z0p < Float32(1.0)):
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            var nan = canonicalize_nan(Float32(0.0) / Float32(0.0))
-            return BcaEnds(nan, nan, nan, Interval(nan, nan))
-        raise Error(
-            "bootstrap: the BCa interval cannot be calculated: the bias"
-            " percentile is " + String(z0p) + " (every bootstrap replicate"
-            " lies on one side of the point estimate), so z0 = ndtri(z0p) is"
-            " infinite. In identical mode this is refused (in fast mode the"
-            " endpoints are NaN, as SciPy returns). Use"
-            " method='percentile' or more resamples."
-        )
+        var nan = canonicalize_nan(Float32(0.0) / Float32(0.0))
+        return BcaEnds(nan, nan, nan, Interval(nan, nan))
     var z0 = identical_ndtri(z0p)
     var z_alpha = identical_ndtri(alpha)
     var num1 = ftz(z0 + z_alpha)
@@ -786,17 +782,10 @@ def bca_interval(
     var alpha_1 = identical_ndtr(ftz(z0 + ftz(identical_div(num1, den1))))
     var alpha_2 = identical_ndtr(ftz(z0 + ftz(identical_div(num2, den2))))
     if alpha_1 != alpha_1 or alpha_2 != alpha_2:
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            var nan_end = canonicalize_nan(Float32(0.0) / Float32(0.0))
-            return BcaEnds(
-                canonicalize_nan(alpha_1), canonicalize_nan(alpha_2), z0,
-                Interval(nan_end, nan_end),
-            )
-        raise Error(
-            "bootstrap: the BCa interval cannot be calculated: an adjusted"
-            " level is NaN (z0 = " + String(z0) + ", a_hat = " + String(a_hat)
-            + "). In identical mode this is refused (in fast mode the"
-            " endpoints are NaN, as SciPy returns). Use method='percentile'."
+        var nan_end = canonicalize_nan(Float32(0.0) / Float32(0.0))
+        return BcaEnds(
+            canonicalize_nan(alpha_1), canonicalize_nan(alpha_2), z0,
+            Interval(nan_end, nan_end),
         )
     var lo = quantile_of_sorted_host(sorted_dist, 0, n_resamples, alpha_1)
     var hi = quantile_of_sorted_host(sorted_dist, 0, n_resamples, alpha_2)

@@ -105,6 +105,7 @@ from resample.resample_intervals import (
     bca_validate,
     distribution_standard_error,
     narrow_for_alternative,
+    order_position,
     percentile_interval,
     permutation_pvalue,
 )
@@ -382,12 +383,9 @@ def host_point_estimate(
         var sxx = host_tree_sum(cxx, n)
         var syy = host_tree_sum(cyy, n)
         if sxx == Float32(0.0) or syy == Float32(0.0):
-            raise Error(
-                "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
-                " column of the sample is constant, so the correlation is"
-                " undefined, and it is refused (SciPy returns NaN): a"
-                " computed NaN is not the same bits on every device."
-            )
+            # SciPy's NaN (pearsonr over a constant column), the canonical word in every mode, as
+            # estimator.mojo::point_estimate_host (lane w602a, T2; was refused here in every mode)
+            return canonicalize_nan(Float32(0.0) / Float32(0.0))
         return ftz(
             identical_div(
                 host_tree_sum(cxy, n),
@@ -669,10 +667,9 @@ def host_bootstrap(
     else:
         interval = percentile_interval(sorted_dist, total, alpha)
     interval = narrow_for_alternative(interval, alternative)
-    var h_lo = Float32(total - 1) * lvl_lo
-    var pos_lo = Int(h_lo)
-    var h_hi = Float32(total - 1) * lvl_hi
-    var pos_hi = Int(h_hi)
+    # (lane w602a: a NaN level, the degenerate BCa answer, is position -1, never an Int of a NaN)
+    var pos_lo = order_position(total, lvl_lo)
+    var pos_hi = order_position(total, lvl_hi)
     var se = distribution_standard_error(dist, total)
     return HostBootstrapResult(
         theta_hat, dist^, sorted_dist^, se, interval, pos_lo, pos_hi
@@ -792,8 +789,8 @@ def host_bootstrap_unpaired(
     else:
         interval = percentile_interval(sorted_dist, total, alpha)
     interval = narrow_for_alternative(interval, alternative)
-    var pos_lo = Int(Float32(total - 1) * lvl_lo)
-    var pos_hi = Int(Float32(total - 1) * lvl_hi)
+    var pos_lo = order_position(total, lvl_lo)
+    var pos_hi = order_position(total, lvl_hi)
     var se = distribution_standard_error(dist, total)
     return HostBootstrapResult(
         theta_hat, dist^, sorted_dist^, se, interval, pos_lo, pos_hi

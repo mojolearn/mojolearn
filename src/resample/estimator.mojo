@@ -134,6 +134,7 @@ from resample.resample_intervals import (
     jackknife_rows_kernel,
     jackknife_stat_kernel,
     narrow_for_alternative,
+    order_position,
     percentile_interval,
     permutation_pvalue,
 )
@@ -1089,18 +1090,10 @@ def point_estimate_host(
         var sxx = host_tree_sum(cxx, n)
         var syy = host_tree_sum(cyy, n)
         if sxx == Float32(0.0) or syy == Float32(0.0):
-            comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-                # fast-kernels2 (2026-12-07): SciPy's answer, pearsonr's NaN
-                # (ConstantInputWarning); every interval method carries it
-                # (core/resample_intervals.mojo, the fast arms)
-                return canonicalize_nan(Float32(0.0) / Float32(0.0))
-            raise Error(
-                "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
-                " column of the sample is constant, so the correlation is"
-                " undefined. In identical mode this is refused (in fast"
-                " mode the estimate is NaN, as SciPy returns): a computed"
-                " NaN is not the same bits on every device."
-            )
+            # SciPy's answer, pearsonr's NaN (ConstantInputWarning), the
+            # canonical word in every mode (lane w602a, T2; was refused in
+            # `identical`); every interval method carries it
+            return canonicalize_nan(Float32(0.0) / Float32(0.0))
         return ftz(
             identical_div(
                 host_tree_sum(cxy, n),
@@ -1153,16 +1146,8 @@ def point_estimate_device(
         var sxx = s5[3]
         var syy = s5[4]
         if sxx == Float32(0.0) or syy == Float32(0.0):
-            comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-                # fast-kernels2: SciPy's NaN, as point_estimate_host
-                return canonicalize_nan(Float32(0.0) / Float32(0.0))
-            raise Error(
-                "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
-                " column of the sample is constant, so the correlation is"
-                " undefined. In identical mode this is refused (in fast"
-                " mode the estimate is NaN, as SciPy returns): a computed"
-                " NaN is not the same bits on every device."
-            )
+            # SciPy's NaN in every mode, as point_estimate_host (lane w602a)
+            return canonicalize_nan(Float32(0.0) / Float32(0.0))
         return ftz(identical_div(s5[2], ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))))
     # the order arms: column 0 flushed, sorted on the device (the replicates' sort)
     var col = ctx.enqueue_create_buffer[DType.float32](max(2 * n, 1))
@@ -1734,10 +1719,9 @@ def bootstrap_host_into(
     # cross-vendor difference in an endpoint is either a different position
     # or a different value at the same position, and those have different
     # causes and different fixes.
-    var h_lo = Float32(total - 1) * lvl_lo
-    var h_hi = Float32(total - 1) * lvl_hi
-    var pos_lo = Int(h_lo)
-    var pos_hi = Int(h_hi)
+    # (lane w602a: a NaN level, the degenerate BCa answer, is position -1, never an Int of a NaN)
+    var pos_lo = order_position(total, lvl_lo)
+    var pos_hi = order_position(total, lvl_hi)
     var pos_words: List[Int32] = [Int32(pos_lo), Int32(pos_hi)]
     trace.record_list_i32("resample.order_pos", pos_words)
 
@@ -1951,8 +1935,8 @@ def bootstrap_unpaired_host_into(
     else:
         interval = percentile_interval(sorted_dist, total, alpha)
     interval = narrow_for_alternative(interval, alternative)
-    var pos_lo = Int(Float32(total - 1) * lvl_lo)
-    var pos_hi = Int(Float32(total - 1) * lvl_hi)
+    var pos_lo = order_position(total, lvl_lo)
+    var pos_hi = order_position(total, lvl_hi)
     var se = device_standard_error(ctx, theta, total)
     _ = dxb^
     _ = dyb^
