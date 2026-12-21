@@ -43,7 +43,6 @@ struct VariantsSpan(ImplicitlyCopyable, Movable):
     var count: Int
 
 
-@fieldwise_init
 struct MiniBatchFitRequest(Copyable, Movable):
     var source: VariantsSpan
     var auxiliary: VariantsSpan
@@ -62,6 +61,32 @@ struct MiniBatchFitRequest(Copyable, Movable):
     var scan_input: Bool
     var tolerance: Float64
     var reassignment_ratio: Float64
+    # THE FIT HISTORY (lane w530-t11b, store_history): the member state's core FitHistory address, the entry's int
+    # word 13 (x_cluster/minibatch.mojo MiniBatchParams.history); 0 (every other caller) keeps none
+    var history: Int
+
+    def __init__(out self, source: VariantsSpan, auxiliary: VariantsSpan, rows: Int, features: Int, clusters: Int,
+                 max_iter: Int, batch_size: Int, max_no_improvement: Int, init_size: Int, n_init: Int,
+                 has_init: Bool, seed: Int, random_init: Bool, has_weights: Bool, scan_input: Bool,
+                 tolerance: Float64, reassignment_ratio: Float64, history: Int = 0):
+        self.source = source
+        self.auxiliary = auxiliary
+        self.rows = rows
+        self.features = features
+        self.clusters = clusters
+        self.max_iter = max_iter
+        self.batch_size = batch_size
+        self.max_no_improvement = max_no_improvement
+        self.init_size = init_size
+        self.n_init = n_init
+        self.has_init = has_init
+        self.seed = seed
+        self.random_init = random_init
+        self.has_weights = has_weights
+        self.scan_input = scan_input
+        self.tolerance = tolerance
+        self.reassignment_ratio = reassignment_ratio
+        self.history = history
 
 
 @fieldwise_init
@@ -175,9 +200,9 @@ struct KMeansVariantsDriver(Copyable, Movable):
 
     def minibatch_fit(self, r: MiniBatchFitRequest, mut output: VariantsResultSlot) raises:
         var a: Array[Int, 3] = [r.source.address, r.auxiliary.address, output.address()]
-        var p: Array[Int, 15] = [r.source.count, r.auxiliary.count, r.rows, r.features,
+        var p: Array[Int, 16] = [r.source.count, r.auxiliary.count, r.rows, r.features,
             r.clusters, r.max_iter, r.batch_size, r.max_no_improvement, r.init_size, r.n_init,
-            Int(r.has_init), r.seed, Int(r.random_init), Int(r.has_weights), Int(r.scan_input)]
+            Int(r.has_init), r.seed, Int(r.random_init), Int(r.has_weights), Int(r.scan_input), r.history]
         var f: Array[Float64, 2] = [r.tolerance, r.reassignment_ratio]
         _ = native_descriptor_call_fixed(self.entry, VARIANTS_MINIBATCH_FIT, a, p, f)
         _ = output

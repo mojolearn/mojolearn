@@ -117,7 +117,7 @@ def kmeans_variants_dispatch[K: KMeansVariantsBackend](operation: Int,
             var scalars = 0
             var which = -1
             if operation == VARIANTS_MINIBATCH_FIT:
-                integers = 15
+                integers = 16  # the last: store_history's FitHistory address (lane w530-t11b), the entry's ip[13]
                 scalars = 2
                 which = ENTRY_MINIBATCH
             elif operation == VARIANTS_MINIBATCH_PARTIAL:

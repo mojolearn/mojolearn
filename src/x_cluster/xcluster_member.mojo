@@ -270,6 +270,8 @@ from x_cluster.cluster_centroid_fit_api import (
 from x_cluster.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, OpticsMetric
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT
 from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_BLOCK_HISTORY
+from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
     MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view,
@@ -485,9 +487,14 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
     var precisions_full: List[Float32]
     # w520-s2-audit: BayesianGaussianMixture's lower_bounds_ (`_BLOCK_BGMM_LOWER_BOUNDS`), kept at each fit
     var lower_bounds: List[Float64]
+    # THE FIT HISTORY (lane w530-t11b, store_history; core/member_history.mojo): MiniBatchKMeans' convergence rows,
+    # BisectingKMeans' bisections, SelfOrganizingMap's epochs; MEMBER_BLOCK_HISTORY, the save walk's last block when
+    # kept; cleared with the fitted blocks (`clear`)
+    var history: FitHistory
 
     def __init__(out self):
         self.kind = -1
+        self.history = FitHistory()
         self.precisions_full = List[Float32]()
         self.words = List[Float64]()
         self.fitted = False
@@ -559,6 +566,7 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.lengths = List[Float32]()
         self.importance = List[Float32]()
         self.concentration = List[Float32]()
+        self.history.clear()  # lane w530-t11b
         # `fit_loop` and `stream` are NOT cleared here: a fit or a partial step clears the fitted blocks but the
         # door keeps fit_loop_ across partial steps and _partial_state across a fit (module note); a minted state
         # starts without them and a released one takes them with it (core/member_store.mojo; was `forget`, whose
@@ -573,7 +581,11 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
 # V3 (audit XC, wave 6): XClusterMemberSlot gained `step`, `warm` this wave (THE RULE, core/shared_slot.mojo).
 # V4 (lane M-XCL, pass 3): it gained `fit_loop`, `stream` and the Harmony / SOM / FlowSOM blocks.
 # V6 (w520-s2): it gained `precisions_full` (BayesianGaussianMixture's precisions_) and `lower_bounds` (its lower_bounds_).
-comptime _STORE = MemberStore[XClusterMemberSlot, "MojolearnXClusterMemberStoreV6", 6, "x_cluster", _CHUNK, _INDEX_SPAN]
+# V7 (lane w530-t11b): it gained `history` (store_history).
+comptime _STORE = MemberStore[XClusterMemberSlot, "MojolearnXClusterMemberStoreV7", 7, "x_cluster", _CHUNK, _INDEX_SPAN]
+# store_history (lane w530-t11b): the FIT option word 0 of MiniBatchKMeans, BisectingKMeans and SelfOrganizingMap
+# (core/schema/xcluster.json "fit_option": 0), read once per fit (core/member_history.mojo history_asked)
+comptime _FIT_OPTION_HISTORY = 0
 comptime _Slot = MutPointer[XClusterMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -854,9 +866,16 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     var output = _fit_output(call, kind, rows, k)
     _release_resident(slot, call)
     slot[].clear()
+    # store_history (lane w530-t11b): the FIT option word 0, read once per fit; one row [ewa inertia, batch inertia,
+    # squared center shift] per step after the first (max_iter * rows / batch steps at most)
+    var history = 0
+    if history_asked(call, _FIT_OPTION_HISTORY):
+        var batch = max(min(Int(w[7]), rows), 1)
+        slot[].history.begin(3, max(Int(w[4]), 0) * rows // batch)
+        history = slot[].history.address()
     var request = MiniBatchFitRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols, k,
         Int(w[4]), Int(w[7]), Int(w[8]), Int(w[9]), Int(w[3]), has_init, Int(bitcast[DType.int64](w[6])),
-        w[2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[5], w[10])
+        w[2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[5], w[10], history)
     var result = VariantsResultSlot()
     try:
         _driver(call).minibatch_fit(request, result)
@@ -2585,8 +2604,17 @@ def _export(slot: _Slot, call: _Call) raises:
             return
         _new_kind_export(slot, call, block)
         return
+    # lane w530-t11b: a kept history (store_history: MiniBatchKMeans, BisectingKMeans) is the walk's last block
+    var count = _block_count(kind) + history_walk_count(slot[].history)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        block = _block_at(kind, block)
+        if block == _block_count(kind) and count > block:
+            block = MEMBER_BLOCK_HISTORY
+        else:
+            block = _block_at(kind, block)
+    if block == MEMBER_BLOCK_HISTORY:
+        history_export(slot[].history, call)  # rows 0 without it (history_ None)
+        call[].out_cols = count
+        return
     var d = slot[].features
     if block == _BLOCK_CENTERS:
         call[].dst = _f32_view(slot[].centers, len(slot[].centers) // d, d)
@@ -2622,7 +2650,7 @@ def _export(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: a " + _name(kind) + " member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = _block_count(kind)
+    call[].out_cols = count
 
 
 @always_inline
@@ -2657,6 +2685,9 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].centers = _take_f32(call, "centers")
         slot[].features = call[].x.cols
         slot[].labels = List[Int32]()
+        slot[].history.clear()  # a load: a model saved without a history keeps none (lane w530-t11b)
+    elif block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
     elif block == MEMBER_BLOCK_SCALARS:
         var count = _scalar_count(kind)
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != count:
