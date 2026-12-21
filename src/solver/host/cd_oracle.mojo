@@ -83,7 +83,7 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from gemm.host.identical_gemm import contract_leaf_size
-from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
+from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt, identical_mul64
 from solver.host.profile_dot_host import (
     column_as_list,
     profile_dot_host,
@@ -296,19 +296,24 @@ def _oracle_gap(xtr: List[Float64], w: List[Float64], rr: Float64, ry: Float64, 
     var dual_norm = 0.0
     var l1_norm = 0.0
     var w_norm2 = 0.0
+    # every product pinned (`identical_mul64`, IDENTITY_PATHS row 9), then the add, in the device's fixed order
     for j in range(len(w)):
-        var xta = xtr[j] - l2 * w[j]
+        var xta = xtr[j] - identical_mul64(l2, w[j])
         if abs(xta) > dual_norm:
             dual_norm = abs(xta)
-        l1_norm += abs(w[j])
-        w_norm2 += w[j] * w[j]
+        l1_norm = l1_norm + abs(w[j])
+        w_norm2 = w_norm2 + identical_mul64(w[j], w[j])
     var cst = 1.0
+    var cst2 = 1.0
     var gap = rr
     if dual_norm > l1:
         cst = l1 / dual_norm
-        gap = 0.5 * (rr + rr * cst * cst)
-    gap += l1 * l1_norm - cst * ry + 0.5 * l2 * (1.0 + cst * cst) * w_norm2
-    return gap
+        cst2 = identical_mul64(cst, cst)
+        gap = identical_mul64(0.5, rr + identical_mul64(rr, cst2))
+    var p1 = identical_mul64(l1, l1_norm)
+    var p2 = identical_mul64(cst, ry)
+    var p3 = identical_mul64(identical_mul64(identical_mul64(0.5, l2), 1.0 + cst2), w_norm2)
+    return ((gap + p1) - p2) + p3
 
 
 def _dot(a: List[Float32], b: List[Float32], k: Int, profile: Bool) -> Float32:
@@ -403,7 +408,7 @@ def cd_oracle_fit(
         coef.append(Float32(0.0))
     # scikit-learn's stopping rule (lane w520-s1a): ||y||^2 of the centered labels, the profile GEMM's 1 x 1 cell
     var yy = Float64(_col_dot(y, 0, 1, y, 0, 1, n, True))
-    var tol_s = Float64(tol) * yy
+    var tol_s = identical_mul64(Float64(tol), yy)
     var gap = 0.0
     var gap_at = -1
 
@@ -455,15 +460,15 @@ def cd_oracle_fit(
                 for k in range(d):
                     gq[k] = ftz(identical_mul_add(delta, ftz(gm[k * d + j]), gq[k]))
             n_iter += 1
-            if g_coef_max == Float32(0.0) or (g_diff_max / g_coef_max) <= tol:
+            if g_coef_max == Float32(0.0) or identical_div(g_diff_max, g_coef_max) <= tol:
                 # a candidate sweep: the gap from the Gram words (r.r = yy - w.q0 - w.c, r.y = yy - w.q0)
                 var wq = 0.0
                 var wc = 0.0
                 var xtr = List[Float64]()
                 var w64 = List[Float64]()
                 for j in range(d):
-                    wq += Float64(coef[j]) * Float64(q0[j])
-                    wc += Float64(coef[j]) * Float64(gq[j])
+                    wq = wq + identical_mul64(Float64(coef[j]), Float64(q0[j]))
+                    wc = wc + identical_mul64(Float64(coef[j]), Float64(gq[j]))
                     xtr.append(Float64(gq[j]))
                     w64.append(Float64(coef[j]))
                 gap = _oracle_gap(xtr, w64, yy - wq - wc, yy - wq, Float64(l1_alpha), Float64(l2_alpha))
@@ -476,8 +481,8 @@ def cd_oracle_fit(
             var xtr = List[Float64]()
             var w64 = List[Float64]()
             for j in range(d):
-                wq += Float64(coef[j]) * Float64(q0[j])
-                wc += Float64(coef[j]) * Float64(gq[j])
+                wq = wq + identical_mul64(Float64(coef[j]), Float64(q0[j]))
+                wc = wc + identical_mul64(Float64(coef[j]), Float64(gq[j]))
                 xtr.append(Float64(gq[j]))
                 w64.append(Float64(coef[j]))
             gap = _oracle_gap(xtr, w64, yy - wq - wc, yy - wq, Float64(l1_alpha), Float64(l2_alpha))
@@ -541,7 +546,7 @@ def cd_oracle_fit(
             cv.append(coef_max)
             cv.append(diff_max)
             out.conv_sweeps.append(cv^)
-        if coef_max == Float32(0.0) or (diff_max / coef_max) <= tol or n_iter == epochs:
+        if coef_max == Float32(0.0) or identical_div(diff_max, coef_max) <= tol or n_iter == epochs:
             # a candidate sweep (or the last): X^T r, r.r, r.y as the profile GEMM's cells (lane w520-s1a)
             var xtr = List[Float64]()
             var w64 = List[Float64]()

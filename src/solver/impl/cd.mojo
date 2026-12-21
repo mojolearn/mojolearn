@@ -132,6 +132,8 @@ from glm.impl.preprocess import post_process_data, pre_process_data
 from solver.impl.linalg.axpy import AXPY_TPB, axpy_device_alpha
 from std.os import getenv
 from checks.numerics import identical_mul_add
+from checks.numerics import identical_mul64  # lane w520-s1a: the duality gap's pinned float64 products
+from checks.numerics import identical_div  # lane w520-s1a: the candidate test's quotient (cd_sweep_candidate)
 from gemm.checks.gemm_identical import (
     APPLE_LEAF_PREFETCH,
     CONTRACT_MAX_LEAVES,
@@ -772,8 +774,9 @@ def cd_fold_update_kernel(
 
 @always_inline
 def cd_sweep_candidate(cmax: Float32, dmax: Float32, tol: Float32) -> Bool:
-    """scikit-learn's `w_max == 0.0 or d_w_max / w_max <= d_w_tol`."""
-    return cmax == Float32(0.0) or (dmax / cmax) <= tol
+    """scikit-learn's `w_max == 0.0 or d_w_max / w_max <= d_w_tol`: a quotient compared with tol, no product (nothing
+    to contract), the quotient through `identical_div` as the identical host code spells it (lane w524)."""
+    return cmax == Float32(0.0) or identical_div(dmax, cmax) <= tol
 
 
 def cd_gap_value(
@@ -784,21 +787,29 @@ def cd_gap_value(
     XtA = X^T r - l2 w, dual_norm = max |XtA|; const = l1 / dual_norm when
     dual_norm > l1 (then gap = (r.r + const^2 r.r) / 2) else 1 (gap = r.r); then
     gap += l1 |w|_1 - const r.y + l2 (1 + const^2) |w|^2 / 2."""
+    # every product is `identical_mul64` (the pinned, never-fused float64 product, IDENTITY_PATHS row 9) followed by a
+    # plain add, in this fixed order (lane w520-s1a): the gap decides the stop, so x86-64 and Arm hosts and the GPU
+    # columns' host tails get the same bits
     var dual = 0.0
     var wl1 = 0.0
     var w2 = 0.0
     for j in range(len(w)):
-        var a = xtr[j] - l2 * w[j]
+        var a = xtr[j] - identical_mul64(l2, w[j])
         if abs(a) > dual:
             dual = abs(a)
-        wl1 += abs(w[j])
-        w2 += w[j] * w[j]
+        wl1 = wl1 + abs(w[j])
+        w2 = w2 + identical_mul64(w[j], w[j])
     var scale = 1.0  # scikit-learn's `const`
     var gap = rr
+    var scale2 = 1.0
     if dual > l1:
         scale = l1 / dual
-        gap = 0.5 * (rr + rr * scale * scale)
-    gap += l1 * wl1 - scale * ry + 0.5 * l2 * (1.0 + scale * scale) * w2
+        scale2 = identical_mul64(scale, scale)
+        gap = identical_mul64(0.5, rr + identical_mul64(rr, scale2))
+    var t1 = identical_mul64(l1, wl1)
+    var t2 = identical_mul64(scale, ry)
+    var t3 = identical_mul64(identical_mul64(identical_mul64(0.5, l2), 1.0 + scale2), w2)
+    gap = ((gap + t1) - t2) + t3
     return gap
 
 
@@ -870,8 +881,8 @@ def cd_gap_gram(
     var wq = 0.0
     var wc = 0.0
     for j in range(n_cols):
-        wq += vw[j] * Float64(ftz(Float32(v0[j])))
-        wc += vw[j] * vq[j]
+        wq = wq + identical_mul64(vw[j], Float64(ftz(Float32(v0[j]))))  # pinned product, then the add (row 9)
+        wc = wc + identical_mul64(vw[j], vq[j])
     return cd_gap_value(vq, vw, yy - wq - wc, yy - wq, Float64(l1), Float64(l2))
 
 
@@ -1205,7 +1216,7 @@ def cd_fast_multi_device_fit(
     var gq0 = ctx.enqueue_create_buffer[DType.float32](p)
     ctx.enqueue_copy(dst_buf=gq0, src_buf=gq)
     var yy = cd_label_norm2(ctx, labels, n_rows)
-    var tol_s = Float64(tol) * yy
+    var tol_s = identical_mul64(Float64(tol), yy)
     var gap = 0.0
     var gap_at = -1
     var n_iter = 0
@@ -1744,11 +1755,11 @@ def cd_fit_traced(
                     var wq = 0.0
                     var wc = 0.0
                     for j in range(p):
-                        wq += w[j] * q0[j]
-                        wc += w[j] * c[j]
+                        wq = wq + identical_mul64(w[j], q0[j])  # pinned product, then the add (row 9)
+                        wc = wc + identical_mul64(w[j], c[j])
                     gap = cd_gap_value(c, w, yy_g - wq - wc, yy_g - wq, l1, Float64(l2_alpha))
                     gap_at = n_iter
-                    if gap < tol64 * yy_g:
+                    if gap < identical_mul64(tol64, yy_g):
                         break
             var hw = ctx.enqueue_create_host_buffer[DType.float32](p)
             for j in range(p):
@@ -1796,7 +1807,7 @@ def cd_fit_traced(
             var gq0 = ctx.enqueue_create_buffer[DType.float32](gp)
             ctx.enqueue_copy(dst_buf=gq0, src_buf=gq)
             yy = cd_label_norm2(ctx, labels, n_rows)
-            var tol_s = Float64(tol) * yy
+            var tol_s = identical_mul64(Float64(tol), yy)
             # TOMBSTONE: MOJOLEARN_IDN_CD_GRAM_EPOCHS_64 (DROPPED-slower) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
             # Tried: C2's 64 epochs a launch at n_cols <= 64.
             # Restore: git apply experiments/removed/MOJOLEARN_IDN_CD_GRAM_EPOCHS_64.patch; record in docs/TOMBSTONES.md.
@@ -2004,7 +2015,7 @@ def cd_fit_traced(
             else:
                 gap = cd_gap_rows(ctx, x, residual, labels, coef_b, n_rows, n_cols, l1_alpha, l2_alpha)
             gap_at = n_iter
-            if gap < Float64(tol) * yy:
+            if gap < identical_mul64(Float64(tol), yy):
                 break
             if stopped:
                 h_cst.unsafe_ptr().unsafe_store(0, Float32(0.0))
@@ -2058,7 +2069,7 @@ def cd_fit_traced(
                 yy = cd_label_norm2(ctx, labels, n_rows)
             gap = cd_gap_rows(ctx, x, residual, labels, coef, n_rows, n_cols, l1_alpha, l2_alpha)
             gap_at = n_iter
-            if gap < Float64(tol) * yy:
+            if gap < identical_mul64(Float64(tol), yy):
                 break
     while device_sweeps and not three and not two and n_iter < epochs:
         # shuffle=true refused above; ri stays the identity.
@@ -2115,7 +2126,7 @@ def cd_fit_traced(
                 yy = cd_label_norm2(ctx, labels, n_rows)
             gap = cd_gap_rows(ctx, x, residual, labels, coef, n_rows, n_cols, l1_alpha, l2_alpha)
             gap_at = n_iter
-            if gap < Float64(tol) * yy:
+            if gap < identical_mul64(Float64(tol), yy):
                 break
     if device_sweeps and gap_at != n_iter:
         # no check ran at the last sweep (no sweep ran): its gap is still the fit's dual_gap_ (lane w520-s1a)
