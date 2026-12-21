@@ -27,6 +27,7 @@ from x_cluster.bodies import SplitMix64
 from x_cluster.common import gather_rows
 from x_cluster.ops import ClusterOps
 from cluster.plus_plus_cells import FM_PROD, FM_VAL
+from core.fit_history import history_at
 
 # fam2-cluster (2026-10-04), IDENTICAL, default ON, BOTH COLUMNS (this is the
 # one driver): BisectingKMeans' child scores and final inertia folded where
@@ -118,9 +119,13 @@ def bisect_fit[O: ClusterOps](
     mut ops: O, x: List[Float32], n: Int, d: Int, k: Int, n_init: Int, init: Int,
     max_iter: Int, tol: Float64, seed: UInt64, largest_cluster: Bool,
     mut tree: BisectTree, mut labels: List[Int32], mut centers: List[Float32],
-    weights: List[Float32] = List[Float32](), x_slot: Int = -1,
+    weights: List[Float32] = List[Float32](), x_slot: Int = -1, history: Int = 0,
 ) raises -> Float64:
-    """Returns the inertia against the leaf centers. `weights` (empty: unit)
+    """`history` (store_history, lane w530-t11b): the member's FitHistory address; each bisection adds one row [the
+    chosen split's 2-means inertia (the value its n_init restarts compared), the bisected leaf's score (the value
+    compared to pick the leaf), the leaf's row count], values the split already holds on the host; 0 keeps none
+    (one compare per bisection: a driver loop over the tree).
+    Returns the inertia against the leaf centers. `weights` (empty: unit)
     are sklearn's sample_weight: the data mean stays unweighted (sklearn's
     `_X_mean`), each 2-means is weighted, and so are the inertia scores and
     the inertia; 'largest_cluster' counts rows. `x_slot` (the device entry,
@@ -237,6 +242,9 @@ def bisect_fit[O: ClusterOps](
                     best_inertia = inertia
                     best_c = c^
                     best_l = l^
+        if history != 0:
+            # store_history: this bisection's row, once per split (both columns run this one driver)
+            history_at(history)[].add(best_inertia, tree.score[pick], Float64(m))
         # per-child scores and rows
         var sc = List[Float64](length=2, fill=Float64(0))
         var child_rows = List[List[Int]]()

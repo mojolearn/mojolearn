@@ -325,6 +325,7 @@ from x_prep.prep_encode_spline_run import (
 )
 from x_prep.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, imputer_fit_stage, imputer_transform_stage,
+    missing_counts_stage, missing_indicator_stage,  # lane w550-a1: MissingIndicator
 )
 from core.prep_kinds import IMP_CONSTANT  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
 from x_prep.prep_encode_cats_run import (
@@ -339,13 +340,16 @@ from x_prep.prep_encode_target_run import (
 )
 from x_prep.prep_encode_select_run import score_integral_stage
 from x_prep.prep_scprep_run import (
-    SpInput, log1p_stage, asinh_stage, RowTotalFit, RowTotalApply, rowtotal_fit_stage, rowtotal_fit_transform_stage,
+    SpInput, log1p_stage, asinh_stage, func_stage, func_check_inverse_stage, RowTotalFit, RowTotalApply,
+    rowtotal_fit_stage, rowtotal_fit_transform_stage,
     rowtotal_apply_stage, ScaleApply, gene_blocks_begin, col_moments_stage, scale_apply_at, scale_apply_stage,
     RegressFit, RegressApply, regress_fit_stage, regress_apply_stage,
     HvgDispersion, HvgV3Loess, HvgV3Select, hvg_dispersion_stage, hvg_v3_loess_stage, col_clipped_stage,
     hvg_v3_select_stage, keep_stage, select_dense_stage, select_csr_stage, _blocks as sp_scan_blocks,
 )
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
+# lane w550-a1 (audit w550-a1a: the Session's elements and kw_args): FunctionTransformer's function words
+from x_prep.sc_prep import ft_code_known, ft_keys_taken, ft_words
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
@@ -357,6 +361,7 @@ from x_prep.prep_encode_onehot_run import (
     onehot_widths, onehot_total, OH_DROP_NONE, OH_DROP_GIVEN,
 )
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_ONEHOT_UNKNOWN, member_notice_add
+from core.member_notices import MEMBER_NOTICE_FUNC_INVERSE  # lane w550-a1: FunctionTransformer's check_inverse
 # lane wiring-rows (parity-main G06 W-G06-1): the C path's given columns, converted by the door's split passes
 from x_prep.column_subset import column_mask_excl_words, column_indices_narrow_words
 from core.member_abi import (
@@ -403,6 +408,15 @@ comptime PREP_POLY_PARAM_COUNT = 5
 comptime PREP_QUANTILE_PARAM_COUNT = 8
 comptime PREP_POWER_PARAM_COUNT = 8
 comptime PREP_IMPUTER_PARAM_COUNT = 10
+#: MissingIndicator (lane w550-a1, 2026-12-22): kind 7 with thirteen words, SimpleImputer's ten (strategy 0, the
+#: missing_values words [2] / [3], the blocked statistics word [5], add_indicator [8] 1, the R3 word [9]) then [10]
+#: features (PREP_MISSING_ONLY / PREP_MISSING_ALL), [11] error_on_new 0 / 1, [12] sparse=True 1 (refused at fit: the
+#: transform returns a dense array; 'auto' and False 0). FIT: `missing_counts_stage` (no statistic, no fill value),
+#: ANCHOR the indicator columns (features_), EXTRA empty (no kept column). TRANSFORM: `missing_indicator_stage`, the
+#: (n, len(features_)) float32 indicator.
+comptime PREP_MISSING_PARAM_COUNT = 13
+comptime PREP_MISSING_ONLY = 1
+comptime PREP_MISSING_ALL = 2
 #: KBinsDiscretizer's fixed words; `words[8]` per-column n_bins words follow.
 comptime PREP_KBINS_HEADER = 11
 #: KBinsDiscretizer's encode codes.
@@ -514,6 +528,27 @@ comptime PREP_TARGET_OUT_TABLE_WORDS = 4
 comptime PREP_SC_POINTWISE_PARAM_COUNT = 5
 comptime PREP_SC_LOG1P = 0
 comptime PREP_SC_ASINH = 1
+#: FunctionTransformer (lane w550-a1, 2026-12-22; audit w550-a1a): kind 13's third operation, twelve words [13, 2,
+#: func's function word, inverse_func's function word (x_prep/sc_prep.mojo THE NAMED FUNCTIONS: a one-argument
+#: special code, a Session element, NumPy's square; 0 the identity, scikit-learn's None), the R3 work region word,
+#: check_inverse 0 / 1, then kw_args [6] key bits, [7] / [8] its two float words, and inv_kw_args [9] / [10] / [11]
+#: (x_prep/prep_schema_hooks.mojo `func_kw_args_hook`)]. Stateless (scikit-learn's requires_fit False): a transform
+#: before any fit reads X's width. FIT records the width and, with check_inverse and both functions given, runs
+#: `func_check_inverse_stage` and leaves MEMBER_NOTICE_FUNC_INVERSE when the round trip is not np.allclose.
+#: TRANSFORM / INVERSE_TRANSFORM: `func_stage` of the dense X (a CSR X is refused).
+comptime PREP_SC_FUNC = 2
+comptime PREP_SC_FUNC_PARAM_COUNT = 12
+#: the first word of kw_args (inv_kw_args: three words further)
+comptime _FUNC_KW_WORD = 6
+
+
+def _func_side(words: List[Float64], inverse: Bool) raises -> Tuple[Int, Float64, Float64]:
+    """FunctionTransformer's function word of func (or inverse_func) and its two float words from kw_args (or
+    inv_kw_args), each keyword not given at the Session method's default (`ft_words`). Once per call, host words."""
+    var code = Int(words[3] if inverse else words[2])
+    var at = _FUNC_KW_WORD + (3 if inverse else 0)
+    var ab = ft_words(code, Int(words[at]), words[at + 1], words[at + 2])
+    return (code, ab[0], ab[1])
 #: TotalCountNormalizer (lane pyout-w5-L6, wave 5b; the count-data door's `_rowtotal_fit` / `_rowtotal_transform`).
 # PREP_KIND_SC_ROWTOTAL (14): core/prep_kinds.mojo
 comptime PREP_SC_ROWTOTAL_PARAM_COUNT = 8
@@ -1490,7 +1525,7 @@ def _kind_name(kind: Int) -> String:
     if kind == PREP_KIND_TARGET:
         return String("TargetEncoder")
     if kind == PREP_KIND_SC_POINTWISE:
-        return String("Log1pTransformer or ArcsinhTransformer")
+        return String("Log1pTransformer, ArcsinhTransformer or FunctionTransformer")
     if kind == PREP_KIND_SC_ROWTOTAL:
         return String("TotalCountNormalizer")
     if kind == PREP_KIND_SC_SCALE:
@@ -1607,11 +1642,35 @@ def _categorical(kind: Int) -> Bool:
     return _encoder(kind) or kind == PREP_KIND_TARGET
 
 
+@always_inline
+def _func_kind(slot: _Slot) -> Bool:
+    """A FunctionTransformer state (kind 13, operation word PREP_SC_FUNC; lane w550-a1)."""
+    return slot[].kind() == PREP_KIND_SC_POINTWISE and slot[].words[1] == Float64(PREP_SC_FUNC)
+
+
+@always_inline
+def _missing_kind(slot: _Slot) -> Bool:
+    """A MissingIndicator state (kind 7 with PREP_MISSING_PARAM_COUNT words; lane w550-a1)."""
+    return slot[].kind() == PREP_KIND_IMPUTER and len(slot[].words) == PREP_MISSING_PARAM_COUNT
+
+
+def _func_sparse_text() -> String:
+    """FunctionTransformer's refusal of a sparse X (lane w550-a1): its named functions are applied to every value of a
+    dense array (expit, erfc, ndtr and i0 are not zero at zero, so a sparse matrix's stored values alone would not be
+    the answer). Refusal path only."""
+    return String("TypeError: FunctionTransformer applies its function to a dense X; a sparse matrix was passed. "
+        + "Use X.toarray() to convert it to a dense array.")
+
+
 def _name(slot: _Slot) -> String:
     if slot[].kind() == PREP_KIND_SC_POINTWISE:
-        # kind 13 serves two classes, told apart by its operation word
+        # kind 13 serves three classes, told apart by its operation word (lane w550-a1: FunctionTransformer)
+        if slot[].words[1] == Float64(PREP_SC_FUNC):
+            return String("FunctionTransformer")
         return String("ArcsinhTransformer") if slot[].words[1] == Float64(PREP_SC_ASINH) else String(
             "Log1pTransformer")
+    if _missing_kind(slot):
+        return String("MissingIndicator")  # lane w550-a1: kind 7's thirteen-word form
     if slot[].kind() == PREP_KIND_LABEL and len(slot[].words) == PREP_LABEL_C_PARAM_COUNT:
         # kind 18's C form names its class by word 4 (lane M-PREP)
         return _label_c_name(Int(slot[].words[4]))
@@ -3213,9 +3272,100 @@ def _index_words(values: List[Float32]) -> List[Int]:
     return out^
 
 
+def _missing_sparse_text() -> String:
+    """MissingIndicator(sparse=True)'s refusal (lane w550-a1): the transform returns a dense array. Refusal path only.
+    WHY NOT THE CSR RESULT (audit w550-a1a): the library's one CSR result form (core/sparse_result.mojo
+    `sparse_csr_result`) reaches a transform of a DENSE X only through the core's result list, which the core hands a
+    member for the extra-trees family alone (core/member_host_door.mojo `_sparse_output_asked`: RandomTreesEmbedding's
+    sparse_output), and the Python adapter answers a RESULT as a sparse matrix only for a sparse X (`_sparse_call`).
+    This member's transform is the dst form every composition (Pipeline, FeatureUnion, ColumnTransformer) chains; a
+    CSR answer here needs the core to hand the prep family that result list on the `sparse` named value, both
+    adapters to present it, and the CSR built on the device (row counts, a scan, the scatter), not on the host."""
+    return String("NotImplementedError: MissingIndicator(sparse=True) returns a sparse matrix, which this transform does "
+        + "not; pass sparse='auto' or sparse=False for the dense (n_samples, n_features) indicator")
+
+
+def _fit_missing(slot: _Slot, call: _Call) raises:
+    """MissingIndicator.fit (lane w550-a1; scikit-learn's `_get_missing_features_info`): each column's non-missing
+    count from one program (`missing_counts_stage`), then features_ (ANCHOR): the columns with a missing value
+    (features='missing-only') or every column ('all'). Keeps no statistic and no kept column."""
+    _fit_begin(slot, call)
+    if slot[].words[12] != 0.0:
+        raise Error(_missing_sparse_text())
+    var n = _rows(call)
+    var d = call[].x.cols
+    var every = slot[].words[10] == Float64(PREP_MISSING_ALL)
+    var prog = EncProgram(slot[].words[9] != 0.0)
+    var plan = missing_counts_stage(prog, n, d, 0, slot[].words[2] != 0.0, slot[].words[3], slot[].words[5] != 0.0)
+    var arena = _enc_run(call, prog, 0, 0)
+    var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+    slot[].clear()
+    for j in range(d):  # driver-loop: over the per-column non-missing counts (feature metadata)
+        if every or Int(ap[plan.stats + j]) < n:
+            slot[].anchor.append(Float32(j))
+    _ = arena^
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    slot[].features = d
+    slot[].scalars = [Float64(d), 0.0]
+    slot[].fitted = True
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _transform_missing(slot, call)
+
+
+def _transform_missing(slot: _Slot, call: _Call) raises:
+    """MissingIndicator.transform (lane w550-a1; scikit-learn's): the (n, len(features_)) indicator of the fitted
+    columns (`missing_indicator_stage`, its output the caller's dst or the image's output region: no copy). With
+    features='missing-only' and error_on_new, a column outside features_ that has a missing value in X is refused in
+    scikit-learn's words; the column counts are then computed in the same program (only when features_ leaves a
+    column out)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error(_prep_not_fitted(estimator))
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var n = _rows(call)
+    var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
+                    + " is expecting " + String(d) + " features as input.")
+    var m = len(slot[].anchor)
+    if call[].dst.rows != n or call[].dst.cols != m:
+        raise Error("ValueError: the output buffer holds " + String(m) + " values per row of X")
+    var counts = (slot[].words[10] == Float64(PREP_MISSING_ONLY) and slot[].words[11] != 0.0 and m < d)
+    if n * m == 0 and not counts:
+        return
+    var prog = EncProgram(slot[].words[9] != 0.0)
+    var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var plan = missing_indicator_stage(prog, n, d, 0, slot[].words[2] != 0.0, slot[].words[3],
+        _index_words(slot[].anchor), counts, slot[].words[5] != 0.0, region)
+    var arena = _enc_run(call, prog, List[Int](), call[].dst.data, True)  # no fitted block among the inputs
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    if counts:
+        # scikit-learn: np.setdiff1d(features, self.features_), the columns with a missing value now and none in fit
+        var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+        var fitted = List[Bool](length=d, fill=False)
+        for i in range(m):  # driver-loop: over the fitted indicator columns (feature metadata)
+            fitted[Int(slot[].anchor[i])] = True
+        var new_cols = String("")
+        for j in range(d):  # driver-loop: over the per-column non-missing counts (feature metadata)
+            if not fitted[j] and Int(ap[plan.stats + j]) < n:
+                new_cols += (String(" ") if new_cols.byte_length() > 0 else String("")) + String(j)
+        if new_cols.byte_length() > 0:
+            raise Error("ValueError: The features [" + new_cols + "] have missing values in transform but have no "
+                        + "missing values in fit.")
+    if prog.out_words == 0 and n * m > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.out, count=n * m)
+    _ = arena^
+
+
 def _fit_imputer(slot: _Slot, call: _Call) raises:
     """The door's `_imputer_fit` over the caller's X: `imputer_fit_stage`,
     then the kept and indicator columns from the per-column counts."""
+    if _missing_kind(slot):
+        _fit_missing(slot, call)  # lane w550-a1: MissingIndicator, kind 7's thirteen-word form
+        return
     _fit_begin(slot, call)
     var n = _rows(call)
     var d = call[].x.cols
@@ -3265,6 +3415,9 @@ def _transform_imputer(slot: _Slot, call: _Call) raises:
     caller's current ones (`call.params` [2], [3] when it passes the kind's
     words: the public door read `missing_values` per transform), else the
     state's."""
+    if _missing_kind(slot):
+        _transform_missing(slot, call)  # lane w550-a1: MissingIndicator, kind 7's thirteen-word form
+        return
     var estimator = _name(slot)
     var kept = len(slot[].extra)
     var indicators = len(slot[].anchor)
@@ -3328,6 +3481,8 @@ def _inverse_imputer(slot: _Slot, call: _Call) raises:
     dropped at fit was all missing, so it has an indicator and holds missing_values where it says 1).
     CARE: once per call: 3 d index words on the host (feature metadata, outside the element loops), one program run."""
     var estimator = _name(slot)
+    if _missing_kind(slot):
+        member_unsupported(estimator, MEMBER_OP_INVERSE_TRANSFORM)  # lane w550-a1: MissingIndicator has no inverse
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     if slot[].words[8] == 0.0:
@@ -4809,6 +4964,24 @@ def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a " + estimator + " member's FIT takes X only (its transform follows, or "
                     + "fit_output TRANSFORM)")
     slot[].clear()
+    var func = _func_kind(slot)
+    if func and (call[].flags & MEMBER_X_CSR) != 0:
+        raise Error(_func_sparse_text())
+    if func and slot[].words[5] != 0.0 and slot[].words[2] != 0.0 and slot[].words[3] != 0.0:
+        # FunctionTransformer's check_inverse (lane w550-a1; scikit-learn's fit: only with check_inverse and both
+        # func and inverse_func given): one program over X's sampled rows, one flag word read back; the warning is a
+        # fit notice (MEMBER_NOTICE_FUNC_INVERSE), never a refusal
+        _dense(call[].x, "X", estimator)
+        var prog = EncProgram(slot[].words[4] != 0.0)
+        var x = SpInput(_rows(call), call[].x.cols, False, 0, -1, -1, -1, 0)
+        var fw = _func_side(slot[].words, False)
+        var iw = _func_side(slot[].words, True)
+        var flag = func_check_inverse_stage(prog, x, fw[0], fw[1], fw[2], iw[0], iw[1], iw[2])
+        var arena = _enc_run(call, prog, 0, 0)
+        if _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))[flag] != Float32(0):
+            member_notice_add(slot[].notices, MEMBER_NOTICE_FUNC_INVERSE)
+        _ = arena^
+        _ = len(prog.consts_f)  # the program's own input words live past the run
     slot[].features = call[].x.cols
     slot[].scalars = [Float64(call[].x.cols)]
     slot[].fitted = True
@@ -7212,12 +7385,16 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     """The door's `_log_transform` / `_asinh_apply` (`inverse`: sinh(x) * cofactor), in the caller's arena under
     MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst (dense: n x d; CSR: 1 x nnz)."""
     var estimator = _name(slot)
-    if not slot[].fitted:
+    var func = _func_kind(slot)
+    if not slot[].fitted and not func:
+        # (lane w550-a1: FunctionTransformer is stateless, scikit-learn's requires_fit False: X's own width before fit)
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var csr = (call[].flags & MEMBER_X_CSR) != 0
-    var d = slot[].features
+    if func and csr:
+        raise Error(_func_sparse_text())
+    var d = slot[].features if slot[].fitted else call[].x.cols
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
                     + " was fitted with " + String(d))
@@ -7226,8 +7403,8 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if given_words[0] == Float64(PREP_KIND_SC_POINTWISE):
             w = given_words
-    var op = Int(w[1])
-    if inverse and op != PREP_SC_ASINH:
+    var op = PREP_SC_FUNC if func else Int(w[1])  # a FunctionTransformer reads no caller words (its words are its own)
+    if inverse and op != PREP_SC_ASINH and op != PREP_SC_FUNC:
         member_unsupported(estimator, MEMBER_OP_INVERSE_TRANSFORM)
     var n = _rows(call)
     var seconds = List[Int]()
@@ -7249,8 +7426,17 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
         return
     var prog = EncProgram(slot[].words[4] != 0.0)
     var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
-    var o = (asinh_stage(prog, x, w[3], inverse, region) if op == PREP_SC_ASINH
-             else log1p_stage(prog, x, w[3], w[2] != 0.0, region))
+    var o: Int
+    if op == PREP_SC_FUNC:
+        # FunctionTransformer (lane w550-a1): func's (word 2) or inverse_func's (word 3) operation, the state's words
+        # (its functions are construction parameters, never a transform's)
+        # and its kw_args (or inv_kw_args) words, once per call
+        var side = _func_side(slot[].words, inverse)
+        o = func_stage(prog, x, side[0], side[1], side[2], region)
+    elif op == PREP_SC_ASINH:
+        o = asinh_stage(prog, x, w[3], inverse, region)
+    else:
+        o = log1p_stage(prog, x, w[3], w[2] != 0.0, region)
     var at = _enc_arena_at(call, prog, given, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = call[].dst.data if at == 0 else at + 4 * host_words
@@ -7552,7 +7738,9 @@ def _import(slot: _Slot, call: _Call) raises:
         # block (lane pyout-w4h-L6; the old door's transform accepted any statistics_). `_keep` / `_indicator`
         # (extra / anchor) may hold any number of entries, repeats included, as the door's transform took them
         # (lane pyout-w4i-L6); each is a column of X (the import's range check).
-        complete = (complete and (len(slot[].center) == d or len(slot[].center) == 0) and len(slot[].scale) == d)
+        # (lane w550-a1: a MissingIndicator keeps no statistic and no fill value: its blocks are features_ alone)
+        complete = complete and (_missing_kind(slot) or (
+            (len(slot[].center) == d or len(slot[].center) == 0) and len(slot[].scale) == d))
     elif kind == PREP_KIND_SPLINE:
         var nk = Int(slot[].scalars[1])
         var k = Int(slot[].scalars[2])
@@ -7714,9 +7902,12 @@ def _outputs(call: _Call) raises:
             # its codes are int32 and its inverse 64-bit class words, left in the caller's arena (kind 18's note);
             # the C form's binarizers are as wide as the fitted classes
             raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
-        if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and (
-                _invertible(kind) or (kind == PREP_KIND_SC_POINTWISE and source[1] == Float64(PREP_SC_ASINH)))):
-            # (lane fix-csmoke: ArcsinhTransformer's inverse is sized as its transform, as the fitted state's below)
+        # (audit w550-a1a: the kind and operation words compared apart from `call[].flags`, check_hand_numbers' rule)
+        var sized_inverse = _invertible(kind) or (kind == PREP_KIND_SC_POINTWISE and (
+            source[1] == Float64(PREP_SC_ASINH) or source[1] == Float64(PREP_SC_FUNC)))
+        if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and sized_inverse):
+            # (lane fix-csmoke: ArcsinhTransformer's inverse is sized as its transform, as the fitted state's below;
+            # lane w550-a1: FunctionTransformer's inverse_transform too, X's width both ways)
             member_unsupported(_kind_name(kind), call[].flags)
         if kind == PREP_KIND_POLYNOMIAL:
             if call[].param_count != PREP_POLY_PARAM_COUNT:
@@ -7748,7 +7939,11 @@ def _outputs(call: _Call) raises:
         if kind == PREP_KIND_SC_HVG:
             # the kept genes: the fit's selection (n_top_genes, or the cutoffs), not X's width (lane cfix-f)
             raise Error("member ABI: a HighlyVariableGenes member's output width is known after its fit")
-        if kind == PREP_KIND_IMPUTER:
+        if kind == PREP_KIND_IMPUTER and call[].param_count == PREP_MISSING_PARAM_COUNT:
+            # MissingIndicator (lane w550-a1): features='all' keeps every column; 'missing-only' is chosen by the fit
+            if source[10] != Float64(PREP_MISSING_ALL):
+                raise Error("member ABI: a MissingIndicator member's output width is known after its fit")
+        elif kind == PREP_KIND_IMPUTER:
             # keep_empty_features without add_indicator keeps every column;
             # otherwise the width is chosen by the fit.
             if call[].param_count != PREP_IMPUTER_PARAM_COUNT or source[7] == 0.0 or source[8] != 0.0:
@@ -7787,13 +7982,15 @@ def _outputs(call: _Call) raises:
     # lane fix-csmoke (round 1: csmoke_a.fam2f_arcsinh's inverse_transform refused "a ArcsinhTransformer member has no
     # inverse_transform" by this sizing; the member inverts it, its capabilities say MEMBER_CAN_INVERSE_TRANSFORM):
     # ArcsinhTransformer's inverse is sized as its transform (X's width)
-    if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM
-                                                    and (_invertible(slot[].kind()) or (
-                                                        slot[].kind() == PREP_KIND_SC_POINTWISE
-                                                        and slot[].words[1] == Float64(PREP_SC_ASINH)))):
+    # (audit w550-a1a: the kind and operation words compared apart from `call[].flags`, check_hand_numbers' rule)
+    var state_inverse = _invertible(slot[].kind()) or (slot[].kind() == PREP_KIND_SC_POINTWISE and (
+        slot[].words[1] == Float64(PREP_SC_ASINH) or _func_kind(slot)))
+    if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and state_inverse):
         member_unsupported(_name(slot), call[].flags)
-    if not slot[].fitted and (slot[].kind() == PREP_KIND_BINARIZER or slot[].kind() == PREP_KIND_NORMALIZER):
+    if not slot[].fitted and (slot[].kind() == PREP_KIND_BINARIZER or slot[].kind() == PREP_KIND_NORMALIZER
+                              or _func_kind(slot)):
         # lane w17-core: a stateless kind needs no fit (requires_fit False): X's own width, as its transform reads it
+        # (lane w550-a1: FunctionTransformer too)
         call[].out_cols = call[].x.cols
         return
     if not slot[].fitted:
@@ -7807,6 +8004,9 @@ def _outputs(call: _Call) raises:
             call[].out_cols = slot[].features
             return
         call[].out_cols = len(slot[].extra) + len(slot[].anchor)
+        if call[].out_cols == 0 and _missing_kind(slot):
+            # MissingIndicator with no missing column in fit (lane w550-a1): scikit-learn's (n, 0), ZERO COLUMNS
+            call[].out_cols = MEMBER_COLS_ZERO_WIDTH
         return
     if slot[].kind() == PREP_KIND_KBINS and call[].flags == MEMBER_OP_TRANSFORM:
         call[].out_cols = _kbins_cols(slot)
@@ -7951,8 +8151,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_MAXABS:
             mask |= MEMBER_CAN_PARTIAL_FIT  # lane w520-s5: scikit-learn's MaxAbsScaler.partial_fit (`_partial_fit_maxabs`)
-        if _invertible(held[].kind()):
-            mask |= MEMBER_CAN_INVERSE_TRANSFORM
+        if _invertible(held[].kind()) and not _missing_kind(held):
+            mask |= MEMBER_CAN_INVERSE_TRANSFORM  # (lane w550-a1: MissingIndicator has no inverse_transform)
         if held[].kind() >= PREP_KIND_ROBUST and held[].kind() <= PREP_KIND_ONEHOT:
             # MEMBER_IGNORES_Y (lane w35-core; wave34-core-causes): RobustScaler .. OneHotEncoder (kinds 0 .. 11) read
             # no target (scikit-learn's fit(X, y=None)), so a classifier Pipeline neither renews label values for them
@@ -7984,6 +8184,9 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             mask |= MEMBER_GIL_FREE
             if held[].words[1] == Float64(PREP_SC_ASINH):
                 mask |= MEMBER_CAN_INVERSE_TRANSFORM
+            if _func_kind(held):
+                # FunctionTransformer (lane w550-a1): inverse_transform by inverse_func, and check_inverse's warning
+                mask |= MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_NOTICES
         if held[].kind() == PREP_KIND_SC_ROWTOTAL:
             # TotalCountNormalizer (lane pyout-w5-L6; its public door runs this member): the same three facts.
             mask |= MEMBER_GIL_FREE
@@ -8032,6 +8235,14 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # lane wiring-rows (parity-main G06 W-G06-1): the given columns' words after the eight (`_SC_ROWTOTAL_TAIL`:
             # their count m, then m words; written by x_prep/prep_schema_hooks.mojo `rowtotal_columns_hook`)
             expected += 1 + Int(source[PREP_SC_ROWTOTAL_PARAM_COUNT])
+        if kind == PREP_KIND_SC_POINTWISE and call[].param_count >= 2 and source[1] == Float64(PREP_SC_FUNC):
+            # FunctionTransformer's twelve words (lane w550-a1, audit w550-a1a; PREP_SC_FUNC's note)
+            expected = PREP_SC_FUNC_PARAM_COUNT
+        if kind == PREP_KIND_IMPUTER and call[].param_count == PREP_MISSING_PARAM_COUNT:
+            # MissingIndicator's thirteen words (lane w550-a1; PREP_MISSING_PARAM_COUNT's note)
+            expected = PREP_MISSING_PARAM_COUNT
+            if source[10] != Float64(PREP_MISSING_ONLY) and source[10] != Float64(PREP_MISSING_ALL):
+                raise Error("member ABI: a MissingIndicator member's features word is 'missing-only' (1) or 'all' (2)")
         if _categorical(kind) and call[].param_count >= expected:
             # the given category lists and drop entries (`_enc_sections`)
             expected = _enc_sections(source, call[].param_count, _enc_tail(kind))
@@ -8065,8 +8276,28 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
                         + "CAT_FIT_PACK_* route")
         if kind == PREP_KIND_TARGET and (source[PREP_ENC_TAIL_TARGET] != 0.0 or source[PREP_ENC_TAIL_TARGET + 5] != 0.0):
             raise Error("member ABI: a TargetEncoder member has no infrequent grouping and no drop entries")
-        if kind == PREP_KIND_SC_POINTWISE and source[1] != Float64(PREP_SC_LOG1P) and source[1] != Float64(PREP_SC_ASINH):
-            raise Error("member ABI: a count-data pointwise member's operation is log1p (0) or asinh (1)")
+        if (kind == PREP_KIND_SC_POINTWISE and source[1] != Float64(PREP_SC_LOG1P) and source[1] != Float64(PREP_SC_ASINH)
+                and source[1] != Float64(PREP_SC_FUNC)):
+            raise Error("member ABI: a count-data pointwise member's operation is log1p (0), asinh (1) or a named "
+                        + "function (2)")
+        if kind == PREP_KIND_SC_POINTWISE and source[1] == Float64(PREP_SC_FUNC):
+            # FunctionTransformer (lane w550-a1; audit w550-a1a): each function word one of x_prep/sc_prep.mojo THE
+            # NAMED FUNCTIONS (or 0, the identity; the schema's spellings name only those), each kw_args key one its
+            # function takes (scikit-learn's func(X, **kw_args) raises TypeError for any other), pow_scalar's exponent
+            # given and clip's min <= max (`ft_words`)
+            for w in range(2, 4):  # small-loop(func and inverse_func)
+                var code = Int(source[w])
+                if Float64(code) != source[w] or not ft_code_known(code):
+                    raise Error("member ABI: a FunctionTransformer member's function words are the named functions' "
+                                + "words, or 0")
+                var at = _FUNC_KW_WORD + 3 * (w - 2)
+                var mask = Int(source[at])
+                var side = String("inv_kw_args") if w == 3 else String("kw_args")
+                if (mask & ~ft_keys_taken(code)) != 0:
+                    raise Error("TypeError: FunctionTransformer " + side + " names a keyword its function does not "
+                        + "take: leaky_relu and elu take alpha, hard_sigmoid alpha and beta, clip min and max, "
+                        + "pow_scalar exponent; every other function takes none")
+                _ = ft_words(code, mask, source[at + 1], source[at + 2])
         if kind == PREP_KIND_SC_ROWTOTAL and source[5] < Float64(PREP_SC_COLUMNS_ALL):
             raise Error("member ABI: a TotalCountNormalizer member's columns word is -2, -1 or an index count")
         # lane w3-fix-c (2026-11-23): a packed route needs ops 157-161 (x_prep/cat_cls2.mojo CAT_PACK_OPS);

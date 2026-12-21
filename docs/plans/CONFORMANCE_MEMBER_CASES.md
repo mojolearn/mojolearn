@@ -266,9 +266,15 @@ Checks added:
 | `shape` extent `-1` | any extent on that axis (a partial shape) |
 
 The OTHER side of a relation (`same_as`, `differs_from`, `less_than`, `at_most`, `ratio_to`: at most one of them when
-any `ref_*` key is given) takes `ref_at` / `ref_row` / `ref_col` / `ref_apply` as above, then `ref_scale` a and
-`ref_shift` b (each element `a * g + b`, two rounded operations), then `ref_plus` / `ref_minus` (`"$k.field"`, element by
-element). A side of ONE element is compared with every element of the other (broadcast). `{case_dir}` is replaced in an
+any `ref_*` key is given) is made in ONE ORDER (member_cases_run.h `mc_other_side`; audit w530-t17a): first the
+selection `ref_at` / `ref_row` / `ref_col`, then `ref_apply` on what was selected, then `ref_scale` a and `ref_shift` b
+(each element `a * g + b`, two rounded operations), then `ref_plus` / `ref_minus`, then `ref_times` / `ref_over`
+(each `"$k.field"`, element by element; a field of ONE element is broadcast). The fields that `ref_plus`, `ref_minus`,
+`ref_times` and `ref_over` name are read whole: no `ref_*` selection applies to them, so their element count is the
+selected side's (or one). Cases that fail if the order were different: t17_rsf_oob_one_draw (`ref_apply` sum before
+`ref_scale` / `ref_shift`), t17_garch_resid_zero_mean (`ref_plus` before `ref_over`: (y + y) / v is twice
+std_resid_, where y + y / v is not). A side of ONE element is compared with every element of the other (broadcast).
+`{case_dir}` is replaced in an
 expectation's `text` and `contains` / `not_contains` words. A `values` word "nan" matches any NaN.
 
 ### 8.5 Refusals and files

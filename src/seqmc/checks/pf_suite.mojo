@@ -79,6 +79,7 @@ struct _Run(Movable):
         w.put(0)
         w.put(0)
         w.put(0)
+        w.put(0)  # task T17: store_history's ancestors (the request's last word): not kept
         run_host(w.address(), w.count())
         _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
 

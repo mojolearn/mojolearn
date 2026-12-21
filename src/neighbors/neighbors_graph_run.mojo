@@ -192,21 +192,31 @@ def xn_pagerank_threshold(n: Int, tol: Float64) -> Tuple[Int, Int]:
     return xn_double_words(Float64(n) * tol)
 
 
+def xn_history_word(var ints: List[Int], history: Int) -> List[Int]:
+    """store_history (lane w530-t11b): the FitHistory address as the operation's optional last int when a fit asked
+    (x_neighbors/descriptor_words.mojo `xn_min_ints`); 0 sends the old word count. Once per fit."""
+    if history != 0:
+        ints.append(history)
+    return ints^
+
+
 def xn_pagerank_csr_request(indptr: Int, indices: Int, vals: Int, x: Int, p: Int, dw: Int, info: Int,
                             n: Int, nnz: Int, has_vals: Bool, max_iter: Int, tol: Float64, binary: Bool,
                             x_uniform: Bool, p_uniform: Bool, dw_uniform: Bool,
-                            alpha: Float64) -> XnOpRequest:
+                            alpha: Float64, history: Int = 0) -> XnOpRequest:
     var thr = xn_pagerank_threshold(n, tol)
-    return XnOpRequest("pr_csr", [indptr, indices, vals, x, p, dw, info],
-        [n, nnz, 1 if has_vals else 0, max_iter, thr[0], thr[1], 1 if binary else 0, 1 if x_uniform else 0,
-         1 if p_uniform else 0, 1 if dw_uniform else 0], [xn_f32_word(alpha)])
+    var ints: List[Int] = [n, nnz, 1 if has_vals else 0, max_iter, thr[0], thr[1], 1 if binary else 0,
+                           1 if x_uniform else 0, 1 if p_uniform else 0, 1 if dw_uniform else 0]
+    return XnOpRequest("pr_csr", [indptr, indices, vals, x, p, dw, info], xn_history_word(ints^, history),
+        [xn_f32_word(alpha)])
 
 
 def xn_pagerank_dense_request(a: Int, x: Int, p: Int, dw: Int, info: Int, n: Int, max_iter: Int,
-                              tol: Float64, binary: Bool, alpha: Float64) -> XnOpRequest:
+                              tol: Float64, binary: Bool, alpha: Float64, history: Int = 0) -> XnOpRequest:
     var thr = xn_pagerank_threshold(n, tol)
-    return XnOpRequest("pr_iterate_sparse", [a, x, p, dw, info],
-        [n, max_iter, thr[0], thr[1], 1 if binary else 0], [xn_f32_word(alpha)])
+    var ints: List[Int] = [n, max_iter, thr[0], thr[1], 1 if binary else 0]
+    return XnOpRequest("pr_iterate_sparse", [a, x, p, dw, info], xn_history_word(ints^, history),
+        [xn_f32_word(alpha)])
 
 
 def xn_pagerank_decode(info: Int) -> Tuple[Int, Bool]:
@@ -256,14 +266,16 @@ def xn_cc_relabel_check(in_range: Bool) raises:
 
 def xn_louvain_csr_request(indptr: Int, indices: Int, vals: Int, labels: Int, info: Int, n: Int, nnz: Int,
                            has_vals: Bool, max_level: Int, resolution: Float64,
-                           threshold: Float64) -> XnOpRequest:
-    return XnOpRequest("louvain_csr", [indptr, indices, vals, labels, info],
-        [n, nnz, 1 if has_vals else 0, max_level], [xn_f32_word(resolution), xn_f32_word(threshold)])
+                           threshold: Float64, history: Int = 0) -> XnOpRequest:
+    var ints: List[Int] = [n, nnz, 1 if has_vals else 0, max_level]
+    return XnOpRequest("louvain_csr", [indptr, indices, vals, labels, info], xn_history_word(ints^, history),
+        [xn_f32_word(resolution), xn_f32_word(threshold)])
 
 
 def xn_louvain_request(a: Int, labels: Int, info: Int, n: Int, max_level: Int, resolution: Float64,
-                       threshold: Float64) -> XnOpRequest:
-    return XnOpRequest("louvain", [a, labels, info], [n, max_level],
+                       threshold: Float64, history: Int = 0) -> XnOpRequest:
+    var ints: List[Int] = [n, max_level]
+    return XnOpRequest("louvain", [a, labels, info], xn_history_word(ints^, history),
         [xn_f32_word(resolution), xn_f32_word(threshold)])
 
 
@@ -372,17 +384,18 @@ def xn_leiden_iterations_check(n_iterations: Int) raises -> Int:
 
 def xn_leiden_csr_request(indptr: Int, indices: Int, vals: Int, labels: Int, info: Int, n: Int, nnz: Int,
                           has_vals: Bool, n_iterations: Int, quality: Int, seed: Int,
-                          resolution: Float64) -> XnOpRequest:
+                          resolution: Float64, history: Int = 0) -> XnOpRequest:
     """The `leiden_csr` operation: n_iterations rides shifted by one (the
     descriptor's words are non-negative), the seed as its low 32 bits."""
-    return XnOpRequest("leiden_csr", [indptr, indices, vals, labels, info],
-        [n, nnz, 1 if has_vals else 0, n_iterations + 1, quality, seed & 0xFFFFFFFF], [xn_f32_word(resolution)])
+    var ints: List[Int] = [n, nnz, 1 if has_vals else 0, n_iterations + 1, quality, seed & 0xFFFFFFFF]
+    return XnOpRequest("leiden_csr", [indptr, indices, vals, labels, info], xn_history_word(ints^, history),
+        [xn_f32_word(resolution)])
 
 
 def xn_leiden_request(a: Int, labels: Int, info: Int, n: Int, n_iterations: Int, quality: Int, seed: Int,
-                      resolution: Float64) -> XnOpRequest:
-    return XnOpRequest("leiden", [a, labels, info], [n, n_iterations + 1, quality, seed & 0xFFFFFFFF],
-        [xn_f32_word(resolution)])
+                      resolution: Float64, history: Int = 0) -> XnOpRequest:
+    var ints: List[Int] = [n, n_iterations + 1, quality, seed & 0xFFFFFFFF]
+    return XnOpRequest("leiden", [a, labels, info], xn_history_word(ints^, history), [xn_f32_word(resolution)])
 
 
 def xn_leiden_symmetry_check(flags: Int) raises:

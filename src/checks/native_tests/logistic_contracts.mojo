@@ -38,8 +38,9 @@ def _valid_span(unit: Int) raises:
     # refuse: _invalid_span units 16 and 17). Counts are independent protocol
     # fixtures, not product output.
     var operations: List[Int] = [0, 1, 2, 3, 4, 7, 8, 9, 10]
-    var address_counts: List[Int] = [6, 4, 4, 4, 4, 2, 0, 0, 0]
-    var integer_counts: List[Int] = [9, 5, 5, 5, 5, 1, 0, 0, 0]
+    # fit: the seventh address THE FIT HISTORY (lane w530-t11), the tenth int THE WARM START (lane w520-s1)
+    var address_counts: List[Int] = [7, 4, 4, 4, 4, 2, 0, 0, 0]
+    var integer_counts: List[Int] = [10, 5, 5, 5, 5, 1, 0, 0, 0]
     var float_counts: List[Int] = [5, 0, 0, 0, 0, 0, 0, 0, 0]
     var operation = operations[unit]
     var addresses = List[Int](length=address_counts[unit], fill=0)
@@ -61,9 +62,9 @@ def _invalid_span(unit: Int) raises:
     # sentinels are intentional and may never become payload addresses.
     var operation = 0
     var aa = 8
-    var na = 6
+    var na = 7
     var pp = 8
-    var np = 9
+    var np = 10
     var ff = 8
     var nf = 5
     var result = 8

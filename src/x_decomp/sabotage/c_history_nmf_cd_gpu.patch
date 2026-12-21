@@ -1,0 +1,12 @@
+diff --git a/x_decomp/nmf_dev.mojo b/x_decomp/nmf_dev.mojo
+--- a/x_decomp/nmf_dev.mojo
++++ b/x_decomp/nmf_dev.mojo
+@@ -153,7 +153,7 @@ def _nmf_cd_crit_body[HIST: Bool](
+     if it == Int32(1):
+         state.unsafe_store(0, v)
+     comptime if HIST:
+-        hist.unsafe_store(Int(it) - 1, v)
++        hist.unsafe_store(Int(it) - 1, v + Float32(1))  # SABOTAGE coverage-c-history-nmf-cd-gpu (lane w530-t11b, 2026-12-20)
+     if nmf_cd_stop_f32(v, state.unsafe_load(0), tol):
+         words.unsafe_store(STEP_STOP_ITER, it)
+         words.unsafe_store(STEP_DONE, Int32(1))

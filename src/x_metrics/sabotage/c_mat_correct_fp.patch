@@ -1,0 +1,12 @@
+diff --git a/x_metrics/thresholds.mojo b/x_metrics/thresholds.mojo
+--- a/x_metrics/thresholds.mojo
++++ b/x_metrics/thresholds.mojo
+@@ -147,7 +147,7 @@
+     compile-time parameter (AGENTS.md part 6: a kernel never chooses among many float formulas by a run-time code):
+     each metric is its own op (OP_MAT_EMIT + CODE)."""
+     var total = sf64_add(F, T)
+-    var correct = sf64_add(tp, tn)
++    var correct = sf64_add(tp, fp)  # SABOTAGE coverage-c-mat-correct-fp (lane w550-a6): metric_at_thresholds' correct predictions count the false positives for the true negatives (every column)
+     comptime if CODE == MAT_ACCURACY:
+         # `_average(y_true == y_pred, weights, normalize)`
+         if (flags & MAT_FLAG_NORMALIZE) != 0:

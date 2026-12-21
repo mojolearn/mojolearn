@@ -77,7 +77,7 @@ from autograd.ops import div
 from autograd.rankn import rn_word
 from checks.numerics import (
     ftz, identical_clamp, identical_cos, identical_erf, identical_exp, identical_fmax,
-    identical_gelu_erf, identical_gelu_tanh, identical_log, identical_pow, identical_sigmoid,
+    identical_gelu_erf, identical_gelu_tanh, identical_log, identical_sigmoid,
     identical_silu, identical_sin, identical_softplus, identical_tanh,
 )
 # nn-activations begin: the activation bodies live in checks/numerics.mojo (one body each, lane nn-activations)
@@ -94,6 +94,8 @@ from autograd.nn_extra_bodies import (
     identical_tanhshrink_vjp, identical_logsigmoid, identical_logsigmoid_vjp, identical_hardshrink,
     identical_softshrink, identical_shrink_vjp, identical_threshold, identical_threshold_vjp,
 )
+# audit w550-a1b: the scalar cells (moved there unchanged from this file)
+from autograd.nn_extra_bodies import identical_round_even, identical_abs, identical_signed_pow, unit_word
 # nn-extra end
 
 comptime OP_IMP_UNARY_FWD = 4600
@@ -203,34 +205,8 @@ def binary_has_gradient(kind: Int) -> Bool:
 
 
 # ---------------------------------------------------------------- scalar helpers
-@always_inline
-def _round_even(x: Float32) -> Float32:
-    """x to the nearest integer, a half to the even one (exact: floor and
-    the difference of two nearby floats round nothing)."""
-    var r = floor(x)
-    var diff = x - r
-    if diff > Float32(0.5):
-        return r + Float32(1)
-    if diff < Float32(0.5):
-        return r
-    var half = r * Float32(0.5)
-    if floor(half) == half:
-        return r
-    return r + Float32(1)
-
-
-@always_inline
-def _abs(x: Float32) -> Float32:
-    # 0.8.60 PTX/Apple graph verification reproduced different NaN words
-    # after abs: NVIDIA 0x7fffffff, Apple the sign-cleared input payload.
-    # The compiler can recognize the integer sign mask as floating abs.
-    # Give NaNs the shared canonical word before that operation; ordinary
-    # values, infinities and signed zero still use the exact sign mask.
-    # Reproduction: verify-graph / broadcast_relu_words_and_cost; retained
-    # measurements/verification/0.8.60/ptx-20261026/ (graph-word-probe.py).
-    if (bitcast[DType.uint32](x) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
-        return bitcast[DType.float32](UInt32(0x7FC00000))
-    return bitcast[DType.float32](bitcast[DType.uint32](x) & UInt32(0x7FFFFFFF))
+# (audit w550-a1b: round-half-even, abs, the signed power and the 0 / 1 word are autograd/nn_extra_bodies.mojo's
+# identical_round_even, identical_abs, identical_signed_pow and unit_word, moved there unchanged)
 
 
 @always_inline
@@ -254,26 +230,6 @@ def _fmin(x: Float32, y: Float32) -> Float32:
     if _order_key(b) < _order_key(a):
         return b
     return a
-
-
-@always_inline
-def _pow(x: Float32, p: Float32) -> Float32:
-    """x ** p: identical_pow for x >= 0; a negative x with an integral
-    exponent is |x| ** p with the sign of an odd exponent (NaN otherwise)."""
-    if x < Float32(0) and floor(p) == p:
-        var m = ftz(identical_pow(-x, p))
-        var h = p * Float32(0.5)
-        if floor(h) != h:
-            return -m
-        return m
-    return ftz(identical_pow(x, p))
-
-
-@always_inline
-def _unit(b: Bool) -> Float32:
-    if b:
-        return Float32(1)
-    return Float32(0)
 
 
 @always_inline
@@ -347,7 +303,7 @@ def imp_unary_value(kind: Int, x: Float32, f0: Float32, f1: Float32) -> Float32:
     if kind == IMP_CLIP:
         return ftz(identical_clamp(x, f0, f1))
     if kind == IMP_ABS:
-        return _abs(x)
+        return identical_abs(x)
     if (kind == IMP_FLOOR or kind == IMP_CEIL or kind == IMP_ROUND) and x != x:
         # a NaN passes through as its own word, never a library's NaN
         return x
@@ -356,7 +312,7 @@ def imp_unary_value(kind: Int, x: Float32, f0: Float32, f1: Float32) -> Float32:
     if kind == IMP_CEIL:
         return ceil(x)
     if kind == IMP_ROUND:
-        return _round_even(x)
+        return identical_round_even(x)
     if kind == IMP_SIN:
         return ftz(identical_sin(x))
     if kind == IMP_COS:
@@ -372,14 +328,14 @@ def imp_unary_value(kind: Int, x: Float32, f0: Float32, f1: Float32) -> Float32:
     if kind == IMP_RECIPROCAL:
         return div(Float32(1), x)
     if kind == IMP_NOT:
-        return _unit(x == Float32(0))
+        return unit_word(x == Float32(0))
     if kind == IMP_BOOL:
-        return _unit(x != Float32(0))
+        return unit_word(x != Float32(0))
     # nn-extra: kinds 23 .. 31, after every kind of before
     if kind > IMP_MISH:
         return _extra_unary_value(kind, x, f0, f1)
     # IMP_POW_SCALAR
-    return _pow(x, f0)
+    return identical_signed_pow(x,f0)
 
 
 @always_inline
@@ -435,7 +391,7 @@ def imp_unary_vjp_value(kind: Int, g: Float32, x: Float32, y: Float32, f0: Float
     if kind == IMP_POW_SCALAR:
         if f0 == Float32(0):
             return Float32(0)
-        return mul(g, mul(f0, _pow(x, sub(f0, Float32(1)))))
+        return mul(g, mul(f0, identical_signed_pow(x,sub(f0, Float32(1)))))
     # nn-extra: kinds 23 .. 31, after every kind of before
     if kind > IMP_MISH:
         return _extra_unary_vjp_value(kind, g, x, f0, f1)
@@ -447,29 +403,29 @@ def imp_unary_vjp_value(kind: Int, g: Float32, x: Float32, y: Float32, f0: Float
 def imp_binary_value(kind: Int, x: Float32, y: Float32) -> Float32:
     """The forward word of binary kind `kind` (every kind but WHERE)."""
     if kind == IMP_POW:
-        return _pow(x, y)
+        return identical_signed_pow(x,y)
     if kind == IMP_MINIMUM:
         return _fmin(x, y)
     if kind == IMP_MAXIMUM:
         return ftz(identical_fmax(x, y))
     if kind == IMP_EQ:
-        return _unit(x == y)
+        return unit_word(x == y)
     if kind == IMP_GT:
-        return _unit(x > y)
+        return unit_word(x > y)
     if kind == IMP_LT:
-        return _unit(x < y)
+        return unit_word(x < y)
     if kind == IMP_GE:
-        return _unit(x >= y)
+        return unit_word(x >= y)
     if kind == IMP_LE:
-        return _unit(x <= y)
+        return unit_word(x <= y)
     if kind == IMP_NE:
-        return _unit(x != y)
+        return unit_word(x != y)
     if kind == IMP_PRELU:
         return identical_leaky_relu(x, y)
     if kind == IMP_AND:
-        return _unit(x != Float32(0) and y != Float32(0))
+        return unit_word(x != Float32(0) and y != Float32(0))
     # IMP_OR
-    return _unit(x != Float32(0) or y != Float32(0))
+    return unit_word(x != Float32(0) or y != Float32(0))
 
 
 @always_inline
@@ -481,7 +437,7 @@ def imp_binary_vjp_value(kind: Int, e: Int, g: Float32, x: Float32, y: Float32, 
         if e == 0:
             if y == Float32(0):
                 return Float32(0)
-            return mul(g, mul(y, _pow(x, sub(y, Float32(1)))))
+            return mul(g, mul(y, identical_signed_pow(x,sub(y, Float32(1)))))
         if x == Float32(0) and y >= Float32(0):
             return Float32(0)
         return mul(g, mul(z, ftz(identical_log(x))))

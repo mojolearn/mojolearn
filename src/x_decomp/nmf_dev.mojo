@@ -25,6 +25,7 @@ from core.bounded_loop import LoopTimers
 from core.bounded_loop_device import LoopRegisters, LoopStep, bounded_device_loop, loop_lap
 from core.step_gate import STEP_DONE, STEP_FAIL, STEP_ITER, STEP_STOP_ITER
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+from core.fit_history import history_at
 from x_decomp.cells import F32Ptr, I32Ptr, add
 from x_decomp.device import xd_ctx
 from x_decomp.kit import (
@@ -77,14 +78,18 @@ def _err_words_dev(k: DKit, M: DMat, W: DMat, H: DMat, kind: Int) raises -> List
     return out^
 
 
-def nmf_mu_crit_kernel(
+@always_inline
+def _nmf_mu_crit_body[HIST: Bool](
     words: I32Ptr, a: F32Ptr, b: F32Ptr, c: F32Ptr, state: F32Ptr, kind: Int32, mc: Float32, tol: Float32,
-    it: Int32,
+    it: Int32, hist: F32Ptr,
 ):
     """One thread. it == 0 (before the loop): the first error into state[0]
     (err0) and state[1] (prev). Else, while the loop runs: a zero err0 stops
     it with NMF_FAIL_ZERO_ERR0 (Python's ZeroDivisionError), `nmf_mu_stop_f32`
-    stops it, otherwise prev = err."""
+    stops it, otherwise prev = err. HIST (store_history, lane w530-t11b): the
+    tested error into hist[it / 10 - 1] (two words a row: [error, iteration])
+    before the stop test, as the host column adds it (x_decomp/nmf.mojo
+    `nmf_mu`); the buffer is read home once after the loop."""
     if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
         return
     var err = nmf_err_f32(Int(kind), a.unsafe_load(0), b.unsafe_load(0), c.unsafe_load(0), mc)
@@ -101,6 +106,10 @@ def nmf_mu_crit_kernel(
         words.unsafe_store(STEP_STOP_ITER, it)
         words.unsafe_store(STEP_DONE, Int32(1))
         return
+    comptime if HIST:
+        var row = Int(it) // NMF_MU_CHECK_PERIOD - 1
+        hist.unsafe_store(2 * row, err)
+        hist.unsafe_store(2 * row + 1, Float32(it))
     if nmf_mu_stop_f32(state.unsafe_load(1), err, err0, tol):
         words.unsafe_store(STEP_STOP_ITER, it)
         words.unsafe_store(STEP_DONE, Int32(1))
@@ -108,9 +117,31 @@ def nmf_mu_crit_kernel(
     state.unsafe_store(1, err)
 
 
-def nmf_cd_crit_kernel(words: I32Ptr, v1: F32Ptr, v2: F32Ptr, two: Int32, state: F32Ptr, tol: Float32, it: Int32):
+def nmf_mu_crit_kernel(
+    words: I32Ptr, a: F32Ptr, b: F32Ptr, c: F32Ptr, state: F32Ptr, kind: Int32, mc: Float32, tol: Float32,
+    it: Int32,
+):
+    """`_nmf_mu_crit_body` without a history (the default launch, the old statements)."""
+    _nmf_mu_crit_body[False](words, a, b, c, state, kind, mc, tol, it, state)
+
+
+def nmf_mu_crit_hist_kernel(
+    words: I32Ptr, a: F32Ptr, b: F32Ptr, c: F32Ptr, state: F32Ptr, kind: Int32, mc: Float32, tol: Float32,
+    it: Int32, hist: F32Ptr,
+):
+    """`_nmf_mu_crit_body` with store_history's device rows (launched only by a fit that asked)."""
+    _nmf_mu_crit_body[True](words, a, b, c, state, kind, mc, tol, it, hist)
+
+
+@always_inline
+def _nmf_cd_crit_body[HIST: Bool](
+    words: I32Ptr, v1: F32Ptr, v2: F32Ptr, two: Int32, state: F32Ptr, tol: Float32, it: Int32, hist: F32Ptr
+):
     """One thread, while the loop runs: the sweep's violation (both halves
-    summed when `two`), the first one kept in state[0], and `nmf_cd_stop_f32`."""
+    summed when `two`), the first one kept in state[0], and `nmf_cd_stop_f32`.
+    HIST (store_history, lane w530-t11b): the violation into hist[it - 1]
+    before the stop test (the gated sweeps past the stop return above it), as
+    the host column adds it; read home once after the loop."""
     if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
         return
     if words.unsafe_load(STEP_DONE) != Int32(0):
@@ -121,9 +152,23 @@ def nmf_cd_crit_kernel(words: I32Ptr, v1: F32Ptr, v2: F32Ptr, two: Int32, state:
         v = add(v, v2.unsafe_load(0))
     if it == Int32(1):
         state.unsafe_store(0, v)
+    comptime if HIST:
+        hist.unsafe_store(Int(it) - 1, v)
     if nmf_cd_stop_f32(v, state.unsafe_load(0), tol):
         words.unsafe_store(STEP_STOP_ITER, it)
         words.unsafe_store(STEP_DONE, Int32(1))
+
+
+def nmf_cd_crit_kernel(words: I32Ptr, v1: F32Ptr, v2: F32Ptr, two: Int32, state: F32Ptr, tol: Float32, it: Int32):
+    """`_nmf_cd_crit_body` without a history (the default launch, the old statements)."""
+    _nmf_cd_crit_body[False](words, v1, v2, two, state, tol, it, state)
+
+
+def nmf_cd_crit_hist_kernel(
+    words: I32Ptr, v1: F32Ptr, v2: F32Ptr, two: Int32, state: F32Ptr, tol: Float32, it: Int32, hist: F32Ptr
+):
+    """`_nmf_cd_crit_body` with store_history's device rows (launched only by a fit that asked)."""
+    _nmf_cd_crit_body[True](words, v1, v2, two, state, tol, it, hist)
 
 
 def _mu_ratio_dev(k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64, mut P: DMat) raises -> DMat:
@@ -136,11 +181,13 @@ def _mu_ratio_dev(k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64, mut P: DMat
     return k.ew2(OP_DIV, k.ew2(OP_DIV, M, WH), WH)
 
 
-struct _MuStep(LoopStep, Movable):
+struct _MuStep[HIST: Bool](LoopStep, Movable):
     """One `_mu` / `_mu_beta` iteration as a step of the bounded device loop:
     W and H (views of the caller's matrices) written through `put_gated`,
     then every NMF_MU_CHECK_PERIOD iterations (tol > 0) the error words and
-    the criterion kernel."""
+    the criterion kernel. HIST (store_history, lane w530-t11b): the criterion
+    is `nmf_mu_crit_hist_kernel` writing `hist` (2 words a test, allocated
+    once here); [False] launches the old kernel and holds an empty `hist`."""
     var k: DKit
     var M: DMat
     var W: DMat
@@ -150,6 +197,7 @@ struct _MuStep(LoopStep, Movable):
     var eps: DMat
     var one: DMat
     var state: DMat
+    var hist: DMat
 
     def __init__(out self, M: DMat, W: DMat, H: DMat, a: NmfArgs) raises:
         var k = DKit()
@@ -165,7 +213,13 @@ struct _MuStep(LoopStep, Movable):
         self.kind = nmf_err_kind(a.beta)
         self.eps = eps^
         self.one = one^
-        self.state = DMat(1, 2)
+        var state = DMat(1, 2)
+        comptime if Self.HIST:
+            # one row per error test the loop can make (max_iter / 10), two words each
+            self.hist = DMat(max(a.max_iter // NMF_MU_CHECK_PERIOD, 1), 2)
+        else:
+            self.hist = DMat(rows_of=state, row0=0, rows=0)  # an empty view: no allocation on the default path
+        self.state = state^
 
     def criterion(self, mut registers: LoopRegisters, it: Int) raises:
         """The error words of the current W, H and the criterion kernel
@@ -178,10 +232,16 @@ struct _MuStep(LoopStep, Movable):
             pb = w[1].p()
         if len(w) > 2:
             pc = w[2].p()
-        self.k.ctx.enqueue_function[nmf_mu_crit_kernel](
-            _gate(registers), pa, pb, pc, self.state.p(), Int32(self.kind), Float32(self.M.r * self.M.c),
-            Float32(self.a.tol), Int32(it), grid_dim=1, block_dim=1,
-        )
+        comptime if Self.HIST:
+            self.k.ctx.enqueue_function[nmf_mu_crit_hist_kernel](
+                _gate(registers), pa, pb, pc, self.state.p(), Int32(self.kind), Float32(self.M.r * self.M.c),
+                Float32(self.a.tol), Int32(it), self.hist.p(), grid_dim=1, block_dim=1,
+            )
+        else:
+            self.k.ctx.enqueue_function[nmf_mu_crit_kernel](
+                _gate(registers), pa, pb, pc, self.state.p(), Int32(self.kind), Float32(self.M.r * self.M.c),
+                Float32(self.a.tol), Int32(it), grid_dim=1, block_dim=1,
+            )
         _ = w^
 
     def enqueue_step(
@@ -255,10 +315,32 @@ def nmf_mu_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop)
     """`NMF._mu` (and `_mu_beta` for beta 1 / 0): W and H updated in place.
     Returns the iteration count, or NMF_ZERO_ERR0. `loop` receives the
     update loop's clock: read before the bounded loop and after its last
-    register read, which drains the stream (no synchronization added)."""
+    register read, which drains the stream (no synchronization added).
+    store_history (lane w530-t11b): `a.history` nonzero runs the [True] step,
+    chosen once per solve."""
+    if a.history != 0:
+        return _nmf_mu_dev[True](M, W, H, a, loop)
+    return _nmf_mu_dev[False](M, W, H, a, loop)
+
+
+def _history_rows_add(h: Mat, rows: Int, columns: Int, history: Int):
+    """store_history (lane w530-t11b): the device rows a HIST criterion kernel wrote, already read home ONCE after
+    the loop by the caller (`k.get(step.hist)` then the kit's one sync: each borrow of the step a separate
+    statement, the form mds_dev.mojo `_smacof_start_dev` uses), added to the FitHistory at `history`, each float32
+    word widened exactly, as the host column adds the same words."""
+    var table = history_at(history)
+    for r in range(rows):  # small-loop(the kept rows of one fit's history, once per fit that asked for it)
+        if columns == 1:
+            table[].add(Float64(h.d[r]))
+        else:
+            table[].add(Float64(h.d[2 * r]), Float64(h.d[2 * r + 1]))
+
+
+def _nmf_mu_dev[HIST: Bool](M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
+    """`nmf_mu_dev`'s body for one variant (HIST: the history rows kept on the device, read once at the end)."""
     var ctx = xd_ctx()
     var registers = LoopRegisters(ctx)
-    var step = _MuStep(M, W, H, a)
+    var step = _MuStep[HIST](M, W, H, a)
     if a.tol > 0:
         step.criterion(registers, 0)
     # tol <= 0 has no criterion: the whole bound is one chunk, one read
@@ -272,9 +354,19 @@ def nmf_mu_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop)
     loop = fit_loop_stop(loop_start, outcome.stop_iteration if outcome.converged else max(a.max_iter, 0))
     timers.report()
     step.k.sync()  # the step kit's held uploads, before it goes
+    if outcome.converged and registers.failure() == NMF_FAIL_ZERO_ERR0:
+        return NMF_ZERO_ERR0
+    comptime if HIST:
+        # one row per error test the loop made: every 10 iterations up to the last one run
+        if a.tol > 0:
+            var ran = outcome.stop_iteration if outcome.converged else max(a.max_iter, 0)
+            var rows = ran // NMF_MU_CHECK_PERIOD
+            if rows > 0:
+                var hh = step.k.get(step.hist)  # the one download of the rows, after the loop
+                step.k.sync()
+                _history_rows_add(hh, rows, 2, a.history)
+                _ = hh^
     if outcome.converged:
-        if registers.failure() == NMF_FAIL_ZERO_ERR0:
-            return NMF_ZERO_ERR0
         return outcome.stop_iteration
     return max(a.max_iter, 0)
 
@@ -301,13 +393,15 @@ def _cd_side_dev(k: DKit, gate: I32Ptr, M: DMat, W: DMat, Ht: DMat, l1: Float64,
     return _cd_sweep_dev(k, gate, W, HHt, XHt, perm)
 
 
-struct _CdStep(LoopStep, Movable):
+struct _CdStep[HIST: Bool](LoopStep, Movable):
     """One `_cd` iteration as a step of the bounded device loop: the W half
     sweep (and with update_H the Ht half sweep), each on a copy written back
     through `put_gated`, then the violation criterion kernel. The coordinate
     order is the identity (uploaded once) or a Philox draw's stable order,
     both on the device; the draw counter advances per enqueued half sweep in
-    the host column's order."""
+    the host column's order. HIST (store_history, lane w530-t11b): the
+    criterion is `nmf_cd_crit_hist_kernel` writing `hist` (one word a sweep,
+    allocated once here); [False] launches the old kernel."""
     var k: DKit
     var M: DMat
     var W: DMat
@@ -318,6 +412,7 @@ struct _CdStep(LoopStep, Movable):
     var ident: DMat
     var eye: DMat
     var state: DMat
+    var hist: DMat
 
     def __init__(out self, M: DMat, W: DMat, Ht: DMat, a: NmfArgs) raises:
         var k = DKit()
@@ -334,7 +429,12 @@ struct _CdStep(LoopStep, Movable):
         self.draws = 0
         self.ident = ident^
         self.eye = eye^
-        self.state = DMat(1, 1)
+        var state = DMat(1, 1)
+        comptime if Self.HIST:
+            self.hist = DMat(max(a.max_iter, 1), 1)  # one violation word per sweep the loop can run
+        else:
+            self.hist = DMat(rows_of=state, row0=0, rows=0)  # an empty view: no allocation on the default path
+        self.state = state^
 
     def _perm(mut self) raises -> DMat:
         """`NMF._perm`: a view of the identity, or the next Philox draw's
@@ -363,22 +463,36 @@ struct _CdStep(LoopStep, Movable):
         var p2v = p1v
         if two:
             p2v = v2.p()
-        self.k.ctx.enqueue_function[nmf_cd_crit_kernel](
-            gate, p1v, p2v, Int32(1 if two else 0), self.state.p(), Float32(self.a.tol),
-            Int32(it), grid_dim=1, block_dim=1,
-        )
+        comptime if Self.HIST:
+            self.k.ctx.enqueue_function[nmf_cd_crit_hist_kernel](
+                gate, p1v, p2v, Int32(1 if two else 0), self.state.p(), Float32(self.a.tol),
+                Int32(it), self.hist.p(), grid_dim=1, block_dim=1,
+            )
+        else:
+            self.k.ctx.enqueue_function[nmf_cd_crit_kernel](
+                gate, p1v, p2v, Int32(1 if two else 0), self.state.p(), Float32(self.a.tol),
+                Int32(it), grid_dim=1, block_dim=1,
+            )
         loop_lap(ctx, timers, "criterion")
 
 
 def nmf_cd_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
     """`NMF._cd`: W and (update_H) H updated. Returns the iteration count;
     `loop` receives the sweep loop's clock (stopped after the bounded loop's
-    last register read, which drains the stream)."""
+    last register read, which drains the stream). store_history (lane
+    w530-t11b): `a.history` nonzero runs the [True] step, chosen once per solve."""
+    if a.history != 0:
+        return _nmf_cd_dev[True](M, W, H, a, loop)
+    return _nmf_cd_dev[False](M, W, H, a, loop)
+
+
+def _nmf_cd_dev[HIST: Bool](M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
+    """`nmf_cd_dev`'s body for one variant (HIST: one violation word a sweep on the device, read once at the end)."""
     var k = DKit()
     var Ht = k.t(H)
     var ctx = xd_ctx()
     var registers = LoopRegisters(ctx)
-    var step = _CdStep(M, W, Ht, a)
+    var step = _CdStep[HIST](M, W, Ht, a)
     var timers = LoopTimers("nmf.cd")
     # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
     # clock, outside the loop, so the loop region holds loop work only
@@ -388,6 +502,14 @@ def nmf_cd_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop)
     loop = fit_loop_stop(loop_start, outcome.stop_iteration if outcome.converged else max(a.max_iter, 0))
     timers.report()
     step.k.sync()  # the step kit's held uploads, before it goes
+    comptime if HIST:
+        # one row per sweep run: up to the stopping sweep (the gated sweeps past it wrote nothing)
+        var rows = outcome.stop_iteration if outcome.converged else max(a.max_iter, 0)
+        if rows > 0:
+            var hh = step.k.get(step.hist)  # the one download of the rows, after the loop
+            step.k.sync()
+            _history_rows_add(hh, rows, 1, a.history)
+            _ = hh^
     if a.update_h:
         H = k.t(Ht)
     if outcome.converged:

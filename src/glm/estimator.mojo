@@ -50,6 +50,7 @@ from glm.impl.ols import (
 from glm.impl.qn.qn import qn_fit_x
 from glm.qn_resident import qn_loss_name, qn_check_loss_args, qn_fit_resident
 from core.admitted_finite_status import enqueue_finite_word
+from core.fit_history import history_at
 from glm.qn_infer import qn_x_status, qn_scores_resident, qn_codes_resident
 from glm.impl.ridge import RIDGE_ALGO_EIG, ridge_eig_scratch_traced, ridge_fit_traced
 from glm.impl.linear_model.qn import (
@@ -498,9 +499,12 @@ def qn_fit_host(
     svr_eps: Float64 = 0.0,
     status: Int = 0,
     warm: Bool = False,
+    history: Int = 0,
 ) raises -> Int:
     """`warm` (lane w520-s1, LogisticRegression's warm_start): the solver
     starts from the `coef_ptr` words (its own layout) instead of zeros.
+    `history` (lane w530-t11, store_history): the state's core FitHistory
+    address for the solver loop; 0 keeps none.
     `qnFit` (`qn.cuh:176-193`) for a dense row-major `X`, through
     `qn_fit_x`'s loss switch. `loss` is QN_LOSS_LOGISTIC (the default) with
     `n_classes == 2`, QN_LOSS_SOFTMAX with `n_classes > 2`, the two SVC
@@ -538,7 +542,7 @@ def qn_fit_host(
     var iters = qn_fit_resident(
         ctx, x^, y_ptr, coef_ptr, info_ptr, n_rows, n_features, n_classes, penalty_l1, penalty_l2,
         grad_tol, change_tol, max_iter, linesearch_max_iter, lbfgs_memory, fit_intercept,
-        penalty_normalized, has_sample_weight, sw_ptr, loss, svr_eps, status, 1, warm,
+        penalty_normalized, has_sample_weight, sw_ptr, loss, svr_eps, status, 1, warm, history,
     )
     _ = dstat^
     return iters
@@ -590,8 +594,12 @@ def qn_fit_ovr_host(
     loss: Int,
     has_sample_weight: Bool,
     sw_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    history: Int = 0,
 ) raises:
-    """One-vs-rest `qnFit` for the binary classification losses: `n_fits`
+    """`history` (lane w530-t11, store_history): the member state's core
+    FitHistory address; each fit's solver appends its rows (QNParams.history)
+    and the fit's group is closed after it. 0 keeps none.
+    One-vs-rest `qnFit` for the binary classification losses: `n_fits`
     independent fits, fit `k` on the target `codes == first_class + k`, each
     exactly `qn_fit_host(..., n_classes=2, loss)` on that target. X and the
     codes cross the bus once. `coef_ptr` receives `n_fits` rows of
@@ -623,6 +631,7 @@ def qn_fit_ovr_host(
     pams.lbfgs_memory = lbfgs_memory
     pams.fit_intercept = fit_intercept
     pams.penalty_normalized = penalty_normalized
+    pams.history = history
     # lane n2-cd-qn-glm-loops: every fit's weights land in one device block
     # (row k = fit k) and come home once after the last fit, where each fit
     # used to download its row behind its own wait
@@ -673,6 +682,8 @@ def qn_fit_ovr_host(
         info_ptr.unsafe_store(3 * k, fx)
         info_ptr.unsafe_store(3 * k + 1, Float32(ret))
         info_ptr.unsafe_store(3 * k + 2, Float32(iters))
+        if history != 0:
+            history_at(history)[].end_group()  # store_history: this machine's rows end here (lane w530-t11)
     ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w_all)
     ctx.synchronize()
     unsafe_memcpy(dest=coef_ptr, src=hw.unsafe_ptr(), count=n_fits * n_param)

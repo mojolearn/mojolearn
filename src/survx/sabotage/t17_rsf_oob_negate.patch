@@ -1,0 +1,12 @@
+diff --git a/survx/survx_member.mojo b/survx/survx_member.mojo
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -1090,7 +1090,7 @@ def _rsf_oob(call: _CallPtr, table: EntryRef, mut forest: SurvxForest, n: Int, d: Int, n_trees: Int, slots: Int,
+     req.t = Int(t64.unsafe_ptr())
+     req.e = Int(e64.unsafe_ptr())
+     req.risk = Int(pred.unsafe_ptr())
+-    req.negate = False  # the prediction is a risk (higher: an earlier event), scikit-survival's estimate
++    req.negate = True  # SABOTAGE t17-rsf-oob-negate: the out-of-bag risks scored as survival times (negated)
+     req.tol = SURVX_RSF_OOB_TIED_TOL
+     req.out = Int(pc.unsafe_ptr())
+     var words = req.write()

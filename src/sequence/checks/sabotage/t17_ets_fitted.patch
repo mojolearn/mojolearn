@@ -1,0 +1,12 @@
+diff --git a/sequence/ets.mojo b/sequence/ets.mojo
+--- a/sequence/ets.mojo
++++ b/sequence/ets.mojo
+@@ -130,7 +130,7 @@ def ets_calc[KEEP: Bool](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
+             sl = ld(ring, last)
+             f0 = add(q, sl) if season == SEAS_A else mul(q, sl)
+         comptime if KEEP:
+-            st(fitted, i, f0)
++            st(fitted, i, q)  # SABOTAGE t17-ets-fitted: the seasonal term dropped from the fitted value
+         var yi = ld(y, i)
+         var e: Float32
+         if err == ERR_A:

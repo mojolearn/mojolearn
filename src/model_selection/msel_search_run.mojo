@@ -1383,10 +1383,25 @@ def _int_folds(plan: MselSearchPlan, n_splits: Int, rows_at: Int, mut fold_count
     caller's `n_splits` x n int32 rows at `rows_at` (fold f: its n - c train rows, then its c test rows; c =
     fold_counts[f]); answers the folds used (the last with a test row). ONE body for the RUN's step 1 and the halving
     searches' base folds (`msel_search_int_folds`; lane w28-compose). Once per fit."""
-    var n = plan.rows
-    var k = plan.classes
-    var codes_at = plan.y if k > 0 else Int(fold_counts.unsafe_ptr())
-    var status = xt_device_folds(plan.glue, codes_at, rows_at, Int(fold_counts.unsafe_ptr()), n, n_splits, k)
+    return _int_folds_of(plan.glue, plan.y if plan.classes > 0 else 0, plan.classes, plan.rows, n_splits, rows_at,
+                         fold_counts)
+
+
+def msel_int_fold_rows(glue: EntryRef, codes: Int, k: Int, n: Int, n_splits: Int, rows_at: Int,
+                       mut fold_counts: List[Int32]) raises -> Int:
+    """THE INT CV's folds for a caller that is not a search RUN (lane w550-a2a: RFECV's folds, ensemble/
+    ensemble_member.mojo `_fit_rfecv`): KFold's refusals (`_int_split_checks`), then the RUN's own body (`_int_folds`)
+    over `n` rows (StratifiedKFold over the int32 `codes` of `k` classes when k > 0) into the caller's n_splits x n
+    int32 rows at `rows_at` and its n_splits + 1 `fold_counts`; answers the folds used. Once per fit."""
+    _int_split_checks(n_splits, n)
+    return _int_folds_of(glue, codes, k, n, n_splits, rows_at, fold_counts)
+
+
+def _int_folds_of(glue: EntryRef, codes: Int, k: Int, n: Int, n_splits: Int, rows_at: Int,
+                  mut fold_counts: List[Int32]) raises -> Int:
+    """`_int_folds`' body over its words (the glue's fold writer, `xt_device_folds`, then the folds used)."""
+    var codes_at = codes if k > 0 else Int(fold_counts.unsafe_ptr())
+    var status = xt_device_folds(glue, codes_at, rows_at, Int(fold_counts.unsafe_ptr()), n, n_splits, k)
     if status == 1:
         raise Error("ValueError: n_splits=" + String(n_splits)
                     + " cannot be greater than the number of members in each class.")

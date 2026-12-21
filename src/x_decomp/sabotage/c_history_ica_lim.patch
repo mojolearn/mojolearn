@@ -1,0 +1,12 @@
+diff --git a/x_decomp/ica.mojo b/x_decomp/ica.mojo
+--- a/x_decomp/ica.mojo
++++ b/x_decomp/ica.mojo
+@@ -87,7 +87,7 @@ def ica_par[E: Exec, HIST: Bool = False](X1: Mat, mut W: Mat, fun: Int, alpha: F
+         var lim = k.word(k.reduce(k.ew1(OP_ADDS, k.ew1(OP_ABS, dots, 0.0), -1.0), SEL_MAXABS))
+         W = W1^
+         comptime if HIST:
+-            history_at(history)[].add(lim)
++            history_at(history)[].add(lim + 1.0)  # SABOTAGE coverage-c-history-ica-lim (lane w530-t11b, 2026-12-20)
+         if lim < tol:
+             break
+     loop = fit_loop_stop(loop_start, it)

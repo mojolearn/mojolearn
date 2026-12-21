@@ -379,6 +379,12 @@ comptime MEMBER_BLOCK_INTERCEPT = 2            # float32, 1 x outputs (or classe
 comptime MEMBER_BLOCK_FEATURE_IMPORTANCES = 3  # float32, 1 x features
 comptime MEMBER_BLOCK_SCALARS = 4              # float64 words in the family's documented order
 comptime MEMBER_BLOCK_NOTICES = 5              # float64 notices x MEMBER_NOTICE_WORDS (core/member_notices.mojo); rows 0: none
+#: THE FIT HISTORY (lane w530-t11, 2026-12-20; core/member_history.mojo): float64 iterations x columns, row i the
+#: values the fit's loop had on the host at the end of iteration i + 1 (column 0 the objective its stopping test
+#: reads), kept only when the estimator was made with store_history=True; rows 0 otherwise. In the save walk of
+#: every family that keeps one, so a loaded model has it. Read by name as `history_` (and the always-on names a
+#: reference documents: GaussianMixture's lower_bounds_, FactorAnalysis's loglike_).
+comptime MEMBER_BLOCK_HISTORY = 6
 comptime MEMBER_BLOCK_FAMILY = 64
 #: THE FITTED SHAPE as a block (lane SFIX-CORE, 2026-12-06): int64 1 x 3 [features, outputs, classes] of a state made by
 #: name whose family has no fitted-shape reading of its own (core/member_host_surface.mojo `member_host_shape_from_fit`:

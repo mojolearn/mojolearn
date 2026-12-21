@@ -664,7 +664,9 @@ def xn_native_pr_iterate_sparse(a_: List[Int], i_: List[Int], f_: List[Float64])
     var v_thr_lo = _n(i_, 3)
     var v_binary = _n(i_, 4)
     var v_alpha = _f(f_, 0)
-    op_pr_iterate_sparse(v_a, v_x, v_p, v_dw, v_info, v_n, v_max_iter, v_thr_hi, v_thr_lo, v_binary, v_alpha)
+    var v_history = i_[5] if len(i_) > 5 else 0  # store_history's FitHistory, optional (lane w530-t11b)
+    op_pr_iterate_sparse(v_a, v_x, v_p, v_dw, v_info, v_n, v_max_iter, v_thr_hi, v_thr_lo, v_binary, v_alpha,
+                         v_history)
     return 0
 
 
@@ -861,7 +863,8 @@ def xn_native_louvain(a_: List[Int], i_: List[Int], f_: List[Float64]) raises ->
     var v_max_level = _n(i_, 1)
     var v_resolution = _f(f_, 0)
     var v_threshold = _f(f_, 1)
-    op_louvain(v_a, v_labels, v_info, v_n, v_max_level, v_resolution, v_threshold)
+    var v_history = i_[2] if len(i_) > 2 else 0  # store_history's FitHistory, optional (lane w530-t11b)
+    op_louvain(v_a, v_labels, v_info, v_n, v_max_level, v_resolution, v_threshold, v_history)
     return 0
 
 
@@ -884,7 +887,8 @@ def xn_native_pr_csr(a_: List[Int], i_: List[Int], f_: List[Float64]) raises -> 
     var v_p_uniform = _n(i_, 8)
     var v_dw_uniform = _n(i_, 9)
     var v_alpha = _f(f_, 0)
-    op_pr_csr(v_indptr, v_indices, v_vals, v_x, v_p, v_dw, v_info, v_n, v_nnz, v_has_vals, v_max_iter, v_thr_hi, v_thr_lo, v_binary, v_x_uniform, v_p_uniform, v_dw_uniform, v_alpha)
+    var v_history = i_[10] if len(i_) > 10 else 0  # store_history's FitHistory, optional (lane w530-t11b)
+    op_pr_csr(v_indptr, v_indices, v_vals, v_x, v_p, v_dw, v_info, v_n, v_nnz, v_has_vals, v_max_iter, v_thr_hi, v_thr_lo, v_binary, v_x_uniform, v_p_uniform, v_dw_uniform, v_alpha, v_history)
     return 0
 
 
@@ -900,7 +904,8 @@ def xn_native_louvain_csr(a_: List[Int], i_: List[Int], f_: List[Float64]) raise
     var v_max_level = _n(i_, 3)
     var v_resolution = _f(f_, 0)
     var v_threshold = _f(f_, 1)
-    op_louvain_csr(v_indptr, v_indices, v_vals, v_labels, v_info, v_n, v_nnz, v_has_vals, v_max_level, v_resolution, v_threshold)
+    var v_history = i_[4] if len(i_) > 4 else 0  # store_history's FitHistory, optional (lane w530-t11b)
+    op_louvain_csr(v_indptr, v_indices, v_vals, v_labels, v_info, v_n, v_nnz, v_has_vals, v_max_level, v_resolution, v_threshold, v_history)
     return 0
 
 

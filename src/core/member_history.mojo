@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE FIT HISTORY of a member state: the ONE mechanism through which an iterative estimator keeps the values its
+loop had at each iteration (lane w530-t11, 2026-12-20; w522-expose-result.md task T11; AGENTS.md "What we compute
+and is useful, we expose").
+
+WHAT IS KEPT. `FitHistory` is a float64 table, one row per iteration (epoch, sweep, EM step, level) in the order the
+loop ran them, `columns` values a row. Column 0 is always the objective the loop's own stopping test reads (the loss,
+the inertia, the lower bound, the KL divergence, the modularity); the other columns are the estimator's documented
+diagnostics (gradient norm, step, centre shift, ...), stated once per estimator in its schema attribute `history_`
+and in the user guide (docs-site/user_guide/iteration_history.md). Every value is one the loop ALREADY holds on the
+host at the end of its iteration, as the loop computed it (the same float32 or float64 value, widened exactly to
+float64): no value is recomputed for the history and no device value is read back for it.
+
+THE REQUEST. A constructor keyword `store_history` (default False; the name the particle filter uses), packed as one
+of the estimator's fit option words (MEMBER_FIT_OPTIONS) and read ONCE per fit by `history_asked`. The family then
+picks, once per fit, a compile-time variant of its loop (`comptime if HIST: ...` around the one `add` statement): with
+the keyword off the loop runs exactly the statements it ran before (no allocation, no store, no branch inside the loop,
+no read-back); with it on, `begin` sizes the table once for the loop's maximum iteration count and each iteration
+appends one row with no further allocation.
+
+WHERE THE LOOP KEEPS NO HOST VALUE. A fused device loop with no per-iteration synchronization never brings its
+per-iteration value to the host; such an estimator either keeps the values in a device buffer it already reads once at
+the end of the fit, or its schema row says in words which column it does not record. A new per-iteration host read is
+never added for the history.
+
+THE ONE READER. Every family exports the table by name as `MEMBER_BLOCK_HISTORY` (float64 rows x columns, rows 0 when
+nothing was kept: the schema's `"none_when_empty"` reads that as None) through `history_export`, and puts it in its
+save walk when it holds rows (`history_walk_count`), so a saved model keeps it; `history_import` takes it back. The
+attribute reader is the core's one schema reader (core/member_schema_run.mojo `schema_attribute_read`), the same for
+every estimator.
+
+SERIAL BY NATURE: one row of a few words per iteration of a loop that is itself sequential (each iteration needs the
+previous one); nothing here is split across workers.
+"""
+
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_HISTORY
+# the table itself and `history_at` live in the leaf core/fit_history.mojo (no imports), which the solver loops import
+# directly so their binaries never compile in the member ABI; this module is the members' half
+from core.fit_history import FitHistory
+
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+def history_asked(call: MutPointer[MemberCall, MutUntrackedOrigin], option: Int) -> Bool:
+    """store_history: the FIT option word `option` (MEMBER_FIT_OPTIONS) is nonzero; False when the caller sends none.
+    Read once per fit."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= option:
+        return False
+    return _F64P(unsafe_from_address=call[].params)[option] != 0.0
+
+
+def history_export(mut history: FitHistory, call: MutPointer[MemberCall, MutUntrackedOrigin]):
+    """The table as the export block MEMBER_BLOCK_HISTORY: float64 rows x columns, a view of the state's own words
+    (valid until its next fit, import or free); rows 0 when nothing was kept."""
+    call[].dst = MemberMatrix(Int(history.words.unsafe_ptr()), history.rows(), max(history.columns, 1), MEMBER_F64)
+    call[].block = MEMBER_BLOCK_HISTORY
+
+
+def history_walk_count(history: FitHistory) -> Int:
+    """1 when the table holds rows (the save walk carries it as one more block), else 0."""
+    return 1 if history.kept() else 0
+
+
+def history_import(mut history: FitHistory, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """Take MEMBER_BLOCK_HISTORY back from a saved model: dense host float64 rows x columns."""
+    var x = call[].x
+    if x.rows == 0:
+        history.clear()
+        return
+    if not x.dense_host(MEMBER_F64) or x.cols <= 0:
+        raise Error("ValueError: mojolearn core: the fit history block is dense host float64 rows x columns")
+    history.columns = x.cols
+    history.words = List[Float64](length=x.rows * x.cols, fill=0.0)
+    var src = _F64P(unsafe_from_address=x.data)
+    for i in range(x.rows * x.cols):  # small-loop(the words of one saved history, once per import)
+        history.words[i] = src[i]

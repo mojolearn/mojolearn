@@ -49,7 +49,7 @@ from metrics.metrics_reg_run import reg_check_weights
 from metrics.metrics_fn_labels import (
     FnClasses, FnLab, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_is_sorted, fn_missing,
-    FN_INT32_MAX,
+    FN_INT32_MAX, fn_curve_pos,
 )
 from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_column, fn_shape_text,
@@ -456,16 +456,8 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         var lab = _targets(a, q, caller)
         if lab.classes.count() > 2 and _pos_none(a, q):
             raise Error("ValueError: multiclass format is not supported")
-        var pos = FnClasses(False)
-        if _pos_none(a, q):
-            if not fn_binary_set(lab.classes):
-                raise Error("ValueError: y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
-                            + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
-            pos.append_int(1)
-        else:
-            pos = _pos(a, q)
-            if pos.text != lab.classes.text:
-                raise Error("ValueError: pos_label must use the same type as y_true")
+        # THE pos_label rule of the binary curves (lane w550-a6: one body, metrics/metrics_fn_labels.mojo)
+        var pos = fn_curve_pos(lab.classes, not _pos_none(a, q), q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
         _scores(a, q, caller, "y_score", 1)
         var w = _weights(a, n, caller)
         var options_route = fn_route(a, q)
@@ -501,15 +493,10 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
     # the default route (`_pr_curve`): `_binary_labels`, `_binary_scores`, the cluster table's CLUSTER_OP_PR_CURVE
     var lab = _binary_labels(a, q)
     _binary_scores(a, q, n)
-    var positive = FnClasses(False)
-    if _pos_none(a, q):
-        if not fn_binary_set(lab.classes):
-            raise Error("ValueError: pos_label must be specified for labels outside {0,1} or {-1,1}")
-        positive.append_int(1)
-    else:
-        positive = _pos(a, q)
-        if positive.text != lab.classes.text:
-            raise Error("ValueError: pos_label must use the same type as y_true")
+    # THE pos_label rule of the binary curves (audit w550-a6a: the default route's fourth copy folded too; it said
+    # "pos_label must be specified for labels outside {0,1} or {-1,1}" where scikit-learn's precision_recall_curve says
+    # `_check_pos_label_consistency`'s words on both routes)
+    var positive = fn_curve_pos(lab.classes, not _pos_none(a, q), q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
     var route = fn_route(a, q)
     var flags = _coded(a, q, route, lab, fn_flag_table(lab.classes, positive))  # THE KEPT INPUTS (`_coded`)
     fn_kept_buffer(route, flags.keeping, a[FA_PRED], n, flags.kept)

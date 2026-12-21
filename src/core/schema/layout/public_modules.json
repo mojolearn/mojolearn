@@ -172,6 +172,9 @@
     "FrankCopula": [
       "mcrisk"
     ],
+    "FunctionTransformer": [
+      "preprocessing"
+    ],
     "GEE": [
       "mixedmodels"
     ],
@@ -285,6 +288,9 @@
     ],
     "KalmanFilter": [
       "statespace"
+    ],
+    "KernelCenterer": [
+      "preprocessing"
     ],
     "KernelDensity": [
       "density",
@@ -455,6 +461,9 @@
     ],
     "MiniBatchSparsePCA": [
       "decomposition"
+    ],
+    "MissingIndicator": [
+      "impute"
     ],
     "MixedGLM": [
       "mixedmodels"
@@ -676,6 +685,30 @@
       "models.safetensors"
     ],
     "SelectKBest": [
+      "feature_selection"
+    ],
+    "SelectPercentile": [
+      "feature_selection"
+    ],
+    "SelectFpr": [
+      "feature_selection"
+    ],
+    "SelectFdr": [
+      "feature_selection"
+    ],
+    "SelectFwe": [
+      "feature_selection"
+    ],
+    "GenericUnivariateSelect": [
+      "feature_selection"
+    ],
+    "SelectFromModel": [
+      "feature_selection"
+    ],
+    "RFECV": [
+      "feature_selection"
+    ],
+    "SequentialFeatureSelector": [
       "feature_selection"
     ],
     "Session": [

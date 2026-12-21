@@ -13,6 +13,7 @@ driver's. x_decomp/lda_fit_dev.mojo is the same driver text on DKit."""
 from std.math import inf
 from x_decomp.cells import F32Ptr
 from x_decomp.exec_trait import Exec
+from core.fit_history import history_at
 from x_decomp.kit import (
     Kit, Mat, OP_ADD, OP_ADDS, OP_DIGAMMA, OP_DIV, OP_EXP, OP_LOGS, OP_MUL, OP_SCALE, OP_SUB, mat_from,
 )
@@ -38,6 +39,10 @@ struct LdaArgs(Copyable, Movable):
     var tol: Float64
     var total: Float64
     var perp_tol: Float64
+    # THE FIT HISTORY (lane w530-t11b, store_history): the member's core FitHistory address (core/member_history.mojo),
+    # one row [perplexity, iteration] at each evaluation (evaluate_every); 0 (every partial_fit, transform and fit
+    # that did not ask) runs the loops' [False] variants, the old statements.
+    var history: Int
 
 
 def _online_epoch[E: Exec](mut k: Kit[E], X: Mat, Xh: Mat, mut C: Mat, mut ED: Mat, a: LdaArgs,
@@ -104,9 +109,11 @@ def perplexity[E: Exec](mut k: Kit[E], X: Mat, Dt: Mat, C: Mat, a: LdaArgs) rais
     return k.word(k.ew1(OP_EXP, k.const(-score / word_cnt, 1, 1), 0.0))
 
 
-def lda_fit_loop[E: Exec](mut k: Kit[E], X: Mat, Xh: Mat, mut C: Mat, mut ED: Mat, a: LdaArgs, mut draw: Int,
-                          mut nbi: Int) raises -> Int:
-    """The fit loop; returns n_iter_."""
+def lda_fit_loop[E: Exec, HIST: Bool = False](mut k: Kit[E], X: Mat, Xh: Mat, mut C: Mat, mut ED: Mat, a: LdaArgs,
+                          mut draw: Int, mut nbi: Int) raises -> Int:
+    """The fit loop; returns n_iter_. HIST (store_history, lane w530-t11b):
+    each evaluation adds [perplexity, iteration] (the bound the stopping test
+    compares, already on the host) to the FitHistory at `a.history`."""
     var nc = C.r
     var last = 0.0
     var have_last = False
@@ -125,6 +132,8 @@ def lda_fit_loop[E: Exec](mut k: Kit[E], X: Mat, Xh: Mat, mut C: Mat, mut ED: Ma
             var none = k.zeros(0, 0)
             var Dt = e_step(k, X, ED, nc, a, False, False, draw, none)
             var bound = perplexity(k, X, Dt, C, a)
+            comptime if HIST:
+                history_at(a.history)[].add(bound, Float64(i))
             if have_last and abs(last - bound) < a.perp_tol:
                 break
             last = bound
@@ -147,7 +156,11 @@ def lda_fit_run[E: Exec](
     var X = mat_from(px, n, v)
     var C = mat_from(pc, nc, v)
     var ED = mat_from(pe, nc, v)
-    it = lda_fit_loop(k, X, X, C, ED, a, draw, nbi)
+    # store_history (lane w530-t11b): the variant chosen once per fit; 0 runs the old statements
+    if a.history != 0:
+        it = lda_fit_loop[E, True](k, X, X, C, ED, a, draw, nbi)
+    else:
+        it = lda_fit_loop(k, X, X, C, ED, a, draw, nbi)
     for i in range(nc * v):
         pc.unsafe_store(i, C.d[i])
         pe.unsafe_store(i, ED.d[i])

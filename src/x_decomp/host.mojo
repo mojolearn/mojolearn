@@ -278,7 +278,6 @@ def norm_reduce_host_run(x: F32Ptr, dst: F32Ptr, outer: Int, length: Int, inner:
     _ = mx^
 
 
-@fieldwise_init
 def _host_dist[KIND: Int](a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, pw: Float32) raises:
     """Distance KIND (cells.mojo XD_DIST_*, distance_cells.mojo's one body) of every row pair, rows of `a` as tasks."""
     def pd(i: Int) {imm a, imm b, imm dst, imm nb, imm d, imm pw}:

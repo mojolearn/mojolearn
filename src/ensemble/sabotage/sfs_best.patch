@@ -1,0 +1,11 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -7815,6 +7815,6 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
+                 # best_score_: the one candidate's mean test score (cross_val_score(...).mean())
+                 var s = _SlotPtr(unsafe_from_address=_held(run.states[c]))[].search_words[2]
+-                if best_j < 0 or s > best_s:
++                if best_j < 0 or s < best_s:  # SABOTAGE coverage-sfs-best (lane w550-a2): each step takes the worst candidate
+                     best_j = candidates[c]
+                     best_s = s
+         finally:

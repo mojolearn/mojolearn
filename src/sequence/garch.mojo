@@ -188,6 +188,22 @@ def div(a: Float32, b: Float32) -> Float32:
 
 
 @always_inline
+def garch_resid(y: Float32, mu: Float32) -> Float32:
+    """One residual of the mean model, y_t - mu (mu 0 for the 'Zero' mean): arch's `resid`. THE one body: the
+    objective's residual pass (`GarchObj._eval_stored`) and GARCH's `resid_` attribute (tsa/forecast_x_member.mojo
+    `_garch_resid_block`, task T17) call it."""
+    return sub(y, mu)
+
+
+@always_inline
+def garch_std_resid(r: Float32, vol: Float32) -> Float32:
+    """One standardized residual, r_t / sigma_t with sigma_t the conditional volatility (the rounded square root of
+    the conditional variance, as conditional_volatility_ stores it): arch's `std_resid`. THE one body: the Student-t
+    start (`garch_nu_start`) and GARCH's `std_resid_` attribute (task T17) call it."""
+    return div(r, vol)
+
+
+@always_inline
 def _backcast(r: FP, n: Int) -> Float32:
     """sum_{i < tau} 0.94^i r_i^2 / sum 0.94^i, tau = min(75, n)."""
     var tau = 75 if n > 75 else n
@@ -476,12 +492,12 @@ def garch_nu_start(r: FP, s2: FP, n: Int) -> Float32:
     holds the series)."""
     var s = Float32(0.0)
     for t in range(n):
-        s = add(s, div(ld(r, t), ftz(identical_sqrt(ld(s2, t)))))
+        s = add(s, garch_std_resid(ld(r, t), ftz(identical_sqrt(ld(s2, t)))))
     var m = div(s, Float32(n))
     var m2 = Float32(0.0)
     var m4 = Float32(0.0)
     for t in range(n):
-        var z = sub(div(ld(r, t), ftz(identical_sqrt(ld(s2, t)))), m)
+        var z = sub(garch_std_resid(ld(r, t), ftz(identical_sqrt(ld(s2, t)))), m)
         var z2 = mul(z, z)
         m2 = add(m2, z2)
         m4 = add(m4, mul(z2, z2))
@@ -603,7 +619,7 @@ struct GarchObj(Objective):
             return Float32(1e30)
         var mu = ld(x, 0) if self.has_mean else Float32(0.0)
         for t in range(self.n):
-            st(self.r, t, sub(ld(self.y, t), mu))
+            st(self.r, t, garch_resid(ld(self.y, t), mu))
         return garch_nll[T](vol, self.r, self.n, self.p, self.o, self.q, self.backcast, self.vb, self.s2,
                             self._dist[T](x))
 

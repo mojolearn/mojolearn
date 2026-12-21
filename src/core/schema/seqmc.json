@@ -292,7 +292,7 @@
       "doc": "Bootstrap or auxiliary particle filter on a built-in state-space model.",
       "note": "Role spec: the class has no fit; `filter(data)` is its fit (op FIT, it returns the filter and leaves the results as attributes). The model is an ESTIMATOR value: a LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace state made by name; its words are copied into the filter's when the filter is made (Python holds the model by reference and reads it at each filter: a later set_params on the model state would be silently ignored here, so the core refuses it in words once the model is lent: audit-p3-n-seqss SN2; set_params(model=...) on the filter copies the new one) (seqmc/seqmc_schema.mojo `seqmc_pf_model_hook`,on random_state, whose check comes right before the model's in the door), so a later set_params of the model is not seen by a filter already made (Python reads the model at every filter call: make the filter again). data: one filter of x.rows steps (x.cols numbers each), or with MOJOLEARN_X_STEPS(T) x.rows filters of T steps.",
       "signature": ["model", "*", "N", "resampling", "ESSrmin", "auxiliary", "store_history", "verbose", "qmc", "collect", "random_state", "device"],
-      "words": 8,
+      "words": 9,
       "fixed": {"0": 2.0},
       "params": [
         {"name": "device", "type": "device", "default": null,
@@ -317,10 +317,10 @@
         {"name": "auxiliary", "type": "truthy", "default": false, "pack": {"word": 4},
          "kind_texts": ["", "", "", "", "", "", "", ""],
          "stage": "fit", "value": "bool", "doc": "Run the auxiliary particle filter."},
-        {"name": "store_history", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-         "refuse_text": "ValueError: ParticleFilter: store_history=True is not available; read X_ and lw_ (the final particles) and the per-step summaries",
+        {"name": "store_history", "type": "truthy", "default": false, "pack": {"word": 6},
          "kind_texts": ["", "", "", "", "", "", "", ""],
-         "stage": "fit", "value": "bool", "doc": "Must be False."},
+         "note": "Task T17 (2026-12-22): word 6 (core/seqmc_pf_words.mojo SEQMC_PF_STORE_HISTORY_WORD; the model's kind and count words moved to 7 and 8, the filter's words to 9). True keeps every step's ancestor indices: the filter's own ancestor of each particle, the word its propagation reads, copied into the history by one more unit step per time step (seqmc/pf.mojo PF_OP_KEEP_ANC, both columns); False allocates and launches nothing more. particles' store_history keeps the particles and weights of every step too; here the particles and weights of the last step are X_ and lw_, and every step's weighted means and variances are means_ and vars_.",
+         "stage": "fit", "value": "bool", "doc": "Keep the ancestry of every step: A_ holds each step's ancestor indices and B_ the genealogy of the final particles (particles' ParticleHistory A and B). False keeps neither."},
         {"name": "verbose", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
          "refuse_text": "ValueError: ParticleFilter: verbose=True is not available; read the per-step summaries after the run",
          "kind_texts": ["", "", "", "", "", "", "", ""],
@@ -354,7 +354,9 @@
         {"name": "means_", "block": "FAMILY+4", "shape": "[r,x]", "dtype": "F64", "doc": "Weighted mean of the state after each step, (n_filters * T) x dx."},
         {"name": "vars_", "block": "FAMILY+5", "shape": "[r,x]", "dtype": "F64", "doc": "Weighted variance of the state after each step, (n_filters * T) x dx."},
         {"name": "X_", "block": "FAMILY+6", "shape": "[p,x]", "dtype": "F64", "doc": "The final particles, (n_filters * N) x dx."},
-        {"name": "lw_", "block": "FAMILY+7", "shape": "[s,n]", "rank_by_y": true, "dtype": "F64", "doc": "Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter)."}
+        {"name": "lw_", "block": "FAMILY+7", "shape": "[s,n]", "rank_by_y": true, "dtype": "F64", "doc": "Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter)."},
+        {"name": "A_", "block": "FAMILY+30", "shape": "[r,n]", "dtype": "I64", "doc": "With store_history=True: the ancestor of every particle at every step, (n_filters * T) x N, row f * T + t (particles' ParticleHistory.A): particle j of step t was propagated from particle A_[f * T + t, j] of step t - 1; a step that did not resample, and step 0, have j itself.", "note": "Task T17 (2026-12-22): seqmc/seqmc_member.mojo _BLOCK_PF_ANCESTORS, the int32 words the filter's PF_OP_KEEP_ANC step wrote (the ancestor word its propagation reads), widened to int64 as rs_flags_; AttributeError without store_history (the digest then leaves it out)."},
+        {"name": "B_", "block": "FAMILY+31", "shape": "[r,n]", "dtype": "I64", "doc": "With store_history=True: the genealogy of the final particles, (n_filters * T) x N (particles' ParticleHistory.B after compute_trajectory): B_[f * T + t, j] is the particle of step t that final particle j descends from (the last row of each filter is 0 .. N - 1).", "note": "Task T17: made from A_ at its first read (seqmc/seqmc_member.mojo `_pf_genealogy`: B[T - 1, j] = j, B[t, j] = A[t + 1, B[t + 1, j]]), kept until the next filter."}
       ]
     },
     {

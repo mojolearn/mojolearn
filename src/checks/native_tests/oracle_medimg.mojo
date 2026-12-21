@@ -194,9 +194,16 @@ def _register_identity(unit: Int) raises:
     for l in range(MI_MAX_LEVELS):  # small-loop(MI_MAX_LEVELS words)
         p.append(shrink[l] if l < 2 else 1)
         fl.append(sigma[l] if l < 2 else 0.0)
+    # task T17: return_history's metric per step (2 levels x 20 steps), the sixth address
+    var history = List[Float32](length=2 * 20, fill=Float32(-7))
     var a: List[Int] = [Int(img.unsafe_ptr()), Int(mov.unsafe_ptr()), Int(init.unsafe_ptr()),
-                        Int(result.unsafe_ptr()), Int(values.unsafe_ptr())]
+                        Int(result.unsafe_ptr()), Int(values.unsafe_ptr()), Int(history.unsafe_ptr())]
     _ = medimg_native_operation(MI_OP_REGISTER, a, p, fl)
+    # each level's last step's metric is that level's metric_values word (the same value), worked from the schedule
+    for l in range(2):  # small-loop(two levels)
+        require(history[l * 20 + 19] == values[l], "register of an image onto itself: the history's last step of "
+                + "level " + String(l) + " is " + String(history[l * 20 + 19]) + ", metric_values says "
+                + String(values[l]))
     # the result is the matrix (rank^2) then the offset (rank): the identity and zero
     var want: List[Float32] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
     for k in range(6):  # small-loop(the 2-D result words)
@@ -207,6 +214,13 @@ def _register_identity(unit: Int) raises:
         for l in range(2):  # small-loop(two levels)
             require(abs(Float64(values[l])) <= 1e-6, "register of an image onto itself: mean squares at level "
                     + String(l) + " is " + String(values[l]) + ", expected 0")
+            # task T17: at the identity every step's gradient is zero, so every step stays there and every step's
+            # mean squares is 0 (worked by hand: the image against itself)
+            for s in range(20):  # small-loop(one level's steps)
+                require(abs(Float64(history[l * 20 + s])) <= 1e-6, "register of an image onto itself: the history's "
+                        + "mean squares at level " + String(l) + " step " + String(s) + " is "
+                        + String(history[l * 20 + s]) + ", expected 0")
+    _ = len(history)
     _ = len(img)
     _ = len(mov)
     _ = len(init)

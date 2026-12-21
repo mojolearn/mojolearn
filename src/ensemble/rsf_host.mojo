@@ -18,12 +18,14 @@ from std.sys.compile import is_defined
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from ensemble.host.rf_oracle import rf_host_fit, RfHostParams
-from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row
+from ensemble.host.rf_oracle import rf_host_fit, RfHostParams, host_sampled_rows, n_sampled_rows_host
+from ensemble.host.oob import rf_host_oob_rows
+from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row, rsf_leaf_risk
 from survx.rsf_words import (
     FW_N, FW_D, FW_SLOTS, FW_TREES, FW_MAX_DEPTH, FW_MAX_LEAVES, FW_N_BINS, FW_MIN_LEAF, FW_MIN_SPLIT, FW_BOOTSTRAP,
     FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
-    PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, RSF_HOST_LOGRANK,
+    PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, RSF_HOST_LOGRANK, OW_N, OW_D, OW_TREES, OW_SLOTS, OW_NODES, OW_SEED,
+    OF_MAX_SAMPLES,
 )
 
 #: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe).
@@ -156,3 +158,52 @@ def rsf_predict_host(a: List[Int], p: List[Int]) raises:
 
     host_parallelize(task, tasks)
     _ = nodes
+
+
+def rsf_oob_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 6 on the host (task T17). a: x, offsets, colid, quesval, left, curves, pred_out (float64 n),
+    counts_out (int32 n). The host column of `rsf_oob_device` (the random forest's host out-of-bag pass,
+    ensemble/host/oob.mojo `rf_host_oob`): each tree's in-bag marks from the host builder's own draw
+    (`host_sampled_rows` with the fit's seed and row count `n_sampled_rows_host`, bit-identical to the device draw),
+    split over the host workers by tree; each leaf's risk (F7) over chunks of nodes; then `rf_host_oob_rows` over
+    row-major X with one output word per node (rows over the host workers, each row's mean in tree order)."""
+    var n = p[OW_N]
+    var d = p[OW_D]
+    var n_trees = p[OW_TREES]
+    var slots = p[OW_SLOTS]
+    var nodes = p[OW_NODES]
+    var seed = UInt64(p[OW_SEED])
+    var sampled = n_sampled_rows_host(True, Float32(f[OF_MAX_SAMPLES]), n)
+    var masks = List[UInt8](length=max(n_trees * n, 1), fill=UInt8(0))
+    var mp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(masks.unsafe_ptr()))
+    var ttasks = host_predict_task_count_work(n_trees, n_trees * sampled)
+    var tchunk = ceildiv(n_trees, ttasks)
+
+    def mark(u: Int) {imm mp, imm tchunk, imm n_trees, imm n, imm sampled, imm seed}:
+        for tree in range(u * tchunk, min(n_trees, (u + 1) * tchunk)):  # native data loop (this task's trees)
+            try:
+                var draw = host_sampled_rows(seed, tree, True, n, sampled)
+                for i in range(len(draw)):  # native data loop (one tree's draw)
+                    mp[tree * n + Int(draw[i])] = UInt8(1)
+            except:
+                pass  # an unweighted bootstrap draw of `sampled` >= 1 rows does not raise
+
+    host_parallelize(mark, ttasks)
+    var risk = List[Float32](length=max(nodes, 1), fill=Float32(0))
+    var rp = RF32(unsafe_from_address=Int(risk.unsafe_ptr()))
+    var curves = RF32(unsafe_from_address=a[5])
+    var left = RI32(unsafe_from_address=a[4])
+    var w = 2 * slots
+    var ntasks = host_predict_task_count_work(nodes, nodes * slots)
+    var nchunk = ceildiv(max(nodes, 1), ntasks)
+
+    def leaf_risk(u: Int) {imm rp, imm curves, imm left, imm nodes, imm w, imm slots, imm nchunk}:
+        for t in range(u * nchunk, min(nodes, (u + 1) * nchunk)):  # native data loop (this task's nodes: F7)
+            if Int(left[t]) == -1:
+                rp[t] = rsf_leaf_risk(curves + t * w, slots)
+
+    host_parallelize(leaf_risk, ntasks)
+    rf_host_oob_rows(a[1], a[2], a[3], a[4], Int(risk.unsafe_ptr()), n_trees, 1, Int(masks.unsafe_ptr()), a[0], True,
+                     n, d, a[6], a[7])
+    _ = len(masks)
+    _ = len(risk)

@@ -356,8 +356,12 @@ class Cost:
         """One named value (a construct value, a keyword, a case value)."""
         if isinstance(value, bool) or name is None:
             return
-        if isinstance(value, dict) and set(value) == {"array"}:
-            value = value["array"]
+        if isinstance(value, dict) and "array" in value and set(value) <= {"array", "dtype"}:
+            value = value["array"]  # (lane w560-array-params: a shaped value, any rank, its own dtype)
+        # (audit w560a: a plain nested list of rank 3 or more too, the one verify form of a float64 array)
+        while isinstance(value, list) and value and isinstance(value[0], list) and value[0] \
+                and isinstance(value[0][0], list):
+            value = [row for block in value for row in block]  # rank 3 or more: its rows, for the count
         if isinstance(value, dict) and set(value) == {"zeros"} and isinstance(value["zeros"], int):
             # lane fault-arms (2026-12-09): a zero vector built at run time: its size counts, no literal is held
             self.arrays.append((where + " " + name, str(value["zeros"]), value["zeros"]))

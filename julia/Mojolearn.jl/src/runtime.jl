@@ -1021,9 +1021,12 @@ function _pack!(v::_Named, key::String, x)
         # ABI 11 (decision (s)): CALLABLE, passed through with its repr; the core never calls it and refuses it in the
         # parameter's own words, naming the native alternative (no refusal decided here)
         _push!(v, key, _VALUE_CALLABLE; text = replace(repr(x), '\0' => ' '))
-    elseif x isa AbstractMatrix{<:Real}
+    elseif x isa AbstractArray{<:Real} && ndims(x) >= 2 && ndims(x) <= 8
         # an ARRAY (ABI 14, core-admission W-ADM3): DESCRIBED as Julia holds it (MOJOLEARN_VALUE_STRIDED: column-major,
         # any real eltype); the core copies it once into its row-major float64 form. (Deleted: the row-major copy.)
+        # Lane w560-array-params: of ANY rank 2 .. 8 (was a matrix only; a 3-D array fell to a TREE the core refused):
+        # the descriptor states its shape and element type, which reach the parameter (a row that reads them takes
+        # them, any other refuses a rank above 2 in its words)
         _push_described!(v, key, _VALUE.array, x)
     elseif x isa AbstractVector{<:Integer}
         # ABI 10 (decision (c)): a list of whole numbers travels EXACT, as INTEGERS (naive Bayes classes above 2^53, a

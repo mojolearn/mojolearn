@@ -251,7 +251,21 @@ def _prefetch_row(x: FP, off: Int, d: Int):
 comptime SGD_IP_WARM = 14
 comptime SGD_IP_T0 = 15
 comptime SGD_IP_EPOCH_BASE = 16
-comptime SGD_IP_WORDS = 17
+# THE FIT HISTORY (lane w530-t11, store_history): int word 17, 1 when the result words carry the history block
+# (x_linear/sgd_loop_words.mojo `sgd_history_word`); 0 (every other caller, and a request of fewer words) keeps none.
+# Read once per fit; it picks the HIST variant of the epoch loop per problem.
+comptime SGD_IP_HISTORY = 17
+comptime SGD_IP_WORDS = 18
+
+
+@always_inline
+def sgd_history_keep(hist: Int, epoch: Int, mean_obj: Float32):
+    """store_history (lane w530-t11): the problem's history block at `hist` ([count | values]) records `epoch`'s
+    mean objective, the value its stopping test compared. HIST variants only; the device's epoch ends write the same
+    two words (x_linear/sgd_end.mojo)."""
+    var hp = FP(unsafe_from_address=hist)
+    st(hp, 1 + epoch, mean_obj)
+    st(hp, 0, i2f(epoch + 1))
 
 
 @fieldwise_init
@@ -300,7 +314,7 @@ def sgd_start_intercept(start: SgdStart, one_class: Bool) -> Float32:
     return fs(Float32(1), start.intercept) if one_class else start.intercept
 
 
-def sgd_one(
+def sgd_one[HIST: Bool = False](
     x: FP, ys: FP, n: Int, d: Int,
     loss: Int, penalty: Int, alpha: Float32, l1_ratio_in: Float32,
     lr: Int, eta0: Float32, power_t: Float32, eps: Float32,
@@ -308,12 +322,15 @@ def sgd_one(
     do_shuffle: Bool, seed: UInt64, one_class: Bool,
     w: FP, woff: Int, b: FP, boff: Int, q: FP, idx: IP,
     swp: FP, has_sw: Bool, wpos: Float32, wneg: Float32, has_cw: Bool,
-    start: SgdStart,
+    start: SgdStart, hist: Int = 0,
 ) -> Int:
     """One binary/regression problem on targets `ys`. Returns epochs run,
     or -1 on a non-finite weight (their ValueError). `start` (lane
     w520-s1): a warm start (partial_fit, warm_start, coef_init) begins from
-    its words, at its t and epoch base; `sgd_start_cold()` the cold start."""
+    its words, at its t and epoch base; `sgd_start_cold()` the cold start.
+    `HIST` / `hist` (lane w530-t11, store_history): the variant that keeps
+    each epoch's mean objective in the problem's history block at `hist`
+    when the stopping test runs (`sgd_history_keep`)."""
     var l1_ratio = l1_ratio_in
     if penalty == P_L2:
         l1_ratio = Float32(0)
@@ -456,6 +473,9 @@ def sgd_one(
             fill(w, woff, d, Float32(0))
             return -1
         var mean_obj = fd(objective, i2f(n))
+        comptime if HIST:
+            if tol > Float32(-3.0e38):
+                sgd_history_keep(hist, epoch, mean_obj)  # store_history (lane w530-t11)
         if tol > Float32(-3.0e38) and mean_obj > fs(best, tol):
             no_improve += 1
         else:
@@ -1279,17 +1299,17 @@ def mb_penalty(w: FP, woff: Int, d: Int, alpha: Float32, l1r: Float32, penalty: 
     return mb_penalty_t(team_at(0, 1, w, 0, 0, 0), w, woff, d, alpha, l1r, penalty, w)
 
 
-def sgd_mb_one(
+def sgd_mb_one[HIST: Bool = False](
     x: FP, ys: FP, n: Int, d: Int, loss: Int, penalty: Int, alpha: Float32, l1r: Float32,
     lr: Int, eta0: Float32, power_t: Float32, eps: Float32, fit_intercept: Bool, max_iter: Int, tol: Float32,
     nic: Int, do_shuffle: Bool, seed: UInt64, w: FP, woff: Int, b: FP, boff: Int, idx: IP,
     swp: FP, has_sw: Bool, wpos: Float32, wneg: Float32, has_cw: Bool, batch: Int, scratch: FP,
-    begin: SgdStart, one_class: Bool = False, bsum: Bool = False,
+    begin: SgdStart, one_class: Bool = False, bsum: Bool = False, hist: Int = 0,
 ) -> Int:
     """One problem on the host (the CPU binding's form of the device's batches).
     scratch: dl batch | loss batch | partials (d + 2) * subs. `begin`: the
     warm or cold start (THE WARM START above; not named `start`, the batch
-    loop's row cursor below).
+    loop's row cursor below). `HIST` / `hist`: as `sgd_one` (lane w530-t11).
     Returns epochs, -1 on a non-finite weight."""
     # lane sgd-quality (2026-10-17): the penalty's l1_ratio as the device
     # drivers take it (x_linear/device.mojo `_sgd_mb_grid`: 0 for 'l2', 1 for
@@ -1390,6 +1410,8 @@ def sgd_mb_one(
             var mean_obj = fa(fd(objective, i2f(n)), mb_penalty(w, woff, d, alpha, l1r, penalty))
             if one_class:
                 mean_obj = fa(mean_obj, fm(alpha, bias))
+            comptime if HIST:
+                sgd_history_keep(hist, epoch, mean_obj)  # store_history (lane w530-t11)
             if mean_obj > fs(best, tol):
                 no_improve += 1
             else:

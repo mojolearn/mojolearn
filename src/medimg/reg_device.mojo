@@ -242,6 +242,9 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var scale = mi_linear_scale(rank, nf)
     var terms = mi_reg_terms(metric, rank)
     var values = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])
+    # task T17 (return_history=True): every step's metric into the host words at a[5] (levels x iterations), the value
+    # the step already downloads for its gradient; address 0 when not asked (nothing written)
+    var history = a[5]
     var ctx = process_ctx[MI_CTX_SLOT]()
     for level in range(levels):  # driver-loop: over the pyramid levels (at most MI_MAX_LEVELS)
         var shrink = p[GR_SHRINK + level]
@@ -269,7 +272,7 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var sums_b = ctx.enqueue_create_buffer[DType.float32](terms)
         var coefb = ctx.enqueue_create_buffer[DType.float32](RC_LEN)
         var value = Float32(0)
-        for _ in range(iterations):  # driver-loop: over the fixed schedule's steps (number_of_iterations)
+        for it in range(iterations):  # driver-loop: over the fixed schedule's steps (number_of_iterations)
             var am = List[Float32]()
             var bv = List[Float32]()
             var da = List[List[Float32]]()
@@ -292,6 +295,9 @@ def medimg_register_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
             _ = len(coef)  # read by the copy above; drained by the download
             var g = List[Float32]()
             value = mi_metric_grad(sums, metric, rank, g)
+            if history != 0:
+                # task T17: this step's metric (return_history), a host word the step already holds
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=history)[level * iterations + it] = value
             if value == value:
                 mi_param_step(transform, rank, params, g, da, lr, scale)
         values[level] = value
