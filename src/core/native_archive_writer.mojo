@@ -397,13 +397,17 @@ def native_archive_arima_members(var admitted: List[NativeArchiveMember], estima
 def native_archive_umap_members(var admitted: List[NativeArchiveMember], estimator: String,
                                 extras: List[Float64], meta: List[Int],
                                 controls: List[Float64]) -> List[NativeArchiveMember]:
-    """UMAP save (`mojolearn-umap-1`; read by native_archive_umap_plan).
-    `admitted` in name order: embedding, init (the init name, or "array"),
+    """UMAP save (`mojolearn-umap-2`, audit w530-t16a: `-1` and the optional
+    graph members; read by native_archive_umap_plan).
+    `admitted` in name order: embedding, graph <f8 (5, THE GRAPH RECORD, when
+    held), graph_data <f4 / graph_indices <i4 / graph_indptr <i8 (a supplied
+    graph's graph_, when held instead), graph_target <f4 (the record's target,
+    when it has one), init (the init name, or "array"),
     metric (text), numeric_mode (the fit's mode text, as held), training.
     Typed: estimator, format, extras <f8 (config words 11-14), meta <i8
     (config words 0, 1, 2, 7, 10, n_epochs is None, input_copied_), controls
     <f4 (config words 3, 4, 5, 6, 8, 9)."""
-    archive_add_named(admitted, archive_string("format", "mojolearn-umap-1"))
+    archive_add_named(admitted, archive_string("format", "mojolearn-umap-2"))
     archive_add_named(admitted, archive_string("estimator", estimator))
     archive_add_named(admitted, archive_f64_words("extras", extras))
     archive_add_named(admitted, archive_i64_words("meta", meta))

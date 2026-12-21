@@ -199,7 +199,7 @@ def archive_class_format(name: String) -> String:
     if name == "SVR":
         return String("mojolearn-svr-1")
     if name == "UMAP":
-        return String("mojolearn-umap-1")
+        return String("mojolearn-umap-2")  # audit w530-t16a: -1 and the graph members (an older -1 file still loads)
     if name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq":
         return String("mojolearn-gbdt-1")
     if name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor":
