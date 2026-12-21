@@ -5398,6 +5398,10 @@ def _enqueue_classification_leaves[MAX_OUT: Int](
         _enqueue_multi_leaves[MAX_OUT, False](ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids, dataset, k_out,
                                               total_nodes)
         return
+    # (w570a) d_ranges is handed twice (out_moments, unread by classification): one any-origin view for both, not
+    # two mutable borrows of one buffer in one launch ("aliasing values passed mutably to 'args'"; the form of
+    # x_neighbors/fp_dev.mojo op_fp_pairs). The same pointer as before; nothing added to the launch
+    var p_ranges = d_ranges.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[
         leaf_kernel[DEVICE_TPB, MAX_OUT, True, zero_fill=True]
     ](
@@ -5406,13 +5410,13 @@ def _enqueue_classification_leaves[MAX_OUT: Int](
         d_nodes.unsafe_ptr().unsafe_bitcast[
             SparseTreeNode[DType.float32]
         ](),
-        d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](),
+        p_ranges.unsafe_bitcast[InstanceRange](),
         d_row_ids.unsafe_ptr(),
         dataset.d_labels.unsafe_ptr(),
         Int32(k_out),
         Float32(1.0),  # classification: no fixed-point rescale
         LEAF_SAB_NONE,
-        d_ranges.unsafe_ptr().unsafe_bitcast[Int64](),  # out_moments: classification, unread
+        p_ranges.unsafe_bitcast[Int64](),  # out_moments: classification, unread
         grid_dim=(total_nodes, 1, 1),
         block_dim=(DEVICE_TPB, 1, 1),
     )

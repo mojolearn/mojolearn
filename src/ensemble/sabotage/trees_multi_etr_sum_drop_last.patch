@@ -1,7 +1,7 @@
 diff --git a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
 --- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
 +++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
-@@ -2044,7 +2044,7 @@
+@@ -2011,7 +2011,7 @@
          criterion == CRITERION_INVERSE_GAUSSIAN
      )
      var total = Float32(0.0)

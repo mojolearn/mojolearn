@@ -1,6 +1,6 @@
 --- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
 +++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
-@@ -554,8 +554,7 @@ def node_feature_range_kernel[
+@@ -581,8 +581,7 @@ def node_feature_range_kernel[
                  if v > local_max:
                      local_max = v
          i += stride
