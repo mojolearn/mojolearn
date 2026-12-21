@@ -11810,7 +11810,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             # returns before them): a model file whose saved settings the admission refuses again raises the door's
             # own words here, as that state's FIT would, before any nested state is taken (was a segfault in
             # `_expand`, which indexed the empty base plans: parity_a_members_check_suite at f3d45a9a58)
-            raise Error(slot[].refusal)
+            raise Error(slot[].refusal.copy())
         _drop_states(slot)
         if unit:
             _expand(slot, count)
