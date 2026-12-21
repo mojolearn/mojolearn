@@ -33,6 +33,10 @@ called here, never copied).
   MSEL_FN_SCORER_CALL (6)      scorer_call (lane verify-in-core U3): `scorer(estimator, X, y, sample_weight=None)` of
                                the old `_Scorer.__call__` (git 838ad63a2e bindings/msel_scorer_native_door.mojo
                                `msel_scorer_call`): core/msel_scorer_call.mojo `msel_scorer_call_run`.
+  MSEL_FN_CHECK_SCORING (7)    metrics.check_scoring (lane w550-a6; scikit-learn's sklearn/metrics/_scorer.py:947): a
+                               name or a make_scorer specification by get_scorer's body (op 3, the same words), None
+                               the estimator's own score (0) when its class has `score`, else allow_none's None or
+                               scikit-learn's TypeError; several names refused in words naming cross_validate.
 
 THE REQUEST (all words borrowed until return; the generic call keeps the buffers). addresses (MSEL_FN_ADDRESSES),
 ints (MSEL_FN_INTS: Int64 words), floats (MSEL_FN_FLOATS: binary64 words), per operation:
@@ -65,7 +69,10 @@ ints (MSEL_FN_INTS: Int64 words), floats (MSEL_FN_FLOATS: binary64 words), per o
                        (one float64 out), 4 the scoring name's UTF-8 bytes (0: not a name)
                        q: 0 n, 1 X's columns, 5 the scoring handle (0: not a handle), 6 the estimator handle, 7 y's
                        columns (0 or 1: a 1-D y), 8 the name's byte count, 9 y's rank
-THE RESULT WORD: check_cv / get_scorer the state handle; split_descriptor n_folds; 0 otherwise.
+  7 check_scoring      a: 0 the scoring name's UTF-8 bytes (0: not a name; several names joined by chr(31)); q: 0 the
+                       scoring handle (0: not a handle), 1 the name's byte count, 2 the estimator handle (0: None),
+                       3 allow_none, 4 raise_exc
+THE RESULT WORD: check_cv / get_scorer / check_scoring the state handle (0: None); split_descriptor n_folds; 0 otherwise.
 
 CARE: once per call: the door's label encode (parallel), one plan and its fill (the split route's), the gathers and
 digests over the rows split across the host's workers; nothing per element in a serial loop but the folds' flatten
@@ -90,6 +97,7 @@ from core.member_schema_types import (
 from core.member_schema_text import schema_float_repr
 from core.member_host_door import member_host_new_named, member_host_named_refusal
 from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_run import schema_method_find  # lane w550-a6: check_scoring's `score` method test
 from core.member_state_table import member_state_find, member_state_mint
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.host_parallel import host_parallelize
@@ -127,12 +135,13 @@ comptime MSEL_FN_GET_SCORER = 3
 comptime MSEL_FN_SCORER_NAMES = 4
 comptime MSEL_FN_SPLIT_DESCRIPTOR = 5
 comptime MSEL_FN_SCORER_CALL = 6  # lane verify-in-core U3: a scorer called on a fitted estimator
-comptime MSEL_FN_OPERATION_COUNT = 7
+comptime MSEL_FN_CHECK_SCORING = 7  # lane w550-a6: metrics.check_scoring (get_scorer's body, or the estimator's score)
+comptime MSEL_FN_OPERATION_COUNT = 8
 comptime MSEL_FN_ADDRESSES = 13
 comptime MSEL_FN_INTS = 12
 comptime MSEL_FN_FLOATS = 6
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime MSEL_FN_OPERATIONS = "0 default_folds -;1 train_test_split -;2 check_cv -;3 get_scorer -;4 get_scorer_names -;5 split_descriptor -;6 scorer_call -"
+comptime MSEL_FN_OPERATIONS = "0 default_folds -;1 train_test_split -;2 check_cv -;3 get_scorer -;4 get_scorer_names -;5 split_descriptor -;6 scorer_call -;7 check_scoring -"
 #: A cv word at or above this is a state handle ((generation << 32) | (slot + 1), core/member_state_table.mojo:11);
 #: an int cv is below 2**31 (core/schema/functions/model_selection.json refuses a larger one in words).
 comptime MSEL_FN_HANDLE_FLOOR = 4294967296
@@ -616,6 +625,37 @@ def _get_scorer_op(a: _IntP, q: _IntP) raises -> Int:
     return _mint_named(String("make_scorer"), keys, values)
 
 
+def _check_scoring_op(a: _IntP, q: _IntP) raises -> Int:
+    """`check_scoring(estimator, scoring, *, allow_none, raise_exc)` (scikit-learn 1.9.1 sklearn/metrics/_scorer.py:947;
+    module note): a name or a make_scorer specification is get_scorer's (`_get_scorer_op`, the one body); None is the
+    estimator's own score (0, the library's None scorer, as get_scorer answers it) when the estimator's class has a
+    `score` method, None again with allow_none, else scikit-learn's TypeError. Several names (a list, tuple or set:
+    scikit-learn's multimetric scorer) are refused in words naming where they are taken. raise_exc applies only to that
+    multimetric form (read by the schema as a bool). Once per call; computes nothing."""
+    if q[0] == 0 and a[0] != 0:
+        var name = _lent_text(a[0], q[1])
+        if name.find(chr(31)) >= 0:
+            raise Error("TypeError: check_scoring(): several scorers (a list, tuple or set of names) make scikit-learn's "
+                + "multimetric scorer, which this library does not make as an object; give the names to "
+                + "cross_validate(scoring=...) or to a search's scoring=, which score each of them")
+    if q[0] != 0 or a[0] != 0:
+        return _get_scorer_op(a, q)
+    if q[2] != 0:
+        var entry = member_state_find(q[2])
+        if entry[].record.index >= 0:
+            ref e = schema_estimator_ref(entry[].record.index)[]
+            if schema_method_find(e, String("score")) >= 0:
+                return 0  # the estimator's own score (scikit-learn's _PassthroughScorer)
+            if q[3] != 0:
+                return 0
+            raise Error("TypeError: If no scoring is specified, the estimator passed should have a 'score' method. The "
+                + "estimator " + e.name + "() does not.")
+    if q[3] != 0:
+        return 0
+    raise Error("TypeError: If no scoring is specified, the estimator passed should have a 'score' method. The "
+        + "estimator None does not.")
+
+
 def _put_text(dst: Int, capacity: Int, at: Int, text: String) raises -> Int:
     """`text`'s UTF-8 bytes and a NUL at byte `at` of a TEXT output (the ABI's TEXT form); the next byte index."""
     var bytes = text.as_bytes()
@@ -821,6 +861,8 @@ def msel_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _scorer_names_run(a, q)
         elif operation == MSEL_FN_SCORER_CALL:
             _scorer_call_op(a, q)
+        elif operation == MSEL_FN_CHECK_SCORING:
+            word = _check_scoring_op(a, q)
         else:
             word = _split_descriptor_op(a, q)
         _IntP(unsafe_from_address=result)[] = word
