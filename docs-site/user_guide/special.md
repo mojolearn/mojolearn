@@ -52,14 +52,17 @@ loops do.
 cost of an element is bounded for every order: in float64 a few units in the last place for `x > 1`; below 0 the
 Riemann zeta goes through the gamma function and its error grows like `|x log|x||` units. `polygamma(n, x)` is
 `digamma(x)` at `n = 0` and `(-1)^(n+1) n! zeta(n + 1, x)` otherwise, as in SciPy, so a negative or fractional `n`
-gives NaN and `n!` overflows above `n = 170` (34 in float32). `polygamma` takes `n` and `x` only (no `out=`), as SciPy's
-does. `zeta(x, q)` for `q < 0` is defined for a whole-number `x` (NaN otherwise, +inf at `q = 0, -1, ...`).
+gives NaN and `n!` overflows above `n = 170` (34 in float32). `polygamma` takes `n` and `x` only (no `out=`) and
+`zeta` takes `x`, `q` and `out=` (no `where` or `casting`), as SciPy's do: neither is a NumPy ufunc there.
+`zeta(x, q)` for `q < 0` is defined for a whole-number `x` (NaN otherwise, +inf at `q = 0, -1, ...`). `zeta(inf, q)`
+is 0 for every `q > 1`.
 
 The domains and limits are SciPy's: `gammaln` is +inf at its poles, `digamma` is -inf at +0 and NaN at the
 negative integers, `ndtri` is -inf at 0 and +inf at 1, `xlogy(0, 0)` is 0, and so on. NaN gives NaN.
 
 `out=` takes an array of the result's dtype and shape. NumPy's ufunc keywords `where` and `casting` are
-accepted by name and refused unless they hold their defaults (`where=True`, `casting='same_kind'`).
+accepted by name by the ufunc-style functions and refused unless they hold their defaults (`where=True`,
+`casting='same_kind'`).
 
 ## Devices and reproducibility
 
