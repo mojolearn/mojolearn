@@ -2174,6 +2174,11 @@ def leaf_kernel[
     # re-permutation), so the label -- and the weight index inside
     # `IncrementHistogram` -- reads sequentially at the position `j` and
     # the `row_ids` gather goes entirely. Address-only, same values.
+    # (lane w520-s4a) a single-output regression leaf also keeps its fixed-point second moment (below)
+    comptime LEAF_MOMENTS = (not O.BinT.is_classification) and O.labels_are_planes
+    var m_q = Int64(0)
+    var m_z = Int64(0)
+    var m_bad = Int32(0)
     var j = range.begin + tid
     while j < range.begin + range.count:
         var label: Scalar[O.LabelT]
@@ -2188,8 +2193,48 @@ def leaf_kernel[
         objective.IncrementHistogram(
             histogram, Int32(1), Int32(0), label, dataset, stat_idx
         )
+        comptime if LEAF_MOMENTS:
+            # THE LEAF'S SECOND MOMENT (lane w520-s4a, tree_'s impurity): beside the label sum, the same row's
+            # fixed-point label q (the histogram's own `_quantize`, so the sum below IS the bin's label sum) and
+            # q * r, r the unweighted label at the same scale (q * r = w y^2 s^2; q * q for an unweighted fit).
+            # Integers: the sums are the same in any order on every column. r past 2^31 marks the leaf.
+            var lab32 = Float32(label)
+            var wgt = Float32(1.0)
+            comptime if O.BinT.weighted:
+                if dataset.has_sample_weight:
+                    wgt = dataset.sample_weight[unsafe_offset=Int(stat_idx)]
+            var lscale = objective.Scales().label_scale
+            var qn = Int64(_quantize(lab32 * wgt, lscale))
+            var rf = lab32 * lscale
+            if rf > Float32(2147483647.0) or rf < Float32(-2147483647.0):
+                m_bad = Int32(1)
+            else:
+                m_q += qn
+                m_z += qn * Int64(Int32(rf))
         j += Int(block_dim.x)
     barrier()
+    comptime if LEAF_MOMENTS:
+        var red_q = stack_allocation[TPB, Int64, address_space = AddressSpace.SHARED]()
+        var red_z = stack_allocation[TPB, Int64, address_space = AddressSpace.SHARED]()
+        var red_b = stack_allocation[TPB, Int32, address_space = AddressSpace.SHARED]()
+        red_q[tid] = m_q
+        red_z[tid] = m_z
+        red_b[tid] = m_bad
+        barrier()
+        var step = TPB // 2
+        while step > 0:
+            if tid < step:
+                red_q[tid] = red_q[tid] + red_q[tid + step]
+                red_z[tid] = red_z[tid] + red_z[tid + step]
+                red_b[tid] = red_b[tid] | red_b[tid + step]
+            barrier()
+            step //= 2
+        if tid == 0:
+            # the leaf's [q sum, q r sum] in its own device range (this pass's scratch, as `cover` uses it; the host
+            # reads them back in the leaves' drain): `begin` the second moment (Int64.MIN marked), `count` the label
+            # sum in its low 32 bits (above them the weight units a weighted leaf's `cover` keeps)
+            instance_ranges[unsafe_offset=node_id].begin = Int(Int64.MIN) if red_b[0] != Int32(0) else Int(red_z[0])
+            instance_ranges[unsafe_offset=node_id].count = Int(red_q[0] & Int64(0xFFFFFFFF))
 
     # `:239-241`
     if tid == 0:
@@ -2232,7 +2277,12 @@ def leaf_kernel[
                 cover_at += 1
             # the one word, not the two-field struct: with the struct's store Apple's `air-lld` crashes on the library
             # (segmentation fault at the link, 2026-12-16; docs/MODULAR_ASKS.md)
-            instance_ranges[unsafe_offset=node_id].count = Int(cover_units)
+            comptime if LEAF_MOMENTS:
+                # (lane w520-s4a) the units above the label sum's low 32 bits, one word
+                instance_ranges[unsafe_offset=node_id].count = (Int(cover_units) << 32) | (
+                    instance_ranges[unsafe_offset=node_id].count & 0xFFFFFFFF)
+            else:
+                instance_ranges[unsafe_offset=node_id].count = Int(cover_units)
 
 
 # DEVIATION 129a IS CLOSED. Until `objectives.mojo` declared

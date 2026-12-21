@@ -3283,18 +3283,34 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         # the leaf kernel's `cover` form left each leaf's integer weight total in its device range's `count`; the
         # ranges come back in the same drain as the leaves, into the host staging they were uploaded from (the
         # upload is ahead of this copy in the queue). One more copy a tree, no launch and no pass over the rows.
-        comptime if Self.O.BinT.weighted:
+        # (lane w520-s4a) A SINGLE-OUTPUT REGRESSION LEAF's [label sum, second moment] come back in the same copy of
+        # the ranges, in the same drain (kernels/builder_kernels_impl.mojo `leaf_kernel`, LEAF_MOMENTS): no launch,
+        # no pass over the rows, no synchronize of their own
+        comptime moments = (not Self.O.BinT.is_classification) and Self.O.labels_are_planes
+        comptime if Self.O.BinT.weighted or moments:
             log_launch_ctx(ctx, "xfer_leaf_units")
             ctx.enqueue_copy(dst_ptr=self.leaf_h_ranges.unsafe_ptr(), src_buf=dr)
         ctx.synchronize()
-        comptime if Self.O.BinT.weighted:
-            tree.leaf_units = List[Int32](length=n_nodes, fill=Int32(0))
+        comptime if Self.O.BinT.weighted or moments:
             var units_p = self.leaf_h_ranges.unsafe_ptr().unsafe_bitcast[
                 InstanceRange
             ]()
+            comptime if Self.O.BinT.weighted:
+                tree.leaf_units = List[Int32](length=n_nodes, fill=Int32(0))
+            comptime if moments:
+                tree.leaf_moments = List[Int64](length=2 * n_nodes, fill=Int64(0))
+                var sc = self._leaf_objective().Scales()
+                tree.label_scale = sc.label_scale
+                tree.weight_scale = sc.weight_scale
             for i in range(n_nodes):  # driver-loop: over the tree's nodes
                 if tree.sparsetree[i].IsLeaf():
-                    tree.leaf_units[i] = Int32(units_p[i].count)
+                    comptime if moments:
+                        tree.leaf_moments[2 * i] = Int64(Int32(units_p[i].count & 0xFFFFFFFF))
+                        tree.leaf_moments[2 * i + 1] = Int64(units_p[i].begin)
+                        comptime if Self.O.BinT.weighted:
+                            tree.leaf_units[i] = Int32(units_p[i].count >> 32)
+                    else:
+                        tree.leaf_units[i] = Int32(units_p[i].count)
         unsafe_memcpy(
             dest=tree.vector_leaf.unsafe_ptr(),
             src=self.leaf_h_leaves.unsafe_ptr(),
