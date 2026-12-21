@@ -77,12 +77,17 @@ def _host_run[W: Int](r: KalmanRequest) raises:
     var pc = List[Float32](length=max(1, nf * nt * n * n if keep_all else 1), fill=Float32(0.0))
     var sm = List[Float32](length=max(1, nf * nt * n if uc else 1), fill=Float32(0.0))
     var sc = List[Float32](length=max(1, nf * nt * n * n if uc else 1), fill=Float32(0.0))
-    var lt = List[Float32](length=max(1, nf * nt), fill=Float32(0.0))
+    # the filters' log-likelihood terms: the caller's llf_obs words when asked (task T10: the body writes them there,
+    # no copy), else this call's own; the structural fit's are its scratch row (its llf_obs is written apart)
+    var own_terms = uc or op == SS_OP_LOGLIK or r.out_llt == 0  # (loglikelihood sums its terms in place)
+    var lt = List[Float32](length=max(1, nf * nt if own_terms else 1), fill=Float32(0.0))
     var pmp = pm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var pcp = pc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var smp = sm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var scp = sc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ltp = lt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if not own_terms:
+        ltp = ss_ptr(r.out_llt)
     var extra = ss_ptr(r.out_extra)
     var uc_flags = r.uc_flags
     var uc_period = r.uc_period
@@ -90,6 +95,17 @@ def _host_run[W: Int](r: KalmanRequest) raises:
     # the structural fit's one-step-ahead predictions (out_pred 0: not asked, never written)
     var pred = ss_ptr(r.out_pred)
     var keep_pred_uc = 1 if r.out_pred != 0 else 0
+    # the intermediate results (task T10; statespace/request.mojo): each address 0 when not asked, never written
+    var xmask = r.extras_mask()
+    var x_innov = ss_ptr(r.out_innov)
+    var x_scov = ss_ptr(r.out_scov)
+    var x_gain = ss_ptr(r.out_gain)
+    var x_pmean = ss_ptr(r.out_pmean)
+    var x_pcov = ss_ptr(r.out_pcov)
+    var x_llt = ss_ptr(r.out_llt)
+    var keep_llt_uc = 1 if (uc and r.out_llt != 0) else 0
+    var x_sdist = ss_ptr(r.out_sdist)
+    var keep_sdist = 1 if r.out_sdist != 0 else 0
     var forecast = op == SS_OP_UC_FORECAST
     var x = ss_ptr(r.x)
     var f = ss_ptr(r.f)
@@ -138,7 +154,9 @@ def _host_run[W: Int](r: KalmanRequest) raises:
                       imm dof_per, imm x0_per, imm p0_per, imm info0, imm iv0_per, imm im0_per, imm tmodel,
                       imm omodel, imm sqrt_form, imm p_dt, imm p_sx, imm p_sy, imm p_alpha, imm p_beta, imm p_kappa,
                       imm keep, imm keep_pred, imm per_task, imm wsw, imm uc, imm smp, imm scp, imm extra,
-                      imm uc_flags, imm uc_period, imm uc_maxiter, imm pred, imm keep_pred_uc, imm forecast}:
+                      imm uc_flags, imm uc_period, imm uc_maxiter, imm pred, imm keep_pred_uc, imm forecast,
+                      imm xmask, imm x_innov, imm x_scov, imm x_gain, imm x_pmean, imm x_pcov, imm x_llt,
+                      imm keep_llt_uc, imm x_sdist, imm keep_sdist}:
         var ws = List[Float32](length=wsw, fill=Float32(0.0))
         var wp = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var hi = min(nf, (c + 1) * per_task)
@@ -149,18 +167,19 @@ def _host_run[W: Int](r: KalmanRequest) raises:
                                    dof_per, x0, x0_per, p0, p0_per, info0, iv0, iv0_per, im0, im0_per, mean, cov, wp)
             elif uc:
                 s = uc_fit_one[W](b, nt, n, W, uc_flags, uc_period, uc_maxiter, x, iv0, info0, smp, scp, pmp, pcp,
-                                  ltp, mean, cov, extra, pred, keep_pred_uc, wp)
+                                  ltp, mean, cov, extra, pred, keep_pred_uc, wp, xmask, x_innov, x_scov, x_gain,
+                                  x_pmean, x_pcov, x_llt, keep_llt_uc, x_sdist, keep_sdist)
             elif forecast:
                 # the structural forecasts: x the series' last filtered states (nf x n), nt the steps ahead
                 s = uc_forecast_one[W](b, nt, n, W, uc_flags, uc_period, x, mean, wp)
             elif kind == SS_KIND_LINEAR:
                 s = kf_filter_one[W](b, nt, n, m, W, x, f, f_per, h, h_per, q, q_per, rr, r_per, bo, bo_per, dof,
                                      dof_per, x0, x0_per, p0, p0_per, mean, keep, cov, keep, pmp, pcp, keep_pred,
-                                     ltp, wp)
+                                     ltp, wp, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, 1)
             else:
                 s = nl_filter_one[W](b, nt, n, m, W, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha,
                                      p_beta, p_kappa, x, q, q_per, rr, r_per, x0, x0_per, p0, p0_per, mean, keep,
-                                     cov, keep, ltp, wp)
+                                     cov, keep, ltp, wp, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov)
             if s == Int32(0) and smooth:  # the door admits the smoother for the linear model only
                 s = kf_smooth_one[W](b, nt, n, W, f, f_per, q, q_per, mean, cov, pmp, pcp, wp)
             st[b] = s
