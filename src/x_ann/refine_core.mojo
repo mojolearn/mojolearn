@@ -11,6 +11,7 @@ insertion under (distance, id), so equal distances resolve by id whatever
 order the candidates arrive in (DEVIATION 5850)."""
 
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from x_ann.ivf_pq_core import F32P, I32P, pq_inf, pq_insert
 
 
@@ -41,8 +42,8 @@ def refine_cell(
             continue
         var acc = Float32(0.0)
         for c in range(d):
-            var diff = ftz(ftz(queries.unsafe_load(qi * d + c)) - ftz(x.unsafe_load(v * d + c)))
-            acc = ftz(identical_mul_add(diff, diff, acc))
+            acc = l2_unexp_core(  # the one distance body (audit w530-t3a)
+                acc, ftz(queries.unsafe_load(qi * d + c)), ftz(x.unsafe_load(v * d + c)))
         pq_insert(k, base, acc, Int32(v), out_d, out_i)
     if root:
         for s in range(k):

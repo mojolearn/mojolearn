@@ -35,6 +35,7 @@ from checks.numerics import (
     GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_log, identical_mul,
     identical_mul_add, ftz_nonneg,
 )
+from neighbors.impl.distance.detail.distance_cells import l2_sq_fold, l2_unexp_core  # the one distance body (audit w530-t3a)
 
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
@@ -83,8 +84,8 @@ def ts_sqdist2(a: F32P, i: Int, b: F32P, j: Int, d: Int) -> Float32:
     `ts_sqdist` and of the IVF graph's host column (lane sc-ann-1)."""
     var acc = Float32(0.0)
     for c in range(d):
-        var diff = ftz(ftz(a.unsafe_load(i * d + c)) - ftz(b.unsafe_load(j * d + c)))
-        acc = ftz(identical_mul_add(diff, diff, acc))
+        acc = l2_unexp_core(  # the one distance body (distance_cells.mojo; audit w530-t3a)
+            acc, ftz(a.unsafe_load(i * d + c)), ftz(b.unsafe_load(j * d + c)))
     return acc
 
 
@@ -344,10 +345,9 @@ def tsne_symmetrize(
 @always_inline
 def ts_q(y: F32P, i: Int, j: Int) -> Float32:
     """The Student-t kernel 1 / (1 + ||y_i - y_j||^2), two components."""
-    var d0 = ftz(ftz(y.unsafe_load(2 * i)) - ftz(y.unsafe_load(2 * j)))
-    var d1 = ftz(ftz(y.unsafe_load(2 * i + 1)) - ftz(y.unsafe_load(2 * j + 1)))
-    var acc = ftz(identical_mul_add(d0, d0, Float32(0.0)))
-    acc = ftz(identical_mul_add(d1, d1, acc))
+    # the one distance body (distance_cells.mojo; audit w530-t3a), the two components ascending
+    var acc = l2_unexp_core(Float32(0.0), ftz(y.unsafe_load(2 * i)), ftz(y.unsafe_load(2 * j)))
+    acc = l2_unexp_core(acc, ftz(y.unsafe_load(2 * i + 1)), ftz(y.unsafe_load(2 * j + 1)))
     return ftz(identical_div(Float32(1.0), ftz(Float32(1.0) + acc)))
 
 
@@ -378,8 +378,8 @@ def ts_repulse_terms(y0: Float32, y1: Float32, yj0: Float32, yj1: Float32) -> SI
     var d1 = ftz(y1 - yj1)
     # lane ann-apple2: the squares, their sum, q and q^2 are +0, positive or
     # NaN, so their flushes take `ftz_nonneg`; q is `ts_recip_den`
-    var acc = ftz_nonneg(identical_mul_add(d0, d0, Float32(0.0)))
-    acc = ftz_nonneg(identical_mul_add(d1, d1, acc))
+    var acc = l2_sq_fold[NONNEG=True](Float32(0.0), d0)  # the one distance body, d0 / d1 kept for the terms
+    acc = l2_sq_fold[NONNEG=True](acc, d1)
     var q = ts_recip_den(Float32(1.0) + acc)
     var qq = ftz_nonneg(identical_mul(q, q))
     return SIMD[DType.float32, 4](q, ftz(identical_mul(qq, d0)), ftz(identical_mul(qq, d1)), Float32(0.0))

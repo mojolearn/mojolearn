@@ -139,16 +139,23 @@ def pd_inf() -> Float32:
 
 
 @always_inline
-def l2_unexp_core[NONNEG: Bool = False](acc: Float32, x: Float32, y: Float32) -> Float32:
-    """`t = ftz(x - y); acc = ftz(fma(t, t, acc))`: the squared euclidean chain's step (IDENTITY_PATHS row 9's one
-    rounding). NONNEG (a compile-time choice of the caller, audit w530-t3a): the result's flush spelled
-    `ftz_nonneg` (one unsigned compare; the same word as `ftz` for a sum of squares from +0, which this is), the
-    spelling the ANN kernels were measured with (lane ann-apple2); every other caller takes the default."""
-    var t = ftz(x - y)
+def l2_sq_fold[NONNEG: Bool = False](acc: Float32, t: Float32) -> Float32:
+    """`acc = ftz(fma(t, t, acc))`: the squared euclidean chain's fold of one difference `t = ftz(x - y)` the caller
+    already formed (a kernel that also uses the difference, t-SNE's repulsion, calls this; every other caller calls
+    `l2_unexp_core`, which forms it). NONNEG (a compile-time choice of the caller, audit w530-t3a): the result's flush
+    spelled `ftz_nonneg` (one unsigned compare; the same word as `ftz` for a sum of squares from +0, which this is),
+    the spelling the ANN kernels were measured with (lane ann-apple2); every other caller takes the default."""
     comptime if NONNEG:
         return ftz_nonneg(identical_mul_add(t, t, acc))
     else:
         return ftz(identical_mul_add(t, t, acc))
+
+
+@always_inline
+def l2_unexp_core[NONNEG: Bool = False](acc: Float32, x: Float32, y: Float32) -> Float32:
+    """`t = ftz(x - y); acc = ftz(fma(t, t, acc))`: the squared euclidean chain's step (IDENTITY_PATHS row 9's one
+    rounding), the difference then `l2_sq_fold`."""
+    return l2_sq_fold[NONNEG](acc, ftz(x - y))
 
 
 @always_inline
