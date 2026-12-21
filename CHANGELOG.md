@@ -27,6 +27,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `loss_and_grads` returns it (`loss, g = model.loss_and_grads(X, y); opt.step(g)`); per-tensor gradients are
   refused. Iterating `parameters()` yields read-only copies taken at the call; a copy given to an optimizer as an
   array raises instead of being stepped.
+- **On a GPU, an optimizer given `model.parameters()` steps the model where its parameters live.** The step runs in
+  the model's own library on its training-session device buffers, with the optimizer's state (momentum, Adam's
+  moments, the step count) kept there between steps: a step from a device gradient moves nothing between the host and
+  the GPU and allocates nothing (the same kernels, and the same launches, as the model's own `train_step` optimizer
+  step). A device gradient is a CUDA or ROCm array on the library's GPU given to `step` (a PyTorch tensor through
+  DLPack), or the gradient `grads_to_device` put there for `step_device()`; a host gradient is copied to the GPU
+  once per step. Before, every bound step on a GPU copied the whole model to the GPU and back. A gradient on another
+  device than the model's is refused in words. All ten optimizers and `GradScaler` (unscale, then step) take this
+  form; several optimizers over one model and one optimizer over several models too. `params_to_device` /
+  `params_to_host` of a bound optimizer now open and settle the model's session (it keeps no copy of the
+  parameters); its `param_device` is refused in words (read the model's own `parameters()` instead). The CPU library
+  runs the same body on the model's own arrays, so both give the same bits: bits change for a bound SGD, Adam or
+  AdamW (the compiled fit's update and clip, no longer the array optimizers' per-tensor profile) and for nothing else.
+- **Every language: `module=model` takes one model** where it took a list, and **`groups=`** (SGD, Adam, AdamW)
+  takes parameter groups over the models as `ParamGroup` specifications (`params` the group's count of tensors,
+  model after model, and its own options), the form of PyTorch's `param_groups` for the languages without
+  dictionaries.
 - **`parameters(recurse=True)` and `named_parameters(prefix='', recurse=True, remove_duplicate=True)`** take
   PyTorch's arguments.
 - **`Sequential.compile(ignore_index=-100)`** shows PyTorch's default (it was `None`, which already meant -100).
