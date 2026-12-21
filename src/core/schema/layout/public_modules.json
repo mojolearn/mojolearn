@@ -469,6 +469,18 @@
     "MultiOutputRegressor": [
       "multioutput"
     ],
+    "MultiTaskElasticNet": [
+      "linear_model"
+    ],
+    "MultiTaskElasticNetCV": [
+      "linear_model"
+    ],
+    "MultiTaskLasso": [
+      "linear_model"
+    ],
+    "MultiTaskLassoCV": [
+      "linear_model"
+    ],
     "MultinomialNB": [
       "naive_bayes"
     ],
@@ -520,6 +532,12 @@
     ],
     "OrdinaryKriging3D": [
       "geostat"
+    ],
+    "OrthogonalMatchingPursuit": [
+      "linear_model"
+    ],
+    "OrthogonalMatchingPursuitCV": [
+      "linear_model"
     ],
     "PCA": [
       "decomposition"
@@ -580,6 +598,9 @@
     ],
     "QuantileTransformer": [
       "preprocessing"
+    ],
+    "RANSACRegressor": [
+      "linear_model"
     ],
     "RBF": [
       "gaussian_process.kernels"
@@ -752,6 +773,9 @@
     ],
     "TensorInfo": [
       "models.safetensors"
+    ],
+    "TheilSenRegressor": [
+      "linear_model"
     ],
     "TimeSeriesSplit": [
       "model_selection"
