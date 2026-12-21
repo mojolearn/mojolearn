@@ -1023,6 +1023,21 @@ struct Tape(Movable):
         if self._recorded_live and i < len(self._grad_node):
             self._grad_node[i] = -1
 
+    def zero_gradient[E: Exec](mut self, mut ex: E, x: Tensor) raises:
+        """Set a differentiable leaf's gradient to zeros (torch's zero_grad(set_to_none=False), lane w601):
+        `gradient` reads the zeros and a backward that accumulates adds to them. One fill launch."""
+        var i = self._check(x)
+        if self._nodes[i].op != LEAF:
+            raise Error("zero_gradient takes a leaf tensor")
+        if self._nodes[i].inferred or not self._nodes[i].requires_grad:
+            return
+        self._nodes[i].grad = self._nodes[i].own_grad
+        _fill(ex, self._nodes[i].own_grad, self._nodes[i].rows * self._nodes[i].cols)
+        self._nodes[i].grad_ready = True
+        self._nodes[i].grad_preact = False
+        if self._recorded_live and i < len(self._grad_node):
+            self._grad_node[i] = -1
+
     def preactivation_gradient(self, x: Tensor) raises -> FP:
         """Return the gradient with respect to a linear output's pre-activation.
 

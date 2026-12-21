@@ -1280,15 +1280,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.ex.download(dst, g, count)
         self._code_check()  # the deferred code check: after this wait, nothing when no class loss is listed
 
-    def zero_grad(mut self) raises:
-        """Forget the gradient of every trainable tensor (no launch): the
-        next backward with accumulate=True starts each from zero."""
+    def zero_grad(mut self, set_to_none: Bool = True) raises:
+        """Clear the gradient of every trainable tensor, as torch's zero_grad: with `set_to_none` (torch's
+        default) forget it (no launch; reading it raises until the next backward, which starts each from
+        zero), else set it to zeros (one fill a tensor; reading gives zeros, the next backward adds to them)."""
         if not self.tape.is_recording():
             raise Error("ops: zero_grad needs a recording session (Session(record=True))")
         for slot in range(len(self.live)):  # driver-loop: over session handles
             if self.live[slot] and self.wants_grad[slot]:
                 var leaf = self.tensors[slot]
-                self.tape.clear_gradient(leaf)
+                if set_to_none:
+                    self.tape.clear_gradient(leaf)
+                else:
+                    self.tape.zero_gradient(self.ex, leaf)
 
     # ------------------------------------------------------------ higher order
     # Lane ag-ho-session (plan AUTOGRAD_HIGHER_ORDER (git history) section 5, H3):

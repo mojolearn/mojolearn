@@ -863,7 +863,8 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         s[].free(session_h(a, 0))
         return
     if query == _SOP_ZERO_GRAD:
-        s[].zero_grad()
+        # lane w601 (N3): (set_to_none=True), torch's zero_grad
+        s[].zero_grad(a.nil(0) or a.truthy(0))
         return
     if query == _SOP_TENSOR or query == _SOP_IDS or query == _SOP_STATE:
         # ops door:894: the upload (Session.tensor / ids / state); the array is the block's first
@@ -899,13 +900,18 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         sink.value = Float64(s[].scalar(session_h(a, 0)))
         return
     if query == _SOP_BACKWARD:
-        # ops door:977: (loss, accumulate, create_graph)
-        if a.truthy(2):
-            if a.truthy(1):
+        # lane w601 (PyTorch alignment N3): (loss, create_graph=False, *, accumulate=None). The gradients ADD to
+        # the stored ones by default, as torch's .grad (zero_grad or reset clears them; a leaf with no stored
+        # gradient takes its first contribution in place, so single-backward code keeps its bits);
+        # accumulate=False replaces them. create_graph=True records the gradients, replacing the stored ones
+        # (the session's form of torch.autograd.grad); accumulate=True with it is refused. One read of two words
+        # per call (no loop)
+        if a.truthy(1):
+            if not a.nil(2) and a.truthy(2):
                 raise Error("ValueError: accumulate=True cannot be combined with create_graph=True")
             s[].backward_graph(a.integer(0, "loss", 1))
         else:
-            s[].backward(a.integer(0, "loss", 1), a.truthy(1))
+            s[].backward(a.integer(0, "loss", 1), a.nil(2) or a.truthy(2))
         return
     if query == _SOP_GRAD_TENSOR:
         sink.put_int(0, "result", s[].grad_handle(session_h(a, 0)))
