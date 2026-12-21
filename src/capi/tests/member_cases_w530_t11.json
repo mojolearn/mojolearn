@@ -1,0 +1,50 @@
+{
+ "source": "lane w530-t11 (2026-12-20, w522-expose-result.md task T11): store_history and the convergence attributes, each judged on a fit small enough that every per-iteration value is worked by hand from the algorithm's definition (never this library's output); replayed by the C member runner on every column, so the same values are required of the CPU and every GPU",
+ "cases": [
+  {"name": "qnregressor_history_orthogonal",
+   "fixture": "worked by hand: QNRegressor(fit_intercept=False, store_history=True) (squared loss 0.5 (z - y)^2 averaged over the rows, no penalty) on the orthogonal X = [[1, 0], [0, 1], [1, 0], [0, 1]], y = [2, 4, 2, 4]. At w = 0 the gradient is g0 = [-1, -2]; L-BFGS's first step is 1 / ||g0|| = 1 / sqrt(5) = 0.4472136 along -g0 and Armijo accepts its first trial: w1 = t [1, 2], objective 5 (t - 2)^2 / 4 = 3.0139320, gradient g1 = [(t - 2) / 2, t - 2], whose norm for the squared loss is half its squared length, 1.5069660. The second iteration's curvature pair (s = w1, y = g1 - g0 = s / 2) gives gamma 2, the exact Newton step: w2 = [2, 4], objective 0 and gradient 0 at step 1 after one trial, so the solver stops after two iterations. 1e-5: a few float32 roundings at 3",
+   "estimator": "QNRegressor", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "store_history", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 4.0, 2.0, 4.0]}]},
+     {"attribute": "history_", "expect": [{"shape": [2, 4]}, {"values": [3.013932, 1.506966, 0.4472136, 1.0, 0.0, 0.0, 1.0, 1.0], "tolerance": 1e-5, "dtype": "F64"}]},
+     {"attribute": "coef_", "expect": [{"values": [2.0, 4.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "qnregressor_history_absent_by_default",
+   "fixture": "worked by hand: the same fit without store_history keeps nothing: the raw read of history_ is the empty block, 0 rows x 1 (the presented form, none_when_empty, is None); the default costs the fit nothing",
+   "estimator": "QNRegressor", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 4.0, 2.0, 4.0]}]},
+     {"attribute": "history_", "expect": [{"shape": [0, 1]}]}
+   ]},
+  {"name": "kmeans_history_one_restart",
+   "fixture": "worked by hand: KMeans(n_clusters=2, init=[[0], [10]], store_history=True) on [[0], [1], [10], [11]] (an explicit init collapses n_init to one restart). Lloyd iteration 1 assigns {0, 1} and {10, 11} and moves the centres to 0.5 and 10.5 (shift 0.5, above tol 1e-4 scaled by the mean variance 25.25); iteration 2 moves nothing (shift 0) and stops, so the restart ran 2 iterations; its final inertia is 4 x 0.25 = 1 (every expanded distance exact in float32). One row [1, 2]",
+   "estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "array", "cols": 1, "value": [[0.0], [10.0]]}, {"param": "store_history", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}]},
+     {"attribute": "history_", "expect": [{"shape": [1, 2]}, {"values": [1.0, 2.0], "tolerance": 0, "dtype": "F64"}]},
+     {"attribute": "inertia_", "expect": [{"values": [1.0], "tolerance": 0}]}
+   ]},
+  {"name": "sgdregressor_history_constant_rate",
+   "fixture": "worked by hand: SGDRegressor(penalty=None, learning_rate='constant', eta0=0.25, shuffle=False, batch_size=0, store_history=True) on the one row X = [[1]], y = [1] (tol 1e-3, n_iter_no_change 5). Each epoch's loss is taken before its one update: residual r_1 = 1, and the step eta0 (y - p) on the weight and on the intercept halves the residual, so epoch k's mean objective is 0.5 r_k^2 = 0.5 x 0.25^(k - 1). From epoch 7 (1.2207e-4) on, each is above the best so far minus tol, so the fifth such epoch, epoch 11, stops the fit: 11 rows, every value a power of two (exact in float32)",
+   "estimator": "SGDRegressor", "construct": [{"param": "penalty", "kind": "None"}, {"param": "learning_rate", "kind": "str", "value": "constant"}, {"param": "eta0", "kind": "float", "value": 0.25}, {"param": "shuffle", "kind": "bool", "value": false}, {"param": "batch_size", "kind": "int", "value": 0}, {"param": "store_history", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 0, "data": [1.0]}]},
+     {"attribute": "history_", "expect": [{"shape": [11, 1]}, {"values": [0.5, 0.125, 0.03125, 0.0078125, 0.001953125, 0.00048828125, 0.0001220703125, 3.0517578125e-05, 7.62939453125e-06, 1.9073486328125e-06, 4.76837158203125e-07], "tolerance": 0, "dtype": "F64"}]},
+     {"attribute": "n_iter_", "expect": [{"values": [11], "tolerance": 0}]}
+   ]},
+  {"name": "svc_fit_status_cap_reached",
+   "fixture": "worked by hand: SVC(max_iter=1) on [[0], [1], [3], [4]] with classes 0, 0, 1, 1: the solver's one allowed iteration is its cap, so the solve stopped at max_iter and fit_status_ is 1 (scikit-learn's 'Solver terminated early'); with the default max_iter=-1 there is no cap and it is 0",
+   "estimator": "SVC", "construct": [{"param": "max_iter", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 3.0, 4.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 1.0, 1.0]}]},
+     {"attribute": "fit_status_", "expect": [{"values": [1], "tolerance": 0}]}
+   ]},
+  {"name": "svc_fit_status_no_cap",
+   "fixture": "worked by hand: the same fit with the default max_iter=-1 (no cap): fit_status_ 0",
+   "estimator": "SVC", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 3.0, 4.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 1.0, 1.0]}]},
+     {"attribute": "fit_status_", "expect": [{"values": [0], "tolerance": 0}]}
+   ]}
+ ]
+}
