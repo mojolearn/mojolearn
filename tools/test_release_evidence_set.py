@@ -21,7 +21,7 @@ import verdict_table as E  # noqa: E402  (THE RELEASE RECORD)
 import core_verify_admit as A  # noqa: E402
 
 COMMIT = "a" * 40
-COLUMNS = ("cpu", "metal", "cuda", "hip")   # one column per vendor (tools/ops/release_targets.py VERIFY)
+COLUMNS = tuple(CC.COLUMNS)   # the CPU columns (x86-64, Apple Arm: lane w525) and one per vendor (release_targets)
 LANES = ("estimator:KMeans", "estimator:PCA", "function:wilcoxon")
 
 
@@ -42,8 +42,8 @@ def evidence(version, column, outcome="MATCHED", exit_code=0, lanes=LANES, quick
                   reference="" if outcome == "OWED" else digest(lane), ns=1000 + i)
              for i, lane in enumerate(lanes)]
     return {"format": CC.EVIDENCE_FORMAT,
-            "provenance": dict(version=version, numeric_mode="identical", device_code=1 if column == "cpu" else 3,
-                               vendor=CC.COLUMNS[column][3], schema_hash=815358638501866117),
+            "provenance": dict(version=version, numeric_mode="identical",
+                               device_code=1 if CC.RT.is_cpu_column(column) else 3, vendor=CC.COLUMNS[column][3], schema_hash=815358638501866117),
             "selection": dict(quick=quick), "cells": cells, "counts": {outcome.lower(): len(cells)},
             "verdict": "VERIFIED" if exit_code == 0 else "NO REFERENCE" if exit_code == 5 else "MISMATCH",
             "exit": exit_code}
