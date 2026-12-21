@@ -52,11 +52,15 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.d64_words import D64
-from core.special_values import sp_arity, sp_value_f32, sp_value_d64, SP_FIRST, SP_END, SP_ARITY_MAX
+from core.special_values import (
+    sp_arity, sp_value_f32, sp_value_d64, SP_FIRST, SP_END, SP_ARITY_MAX, SP_ZETA, SP_ZETA_RIEMANN,
+)
 
 comptime SPECIAL_FN_ABI = "mojolearn.special.functions.v1"
-comptime SPECIAL_FN_OPERATIONS = "1 erf; 2 erfc; 3 ndtr; 4 ndtri; 5 gammaln; 6 digamma; 7 expit; 8 logit; 9 log_expit; 10 log1p; 11 expm1; 12 xlogy; 13 xlog1py; 14 entr; 15 rel_entr; 16 softplus; 17 i0"
-#: the operation codes are 1 .. 17: the count the route row's entry word admits is the highest code plus one
+comptime SPECIAL_FN_OPERATIONS = "1 erf; 2 erfc; 3 ndtr; 4 ndtri; 5 gammaln; 6 digamma; 7 expit; 8 logit; 9 log_expit; 10 log1p; 11 expm1; 12 xlogy; 13 xlog1py; 14 entr; 15 rel_entr; 16 softplus; 17 i0; 18 zeta; 19 polygamma; 20 riemann_zeta"
+#: the operation codes are 1 .. 20: the count the route row's entry word admits is the highest code plus one. Code 20
+#: (the Riemann zeta) has no row of its own: the row `special.zeta` names 18, and a call whose q is not lent is turned
+#: into 20 once, at admission (`special_fn_entry_v1`; lane w530-t19)
 comptime SPECIAL_FN_OPERATION_COUNT = SP_END
 comptime SPECIAL_FN_ADDRESSES = SP_ARITY_MAX + 1
 #: 10 words per argument: 10 * (SP_ARITY_MAX + 1), written out because the schema generator reads the literal
@@ -171,7 +175,7 @@ def _op_name(op: Int) -> String:
     """The public name of operation `op` (refusals only)."""
     var names: List[String] = [
         "", "erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "expit", "logit", "log_expit", "log1p", "expm1",
-        "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0",
+        "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0", "zeta", "polygamma", "zeta",
     ]
     if op < 0 or op >= len(names):
         return "special function " + String(op)
@@ -421,7 +425,11 @@ def special_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
             raise Error("RuntimeError: special functions entry: the request layout differs")
         if operation < SP_FIRST or operation >= SP_END:
             raise Error("RuntimeError: mojolearn.special: unknown operation " + String(operation))
-        var handle = _call[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp))
+        # SciPy's zeta(x, q=None): q absent is the Riemann zeta, its own one-argument operation (chosen once per call)
+        var op = operation
+        if op == SP_ZETA and FnIntPtr(unsafe_from_address=aa)[1] == 0:
+            op = SP_ZETA_RIEMANN
+        var handle = _call[DEVICE](op, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp))
         FnIntPtr(unsafe_from_address=result)[] = handle
         return 0
     except problem:
