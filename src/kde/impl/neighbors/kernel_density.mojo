@@ -83,25 +83,22 @@ to float32 once (`log_kernel_norm_fast`). `lgamma` is NOT `std.math.lgamma`:
 that is an external call into the platform libm, and a shipped binding may
 import no platform math (packaging/portable_math/wheel.py refused the 0.8.19
 macOS FAST `_mojolearn_estimators.so` for exactly this import, 2026-09-25).
-Every `lgamma` argument here is an integer or a half-integer, so FAST takes
-the same Gamma recurrence as IDENTICAL below, in float64
-(`_lgamma_half_fast`): no libm, float64 precision.
+Every `lgamma` argument here is an integer or a half-integer; FAST takes the
+product's one float64 log-gamma (core/special_d64.mojo `sd_gammaln`,
+`_lgamma_half_fast`): no libm, float64 precision.
 HERE, IDENTICAL: a host libm's `log` and `lgamma` are not one arithmetic
-across hosts (IDENTITY_PATHS row 18's class: cross-vendor is cross-HOST),
-and `checks/numerics.mojo` has no portable float64 log or lgamma. So
-under IDENTICAL the constant is built from `identical_log` over float32:
-`lgamma` at integers and half-integers is the ascending sum of logs of the
-Gamma recurrence (`Gamma(k) = (k-1)!`, `Gamma(k+1/2) = sqrt(pi) prod
-(i-1/2)`), and every `a*b+c` is `identical_mul_add`. Its precision is
-float32-class and degrades with `d` (about `d/2` roundings of a sum that
-grows like `d log d`); MEASURED by `check_kde_log_norm_closed_form`, which
-prints |IDENTICAL - float64 closed form| per kernel and `d` and asserts a
+across hosts (IDENTITY_PATHS row 18's class: cross-vendor is cross-HOST).
+So under IDENTICAL the constant is built from `identical_log` over float32,
+every `a*b+c` an `identical_mul_add`, and `lgamma` is the product's one
+float64 log-gamma (`sd_gammaln`: binary64 words, the same bits on every
+host), rounded once to float32 (`_lgamma_half_identical`; lane w530-t1,
+2026-12-20: it was the float32 sum of logs of the Gamma recurrence, about
+`d/2` roundings; the HAND-OFF that asked for a portable float64 log-gamma
+is done). MEASURED by `check_kde_log_norm_closed_form`, which prints
+|IDENTICAL - float64 closed form| per kernel and `d` and asserts a
 tolerance. What is purchased is that the constant is the same bits on
-every host. HAND-OFF: a `portable_log64`/`portable_lgamma64` in
-`numerics.mojo` would let IDENTICAL keep float64 precision here; that file
-is not this lane's.
+every host.
 """
-
 from std.math import log, pi, sqrt
 from std.memory import bitcast
 from core.d64_words import D64_HALF, dv, dmul, dfrom_int
