@@ -37,7 +37,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   same computation the Session's `logsumexp` / `softmax` / `log_softmax`, the mixtures, kernel density, the
   classifiers' probabilities, attention and the CTC loss use: one sum order for every vendor, so their bits change
   together (the exponential sums of softmax rows, the Gaussian mixture E-step and the CTC normaliser now use the same
-  32-slot order on every device).
+  32-slot order on every device). Edge cases follow SciPy: a weighted sum whose result is infinite is NaN where a
+  zero weight meets an infinite or NaN element (SciPy falls back to the plain sum there), the sign is NaN for a NaN
+  sum, and softmax / log_softmax refuse an empty reduction as numpy does.
 
 ## 0.9.1
 
