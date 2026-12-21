@@ -220,6 +220,7 @@ def test_sequential_parameters_live() raises:
     _matched("identity.sequential-parameters-live.two-optimizers")
     _matched("identity.sequential-parameters-live.grad-scaler")
     _matched("identity.sequential-parameters-live.resident")
+    _matched("identity.sequential-parameters-live.two-models")
     _matched("identity.sequential-compile-class-weight.ignore")
 
 
