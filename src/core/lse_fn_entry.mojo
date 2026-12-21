@@ -1,0 +1,305 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE TYPED ENTRY OF `special.logsumexp`, `special.softmax` AND `special.log_softmax` (lane w530-t5, 2026-12-20):
+the table "mojolearn.special.lse.v1", one Python-free `NativeDescriptorCall` per column (`special_lse_fn_v1[DEVICE]`:
+DEVICE False the host column, True this library's GPU; core/function_rows_special_lse.mojo names the instance of the
+column). core/schema/functions/special_lse.json describes the three public functions over the operations below.
+
+WHY A PUBLIC FUNCTION (AGENTS.md "What we compute and is useful, we expose"; "No duplicates"). The library computes
+log-sum-exp and softmax for its own algorithms (the Session's tensors, the mixtures, KDE, the classifiers' log
+probabilities, attention, CTC); core/lse_line.mojo is that one body, and these functions call it, so SciPy's
+`logsumexp(a, axis, b, keepdims, return_sign)`, `softmax(x, axis)` and `log_softmax(x, axis)` give the same words on
+the CPU and on every GPU vendor, which SciPy and the GPU array libraries do not (their sums and exponentials differ by
+vendor). The Session's `logsumexp` / `softmax` / `log_softmax` take a tensor inside a session (a different input form,
+with a gradient); these take plain arrays. Both call the one body.
+
+THE OPERATIONS: 0 logsumexp, 1 softmax, 2 log_softmax (core/lse_fn_run.mojo LSE_OP_*).
+THE REQUEST (descriptor; every word borrowed for the call):
+  addresses (LSE_FN_ADDRESSES): 0 a / x (float32 words, C order: the call casts any numeric array once), 1 b (float32
+    words; 0 when None), 2 axis's sequence (float64 elements; 0 unless axis is a sequence)
+  ints (LSE_FN_INTS): 0 a's rank, 1 .. 8 its extents (the schema's rank_pack / extents_pack), 9 b's rank, 10 .. 17 its
+    extents, 18 axis's form (0 None, 1 a sequence, 2 one int: the union forms' word), 19 axis's int, 20 the sequence's
+    element count, 21 keepdims, 22 return_sign
+  floats (LSE_FN_FLOATS): none read
+THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult): logsumexp "res" (and "sgn" with
+return_sign), float32, the reduced shape (keepdims: the reduced axes kept with length 1; a scalar result has rank 0);
+softmax / log_softmax "s", float32, x's shape.
+
+SciPy's semantics, kept: `a` of rank 0 is taken as (1,) (SciPy's `atleast_nd`); `axis` None reduces every axis, an int
+or a tuple of ints the axes named (negative from the end; an axis out of range or named twice is refused in numpy's
+words); `b` broadcasts with `a` (numpy's rule) and its zeros remove their elements even when infinite or NaN; an empty
+reduction is -inf (sign 0). The FP32 difference: the computation and the result are float32 (SciPy computes in the
+input's float dtype, float64 for float64 input); the docstrings say so.
+
+CARE: everything here runs once per call (the shapes, the axes, at most eight words each, the run's words, the fields);
+the work is core/lse_fn_run.mojo's parallel stages. A gather of a (b) runs only when the caller's call needs it (a
+broadcast `b`, or reduced axes that are not adjacent); a call without `b` reads no weight; `sgn` is allocated only for
+return_sign. No state: a second binary compiling this file holds nothing.
+"""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.fn_entry_kit import (
+    FnArray, FnResult, fn_array, fn_numbers, fn_word_int, fn_shape_text, FN_F32, FnIntPtr,
+)
+from core.lse_fn_run import (
+    LseRun, lse_run_host, lse_run_device, LSE_OP_LOGSUMEXP, LSE_OP_SOFTMAX, LSE_OP_LOG_SOFTMAX, LSE_W_LINES,
+    LSE_W_LEN, LSE_W_INNER, LSE_W_N, LSE_W_RANK, LSE_W_RETURN_SIGN, LSE_W_DIMS, LSE_W_STR_A, LSE_W_STR_B,
+    LSE_W_STR_OUT,
+)
+
+comptime LSE_FN_ABI = "mojolearn.special.lse.v1"
+comptime LSE_FN_OPERATION_COUNT = 3
+comptime LSE_FN_ADDRESSES = 3
+comptime LSE_FN_INTS = 23
+comptime LSE_FN_FLOATS = 1
+
+comptime _A_X = 0
+comptime _A_B = 1
+comptime _A_AXIS = 2
+comptime _Q_X_RANK = 0
+comptime _Q_B_RANK = 9
+comptime _Q_AXIS_FORM = 18
+comptime _Q_AXIS_INT = 19
+comptime _Q_AXIS_COUNT = 20
+comptime _Q_KEEPDIMS = 21
+comptime _Q_RETURN_SIGN = 22
+
+#: the function names, for the refusals' words
+comptime _NAMES = "logsumexp softmax log_softmax"
+
+
+def _name(op: Int) -> String:
+    if op == LSE_OP_LOGSUMEXP:
+        return "logsumexp"
+    if op == LSE_OP_SOFTMAX:
+        return "softmax"
+    return "log_softmax"
+
+
+def _c_strides(dims: List[Int]) -> List[Int]:
+    """C-order strides of a shape."""
+    var s = List[Int](length=len(dims), fill=1)
+    var acc = 1
+    for kk in range(len(dims)):  # small-loop(the array's axes: at most 8)
+        var k = len(dims) - 1 - kk
+        s[k] = acc
+        acc *= dims[k]
+    return s^
+
+
+def _broadcast(a: List[Int], b: List[Int]) raises -> List[Int]:
+    """numpy's broadcast of two shapes (right-aligned; an extent of 1 stretches), refused in numpy's words."""
+    var r = max(len(a), len(b))
+    var out = List[Int](length=r, fill=1)
+    for k in range(r):  # small-loop(the axes: at most 8)
+        var ea = a[len(a) - r + k] if k >= r - len(a) else 1
+        var eb = b[len(b) - r + k] if k >= r - len(b) else 1
+        if ea == eb or eb == 1:
+            out[k] = ea
+        elif ea == 1:
+            out[k] = eb
+        else:
+            raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(a) + " "
+                + fn_shape_text(b))
+    return out^
+
+
+def _source_strides(src: List[Int], full: List[Int]) -> List[Int]:
+    """The stride in `src`'s own C layout of each axis of `full` (src right-aligned; a broadcast axis 0)."""
+    var cs = _c_strides(src)
+    var r = len(full)
+    var out = List[Int](length=r, fill=0)
+    for k in range(r):  # small-loop(the axes: at most 8)
+        var j = k - (r - len(src))
+        if j >= 0 and src[j] == full[k]:
+            out[k] = cs[j]
+    return out^
+
+
+def _moves(src_strides: List[Int], full: List[Int]) -> Bool:
+    """Do these source strides differ from `full`'s own C layout on an axis that has more than one element (a
+    broadcast)? An axis of length 1 is read at coordinate 0 whatever its stride."""
+    var cs = _c_strides(full)
+    for k in range(len(full)):  # small-loop(the axes: at most 8)
+        if full[k] > 1 and src_strides[k] != cs[k]:
+            return True
+    return False
+
+
+def _axes(a: FnIntPtr, q: FnIntPtr, rank: Int) raises -> List[Bool]:
+    """Which axes are reduced: None every axis, an int or a sequence the axes named (numpy's normalisation and
+    refusals: an axis out of range, an axis named twice)."""
+    var reduced = List[Bool](length=rank, fill=False)
+    var form = fn_word_int(q, _Q_AXIS_FORM)
+    var named = List[Int]()
+    if form == 0:
+        for k in range(rank):  # small-loop(the axes: at most 8)
+            reduced[k] = True
+        return reduced^
+    if form == 2:
+        named.append(fn_word_int(q, _Q_AXIS_INT))
+    else:
+        var values = fn_numbers(a[_A_AXIS], q[_Q_AXIS_COUNT])
+        for i in range(len(values)):  # small-loop(the axes named: at most a handful)
+            var v = values[i]
+            if Float64(Int(v)) != v:
+                raise Error("TypeError: 'float' object cannot be interpreted as an integer")
+            named.append(Int(v))
+    for i in range(len(named)):  # small-loop(the axes named)
+        var ax = named[i]
+        var k = ax + rank if ax < 0 else ax
+        if k < 0 or k >= rank:
+            raise Error("ValueError: axis " + String(ax) + " is out of bounds for array of dimension " + String(rank))
+        if reduced[k]:
+            raise Error("ValueError: duplicate value in 'axis'")
+        reduced[k] = True
+    return reduced^
+
+
+def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    var name = _name(operation)
+    var xa = fn_array(a, q, _A_X, _Q_X_RANK, -1)
+    var xdims = xa.dims.copy()
+    var shape_x = xa.dims.copy()  # the caller's shape (softmax returns it)
+    if len(xdims) == 0:
+        xdims.append(1)  # SciPy's atleast_nd(a, 1)
+    var weighted = operation == LSE_OP_LOGSUMEXP and a[_A_B] != 0
+    var bdims = List[Int]()
+    var full = xdims.copy()
+    if weighted:
+        var ba = fn_array(a, q, _A_B, _Q_B_RANK, -1)
+        bdims = ba.dims.copy()
+        if len(bdims) == 0:
+            bdims.append(1)
+        full = _broadcast(xdims, bdims)
+    var rank = len(full)
+    if rank > 8:
+        raise Error("ValueError: mojolearn.special." + name + ": at most 8 dimensions are supported, got "
+            + String(rank))
+    var reduced = _axes(a, q, rank)
+    var kept_axes = List[Int]()
+    var red_axes = List[Int]()
+    for k in range(rank):  # small-loop(the axes: at most 8)
+        if reduced[k]:
+            red_axes.append(k)
+        else:
+            kept_axes.append(k)
+    var adjacent = True
+    for i in range(1, len(red_axes)):  # small-loop(the reduced axes)
+        if red_axes[i] != red_axes[i - 1] + 1:
+            adjacent = False
+    var run = LseRun()
+    var lines = 1
+    var line_len = 1
+    var inner = 1
+    var plan = List[Int]()  # the planned order of the full array's axes
+    if adjacent:
+        for k in range(rank):  # small-loop(the axes: at most 8)
+            plan.append(k)
+        if len(red_axes) > 0:
+            var lo = red_axes[0]
+            var hi = red_axes[len(red_axes) - 1]
+            for k in range(rank):  # small-loop(the axes: at most 8)
+                if k < lo:
+                    lines *= full[k]
+                elif k <= hi:
+                    line_len *= full[k]
+                else:
+                    inner *= full[k]
+            lines *= inner
+        else:
+            for k in range(rank):  # small-loop(the axes: at most 8)
+                lines *= full[k]
+    else:
+        for i in range(len(kept_axes)):  # small-loop(the axes)
+            plan.append(kept_axes[i])
+            lines *= full[kept_axes[i]]
+        for i in range(len(red_axes)):  # small-loop(the axes)
+            plan.append(red_axes[i])
+            line_len *= full[red_axes[i]]
+    var n = lines * line_len
+    var sa = _source_strides(xdims, full)
+    var full_strides = _c_strides(full)
+    run.words[LSE_W_LINES] = Int64(lines)
+    run.words[LSE_W_LEN] = Int64(line_len)
+    run.words[LSE_W_INNER] = Int64(inner)
+    run.words[LSE_W_N] = Int64(n)
+    run.words[LSE_W_RANK] = Int64(rank)
+    run.words[LSE_W_RETURN_SIGN] = Int64(1 if q[_Q_RETURN_SIGN] != 0 else 0)
+    for p in range(rank):  # small-loop(the axes: at most 8)
+        run.words[LSE_W_DIMS + p] = Int64(full[plan[p]])
+        run.words[LSE_W_STR_A + p] = Int64(sa[plan[p]])
+        run.words[LSE_W_STR_OUT + p] = Int64(full_strides[plan[p]])
+    var x_broadcast = _moves(sa, full)
+    run.a = a[_A_X]
+    run.a_count = xa.count()
+    run.gather_a = (not adjacent) or x_broadcast
+    if weighted:
+        var sb = _source_strides(bdims, full)
+        var b_broadcast = _moves(sb, full)
+        var b_count = 1
+        for k in range(len(bdims)):  # small-loop(the axes: at most 8)
+            b_count *= bdims[k]
+        for p in range(rank):  # small-loop(the axes: at most 8)
+            run.words[LSE_W_STR_B + p] = Int64(sb[plan[p]])
+        run.b = a[_A_B]
+        run.b_count = b_count
+        run.gather_b = (not adjacent) or b_broadcast
+    # the result's fields (the schema's "entry": true outputs, in order)
+    var fields: FnResult
+    if operation == LSE_OP_LOGSUMEXP:
+        var names: List[String] = [String("res"), String("sgn")]
+        var dtypes: List[Int] = [FN_F32, FN_F32]
+        fields = FnResult(names^, dtypes^)
+        var out_shape = List[Int]()
+        var keepdims = q[_Q_KEEPDIMS] != 0
+        for k in range(rank):  # small-loop(the axes: at most 8)
+            if not reduced[k]:
+                out_shape.append(full[k])
+            elif keepdims:
+                out_shape.append(1)
+        run.y = fields.alloc(0, out_shape)
+        if q[_Q_RETURN_SIGN] != 0:
+            run.sg = fields.alloc(1, out_shape)
+    else:
+        var names: List[String] = [String("s")]
+        var dtypes: List[Int] = [FN_F32]
+        fields = FnResult(names^, dtypes^)
+        run.y = fields.alloc(0, shape_x)
+        run.scatter = not adjacent
+    if operation == LSE_OP_LOGSUMEXP:
+        if weighted:
+            _column[DEVICE, LSE_OP_LOGSUMEXP, True](run)
+        else:
+            _column[DEVICE, LSE_OP_LOGSUMEXP, False](run)
+    elif operation == LSE_OP_SOFTMAX:
+        _column[DEVICE, LSE_OP_SOFTMAX, False](run)
+    else:
+        _column[DEVICE, LSE_OP_LOG_SOFTMAX, False](run)
+    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+
+
+def _column[DEVICE: Bool, OP: Int, WEIGHTED: Bool](mut run: LseRun) raises:
+    """The run on this entry's column, named at compile time (a host instance never elaborates the device run)."""
+    comptime if DEVICE:
+        lse_run_device[OP, WEIGHTED](run)
+    else:
+        lse_run_host[OP, WEIGHTED](run)
+
+
+def special_lse_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                                    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.special.lse.v1" on the column DEVICE names (module note)."""
+    try:
+        if (na != LSE_FN_ADDRESSES or np != LSE_FN_INTS or nf != LSE_FN_FLOATS or not aa or not pp or not ff
+                or not result):
+            raise Error("RuntimeError: mojolearn.special entry: the request layout differs")
+        if operation < 0 or operation >= LSE_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: mojolearn.special entry: unknown operation " + String(operation) + " (of "
+                + _NAMES + ")")
+        _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp), result)
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

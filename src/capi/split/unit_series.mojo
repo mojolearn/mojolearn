@@ -3,7 +3,7 @@
 """THE SERIES / SIGNAL FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form
 of capi/split/unit_neural.mojo): ForecastX (its row depends on the kind and sets plan.kind), SeqMC, StateSpace
 (p3seqss), Signal, Fft (sigspec), SignalSpatial (new_csp), and the runtime / stationarity, spectral, cross-spectral and
-image / medimg / signal / neuralops function tables. core/member_route_resolve.mojo's and core/function_route_rows.mojo's
+image / medimg / signal / neuralops and special.lse function tables. core/member_route_resolve.mojo's and core/function_route_rows.mojo's
 statements for them. Exports `mjunit_series_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
@@ -34,6 +34,7 @@ from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_s
 from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route
 from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route
 from x_fft.function_rows_fft import fn_fft_route_serves, fn_fft_route  # lane untangle2-map: the FFT table, from f3b
+from core.function_rows_special_lse import fn_special_lse_route_serves, fn_special_lse_route  # lane w530-t5
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from tsa.archive_unit_series import archive_unit_series_answer
@@ -81,6 +82,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_new_signal_route(table[]))
     elif fn_new_csp_route_serves(table[]):
         split_put_function_route(route_at, fn_new_csp_route(table[]))
+    elif fn_special_lse_route_serves(table[]):
+        split_put_function_route(route_at, fn_special_lse_route(table[]))
     elif fn_fft_route_serves(table[]):
         split_put_function_route(route_at, fn_fft_route(table[]))
     else:
