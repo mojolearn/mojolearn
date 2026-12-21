@@ -75,12 +75,13 @@ image entry is thread-safe (its resident store holds its own lock), so a
 caller runs one handle per worker. Serial by nature here: the store's
 bookkeeping.
 """
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, bitcast
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_vendor
 from core.device_work_lock import DeviceWorkHold, device_work_at
 from core.fit_loop_clock import FitLoop
 from checks.numerics import identical_mul64
 from isolation_forest.checks.if_oracle import if_tree_sample, if_tree_features
+from ensemble.forest_member_flags import fm_saved_words
 from isolation_forest.iforest_entry import (
     IFForestRunRequest, IFForestSpans, IFRunRequest, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, IF_EXPORT_INFO,
     if_entry_caps, if_entry_export, if_entry_forest_run, if_entry_release, if_entry_run,
@@ -219,6 +220,7 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
     var fit_rows: Int
     var draw_words: List[Float64]
     var draw_list: List[Int32]
+    var draw_f32: List[Float32]
     var info: List[Float64]
     var scratch: List[Float32]
     var imported: Bool
@@ -275,6 +277,7 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
         self.fit_rows = 0
         self.draw_words = List[Float64]()
         self.draw_list = List[Int32]()
+        self.draw_f32 = List[Float32]()
         self.info = List[Float64](length=IF_EXPORT_INFO, fill=0.0)
         self.scratch = List[Float32](length=1, fill=0.0)
         self.imported = False
@@ -832,7 +835,11 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
             call[].dst = MemberMatrix(Int(slot[].fit_words.unsafe_ptr()), 1, 5, MEMBER_F64)
         call[].out_cols = _BLOCKS
         return
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and (call[].block >= _B_SAMPLES or (
+    var by_name = (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0
+    if by_name and call[].block >= _B_ESTIMATORS:
+        _estimator_export(slot, call)  # estimators_ (lane w520-s4a)
+        return
+    if by_name and ((call[].block >= _B_SAMPLES and call[].block < _B_ESTIMATORS) or (
             call[].block >= _B_FEATURES and call[].block < _B_SAMPLES)):
         _draws_export(slot, call)  # estimators_samples_ / estimators_features_ (lane w520-s4a)
         return
@@ -897,6 +904,81 @@ def _draws_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin
     slot[].draw_list = words^
     call[].dst = MemberMatrix(Int(slot[].draw_list.unsafe_ptr()), 1, len(slot[].draw_list), MEMBER_I32)
     call[].out_cols = _BLOCKS
+
+
+#: (lane w520-s4a) estimators_: tree u as a fitted DecisionTreeRegressor state of the TREE family, its blocks at
+#: _B_ESTIMATORS + u * 10 + j (j 0 the spec words, 1 the scalars, 2 the offsets, 3 .. 6 colid, quesval, left and the
+#: node values), by name only, built per read from the forest's own arrays: the isolation tree's children are already
+#: adjacent (left, left + 1; -1 a leaf), its `value < threshold` goes left, so the threshold becomes the float32 just
+#: below it (`x <= quesval` is then the same test; NaN goes right in both); features are the original columns (the
+#: tree predicts on the whole X, where scikit-learn's ExtraTreeRegressor reads X[:, estimators_features_[u]]); the node
+#: values are 0 (scikit-learn's are the means of the random targets its trees are fitted on: no meaning either).
+comptime _B_ESTIMATORS = MEMBER_BLOCK_FAMILY + 4194304  # past the two draw lists' blocks
+comptime _ESTIMATOR_STEP = 10
+
+
+def _estimator_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
+                      call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    if not slot[].imported:
+        _read_out(slot)
+    var u = (call[].block - _B_ESTIMATORS) // _ESTIMATOR_STEP
+    var part = (call[].block - _B_ESTIMATORS) % _ESTIMATOR_STEP
+    var trees = slot[].forest.count(0) - 1
+    if u < 0 or u >= trees or part > 6:
+        raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(call[].block))
+    var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(0))
+    var feature = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(1))
+    var threshold = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(2))
+    var left = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(3))
+    var lo = Int(offsets[u])
+    var nodes = Int(offsets[u + 1]) - lo
+    if part == 0:
+        var saved = fm_saved_words(1.0, False, False)
+        var words = List[Float64](capacity=1 + len(saved))
+        words.append(1.0)  # DecisionTreeRegressor's member kind (core/schema/tree.json)
+        for k in range(len(saved)):  # small-loop(the saved form's NEW words, once per read)
+            words.append(saved[k])
+        slot[].draw_words = words^
+        call[].dst = MemberMatrix(Int(slot[].draw_words.unsafe_ptr()), 1, len(slot[].draw_words), MEMBER_F64)
+    elif part == 1:
+        slot[].draw_words = [Float64(slot[].n_features), 1.0, Float64(nodes), 1.0, 0.0, 0.0]
+        call[].dst = MemberMatrix(Int(slot[].draw_words.unsafe_ptr()), 1, 6, MEMBER_F64)
+    elif part == 2:
+        slot[].draw_list = [Int32(0), Int32(nodes)]
+        call[].dst = MemberMatrix(Int(slot[].draw_list.unsafe_ptr()), 1, 2, MEMBER_I32)
+    elif part == 3 or part == 5:
+        var out = List[Int32](length=nodes, fill=Int32(0))
+        for i in range(nodes):  # small-loop(the tree's nodes, once per read)
+            var leaf = left[lo + i] < 0
+            if part == 3:
+                out[i] = Int32(0) if leaf else feature[lo + i]
+            else:
+                out[i] = Int32(-1) if leaf else left[lo + i]
+        slot[].draw_list = out^
+        call[].dst = MemberMatrix(Int(slot[].draw_list.unsafe_ptr()), 1, nodes, MEMBER_I32)
+    else:
+        var vals = List[Float32](length=nodes, fill=Float32(0))
+        if part == 4:
+            for i in range(nodes):  # small-loop(the tree's nodes, once per read)
+                if left[lo + i] >= 0:
+                    vals[i] = _below(threshold[lo + i])
+        slot[].draw_f32 = vals^
+        if part == 4:
+            call[].dst = MemberMatrix(Int(slot[].draw_f32.unsafe_ptr()), 1, nodes, MEMBER_F32)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].draw_f32.unsafe_ptr()), nodes, 1, MEMBER_F32)
+    call[].out_cols = _BLOCKS
+
+
+@always_inline
+def _below(t: Float32) -> Float32:
+    """The largest float32 below `t` (finite t): `x <= _below(t)` is `x < t`."""
+    var bits = bitcast[DType.uint32](t)
+    if t > Float32(0):
+        return bitcast[DType.float32](bits - 1)
+    if t == Float32(0):
+        return bitcast[DType.float32](UInt32(0x80000001))  # the negative subnormal next to zero
+    return bitcast[DType.float32](bits + 1)
 
 
 def _words_in(view: MemberMatrix, dtype: Int, what: String) raises -> Int:
