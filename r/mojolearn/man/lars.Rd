@@ -23,6 +23,11 @@ lars(..., fit_intercept = TRUE, verbose = FALSE, precompute = "auto",
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{Xy}: Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read (default NULL).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- lars()

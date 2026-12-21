@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 1137722342685553102,
+ "schema_hash": 622076306309663840,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -5303,6 +5303,117 @@
    ]
   },
   {
+   "path": "feature_selection.mutual_info_classif",
+   "module": "feature_selection",
+   "name": "mutual_info_classif",
+   "shape": [
+    2,
+    false,
+    [],
+    [
+     "bool",
+     "int"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "X",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "y",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      11.0,
+      12.0,
+      13.0
+     ],
+     "offset": 10,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "copy",
+     "kind": "bool",
+     "value": false,
+     "required": false
+    },
+    {
+     "name": "n_jobs",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mi",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function feature_selection.mutual_info_classif",
+     []
+    ],
+    [
+     "array X",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "array y",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=36"
+     ]
+    ],
+    [
+     "value copy",
+     [
+      "kind=BOOL",
+      "number=0"
+     ]
+    ],
+    [
+     "value n_jobs",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ]
+   ]
+  },
+  {
    "path": "fft.fft",
    "module": "fft",
    "name": "fft",
@@ -7327,113 +7438,6 @@
      [
       "kind=TEXT",
       "text=gpt2"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "lowbit.pack_one",
-   "module": "lowbit",
-   "name": "pack_one",
-   "shape": [
-    1,
-    false,
-    [
-     "str"
-    ],
-    [
-     "str"
-    ],
-    false,
-    false,
-    true,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "value",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      1.0,
-      2.0,
-      3.0
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "fmt",
-     "kind": "str",
-     "value": "float32",
-     "required": true
-    },
-    {
-     "name": "name",
-     "kind": "str",
-     "value": "a",
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "values",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "bits",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "codes",
-     "kind": "data",
-     "dtype": "I8",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "exponents",
-     "kind": "data",
-     "dtype": "I32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function lowbit.pack_one",
-     []
-    ],
-    [
-     "array value",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=6"
-     ]
-    ],
-    [
-     "value fmt",
-     [
-      "kind=TEXT",
-      "text=float32"
-     ]
-    ],
-    [
-     "value name",
-     [
-      "kind=TEXT",
-      "text=a"
      ]
     ]
    ]
@@ -12056,6 +12060,159 @@
    ]
   },
   {
+   "path": "feature_selection.f_classif",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "f_statistic",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "p_values",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "feature_selection.chi2",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "chi2",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "p_values",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "feature_selection.f_regression",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "f_statistic",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "p_values",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "feature_selection.r_regression",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "correlation",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "feature_selection.mutual_info_classif",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mi",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "feature_selection.mutual_info_regression",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mi",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "fft.fft",
    "arrays": [
     {
@@ -13564,6 +13721,28 @@
      "kind": "array",
      "dtype": "F32",
      "rank": 2,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "manifold.trustworthiness",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "X_embedded",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "score",
+     "kind": "scalar",
+     "dtype": "F64",
+     "rank": 1,
      "sparse": false
     }
    ]
@@ -15591,7 +15770,7 @@
      "optional": false
     },
     {
-     "name": "y_pred",
+     "name": "y_proba",
      "optional": false
     },
     {
@@ -16068,28 +16247,6 @@
     },
     {
      "name": "labels",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "score",
-     "kind": "scalar",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "metrics.trustworthiness",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "X_embedded",
      "optional": false
     }
    ],
@@ -16780,6 +16937,19 @@
    ]
   },
   {
+   "path": "metrics.get_scorer_names",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "names",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "model_selection.split_descriptor",
    "arrays": [
     {
@@ -16869,13 +17039,26 @@
    ]
   },
   {
-   "path": "model_selection.get_scorer_names",
-   "arrays": [],
+   "path": "model_selection.cross_val_score",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "groups",
+     "optional": true
+    }
+   ],
    "outputs": [
     {
-     "name": "names",
+     "name": "scores",
      "kind": "data",
-     "dtype": "TEXT",
+     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }
@@ -17002,28 +17185,38 @@
    ]
   },
   {
-   "path": "cross_val_score",
+   "path": "neighbors.kneighbors_graph",
    "arrays": [
     {
      "name": "X",
      "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    },
-    {
-     "name": "groups",
-     "optional": true
     }
    ],
    "outputs": [
     {
-     "name": "scores",
+     "name": "graph",
      "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "neighbors.radius_neighbors_graph",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "graph",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": true
     }
    ]
   },
@@ -19937,159 +20130,6 @@
    ]
   },
   {
-   "path": "f_classif",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "f_statistic",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "p_values",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "chi2",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "chi2",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "p_values",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "f_regression",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "f_statistic",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "p_values",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "r_regression",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "correlation",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "mutual_info_classif",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "mi",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "mutual_info_regression",
-   "arrays": [
-    {
-     "name": "X",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "mi",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
    "path": "rankdata",
    "arrays": [
     {
@@ -20178,6 +20218,190 @@
     },
     {
      "name": "pts_rest",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "preprocessing.scale",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X_tr",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "preprocessing.minmax_scale",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X_tr",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "preprocessing.maxabs_scale",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X_tr",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "preprocessing.robust_scale",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X_tr",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "preprocessing.normalize",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X_tr",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "preprocessing.binarize",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X_tr",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "preprocessing.power_transform",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X_tr",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "preprocessing.quantile_transform",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X_tr",
+     "kind": "array",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "preprocessing.label_binarize",
+   "arrays": [
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "classes",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "Y",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "preprocessing.add_dummy_feature",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X",
      "kind": "data",
      "dtype": "F32",
      "rank": 1,

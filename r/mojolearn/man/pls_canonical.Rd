@@ -21,7 +21,7 @@ pls_canonical(n_components = 2, ..., scale = TRUE, algorithm = "nipals", max_ite
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{fit()}}{Fit the model on the paired blocks X (n_samples, n_features) and `Y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator.}
+\item{\code{fit()}}{Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator.}
 \item{\code{predict()}}{Arguments: \code{copy}: Accepted for scikit-learn compatibility; the input is never modified (default TRUE).}
 \item{\code{transform()}}{Arguments: \code{copy}: Accepted for scikit-learn compatibility; the input is never modified (default TRUE). Returns: \code{x_scores}: The X scores. \code{y_scores}: The y scores (only when y is given).}
 \item{\code{inverse_transform()}}{Returns: \code{x_reconstructed}: X back in the original space. \code{y_reconstructed}: y back in its original space (only when y scores are given).}

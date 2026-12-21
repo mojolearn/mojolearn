@@ -11,7 +11,7 @@ gaussian_process_classifier(kernel = NULL, ..., optimizer = NULL,
 }
 \arguments{
 \item{kernel}{A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0) (default NULL).}
-\item{optimizer}{Only None (or 'none') is accepted (default NULL).}
+\item{optimizer}{Only None (or 'none') is accepted: the kernel's hyperparameters are kept as passed, so the fitted kernel_ is the kernel given. scikit-learn's default 'fmin_l_bfgs_b' optimizes them; with a kernel that has no free hyperparameter the two agree (default NULL).}
 \item{n_restarts_optimizer}{Only 0 is accepted (default 0).}
 \item{max_iter_predict}{Maximum number of Newton iterations per binary fit (default 100).}
 \item{warm_start}{Only False is accepted (default FALSE).}

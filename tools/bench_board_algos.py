@@ -509,7 +509,10 @@ _add("nearest-centroid", xlane="neighbors", ours="NearestCentroid", task="clf", 
 # cover radius search on the CPU (cuML's rbc has no radius query), so scikit-learn is refused and
 # the lane has no opponent. Results raced before this change were wrong for this lane; apply
 # extra scrutiny.
-_add("radius-neighbors", xlane="neighbors", ours=("RadiusNeighbors",), task="radius",
+# w520-s2 (plan P10): RadiusNeighbors was merged into NearestNeighbors (radius=, radius_neighbors: the same search).
+# The board resolves ours on the adapter over the C library, whose NearestNeighbors has served radius_neighbors in
+# every release that adapter can drive, so no second name is kept (w520-s2-audit).
+_add("radius-neighbors", xlane="neighbors", ours=("NearestNeighbors",), task="radius",
      block="cls", sub={"X": SUB["knn"], "Xq": SUB["small"]}, radius=True,
      refused={"sklearn-cpu": "a different algorithm: ours' radius search is a random ball cover "
                              "(it refuses brute and the trees); scikit-learn's is a KD/ball tree "

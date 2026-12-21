@@ -1373,7 +1373,7 @@ end XLearner
 
 /-- Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
 
-Make it with `ElasticNet.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `intercept_`, `nIter_`, `nFeaturesIn_`, `inputCopied_`, `fortranCopied_`. -/
+Make it with `ElasticNet.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `intercept_`, `nIter_`, `dualGap_`, `nFeaturesIn_`, `inputCopied_`, `fortranCopied_`. -/
 mojolearn_model ElasticNet
 
 namespace ElasticNet
@@ -1386,36 +1386,34 @@ structure Params where
   l1Ratio : Arg := .unset
   /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Maximum number of coordinate-descent epochs. Default: `1000`. -/
-  maxIter : Arg := .unset
-  /-- Stopping tolerance. Default: `0.001`. -/
-  tol : Arg := .unset
-  /-- Both 'auto' and 'cd' mean coordinate descent; 'qn' raises `NotImplementedError`. One of: "auto", "cd". Default: `"auto"`. -/
-  solver : Arg := .unset
-  /-- Coordinates are updated in order; 'random' raises `NotImplementedError`. One of: "cyclic". Default: `"cyclic"`. -/
-  selection : Arg := .unset
   /-- Only False is supported; anything else raises `NotImplementedError`. Default: `false`. -/
   precompute : Arg := .unset
+  /-- Maximum number of coordinate-descent epochs. Default: `1000`. -/
+  maxIter : Arg := .unset
   /-- Only True is supported; False raises `NotImplementedError`. Default: `true`. -/
   copyX : Arg := .unset
+  /-- The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: `0.0001`. -/
+  tol : Arg := .unset
   /-- Only False is supported (every fit starts from zero); True raises `NotImplementedError`. Default: `false`. -/
   warmStart : Arg := .unset
   /-- Only False is supported; True raises `NotImplementedError`. Default: `false`. -/
   positive : Arg := .unset
   /-- Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Default: `none`. -/
   randomState : Arg := .unset
+  /-- Coordinates are updated in order; 'random' raises `NotImplementedError`. One of: "cyclic". Default: `"cyclic"`. -/
+  selection : Arg := .unset
   /-- Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("alpha", p.alpha), ("l1_ratio", p.l1Ratio), ("fit_intercept", p.fitIntercept), ("max_iter", p.maxIter), ("tol", p.tol), ("solver", p.solver), ("selection", p.selection), ("precompute", p.precompute), ("copy_X", p.copyX), ("warm_start", p.warmStart), ("positive", p.positive), ("random_state", p.randomState), ("numeric_mode", p.numericMode)]
+  #[("alpha", p.alpha), ("l1_ratio", p.l1Ratio), ("fit_intercept", p.fitIntercept), ("precompute", p.precompute), ("max_iter", p.maxIter), ("copy_X", p.copyX), ("tol", p.tol), ("warm_start", p.warmStart), ("positive", p.positive), ("random_state", p.randomState), ("selection", p.selection), ("numeric_mode", p.numericMode)]
 
 mojolearn_new ElasticNet "ElasticNet"
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : ElasticNet) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 44 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Keywords: `check_input` (default true): Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip. -/
+def fit (m : ElasticNet) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (checkInput : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 44 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("check_input", checkInput)] kwargs)
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ElasticNet) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1434,6 +1432,9 @@ def intercept_ (m : ElasticNet) : IO Value := Runtime.attr m.model "intercept_"
 /-- The number of epochs run. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : ElasticNet) : IO Value := Runtime.attr m.model "n_iter_"
 
+/-- The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows. (Python's `dual_gap_`, shape scalar.) -/
+def dualGap_ (m : ElasticNet) : IO Value := Runtime.attr m.model "dual_gap_"
+
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ElasticNet) : IO Value := Runtime.attr m.model "n_features_in_"
 
@@ -1451,7 +1452,7 @@ end ElasticNet
 
 /-- Linear regression with an l1 penalty, fitted by coordinate descent.
 
-Make it with `Lasso.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `intercept_`, `nIter_`, `nFeaturesIn_`, `inputCopied_`, `fortranCopied_`. -/
+Make it with `Lasso.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `intercept_`, `nIter_`, `dualGap_`, `nFeaturesIn_`, `inputCopied_`, `fortranCopied_`. -/
 mojolearn_model Lasso
 
 namespace Lasso
@@ -1462,36 +1463,34 @@ structure Params where
   alpha : Arg := .unset
   /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Maximum number of coordinate-descent epochs. Default: `1000`. -/
-  maxIter : Arg := .unset
-  /-- Stopping tolerance. Default: `0.001`. -/
-  tol : Arg := .unset
-  /-- As on `ElasticNet`. One of: "auto", "cd". Default: `"auto"`. -/
-  solver : Arg := .unset
-  /-- As on `ElasticNet`. One of: "cyclic". Default: `"cyclic"`. -/
-  selection : Arg := .unset
   /-- As on `ElasticNet`. Default: `false`. -/
   precompute : Arg := .unset
   /-- As on `ElasticNet`. Default: `true`. -/
   copyX : Arg := .unset
+  /-- Maximum number of coordinate-descent epochs. Default: `1000`. -/
+  maxIter : Arg := .unset
+  /-- The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: `0.0001`. -/
+  tol : Arg := .unset
   /-- As on `ElasticNet`. Default: `false`. -/
   warmStart : Arg := .unset
   /-- As on `ElasticNet`. Default: `false`. -/
   positive : Arg := .unset
   /-- As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
+  /-- As on `ElasticNet`. One of: "cyclic". Default: `"cyclic"`. -/
+  selection : Arg := .unset
   /-- Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("alpha", p.alpha), ("fit_intercept", p.fitIntercept), ("max_iter", p.maxIter), ("tol", p.tol), ("solver", p.solver), ("selection", p.selection), ("precompute", p.precompute), ("copy_X", p.copyX), ("warm_start", p.warmStart), ("positive", p.positive), ("random_state", p.randomState), ("numeric_mode", p.numericMode)]
+  #[("alpha", p.alpha), ("fit_intercept", p.fitIntercept), ("precompute", p.precompute), ("copy_X", p.copyX), ("max_iter", p.maxIter), ("tol", p.tol), ("warm_start", p.warmStart), ("positive", p.positive), ("random_state", p.randomState), ("selection", p.selection), ("numeric_mode", p.numericMode)]
 
 mojolearn_new Lasso "Lasso"
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : Lasso) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 47 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Keywords: `check_input` (default true): Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip. -/
+def fit (m : Lasso) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (checkInput : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 47 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("check_input", checkInput)] kwargs)
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : Lasso) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1509,6 +1508,9 @@ def intercept_ (m : Lasso) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The number of epochs run. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : Lasso) : IO Value := Runtime.attr m.model "n_iter_"
+
+/-- The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows. (Python's `dual_gap_`, shape scalar.) -/
+def dualGap_ (m : Lasso) : IO Value := Runtime.attr m.model "dual_gap_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : Lasso) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -1724,7 +1726,7 @@ end FeatureUnion
 
 /-- Apply transformers to columns of an array and concatenate their outputs.
 
-Make it with `ColumnTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `namedTransformers_`, `transformers_`. -/
+Make it with `ColumnTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `sparseOutput_`, `namedTransformers_`, `transformers_`, `outputIndices_`. -/
 mojolearn_model ColumnTransformer
 
 namespace ColumnTransformer
@@ -1745,12 +1747,10 @@ structure Params where
   verbose : Arg := .unset
   /-- Prefix each output feature name with its entry's name (get_feature_names_out). Default: `true`. -/
   verboseFeatureNamesOut : Arg := .unset
-  /-- Taken for scikit-learn compatibility (it only changes how transformers_ lists the remainder's columns). Default: `true`. -/
-  forceIntRemainderCols : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("transformers", p.transformers), ("remainder", p.remainder), ("sparse_threshold", p.sparseThreshold), ("n_jobs", p.nJobs), ("transformer_weights", p.transformerWeights), ("verbose", p.verbose), ("verbose_feature_names_out", p.verboseFeatureNamesOut), ("force_int_remainder_cols", p.forceIntRemainderCols)]
+  #[("transformers", p.transformers), ("remainder", p.remainder), ("sparse_threshold", p.sparseThreshold), ("n_jobs", p.nJobs), ("transformer_weights", p.transformerWeights), ("verbose", p.verbose), ("verbose_feature_names_out", p.verboseFeatureNamesOut)]
 
 mojolearn_new ColumnTransformer "ColumnTransformer"
 
@@ -1773,11 +1773,17 @@ def getFeatureNamesOut (m : ColumnTransformer) (inputFeatures : Arg := .unset) (
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "n_features_in_"
 
+/-- Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block. (Python's `sparse_output_`, shape scalar.) -/
+def sparseOutput_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "sparse_output_"
+
 /-- The fitted transformers by name. (Python's `named_transformers_`, shape [m].) -/
 def namedTransformers_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "named_transformers_"
 
 /-- The fitted transformers. (Python's `transformers_`, shape [m].) -/
 def transformers_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "transformers_"
+
+/-- For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop). (Python's `output_indices_`, shape scalar.) -/
+def outputIndices_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "output_indices_"
 
 mojolearn_common ColumnTransformer "ColumnTransformer"
 

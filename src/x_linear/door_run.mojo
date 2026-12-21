@@ -246,9 +246,9 @@ def xl_logcv_sizes(n: Int, d: Int, kp: Int, folds: Int, n_cs: Int) -> XlFitSizes
 
 def xl_enetcv_sizes(d: Int, grid: Int, folds: Int, l1s: Int) -> XlFitSizes:
     """LassoCV's / ElasticNetCV's ALGO_ENETCV words (x_linear/cd.mojo `enetcv_fit`): coef d | intercept | alpha_ |
-    l1_ratio_ | n_iter | alphas L A | mse L A F, and its float work. Moved verbatim out of
-    bindings/x_linear_cv_unpack.mojo (lane oracle-G6)."""
-    return XlFitSizes(d + 4 + l1s * grid + l1s * grid * folds, d * d + 4 * d + 3 + grid * (d + 2), 1)
+    l1_ratio_ | n_iter | alphas L A | mse L A F | the refit's duality gap (lane w520-s1a: dual_gap_ times the rows),
+    and its float work. Moved verbatim out of bindings/x_linear_cv_unpack.mojo (lane oracle-G6)."""
+    return XlFitSizes(d + 5 + l1s * grid + l1s * grid * folds, d * d + 4 * d + 3 + grid * (d + 2), 1)
 
 
 def xl_sgd_class_floats(mut fp: List[Float64], class_weight: Int, n_classes: Int):

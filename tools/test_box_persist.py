@@ -368,7 +368,7 @@ class TestRun(Base):
         self.assertIn("model.npz\tdrop\t", rows)
         self.assertIn("pinned/run_gpu\tpin\t", rows)
         self.assertIn("ts-urls.tsv\tsecret\t", rows)
-        self.assertRegex(self.plog(res), r"BUNDLE files=\d+ kept=\d+ tailed=\d+ pinned=3 dropped=\d+")
+        self.assertRegex(self.plog(res), r"BUNDLE files=\d+ kept=\d+ tailed=\d+ pinned=2 dropped=\d+")
         self.assertFalse(os.path.exists(os.path.join(self.box, "state", tag, "bundle")), "the staged bundle is removed")
 
     def test_oversize_results(self):

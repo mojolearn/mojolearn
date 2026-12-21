@@ -36,7 +36,7 @@ from x_linear.bayes import (
     bayes_yvar_part, _sse_part, _t_ard_sigma, _t_ard_coef, _t_sse_delta, ard_update, ard_layout, ard_finish,
     X_LINEAR_GRAM_SSE, ard_kept_count, ard_posterior_cell,
 )
-from x_linear.bayes_words import ard_out_words
+from x_linear.bayes_words import ard_out_words, ARD_FP_WORDS
 
 comptime AG_TPB = 256
 comptime AG_BATCH = 8
@@ -230,6 +230,10 @@ def ard_fit_grid(
         if n >= d:
             gram = 1
     var hfp = fp.copy()
+    # the compute_score flag word (x_linear/bayes_words.mojo ARD_FP_WORDS, lane w520-s1a): a shorter request is padded
+    # with 0 so `ard_update`'s fp[6] read stays in the buffer; once per fit
+    while len(hfp) < ARD_FP_WORDS:  # small-loop(at most the one flag word)
+        hfp.append(Float32(0))
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
     var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
     var dfp = ctx.enqueue_create_buffer[DType.float32](max(len(hfp), 1))

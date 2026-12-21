@@ -37,7 +37,8 @@ SGDOneClassSVM the hinge loss, 'l2', alpha = nu):
   over the caller's codes is the tail from word 20, lane mf-adm3,
   core/member_class_weight.mojo), [19] probability (1:
   SGDClassifier with loss='log_loss', which alone publishes
-  PREDICT_PROBA).
+  PREDICT_PROBA). FIT option word 0 (MEMBER_FIT_OPTIONS; lane w520-s1): warm_start (0 / 1), THE WARM START of
+  x_linear/sgd.mojo with partial_fit and coef_init / intercept_init / offset_init.
 The estimators' own checks (early_stopping, average, warm_start, the loss,
 penalty and learning-rate words, eta0 > 0, alpha > 0 for 'optimal', C > 0,
 nu in (0, 1], batch_size) run at the caller's admission.
@@ -104,6 +105,7 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
     MEMBER_BLOCK_FAMILY, MEMBER_X_UNTESTED, MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_CODES_ADMITTED,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
 )
 from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
@@ -120,10 +122,17 @@ from x_linear.door_run import (
 )
 from x_decomp.ops import FP
 from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop
+from x_linear.sgd import sgd_batch, sgd_mb_on
+from std.math import log
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime SGD_MEMBER_PARAMS = 20
+# warm_start (lane w520-s1): the FIT option word 0 (core/schema/sgd.json "pack": {"fit_option": 0}), read at the fit
+comptime SGD_FIT_OPTION_WARM = 0
+#: PREDICT_PROBA's query code of predict_log_proba (core/schema/sgd.json "query": 1: MEMBER_FAMILY_QUERY with
+#: call.block 1, as LogisticRegression's LOGISTIC_QUERY_LOG)
+comptime SGD_QUERY_LOG = 1
 comptime SGD_MEMBER_REGRESSOR = 0
 comptime SGD_MEMBER_PA_REGRESSOR = 1
 comptime SGD_MEMBER_CLASSIFIER = 2
@@ -152,6 +161,8 @@ comptime SGD_MEMBER_VIEWS_READ = 140737488355328
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
 
 struct SgdMemberSlot(Copyable, Movable, Defaultable):
@@ -178,6 +189,10 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
     var staged: List[Float32]
     # [epochs run, loop milliseconds] of the last FIT (SGD_MEMBER_BLOCK_FIT_LOOP).
     var loop: List[Float64]
+    # THE WARM START of the next partial_fit (lane w520-s1): the kernel's t after the last fit or partial_fit and
+    # the epochs run since the last fit (the shuffle's epoch base)
+    var steps_t: Int
+    var epochs_seen: Int
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -191,6 +206,8 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.staged = List[Float32]()
         self.loop = List[Float64]()
+        self.steps_t = 1
+        self.epochs_seen = 0
 
     def forget(mut self):
         self.fitted = False
@@ -203,6 +220,8 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.staged = List[Float32]()
         self.loop = List[Float64]()
+        self.steps_t = 1
+        self.epochs_seen = 0
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -210,7 +229,8 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
 # FREE's state is freed after the unlock). V6: the store became MemberStoreTable[SgdMemberSlot] (generation / live
 # moved from the slot to the store's cell); name and version moved together.
 # V3 (audit XC, wave 6): SgdMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = MemberStore[SgdMemberSlot, "MojolearnSgdMemberStoreV6", 6, "SGD", _CHUNK, _INDEX_SPAN]
+# V7 (lane w520-s1): SgdMemberSlot gained `steps_t` and `epochs_seen` (THE WARM START); name and version moved together.
+comptime _STORE = MemberStore[SgdMemberSlot, "MojolearnSgdMemberStoreV7", 7, "SGD", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[SgdMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -262,7 +282,9 @@ def _capabilities(kind: Int, probability: Bool) -> Int:
     # touches no CPython or GIL; the state it reaches (the x_linear context,
     # the pinned download stages) has its own lock. On a GPU route the
     # callers run one worker.
-    var bits = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_COEF | MEMBER_GIL_FREE
+    # MEMBER_CAN_PARTIAL_FIT (lane w520-s1): every kind, scikit-learn's partial_fit (one epoch, THE WARM START)
+    var bits = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_COEF
+        | MEMBER_GIL_FREE | MEMBER_CAN_PARTIAL_FIT)
     if kind != SGD_MEMBER_ONE_CLASS:
         # SGDOneClassSVM has no score method.
         bits |= MEMBER_CAN_SCORE
@@ -310,16 +332,120 @@ def _codes_f32(src: Int, dst: Int, n: Int):
     host_parallelize(task, tasks)
 
 
-def _fit(slot: _SlotP, call: _CallP) raises:
+def _init_array(call: _CallP, i: Int, estimator: String) raises -> Tuple[Int, Int, Int]:
+    """The fit's array i (0 coef_init, 1 intercept_init / offset_init: the FIT method's ARRAY BLOCK,
+    core/schema/sgd.json) as (address, element count, rank); (0, 0, 0) when it is not given. The core casts
+    every given array to dense row-major float32 once (the method's dtypes); anything else is refused."""
+    if i >= call[].array_count or call[].arrays == 0:
+        return (0, 0, 0)
+    var address = _IntP(unsafe_from_address=call[].arrays)[i]
+    if address == 0:
+        return (0, 0, 0)
+    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i])
+    if (dtype & 255) != MEMBER_F32 or (dtype & 256) != 0:
+        raise Error("TypeError: mojolearn core C API: " + estimator + ".fit's "
+            + (String("coef_init") if i == 0 else String("intercept_init")) + " reaches the member as float32 "
+            + "row-major (the core casts it once), got dtype word " + String(dtype))
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i])
+    var count = 1
+    var shape = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])
+    for axis in range(rank):  # small-loop(the array's rank, at most 2)
+        count *= Int(shape[axis])
+    return (address, count, rank)
+
+
+def _warm_start_option(call: _CallP) -> Bool:
+    """warm_start: the FIT option word SGD_FIT_OPTION_WARM (MEMBER_FIT_OPTIONS); False when the caller sends none."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= SGD_FIT_OPTION_WARM:
+        return False
+    return _F64P(unsafe_from_address=call[].params)[SGD_FIT_OPTION_WARM] != 0.0
+
+
+def _init_rows(call: _CallP, i: Int) -> Int:
+    """The first extent of the fit's array i (1 for a rank-0 or rank-1 array)."""
+    if Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) < 2:
+        return 1
+    return Int(_I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])[0])
+
+
+def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: Int, k: Int,
+                 mut start: List[Float32]) raises -> Bool:
+    """THE WARM START's words (x_linear/sgd.mojo; lane w520-s1), scikit-learn's `_allocate_parameter_mem` and
+    `_fit` / `_partial_fit` rules: [coef (P x d) | intercept (P)] into `start`, True when the fit starts from them.
+    partial_fit: the fitted state's own words (a first call starts cold); fit: coef_init / intercept_init
+    (SGDOneClassSVM's offset_init) where given, else with warm_start=True (FIT option word 0) the previous fit's words, else
+    cold. Once per fit: P x (d + 1) words copied."""
+    var estimator = _name(slot)
+    var kind = _kind(slot)
+    var words = problems * d + problems
+    if partial:
+        if not slot[].fitted:
+            return False
+        if slot[].features != d:
+            raise Error("ValueError: Number of features " + String(d) + " does not match previous data "
+                + String(slot[].features) + ".")
+        if _classifier(kind) and slot[].classes != k:
+            raise Error("ValueError: mojolearn " + estimator + ": partial_fit's classes (" + String(k)
+                + ") differ from the classes of the first call (" + String(slot[].classes) + ")")
+        start = slot[].record.copy()
+        return True
+    var coef = _init_array(call, 0, estimator)
+    var icpt = _init_array(call, 1, estimator)
+    var given_coef = coef[0] != 0
+    var given_icpt = icpt[0] != 0
+    var warm = False
+    if _warm_start_option(call) and slot[].fitted and (not given_coef or not given_icpt):
+        # warm_start: the previous fit's coef_ / intercept_ where no init is given (scikit-learn passes them as
+        # coef_init / intercept_init, so a shape that no longer fits is refused in the same words)
+        if slot[].features != d or slot[].outputs != problems:
+            if not given_coef:
+                raise Error("ValueError: Provided ``coef_`` does not match dataset. " if problems > 1
+                    else "ValueError: Provided coef_init does not match dataset.")
+        else:
+            start = slot[].record.copy()
+            warm = True
+    if not given_coef and not given_icpt:
+        return warm
+    if not warm:
+        start = List[Float32](length=words, fill=Float32(0))
+    if given_coef:
+        var fits = coef[1] == problems * d and (problems == 1 or (coef[2] == 2 and _init_rows(call, 0) == problems))
+        if not fits:
+            raise Error("ValueError: Provided ``coef_`` does not match dataset. " if problems > 1
+                else "ValueError: Provided coef_init does not match dataset.")
+        unsafe_memcpy(dest=start.unsafe_ptr(), src=_F32P(unsafe_from_address=coef[0]), count=problems * d)
+    if given_icpt:
+        if icpt[1] != problems or icpt[2] > 1:
+            raise Error("ValueError: Provided intercept_init does not match dataset.")
+        unsafe_memcpy(dest=start.unsafe_ptr() + problems * d, src=_F32P(unsafe_from_address=icpt[0]), count=problems)
+    # (without an intercept word given, a cold start's intercept word is 0: SGDOneClassSVM's offset_ 0, its cold
+    # intercept 1)
+    return True
+
+
+def _steps_per_epoch(p: List[Float64], k: Int, n: Int) -> Int:
+    """The t steps one epoch takes on the fit's path (x_linear/sgd.mojo): n on the per-sample path and on the
+    summed minibatch (t counts rows), else one per minibatch."""
+    var batch = sgd_batch(Int(p[10]), k, n)
+    if not sgd_mb_on(batch, k, Int(p[3])) or p[11] != 0.0:
+        return n
+    return (n + batch - 1) // max(batch, 1)
+
+
+def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     """One `_sgd_fit`: the request words of `_xl_sgd_build` over the target
     words [targets (class codes as float32; SGDOneClassSVM zeros) | sample
-    weights], the class-weight step first when class_weight='balanced'.
-    Result words: [coef (P x d) | intercept (P) | n_iter | overflow flag],
-    P = classes for a multiclass classifier, else 1."""
+    weights | the warm start's words], the class-weight step first when
+    class_weight='balanced'. Result words: [coef (P x d) | intercept (P) |
+    n_iter | overflow flag], P = classes for a multiclass classifier, else 1.
+    `partial` (MEMBER_OP_PARTIAL_FIT, scikit-learn's partial_fit): one epoch
+    from the fitted state's words, t and epoch base (`_start_words`)."""
     var estimator = _name(slot)
     var kind = _kind(slot)
     _whole(call, estimator)
-    if call[].fit_output != 0:
+    # fit_predict (SGDOneClassSVM, OutlierMixin's fit then predict): the fit writes the training rows' codes to dst
+    var fit_predict = call[].fit_output == MEMBER_OP_PREDICT and kind == SGD_MEMBER_ONE_CLASS and not partial
+    if call[].fit_output != 0 and not fit_predict:
         member_unsupported(estimator, call[].fit_output)
     _dense(call[].x, "X", estimator)
     var n = call[].x.rows
@@ -350,19 +476,37 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: sample_weight and X have different numbers of rows")
         has_sw = 1
     var p = slot[].params.copy()
+    var problems = k if k > 2 else 1
+    if partial and _classifier(kind) and ((call[].flags & MEMBER_CW_GIVEN_BALANCED) != 0
+            or ((call[].flags & MEMBER_CW_GIVEN) == 0 and p[18] == 1.0)):
+        # scikit-learn's partial_fit refusal (a batch's class counts are not the data's), before the state is touched
+        raise Error("ValueError: class_weight 'balanced' is not supported for partial_fit. In order to use "
+            + "'balanced' weights, use compute_class_weight('balanced', classes=classes, y=y). In place of y you "
+            + "can use a large enough sample of the full training set target to properly estimate the class "
+            + "frequency distributions. Pass the resulting weights as the class_weight parameter.")
+    # THE WARM START (x_linear/sgd.mojo, lane w520-s1): its words, first t and epoch base, read before the state
+    # forgets its fit; a full fit restarts t at 1 (scikit-learn's `_fit`: "Clear iteration count")
+    var start = List[Float32]()
+    var warm = _start_words(slot, call, partial, problems, d, k, start)
+    var t0 = slot[].steps_t if (partial and warm) else 1
+    var epoch_base = slot[].epochs_seen if (partial and warm) else 0
+    var prior_t = slot[].scalars[1] if (partial and warm and len(slot[].scalars) == 2) else 1.0
+    var start_words = len(start) if warm else 0
     slot[].forget()
-    # [targets | weights]: one join copy, as `_xl_with_weights` (a regressor
-    # without weights reads y in place).
+    # [targets | weights | start words]: one join copy, as `_xl_with_weights`
+    # (a regressor without weights and without a warm start reads y in place).
     var parts = List[Float32]()
     var y = call[].y.data
-    if _classifier(kind) or kind == SGD_MEMBER_ONE_CLASS or has_sw == 1:
+    var y_words = n * (1 + has_sw)
+    if _classifier(kind) or kind == SGD_MEMBER_ONE_CLASS or has_sw == 1 or warm:
         # SGDOneClassSVM's targets are zeros; every other kind writes each
         # word below, so its join is unfilled (the door's `_xl_join` over
         # `admitted_storage_native`, fx-rows 2026-11-18: no zero pass).
+        y_words += start_words
         if kind == SGD_MEMBER_ONE_CLASS:
-            parts = List[Float32](length=n * (1 + has_sw), fill=0.0)
+            parts = List[Float32](length=max(y_words, 1), fill=0.0)
         else:
-            parts = List[Float32](unsafe_uninit_length=max(n * (1 + has_sw), 1))
+            parts = List[Float32](unsafe_uninit_length=max(y_words, 1))
         y = Int(parts.unsafe_ptr())
         if _classifier(kind):
             _codes_f32(call[].y.data, y, n)
@@ -370,7 +514,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             unsafe_memcpy(dest=parts.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
         if has_sw == 1:
             unsafe_memcpy(dest=parts.unsafe_ptr() + n, src=_F32P(unsafe_from_address=call[].weights.data), count=n)
-    var problems = k if k > 2 else 1
+        if warm:
+            unsafe_memcpy(dest=parts.unsafe_ptr() + n * (1 + has_sw), src=start.unsafe_ptr(), count=start_words)
     # word 18: 1 'balanced', 2 a dict (its table in the tail; lane mf-adm3).
     # MEMBER_CW_GIVEN (lane typed-core-L1 wave 4g): the public door's own
     # class-weight table (`xl_class_weights_unpack`) in call.y_given, read where
@@ -381,14 +526,16 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if given_cw and (not call[].y_given.dense_host(MEMBER_F32) or call[].y_given.rows * call[].y_given.cols != k):
         raise Error("TypeError: a " + estimator + " member reads the given class weights as " + String(k)
             + " host float32 words")
-    var ip: List[Int] = [k, Int(p[1]), Int(p[2]), Int(p[3]), Int(p[4]), Int(p[5]), Int(p[6]), Int(p[7]), Int(p[8]),
-        Int(p[9]), has_sw, 1 if weighted_classes else 0, Int(p[10]), Int(p[11])]
+    # partial_fit: one epoch (scikit-learn's max_iter=1; the stopping words cannot cut one epoch short)
+    var max_iter = 1 if partial else Int(p[5])
+    var ip: List[Int] = [k, Int(p[1]), Int(p[2]), Int(p[3]), Int(p[4]), max_iter, Int(p[6]), Int(p[7]), Int(p[8]),
+        Int(p[9]), has_sw, 1 if weighted_classes else 0, Int(p[10]), Int(p[11]), 1 if warm else 0, t0, epoch_base]
     var fp: List[Float64] = [p[12], p[13], p[14], p[15], p[16], p[17]]
     # the SGD result tail (x_linear/sgd_loop_words.mojo): n_iter, status, the
     # loop-time words; a member reads n_iter and status only
     var n_out = sgd_result_words(problems, d)
     var result = List[Float32](length=n_out, fill=0.0)
-    var request = XlFitRequest(call[].route.entry.call, ALGO_SGD, call[].x.data, n * d, n, d, y, n * (1 + has_sw),
+    var request = XlFitRequest(call[].route.entry.call, ALGO_SGD, call[].x.data, n * d, n, d, y, y_words,
         ip^, fp^, n_out, problems * (n + d + 1), problems * n, Int(result.unsafe_ptr()), False, 0, 0, 0)
     if weighted_classes:
         # 'balanced': the class-weight step writes the k weights the fit
@@ -418,9 +565,17 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var record = List[Float32](length=problems * d + problems, fill=0.0)
     unsafe_memcpy(dest=record.unsafe_ptr(), src=result.unsafe_ptr(), count=problems * d + problems)
     _keep(slot, record^, problems, d, k if _classifier(kind) else 0)
-    slot[].scalars = [Float64(n_iter), Float64(n_iter * n + 1)]
+    # t_ as scikit-learn counts it: 1 + n_iter_ * n_samples after a fit, += n_iter_ * n_samples per partial_fit;
+    # the kernel's own t and the epochs seen carry the next partial_fit's start (THE WARM START)
+    slot[].scalars = [Float64(n_iter), prior_t + Float64(n_iter * n)]
+    slot[].steps_t = t0 + n_iter * _steps_per_epoch(p, k, n)
+    slot[].epochs_seen = epoch_base + n_iter
     slot[].loop = [Float64(loop.iterations), loop.milliseconds()]
     slot[].fitted = True
+    if fit_predict:
+        # SGDOneClassSVM.fit_predict: the training rows' +1 / -1 codes (`_predict`'s body on the fitted state)
+        _codes_view(call[].dst, n, "the prediction buffer", estimator)
+        _codes_into(slot, call, call[].dst.data)
 
 
 def _keep(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int, classes: Int):
@@ -590,6 +745,27 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
+    # (a query code is never written beside `call[].flags` in one expression: tools/ops/check_hand_numbers.py)
+    var log_query = call[].block == SGD_QUERY_LOG
+    if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and log_query:
+        # predict_log_proba (lane w520-s1; core/schema/sgd.json "query": 1): scikit-learn's np.log(predict_proba),
+        # -inf where a probability is exactly 0; one parallel pass over the rows
+        _log_rows(call[].dst.data, call[].x.rows * width)
+
+
+def _log_rows(address: Int, count: Int):
+    """log of `count` float32 words in place, split over the host's workers."""
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+    var words = _F32P(unsafe_from_address=address)
+
+    def task(worker: Int) {imm chunk, imm words, imm count}:
+        var begin = worker * chunk
+        var end = min(begin + chunk, count)
+        for r in range(begin, end):
+            words[r] = log(words[r])
+
+    host_parallelize(task, tasks)
 
 
 def _score(slot: _SlotP, call: _CallP) raises:
@@ -717,6 +893,10 @@ def _import(slot: _SlotP, call: _CallP) raises:
     slot[].staged = List[Float32]()
     slot[].loop = List[Float64]()
     _keep(slot, record^, outputs, d, classes)
+    # a loaded state's partial_fit continues from its t_ and n_iter_ (THE WARM START; the kernel's t is t_ on the
+    # per-sample and summed paths, which every default takes)
+    slot[].steps_t = max(Int(slot[].scalars[1]), 1)
+    slot[].epochs_seen = max(Int(slot[].scalars[0]), 0)
     slot[].fitted = True
 
 
@@ -863,7 +1043,8 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
     try:
         member_fold_x_open(call, fold, estimator)
         call[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
-        if y.rows > 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_SCORE):
+        if y.rows > 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PARTIAL_FIT
+                or operation == MEMBER_OP_SCORE):
             if not y.dense_host(y.dtype) or y.rows != x.rows:
                 raise Error("ValueError: X and y have different numbers of rows")
             call[].y = member_fold_take_into(y, fold, host_y)
@@ -894,6 +1075,8 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
 def _op(slot: _SlotP, call: _CallP, operation: Int) raises:
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
+    elif operation == MEMBER_OP_PARTIAL_FIT:
+        _fit(slot, call, True)
     elif operation == MEMBER_OP_PREDICT:
         _predict(slot, call)
     elif operation == MEMBER_OP_DECISION:

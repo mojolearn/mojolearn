@@ -59,3 +59,20 @@ def ard_offset_at(d: Int) -> Int:
 
 def ard_sigma_at(d: Int) -> Int:
     return 3 * d + 4
+
+
+# compute_score (lane w520-s1a): scikit-learn's scores_. The request's float words grow by one flag word (fp[7]
+# BayesianRidge, after tol, alpha_1, alpha_2, lambda_1, lambda_2, alpha_init, lambda_init; fp[6] ARDRegression, after
+# its six), which every host and device fit pads with 0 for a shorter request; with the flag set the result words
+# grow by the scores: BayesianRidge max_iter + 1 (one per iteration and the final one), ARDRegression max_iter (one per
+# iteration), after the posterior words.
+comptime BAYES_FP_WORDS = 8
+comptime ARD_FP_WORDS = 7
+
+
+def bayes_score_at(d: Int) -> Int:
+    return bayes_out_words(d)
+
+
+def ard_score_at(d: Int) -> Int:
+    return ard_out_words(d)

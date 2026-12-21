@@ -4,7 +4,6 @@ function varargout = fowlkes_mallows_score(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     labels_true: an array (labels).
 %     labels_pred: an array (labels).
-%     sparse: Deprecated in scikit-learn; anything but 'deprecated' is refused (str|bool, default "deprecated").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: score
 %

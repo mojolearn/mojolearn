@@ -993,6 +993,9 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # this integer value as their language's None; manifest only). (lane thin7-core: lack-b3 W-DICT's
                   # "dict_keys" / "dict_types_of" are the core's "mapping" container with "item_types_of" now)
                   "none_negative", "state_blocks", "none_sentinel",
+                  # lane w520-s1a: a labels_dict whose kept labels hold their own tables, each table's first two
+                  # extents the rows and columns of the named attribute (SchemaAttribute.label_table_at)
+                  "label_tables_like",
                   # lane integ2 (nn2b2 W2; manifest only, the C reader refuses naming get_params): the construction's
                   # value of that name, the class's constant text
                   "param", "class_value",
@@ -5821,6 +5824,14 @@ def container_lines(e, a, k):
             raise SchemaError("%s.%s: a %s container's keys_from names an attribute of the estimator"
                               % (e["name"], a["name"], a["container"]))
         out.append("    a%d.keys_from_at = %d" % (k, names.index(a["keys_from"])))  # lane thin4-core: its ends
+    if "label_tables_like" in a:
+        # lane w520-s1a: a labels_dict whose kept labels hold their own tables (LogisticRegressionCV.coefs_paths_),
+        # each table's first two extents the rows and columns of the named attribute (core SchemaAttribute
+        # .label_table_at, core/member_container_result.mojo `_labels_tables`)
+        if a.get("container") != "labels_dict" or a["label_tables_like"] not in names:
+            raise SchemaError("%s.%s: label_tables_like goes with a labels_dict container and names an attribute of "
+                              "the estimator" % (e["name"], a["name"]))
+        out.append("    a%d.label_table_at = %d" % (k, names.index(a["label_tables_like"])))
     shape = a.get("csr_shape") or []
     for field, src in zip(("csr_rows_at", "csr_cols_at"), shape):
         if src != "rows":
@@ -9155,10 +9166,6 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # out of the digest (VerifyLane.skip_fields), the lane's own files written into its directory
                # ([{name, text}]: VerifyLane.file_names / file_texts; a tamper changes them)
                "peer", "skip_fields", "files",
-               # genfix5 (seq-dtypes W6): the lane computes in float64 (a Sequential converted by to(dtype='float64')):
-               # NOT_ON_COLUMN on the Apple GPU column, which has no float64 (core VerifyLane.needs_float64,
-               # core/core_verify.mojo `_needs_float64_here`); every other column runs it
-               "needs_float64",
                # lane verify-in-core (2026-12-08): the old Python verify's `model` part in the core: after the lane's
                # fit, the fitted state's model file is saved and loaded and the loaded state must answer the same
                # member digest (core VerifyLane.roundtrip, core/core_verify.mojo `_roundtrip_check`)
@@ -10030,11 +10037,6 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 extra["files"] = [dict(f) for f in files]
         if "gpu_only" in cv and cv["gpu_only"] is not True:
             problem(where, "gpu_only takes true (the lane runs on a GPU column only)")
-        if "needs_float64" in cv:
-            if cv["needs_float64"] is not True:
-                problem(where, "needs_float64 takes true (the lane computes in float64: not on the Apple GPU column)")
-            else:
-                extra["needs_float64"] = True
         if "params" in cv:
             # lane fault-arms (2026-12-09): the old get_params lanes' read part (core VerifyLane.param_reads,
             # core/verify_run.mojo `_params_digest`): get_params()[name] of the lane's state for each name, "*" its

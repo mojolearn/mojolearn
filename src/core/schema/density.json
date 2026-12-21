@@ -16,22 +16,30 @@
       "params": [
         {
           "name": "bandwidth",
-          "type": "number",
+          "type": "union",
           "default": 1.0,
-          "pack": {"word": 1},
+          "forms": [
+            {"accept": "number",
+             "min": {"value": 0, "inclusive": false, "text": "mojolearn KernelDensity: bandwidth must be positive, got {repr_float}"},
+             "nan_refused": true, "words": {"1": "value"}},
+            {"accept": "spelling", "spellings": {"scott": -1, "silverman": -2},
+             "enum_text": "ValueError: The 'bandwidth' parameter of KernelDensity must be a float in the range (0.0, inf) or a str among {'scott', 'silverman'}. Got {repr} instead.",
+             "words": {"1": "code"}},
+            {"accept": "bool",
+             "min": {"value": 0, "inclusive": false, "text": "mojolearn KernelDensity: bandwidth must be positive, got {repr_float}"},
+             "words": {"1": "value"}}
+          ],
           "kind_texts": [
             "",
             "",
             "",
-            "NotImplementedError: mojolearn KernelDensity: bandwidth='{str}' is refused; compute the rule on the host and pass the float (sklearn's scott is n ** (-1/(d+4)), silverman is (n (d+2) / 4) ** (-1/(d+4)))",
+            "",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
           ],
-          "min": {"value": 0, "inclusive": false, "text": "mojolearn KernelDensity: bandwidth must be positive, got {repr_float}"},
-          "nan_refused": true,
-          "scalar_from_size1": true,
+          "note": "w520-s2 (scikit-learn alignment): 'scott' and 'silverman' are served (they were refused): NEW word 1 holds -1 / -2 and the member resolves the rule at fit from the rows and features (dbscan/density_member.mojo `_kde_bandwidth_resolve`, the portable power), bandwidth_ reading the value. Was a \"number\" with scalar_from_size1 (a size-1 array's float()); the union takes numbers and the two names.",
           "stage": "fit",
-          "value": "float",
-          "doc": "Kernel bandwidth; a rule name ('scott', 'silverman') is refused: compute it and pass the float."
+          "value": "float|str",
+          "doc": "Kernel bandwidth: a positive float, or scikit-learn's rule 'scott' (n_samples ** (-1 / (n_features + 4))) or 'silverman' ((n_samples * (n_features + 2) / 4) ** (-1 / (n_features + 4))), computed from the training rows at fit; `bandwidth_` holds the value used."
         },
         {
           "name": "algorithm",
@@ -179,7 +187,8 @@
         {"name": "n_samples_fit_", "block": "FAMILY+4", "block_dim": "rows", "shape": "scalar", "dtype": "I64", "note": "the rows of _BLOCK_TRAIN (dbscan/density_member.mojo `_kde_export`); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training rows."},
         {"name": "_fit_X", "block": "FAMILY+4", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): dbscan/density_member.mojo _BLOCK_TRAIN, the training rows score_samples / sample read (:743); hashed by digest_ (before: only the counts)", "doc": "The training rows the density is built on."},
         {"name": "_sample_weight", "block": "FAMILY+5", "shape": "[n]", "dtype": "F32", "note": "rt4r2-walk: _BLOCK_WEIGHTS, the training weights score_samples / sample read; empty without sample_weight", "doc": "The training weights (empty when fit had none)."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "bandwidth_", "block": "FAMILY+7", "at": 0, "shape": "scalar", "dtype": "F64", "note": "w520-s2 (scikit-learn alignment): dbscan/density_member.mojo _BLOCK_BANDWIDTH (by name), the given float or the 'scott' / 'silverman' value of the fitted rows", "doc": "The bandwidth the fit used (the value of 'scott' or 'silverman' when a rule was given)."}
       ]
     },
     {

@@ -26,13 +26,19 @@ perceptron(..., penalty = NULL, alpha = 0.0001, l1_ratio = 0.15, fit_intercept =
 \item{validation_fraction}{Accepted for scikit-learn compatibility; unused (early_stopping is not implemented) (default 0.1).}
 \item{n_iter_no_change}{Epochs without improvement before stopping (default 5).}
 \item{class_weight}{Weights per class; 'balanced' uses n_samples / (n_classes * count(c)) (default NULL).}
-\item{warm_start}{Only False is supported (default FALSE).}
-\item{batch_size}{Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (default "auto").}
+\item{warm_start}{When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (default FALSE).}
+\item{batch_size}{A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (default "auto").}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{coef_init}: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out. \code{intercept_init}: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.}
+\item{\code{partial_fit()}}{One epoch of perceptron updates on X, y, continuing from the fitted coefficients. The first call must give classes, every class y may hold; later calls code y against them.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- perceptron()

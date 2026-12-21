@@ -23,14 +23,20 @@ passive_aggressive_regressor(..., C = 1.0, fit_intercept = TRUE, max_iter = 1000
 \item{loss}{'epsilon_insensitive' is PA-I, 'squared_epsilon_insensitive' PA-II (default "epsilon_insensitive").}
 \item{epsilon}{The width of the insensitive zone (default 0.1).}
 \item{random_state}{The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
-\item{warm_start}{Only False is supported (default FALSE).}
+\item{warm_start}{When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (default FALSE).}
 \item{average}{Only False is supported (default FALSE).}
-\item{batch_size}{Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (default "auto").}
+\item{batch_size}{A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (default "auto").}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{coef_init}: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out. \code{intercept_init}: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out.}
+\item{\code{partial_fit()}}{One epoch of passive-aggressive updates on X, y, continuing from the fitted coefficients.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- passive_aggressive_regressor()

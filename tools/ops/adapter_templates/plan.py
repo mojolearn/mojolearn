@@ -218,6 +218,9 @@ def estimator_reason(e):
     # only users HostStandardScaler and HostMinMaxScaler; gen_member_schema.py resolve_aliases refuses a private alias)
     if not e.get("routed", True):
         return "its family has no core route yet"
+    if e.get("c_pending"):
+        # (restored 2026-12-21: commit 1b8b6c211a removed this rule with the alias lines beside it by mistake)
+        return "C path: %s" % e["c_pending"]
     if e.get("role") in ("spec", "splitter"):
         # pass 3 (docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1): a SPEC value has no fit; it is made by name and passed to
         # another estimator's ESTIMATOR parameter, so its constructor is offered

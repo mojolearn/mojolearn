@@ -528,10 +528,6 @@ def verify_lane_lines(v, name):
             lines.append("    lane.fit_dst_dtype = %d" % DTYPE_CODES[fo["dst"]["dtype"]])
             lines.append("    lane.fit_dst_shape = _shape([%s])" % ", ".join(
                 "Int64(%d)" % int(e) for e in fo["dst"]["shape"]))
-    if v.get("needs_float64"):
-        # genfix5 (seq-dtypes W6): a float64 lane is NOT_ON_COLUMN on the Apple GPU column, which has no float64
-        # (core/verify_types.mojo VerifyLane.needs_float64, core/core_verify.mojo `_needs_float64_here`)
-        lines.append("    lane.needs_float64 = True")
     if not v.get("expect_refusal") and (v.get("roundtrip") or (
             ROUNDTRIP_GENERIC and not v.get("calls") and not v.get("fit_output") and v.get("fit_method") == "fit"
             and not v.get("makes") and not v.get("make"))):
@@ -3022,7 +3018,7 @@ _ARM_LINES = (("lane.fit_partial = True", "partial_fit"), ("lane.partial_fits = 
               # 2026-12-14: the old oracle is the one expectation of the leading form (`oracle_lines`; 2026-12-15: by
               # its form, since a joined member case's expectation of "" names the call's one output too)
               ("    lane.expect_forms.append(%d)" % EXPECT_LEADING, "oracle"),
-              ("lane.needs_float64 = True", "float64"), ("lane.expect_refusal = ", "refusal"))
+              ("lane.expect_refusal = ", "refusal"))
 _CALL_RE = re.compile(r'^    lane\.call_method = String\("([^"]*)"\)|^    var (?:call|after)_\d+ = VerifyCall\(String\("([^"]+)"\)\)')
 
 

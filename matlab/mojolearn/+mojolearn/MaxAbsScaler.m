@@ -7,6 +7,7 @@ classdef MaxAbsScaler < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     copy: Accepted for scikit-learn compatibility; transform always returns a new array (bool, default true).
+%     clip: Hold the transformed values of held-out data to [-1, 1]; inverse_transform then cannot recover the clipped values (bool, default false).
 %     numeric_mode: Numeric mode; None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out

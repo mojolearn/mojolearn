@@ -4,20 +4,28 @@
 \title{Logistic regression classifier, solved by a quasi-Newton method}
 \description{Logistic regression classifier, solved by a quasi-Newton method. The estimator LogisticRegression of the mojolearn core.}
 \usage{
-logistic_regression(penalty = "l2", ..., tol = 0.0001, C = 1.0, fit_intercept = TRUE,
-    class_weight = NULL, max_iter = 1000, linesearch_max_iter = 50, l1_ratio = NULL,
-    solver = "qn", numeric_mode = NULL, device = NULL)
+logistic_regression(penalty = "deprecated", ..., C = 1.0, l1_ratio = 0.0, dual = FALSE,
+    tol = 0.0001, fit_intercept = TRUE, intercept_scaling = 1, class_weight = NULL,
+    random_state = NULL, solver = "lbfgs", max_iter = 100, verbose = 0,
+    warm_start = FALSE, n_jobs = NULL, linesearch_max_iter = 50, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
-\item{penalty}{The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only (default "l2").}
-\item{tol}{Convergence tolerance (default 0.0001).}
+\item{penalty}{The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. An l1 or elastic-net penalty is fitted by OWL-QN and is available for two classes only (default "deprecated").}
 \item{C}{Inverse regularization strength, > 0; otherwise `ValueError` (default 1.0).}
+\item{l1_ratio}{The elastic-net mixing, in [0, 1]: 0 a pure l2 penalty, 1 a pure l1 penalty, between them both. With the default penalty it chooses the penalty; with penalty='elasticnet' it is required; with penalty 'l1', 'l2' or None it is not read (default 0.0).}
+\item{dual}{Only False (the primal problem) is supported; True raises NotImplementedError (default FALSE).}
+\item{tol}{Convergence tolerance (default 0.0001).}
 \item{fit_intercept}{Whether to fit an (unpenalized) intercept (default TRUE).}
+\item{intercept_scaling}{Read by scikit-learn's 'liblinear' solver only; with solver='lbfgs' it has no effect, as in scikit-learn (default 1).}
 \item{class_weight}{Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)) (default NULL).}
-\item{max_iter}{Maximum number of L-BFGS iterations (default 1000).}
-\item{linesearch_max_iter}{Maximum number of line-search steps per iteration (default 50).}
-\item{l1_ratio}{The l1 share of the elastic-net penalty, in [0, 1]; required with penalty='elasticnet' and ignored otherwise (default NULL).}
-\item{solver}{Only 'qn' is supported; any other value raises `ValueError` (default "qn").}
+\item{random_state}{Read by scikit-learn's 'sag', 'saga' and 'liblinear' solvers only; the 'lbfgs' fit draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{solver}{'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError (default "lbfgs").}
+\item{max_iter}{Maximum number of solver iterations (default 100).}
+\item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default 0).}
+\item{warm_start}{When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros (default FALSE).}
+\item{n_jobs}{Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device (default NULL).}
+\item{linesearch_max_iter}{A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration (default 50).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

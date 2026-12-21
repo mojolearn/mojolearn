@@ -23,10 +23,11 @@ target mean, rows ascending. float32 throughout.
 """
 from core.classical_fast_nvamd import CF_X_LINEAR_GRAM_SSE
 from x_decomp.ops import (
-    FP, IP, fa, fs, fm, fd, fmad, fabs, fmax, fsqrt, ld, st, ldi, sti, i2f, fill, copy,
+    FP, IP, fa, fs, fm, fd, fmad, fabs, fmax, fsqrt, flog, ld, st, ldi, sti, i2f, fill, copy,
     cholesky, chol_solve, centered_gram, centered_xty, mean_of,
     add_acc, axpy_acc, axpy_centered,
 )
+from x_linear.bayes_words import bayes_score_at, ard_score_at
 from std.sys.info import is_gpu
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
@@ -419,10 +420,52 @@ def bayes_coef(fw: FP, res: FP, d: Int, lam: Float32, alpha: Float32):
         st(res, j, bayes_coef_one(fw, d, j, ratio))
 
 
+#: log(2 pi) in float32 (scikit-learn's `_log_marginal_likelihood` constant)
+comptime LOG_2PI = Float32(1.8378770664093453)
+
+
+@always_inline
+def bayes_score(fw: FP, res: FP, d: Int, fp: FP, lam: Float32, alpha: Float32, sse: Float32, wsum: Float32) -> Float32:
+    """scikit-learn's BayesianRidge `_log_marginal_likelihood` (compute_score; lane w520-s1a) at (lambda, alpha), the
+    coefficients in res[0:d] and their sse: logdet sigma = -sum_k log(lambda + alpha ev_k) over the clamped
+    eigenvalues the iterations use (an eigenvalue scikit-learn pads with zero for n < d is a zero here too), O(d)."""
+    var a1 = ld(fp, 1)
+    var a2 = ld(fp, 2)
+    var l1 = ld(fp, 3)
+    var l2 = ld(fp, 4)
+    var tmp = d + d * d + d + d * d + d + d
+    var logdet = Float32(0)
+    var wn = Float32(0)
+    for k in range(d):
+        logdet = fs(logdet, flog(fa(lam, fm(alpha, ld(fw, tmp + k)))))
+    for j in range(d):
+        wn = fmad(ld(res, j), ld(res, j), wn)
+    var s = fs(fm(l1, flog(lam)), fm(l2, lam))
+    s = fa(s, fs(fm(a1, flog(alpha)), fm(a2, alpha)))
+    var inner = fa(fm(i2f(d), flog(lam)), fm(wsum, flog(alpha)))
+    inner = fs(inner, fm(alpha, sse))
+    inner = fs(inner, fm(lam, wn))
+    inner = fa(inner, logdet)
+    inner = fs(inner, fm(wsum, LOG_2PI))
+    return fa(s, fm(Float32(0.5), inner))
+
+
+def bayes_score_final(fw: FP, res: FP, d: Int, fp: FP, lam: Float32, alpha: Float32, sse: Float32, wsum: Float32,
+                      iters: Int):
+    """compute_score's last entry (scikit-learn's score after the loop's final coefficient update), at index iters
+    of the scores (the lead's; the caller ran the one residual pass of the final coefficients for `sse`)."""
+    if ld(fp, 7) != Float32(0):
+        st(res, bayes_score_at(d) + iters, bayes_score(fw, res, d, fp, lam, alpha, sse, wsum))
+
+
 def bayes_step(fw: FP, res: FP, d: Int, fp: FP, lam_in: Float32, alpha_in: Float32, sse: Float32, wsum: Float32,
                it: Int) -> Tuple[Float32, Float32, Int]:
     """One iteration's lead update from its sse: (lambda, alpha, stop); on a
-    stop the final coefficients are written (their post-loop update)."""
+    stop the final coefficients are written (their post-loop update). With
+    compute_score (fp[7], lane w520-s1a) the iteration's score at its
+    lambda, alpha and coefficients first (scikit-learn's order)."""
+    if ld(fp, 7) != Float32(0):
+        st(res, bayes_score_at(d) + it, bayes_score(fw, res, d, fp, lam_in, alpha_in, sse, wsum))
     var tol = ld(fp, 0)
     var a1 = ld(fp, 1)
     var a2 = ld(fp, 2)
@@ -756,6 +799,19 @@ def ard_update(fw: FP, res: FP, iw: IP, d: Int, nf: Float32, dk: Int, sse: Float
     var old = o[6]
     var keep = 0
     var stop = 0
+    # compute_score (fp[6], lane w520-s1a): log det of this iteration's sigma, the covariance actually solved: the sigma
+    # step factored A~ = S A S (+ the ridge `_ard_eq_next_ridge` added when a factor failed) as L L' and formed sigma =
+    # S inv(L L') S, so log det sigma = 2 sum_a (log s_a - log L_aa) with the ridge inside L: read before the lambdas
+    # move, O(dk)
+    var scored = ld(fp, 6) != Float32(0)
+    var logdet = Float32(0)
+    if scored:
+        var gg = o[1]
+        var aa = o[3]
+        for a in range(dk):
+            var j = ldi(iw, keep + d + a)
+            var sa = _ard_eq_scale(fw, gg, lamo, alpha_in, d, j)
+            logdet = fa(logdet, fm(Float32(2), fs(flog(sa), flog(ld(fw, aa + a * dk + a)))))
     var gsum = Float32(0)
     for a in range(dk):
         var j = ldi(iw, keep + d + a)
@@ -772,6 +828,23 @@ def ard_update(fw: FP, res: FP, iw: IP, d: Int, nf: Float32, dk: Int, sse: Float
             st(res, j, Float32(0))
         else:
             any_kept = True
+    if scored:
+        # scikit-learn's ARD objective after the update and the pruning (its order): the new lambdas (every feature)
+        # and alpha, the pruned coefficients, this iteration's sse and sigma
+        var s = fs(fm(a1, flog(alpha)), fm(a2, alpha))
+        var lam_terms = Float32(0)
+        var log_lams = Float32(0)
+        var quad = Float32(0)
+        for j in range(d):
+            var lj = ld(fw, lamo + j)
+            var cj = ld(res, j)
+            lam_terms = fa(lam_terms, fs(fm(l1, flog(lj)), fm(l2, lj)))
+            log_lams = fa(log_lams, flog(lj))
+            quad = fmad(fm(lj, cj), cj, quad)
+        s = fa(lam_terms, s)
+        s = fa(s, fm(Float32(0.5), fa(fa(logdet, fm(nf, flog(alpha))), log_lams)))
+        s = fs(s, fm(Float32(0.5), fa(fm(alpha, sse), quad)))
+        st(res, ard_score_at(d) + it, s)
     if it > 0:
         var delta = Float32(0)
         for j in range(d):
