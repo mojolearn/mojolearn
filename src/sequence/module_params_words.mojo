@@ -100,6 +100,8 @@ comptime LIVE_FORM_ADAFACTOR = 2    # adafactor_update per tensor
 comptime LIVE_GRAD_HOST = 0         # one host float32 vector per model (params_ order)
 comptime LIVE_GRAD_DEVICE = 1       # one device array per model (its device address; CUDA / ROCm, this device)
 comptime LIVE_GRAD_KEPT = 2         # the block's kept gradient (grads_to_device)
+comptime LIVE_GRAD_PACKED = 3       # ONE host float32 vector of the block's N words in packed (registry) order, at
+                                    # the first model's LS_M_GRAD (step_all_reduce's reduced gradient)
 #: the request's head words
 comptime LS_PHASE = 0
 comptime LS_KEY = 1         # the optimizer's key (its C state handle): one block per key

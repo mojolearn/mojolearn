@@ -31,7 +31,8 @@ from sequence.model_live_step import (
 from sequence.module_params_words import (
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
     LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_OPT, LIVE_FORM_LAMB,
-    LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LS_M_OWNER, LS_M_N, LS_M_PARAMS,
+    LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_M_OWNER, LS_M_N,
+    LS_M_PARAMS,
     LS_M_GRAD, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
 )
 
@@ -278,7 +279,10 @@ def _step_locked(store: _StoreP, i: Int, req: LiveRequest, answer: Int) raises:
     ans[LIVE_A_FOUND] = 0
     b.P = _addr(store, i, _B_PF) if packed else req.model(0, LS_M_PARAMS)
     var caller_g = False
-    if grad == LIVE_GRAD_HOST:
+    if grad == LIVE_GRAD_PACKED:
+        b.G = req.model(0, LS_M_GRAD)  # already in the block's order: read in place
+        caller_g = True
+    elif grad == LIVE_GRAD_HOST:
         if packed:
             _grads_copy(req, b.G, True)
         else:

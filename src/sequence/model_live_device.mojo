@@ -47,7 +47,8 @@ from sequence.model_live_step import (
 from sequence.module_params_words import (
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
     LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_OPT, LIVE_FORM_LAMB,
-    LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LS_M_OWNER, LS_M_TOKEN, LS_M_N,
+    LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_M_OWNER, LS_M_TOKEN,
+    LS_M_N,
     LS_M_PARAMS, LS_M_GRAD, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
 )
 
@@ -280,7 +281,10 @@ def _host_in(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest) raise
     """The models' host gradients into the block's kept gradient: copied into the staging words at their packed
     offsets (or whole, in place order), then ONE upload of the N words (the step's one transfer)."""
     var stage = Int(store[].stage[i].unsafe_ptr())
-    if req.packed():
+    if req.grad() == LIVE_GRAD_PACKED:
+        # one vector already in the block's order (step_all_reduce's reduced gradient)
+        _pcopy(FP(unsafe_from_address=stage), FP(unsafe_from_address=req.model(0, LS_M_GRAD)), req.n())
+    elif req.packed():
         for q in range(req.runs()):  # driver-loop: over the runs of adjacent tensors (host copies, no launch)
             var m = req.run(q, 0)
             var src = req.model(m, LS_M_GRAD)
@@ -302,7 +306,9 @@ def _host_out(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest) rais
     ex.ctx.enqueue_copy(dst_ptr=store[].stage[i].unsafe_ptr(), src_buf=store[].bufs[i * _BUFFERS + _B_G])
     ex.ctx.synchronize()
     var stage = Int(store[].stage[i].unsafe_ptr())
-    if req.packed():
+    if req.grad() == LIVE_GRAD_PACKED:
+        _pcopy(FP(unsafe_from_address=req.model(0, LS_M_GRAD)), FP(unsafe_from_address=stage), req.n())
+    elif req.packed():
         for q in range(req.runs()):  # driver-loop: over the runs of adjacent tensors (host copies)
             var m = req.run(q, 0)
             _pcopy(FP(unsafe_from_address=req.model(m, LS_M_GRAD) + 4 * req.run(q, 1)),
@@ -394,7 +400,7 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
             _device_in(ex, req, b.G, True)
         else:
             b.G = req.model(0, LS_M_GRAD)
-    elif grad == LIVE_GRAD_HOST:
+    elif grad == LIVE_GRAD_HOST or grad == LIVE_GRAD_PACKED:
         _host_in(store, ex, i, req)
     elif req.scaled():
         live_unscale(ex, b.G, n, b.amp, req.inv_scale(), True)  # the kept gradient, in place
@@ -413,7 +419,7 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
         ans[LIVE_A_COEF] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=w)[1])))
         if req.write_back():
             # the clip wrote the gradient in place: the caller's own gradient receives it (as on the CPU column)
-            if grad == LIVE_GRAD_HOST:
+            if grad == LIVE_GRAD_HOST or grad == LIVE_GRAD_PACKED:
                 _host_out(store, ex, i, req)
             elif grad == LIVE_GRAD_DEVICE and packed:
                 _device_in(ex, req, b.G, False)
